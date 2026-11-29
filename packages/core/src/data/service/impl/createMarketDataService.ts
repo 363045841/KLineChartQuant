@@ -76,7 +76,6 @@ interface BarsEntry {
   refs: number
   liveRefs: number
   subscription: StreamSubscription | null
-  catchUpOnOpen: boolean
   loadingOlder: Promise<'covered' | 'exhausted' | 'superseded'> | null
   disposed: boolean
 }
@@ -281,7 +280,7 @@ export function createMarketDataService(options: MarketDataServiceOptions): Mark
     const { spec, selection, buffer } = entry
     if (entry.disposed || entry.liveRefs === 0 || entry.subscription || !supportsLiveBars(spec)) return
     const { period, adjustment } = selection
-    let reconciling = entry.catchUpOnOpen
+    let reconciling = false
     let catchingUp = false
     const queued: { bars: readonly KLineData[]; liveBarTime?: number; closedBarTime?: number }[] = []
     const subscription = options.stream.subscribe({
@@ -385,7 +384,7 @@ export function createMarketDataService(options: MarketDataServiceOptions): Mark
       if (!current()) return
       if (event.kind === 'opened') {
         buffer.setError(null)
-        if (event.reconnected || entry.catchUpOnOpen) void resync()
+        if (event.reconnected) void resync()
         return
       }
       if (event.kind === 'lost') buffer.setError(`实时连接中断：${event.reason}`)
@@ -481,7 +480,6 @@ export function createMarketDataService(options: MarketDataServiceOptions): Mark
       refs: 0,
       liveRefs: 0,
       subscription: null,
-      catchUpOnOpen: false,
       loadingOlder: null,
       disposed: false,
     }
@@ -545,7 +543,6 @@ export function createMarketDataService(options: MarketDataServiceOptions): Mark
       if (released || live) return
       live = true
       entry.liveRefs++
-      if (opts.deferLive) entry.catchUpOnOpen = true
       void entry.ready.then(() => openStream(entry, selection.barAggregation))
     }
     if (!opts.deferLive) startLive()

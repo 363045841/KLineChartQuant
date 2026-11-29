@@ -64,6 +64,31 @@ describe('market data service', () => {
     series.dispose()
   })
 
+  it('does not refetch history when the deferred stream first opens', async () => {
+    const { context, service } = startService()
+    const bars = [1, 2].map((timestamp) => ({ timestamp, open: 1, high: 1, low: 1, close: 1 }))
+    const fixture = createDataSourceFixture(bars)
+    context.registerDataSource(fixture.source)
+    const instrument = await context.resolveInstrument('test', 'A')
+    const series = service.bars({ instrument, period: 'daily', adjust: 'none' }, {
+      aggregation: 'original', initialBars: 2, deferLive: true,
+    })
+    try {
+      await series.initialHistory
+      expect(fixture.requests).toHaveLength(1)
+
+      series.startLive()
+      await vi.waitFor(() => expect(fixture.streams.size).toBe(1))
+      const stream = [...fixture.streams][0]!
+      // 首帧快照只做尾部合并；只有重连才需要重新补历史。
+      stream.onFrame({ type: 'snapshot', instrumentId: 'A', seq: 1, ts: 1, bars })
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      expect(fixture.requests).toHaveLength(1)
+    } finally {
+      series.dispose()
+    }
+  })
+
   it('publishes upstream close timestamps and exposes live revisions through historical queries', async () => {
     const { context, service } = startService()
     const bars = [1, 2].map((timestamp) => ({ timestamp, open: 1, high: 2, low: 1, close: 1 }))
