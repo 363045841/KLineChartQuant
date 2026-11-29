@@ -2,6 +2,8 @@
 import 'fake-indexeddb/auto'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { KeyValueStorage } from '../impl/localStoragePersistence.js'
+import { ensureStore } from '../migration/impl/database.js'
+import type { DatabaseDefinition, StoreDefinition } from '../migration/types.js'
 import type { PersistenceCodec } from '../types.js'
 
 const values = new Map<string, string>()
@@ -19,19 +21,26 @@ const codec: PersistenceCodec<string> = {
   encode: (value) => value,
 }
 
+const STORE: StoreDefinition = { name: 'layouts' }
+/** 作用域隔离用例使用的最小库定义。 */
+const database: DatabaseDefinition = {
+  name: 'scope-regression',
+  stores: [STORE],
+  steps: [{ version: 1, execute: (connection) => ensureStore(connection, STORE) }],
+}
+
 /** 模拟一次新页面启动，同一存储后端保留之前工作区的数据。 */
 async function boot(scope: string) {
   vi.resetModules()
   const { configureBrowserPersistenceScope } = await import('../persistence-scope.js')
   configureBrowserPersistenceScope(scope)
   const { createLocalStoragePersistence } = await import('../impl/localStoragePersistence.js')
-  const { createDocumentStore } = await import('../impl/documentStore.js')
+  const { createIndexedDbDocumentStore } = await import('../impl/indexedDbDocumentStore.js')
   return {
     configureBrowserPersistenceScope,
     local: createLocalStoragePersistence({ key: 'settings', storage, codec }),
-    database: createDocumentStore({
-      databaseName: 'scope-regression',
-      version: 1,
+    database: createIndexedDbDocumentStore({
+      database,
       storeName: 'layouts',
       key: 'current',
       codec,
