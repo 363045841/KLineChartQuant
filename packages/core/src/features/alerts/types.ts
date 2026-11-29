@@ -2,14 +2,17 @@
  * 警报公共契约。
  *
  * 警报只是计算结果的消费者：条件由脚本定义，服务负责频率、冷却、过期、
- * 日志与投递；视图与 UI 不参与判断。
+ * 触发记录与投递；视图与 UI 不参与判断。
+ *
+ * 规则与触发记录分开存放：规则可编辑，触发记录只追加。
  */
 import type { ReadonlySignal } from '../../foundation/reactivity/signal.js'
 import type { SymbolSpec } from '@/data/symbolSpec.js'
+import type { InstrumentDescriptor } from '@/data/provider/types.js'
 import type { CalculationInputs } from '../../engine/calculation/index.js'
 import type { ScriptAlertFrequency } from '@363045841yyt/klinechart-plot-contracts'
 
-export type AlertId = string
+export type AlertRuleId = string
 
 /** 触发频率由脚本声明，规则不覆盖。 */
 export type AlertFrequency = ScriptAlertFrequency
@@ -17,94 +20,112 @@ export type AlertFrequency = ScriptAlertFrequency
 /** 投递渠道。 */
 export type AlertChannel = 'in-app' | 'sound'
 
-/** 一条警报规则；脚本引用与行情绑定的变更通过 update 提交。 */
-export interface Alert {
-  readonly id: AlertId
+/** 状态推导结果；不落盘。 */
+export type AlertStatus = 'active' | 'triggered' | 'expired' | 'error' | 'paused'
+
+/** 一条警报规则；绑定品种由完整 instrument、周期与复权三部分确定。 */
+export interface AlertRule {
+  readonly id: AlertRuleId
   readonly name: string
-  readonly script: {
-    /** 被引用的警报脚本定义身份。 */
-    readonly definitionId: string
-    /** 用户设定的参数值；提交时与脚本当前默认值合并。 */
-    readonly inputs: CalculationInputs
-  }
-  /** 品种 + 周期 + 复权；与图表实例无关。 */
-  readonly symbol: SymbolSpec
-  /** 两次触发的最小间隔；缺省不限。 */
-  readonly cooldownMs?: number
-  /** 绝对时间戳；从该时刻起拒绝触发。 */
-  readonly expiresAt?: number
+  /** 被引用的警报脚本定义身份。 */
+  readonly definitionId: string
+  /** 用户设定的参数值；求值时与脚本当前默认值合并。 */
+  readonly inputs: CalculationInputs
+  readonly instrument: InstrumentDescriptor
+  readonly period: string
+  readonly adjust: string
   /** 投递正文，支持 {{ticker}} {{interval}} {{close}} {{time}} {{message}}。 */
   readonly message: string
   readonly channels: readonly AlertChannel[]
   /** 用户是否已启用规则。 */
   readonly enabled: boolean
-  /** 最近一次触发；冷却、once 终态与列表展示共用。 */
-  readonly lastFiredAt?: number
-  /** 最近一次触发的 K 线时间；切换行情绑定时清除。 */
-  readonly lastFiredBarTime?: number
-  /** 最近一次执行失败；成功触发或重新启用时清空。 */
-  readonly lastError?: string
+  /** 两次触发的最小间隔；缺省不限。 */
+  readonly cooldownMs?: number
+  /** 绝对时间戳；从该时刻起拒绝触发。 */
+  readonly expiresAt?: number
   readonly createdAt: number
+  /** 最近一次执行失败；运行时状态，不落盘。 */
+  readonly lastError?: string
 }
 
-/** create 入参：没有身份与运行态字段。 */
+/** create / update 入参：没有身份、创建时间与运行态字段。 */
 export interface AlertDraft {
   readonly name: string
-  readonly script: Alert['script']
-  readonly symbol: SymbolSpec
-  readonly cooldownMs?: number
-  readonly expiresAt?: number
+  readonly definitionId: string
+  readonly inputs: CalculationInputs
+  readonly instrument: InstrumentDescriptor
+  readonly period: string
+  readonly adjust: string
   readonly message: string
   readonly channels: readonly AlertChannel[]
+  readonly cooldownMs?: number
+  readonly expiresAt?: number
   readonly enabled?: boolean
 }
 
-/** 一次触发记录；只保留展示与审计所需字段。 */
-export interface AlertFire {
-  readonly id: string
-  readonly alertId: AlertId
+/** 一条触发记录；只追加，不可编辑。 */
+export interface AlertTrigger {
+  /** 存储自增主键；只用于列表 key 与排序。 */
+  readonly id: number
+  readonly ruleId: AlertRuleId
   /** 触发瞬间的墙钟时间。 */
-  readonly firedAt: number
-  readonly source: {
-    readonly ticker: string
-    readonly interval: string
-  }
-  /** 已渲染占位符的最终文案。 */
-  readonly message: string
-  /** 触发时价格。 */
-  readonly price: number
-  /** 触发所在 bar 的时间，用于图上定位。 */
+  readonly triggeredAt: number
+  /** 事件所在 bar 的时间，用于图上定位与按 bar 去重。 */
   readonly barTime: number
+  /** 触发时的品种与周期快照；规则之后改名或换绑都不影响历史。 */
+  readonly ticker: string
+  readonly period: string
+  readonly price: number
+  /** 触发瞬间渲染好的投递文案。 */
+  readonly message: string
 }
 
-/** 状态推导结果；不落盘。 */
-export type AlertStatus = 'active' | 'triggered' | 'expired' | 'error' | 'paused'
+/** 追加触发记录时还没有存储主键。 */
+export type AlertTriggerDraft = Omit<AlertTrigger, 'id'>
 
-/** 规则与触发的容量策略；由宿主显式传入，服务内不做合并。 */
-export interface AlertLimits {
-  readonly maxAlerts: number
-  readonly maxFires: number
-  readonly maxFiresPerAlert: number
+/** 规则仓库：一行一条规则。 */
+export interface AlertRuleRepository {
+  list(): Promise<readonly AlertRule[]>
+  put(rule: AlertRule): Promise<void>
+  remove(id: AlertRuleId): Promise<void>
 }
 
-/** 默认可行的容量策略；两边宿主共用同一份数值，但必须显式传入。 */
-export const DEFAULT_ALERT_LIMITS: AlertLimits = {
-  maxAlerts: 200,
-  maxFires: 1000,
-  maxFiresPerAlert: 200,
+/** 一次追加的结果：新记录与裁剪后的完整窗口。 */
+export interface AlertTriggerWindow {
+  readonly trigger: AlertTrigger
+  readonly triggers: readonly AlertTrigger[]
+}
+
+/** 触发仓库：只追加、按全局窗口裁剪、可按规则清空。 */
+export interface AlertTriggerRepository {
+  /** 从新到旧返回当前窗口。 */
+  list(): Promise<readonly AlertTrigger[]>
+  append(trigger: AlertTriggerDraft): Promise<AlertTriggerWindow>
+  /** 清空全部或某条规则的记录，返回剩余窗口。 */
+  clear(ruleId?: AlertRuleId): Promise<readonly AlertTrigger[]>
+}
+
+/** 宿主提供的一整套警报存储；服务释放时一并关闭。 */
+export interface AlertStore {
+  readonly rules: AlertRuleRepository
+  readonly triggers: AlertTriggerRepository
+  dispose(): Promise<void>
 }
 
 export interface AlertService {
-  readonly alerts: ReadonlySignal<readonly Alert[]>
-  readonly fires: ReadonlySignal<readonly AlertFire[]>
+  readonly rules: ReadonlySignal<readonly AlertRule[]>
+  readonly triggers: ReadonlySignal<readonly AlertTrigger[]>
 
-  create(draft: AlertDraft): Alert
-  update(id: AlertId, patch: Partial<AlertDraft>): Alert
-  remove(id: AlertId): void
-  get(id: AlertId): Alert | null
-  list(query?: { symbol?: SymbolSpec; status?: AlertStatus }): readonly Alert[]
-  setEnabled(id: AlertId, enabled: boolean): Alert
-  clearHistory(alertId?: AlertId): void
-  subscribeNotifications(channel: AlertChannel, listener: (fire: AlertFire) => void): () => void
+  create(draft: AlertDraft): AlertRule
+  update(id: AlertRuleId, patch: Partial<AlertDraft>): AlertRule
+  remove(id: AlertRuleId): void
+  get(id: AlertRuleId): AlertRule | null
+  list(query?: { symbol?: SymbolSpec; status?: AlertStatus }): readonly AlertRule[]
+  setEnabled(id: AlertRuleId, enabled: boolean): AlertRule
+  clearHistory(ruleId?: AlertRuleId): void
+  subscribeNotifications(
+    channel: AlertChannel,
+    listener: (trigger: AlertTrigger) => void,
+  ): () => void
   dispose(): Promise<void>
 }

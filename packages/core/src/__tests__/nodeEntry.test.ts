@@ -1,8 +1,8 @@
 /**
- * Node 入口守门：在没有 DOM 类型的环境里装配运行时与警报。
+ * Node 能力边界：没有 DOM 类型的环境里装配行情运行时与警报服务。
  *
- * 本文件的 import 图由 `tsconfig.node.json` 以 `lib: ["ESNext"]` 校验；
- * 用例再确认运行期同样不依赖浏览器全局。
+ * 本文件用 import 图表 `tsconfig.node.json` 的 `lib: ["ESNext"]` 校验；
+ * 任何误引 DOM 符号都会让这里的类型检查失败。
  */
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest'
@@ -11,10 +11,8 @@ import {
   createDefinitionRegistry,
   createMarketDataHost,
   createMarketRuntime,
-  createMemoryDocumentStore,
-  DEFAULT_ALERT_LIMITS,
+  createMemoryAlertStore,
   systemClock,
-  type AlertDocument,
 } from '../node.js'
 
 describe('core/node entry', () => {
@@ -26,12 +24,12 @@ describe('core/node entry', () => {
     const onError = vi.fn()
     const alerts = await createAlertRuntime({
       runtime,
-      document: createMemoryDocumentStore<AlertDocument>(null),
-      limits: DEFAULT_ALERT_LIMITS,
+      store: createMemoryAlertStore({ maxLogs: 1000 }),
       onError,
     })
     try {
-      expect(alerts.alerts.peek()).toEqual([])
+      expect(alerts.rules.peek()).toEqual([])
+      expect(alerts.triggers.peek()).toEqual([])
       expect(runtime.data).toBeDefined()
       expect(typeof document).toBe('undefined')
     } finally {

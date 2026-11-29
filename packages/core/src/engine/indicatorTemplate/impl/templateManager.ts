@@ -82,6 +82,7 @@ export class IndicatorTemplateManager implements IndicatorTemplateApi {
   private readonly archiveStore: DocumentStore<IndicatorTemplateArchive> =
     createIndexedDbDocumentStore<IndicatorTemplateArchive>({
       database: indicatorTemplateDatabase,
+      storeName: 'templates',
       key: 'archive',
       codec: { decode: decodeArchive, encode: (value) => value },
     })

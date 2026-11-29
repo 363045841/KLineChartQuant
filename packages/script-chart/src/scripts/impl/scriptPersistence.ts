@@ -8,6 +8,7 @@ import { decodeScriptWorkspace } from './scriptWorkspaceCodec.js'
 export function createIndexedDbScriptPersistence(): ScriptPersistence {
   const store = createIndexedDbDocumentStore({
     database: scriptDatabase,
+    storeName: 'scripts',
     key: 'documents',
     codec: { decode: decodeScriptWorkspace, encode: (value) => value },
   })

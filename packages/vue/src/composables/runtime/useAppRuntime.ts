@@ -1,6 +1,6 @@
 /** 浏览器应用组合根，页面内所有工作台消费同一份运行时。 */
 import {
-  createAlertRuntime, createDefinitionRegistry, createMarketRuntime, DEFAULT_ALERT_LIMITS,
+  createAlertRuntime, createDefinitionRegistry, createMarketRuntime,
   openBrowserAlertStore, systemClock, type AlertService, type MarketRuntime,
 } from '@363045841yyt/klinechart-core'
 import type { MarketDataContext } from '@363045841yyt/klinechart-core/market-data'
@@ -26,22 +26,23 @@ export function provideBrowserAppRuntime(context: MarketDataContext, scriptsEnab
   const alerts = shallowRef<AlertService | null>(null)
   const scripts = shallowRef<ScriptService>()
   let active = true
-  const openingAlerts = openBrowserAlertStore().then(async (document) => {
+  const openingAlerts = (async () => {
+    const store = openBrowserAlertStore({ maxLogs: 1000 })
     try {
-      const service = await createAlertRuntime({ runtime: market, document, limits: DEFAULT_ALERT_LIMITS, onError })
+      const service = await createAlertRuntime({ runtime: market, store, onError })
       if (active) alerts.value = service
       return service
     } catch (error) {
-      await document.dispose()
+      await store.dispose()
       throw error
     }
-  })
+  })()
   const openingScripts = scriptsEnabled ? openingAlerts.then(async (service) => {
     if (!active) return undefined
     const { createBrowserScriptService } = await import('../chart/scriptEditor/impl/createBrowserScriptService.js')
     return createBrowserScriptService({
       definitions,
-      isDefinitionReferenced: (id) => service.alerts.peek().some((rule) => rule.script.definitionId === id),
+      isDefinitionReferenced: (id) => service.rules.peek().some((rule) => rule.definitionId === id),
     })
   }) : undefined
   void openingAlerts.catch(onError)

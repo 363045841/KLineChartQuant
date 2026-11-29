@@ -4,7 +4,7 @@ import type { SymbolSpec } from './symbolSpec.js'
 import type { InstrumentDescriptor } from './provider/types.js'
 
 /** 判断任意值是否是完整的统一品种描述。 */
-function isInstrumentDescriptor(value: unknown): value is InstrumentDescriptor {
+export function isInstrumentDescriptor(value: unknown): value is InstrumentDescriptor {
   if (typeof value !== 'object' || value === null) return false
   const item = value as Record<string, unknown>
   return (

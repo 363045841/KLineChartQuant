@@ -2,16 +2,17 @@
 import 'fake-indexeddb/auto'
 import { expect, it } from 'vitest'
 import { createDatabaseDriver, databaseVersion, ensureStore } from '../impl/database.js'
-import type { DatabaseDefinition } from '../types.js'
+import type { DatabaseDefinition, StoreDefinition } from '../types.js'
 
 const STORE = 'records'
+const STORE_DEFINITION: StoreDefinition = { name: STORE }
 
 /** 只建 store 的基线定义。 */
 function baseline(name: string): DatabaseDefinition {
   return {
     name,
-    storeName: STORE,
-    steps: [{ version: 1, execute: (connection) => ensureStore(connection, STORE) }],
+    stores: [STORE_DEFINITION],
+    steps: [{ version: 1, execute: (connection) => ensureStore(connection, STORE_DEFINITION) }],
   }
 }
 
@@ -24,7 +25,7 @@ it('runs every step on a fresh database', async () => {
         version: 1,
         execute: (connection) => {
           calls.push(1)
-          ensureStore(connection, STORE)
+          ensureStore(connection, STORE_DEFINITION)
         },
       },
       { version: 2, execute: () => calls.push(2) },
@@ -60,7 +61,7 @@ it('runs only steps after the stored version and keeps existing data', async () 
   const definition: DatabaseDefinition = {
     ...baseline('migration-existing'),
     steps: [
-      { version: 1, execute: (connection) => ensureStore(connection, STORE) },
+      { version: 1, execute: (connection) => ensureStore(connection, STORE_DEFINITION) },
       { version: 2, execute: () => calls.push(2) },
     ],
   }

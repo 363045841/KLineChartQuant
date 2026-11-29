@@ -7,7 +7,12 @@
  * 与「读取失败」「业务校验失败」和「存储失败」混为一谈。
  */
 import { scopedPersistenceName } from '../persistence-scope.js'
-import type { DocumentDriver, DocumentKey, DocumentTransaction } from '../types.js'
+import type {
+  DocumentDriver,
+  DocumentEntry,
+  DocumentKey,
+  DocumentTransaction,
+} from '../types.js'
 import {
   blockedFailure,
   closedFailure,
@@ -30,8 +35,15 @@ export interface CreateIndexedDbDriverOptions {
 }
 
 /** 把契约键转成 IDB 可接受的键；数组键复制成可变数组，避免只读类型进入实现。 */
-function toIdbKey(key: DocumentKey): string | string[] {
-  return typeof key === 'string' ? key : [...key]
+function toIdbKey(key: DocumentKey): string | number | string[] {
+  return typeof key === 'string' || typeof key === 'number' ? key : [...key]
+}
+
+/** 把 IDB 主键还原成契约键；只接受驱动器自己写入的三种形状。 */
+function fromIdbKey(key: IDBValidKey): DocumentKey {
+  if (typeof key === 'string' || typeof key === 'number') return key
+  if (Array.isArray(key)) return key.map((segment) => String(segment))
+  throw new Error('Unsupported IndexedDB key')
 }
 
 /** 把事件回调形式的请求转成 Promise；失败时保留底层 DOMException。 */
@@ -144,10 +156,31 @@ export function createIndexedDbDriver(options: CreateIndexedDbDriverOptions): Do
         get: (storeName, key) =>
           requestResult(transaction.objectStore(storeName).get(toIdbKey(key))),
         put: async (storeName, value, key) => {
-          await requestResult(transaction.objectStore(storeName).put(value, toIdbKey(key)))
+          const store = transaction.objectStore(storeName)
+          const request =
+            key === undefined ? store.put(value) : store.put(value, toIdbKey(key))
+          return fromIdbKey(await requestResult(request))
         },
         delete: async (storeName, key) => {
           await requestResult(transaction.objectStore(storeName).delete(toIdbKey(key)))
+        },
+        entries: (storeName, options) => {
+          const limit = options?.limit
+          return new Promise<readonly DocumentEntry[]>((resolve, reject) => {
+            const collected: DocumentEntry[] = []
+            const request = transaction.objectStore(storeName).openCursor()
+            request.onsuccess = () => {
+              const cursor = request.result
+              // 到达上限时不再 continue，事务随后自然提交。
+              if (cursor === null || (limit !== undefined && collected.length >= limit)) {
+                resolve(collected)
+                return
+              }
+              collected.push({ key: fromIdbKey(cursor.primaryKey), value: cursor.value })
+              cursor.continue()
+            }
+            request.onerror = () => reject(request.error)
+          })
         },
       }
       try {

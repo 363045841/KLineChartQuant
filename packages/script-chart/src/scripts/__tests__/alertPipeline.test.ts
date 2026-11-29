@@ -8,11 +8,9 @@ import {
 } from '@363045841yyt/klinechart-core'
 import { createBuiltinMarketDataContext } from '@363045841yyt/klinechart-core/market-data/sources'
 import {
-  type AlertDocument,
   createAlertService,
-  DEFAULT_ALERT_LIMITS,
+  createMemoryAlertStore,
 } from '@363045841yyt/klinechart-core'
-import { createMemoryDocumentStore } from '@363045841yyt/klinechart-core/persistence'
 import { createScriptService } from '../impl/createScriptService.js'
 import { makeSymbolSpec } from '../../../../core/src/engine/data/__tests__/helpers/symbolSpecFixture.js'
 import { testScriptPool } from './helpers/scriptTestPool.js'
@@ -67,18 +65,20 @@ describe('alert pipeline', () => {
     const alerts = await createAlertService({
       hub,
       definitions,
-      document: createMemoryDocumentStore<AlertDocument>(null),
+      store: createMemoryAlertStore({ maxLogs: 1000 }),
       acquireBars: () => () => {},
       clock: systemClock,
-      limits: DEFAULT_ALERT_LIMITS,
       onError: (error) => {
         throw error
       },
     })
     alerts.create({
       name: 'cross 10',
-      script: { definitionId: 'PipelineAlert', inputs: { price: 10 } },
-      symbol: SYMBOL,
+      definitionId: 'PipelineAlert',
+      inputs: { price: 10 },
+      instrument: SYMBOL.instrument,
+      period: SYMBOL.period ?? '1min',
+      adjust: SYMBOL.adjust ?? 'none',
       message: '{{message}}',
       channels: ['in-app'],
     })
@@ -106,12 +106,13 @@ describe('alert pipeline', () => {
       live: true,
     })
 
-    await vi.waitFor(() => expect(alerts.fires.peek()).toHaveLength(1))
-    expect(alerts.fires.peek()[0]).toMatchObject({
+    await vi.waitFor(() => expect(alerts.triggers.peek()).toHaveLength(1))
+    expect(alerts.triggers.peek()[0]).toMatchObject({
       message: '价格上穿 10',
       price: 11,
       barTime: 2,
-      source: { ticker: 'BTCUSDT', interval: '1min' },
+      ticker: 'BTCUSDT',
+      period: '1min',
     })
     await alerts.dispose()
     runtime.dispose()

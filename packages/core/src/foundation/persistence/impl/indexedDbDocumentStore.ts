@@ -9,9 +9,10 @@ import { createDatabaseDriver } from '../migration/impl/database.js'
 import type { DocumentKey, DocumentStore, PersistenceCodec } from '../types.js'
 import { createDocumentStore } from './documentStore.js'
 
-/** 创建 IndexedDB 文档仓库的选项；库名、store 与迁移由定义提供。 */
+/** 创建 IndexedDB 文档仓库的选项；库、store、键与编解码都显式给出。 */
 export interface CreateIndexedDbDocumentStoreOptions<T> {
   readonly database: DatabaseDefinition
+  readonly storeName: string
   readonly key: DocumentKey
   readonly codec: PersistenceCodec<T>
 }
@@ -19,7 +20,7 @@ export interface CreateIndexedDbDocumentStoreOptions<T> {
 /**
  * 创建自包含的 IndexedDB 文档仓库。
  *
- * @param options - 数据库定义、文档键与编解码
+ * @param options - 数据库定义、store 名、文档键与编解码
  * @returns 释放时一并关闭连接的仓库
  */
 export function createIndexedDbDocumentStore<T>(
@@ -28,7 +29,7 @@ export function createIndexedDbDocumentStore<T>(
   const driver = createDatabaseDriver(options.database)
   const store = createDocumentStore<T>({
     driver,
-    storeName: options.database.storeName,
+    storeName: options.storeName,
     key: options.key,
     codec: options.codec,
   })

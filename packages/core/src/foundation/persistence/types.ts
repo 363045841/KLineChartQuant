@@ -17,15 +17,32 @@ export interface PersistenceCodec<T> {
 /**
  * 文档键。
  *
- * 字符串用于单文档仓库；字符串数组用于同一 store 内按维度分区。两种形状都必须被驱动支持。
+ * 字符串用于单文档仓库；数字用于自增主键；字符串数组用于同一 store 内按维度分区。
+ * 三种形状都必须被驱动支持。
  */
-export type DocumentKey = string | readonly string[]
+export type DocumentKey = string | number | readonly string[]
+
+/** 一次记录读取的结果；key 是存储主键，value 是原始值。 */
+export interface DocumentEntry {
+  readonly key: DocumentKey
+  readonly value: unknown
+}
 
 /** 一个事务内可用的最小能力；同一事务内的读写天然有序。 */
 export interface DocumentTransaction {
   get(storeName: string, key: DocumentKey): Promise<unknown>
-  put(storeName: string, value: unknown, key: DocumentKey): Promise<void>
+  /**
+   * 写入一条记录。
+   *
+   * 省略 key 时由 store 的 keyPath 或自增键生成；返回实际使用的键。
+   */
+  put(storeName: string, value: unknown, key?: DocumentKey): Promise<DocumentKey>
   delete(storeName: string, key: DocumentKey): Promise<void>
+  /** 按主键升序读取记录；limit 截断，不改变顺序。 */
+  entries(
+    storeName: string,
+    options?: { readonly limit?: number },
+  ): Promise<readonly DocumentEntry[]>
 }
 
 /** 文档仓库的底层驱动；生命周期由创建它的组合根负责。 */

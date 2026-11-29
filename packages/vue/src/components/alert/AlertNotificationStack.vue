@@ -3,16 +3,16 @@
 -->
 <template>
   <section v-if="visible.length > 0" class="alert-notification-stack" role="log" aria-live="polite">
-    <article v-for="fire in visible" :key="fire.id" class="alert-card">
+    <article v-for="trigger in visible" :key="trigger.id" class="alert-card">
       <div class="alert-card__body">
         <span class="alert-card__head">
-          <span class="alert-card__source">{{ fire.source.ticker }} · {{ fire.source.interval }}</span>
-          <span class="alert-card__time">{{ formatTime(fire.firedAt) }}</span>
+          <span class="alert-card__source">{{ trigger.ticker }} · {{ trigger.period }}</span>
+          <span class="alert-card__time">{{ formatTime(trigger.triggeredAt) }}</span>
         </span>
-        <span class="alert-card__message">{{ fire.message }}</span>
-        <span class="alert-card__meta">{{ fire.price }}</span>
+        <span class="alert-card__message">{{ trigger.message }}</span>
+        <span class="alert-card__meta">{{ trigger.price }}</span>
       </div>
-      <BaseIconButton label="关闭通知" size="xs" @click="dismiss(fire.id)">
+      <BaseIconButton label="关闭通知" size="xs" @click="dismiss(trigger.id)">
         <IconTablerX aria-hidden="true" />
       </BaseIconButton>
     </article>
@@ -20,7 +20,7 @@
 </template>
 
 <script setup lang="ts">
-  import type { AlertFire, AlertService } from '@363045841yyt/klinechart-core/controllers'
+  import type { AlertService, AlertTrigger } from '@363045841yyt/klinechart-core/controllers'
   import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
   import { onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
   import IconTablerX from '~icons/tabler/x'
@@ -32,8 +32,8 @@
 
   const props = defineProps<{ alerts: AlertService }>()
 
-  const visible = shallowRef<readonly AlertFire[]>([])
-  const timers = new Map<string, ReturnType<typeof setTimeout>>()
+  const visible = shallowRef<readonly AlertTrigger[]>([])
+  const timers = new Map<number, ReturnType<typeof setTimeout>>()
   let audio: AudioContext | undefined
 
   function enableAudio(): void {
@@ -60,24 +60,24 @@
   }
 
   /** 移除一张卡片并清理它的计时器。 */
-  function dismiss(id: string): void {
+  function dismiss(id: number): void {
     const timer = timers.get(id)
     if (timer !== undefined) clearTimeout(timer)
     timers.delete(id)
-    visible.value = visible.value.filter((fire) => fire.id !== id)
+    visible.value = visible.value.filter((trigger) => trigger.id !== id)
   }
 
   /** 新触发插到最前；超过上限时移除最旧的一张。 */
-  function push(fire: AlertFire): void {
-    visible.value = [fire, ...visible.value]
+  function push(trigger: AlertTrigger): void {
+    visible.value = [trigger, ...visible.value]
     while (visible.value.length > MAX_CARDS) {
       const oldest = visible.value[visible.value.length - 1]
       if (!oldest) break
       dismiss(oldest.id)
     }
     timers.set(
-      fire.id,
-      setTimeout(() => dismiss(fire.id), CARD_LIFETIME_MS),
+      trigger.id,
+      setTimeout(() => dismiss(trigger.id), CARD_LIFETIME_MS),
     )
   }
 

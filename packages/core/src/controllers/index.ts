@@ -32,14 +32,14 @@ export {
   SCRIPT_REFERENCE_TOPICS,
 } from '../features/agent/index.js'
 export type {
-  Alert,
   AlertChannel,
   AlertDraft,
-  AlertFire,
   AlertFrequency,
-  AlertId,
+  AlertRule,
+  AlertRuleId,
   AlertService,
   AlertStatus,
+  AlertTrigger,
 } from '../features/alerts/types.js'
 export {
   FIVE_DAY_TIME_SHARE_PERIOD,

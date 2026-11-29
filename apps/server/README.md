@@ -8,12 +8,12 @@ Node 宿主复用浏览器的行情、定义、脚本执行、计算和警报模
 
 ```bash
 pnpm --filter @363045841yyt/klinechart-server... build
-node apps/server/dist/main.js --port=8787 --db=./data/state.db --scripts=./data/scripts --workers=4 --sources=gotdx,binance
+node apps/server/dist/main.js --port=8787 --db=./data/state.db --scripts=./data/scripts --workers=4 --sources=gotdx,binance --max-logs=1000
 ```
 
-参数全部必填。数据库的父目录需提前创建。`--workers` 是执行线程数，另有一条编译线程。`--sources` 只启用指定的内置数据源。
+参数全部必填。数据库的父目录需提前创建。`--workers` 是执行线程数，另有一条编译线程。`--sources` 只启用指定的内置数据源。`--max-logs` 是触发记录的全局滚动窗口，写满后丢弃最旧记录。
 
-服务监听 `127.0.0.1`，开放 `GET /health`、`GET /alerts` 和 `GET /fires`。警报规则与触发记录通过同一个 SQLite 文档提交，首次启动会导入旧的两份文档。外部投递渠道可订阅 `AlertService` 的通知。
+服务监听 `127.0.0.1`，开放 `GET /health`、`GET /rules` 和 `GET /triggers`。警报规则与触发记录分别存放在两张 SQLite 表里，触发记录只追加，超过 `--max-logs` 时丢弃最旧一条。外部投递渠道可订阅 `AlertService` 的通知。
 
 ```bash
 pnpm --filter @363045841yyt/klinechart-server test:node

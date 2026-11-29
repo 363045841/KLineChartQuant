@@ -88,7 +88,7 @@ describe('useAlertPanel', () => {
 
       panel.confirmParams({ price: 120 })
       await settle()
-      expect(service.get(rule.id)?.script.inputs).toEqual({ price: 120 })
+      expect(service.get(rule.id)?.inputs).toEqual({ price: 120 })
       expect(panel.paramsVisible.value).toBe(false)
     } finally {
       await dispose()
@@ -139,7 +139,7 @@ describe('useAlertPanel', () => {
     try {
       const rule = service.create(draft(CURRENT))
       await settle()
-      const missing = { ...rule, script: { definitionId: 'MissingScript', inputs: {} } }
+      const missing = { ...rule, definitionId: 'MissingScript' }
 
       panel.openParams(missing)
       expect(panel.paramsVisible.value).toBe(false)

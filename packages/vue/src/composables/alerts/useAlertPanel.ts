@@ -5,7 +5,7 @@
  */
 import type { InstrumentDescriptor } from '@363045841yyt/klinechart-core/market-data'
 import {
-  type Alert,
+  type AlertRule,
   type AlertScriptDefinition,
   createAlertCatalog,
   type AlertService,
@@ -26,7 +26,7 @@ export type AlertParamsState = 'ready' | 'no-params' | 'no-script'
 
 /** 规则行投影：脚本查找、标签与参数状态在进入模板前一次算好。 */
 export interface AlertRuleRow {
-  readonly rule: Alert
+  readonly rule: AlertRule
   readonly label: string
   readonly name?: string
   readonly paramsState: AlertParamsState
@@ -66,10 +66,10 @@ function groupLabel(instrument: InstrumentDescriptor): string {
  * @returns 模板可直接消费的行视图
  */
 export function projectAlertRule(
-  rule: Alert,
+  rule: AlertRule,
   scripts: readonly AlertScriptDefinition[],
 ): AlertRuleRow {
-  const script = scripts.find((item) => item.id === rule.script.definitionId)
+  const script = scripts.find((item) => item.id === rule.definitionId)
   const paramsState: AlertParamsState = !script
     ? 'no-script'
     : script.inputs.length === 0
@@ -98,7 +98,7 @@ export function projectAlertRule(
 export function useAlertPanel(options: AlertPanelOptions) {
   const scripts = coreSignalToVueRef(createAlertCatalog(options.definitions))
   const rules = useSignalSource(
-    () => options.alerts()?.alerts,
+    () => options.alerts()?.rules,
     (value) => value,
     () => [],
   )
@@ -115,18 +115,18 @@ export function useAlertPanel(options: AlertPanelOptions) {
     error.value = null
   }
 
-  function scriptFor(rule: Alert): AlertScriptDefinition | undefined {
-    return scripts.value.find((script) => script.id === rule.script.definitionId)
+  function scriptFor(rule: AlertRule): AlertScriptDefinition | undefined {
+    return scripts.value.find((script) => script.id === rule.definitionId)
   }
 
   const groups = computed<readonly AlertGroup[]>(() => {
     const byKey = new Map<string, { instrument: InstrumentDescriptor; rows: AlertRuleRow[] }>()
     for (const rule of rules.value) {
-      const key = symbolIdentityKey(rule.symbol.instrument)
+      const key = symbolIdentityKey(rule.instrument)
       const row = projectAlertRule(rule, scripts.value)
       const group = byKey.get(key)
       if (group) group.rows.push(row)
-      else byKey.set(key, { instrument: rule.symbol.instrument, rows: [row] })
+      else byKey.set(key, { instrument: rule.instrument, rows: [row] })
     }
     return [...byKey.entries()]
       .map(([key, group]) => ({
@@ -149,7 +149,7 @@ export function useAlertPanel(options: AlertPanelOptions) {
     collapsedGroups.value = next
   }
 
-  function setEnabled(rule: Alert, enabled: boolean): void {
+  function setEnabled(rule: AlertRule, enabled: boolean): void {
     try {
       options.alerts()?.setEnabled(rule.id, enabled)
       clearError()
@@ -158,7 +158,7 @@ export function useAlertPanel(options: AlertPanelOptions) {
     }
   }
 
-  function removeRule(rule: Alert): void {
+  function removeRule(rule: AlertRule): void {
     try {
       options.alerts()?.remove(rule.id)
       clearError()
@@ -181,12 +181,12 @@ export function useAlertPanel(options: AlertPanelOptions) {
     for (const input of script.inputs) {
       if (input.default !== undefined) values[input.key] = input.default
     }
-    return { ...values, ...scalarInputs(rule.script.inputs) }
+    return { ...values, ...scalarInputs(rule.inputs) }
   })
 
-  function openParams(rule: Alert): void {
+  function openParams(rule: AlertRule): void {
     if (!scriptFor(rule)) {
-      error.value = `脚本不可用：${rule.script.definitionId}`
+      error.value = `脚本不可用：${rule.definitionId}`
       paramsRuleId.value = null
       paramsVisible.value = false
       return
@@ -205,9 +205,7 @@ export function useAlertPanel(options: AlertPanelOptions) {
     const script = paramsScript.value
     if (!rule || !script) return
     try {
-      options.alerts()?.update(rule.id, {
-        script: { definitionId: script.id, inputs: values },
-      })
+      options.alerts()?.update(rule.id, { inputs: values })
       paramsVisible.value = false
       clearError()
     } catch (cause) {

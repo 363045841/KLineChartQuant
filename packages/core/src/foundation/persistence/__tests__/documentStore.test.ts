@@ -10,7 +10,7 @@ import { createDocumentStore } from '../impl/documentStore.js'
 import { createIndexedDbDocumentStore } from '../impl/indexedDbDocumentStore.js'
 import { createMemoryDocumentStore } from '../impl/memoryDocumentStore.js'
 import { ensureStore } from '../migration/impl/database.js'
-import type { DatabaseDefinition } from '../migration/types.js'
+import type { DatabaseDefinition, StoreDefinition } from '../migration/types.js'
 import type {
   DocumentDriver,
   DocumentKey,
@@ -23,10 +23,11 @@ const STORE_NAME = 'records'
 const KEY = 'current'
 
 /** 测试库定义：IndexedDB 适配器只接受已定义好的库。 */
+const STORE: StoreDefinition = { name: STORE_NAME }
 const database: DatabaseDefinition = {
   name: DATABASE_NAME,
-  storeName: STORE_NAME,
-  steps: [{ version: 1, execute: (connection) => ensureStore(connection, STORE_NAME) }],
+  stores: [STORE],
+  steps: [{ version: 1, execute: (connection) => ensureStore(connection, STORE) }],
 }
 
 const codec: PersistenceCodec<string[]> = {
@@ -108,6 +109,7 @@ function indexedDbHarness(): StoreHarness {
     createStore<T>(storeCodec: PersistenceCodec<T>) {
       const store = createIndexedDbDocumentStore<T>({
         database,
+        storeName: STORE_NAME,
         key: KEY,
         codec: storeCodec,
       })
@@ -237,6 +239,7 @@ describe('driver ownership', () => {
   it('closes the connection it created itself', async () => {
     const store = createIndexedDbDocumentStore<string[]>({
       database,
+      storeName: STORE_NAME,
       key: KEY,
       codec,
     })

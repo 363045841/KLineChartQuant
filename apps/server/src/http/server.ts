@@ -4,13 +4,13 @@
  * 先只读；写入与实时推送后续接入，不改变现有路由形状。
  */
 import { createServer, type Server, type ServerResponse } from 'node:http'
-import type { Alert, AlertFire } from '@363045841yyt/klinechart-core/node'
+import type { AlertRule, AlertTrigger } from '@363045841yyt/klinechart-core/node'
 
 /** 接口依赖：由组合根提供当前快照。 */
 export interface HttpHandlers {
   health(): unknown
-  alerts(): readonly Alert[]
-  fires(): readonly AlertFire[]
+  rules(): readonly AlertRule[]
+  triggers(): readonly AlertTrigger[]
 }
 
 /** 统一写回 JSON；编码失败直接抛出，由调用方转成 500。 */
@@ -40,11 +40,11 @@ export function createHttpServer(handlers: HttpHandlers): Server {
         case '/health':
           writeJson(response, 200, handlers.health())
           return
-        case '/alerts':
-          writeJson(response, 200, handlers.alerts())
+        case '/rules':
+          writeJson(response, 200, handlers.rules())
           return
-        case '/fires':
-          writeJson(response, 200, handlers.fires())
+        case '/triggers':
+          writeJson(response, 200, handlers.triggers())
           return
         default:
           writeJson(response, 404, { error: 'not-found' })

@@ -46,8 +46,8 @@ describe('useAlertDraft', () => {
 
       const rules = service.list()
       expect(rules).toHaveLength(1)
-      expect(rules[0]?.symbol.instrument.id).toBe(BTC.id)
-      expect(rules[0]?.symbol.period).toBe('1min')
+      expect(rules[0]?.instrument.id).toBe(BTC.id)
+      expect(rules[0]?.period).toBe('1min')
     } finally {
       await dispose()
     }
@@ -76,7 +76,7 @@ describe('useAlertDraft', () => {
       expect(state.confirm()).toBe(true)
       await settle()
 
-      expect(service.list().map((rule) => rule.symbol.instrument.symbol)).toEqual(['ETHUSDT'])
+      expect(service.list().map((rule) => rule.instrument.symbol)).toEqual(['ETHUSDT'])
     } finally {
       await dispose()
     }

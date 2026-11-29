@@ -4,12 +4,15 @@
  * 数据库版本与文档版本解耦：这里固定为已发布的 1。
  */
 import { ensureStore } from '@/foundation/persistence/migration/impl/database.js'
-import type { DatabaseDefinition } from '@/foundation/persistence/migration/types.js'
+import type {
+  DatabaseDefinition,
+  StoreDefinition,
+} from '@/foundation/persistence/migration/types.js'
 
-const STORE_NAME = 'templates'
+const STORE: StoreDefinition = { name: 'templates' }
 
 export const indicatorTemplateDatabase: DatabaseDefinition = {
   name: '@363045841yyt/klinechart-indicator-templates',
-  storeName: STORE_NAME,
-  steps: [{ version: 1, execute: (database) => ensureStore(database, STORE_NAME) }],
+  stores: [STORE],
+  steps: [{ version: 1, execute: (database) => ensureStore(database, STORE) }],
 }

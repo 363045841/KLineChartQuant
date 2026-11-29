@@ -63,6 +63,7 @@ let watchlistPersistence: DocumentStore<SearchableSymbol[]> | null = null
 function watchlistStore(): DocumentStore<SearchableSymbol[]> {
   watchlistPersistence ??= createIndexedDbDocumentStore<SearchableSymbol[]>({
     database: watchlistDatabase,
+    storeName: 'watchlist',
     key: WATCHLIST_ITEMS_KEY,
     codec: watchlistCodec,
   })
@@ -89,6 +90,7 @@ let watchlistGroupingPersistence: DocumentStore<WatchlistGrouping> | null = null
 function watchlistGroupingStore(): DocumentStore<WatchlistGrouping> {
   watchlistGroupingPersistence ??= createIndexedDbDocumentStore<WatchlistGrouping>({
     database: watchlistDatabase,
+    storeName: 'watchlist',
     key: WATCHLIST_GROUPING_KEY,
     codec: watchlistGroupingCodec,
   })

@@ -31,8 +31,8 @@ async function main(): Promise<void> {
         enabled: root.runtime.market.registry.getConfig(provider.source.id).enabled,
       })),
     }),
-    alerts: () => root.alerts.alerts.peek(),
-    fires: () => root.alerts.fires.peek(),
+    rules: () => root.alerts.rules.peek(),
+    triggers: () => root.alerts.triggers.peek(),
   })
 
   /** 关闭顺序：停止接收请求，再释放运行时。 */

@@ -5,12 +5,15 @@
  * 不要动这里。
  */
 import { ensureStore } from '@/foundation/persistence/migration/impl/database.js'
-import type { DatabaseDefinition } from '@/foundation/persistence/migration/types.js'
+import type {
+  DatabaseDefinition,
+  StoreDefinition,
+} from '@/foundation/persistence/migration/types.js'
 
-const STORE_NAME = 'layouts'
+const STORE: StoreDefinition = { name: 'layouts' }
 
 export const layoutDatabase: DatabaseDefinition = {
   name: '@363045841yyt/klinechart-layouts',
-  storeName: STORE_NAME,
-  steps: [{ version: 4, execute: (database) => ensureStore(database, STORE_NAME) }],
+  stores: [STORE],
+  steps: [{ version: 4, execute: (database) => ensureStore(database, STORE) }],
 }

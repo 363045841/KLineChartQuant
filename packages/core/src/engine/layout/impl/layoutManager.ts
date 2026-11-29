@@ -106,6 +106,7 @@ export class LayoutManager implements LayoutApi {
   ) {
     this.archiveStore = createIndexedDbDocumentStore<LayoutArchive>({
       database: layoutDatabase,
+      storeName: 'layouts',
       // 每个工作区独立占用自己的归档键，避免跨工作区写入覆盖。
       key: options.storageId === undefined ? 'documents' : ['documents', options.storageId],
       codec: { decode: decodeArchive, encode: (value) => value },

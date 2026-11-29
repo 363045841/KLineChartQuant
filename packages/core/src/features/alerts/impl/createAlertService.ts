@@ -1,8 +1,9 @@
 /**
- * 警报服务：消费计算中枢的结果，负责频率、冷却、过期、日志与投递。
+ * 警报服务：消费计算中枢的结果，负责频率、冷却、过期、触发记录与投递。
  *
  * 规则只声明脚本、品种、参数与投递策略；触发条件完全由脚本定义。
- * 时钟、容量策略与错误出口都由宿主注入，服务内不提供任何默认值。
+ * 规则与触发记录分别持久化；触发只追加一条，运行态（最近触发、执行失败）
+ * 只存在内存，启动时从触发记录重建。
  */
 import type { SymbolSpec } from '@/data/symbolSpec.js'
 import { ORIGINAL_BAR_AGGREGATION } from '@/data/provider/types.js'
@@ -20,38 +21,30 @@ import {
 } from '../../../engine/calculation/index.js'
 import type { DefinitionRegistry } from '../../../engine/indicators/registry/index.js'
 import { ALERT_ERROR_CODES, KLineChartError } from '../../../errors.js'
-import type { DocumentStore } from '@/foundation/persistence/types.js'
-import {
-  asReadonlySignal,
-  createSignal,
-} from '../../../foundation/reactivity/signal.js'
+import { asReadonlySignal, createSignal } from '../../../foundation/reactivity/signal.js'
 import type { Clock } from '../../../foundation/utils/clock.js'
 import { deepFreezeSnapshot } from '../../../foundation/utils/deepFreezeSnapshot.js'
 import { generateUUID } from '../../../foundation/utils/uuid.js'
 import type {
-  Alert,
   AlertChannel,
   AlertDraft,
-  AlertFire,
   AlertFrequency,
-  AlertLimits,
+  AlertRule,
+  AlertRuleId,
   AlertService,
+  AlertStore,
+  AlertTrigger,
+  AlertTriggerDraft,
 } from '../types.js'
-import {
-  ALERT_DOCUMENT_VERSION,
-  type AlertDocument,
-} from './alertCodec.js'
 import { alertStatus } from './alertStatus.js'
 
 interface AlertServiceDependencies {
   readonly hub: CalculationHub
   readonly definitions: DefinitionRegistry
-  readonly document: DocumentStore<AlertDocument>
+  readonly store: AlertStore
   readonly acquireBars: (symbol: SymbolSpec) => () => void
   /** 时间来源；频率、冷却与过期判断共用。 */
   readonly clock: Clock
-  /** 容量策略；由宿主显式给出。 */
-  readonly limits: AlertLimits
   /** 持久化与投递失败的唯一出口。 */
   readonly onError: (error: unknown) => void
 }
@@ -61,7 +54,17 @@ interface RuleEvaluation {
   pendingClose?: ScriptAlertEvent
 }
 
-/** 规则与图表使用行情服务定义的同一个序列键。 */
+/** 最近一次触发的运行态；只存在内存，启动时从触发记录恢复。 */
+interface LastTrigger {
+  readonly at: number
+  readonly barTime?: number
+}
+
+/** 规则绑定与图表使用同一个序列选择。 */
+function ruleSymbol(rule: AlertRule): SymbolSpec {
+  return { instrument: rule.instrument, period: rule.period, adjust: rule.adjust }
+}
+
 function alertSeries(symbol: SymbolSpec) {
   return resolveBarsSelection(symbol, ORIGINAL_BAR_AGGREGATION)
 }
@@ -73,7 +76,7 @@ function readScript(definitions: DefinitionRegistry, id: string) {
 }
 
 function validateDraft(draft: AlertDraft): void {
-  alertSeries(draft.symbol)
+  alertSeries({ instrument: draft.instrument, period: draft.period, adjust: draft.adjust })
   if (
     !draft.name.trim() ||
     !draft.message ||
@@ -96,18 +99,16 @@ function validateDraft(draft: AlertDraft): void {
   }
 }
 
-function scriptReference(
-  definitions: DefinitionRegistry,
-  script: Alert['script'],
-): Alert['script'] {
-  const definition = readScript(definitions, script.definitionId)
-  if (!definition) {
+/** 校验脚本存在并返回规范化引用。 */
+function scriptDefinitionId(definitions: DefinitionRegistry, definitionId: string): string {
+  const script = readScript(definitions, definitionId)
+  if (!script) {
     throw new KLineChartError(
       ALERT_ERROR_CODES.INVALID_CONDITION,
-      `Alert requires a registered alert script: ${script.definitionId}`,
+      `Alert requires a registered alert script: ${definitionId}`,
     )
   }
-  return { definitionId: definition.id, inputs: script.inputs }
+  return script.id
 }
 
 function isScalar(value: unknown): value is number | string | boolean {
@@ -132,55 +133,86 @@ function calculationInputs(
   return inputs
 }
 
-function canEvaluate(alert: Alert, frequency: AlertFrequency, now: number): boolean {
-  const status = alertStatus(alert, frequency, now)
+function canEvaluate(
+  rule: AlertRule,
+  frequency: AlertFrequency,
+  now: number,
+  lastTriggeredAt: number | undefined,
+  lastError: string | undefined,
+): boolean {
+  const status = alertStatus(rule, frequency, now, lastTriggeredAt, lastError)
   return status === 'active' || status === 'error'
 }
 
-function makeFire(alert: Alert, event: ScriptAlertEvent, firedAt: number): AlertFire {
-  const ticker = alert.symbol.instrument.symbol
-  const interval = alertSeries(alert.symbol).period
+/** 把脚本事件渲染成一条待追加的触发记录。 */
+function makeTrigger(
+  rule: AlertRule,
+  event: ScriptAlertEvent,
+  triggeredAt: number,
+): AlertTriggerDraft {
   const tokens = new Map([
-    ['ticker', ticker],
-    ['interval', interval],
+    ['ticker', rule.instrument.symbol],
+    ['interval', rule.period],
     ['close', String(event.price)],
     ['time', String(event.barTime)],
     ['message', event.message],
   ])
-  const message = alert.message.replace(/\{\{(\w+)\}\}/g, (token, name: string) => tokens.get(name) ?? token)
-  return Object.freeze({
-    id: generateUUID(),
-    alertId: alert.id,
-    firedAt,
-    source: Object.freeze({ ticker, interval }),
-    message,
-    price: event.price,
+  const message = rule.message.replace(
+    /\{\{(\w+)\}\}/g,
+    (token, name: string) => tokens.get(name) ?? token,
+  )
+  return {
+    ruleId: rule.id,
+    triggeredAt,
     barTime: event.barTime,
-  })
+    ticker: rule.instrument.symbol,
+    period: rule.period,
+    price: event.price,
+    message,
+  }
 }
 
 export async function createAlertService(deps: AlertServiceDependencies): Promise<AlertService> {
-  const { definitions, clock, limits, onError: reportError } = deps
-  const restored = await deps.document.read()
-  const rules = new Map((restored?.alerts ?? []).map((rule) => [rule.id, rule]))
-  let history = (restored?.fires ?? []).slice(0, limits.maxFires)
-  const alerts = createSignal<readonly Alert[]>(Object.freeze([...rules.values()]))
-  const fires = createSignal<readonly AlertFire[]>(Object.freeze(history))
-  const evaluations = new Map<string, RuleEvaluation>()
+  const { definitions, clock, onError: reportError } = deps
+  const rules = new Map<AlertRuleId, AlertRule>(
+    (await deps.store.rules.list()).map((rule) => [rule.id, rule]),
+  )
+  const history = await deps.store.triggers.list()
+  const lastTriggered = new Map<AlertRuleId, LastTrigger>()
+  // 记录从新到旧，首条即该规则的最近一次触发。
+  for (const trigger of history) {
+    if (!lastTriggered.has(trigger.ruleId)) {
+      lastTriggered.set(trigger.ruleId, { at: trigger.triggeredAt, barTime: trigger.barTime })
+    }
+  }
+  const errors = new Map<AlertRuleId, string>()
+  const rulesSignal = createSignal<readonly AlertRule[]>(snapshotRules())
+  const triggersSignal = createSignal<readonly AlertTrigger[]>(history)
+  const evaluations = new Map<AlertRuleId, RuleEvaluation>()
   const leases = new Map<FeedKey, () => void>()
-  const listeners = new Map<AlertChannel, Set<(fire: AlertFire) => void>>()
-  let routes = new Map<string, string[]>()
-  let writes = Promise.resolve()
+  const listeners = new Map<AlertChannel, Set<(trigger: AlertTrigger) => void>>()
+  let routes = new Map<string, AlertRuleId[]>()
+  let writes: Promise<void> = Promise.resolve()
   let disposed = false
 
-  function publish(rulesChanged: boolean, historyChanged = false, deliver?: () => void): void {
-    const snapshot = { version: ALERT_DOCUMENT_VERSION, alerts: Object.freeze([...rules.values()]), fires: Object.freeze(history) } satisfies AlertDocument
-    writes = writes.then(async () => {
-      await deps.document.write(snapshot)
-      if (historyChanged) fires.set(snapshot.fires)
-      deliver?.()
-    }).catch(reportError)
-    if (rulesChanged) alerts.set(snapshot.alerts)
+  /** 规则快照合并运行时错误；错误不进入持久层。 */
+  function snapshotRules(): readonly AlertRule[] {
+    return Object.freeze(
+      [...rules.values()].map((rule) => {
+        const error = errors.get(rule.id)
+        return error === undefined ? rule : Object.freeze({ ...rule, lastError: error })
+      }),
+    )
+  }
+
+  function publishRules(): void {
+    rulesSignal.set(snapshotRules())
+  }
+
+  /** 串行执行持久化；失败统一交给宿主，不回退到内存状态。 */
+  function enqueue(run: () => Promise<void>): void {
+    if (disposed) return
+    writes = writes.then(run).catch(reportError)
   }
 
   function updatePlan(): void {
@@ -188,14 +220,18 @@ export async function createAlertService(deps: AlertServiceDependencies): Promis
     const requests = new Map<FeedKey, Map<string, CalculationRequest>>()
     routes = new Map()
     const now = clock.now()
-    for (const alert of rules.values()) {
-      if (!alert.enabled) continue
-      const script = readScript(definitions, alert.script.definitionId)
-      if (!script || !canEvaluate(alert, script.frequency, now)) continue
-      const feed = seriesSelectionKey(alertSeries(alert.symbol))
+    for (const rule of rules.values()) {
+      if (!rule.enabled) continue
+      const script = readScript(definitions, rule.definitionId)
+      if (!script) continue
+      if (!canEvaluate(rule, script.frequency, now, lastTriggered.get(rule.id)?.at, errors.get(rule.id))) {
+        continue
+      }
+      const symbol = ruleSymbol(rule)
+      const feed = seriesSelectionKey(alertSeries(symbol))
       const request = {
         definitionId: script.id,
-        inputs: calculationInputs(script.defaults, alert.script.inputs),
+        inputs: calculationInputs(script.defaults, rule.inputs),
       }
       const key = createLocalCalculationKey(request)
       const route = createCalculationKey(feed, key)
@@ -203,12 +239,12 @@ export async function createAlertService(deps: AlertServiceDependencies): Promis
       if (!forFeed) {
         forFeed = new Map()
         requests.set(feed, forFeed)
-        symbols.set(feed, alert.symbol)
+        symbols.set(feed, symbol)
       }
       forFeed.set(key, { ...request, key })
       const ids = routes.get(route)
-      if (ids) ids.push(alert.id)
-      else routes.set(route, [alert.id])
+      if (ids) ids.push(rule.id)
+      else routes.set(route, [rule.id])
     }
     client.setPlan([...requests].map(([feed, group]) => ({ feed, requests: [...group.values()] })))
     for (const [feed, release] of leases) {
@@ -226,44 +262,48 @@ export async function createAlertService(deps: AlertServiceDependencies): Promis
     }
   }
 
-  function recordFires(id: string, events: readonly ScriptAlertEvent[], frequency: AlertFrequency): void {
-    const original = rules.get(id)
-    if (!original) return
+  function recordTriggers(
+    ruleId: AlertRuleId,
+    events: readonly ScriptAlertEvent[],
+    frequency: AlertFrequency,
+  ): void {
+    const rule = rules.get(ruleId)
+    if (!rule) return
     const timestamp = clock.now()
-    const status = alertStatus(original, frequency, timestamp)
+    const previous = lastTriggered.get(ruleId)
+    const status = alertStatus(rule, frequency, timestamp, previous?.at, errors.get(ruleId))
     if (status === 'expired') updatePlan()
     if (status !== 'active' && status !== 'error') return
 
-    const accepted: AlertFire[] = []
-    const { lastError, ...healthy } = original
-    let alert: Alert = lastError === undefined ? original : Object.freeze(healthy)
+    const accepted: AlertTriggerDraft[] = []
+    let cursor = previous
     for (const event of events) {
-      if (alert.lastFiredAt !== undefined && timestamp - alert.lastFiredAt < (alert.cooldownMs ?? 0)) break
+      if (cursor !== undefined && timestamp - cursor.at < (rule.cooldownMs ?? 0)) break
       if (
         (frequency === 'per-bar' || frequency === 'per-bar-close') &&
-        alert.lastFiredBarTime === event.barTime
-      )
+        cursor?.barTime === event.barTime
+      ) {
         continue
-      accepted.push(makeFire(alert, event, timestamp))
-      alert = Object.freeze({ ...alert, lastFiredAt: timestamp, lastFiredBarTime: event.barTime })
+      }
+      accepted.push(makeTrigger(rule, event, timestamp))
+      cursor = { at: timestamp, barTime: event.barTime }
       if (frequency === 'once') break
     }
-    if (alert === original) return
+    if (!accepted.length) return
 
-    rules.set(id, alert)
-    if (accepted.length) {
-      let count = 0
-      history = [...accepted.slice().reverse(), ...history]
-        .filter((fire) => fire.alertId !== id || ++count <= limits.maxFiresPerAlert)
-        .slice(0, limits.maxFires)
-    }
-    if (frequency === 'once' && accepted.length) updatePlan()
-    publish(true, accepted.length > 0, () => {
-      for (const fire of accepted) {
-        for (const channel of alert.channels) {
+    const finalCursor = cursor
+    if (!finalCursor) return
+    lastTriggered.set(ruleId, finalCursor)
+    if (frequency === 'once') updatePlan()
+
+    enqueue(async () => {
+      for (const draft of accepted) {
+        const { trigger, triggers } = await deps.store.triggers.append(draft)
+        triggersSignal.set(triggers)
+        for (const channel of rule.channels) {
           for (const listener of listeners.get(channel) ?? []) {
             try {
-              listener(fire)
+              listener(trigger)
             } catch (error) {
               reportError(error)
             }
@@ -274,25 +314,26 @@ export async function createAlertService(deps: AlertServiceDependencies): Promis
   }
 
   function acceptResult(feed: FeedKey, result: CalculationResult): void {
-    for (const id of routes.get(createCalculationKey(feed, result.key)) ?? []) {
-      const alert = rules.get(id)
-      if (!alert?.enabled) continue
-      const script = readScript(definitions, alert.script.definitionId)
+    for (const ruleId of routes.get(createCalculationKey(feed, result.key)) ?? []) {
+      const rule = rules.get(ruleId)
+      if (!rule?.enabled) continue
+      const script = readScript(definitions, rule.definitionId)
       if (!script) continue
-      const evaluation = evaluations.get(id) ?? { revision: 0 }
+      const evaluation = evaluations.get(ruleId) ?? { revision: 0 }
       if (result.dataRevision <= evaluation.revision) continue
       evaluation.revision = result.dataRevision
-      evaluations.set(id, evaluation)
+      evaluations.set(ruleId, evaluation)
       if (result.error) {
-        if (alert.lastError !== result.error.message) {
-          rules.set(id, Object.freeze({ ...alert, lastError: result.error.message }))
-          publish(true)
+        const message = result.error.message
+        if (errors.get(ruleId) !== message) {
+          errors.set(ruleId, message)
+          publishRules()
         }
         continue
       }
       if (script.frequency !== 'per-bar-close') {
         evaluation.pendingClose = undefined
-        recordFires(id, result.alerts, script.frequency)
+        recordTriggers(ruleId, result.alerts, script.frequency)
         continue
       }
       const event = result.alerts.at(-1)
@@ -300,23 +341,27 @@ export async function createAlertService(deps: AlertServiceDependencies): Promis
       const pending = evaluation.pendingClose
       const closed = result.closedBarTime
       if (pending && closed !== undefined && pending.barTime <= closed) evaluation.pendingClose = undefined
-      recordFires(id, pending && pending.barTime === closed ? [pending] : [], script.frequency)
+      recordTriggers(ruleId, pending && pending.barTime === closed ? [pending] : [], script.frequency)
     }
   }
 
-  function requireAlert(id: string): Alert {
-    const alert = rules.get(id)
-    if (!alert) throw new KLineChartError(ALERT_ERROR_CODES.NOT_FOUND, `Unknown alert: ${id}`)
-    return alert
+  function requireRule(id: AlertRuleId): AlertRule {
+    const rule = rules.get(id)
+    if (!rule) throw new KLineChartError(ALERT_ERROR_CODES.NOT_FOUND, `Unknown alert: ${id}`)
+    return rule
   }
 
-  function save(alert: Alert): Alert {
-    const snapshot = deepFreezeSnapshot({ ...alert, channels: [...new Set(alert.channels)] })
+  /** 写入内存并通知 UI；持久化排进串行队列。 */
+  function saveRule(rule: AlertRule): AlertRule {
+    const channels = [...new Set(rule.channels)]
+    const snapshot = deepFreezeSnapshot({ ...rule, channels })
     rules.set(snapshot.id, snapshot)
-    const revision = deps.hub.readDataRevision(seriesSelectionKey(alertSeries(snapshot.symbol))) ?? 0
-    evaluations.set(snapshot.id, { revision })
+    evaluations.set(snapshot.id, {
+      revision: deps.hub.readDataRevision(seriesSelectionKey(alertSeries(ruleSymbol(snapshot)))) ?? 0,
+    })
     updatePlan()
-    publish(true)
+    publishRules()
+    enqueue(() => deps.store.rules.put(snapshot))
     return snapshot
   }
 
@@ -325,78 +370,89 @@ export async function createAlertService(deps: AlertServiceDependencies): Promis
   updatePlan()
 
   return {
-    alerts: asReadonlySignal(alerts),
-    fires: asReadonlySignal(fires),
+    rules: asReadonlySignal(rulesSignal),
+    triggers: asReadonlySignal(triggersSignal),
     create(draft) {
       validateDraft(draft)
-      if (rules.size >= limits.maxAlerts) {
-        throw new KLineChartError(
-          ALERT_ERROR_CODES.LIMIT_REACHED,
-          `Alert limit reached: ${limits.maxAlerts}`,
-        )
-      }
-      return save({
+      return saveRule({
         ...draft,
-        script: scriptReference(definitions, draft.script),
         id: generateUUID(),
+        definitionId: scriptDefinitionId(definitions, draft.definitionId),
+        channels: [...new Set(draft.channels)],
         enabled: draft.enabled ?? true,
         createdAt: clock.now(),
       })
     },
     update(id, patch) {
-      const alert = requireAlert(id)
-      const next: Alert = {
-        ...alert,
-        name: patch.name ?? alert.name,
-        script: patch.script === undefined ? alert.script : scriptReference(definitions, patch.script),
-        symbol: patch.symbol ?? alert.symbol,
-        cooldownMs: patch.cooldownMs ?? alert.cooldownMs,
-        expiresAt: patch.expiresAt ?? alert.expiresAt,
-        message: patch.message ?? alert.message,
-        channels: patch.channels ?? alert.channels,
-        enabled: patch.enabled ?? alert.enabled,
+      const rule = requireRule(id)
+      const next: AlertRule = {
+        ...rule,
+        name: patch.name ?? rule.name,
+        definitionId:
+          patch.definitionId === undefined
+            ? rule.definitionId
+            : scriptDefinitionId(definitions, patch.definitionId),
+        inputs: patch.inputs ?? rule.inputs,
+        instrument: patch.instrument ?? rule.instrument,
+        period: patch.period ?? rule.period,
+        adjust: patch.adjust ?? rule.adjust,
+        cooldownMs: patch.cooldownMs ?? rule.cooldownMs,
+        expiresAt: patch.expiresAt ?? rule.expiresAt,
+        message: patch.message ?? rule.message,
+        channels: patch.channels ?? rule.channels,
+        enabled: patch.enabled ?? rule.enabled,
       }
       validateDraft(next)
+      // 换绑品种后旧的 bar 去重不再适用；最近触发时间仍用于冷却与 once 终态。
       const sameFeed =
-        seriesSelectionKey(alertSeries(next.symbol)) ===
-        seriesSelectionKey(alertSeries(alert.symbol))
-      if (sameFeed) return save(next)
-      const { lastFiredBarTime: _previousBar, ...rebound } = next
-      return save(rebound)
+        seriesSelectionKey(alertSeries(ruleSymbol(next))) ===
+        seriesSelectionKey(alertSeries(ruleSymbol(rule)))
+      if (!sameFeed) {
+        const previous = lastTriggered.get(id)
+        if (previous) lastTriggered.set(id, { at: previous.at })
+      }
+      return saveRule(next)
     },
     remove(id) {
-      requireAlert(id)
+      requireRule(id)
       rules.delete(id)
+      errors.delete(id)
       evaluations.delete(id)
+      lastTriggered.delete(id)
       updatePlan()
-      publish(true)
+      publishRules()
+      enqueue(() => deps.store.rules.remove(id))
     },
-    get: (id) => rules.get(id) ?? null,
+    get(id) {
+      return snapshotRules().find((rule) => rule.id === id) ?? null
+    },
     list({ symbol, status } = {}) {
       const feed = symbol && seriesSelectionKey(alertSeries(symbol))
       const timestamp = clock.now()
-      return [...rules.values()].filter(
-        (alert) =>
-          (!feed || seriesSelectionKey(alertSeries(alert.symbol)) === feed) &&
-          (status === undefined ||
-            alertStatus(
-              alert,
-              readScript(definitions, alert.script.definitionId)?.frequency,
-              timestamp,
-            ) === status),
-      )
+      return snapshotRules().filter((rule) => {
+        if (feed && seriesSelectionKey(alertSeries(ruleSymbol(rule))) !== feed) return false
+        if (status === undefined) return true
+        return (
+          alertStatus(
+            rule,
+            readScript(definitions, rule.definitionId)?.frequency,
+            timestamp,
+            lastTriggered.get(rule.id)?.at,
+            rule.lastError,
+          ) === status
+        )
+      })
     },
     setEnabled(id, enabled) {
-      const alert = requireAlert(id)
-      if (alert.enabled === enabled) return alert
-      const { lastError, ...healthy } = alert
-      return save({ ...(enabled ? healthy : alert), enabled })
+      const rule = requireRule(id)
+      if (rule.enabled === enabled) return rule
+      if (enabled) errors.delete(id)
+      return saveRule({ ...rule, enabled })
     },
-    clearHistory(id) {
-      const next = id === undefined ? [] : history.filter((fire) => fire.alertId !== id)
-      if (next.length === history.length) return
-      history = next
-      publish(false, true)
+    clearHistory(ruleId) {
+      enqueue(async () => {
+        triggersSignal.set(await deps.store.triggers.clear(ruleId))
+      })
     },
     subscribeNotifications(channel, listener) {
       const subscribers = listeners.get(channel) ?? new Set()
@@ -404,19 +460,16 @@ export async function createAlertService(deps: AlertServiceDependencies): Promis
       subscribers.add(listener)
       return () => subscribers.delete(listener)
     },
-    dispose() {
-      if (!disposed) {
-        disposed = true
-        unsubscribeCatalog()
-        client.dispose()
-        for (const release of leases.values()) release()
-        leases.clear()
-        writes = writes.finally(async () => {
-          listeners.clear()
-          await deps.document.dispose()
-        })
-      }
-      return writes
+    async dispose() {
+      if (disposed) return
+      disposed = true
+      unsubscribeCatalog()
+      client.dispose()
+      for (const release of leases.values()) release()
+      leases.clear()
+      await writes
+      listeners.clear()
+      await deps.store.dispose()
     },
   }
 }

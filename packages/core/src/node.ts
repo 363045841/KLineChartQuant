@@ -18,24 +18,28 @@ export { installBuiltinProviders } from './data/provider/impl/sources/builtinPro
 export type { HttpSourceOptions } from './data/provider/impl/sources/createHttpSource.js'
 export type { EventStream, EventStreamFactory, EventStreamHandlers } from './data/stream/types.js'
 export type { SymbolSpec } from './data/symbolSpec.js'
+export { isInstrumentDescriptor, isSymbolSpec } from './data/symbolSpecGuard.js'
 export type { KLineData, TimeShareData } from './foundation/types/bar.js'
 
 export { createAlertRuntime } from './features/alerts/impl/createAlertRuntime.js'
 export type { AlertRuntimeOptions } from './features/alerts/impl/createAlertRuntime.js'
 export { createAlertService } from './features/alerts/impl/createAlertService.js'
-export { decodeAlertDocument } from './features/alerts/impl/alertCodec.js'
-export { DEFAULT_ALERT_LIMITS } from './features/alerts/types.js'
-export type { AlertDocument } from './features/alerts/impl/alertCodec.js'
+export { createMemoryAlertStore } from './features/alerts/impl/memoryStore.js'
+export type { MemoryAlertStoreOptions } from './features/alerts/impl/memoryStore.js'
 export type {
-  Alert,
   AlertChannel,
   AlertDraft,
-  AlertFire,
   AlertFrequency,
-  AlertId,
-  AlertLimits,
+  AlertRule,
+  AlertRuleId,
+  AlertRuleRepository,
   AlertService,
   AlertStatus,
+  AlertStore,
+  AlertTrigger,
+  AlertTriggerDraft,
+  AlertTriggerRepository,
+  AlertTriggerWindow,
 } from './features/alerts/types.js'
 
 export { createDocumentStore } from './foundation/persistence/impl/documentStore.js'

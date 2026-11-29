@@ -16,6 +16,7 @@ import { drawingTemplateDatabase } from './drawingTemplateDatabase.js'
 function persistence(kind: DrawingKind): DocumentStore<DrawingTemplate[]> {
   return createIndexedDbDocumentStore<DrawingTemplate[]>({
     database: drawingTemplateDatabase,
+    storeName: 'templates',
     key: kind,
     codec: templateCodec,
   })

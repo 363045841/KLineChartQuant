@@ -12,10 +12,12 @@ export interface ServerConfig {
   readonly workers: number
   /** 启用的数据源 id；由 CLI 显式给出。 */
   readonly sources: readonly string[]
+  /** 触发记录的全局滚动窗口大小。 */
+  readonly maxLogs: number
 }
 
 const FLAG_PATTERN = /^--([a-z-]+)=(.*)$/
-const FLAG_NAMES = new Set(['port', 'db', 'scripts', 'workers', 'sources'])
+const FLAG_NAMES = new Set(['port', 'db', 'scripts', 'workers', 'sources', 'max-logs'])
 
 /** 解析 `--key=value` 形式的参数；未识别的 flag 视为错误。 */
 function readFlags(argv: readonly string[]): ReadonlyMap<string, string> {
@@ -41,7 +43,7 @@ function requireFlag(flags: ReadonlyMap<string, string>, name: string): string {
  * 解析服务配置。
  *
  * @param argv - 进程参数（不含 node 与脚本路径）
- * @returns 端口、数据库、脚本目录、线程数与数据源清单
+ * @returns 端口、数据库、脚本目录、线程数、数据源清单与触发记录上限
  */
 export function parseConfig(argv: readonly string[]): ServerConfig {
   const flags = readFlags(argv)
@@ -51,6 +53,9 @@ export function parseConfig(argv: readonly string[]): ServerConfig {
   const workers = Number(requireFlag(flags, 'workers'))
   if (!Number.isInteger(workers) || workers < 1)
     throw new Error(`--workers must be a positive integer: ${workers}`)
+  const maxLogs = Number(requireFlag(flags, 'max-logs'))
+  if (!Number.isInteger(maxLogs) || maxLogs < 1)
+    throw new Error(`--max-logs must be a positive integer: ${maxLogs}`)
   const sources = requireFlag(flags, 'sources')
     .split(',')
     .map((id) => id.trim())
@@ -62,5 +67,6 @@ export function parseConfig(argv: readonly string[]): ServerConfig {
     scriptsDirectory: requireFlag(flags, 'scripts'),
     workers,
     sources,
+    maxLogs,
   }
 }

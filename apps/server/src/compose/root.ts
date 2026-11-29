@@ -2,18 +2,16 @@
 import {
   createAlertRuntime,
   createDefinitionRegistry,
-  createDocumentStore,
   createMarketRuntime,
-  DEFAULT_ALERT_LIMITS,
-  decodeAlertDocument,
   type EventStreamFactory,
   installBuiltinProviders,
   MarketDataContext,
   MarketDataProviderRegistry,
   systemClock,
+  type AlertService,
 } from '@363045841yyt/klinechart-core/node'
 import type { ServerConfig } from '../config.js'
-import { createSqliteDriver } from '../node/sqliteDriver.js'
+import { createSqliteAlertStore } from '../node/sqliteAlertStore.js'
 import { composeScripts } from './scripts.js'
 
 /** 装配服务并在初始化失败时释放已取得的资源。 */
@@ -30,52 +28,35 @@ export async function composeRoot(
   for (const { source } of registry.getAll())
     registry.setConfig(source.id, { enabled: enabled.has(source.id) })
 
-  const driver = createSqliteDriver({ filename: config.databasePath })
+  const store = createSqliteAlertStore({ filename: config.databasePath, maxLogs: config.maxLogs })
   const market = new MarketDataContext(registry)
   const definitions = createDefinitionRegistry()
   const runtime = createMarketRuntime({ market, definitions, clock: systemClock })
-  const document = createDocumentStore({
-    driver,
-    storeName: 'alerts',
-    key: 'state',
-    codec: { decode: decodeAlertDocument, encode: (value) => value },
-  })
-  async function release() {
+
+  let alerts: AlertService | undefined
+  try {
+    const service = await createAlertRuntime({ runtime, store, onError })
+    alerts = service
+    const scripts = await composeScripts(config, definitions, (id) =>
+      service.rules.peek().some((rule) => rule.definitionId === id),
+    )
+    return {
+      runtime,
+      alerts: service,
+      async dispose() {
+        try {
+          await service.dispose()
+        } finally {
+          scripts.dispose()
+        }
+      },
+    }
+  } catch (error) {
+    if (alerts) await alerts.dispose().catch(() => undefined)
     runtime.dispose()
     definitions.dispose()
     market.dispose()
-    await driver.dispose()
-  }
-  try {
-    const alerts = await createAlertRuntime({
-      runtime,
-      document,
-      limits: DEFAULT_ALERT_LIMITS,
-      onError,
-    })
-    try {
-      const scripts = await composeScripts(config, definitions, (id) =>
-        alerts.alerts.peek().some((rule) => rule.script.definitionId === id),
-      )
-      return {
-        runtime,
-        alerts,
-        async dispose() {
-          try {
-            await alerts.dispose()
-          } finally {
-            scripts.dispose()
-            await release()
-          }
-        },
-      }
-    } catch (error) {
-      await alerts.dispose()
-      throw error
-    }
-  } catch (error) {
-    await document.dispose()
-    await release()
+    await store.dispose()
     throw error
   }
 }

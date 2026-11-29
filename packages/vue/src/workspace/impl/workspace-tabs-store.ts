@@ -10,7 +10,7 @@ import {
 } from './workspace-tabs.js'
 import { workspaceTabsDatabase } from './workspaceTabsDatabase.js'
 
-const STORE_NAME = workspaceTabsDatabase.storeName
+const STORE_NAME = 'workspaces'
 
 /** 跨窗口提交结果；失败或重复接管时没有可发布的目标快照。 */
 interface AdoptionResult {

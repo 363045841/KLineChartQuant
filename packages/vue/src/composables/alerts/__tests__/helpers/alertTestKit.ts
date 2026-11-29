@@ -1,19 +1,16 @@
 /** 警报 UI 测试夹具：脚本注册、假行情会话与规则构造。 */
 import { expect } from 'vitest'
 import {
-  type AlertDocument,
   type AlertScriptDefinition,
   type AlertService,
   createAlertCatalog,
   createAlertService,
   createCalculationHub,
   createDefinitionRegistry,
-  DEFAULT_ALERT_LIMITS,
+  createMemoryAlertStore,
   type DefinitionRegistry,
-  type SymbolSpec,
+  type InstrumentDescriptor,
 } from '@363045841yyt/klinechart-core'
-import { createMemoryDocumentStore } from '@363045841yyt/klinechart-core/persistence'
-import type { InstrumentDescriptor } from '@363045841yyt/klinechart-core/market-data'
 import { nextTick } from 'vue'
 
 export const SCRIPT_ID = 'PriceCross'
@@ -35,7 +32,15 @@ export function instrument(id: string, symbol: string): InstrumentDescriptor {
 
 export const BTC = instrument('btc', 'BTCUSDT')
 export const ETH = instrument('eth', 'ETHUSDT')
-export const CURRENT: SymbolSpec = { instrument: BTC, period: '1min', adjust: 'none' }
+
+/** 规则绑定：品种、周期与复权都已确定。 */
+export interface AlertBindingFixture {
+  readonly instrument: InstrumentDescriptor
+  readonly period: string
+  readonly adjust: string
+}
+
+export const CURRENT: AlertBindingFixture = { instrument: BTC, period: '1min', adjust: 'none' }
 
 /** 一个用例独占的警报夹具：注册表、脚本注册与真实服务。 */
 export interface AlertTestContext {
@@ -88,10 +93,9 @@ export function createAlertTestContext(): AlertTestContext {
     const service: AlertService = await createAlertService({
       hub,
       definitions,
-      document: createMemoryDocumentStore<AlertDocument>(null),
+      store: createMemoryAlertStore({ maxLogs: 1000 }),
       acquireBars: () => () => {},
       clock: { now: () => 0 },
-      limits: DEFAULT_ALERT_LIMITS,
       onError: () => {},
     })
     return {
@@ -107,11 +111,14 @@ export function createAlertTestContext(): AlertTestContext {
 }
 
 /** 规则草稿；默认使用当前图表品种。 */
-export function draft(symbol: SymbolSpec, name = '价格穿越') {
+export function draft(binding: AlertBindingFixture, name = '价格穿越') {
   return {
     name,
-    script: { definitionId: SCRIPT_ID, inputs: {} },
-    symbol,
+    definitionId: SCRIPT_ID,
+    inputs: {},
+    instrument: binding.instrument,
+    period: binding.period,
+    adjust: binding.adjust,
     message: '{{message}}',
     channels: ['in-app'] as const,
   }

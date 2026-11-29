@@ -49,6 +49,7 @@ function createManager(restore = true, storageId?: string) {
 function createRawLayoutStorage() {
   return createIndexedDbDocumentStore<unknown>({
     database: layoutDatabase,
+    storeName: 'layouts',
     key: 'documents',
     codec: { decode: (value) => value ?? null, encode: (value) => value },
   })

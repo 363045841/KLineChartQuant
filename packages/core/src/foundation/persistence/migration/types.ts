@@ -13,9 +13,18 @@ export interface MigrationStep {
   execute(database: IDBDatabase, transaction: IDBTransaction): void
 }
 
-/** 一个 IndexedDB 库的完整定义；库名、store 名与全部迁移只在这里出现。 */
+/** 一个 object store 的结构声明；键由 keyPath 或自增生成。 */
+export interface StoreDefinition {
+  readonly name: string
+  /** 记录内的主键字段；缺省时由调用方显式给键。 */
+  readonly keyPath?: string
+  /** 是否由 IndexedDB 生成递增主键。 */
+  readonly autoIncrement?: boolean
+}
+
+/** 一个 IndexedDB 库的完整定义；库名、store 结构与全部迁移只在这里出现。 */
 export interface DatabaseDefinition {
   readonly name: string
-  readonly storeName: string
+  readonly stores: readonly StoreDefinition[]
   readonly steps: readonly MigrationStep[]
 }

@@ -16,7 +16,7 @@ export {
   ensureStore,
   upgradeTo,
 } from './migration/impl/database.js'
-export type { DatabaseDefinition, MigrationStep } from './migration/types.js'
+export type { DatabaseDefinition, MigrationStep, StoreDefinition } from './migration/types.js'
 export {
   bindSnapshotPersistence,
   type CreateLocalStoragePersistenceOptions,
@@ -31,6 +31,7 @@ export { configureBrowserPersistenceScope, scopedPersistenceName } from './persi
 export type {
   CreateDocumentStoreOptions,
   DocumentDriver,
+  DocumentEntry,
   DocumentKey,
   DocumentStore,
   DocumentTransaction,

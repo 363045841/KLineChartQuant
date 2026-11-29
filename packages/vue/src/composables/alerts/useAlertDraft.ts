@@ -21,6 +21,13 @@ export interface AlertDraftOptions {
 /** 新建弹窗实际消费的脚本字段；目录项的其它字段只属于选择器。 */
 export type AlertScriptSelection = Pick<AlertScriptDefinition, 'id' | 'label'>
 
+/** 草稿最终提交的完整绑定；周期与复权在这里已经确定。 */
+interface AlertBinding {
+  readonly instrument: InstrumentDescriptor
+  readonly period: string
+  readonly adjust: string
+}
+
 /**
  * 创建新建警报草稿。
  *
@@ -38,12 +45,14 @@ export function useAlertDraft(options: AlertDraftOptions) {
   const canAdd = computed(() => Boolean(selectedScript.value && targetSpec.value && alertSpec(targetSpec.value)))
 
   /** 草稿只提交品种明确支持的完整 K 线选择。 */
-  function alertSpec(spec: SymbolSpec): SymbolSpec | null {
+  function alertSpec(spec: SymbolSpec): AlertBinding | null {
     const bars = spec.instrument.capabilities.bars
     if (!bars) return null
-    const period = bars.periods.find((period) => period === spec.period) ?? bars.periods[0]
-    const adjust = bars.adjustments.find((adjust) => adjust === spec.adjust) ?? bars.adjustments[0]
-    return period === undefined || adjust === undefined ? null : { instrument: spec.instrument, period, adjust }
+    const period = bars.periods.find((candidate) => candidate === spec.period) ?? bars.periods[0]
+    const adjust = bars.adjustments.find((candidate) => candidate === spec.adjust) ?? bars.adjustments[0]
+    return period === undefined || adjust === undefined
+      ? null
+      : { instrument: spec.instrument, period, adjust }
   }
 
   /** 重开草稿：清空脚本并回到当前图表品种。 */
@@ -82,14 +91,17 @@ export function useAlertDraft(options: AlertDraftOptions) {
     try {
       const existing = alerts
         .list({ symbol: spec })
-        .find((rule) => rule.script.definitionId === script.id)
+        .find((rule) => rule.definitionId === script.id)
       if (existing) {
         alerts.setEnabled(existing.id, true)
       } else {
         alerts.create({
           name: script.label,
-          script: { definitionId: script.id, inputs: {} },
-          symbol: spec,
+          definitionId: script.id,
+          inputs: {},
+          instrument: spec.instrument,
+          period: spec.period,
+          adjust: spec.adjust,
           message: '{{message}}',
           channels: ['in-app'],
         })
