@@ -59,14 +59,6 @@
               >
                 <IconTablerDeviceFloppy aria-hidden="true" />
                 <span>保存指标模板</span>
-                <span
-                  v-if="saved"
-                  class="indicator-template__saved"
-                  role="status"
-                  aria-label="模板已保存"
-                >
-                  <IconTablerCheck aria-hidden="true" />
-                </span>
               </button>
               <button
                 type="button"
@@ -240,7 +232,6 @@
   import { useSlidingHighlight } from '@vue-src/composables/ui/useSlidingHighlight.js'
   import { computed, onBeforeUnmount, ref, watch } from 'vue'
   import IconBookmark from '~icons/tabler/bookmark'
-  import IconTablerCheck from '~icons/tabler/check'
   import IconTablerDeviceFloppy from '~icons/tabler/device-floppy'
   import IconTablerFolderOpen from '~icons/tabler/folder-open'
   import IconTablerMathFunction from '~icons/tabler/math-function'
@@ -267,7 +258,6 @@
     error,
     message,
     saving,
-    saved,
     currentIndicators,
     visibleTemplates,
     recentTemplates,
@@ -467,11 +457,6 @@
   .indicator-template__row svg {
     width: 16px;
     height: 16px;
-  }
-
-  .indicator-template__saved {
-    margin-left: auto;
-    color: var(--klc-color-success, #21a05f);
   }
 
   .indicator-template__group-title {

@@ -1,11 +1,10 @@
 // 将布局领域 API 接入 Vue；弹层只负责展示与派发操作。
 import type { ChartController } from '@363045841yyt/klinechart-core/controllers'
 import type { DropMenuGroup } from '@vue-src/components/common/menu/DropMenu.vue'
-import { computed, onScopeDispose, type Ref, ref } from 'vue'
+import { computed, type Ref, ref } from 'vue'
 import { useToast } from '../toast/useToast.js'
 import { useControllerSignal } from './useControllerSignal.js'
 
-const SAVE_SUCCESS_DURATION_MS = 1000
 const DEFAULT_LAYOUT_NAME = '默认布局'
 
 /** 布局菜单的分组与动作 id：groups 生产端与 LayoutMenu 消费端共用同一份定义。 */
@@ -58,7 +57,6 @@ export function useLayouts(controller: Ref<ChartController | null>) {
 
   /** 操作进行中；所有面板操作在此状态内串行派发。 */
   const busy = ref(false)
-  const saved = ref(false)
   /** 本次操作的错误文案；与 core 的持久化错误合并展示。 */
   const error = ref('')
   /** 已删除、等待撤销窗口结束才真正提交的布局 id。 */
@@ -66,8 +64,6 @@ export function useLayouts(controller: Ref<ChartController | null>) {
   const toast = useToast()
   const naming = ref<NamingState | null>(null)
   const namingError = ref('')
-  let savedTimer: ReturnType<typeof setTimeout> | undefined
-  onScopeDispose(() => clearTimeout(savedTimer))
 
   const currentName = computed(
     () => layouts.value.find(({ id }) => id === activeId.value)?.name ?? DEFAULT_LAYOUT_NAME,
@@ -135,17 +131,11 @@ export function useLayouts(controller: Ref<ChartController | null>) {
     await run((api) => api.switchLayout({ id }))
   }
 
-  /** 覆盖当前归档，名称与身份不变。 */
+  /** 覆盖当前归档，名称与身份不变；成功反馈走 toast，菜单里不出现瞬时标记。 */
   async function saveCurrent(): Promise<void> {
     if (busy.value) return
-    clearTimeout(savedTimer)
-    saved.value = false
     if (await run((api) => api.saveLayout({ id: activeId.value, name: currentName.value }))) {
-      saved.value = true
-      savedTimer = setTimeout(() => {
-        saved.value = false
-        savedTimer = undefined
-      }, SAVE_SUCCESS_DURATION_MS)
+      toast.show({ message: '布局已保存', tone: 'success' })
     }
   }
 
@@ -247,7 +237,6 @@ export function useLayouts(controller: Ref<ChartController | null>) {
     message: computed(() => error.value || saveError.value || ''),
     onSelect,
     busy,
-    saved,
     naming,
     namingTitle,
     namingConfirmLabel,

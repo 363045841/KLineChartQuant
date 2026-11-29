@@ -14,6 +14,7 @@ import type {
 import type { Ref } from 'vue'
 import { computed, ref } from 'vue'
 import { useControllerSignal } from '../chart/useControllerSignal.js'
+import { useToast } from '../toast/useToast.js'
 
 /** 弹层的两个页签；与 TradingView 的「指标 / 模板」对应。 */
 export const INDICATOR_TEMPLATE_TABS = {
@@ -24,8 +25,8 @@ export const INDICATOR_TEMPLATE_TABS = {
 export type IndicatorTemplateTab =
   (typeof INDICATOR_TEMPLATE_TABS)[keyof typeof INDICATOR_TEMPLATE_TABS]
 
-/** 保存成功后提示的展示时长。 */
-const SAVE_SUCCESS_DURATION_MS = 1200
+/** 应用结果提示的展示时长。 */
+const NOTICE_DURATION_MS = 3600
 
 /** 「最近用过」分组最多展示几条。 */
 const RECENT_VISIBLE_LIMIT = 5
@@ -60,9 +61,8 @@ export function useIndicatorTemplates(controller: Ref<ChartController | null>) {
   const error = ref('')
   const message = ref('')
   const saving = ref(false)
-  const saved = ref(false)
-  let savedTimer: ReturnType<typeof setTimeout> | undefined
   let messageTimer: ReturnType<typeof setTimeout> | undefined
+  const toast = useToast()
 
   /** 按搜索词过滤后的模板列表；空搜索返回全部。 */
   const visibleTemplates = computed(() => {
@@ -113,12 +113,7 @@ export function useIndicatorTemplates(controller: Ref<ChartController | null>) {
   async function save(name: string, indicatorIds?: ReadonlyArray<string>): Promise<boolean> {
     const done = await run((api) => api.saveTemplate({ name, indicatorIds }))
     if (!done) return false
-    clearTimeout(savedTimer)
-    saved.value = true
-    savedTimer = setTimeout(() => {
-      saved.value = false
-      savedTimer = undefined
-    }, SAVE_SUCCESS_DURATION_MS)
+    toast.show({ message: '指标模板已保存', tone: 'success' })
     return true
   }
 
@@ -140,7 +135,7 @@ export function useIndicatorTemplates(controller: Ref<ChartController | null>) {
     messageTimer = setTimeout(() => {
       message.value = ''
       messageTimer = undefined
-    }, SAVE_SUCCESS_DURATION_MS * 3)
+    }, NOTICE_DURATION_MS)
     return true
   }
 
@@ -179,7 +174,6 @@ export function useIndicatorTemplates(controller: Ref<ChartController | null>) {
     error,
     message,
     saving,
-    saved,
     templates,
     currentIndicators,
     visibleTemplates,

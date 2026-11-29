@@ -243,17 +243,11 @@
     return items.some((item) => item.icon !== undefined || item.dot !== undefined)
   }
 
-  const hasMainIcons = computed(() =>
-    groups.value.some((group) => itemsHaveIcons(group.items)),
-  )
+  const hasMainIcons = computed(() => groups.value.some((group) => itemsHaveIcons(group.items)))
   const hasSubmenuIcons = computed(() => itemsHaveIcons(openSubmenuItem.value?.children ?? []))
 
   /** 延迟展开二级菜单，避免指针快速划过时连环弹出。 */
-  function onItemPointerEnter(
-    groupId: string,
-    item: DropMenuItem,
-    event: PointerEvent,
-  ): void {
+  function onItemPointerEnter(groupId: string, item: DropMenuItem, event: PointerEvent): void {
     const anchor = event.currentTarget instanceof HTMLElement ? event.currentTarget : null
     if (!anchor) return
     if (!item.children?.length) {
@@ -463,10 +457,7 @@
   }
 
   /** ArrowRight 展开当前行的子菜单；键盘委托只有 DOM target，允许从 dataset 恢复身份。 */
-  function tryOpenSubmenuFromKeyboard(
-    event: KeyboardEvent,
-    target: HTMLElement | null,
-  ): boolean {
+  function tryOpenSubmenuFromKeyboard(event: KeyboardEvent, target: HTMLElement | null): boolean {
     if (event.key !== 'ArrowRight') return false
     const row = target?.closest<HTMLElement>('.drop-menu__item')
     const groupId = row?.dataset.groupId
@@ -528,9 +519,7 @@
     const root = itemsRef.value
     if (!root) return
     // dialog 里没有 menuitem 角色，选中态用按钮的 aria-pressed 表达。
-    const preferred = root.querySelector<HTMLElement>(
-      '.drop-menu__item-main[aria-pressed="true"]',
-    )
+    const preferred = root.querySelector<HTMLElement>('.drop-menu__item-main[aria-pressed="true"]')
     const target = preferred ?? root.querySelector<HTMLElement>('.drop-menu__item-main')
     target?.focus()
   }
@@ -622,7 +611,7 @@
   }
 
   .drop-menu__item {
-    /* 行尾状态的统一内缩；check、action 与开关都消费同一份值。 */
+    /* 行尾内缩的唯一所有者：由 .drop-menu__item-trailing 消费，勾、开关与动作共用同一个右边缘。 */
     --drop-menu-trailing-inset: var(--klc-space-12, 12px);
     display: flex;
     align-items: center;
@@ -637,12 +626,11 @@
     --sliding-highlight-radius: 0;
   }
 
-  /* 条目内容压在悬停高亮块之上。 */
+  /* 动作座位只放动作：右内缩由行尾座位统一提供，按钮不再自带。 */
   .drop-menu__item-action {
     display: flex;
     align-items: center;
     flex: 0 0 auto;
-    padding-right: var(--drop-menu-trailing-inset);
   }
 
   /* 二级菜单与主面板共用表面，但用 fixed 坐标逃出主面板的滚动裁剪。 */

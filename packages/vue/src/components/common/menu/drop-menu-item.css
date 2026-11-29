@@ -83,12 +83,14 @@
 /*
  * 行尾是「状态 + 动作」的一行：状态标记常驻，动作追加在它右边。
  * 动作只追加不顶替；选中勾在动作出现时单独隐藏，位置不动。
+ * 右内缩只在这里声明一次，与行首 12px 对称：勾、开关与状态图标都从这条线往左排。
  */
 .drop-menu__item .drop-menu__item-trailing {
   display: flex;
   flex: 0 0 auto;
   align-self: stretch;
   align-items: center;
+  padding-right: var(--drop-menu-trailing-inset, var(--klc-space-12, 12px));
 }
 
 .drop-menu__item .drop-menu__item-state {
@@ -104,7 +106,9 @@
 
 .drop-menu__item:hover .drop-menu__item-trailing .drop-menu__item-action:not(:empty),
 .drop-menu__item:focus-within .drop-menu__item-trailing .drop-menu__item-action:not(:empty),
-.drop-menu__item .drop-menu__item-trailing .drop-menu__item-action:has(button[aria-pressed='true']) {
+.drop-menu__item
+  .drop-menu__item-trailing
+  .drop-menu__item-action:has(button[aria-pressed="true"]) {
   display: flex;
 }
 
@@ -116,11 +120,6 @@
   .drop-menu__item-trailing:has(.drop-menu__item-action:not(:empty))
   .drop-menu__check {
   display: none;
-}
-
-/* 行尾座位里的勾与动作共用右边缘：勾保留与主按钮一致的内缩。 */
-.drop-menu__item .drop-menu__item-trailing .drop-menu__check {
-  margin-right: var(--drop-menu-trailing-inset, var(--klc-space-12, 12px));
 }
 
 /* 状态层图标与菜单项图标同尺寸。 */
@@ -140,15 +139,6 @@
   background: transparent;
   color: var(--klc-color-ui-muted);
   cursor: pointer;
-}
-
-.drop-menu__item .drop-menu__item-state .drop-menu__status {
-  display: grid;
-  place-items: center;
-  /* 宽度贴合图标，避免居中留白叠加后勾选标记右侧间距大于文字左侧。 */
-  width: 14px;
-  height: 26px;
-  color: var(--klc-color-ui-text);
 }
 
 .drop-menu__item .drop-menu__item-action button:hover,
@@ -182,10 +172,9 @@
   cursor: default;
 }
 
-/* 行尾开关的布局壳：内缩由菜单行负责，视觉组件本身不带 margin。 */
+/* 行尾开关的布局壳：内缩由行尾座位负责，视觉组件本身不带 margin。 */
 .drop-menu__item .drop-menu__switch {
   display: inline-flex;
-  margin-right: var(--drop-menu-trailing-inset, var(--klc-space-12, 12px));
 }
 
 .drop-menu__item .drop-menu__submenu-arrow {

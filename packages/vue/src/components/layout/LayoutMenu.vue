@@ -33,7 +33,6 @@
       <span v-if="item.id === LAYOUT_MENU.item.autosave" class="drop-menu__switch">
         <ToggleSwitchTrack size="compact" :checked="autoSave" />
       </span>
-      <span v-else-if="item.id === LAYOUT_MENU.item.save && saved" class="drop-menu__status" role="status" aria-label="布局保存成功"><IconCheck aria-hidden="true" /></span>
     </template>
     <template #item-action="{ group, item }">
       <button
@@ -83,7 +82,6 @@
   import { useMenuButton } from '@vue-src/components/common/menu/useMenuButton.js'
   import { LAYOUT_MENU, useLayouts } from '@vue-src/composables/chart/useLayouts.js'
   import { toRef } from 'vue'
-  import IconCheck from '~icons/tabler/check'
   import IconCopy from '~icons/tabler/copy'
   import IconDeviceFloppy from '~icons/tabler/device-floppy'
   import IconPencil from '~icons/tabler/pencil'
@@ -97,7 +95,6 @@
     groups,
     currentName,
     busy,
-    saved,
     message,
     autoSave,
     dirty,
