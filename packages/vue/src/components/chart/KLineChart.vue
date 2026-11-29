@@ -291,6 +291,7 @@
                   <slot
                     name="kline-tooltip"
                     :hover-data="externalHoveredKLine!"
+                    :symbol="currentSymbolCode"
                     :hovered-index="externalInteractionState.hoveredIndex"
                     :data="chartData"
                     :up-color="tooltipColors.upColor"
@@ -654,6 +655,8 @@
   /** kline-tooltip 插槽作用域。细指针且存在 hoveredKLine 时渲染，hoverData 一定不为 null。 */
   export interface KlineTooltipSlotProps {
     hoverData: import('@363045841yyt/klinechart-core/types/price').KLineData
+    /** 当前品种代码；bar 不再重复携带，宿主从这里取。 */
+    symbol: string
     hoveredIndex: number | null
     data: ReadonlyArray<import('@363045841yyt/klinechart-core/types/price').KLineData>
     upColor: string
@@ -721,6 +724,8 @@
     return adjust !== undefined && isKLineAdjustment(adjust) ? adjust : initialAdjust.value
   })
   const currentSymbol = computed(() => controllerSymbols.value[0]?.instrument.symbol ?? '选择商品')
+  /** tooltip 使用的真实代码；没有品种时为空串，不显示占位文案。 */
+  const currentSymbolCode = computed(() => controllerSymbols.value[0]?.instrument.symbol ?? '')
   const currentSymbolItem = computed(() => {
     const primary = controllerSymbols.value[0]
     return primary ? symbolItemForSpec(primary) : null
@@ -1445,6 +1450,7 @@
     isCoarsePointer,
     isIntraday: () => isIntraday.value,
     timezone: () => props.timezone,
+    symbol: () => currentSymbolCode.value,
     isDraggable: () => isTooltipDraggable.value,
     isEnabled: () => isTooltipEnabled.value,
   })

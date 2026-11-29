@@ -379,3 +379,14 @@ importLibrary<K extends keyof LibraryModules>(name: K): LibraryModules[K]
 ```
 
 读取已注册的库，内置名称由统一库类型目录提供。
+
+<a id="state"></a>
+
+### state
+
+```ts
+state<T extends Record<string, unknown>>(initial: T): T
+```
+
+Register cross-bar state; the runtime snapshots and restores it per bar.
+Only plain data is accepted: numbers, strings, booleans, null, arrays and plain objects.

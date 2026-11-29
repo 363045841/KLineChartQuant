@@ -1,5 +1,8 @@
 ## 🚀 What's New
 
+<details>
+<summary>版本更新摘要</summary>
+
 - **v0.11**
   - **Agent 运行时** - 随包交付的 Agent 运行时，支持 OpenAI 协议，Agent 通过与 UI 相同的 `@tool` 原语驱动图表；新增 @tool 注册基础设施、绘图 Agent 工具，以及 Web/Electron 共享的 Agent 工作区
   - **脚本指标引擎** - 一个指标就是一个纯 TypeScript 文件，在带时间与内存配额的 QuickJS 沙箱中运行；内置 CodeMirror 编辑器、`ta` 技术分析库与用户自定义库；绘图走同一条渲染链路，脚本指标与内置指标行为一致
@@ -20,3 +23,5 @@
 - **v0.5.2** 新增高级绘图工具：平行通道、回归趋势、平滑顶底、不相交通道
 - **v0.5.0** 完整绘图工具系统，支持直线、矩形、文字绘制与样式编辑
 - **v0.4** 现代化 UI，左侧工具栏、右轴优化、TradingView 式缩放手感
+
+</details>

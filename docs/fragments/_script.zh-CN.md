@@ -5,6 +5,20 @@
 ```js
 defineIndicator({
   version: 2,
+  name: 'OC 均价',
+  position: Position.sub,
+  onBar() {
+    plot.Line((open + close) / 2, 'oc-average')
+  },
+})
+```
+
+<details>
+<summary>完整示例：成交量潮汐</summary>
+
+```js
+defineIndicator({
+  version: 2,
   name: '成交量潮汐',
   position: Position.sub,
   onBar() {
@@ -46,6 +60,11 @@ defineIndicator({
 })
 ```
 
+</details>
+
+<details>
+<summary>脚本全局变量与绘图参考</summary>
+
 脚本运行前，宿主会注入所需的全部全局变量：
 
 | 全局 | 含义 |
@@ -81,6 +100,8 @@ onBar() {
 ```
 
 内置 `ta` 库提供 `sma`、`ema`、`rma`、`swma`、`alma`、`wma`、`vwma`、`rsi`、`highest`、`lowest`、`highestBars`、`lowestBars`、`stoch`、`cmo`、`linreg`、`crossover`、`crossunder`、`rising`、`falling` 与 `change`。`highestBars` / `lowestBars` 返回负偏移（0 为当前根），并列极值取更早一根，与 Pine 一致。用户库使用同一套 `defineLibrary` 调用，进入同一个全局命名空间。
+
+</details>
 
 - **沙箱执行** — 脚本在内嵌 QuickJS 运行时中执行，每次运行都有时间和内存预算，跑飞的脚本会失败退出而不是拖垮宿主
 - **不接触未来数据** — 历史不足时序列返回 `NaN`，脚本永远无法读取未来

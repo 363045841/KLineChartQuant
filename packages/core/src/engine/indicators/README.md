@@ -45,11 +45,13 @@ StateKernel.data + StateKernel.indicator（配置 SSOT）
 ```text
 indicators/
 ├── chartIndicatorManager.ts     # 实例计划、计算请求、结果提交与图层投影
+├── calculationRequest.ts        # 默认参数、覆盖值与 calculationKey 的唯一构造
 ├── indicatorMetadata.ts         # 指标定义契约与运行时描述符
 ├── registerBuiltins.ts          # 内置指标定义装配
 ├── stateComposer.ts             # 按 instanceId 的渲染状态投影（composeInstanceRenderState 等）
 ├── pipeline/                    # 目录注册管线（collect -> compile -> register）
-├── projection/                  # 计算时间轴到展示时间轴的投影
+├── projection/                  # 时间轴投影与表格视图投影（Agent / HTTP 共用）
+├── series/                      # 无图表读取：租行情、提交计算、投影
 ├── instances/                   # 实例身份、领域结果与计算定义装配，分层见其 README
 └── __tests__/                   # 注册、状态投影与周期可见性测试；技术指标算法在 Script 包测试
 ```
@@ -82,7 +84,7 @@ indicators/
 
 计算请求只包含定义身份、参数与上下文：
 
-1. `ChartIndicatorManager` 把实例参数与 `runtime.defaultInputs` 合成首个完整输入快照。
+1. `createIndicatorCalculationRequest` 把实例参数与 `runtime.defaultInputs` 合成首个完整输入快照。
 2. `CalculationHub` 按 `calculationKey` 合并同一份行情上的相同请求；运行中的任务不因行情更新被取消，
    队列只保留最新一版待执行。
 3. 执行器调用 `CalculationDefinition.compute`；有状态定义通过 `createCompute` 建立独立计算会话。
@@ -92,7 +94,11 @@ indicators/
 `request.*` 取数由会话级计算行情按需调用 `MarketDataService.read` / `readSymbol` 补历史并投影，不再持有自己的缓存或 Buffer。
 
 Agent 的 `indicator_series_query` 通过 `CalculationHub.submit` 提交预览计算：同一身份复用已发布结果或
-正在运行的任务，结果不进入任何图表的提交快照。
+正在运行的任务，结果不进入任何图表的提交快照。Node 宿主的 `createIndicatorSeriesReader` 走同一条预览
+通道：先租一份 K 线、等首屏历史，再提交计算并在结束时释放租约；它不持有缓存或 store。
+
+请求身份由 `createIndicatorCalculationRequest` 统一生成，提交与执行失败映射由 `submitIndicatorRead`
+统一负责；图表、Agent 与服务端不各自拼参数或错误文案。
 
 ## 结果与投影
 

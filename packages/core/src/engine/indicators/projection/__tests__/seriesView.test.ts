@@ -3,8 +3,8 @@
 import type { IndicatorSeries } from '@363045841yyt/klinechart-plot-contracts'
 import { describe, expect, it } from 'vitest'
 import type { IndicatorResult } from '@/engine/indicators/instances/domain/indicatorModel.js'
-import { CHART_AGENT_ERROR_CODES } from '@/errors.js'
-import { projectIndicatorSeries } from '../projectIndicatorSeries'
+import { INDICATOR_SERIES_ERROR_CODES } from '@/errors.js'
+import { projectIndicatorSeriesView } from '../impl/seriesView.js'
 
 const TIMESTAMPS = [
   Date.parse('2026-09-01T00:00:00Z'),
@@ -36,9 +36,9 @@ function line(id: string, values: (number | null)[], overrides: Record<string, u
   }
 }
 
-describe('projectIndicatorSeries', () => {
+describe('projectIndicatorSeriesView', () => {
   it('projects plot channels into columns and rows with index and ISO time', () => {
-    const view = projectIndicatorSeries({
+    const view = projectIndicatorSeriesView({
       result: result({ plots: [line('zz', [3176.08, null, 3201.44])], fills: [] }),
       limit: 10,
       period: 'daily',
@@ -54,7 +54,7 @@ describe('projectIndicatorSeries', () => {
   })
 
   it('expands OHLC plots into four columns and skips invisible channels', () => {
-    const view = projectIndicatorSeries({
+    const view = projectIndicatorSeriesView({
       result: result({
         plots: [
           {
@@ -93,7 +93,7 @@ describe('projectIndicatorSeries', () => {
   })
 
   it('keeps marker location and text in the column declaration', () => {
-    const view = projectIndicatorSeries({
+    const view = projectIndicatorSeriesView({
       result: result({
         plots: [
           {
@@ -128,7 +128,7 @@ describe('projectIndicatorSeries', () => {
   })
 
   it('applies plot offset when reading values', () => {
-    const view = projectIndicatorSeries({
+    const view = projectIndicatorSeriesView({
       result: result({ plots: [line('shifted', [1, 2, 3], { offset: 1 })], fills: [] }),
       limit: 10,
       period: 'daily',
@@ -138,7 +138,7 @@ describe('projectIndicatorSeries', () => {
   })
 
   it('projects drawings with bar index, time, price and text, newest last', () => {
-    const view = projectIndicatorSeries({
+    const view = projectIndicatorSeriesView({
       result: result({
         plots: [line('zz', [1, 2, 3])],
         fills: [],
@@ -176,7 +176,7 @@ describe('projectIndicatorSeries', () => {
   })
 
   it('projects hlines with their title', () => {
-    const view = projectIndicatorSeries({
+    const view = projectIndicatorSeriesView({
       result: result({
         plots: [line('zz', [1, 2, 3])],
         fills: [],
@@ -190,7 +190,7 @@ describe('projectIndicatorSeries', () => {
   })
 
   it('filters by date window for daily and formats intraday as RFC 3339', () => {
-    const daily = projectIndicatorSeries({
+    const daily = projectIndicatorSeriesView({
       result: result({ plots: [line('zz', [1, 2, 3])], fills: [] }),
       from: '2026-09-02',
       to: '2026-09-03',
@@ -200,7 +200,7 @@ describe('projectIndicatorSeries', () => {
     })
     expect(daily.series.rows.map((row) => row[0])).toEqual([1, 2])
 
-    const intraday = projectIndicatorSeries({
+    const intraday = projectIndicatorSeriesView({
       result: result({ plots: [line('zz', [1, 2, 3])], fills: [] }),
       from: '2026-09-02T00:00:00+00:00',
       to: '2026-09-03T00:00:00+00:00',
@@ -216,12 +216,12 @@ describe('projectIndicatorSeries', () => {
 
   it('rejects output that is not a readable series', () => {
     expect(() =>
-      projectIndicatorSeries({
+      projectIndicatorSeriesView({
         result: result(undefined as never),
         limit: 10,
         period: 'daily',
         timezone: 'UTC',
       }),
-    ).toThrow(expect.objectContaining({ code: CHART_AGENT_ERROR_CODES.UNREADABLE_SERIES }))
+    ).toThrow(expect.objectContaining({ code: INDICATOR_SERIES_ERROR_CODES.UNREADABLE_SERIES }))
   })
 })

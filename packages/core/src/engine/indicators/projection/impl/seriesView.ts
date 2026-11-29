@@ -1,7 +1,8 @@
 /**
- * 指标计算结果投影：把一次计算的 IndicatorSeries 投影为 Agent 可读的列、行与绘图对象。
+ * 指标计算结果投影：把一次计算的 IndicatorSeries 投影为可读的列、行与绘图对象。
  *
  * 只做形状投影：不改写计算、不猜结构；不认识的输出直接抛错。
+ * 图表预览、Agent 工具与 HTTP 读取共用这一份投影。
  */
 
 import type { IndicatorSeries, OhlcPlot, Plot } from '@363045841yyt/klinechart-plot-contracts'
@@ -17,14 +18,13 @@ import {
 } from '@/foundation/time/index.js'
 import { isIntradayPeriod } from '@/foundation/types/chartPeriod.js'
 import type {
-  ChartAgentIndicatorHLine,
-  ChartAgentIndicatorSeriesColumn,
-  ChartAgentIndicatorSeriesObject,
-  ChartAgentIndicatorSeriesResult,
-} from '../../types.js'
+  IndicatorSeriesView,
+  IndicatorSeriesViewColumn,
+  IndicatorSeriesViewObject,
+} from '../types.js'
 
 /** 投影所需的图表作用域与查询边界。 */
-export interface IndicatorSeriesProjectionInput {
+export interface IndicatorSeriesViewInput {
   readonly result: IndicatorResult
   /** 日线及以上写 YYYY-MM-DD，日内写带偏移的 RFC 3339。 */
   readonly from?: string
@@ -36,7 +36,7 @@ export interface IndicatorSeriesProjectionInput {
 
 /** 单个输出通道的列声明与逐 bar 取值。 */
 interface Channel {
-  readonly column: ChartAgentIndicatorSeriesColumn
+  readonly column: IndicatorSeriesViewColumn
   read(index: number): number | null
 }
 
@@ -58,7 +58,7 @@ function channelOf(plot: Plot): ReadonlyArray<Channel> {
       },
     }))
   }
-  const column: ChartAgentIndicatorSeriesColumn = {
+  const column: IndicatorSeriesViewColumn = {
     id: plot.id,
     label: plot.label,
     kind: plot.kind,
@@ -86,7 +86,7 @@ function objectOf(
   drawing: NonNullable<IndicatorSeries['drawings']>[number],
   timestamps: readonly number[],
   formatTime: (timestamp: number) => string,
-): ChartAgentIndicatorSeriesObject {
+): IndicatorSeriesViewObject {
   const anchor = drawing.anchors[0]
   const index =
     anchor?.logicalIndex ??
@@ -107,10 +107,8 @@ function objectOf(
   }
 }
 
-/** 把未知输出投影为 Agent 视图；非 IndicatorSeries 一律拒绝。 */
-export function projectIndicatorSeries(
-  input: IndicatorSeriesProjectionInput,
-): ChartAgentIndicatorSeriesResult {
+/** 把未知输出投影为表格视图；非 IndicatorSeries 一律拒绝。 */
+export function projectIndicatorSeriesView(input: IndicatorSeriesViewInput): IndicatorSeriesView {
   const series = input.result.series
   if (!isIndicatorSeries(series)) {
     throw new KLineChartError(
@@ -171,7 +169,7 @@ export function projectIndicatorSeries(
     )
   const shownObjects = objects.slice(-input.limit)
 
-  const hlines: ChartAgentIndicatorHLine[] = (series.hlines ?? []).map((line) => ({
+  const hlines = (series.hlines ?? []).map((line) => ({
     id: line.id,
     price: line.price,
     title: line.title ?? null,

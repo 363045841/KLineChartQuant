@@ -5,6 +5,20 @@ Indicators can be written as plain TypeScript instead of being compiled ahead of
 ```js
 defineIndicator({
   version: 2,
+  name: 'OC Average',
+  position: Position.sub,
+  onBar() {
+    plot.Line((open + close) / 2, 'oc-average')
+  },
+})
+```
+
+<details>
+<summary>Full example: Volume Tide</summary>
+
+```js
+defineIndicator({
+  version: 2,
   name: 'Volume Tide',
   position: Position.sub,
   onBar() {
@@ -46,6 +60,11 @@ defineIndicator({
 })
 ```
 
+</details>
+
+<details>
+<summary>Script globals and plotting reference</summary>
+
 Everything a script needs is injected as a global before it runs:
 
 | Global | Meaning |
@@ -81,6 +100,8 @@ onBar() {
 ```
 
 The built-in `ta` library covers `sma`, `ema`, `rma`, `swma`, `alma`, `wma`, `vwma`, `rsi`, `highest`, `lowest`, `highestBars`, `lowestBars`, `stoch`, `cmo`, `linreg`, `crossover`, `crossunder`, `rising`, `falling` and `change`. `highestBars` / `lowestBars` return negative bar offsets (0 is the current bar) and resolve ties to the earliest bar, matching Pine. User libraries use the same `defineLibrary` call and join the same global namespace.
+
+</details>
 
 - **Sandboxed execution** - Scripts run in an embedded QuickJS runtime with per-run time and memory budgets, so a runaway script fails instead of hanging the host
 - **No future data** - History that is not yet available reads as `NaN`; a script can never look ahead

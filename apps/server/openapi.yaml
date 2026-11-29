@@ -1,0 +1,935 @@
+openapi: 3.0.3
+info:
+  title: klinechart-server API
+  version: 1.0.0
+  description: |
+    Node 宿主的只读 HTTP 接口：健康、警报、品种目录、K 线与指标计算。
+
+    服务默认监听 `127.0.0.1`，只提供读取与计算，不接收写入。
+    所有响应为 JSON；错误统一为 `{ "error", "message", "details"? }`。
+servers:
+  - url: http://127.0.0.1:8787
+    description: 默认本地地址
+tags:
+  - name: health
+    description: 进程与数据源状态
+  - name: alerts
+    description: 警报规则与触发记录
+  - name: market
+    description: 品种目录与 K 线
+  - name: indicators
+    description: 指标目录与计算
+paths:
+  /health:
+    get:
+      tags: [health]
+      operationId: getHealth
+      summary: 进程状态与数据源启用情况
+      responses:
+        '200':
+          description: 当前进程快照
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+              example:
+                ok: true
+                uptimeMs: 10012
+                sources:
+                  - id: gotdx
+                    enabled: false
+                  - id: binance
+                    enabled: true
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /rules:
+    get:
+      tags: [alerts]
+      operationId: listAlertRules
+      summary: 警报规则快照
+      responses:
+        '200':
+          description: 全部规则
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AlertRule'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /triggers:
+    get:
+      tags: [alerts]
+      operationId: listAlertTriggers
+      summary: 触发记录快照
+      description: 记录按时间正序返回；全局上限由启动参数 `--max-logs` 决定，写满后丢弃最旧记录。
+      responses:
+        '200':
+          description: 当前窗口内的全部触发记录
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AlertTrigger'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /instruments:
+    get:
+      tags: [market]
+      operationId: searchInstruments
+      summary: 按关键词搜索品种目录
+      parameters:
+        - name: keyword
+          in: query
+          required: true
+          description: 搜索关键词；为空时返回 400。
+          schema:
+            type: string
+            minLength: 1
+            example: BTCUSDT
+        - name: source
+          in: query
+          required: false
+          description: 数据源 id；省略时在全部启用源中搜索。
+          schema:
+            type: string
+            example: binance
+        - name: limit
+          in: query
+          required: false
+          description: 最多返回多少条命中。
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+            example: 20
+      responses:
+        '200':
+          description: 搜索命中与源状态
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstrumentSearchResult'
+              example:
+                instruments:
+                  - id: binance:spot:BTCUSDT
+                    source: binance
+                    symbol: BTCUSDT
+                    name: BTC / USDT
+                    instrumentType: crypto
+                    exchange: BINANCE
+                    sessionId: BINANCE_SPOT
+                    currency: USDT
+                    tickSize: 0.01
+                    lotSize: 0.00001
+                    capabilities:
+                      bars:
+                        periods: [1min, 5min, 15min, 30min, 60min, 4h, daily, weekly, monthly]
+                        adjustments: [none]
+                searchedSources: [binance]
+                failedSources: []
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /bars:
+    get:
+      tags: [market]
+      operationId: readBars
+      summary: 读取一页 K 线
+      description: |
+        按 `source + symbol` 解析品种后读取一页历史，聚合方式固定为 `original`。
+        不建立实时订阅；历史页由共享行情缓存提供。
+      parameters:
+        - name: source
+          in: query
+          required: true
+          description: 数据源 id。
+          schema:
+            type: string
+            minLength: 1
+            example: binance
+        - name: symbol
+          in: query
+          required: true
+          description: 品种代码；大小写与空白由 Core 统一归一化。
+          schema:
+            type: string
+            minLength: 1
+            example: BTCUSDT
+        - name: instrumentId
+          in: query
+          required: false
+          description: 精确品种 id（来自 /instruments）；同一代码命中多个品种时用它消歧。
+          schema:
+            type: string
+            example: 'binance:spot:BTCUSDT'
+        - name: exchange
+          in: query
+          required: false
+          description: 交易所标识；用于消歧。
+          schema:
+            type: string
+            example: BINANCE
+        - name: instrumentType
+          in: query
+          required: false
+          description: 品种类型；用于消歧，unknown 不是有效筛选值。
+          schema:
+            type: string
+            enum: [stock, index, fund, etf, future, option, forex, crypto]
+            example: crypto
+        - name: period
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [1min, 5min, 15min, 30min, 60min, 4h, daily, weekly, monthly, quarterly, yearly]
+            example: daily
+        - name: adjust
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [qfq, hfq, splits, none]
+            example: none
+        - name: limit
+          in: query
+          required: false
+          description: 本页最多返回多少根 K 线。
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 10000
+            default: 500
+            example: 3
+        - name: before
+          in: query
+          required: false
+          description: 排他时间戳游标（UTC 毫秒）；省略时返回最新一页。
+          schema:
+            type: integer
+            format: int64
+            minimum: 0
+            example: 1795737600000
+      responses:
+        '200':
+          description: 一页 K 线与实际使用的品种
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BarsPage'
+              example:
+                instrument:
+                  id: binance:spot:BTCUSDT
+                  source: binance
+                  symbol: BTCUSDT
+                  name: BTC / USDT
+                  instrumentType: crypto
+                  exchange: BINANCE
+                  sessionId: BINANCE_SPOT
+                  capabilities:
+                    bars:
+                      periods: [daily]
+                      adjustments: [none]
+                data:
+                  - timestamp: 1795737600000
+                    open: 60577.18
+                    high: 62248.91
+                    low: 58792.37
+                    close: 59923.1
+                    volume: 21002.83346
+                    turnover: 1276299073.5317917
+                older: unknown
+                timezone: UTC
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/AmbiguousInstrument'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '502':
+          $ref: '#/components/responses/UpstreamError'
+        '503':
+          $ref: '#/components/responses/Aborted'
+  /indicators:
+    get:
+      tags: [indicators]
+      operationId: listIndicators
+      summary: 指标目录
+      description: 返回已注册的指标定义（内置脚本 + 脚本目录）。`id` 可直接用于 `/indicators/series` 的 `definition`。
+      responses:
+        '200':
+          description: 指标目录项
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/IndicatorCatalogEntry'
+              example:
+                - id: ALMA
+                  kind: indicator
+                  name: ALMA
+                  displayName: ALMA
+                  title: Arnaud Legoux 移动平均
+                  source: script
+                  category: main
+                  defaultPaneId: main
+                  defaultInputs:
+                    period: 9
+                    offset: 0.85
+                    sigma: 6
+                  inputDefs:
+                    period:
+                      title: 周期
+                      min: 1
+                    offset:
+                      title: 偏移
+                      min: 0
+                      max: 1
+                      step: 0.01
+                  documentIdentity: builtin
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /indicators/series:
+    post:
+      tags: [indicators]
+      operationId: readIndicatorSeries
+      summary: 计算一次指标序列
+      description: |
+        使用共享运行时计算：解析品种 → 租一份 K 线 → 等首屏历史 → 提交计算中枢 →
+        投影为表格视图 → 释放租约。不缓存计算结果。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IndicatorSeriesRequest'
+            example:
+              source: binance
+              symbol: BTCUSDT
+              instrumentId: 'binance:spot:BTCUSDT'
+              period: daily
+              adjust: none
+              definition: ALMA
+              inputs: {}
+              bars: 300
+              limit: 3
+      responses:
+        '200':
+          description: 计算结果
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IndicatorSeriesResult'
+              example:
+                instrument:
+                  id: binance:spot:BTCUSDT
+                  source: binance
+                  symbol: BTCUSDT
+                  name: BTC / USDT
+                  instrumentType: crypto
+                  exchange: BINANCE
+                  sessionId: BINANCE_SPOT
+                  capabilities:
+                    bars:
+                      periods: [daily]
+                      adjustments: [none]
+                period: daily
+                timezone: UTC
+                dataRevision: 42
+                view:
+                  series:
+                    columns:
+                      - id: alma
+                        label: ALMA
+                        kind: line
+                    rows:
+                      - [299, '2026-11-29', 59822.46291256761]
+                  objects: []
+                  hlines: []
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/AmbiguousInstrument'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '502':
+          $ref: '#/components/responses/UpstreamError'
+        '503':
+          $ref: '#/components/responses/Aborted'
+components:
+  responses:
+    BadRequest:
+      description: 参数缺失、类型或范围不合法
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: 品种或指标不存在；指标读取在没有可用行情时同样返回 404
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    AmbiguousInstrument:
+      description: 同一代码命中多个品种；`details` 为候选描述数组，可用候选的 `id` 作为 `instrumentId` 重试
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unprocessable:
+      description: 数据源不支持该能力，或指标计算失败 / 输出不可读
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    PayloadTooLarge:
+      description: 请求体超过 256 KiB
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    UnsupportedMediaType:
+      description: 请求体不是 `application/json`
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Aborted:
+      description: 请求被取消（客户端断开或服务端关闭）
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    UpstreamError:
+      description: 上游数据源取数失败
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    InternalError:
+      description: 未预期的服务端错误
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  schemas:
+    Error:
+      type: object
+      required: [error, message]
+      properties:
+        error:
+          type: string
+          description: 稳定的错误标识：HTTP 层错误为短横线码，核心错误为错误码常量。
+          example: INSTRUMENT_NOT_FOUND
+        message:
+          type: string
+        details:
+          description: 可选诊断信息；品种歧义时是候选描述数组。
+    Health:
+      type: object
+      required: [ok, uptimeMs, sources]
+      properties:
+        ok:
+          type: boolean
+          example: true
+        uptimeMs:
+          type: integer
+          format: int64
+        sources:
+          type: array
+          items:
+            type: object
+            required: [id, enabled]
+            properties:
+              id:
+                type: string
+              enabled:
+                type: boolean
+    InstrumentType:
+      type: string
+      enum: [stock, index, fund, etf, future, option, forex, crypto, unknown]
+      description: 品种类型；数据源可能无法归一化，因此描述符里允许 `unknown`。
+    FilterableInstrumentType:
+      type: string
+      enum: [stock, index, fund, etf, future, option, forex, crypto]
+      description: 查询筛选可用的品种类型；`unknown` 不是有效筛选值。
+    KLinePeriod:
+      type: string
+      enum: [1min, 5min, 15min, 30min, 60min, 4h, daily, weekly, monthly, quarterly, yearly]
+    KLineAdjustment:
+      type: string
+      enum: [qfq, hfq, splits, none]
+    OlderDataStatus:
+      type: string
+      enum: [available, exhausted, unknown]
+      description: 当前游标之前是否还有历史。
+    BarCapability:
+      type: object
+      required: [periods, adjustments]
+      properties:
+        periods:
+          type: array
+          items:
+            $ref: '#/components/schemas/KLinePeriod'
+        adjustments:
+          type: array
+          items:
+            $ref: '#/components/schemas/KLineAdjustment'
+        maxBarsPerRequest:
+          type: integer
+        barAggregations:
+          type: array
+          description: 数据源支持的聚合方式（扩展字段）。
+          items:
+            type: string
+            enum: [original, aligned, europe-traditional]
+    InstrumentCapabilities:
+      type: object
+      description: 数据源声明的能力；字段随源变化，未列出的扩展字段原样透传。
+      properties:
+        bars:
+          $ref: '#/components/schemas/BarCapability'
+        liveBars:
+          type: boolean
+        timeShare:
+          type: boolean
+        timeShareRange:
+          type: object
+          properties:
+            maxTradingDays:
+              type: integer
+        trades:
+          type: object
+          properties:
+            raw:
+              type: boolean
+            live:
+              type: boolean
+        tradingCalendar:
+          type: boolean
+        depth:
+          type: boolean
+        marketTicks:
+          type: boolean
+    InstrumentDescriptor:
+      type: object
+      required: [id, source, symbol, name, instrumentType, exchange, capabilities]
+      properties:
+        id:
+          type: string
+          description: 数据源范围内稳定且唯一的标识。
+        source:
+          type: string
+        symbol:
+          type: string
+        name:
+          type: string
+        instrumentType:
+          $ref: '#/components/schemas/InstrumentType'
+        exchange:
+          type: string
+        sessionId:
+          type: string
+        currency:
+          type: string
+        tickSize:
+          type: number
+        lotSize:
+          type: number
+        providerRef:
+          type: object
+          additionalProperties:
+            oneOf:
+              - type: string
+              - type: number
+              - type: boolean
+          description: 数据源私有路由参数；调用方只原样带回，不得解析。
+        capabilities:
+          $ref: '#/components/schemas/InstrumentCapabilities'
+    InstrumentSearchResult:
+      type: object
+      required: [instruments, searchedSources, failedSources]
+      properties:
+        instruments:
+          type: array
+          items:
+            $ref: '#/components/schemas/InstrumentDescriptor'
+        searchedSources:
+          type: array
+          items:
+            type: string
+        failedSources:
+          type: array
+          description: 查询失败的源；不能把失败当成“没有”。
+          items:
+            type: string
+    KLineData:
+      type: object
+      required: [timestamp, open, high, low, close]
+      properties:
+        timestamp:
+          type: integer
+          format: int64
+          description: UTC 毫秒。
+        open:
+          type: number
+        high:
+          type: number
+        low:
+          type: number
+        close:
+          type: number
+        volume:
+          type: number
+        turnover:
+          type: number
+        date:
+          type: string
+        amplitude:
+          type: number
+        changePercent:
+          type: number
+        changeAmount:
+          type: number
+        turnoverRate:
+          type: number
+    BarsPage:
+      type: object
+      required: [instrument, data, older, timezone]
+      properties:
+        instrument:
+          $ref: '#/components/schemas/InstrumentDescriptor'
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/KLineData'
+        older:
+          $ref: '#/components/schemas/OlderDataStatus'
+        timezone:
+          type: string
+          example: Asia/Shanghai
+    CalculationInputs:
+      type: object
+      additionalProperties: true
+      description: 参数覆盖；只接受 JSON 标量/数组/对象，缺省键取定义默认值。
+      example:
+        fast: 12
+        slow: 26
+    IndicatorInputDisplay:
+      type: object
+      properties:
+        min:
+          type: number
+        max:
+          type: number
+        step:
+          type: number
+        title:
+          type: string
+        options:
+          type: array
+          items:
+            oneOf:
+              - type: string
+              - type: object
+                required: [value, label]
+                properties:
+                  value:
+                    type: string
+                  label:
+                    type: string
+    IndicatorCatalogEntry:
+      type: object
+      required: [id, kind, name, displayName, category, defaultPaneId]
+      properties:
+        id:
+          type: string
+          description: 规范定义身份；直接作为 `/indicators/series` 的 `definition`。
+          example: script:base/my-macd
+        kind:
+          type: string
+          enum: [indicator]
+        name:
+          type: string
+        displayName:
+          type: string
+        title:
+          type: string
+        info:
+          type: string
+        source:
+          type: string
+          enum: [native, script]
+        category:
+          type: string
+          enum: [main, sub]
+        defaultPaneId:
+          type: string
+        dataViews:
+          type: array
+          items:
+            type: string
+            enum: [kline, timeshare, fiveDayTimeShare]
+        visiblePeriods:
+          type: array
+          items:
+            type: object
+            required: [unit]
+            properties:
+              unit:
+                type: string
+                enum: [minute, hour, day, week, month, quarter]
+              min:
+                type: integer
+              max:
+                type: integer
+        defaultInputs:
+          type: object
+          additionalProperties: true
+          description: 定义声明的默认参数。
+        inputDefs:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/IndicatorInputDisplay'
+        defaultOptions:
+          type: object
+          additionalProperties: true
+          description: 展示默认值；不参与计算。
+        documentIdentity:
+          type: string
+          enum: [builtin, user]
+    IndicatorSeriesRequest:
+      type: object
+      required: [source, symbol, period, adjust, definition]
+      example:
+        source: binance
+        symbol: BTCUSDT
+        instrumentId: 'binance:spot:BTCUSDT'
+        period: daily
+        adjust: none
+        definition: ALMA
+        inputs: {}
+        bars: 300
+        limit: 3
+      properties:
+        source:
+          type: string
+          example: binance
+        symbol:
+          type: string
+          example: BTCUSDT
+        instrumentId:
+          type: string
+          description: 精确品种 id（来自 `/instruments`）；同一代码命中多个品种时用它消歧。
+          example: 'binance:spot:BTCUSDT'
+        exchange:
+          type: string
+          example: BINANCE
+        instrumentType:
+          $ref: '#/components/schemas/FilterableInstrumentType'
+        period:
+          type: string
+          enum: [1min, 5min, 15min, 30min, 60min, 4h, daily, weekly, monthly, quarterly, yearly]
+          example: daily
+        adjust:
+          type: string
+          enum: [qfq, hfq, splits, none]
+          example: none
+        definition:
+          type: string
+          description: "`/indicators` 返回的 `id`（也接受显示名）。"
+          example: ALMA
+        inputs:
+          $ref: '#/components/schemas/CalculationInputs'
+        bars:
+          type: integer
+          minimum: 1
+          maximum: 5000
+          default: 500
+          description: 首屏历史根数；指标长回看会由计算层继续向前分页。
+          example: 300
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 5000
+          default: 500
+          description: 返回行数与对象数上限。
+          example: 3
+    IndicatorSeriesColumn:
+      type: object
+      required: [id, label, kind]
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        kind:
+          type: string
+          example: line
+        location:
+          type: string
+        text:
+          type: string
+        char:
+          type: string
+    IndicatorSeriesObject:
+      type: object
+      required: [kind, index, time, price, text]
+      properties:
+        kind:
+          type: string
+        index:
+          type: integer
+          nullable: true
+        time:
+          type: string
+          nullable: true
+        price:
+          type: number
+          nullable: true
+        text:
+          type: string
+          nullable: true
+    IndicatorSeriesHLine:
+      type: object
+      required: [id, price, title]
+      properties:
+        id:
+          type: string
+        price:
+          type: number
+        title:
+          type: string
+          nullable: true
+    IndicatorSeriesView:
+      type: object
+      required: [series, objects, hlines]
+      properties:
+        series:
+          type: object
+          required: [columns, rows]
+          properties:
+            columns:
+              type: array
+              items:
+                $ref: '#/components/schemas/IndicatorSeriesColumn'
+            rows:
+              type: array
+              description: 每行是 `[barIndex, 时间, ...按 columns 顺序的值]`；时间按周期格式化。
+              items:
+                type: array
+                items: {}
+        objects:
+          type: array
+          items:
+            $ref: '#/components/schemas/IndicatorSeriesObject'
+        hlines:
+          type: array
+          items:
+            $ref: '#/components/schemas/IndicatorSeriesHLine'
+        truncated:
+          type: object
+          description: 被 `limit` 截断时给出省略数量。
+          required: [rows, objects]
+          properties:
+            rows:
+              type: integer
+            objects:
+              type: integer
+    IndicatorSeriesResult:
+      type: object
+      required: [instrument, period, timezone, dataRevision, view]
+      properties:
+        instrument:
+          $ref: '#/components/schemas/InstrumentDescriptor'
+        period:
+          $ref: '#/components/schemas/KLinePeriod'
+        timezone:
+          type: string
+        dataRevision:
+          type: integer
+          description: 本次结果对应的行情修订号。
+        view:
+          $ref: '#/components/schemas/IndicatorSeriesView'
+    AlertRule:
+      type: object
+      required:
+        [id, name, definitionId, inputs, instrument, period, adjust, message, channels, enabled, createdAt]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        definitionId:
+          type: string
+          description: 警报脚本定义身份；脚本被删除后历史规则会指向不存在的定义。
+        inputs:
+          $ref: '#/components/schemas/CalculationInputs'
+        instrument:
+          $ref: '#/components/schemas/InstrumentDescriptor'
+        period:
+          type: string
+        adjust:
+          type: string
+        message:
+          type: string
+          description: 投递文案，支持 {{ticker}} {{interval}} {{close}} {{time}} {{message}}。
+        channels:
+          type: array
+          items:
+            type: string
+            enum: [in-app, sound]
+        enabled:
+          type: boolean
+        cooldownMs:
+          type: integer
+          description: 两次触发之间的最小间隔。
+        expiresAt:
+          type: integer
+          format: int64
+        createdAt:
+          type: integer
+          format: int64
+        lastError:
+          type: string
+          description: 最近一次执行失败原因；只在运行态，不落盘。
+    AlertTrigger:
+      type: object
+      required: [id, ruleId, triggeredAt, barTime, ticker, period, price, message]
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: 存储自增 id；排序与裁剪都按它。
+        ruleId:
+          type: string
+        triggeredAt:
+          type: integer
+          format: int64
+        barTime:
+          type: integer
+          format: int64
+        ticker:
+          type: string
+        period:
+          type: string
+        price:
+          type: number
+        message:
+          type: string

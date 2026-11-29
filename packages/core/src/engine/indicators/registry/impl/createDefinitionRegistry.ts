@@ -3,10 +3,11 @@
  *
  * 所有状态在实例闭包内；同一进程可以创建多份互相隔离的注册表。
  */
-import { normalizeIndicatorId } from '../../indicatorLayerNaming.js'
-import type { IndicatorMetadata } from '../../indicatorMetadata.js'
+
 import { GENERIC_ERROR_CODES, KLineChartError } from '@/errors.js'
 import { batch, createSignal } from '@/foundation/reactivity/signal.js'
+import { normalizeIndicatorId } from '../../indicatorLayerNaming.js'
+import type { IndicatorMetadata } from '../../indicatorMetadata.js'
 import type {
   IndicatorCatalogCommit,
   IndicatorDefinitionLoader,
@@ -236,9 +237,29 @@ export function createDefinitionRegistry(): DefinitionRegistry {
   } {
     const plans: WritePlan[] = []
     const current: IndicatorFailure[] = []
+    /** 本批次内已占用的身份键；同一计划键重复注册（内置脚本）不算冲突。 */
+    const claimed = new Map<string, string>()
     for (const item of items) {
       try {
-        plans.push(planWrite(item))
+        const plan = planWrite(item)
+        const identity = plan.metadata ?? plan.descriptor
+        const conflict = identityKeys(identity).find((name) => {
+          const key = normalizeIndicatorId(name)
+          if (key === '') return false
+          const owner = claimed.get(key)
+          return owner !== undefined && owner !== plan.key
+        })
+        if (conflict !== undefined) {
+          throw new KLineChartError(
+            GENERIC_ERROR_CODES.INVALID_PARAM,
+            `指标身份已被占用：${conflict}`,
+          )
+        }
+        for (const name of identityKeys(identity)) {
+          const key = normalizeIndicatorId(name)
+          if (key !== '') claimed.set(key, plan.key)
+        }
+        plans.push(plan)
       } catch (error) {
         const name = item.kind === 'definition' ? item.definition.name : item.descriptor.name
         current.push({
@@ -316,7 +337,10 @@ export function createDefinitionRegistry(): DefinitionRegistry {
         ])
       })
       .catch((error: unknown) => {
-        console.error(`[Indicator] 懒加载实现失败：${entry.descriptor.displayName}（${key}）`, error)
+        console.error(
+          `[Indicator] 懒加载实现失败：${entry.descriptor.displayName}（${key}）`,
+          error,
+        )
         throw error
       })
       .finally(() => pendingLoads.delete(key))

@@ -83,6 +83,20 @@ Indicators can be written as plain TypeScript instead of being compiled ahead of
 ```js
 defineIndicator({
   version: 2,
+  name: 'OC Average',
+  position: Position.sub,
+  onBar() {
+    plot.Line((open + close) / 2, 'oc-average')
+  },
+})
+```
+
+<details>
+<summary>Full example: Volume Tide</summary>
+
+```js
+defineIndicator({
+  version: 2,
   name: 'Volume Tide',
   position: Position.sub,
   onBar() {
@@ -124,6 +138,11 @@ defineIndicator({
 })
 ```
 
+</details>
+
+<details>
+<summary>Script globals and plotting reference</summary>
+
 Everything a script needs is injected as a global before it runs:
 
 | Global | Meaning |
@@ -159,6 +178,8 @@ onBar() {
 ```
 
 The built-in `ta` library covers `sma`, `ema`, `rma`, `swma`, `alma`, `wma`, `vwma`, `rsi`, `highest`, `lowest`, `highestBars`, `lowestBars`, `stoch`, `cmo`, `linreg`, `crossover`, `crossunder`, `rising`, `falling` and `change`. `highestBars` / `lowestBars` return negative bar offsets (0 is the current bar) and resolve ties to the earliest bar, matching Pine. User libraries use the same `defineLibrary` call and join the same global namespace.
+
+</details>
 
 - **Sandboxed execution** - Scripts run in an embedded QuickJS runtime with per-run time and memory budgets, so a runaway script fails instead of hanging the host
 - **No future data** - History that is not yet available reads as `NaN`; a script can never look ahead
@@ -285,6 +306,9 @@ The workbench fills its container (`width/height: 100%`), so the host element mu
 
 The chart never accepts a bar array. Implement `MarketDataSource`, register it on a host you own, and pass that host to the workbench.
 
+<details>
+<summary>Full MarketDataSource example</summary>
+
 ```ts
 import {
   InstrumentType,
@@ -370,6 +394,14 @@ const source: MarketDataSource = {
     },
   },
 }
+```
+
+</details>
+
+After implementing the source, create a host and register it:
+
+```ts
+import { createMarketDataHost } from '@363045841yyt/klinechart'
 
 const host = createMarketDataHost()
 const unregister = host.registerDataSource(source)
@@ -395,7 +427,8 @@ const instrument = { source: 'binance', id: 'BTCUSDT' }
 </template>
 ```
 
-Data contract:
+<details>
+<summary>Data contract details</summary>
 
 - `bars.fetch` returns `{ bars, olderData }`. Bars are UTC-millisecond OHLCV entries in ascending order; `beforeTimestamp` is an exclusive bound and `limit` is the requested page size.
 - `olderData` is `available`, `exhausted`, or `unknown`. Declare it explicitly — an empty array is not a substitute for “no more history”.
@@ -405,6 +438,8 @@ Data contract:
 - `instrument` and `period` are controlled props: change them to switch the series.
 - The host belongs to your app. `unregister()` removes one source and `host.dispose()` releases everything; unmounting the workbench does not dispose the host.
 - For local development without a backend, register the built-in mock instead: `host.registerDataSource(createMockDataSource())` (MOCK). The default context already contains it, so do not register it twice.
+
+</details>
 
 The complete contract, including trades, depth, time-share, and trading-calendar interfaces, is documented in the [data source API](../../docs/market-data/data-source-api.md).
 
@@ -482,6 +517,9 @@ Positioning and drag stay owned by the chart: with `tooltipPosition === 'adaptiv
 
 ## 📋 Component Props
 
+<details>
+<summary>Full props table</summary>
+
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
 | theme | `'light' \| 'dark'` | — | Chart theme. Use `v-model:theme` for two-way binding |
@@ -498,8 +536,13 @@ Positioning and drag stay owned by the chart: with `tooltipPosition === 'adaptiv
 | initialZoomLevel | `number` | 3 | Initial zoom level (1 ~ zoomLevels) |
 | teleportContainer | `string \| HTMLElement` | — | Teleport target for dropdowns/modals (CSS selector or element). Defaults to internal `.chart-wrapper` |
 
+</details>
+
 
 ## 🗺️ Roadmap
+
+<details>
+<summary>Completed and planned items</summary>
 
 - [x] v0.10: AI-native chart support
 - [x] K-line zoom anchor stability, improved zoom feel
@@ -514,8 +557,13 @@ Positioning and drag stay owned by the chart: with `tooltipPosition === 'adaptiv
 - [x] Support for minute, multi-day, monthly, and yearly K-line display
 - [ ] Support convert the drawing to quant code
 
+</details>
+
 
 ## 🚀 What's New
+
+<details>
+<summary>Release highlights</summary>
 
 - **v0.11**
   - **Agent Runtime** - A bundled Agent runtime with OpenAI protocol support, driving the chart through the same `@tool` primitives the UI uses, plus `@tool` registration, drawing Agent tools, and a shared web/Electron Agent workspace
@@ -537,6 +585,8 @@ Positioning and drag stay owned by the chart: with `tooltipPosition === 'adaptiv
 - **v0.5.2** Advanced drawing tools: parallel channel, regression channel, smooth top/bottom, and non-intersecting channel
 - **v0.5.0** Complete drawing tool system, supporting line, rectangle, text drawing and style editing
 - **v0.4** Modern UI, left toolbar, right axis optimization, TradingView-style zoom feel
+
+</details>
 
 
 ## Product license

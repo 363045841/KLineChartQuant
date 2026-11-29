@@ -14,7 +14,7 @@ const NEUTRAL_COLOR = 'var(--klc-color-ui-muted)'
 /** 默认 tooltip 内容各字段对应的 DOM 节点。 */
 interface TooltipDomRefs {
   container: HTMLDivElement
-  symbol: HTMLSpanElement | null
+  symbol: HTMLSpanElement
   date: HTMLSpanElement
   open: HTMLSpanElement
   high: HTMLSpanElement
@@ -46,6 +46,8 @@ export interface UseKLineTooltipOptions {
   isIntraday: () => boolean
   /** 时区 */
   timezone: () => string
+  /** 当前品种代码；由图表选择提供，bar 本身不携带 */
+  symbol: () => string
   /** adaptive 模式下允许拖拽 */
   isDraggable: () => boolean
   /** 数据悬浮框是否启用；false 时保持隐藏 */
@@ -81,11 +83,8 @@ function calcDirection(
 function buildTooltipDom(el: HTMLDivElement, kline: KLineData): TooltipDomRefs {
   const title = document.createElement('div')
   title.className = 'kline-tooltip__title'
-  let symbolSpan: HTMLSpanElement | null = null
-  if (kline.symbol) {
-    symbolSpan = document.createElement('span')
-    title.appendChild(symbolSpan)
-  }
+  const symbolSpan = document.createElement('span')
+  title.appendChild(symbolSpan)
   const dateSpan = document.createElement('span')
   title.appendChild(dateSpan)
   el.appendChild(title)
@@ -145,6 +144,7 @@ function updateTooltipDom(
   downColor: string,
   timezone: string,
   showTime: boolean,
+  symbol: string,
 ): void {
   const openDir = calcDirection(kline, allData, idx)
   const closeDiff = kline.close - kline.open
@@ -154,7 +154,8 @@ function updateTooltipDom(
   const changeC = changePct > 0 ? upColor : changePct < 0 ? downColor : NEUTRAL_COLOR
 
   refs.date.textContent = formatTimeInTimeZone(kline.timestamp, { timeZone: timezone, showTime })
-  if (refs.symbol) refs.symbol.textContent = kline.symbol ?? ''
+  refs.symbol.textContent = symbol
+  refs.symbol.style.display = symbol === '' ? 'none' : ''
 
   refs.open.textContent = kline.open.toFixed(2)
   refs.open.style.color = openC
@@ -186,7 +187,7 @@ function updateTooltipDom(
  */
 export function useKLineTooltip(options: UseKLineTooltipOptions) {
   const { controller, contentRef, containerRef, colors, hasExternalSlot } = options
-  const { isCoarsePointer, isIntraday, timezone, isDraggable, isEnabled } = options
+  const { isCoarsePointer, isIntraday, timezone, symbol, isDraggable, isEnabled } = options
 
   /** 拖拽后的 tooltip 位置；null 表示跟随交互快照。 */
   const dragPos = ref<{ x: number; y: number } | null>(null)
@@ -300,7 +301,17 @@ export function useKLineTooltip(options: UseKLineTooltipOptions) {
             domRefs = buildTooltipDom(el, kline)
           }
           const { upColor, downColor } = colors.value
-          updateTooltipDom(domRefs, kline, idx!, data, upColor, downColor, timezone(), isIntraday())
+          updateTooltipDom(
+            domRefs,
+            kline,
+            idx!,
+            data,
+            upColor,
+            downColor,
+            timezone(),
+            isIntraday(),
+            symbol(),
+          )
           if (!resizeObserver) {
             resizeObserver = new ResizeObserver((entries) => {
               for (const entry of entries) {

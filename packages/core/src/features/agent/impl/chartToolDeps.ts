@@ -4,11 +4,13 @@
  * 三个命令面都只依赖领域对象：指标实例、图元与行情查询。身份分配、落点解析
  * 与快照投影在这里一次完成，工具层只声明合同，不接触 paneId 或实例 id 生成。
  */
+
+import { projectIndicatorSeriesView } from '@/engine/indicators/projection/impl/seriesView.js'
 import type {
   InstrumentDescriptor,
   InstrumentRef,
-  TimeShareDay,
   ProviderTimeShareSeries,
+  TimeShareDay,
   TradingDate,
 } from '../../../data/provider/types.js'
 import {
@@ -79,7 +81,6 @@ import {
   type IndicatorInputIssue,
   parseIndicatorInputs,
 } from './indicator/parseIndicatorInputs.js'
-import { projectIndicatorSeries } from './indicator/projectIndicatorSeries.js'
 
 /** 构造指标实例命令面。 */
 export function createChartAgentIndicatorCommands(
@@ -283,7 +284,7 @@ export function createChartAgentIndicatorCommands(
           },
           context.signal,
         )
-        return projectIndicatorSeries({
+        return projectIndicatorSeriesView({
           result,
           ...(query.from === undefined ? {} : { from: query.from }),
           ...(query.to === undefined ? {} : { to: query.to }),

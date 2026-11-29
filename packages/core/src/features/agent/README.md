@@ -18,7 +18,7 @@ Agent tool
   -> ChartIndicatorFacade.readSeries
   -> ChartIndicatorManager（结果仓库 + 计算调度）
   -> 已提交 IndicatorResult
-  -> projectIndicatorSeries
+  -> engine/indicators/projection 的 projectIndicatorSeriesView
   -> columns / rows / objects / hlines
   -> Agent
 ```
@@ -27,13 +27,14 @@ Agent tool
 
 - 按 `indicator / row / order` 定位图上实例；`inputs` 按定义声明校验，未知键、类型与范围一次报全。
 - 读取图上实例已提交的结果；带 `inputs` 时提交一次预览计算，与图表实例共用执行器和结果仓库。
-- 把 `IndicatorSeries` 投影为列、行、绘图对象与水平线；一个 `limit` 约束全部输出，截断时报告省略数量。
+- 复用 `engine/indicators/projection` 的表格视图投影；一个 `limit` 约束全部输出，截断时报告省略数量。
 - 无法识别为可读序列时返回专用错误与下一步，不降级为对象计数。
 
 本目录不负责：
 
 - 渲染指标、维护 pane 或读取 `renderStates`。
 - 定义指标公式、默认输入或展示开关；这些属于 `engine/indicators/` 的指标定义。
+- 维护结果投影；`projectIndicatorSeriesView` 属于引擎，Agent 与 HTTP 读取共用。
 - 把内部计算结果或领域对象原样返回给 Agent。
 
 ## 文件结构
@@ -59,8 +60,7 @@ agent/
 │   ├── marketDataTextFormatter.ts         # 行情查询结果的紧凑文本转义
 │   ├── markdownTable.ts                   # 共用 Markdown 表格渲染
 │   └── indicator/
-│       ├── parseIndicatorInputs.ts        # 按定义声明校验 Agent 输入
-│       └── projectIndicatorSeries.ts      # series → 列 / 行 / 对象 / 水平线
+│       └── parseIndicatorInputs.ts        # 按定义声明校验 Agent 输入
 ├── __tests__/                             # agent 模块测试
 └── README.md
 ```

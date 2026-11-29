@@ -30,10 +30,8 @@ import type {
 import {
   type CalculationClient,
   type CalculationHub,
-  type CalculationInputValue,
   type CalculationRequest,
   type CalculationResult,
-  createLocalCalculationKey,
 } from '../calculation/index.js'
 import type { ChartOptions, IndicatorInstance, SubPaneInfo } from '../chart/index.js'
 import { type PaneAxisSpec, resolveObjectAxisMap } from '../pane/axisResolver.js'
@@ -46,6 +44,7 @@ import { createIndicatorLayer } from '../renderers/Indicator/factory.js'
 import { resolveIndicatorRendering } from '../renderers/Indicator/plotBinding.js'
 import type { IndicatorInstanceSpec, IndicatorStateModule } from '../state/indicatorState.js'
 import type { VisibleRange } from '../viewport/viewport.js'
+import { createIndicatorCalculationRequest } from './calculationRequest.js'
 import type { IndicatorMetadata } from './indicatorMetadata.js'
 import { isIndicatorVisibleOnPeriod } from './indicatorPeriodVisibility.js'
 import {
@@ -64,27 +63,11 @@ import {
 import type { IndicatorTimelineProjection } from './projection/types.js'
 import type { DefinitionRegistry } from './registry/index.js'
 import { composeInstanceRenderState } from './stateComposer.js'
+import { submitIndicatorRead } from './submitIndicatorRead.js'
 
 type ResolvedChartOptions = ChartOptions & {
   kWidth: number
   kGap: number
-}
-
-/** 把 Kernel 参数值规范化为计算身份可编码的 JSON 值；拒绝非 JSON 结构。 */
-function toCalculationInputValue(value: unknown): CalculationInputValue {
-  if (value === null) return null
-  if (typeof value === 'boolean' || typeof value === 'number' || typeof value === 'string') {
-    return value
-  }
-  if (Array.isArray(value)) return value.map(toCalculationInputValue)
-  if (typeof value === 'object') {
-    const result: Record<string, CalculationInputValue> = {}
-    for (const [key, nested] of Object.entries(value as Record<string, unknown>)) {
-      result[key] = toCalculationInputValue(nested)
-    }
-    return result
-  }
-  throw new TypeError(`Unsupported indicator parameter value: ${String(value)}`)
 }
 
 /** 指标实例的渲染对象身份；命令由图表注入，管理器不直接写 kernel。 */
@@ -358,7 +341,7 @@ export class ChartIndicatorManager {
         metadata,
         request: metadata.runtime
           ? {
-              ...this.createRequest(metadata.name, metadata.runtime, spec.params),
+              ...createIndicatorCalculationRequest(metadata.name, metadata.runtime, spec.params),
               owners: [spec.instanceId],
             }
           : null,
@@ -366,23 +349,6 @@ export class ChartIndicatorManager {
       })
     }
     return Object.freeze(planned)
-  }
-
-  /** 生成一个实例的计算请求；参数与上下文完整快照。 */
-  private createRequest(
-    definitionId: string,
-    runtime: NonNullable<IndicatorMetadata['runtime']>,
-    overrides: Readonly<Record<string, unknown>> | undefined,
-  ): CalculationRequest {
-    const inputs: Record<string, CalculationInputValue> = {}
-    for (const [name, value] of Object.entries(runtime.defaultInputs)) {
-      inputs[name] = toCalculationInputValue(overrides?.[name] ?? value)
-    }
-    return Object.freeze({
-      key: createLocalCalculationKey({ definitionId, inputs }),
-      definitionId,
-      inputs: Object.freeze(inputs),
-    })
   }
 
   /** 把计划提交给计算层；渲染型实例不产生请求。 */
@@ -513,7 +479,8 @@ export class ChartIndicatorManager {
     },
     signal: AbortSignal,
   ): Promise<CalculationResult> {
-    if (!this.feedKey || this.hub.readDataRevision(this.feedKey) === undefined)
+    const feed = this.feedKey
+    if (feed === null || this.hub.readDataRevision(feed) === undefined)
       throw new KLineChartError(
         INDICATOR_SERIES_ERROR_CODES.NO_DATA,
         'Reading indicator series requires active market data.',
@@ -524,15 +491,13 @@ export class ChartIndicatorManager {
         INDICATOR_SERIES_ERROR_CODES.INDICATOR_NOT_REGISTERED,
         `Unknown indicator '${request.definitionId}'. Load or register it before reading its series.`,
       )
-    const calculationRequest = this.createRequest(metadata.name, metadata.runtime, request.inputs)
-    const result = await this.hub.submit(this.feedKey, calculationRequest, signal)
-    if (result.error) {
-      throw new KLineChartError(
-        INDICATOR_SERIES_ERROR_CODES.COMPUTE_FAILED,
-        `Indicator '${metadata.displayName}' failed: ${result.error.message}`,
-      )
-    }
-    return result
+    return submitIndicatorRead(
+      this.hub,
+      feed,
+      createIndicatorCalculationRequest(metadata.name, metadata.runtime, request.inputs),
+      metadata.displayName,
+      signal,
+    )
   }
 
   /** 计算层提交：保存结果并重建渲染投影。 */

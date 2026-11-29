@@ -47,6 +47,9 @@ onScopeDispose(host.dispose)
 
 图表不接受 K 线数组。应用实现 `MarketDataSource`，注册到宿主自己创建的行情实例，再把该实例传给工作台。
 
+<details>
+<summary>完整 MarketDataSource 示例</summary>
+
 ```ts
 import {
   InstrumentType,
@@ -132,6 +135,14 @@ const source: MarketDataSource = {
     },
   },
 }
+```
+
+</details>
+
+实现好数据源后，创建宿主并注册：
+
+```ts
+import { createMarketDataHost } from '@363045841yyt/klinechart'
 
 const host = createMarketDataHost()
 const unregister = host.registerDataSource(source)
@@ -157,7 +168,8 @@ const instrument = { source: 'binance', id: 'BTCUSDT' }
 </template>
 ```
 
-数据契约：
+<details>
+<summary>数据契约细节</summary>
 
 - `bars.fetch` 返回 `{ bars, olderData }`。K 线为 UTC 毫秒 OHLCV，按时间升序；`beforeTimestamp` 为排他上界，`limit` 为请求页大小。
 - `olderData` 只能是 `available`、`exhausted` 或 `unknown`，必须显式声明；不能用空数组表示“没有更多历史”。
@@ -167,6 +179,8 @@ const instrument = { source: 'binance', id: 'BTCUSDT' }
 - `instrument` 与 `period` 是受控属性，修改即切换序列。
 - 宿主生命周期归应用所有：`unregister()` 注销单个来源，`host.dispose()` 释放全部资源；卸载工作台不会销毁宿主。
 - 本地开发没有后端时，注册内置 mock：`host.registerDataSource(createMockDataSource())`（MOCK）。默认宿主已内置该来源，不要重复注册。
+
+</details>
 
 包含逐笔、盘口、分时与交易日历接口的完整契约见[数据源 API]({{root}}docs/market-data/data-source-api.md)。
 

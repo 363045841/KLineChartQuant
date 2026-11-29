@@ -4,10 +4,10 @@
       :settings="chartSettings"
       @theme-change="(t: 'light' | 'dark') => (currentTheme = t)"
     >
-      <template #kline-tooltip="{ hoverData, upColor, downColor }">
+      <template #kline-tooltip="{ hoverData, symbol, upColor, downColor }">
         <div class="custom-tooltip">
           <div class="custom-tooltip__title">
-            <span>{{ hoverData.symbol }}</span>
+            <span>{{ symbol }}</span>
             <span>{{ formatTimeInTimeZone(hoverData.timestamp, { timeZone: 'Asia/Shanghai', showTime: false }) }}</span>
           </div>
           <div

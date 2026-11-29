@@ -4,9 +4,8 @@ import type {
   DrawingTimeframeVisibility,
   DrawingWorkspaceId,
 } from '@363045841yyt/klinechart-plot-contracts'
-import type { IndicatorInputDef, IndicatorInstance } from '../../controllers/types.js'
 import type { SymbolSpec } from '@/data/symbolSpec.js'
-import type { MarketDataService } from '../../data/service/index.js'
+import type { IndicatorInputDef, IndicatorInstance } from '../../controllers/types.js'
 import type { InstrumentSearchResult } from '../../data/provider/instrumentSearch.js'
 import type { MarketDataProviderRegistry } from '../../data/provider/registry.js'
 import type {
@@ -20,6 +19,7 @@ import type {
   TimeShareDay,
   TradingDate,
 } from '../../data/provider/types.js'
+import type { MarketDataService } from '../../data/service/index.js'
 import type { ComparisonCandidate } from '../../engine/data/comparisonCommands.js'
 import type {
   DrawingCommands,
@@ -30,6 +30,12 @@ import type {
   DrawingObject,
 } from '../../engine/drawing/index.js'
 import type { IndicatorMetadata } from '../../engine/indicators/indicatorMetadata.js'
+import type {
+  IndicatorSeriesView,
+  IndicatorSeriesViewColumn,
+  IndicatorSeriesViewHLine,
+  IndicatorSeriesViewObject,
+} from '../../engine/indicators/projection/types.js'
 import type { IndicatorPlacement } from '../../engine/pane/types.js'
 import type { DataStateModule } from '../../engine/state/dataState.js'
 import type { ChartToolExecutionContext } from '../../foundation/agent/index.js'
@@ -146,43 +152,16 @@ export const INDICATOR_SERIES_DEFAULT_LIMIT = 60
 export const INDICATOR_SERIES_MAX_LIMIT = 2000
 
 /** 一个可读通道；行数据按 columns 顺序追加在 index / time 之后。 */
-export interface ChartAgentIndicatorSeriesColumn {
-  readonly id: string
-  readonly label: string
-  readonly kind: string
-  /** 标记类通道的位置语义；其余通道省略。 */
-  readonly location?: string
-  readonly text?: string
-  readonly char?: string
-}
+export type ChartAgentIndicatorSeriesColumn = IndicatorSeriesViewColumn
 
 /** 指标产出的绘图对象：位置由 bar 下标与时间共同表达。 */
-export interface ChartAgentIndicatorSeriesObject {
-  readonly kind: string
-  readonly index: number | null
-  readonly time: string | null
-  readonly price: number | null
-  readonly text: string | null
-}
+export type ChartAgentIndicatorSeriesObject = IndicatorSeriesViewObject
 
 /** 指标产出的图表级水平线。 */
-export interface ChartAgentIndicatorHLine {
-  readonly id: string
-  readonly price: number
-  readonly title: string | null
-}
+export type ChartAgentIndicatorHLine = IndicatorSeriesViewHLine
 
 /** 一次指标读取的完整结果；预览计算与图表实例共用形状。 */
-export interface ChartAgentIndicatorSeriesResult {
-  readonly series: {
-    readonly columns: ReadonlyArray<ChartAgentIndicatorSeriesColumn>
-    readonly rows: ReadonlyArray<ReadonlyArray<string | number | null>>
-  }
-  readonly objects: ReadonlyArray<ChartAgentIndicatorSeriesObject>
-  readonly hlines: ReadonlyArray<ChartAgentIndicatorHLine>
-  /** 被 limit 截断时给出省略数量；未被截断时省略。 */
-  readonly truncated?: { readonly rows: number; readonly objects: number }
-}
+export type ChartAgentIndicatorSeriesResult = IndicatorSeriesView
 
 /** Agent 品种查询输入：代码或名称，精确命中优先，未命中再走关键字。 */
 export interface InstrumentLookupInput {
@@ -454,9 +433,7 @@ export interface ChartAgentController {
 
 /** Chart Agent facade 的构造依赖；由宿主组装后注入。 */
 export interface ChartAgentControllerDependencies {
-  readonly activeBuffer: ReadonlySignal<
-    ReturnType<DataStateModule['readonly']['activeBuffer']>
-  >
+  readonly activeBuffer: ReadonlySignal<ReturnType<DataStateModule['readonly']['activeBuffer']>>
   readonly currentSpec: ReadonlySignal<SymbolSpec | null>
   readonly selectedRange: ReadonlySignal<ChartAgentTimeRange | null>
   readonly drawings: ReadonlySignal<ReadonlyArray<DrawingObject>>
