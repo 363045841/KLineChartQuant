@@ -52,6 +52,9 @@ flowchart TB
     Kernel --> Pipe
 ```
 
+<details>
+<summary>模块职责</summary>
+
 - **核心引擎** — 无头图表引擎 + `ChartController`，不依赖任何 UI 框架。
 - **StateKernel** — 状态单一事实源：只读信号读、action 写、`computed()` 派生、
   `effect()` 副作用。
@@ -63,5 +66,7 @@ flowchart TB
   指标、标记、画图以 Scene Layer 形式接入。
 - **Agent 原生** — 随包交付的 Agent 运行时编排 Agent，通过工具目录调用核心领域原语——
   与 UI 使用同一入口。
+
+</details>
 
 完整架构文档见 [docs/architecture/architecture.md]({{root}}docs/architecture/architecture.md)。

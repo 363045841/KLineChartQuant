@@ -1,5 +1,8 @@
 ## 📋 组件 Props
 
+<details>
+<summary>完整 Props 表</summary>
+
 | 属性 | 类型 | 默认值 | 说明 |
 |------|------|---------|-------------|
 | theme | `'light' \| 'dark'` | — | 图表主题。可用 `v-model:theme` 双向绑定 |
@@ -15,3 +18,5 @@
 | zoomLevels | `number` | 80 | 缩放级别总数 |
 | initialZoomLevel | `number` | 3 | 初始缩放级别（1 ~ zoomLevels） |
 | teleportContainer | `string \| HTMLElement` | — | 下拉/弹窗的 Teleport 目标容器（CSS 选择器或元素）。默认渲染到内部 `.chart-wrapper` |
+
+</details>

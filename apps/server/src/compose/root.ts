@@ -1,14 +1,15 @@
-/** Node 进程唯一组合根，拥有行情、警报存储和脚本线程。 */
+/** Node 进程唯一组合根，拥有行情、指标读取、警报存储和脚本线程。 */
 import {
+  type AlertService,
   createAlertRuntime,
   createDefinitionRegistry,
+  createIndicatorSeriesReader,
   createMarketRuntime,
   type EventStreamFactory,
   installBuiltinProviders,
   MarketDataContext,
   MarketDataProviderRegistry,
   systemClock,
-  type AlertService,
 } from '@363045841yyt/klinechart-core/node'
 import type { ServerConfig } from '../config.js'
 import { createSqliteAlertStore } from '../node/sqliteAlertStore.js'
@@ -32,6 +33,7 @@ export async function composeRoot(
   const market = new MarketDataContext(registry)
   const definitions = createDefinitionRegistry()
   const runtime = createMarketRuntime({ market, definitions, clock: systemClock })
+  const indicators = createIndicatorSeriesReader({ runtime })
 
   let alerts: AlertService | undefined
   try {
@@ -42,7 +44,9 @@ export async function composeRoot(
     )
     return {
       runtime,
+      indicators,
       alerts: service,
+      scripts,
       async dispose() {
         try {
           await service.dispose()

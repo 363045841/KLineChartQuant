@@ -76,8 +76,8 @@ function mapInstrument(item: ProtocolInstrumentDescriptor): InstrumentDescriptor
   }
 }
 
-// 将 K 线条目映射为核心 KLineData；协议里的 date 是数据源方言，领域层只保留时间戳。
-function mapBar(item: ProtocolKLineItem, symbol: string): KLineData {
+// 将 K 线条目映射为核心 KLineData；品种属于序列身份，不重复写进每根 bar。
+function mapBar(item: ProtocolKLineItem): KLineData {
   return {
     timestamp: item.timestamp,
     open: item.open,
@@ -90,7 +90,6 @@ function mapBar(item: ProtocolKLineItem, symbol: string): KLineData {
     changePercent: item.changePercent,
     changeAmount: item.changeAmount,
     turnoverRate: item.turnoverRate,
-    symbol,
   }
 }
 
@@ -239,7 +238,7 @@ export function createMarketDataProvider(options: MarketDataProviderOptions): Ma
           barAggregation: result.barAggregation,
           timezone: result.timezone || timeZone,
           volumeUnit: result.volumeUnit ?? resolveVolumeUnit(query.instrument),
-          data: result.items.map((item) => mapBar(item, query.instrument.symbol)),
+          data: result.items.map((item) => mapBar(item)),
           olderData: result.olderData,
         }
       },

@@ -1,5 +1,8 @@
 ## 📋 Component Props
 
+<details>
+<summary>Full props table</summary>
+
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
 | theme | `'light' \| 'dark'` | — | Chart theme. Use `v-model:theme` for two-way binding |
@@ -15,3 +18,5 @@
 | zoomLevels | `number` | 80 | Total number of zoom levels |
 | initialZoomLevel | `number` | 3 | Initial zoom level (1 ~ zoomLevels) |
 | teleportContainer | `string \| HTMLElement` | — | Teleport target for dropdowns/modals (CSS selector or element). Defaults to internal `.chart-wrapper` |
+
+</details>

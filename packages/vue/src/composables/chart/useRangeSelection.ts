@@ -311,7 +311,11 @@ export function useRangeSelection(options: {
   ]
 
   function downloadCsv(
-    items: ReadonlyArray<{ readonly bar: KLineData; readonly timezone: string }>,
+    items: ReadonlyArray<{
+      readonly bar: KLineData
+      readonly timezone: string
+      readonly symbol: string
+    }>,
     prefix: string,
     startTs: number,
     endTs: number,
@@ -320,9 +324,9 @@ export function useRangeSelection(options: {
     const header = `symbol,time,${CSV_FIELDS.join(',')}`
     const rows = [
       header,
-      ...items.map(({ bar, timezone: seriesTimeZone }) => {
+      ...items.map(({ bar, timezone: seriesTimeZone, symbol }) => {
         const timeStr = toCsvCell(formatDateTimeInTimeZone(bar.timestamp, seriesTimeZone))
-        const code = toCsvCell(bar.symbol ?? prefix)
+        const code = toCsvCell(symbol)
         return `${code},${timeStr},${CSV_FIELDS.map((field) => toCsvCell(bar[field])).join(',')}`
       }),
     ]
@@ -352,13 +356,13 @@ export function useRangeSelection(options: {
     const prefix =
       batchSymbols.value.length > 0 ? `batch${batchSymbols.value.length + 1}` : mainSymbol
 
-    const allItems: Array<{ bar: KLineData; timezone: string }> = []
+    const allItems: Array<{ bar: KLineData; timezone: string; symbol: string }> = []
 
     exportingProgress.value = { current: 0, total, label: '正在准备主品种数据...' }
 
     // Main stock
     for (const bar of data.slice(bounds.start, bounds.end + 1)) {
-      allItems.push({ bar, timezone })
+      allItems.push({ bar, timezone, symbol: mainSymbol })
     }
     exportingProgress.value = { current: 1, total, label: '主品种数据已就绪' }
 
@@ -389,7 +393,7 @@ export function useRangeSelection(options: {
           })
           for (const bar of result.series.data) {
             if (bar.timestamp >= startTs && bar.timestamp <= endTs) {
-              allItems.push({ bar, timezone: result.series.timezone })
+              allItems.push({ bar, timezone: result.series.timezone, symbol: code })
             }
           }
         } catch {

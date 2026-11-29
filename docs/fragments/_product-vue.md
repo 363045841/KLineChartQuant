@@ -47,6 +47,9 @@ The workbench fills its container (`width/height: 100%`), so the host element mu
 
 The chart never accepts a bar array. Implement `MarketDataSource`, register it on a host you own, and pass that host to the workbench.
 
+<details>
+<summary>Full MarketDataSource example</summary>
+
 ```ts
 import {
   InstrumentType,
@@ -132,6 +135,14 @@ const source: MarketDataSource = {
     },
   },
 }
+```
+
+</details>
+
+After implementing the source, create a host and register it:
+
+```ts
+import { createMarketDataHost } from '@363045841yyt/klinechart'
 
 const host = createMarketDataHost()
 const unregister = host.registerDataSource(source)
@@ -157,7 +168,8 @@ const instrument = { source: 'binance', id: 'BTCUSDT' }
 </template>
 ```
 
-Data contract:
+<details>
+<summary>Data contract details</summary>
 
 - `bars.fetch` returns `{ bars, olderData }`. Bars are UTC-millisecond OHLCV entries in ascending order; `beforeTimestamp` is an exclusive bound and `limit` is the requested page size.
 - `olderData` is `available`, `exhausted`, or `unknown`. Declare it explicitly — an empty array is not a substitute for “no more history”.
@@ -167,6 +179,8 @@ Data contract:
 - `instrument` and `period` are controlled props: change them to switch the series.
 - The host belongs to your app. `unregister()` removes one source and `host.dispose()` releases everything; unmounting the workbench does not dispose the host.
 - For local development without a backend, register the built-in mock instead: `host.registerDataSource(createMockDataSource())` (MOCK). The default context already contains it, so do not register it twice.
+
+</details>
 
 The complete contract, including trades, depth, time-share, and trading-calendar interfaces, is documented in the [data source API]({{root}}docs/market-data/data-source-api.md).
 

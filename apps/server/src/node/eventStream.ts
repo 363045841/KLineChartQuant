@@ -1,6 +1,7 @@
 /** Node SSE 适配器；连接状态机拥有重连，EventSource 负责协议。 */
-import { EventSource } from 'eventsource'
+
 import type { EventStreamFactory } from '@363045841yyt/klinechart-core/node'
+import { EventSource } from 'eventsource'
 
 /** 将标准 EventSource 消息映射到行情流端口。 */
 export function createEventStream(fetchImpl: typeof fetch): EventStreamFactory {

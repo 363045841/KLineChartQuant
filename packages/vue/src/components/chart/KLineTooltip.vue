@@ -7,7 +7,7 @@
     :style="{ left: `${pos.x}px`, top: `${pos.y}px` }"
   >
     <div class="kline-tooltip__title">
-      <span v-if="hoverData.symbol">{{ hoverData.symbol }}</span>
+      <span v-if="symbol">{{ symbol }}</span>
       <span>{{ formattedDate }}</span>
     </div>
     <div class="kline-tooltip__grid">
@@ -72,12 +72,13 @@
     changePercent?: number
     changeAmount?: number
     turnoverRate?: number
-    symbol?: string
   }
 
   const props = withDefaults(
     defineProps<{
       hoverData: KLineData | null
+      /** 当前品种代码；由宿主的图表选择提供，bar 本身不携带。 */
+      symbol?: string
       index: number | null
       data: ReadonlyArray<KLineData>
       pos: { x: number; y: number }

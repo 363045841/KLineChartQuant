@@ -2,8 +2,9 @@
  * Node 宿主入口：解析 flag、装配运行时、启动只读 HTTP 服务。
  */
 import type { Server } from 'node:http'
-import { parseConfig } from './config.js'
 import { composeRoot } from './compose/root.js'
+import { parseConfig } from './config.js'
+import { createHttpHandlers } from './http/handlers.js'
 import { createHttpServer } from './http/server.js'
 import { createEventStream } from './node/eventStream.js'
 
@@ -22,18 +23,14 @@ async function main(): Promise<void> {
     `[server] definitions: ${root.runtime.definitions.readDefinitions().length}, failures: ${root.runtime.definitions.failures.peek().length}`,
   )
 
-  const server: Server = createHttpServer({
-    health: () => ({
-      ok: true,
-      uptimeMs: Date.now() - startedAt,
-      sources: root.runtime.market.registry.getAll().map((provider) => ({
-        id: provider.source.id,
-        enabled: root.runtime.market.registry.getConfig(provider.source.id).enabled,
-      })),
+  const server: Server = createHttpServer(
+    createHttpHandlers({
+      runtime: root.runtime,
+      alerts: root.alerts,
+      indicators: root.indicators,
+      startedAt,
     }),
-    rules: () => root.alerts.rules.peek(),
-    triggers: () => root.alerts.triggers.peek(),
-  })
+  )
 
   /** 关闭顺序：停止接收请求，再释放运行时。 */
   let closing = false
@@ -41,8 +38,11 @@ async function main(): Promise<void> {
     if (closing) return
     closing = true
     console.log(`[server] received ${signal}, shutting down`)
-    try { await new Promise<void>((resolve) => server.close(() => resolve())) }
-    finally { await root.dispose() }
+    try {
+      await new Promise<void>((resolve) => server.close(() => resolve()))
+    } finally {
+      await root.dispose()
+    }
   }
 
   try {
@@ -58,7 +58,12 @@ async function main(): Promise<void> {
     throw error
   }
   for (const signal of ['SIGINT', 'SIGTERM'] as const) {
-    process.once(signal, () => { void shutdown(signal).catch((error) => { reportError(error); process.exitCode = 1 }) })
+    process.once(signal, () => {
+      void shutdown(signal).catch((error) => {
+        reportError(error)
+        process.exitCode = 1
+      })
+    })
   }
   console.log(`[server] listening on http://127.0.0.1:${config.port}`)
 }

@@ -20,6 +20,8 @@
 
 {{include:_data-sources.zh-CN.md}}
 
+{{include:_server.zh-CN.md}}
+
 ## 🚀 快速开始
 
 {{include:_product-vue.zh-CN.md}}

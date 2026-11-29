@@ -42,7 +42,7 @@
 
 ### 4. 投影是纯函数，且只有一种形状
 
-`projectIndicatorSeries(result, { from, to, limit, period, timezone })` 把 `series` 投影为：
+`projectIndicatorSeriesView(result, { from, to, limit, period, timezone })` 把 `series` 投影为：
 
 ```ts
 {
@@ -60,6 +60,9 @@
 - 时间按周期分流：日线及以上 `YYYY-MM-DD`，日内带偏移的 RFC 3339，与行情工具一致。
 
 `series` 不是可读序列时直接抛 `INDICATOR_OUTPUT_UNREADABLE`，恢复提示只给可执行动作（给脚本补 `plot.*`），不再退化成计数表；计算结果失败抛 `INDICATOR_COMPUTE_FAILED`，带回计算器给出的原因。
+
+投影实现位于 `engine/indicators/projection`，图表预览、Agent 与 Node HTTP 读取共用；Agent 的类型是引擎视图类型的别名，不再单独维护一份形状。
+
 
 ### 5. 删除的旧结构
 

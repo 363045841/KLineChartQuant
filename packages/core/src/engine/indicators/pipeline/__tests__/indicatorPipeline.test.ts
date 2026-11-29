@@ -1,11 +1,11 @@
 /** 验证指标注册管线：收集 → 编译 → 注册三段、单次通知与逐条失败隔离。 */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { RenderableIndicator } from '../../../renderers/Indicator/types.js'
+import { createTestDefinitions } from '../../__tests__/helpers/definitionsTestKit'
 import { createTestRendererLayer } from '../../__tests__/helpers/metadataTestKit'
 import { createIndicatorLayerId } from '../../indicatorLayerNaming'
 import type { IndicatorMetadata } from '../../indicatorMetadata'
-import type { RenderableIndicator } from '../../../renderers/Indicator/types.js'
 import type { DefinitionRegistry } from '../../registry/index'
-import { createTestDefinitions } from '../../__tests__/helpers/definitionsTestKit'
 import { runIndicatorPipeline } from '../impl/runIndicatorPipeline'
 import type {
   IndicatorCandidate,
@@ -101,7 +101,9 @@ describe('Indicator pipeline', () => {
     expect(definitions.commits.peek()?.added).toHaveLength(2)
     expect(definitions.getDefinition('CUSTOM_RSI')?.name).toBe('customRsi')
     expect(definitions.getDefinition('custom rsi')?.name).toBe('customRsi')
-    expect(createIndicatorLayerId(first.getRendererName, 'customRsi', 'pane')).toBe('plugin:customRsi_pane')
+    expect(createIndicatorLayerId(first.getRendererName, 'customRsi', 'pane')).toBe(
+      'plugin:customRsi_pane',
+    )
 
     const idempotentRevision = definitions.revision.peek()
     definitions.register([registrable('customRsi', first)])
@@ -118,6 +120,17 @@ describe('Indicator pipeline', () => {
     expect(report.failures).toHaveLength(1)
     expect(report.failures[0]).toMatchObject({ stage: 'register', origin: 'third-party' })
     expect(definitions.readDefinitions()).toHaveLength(2)
+  })
+
+  it('同一批次内重复的身份只保留首个定义', () => {
+    const report = definitions.register([
+      registrable('first', declareDefinition('first', 'SHARED')),
+      registrable('second', declareDefinition('second', 'SHARED')),
+    ])
+    expect(report.failures).toHaveLength(1)
+    expect(report.failures[0]).toMatchObject({ stage: 'register', key: 'second' })
+    expect(definitions.readDefinitions().map((item) => item.name)).toEqual(['first'])
+    expect(definitions.getDefinition('SHARED')?.name).toBe('first')
   })
 
   it('拒绝没有身份的定义对象', () => {
@@ -138,18 +151,10 @@ describe('Indicator pipeline', () => {
         declareDefinition('script_alpha', 'Alpha', 'Alpha'),
         'user-script',
       ),
-      registrable(
-        'script_beta',
-        declareDefinition('script_beta', 'Beta', 'Beta'),
-        'user-script',
-      ),
+      registrable('script_beta', declareDefinition('script_beta', 'Beta', 'Beta'), 'user-script'),
     ])
     const report = definitions.register([
-      registrable(
-        'script_alpha',
-        declareDefinition('script_alpha', 'Beta', 'Beta'),
-        'user-script',
-      ),
+      registrable('script_alpha', declareDefinition('script_alpha', 'Beta', 'Beta'), 'user-script'),
     ])
     expect(report.failures[0]?.error).toBeInstanceOf(Error)
     expect(definitions.getDefinition('Alpha')?.displayName).toBe('Alpha')
@@ -254,8 +259,9 @@ describe('Indicator pipeline', () => {
     ])
     expect(report.failures).toEqual([])
     expect(definitions.revision.peek()).toBe(before + 1)
-    expect(definitions.commits.peek()?.described.map((item) => item.name)).toEqual(['systemFixture'])
+    expect(definitions.commits.peek()?.described.map((item) => item.name)).toEqual([
+      'systemFixture',
+    ])
     expect(definitions.commits.peek()?.added.map((item) => item.name)).toEqual(['withDescriptor'])
   })
 })
-

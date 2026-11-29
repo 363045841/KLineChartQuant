@@ -83,6 +83,20 @@ KLineChartQuant 将 Agent 视为图表的一等公民，与用户等权。它不
 ```js
 defineIndicator({
   version: 2,
+  name: 'OC 均价',
+  position: Position.sub,
+  onBar() {
+    plot.Line((open + close) / 2, 'oc-average')
+  },
+})
+```
+
+<details>
+<summary>完整示例：成交量潮汐</summary>
+
+```js
+defineIndicator({
+  version: 2,
   name: '成交量潮汐',
   position: Position.sub,
   onBar() {
@@ -124,6 +138,11 @@ defineIndicator({
 })
 ```
 
+</details>
+
+<details>
+<summary>脚本全局变量与绘图参考</summary>
+
 脚本运行前，宿主会注入所需的全部全局变量：
 
 | 全局 | 含义 |
@@ -159,6 +178,8 @@ onBar() {
 ```
 
 内置 `ta` 库提供 `sma`、`ema`、`rma`、`swma`、`alma`、`wma`、`vwma`、`rsi`、`highest`、`lowest`、`highestBars`、`lowestBars`、`stoch`、`cmo`、`linreg`、`crossover`、`crossunder`、`rising`、`falling` 与 `change`。`highestBars` / `lowestBars` 返回负偏移（0 为当前根），并列极值取更早一根，与 Pine 一致。用户库使用同一套 `defineLibrary` 调用，进入同一个全局命名空间。
+
+</details>
 
 - **沙箱执行** — 脚本在内嵌 QuickJS 运行时中执行，每次运行都有时间和内存预算，跑飞的脚本会失败退出而不是拖垮宿主
 - **不接触未来数据** — 历史不足时序列返回 `NaN`，脚本永远无法读取未来
@@ -285,6 +306,9 @@ onScopeDispose(host.dispose)
 
 图表不接受 K 线数组。应用实现 `MarketDataSource`，注册到宿主自己创建的行情实例，再把该实例传给工作台。
 
+<details>
+<summary>完整 MarketDataSource 示例</summary>
+
 ```ts
 import {
   InstrumentType,
@@ -370,6 +394,14 @@ const source: MarketDataSource = {
     },
   },
 }
+```
+
+</details>
+
+实现好数据源后，创建宿主并注册：
+
+```ts
+import { createMarketDataHost } from '@363045841yyt/klinechart'
 
 const host = createMarketDataHost()
 const unregister = host.registerDataSource(source)
@@ -395,7 +427,8 @@ const instrument = { source: 'binance', id: 'BTCUSDT' }
 </template>
 ```
 
-数据契约：
+<details>
+<summary>数据契约细节</summary>
 
 - `bars.fetch` 返回 `{ bars, olderData }`。K 线为 UTC 毫秒 OHLCV，按时间升序；`beforeTimestamp` 为排他上界，`limit` 为请求页大小。
 - `olderData` 只能是 `available`、`exhausted` 或 `unknown`，必须显式声明；不能用空数组表示“没有更多历史”。
@@ -405,6 +438,8 @@ const instrument = { source: 'binance', id: 'BTCUSDT' }
 - `instrument` 与 `period` 是受控属性，修改即切换序列。
 - 宿主生命周期归应用所有：`unregister()` 注销单个来源，`host.dispose()` 释放全部资源；卸载工作台不会销毁宿主。
 - 本地开发没有后端时，注册内置 mock：`host.registerDataSource(createMockDataSource())`（MOCK）。默认宿主已内置该来源，不要重复注册。
+
+</details>
 
 包含逐笔、盘口、分时与交易日历接口的完整契约见[数据源 API](../../docs/market-data/data-source-api.md)。
 
@@ -482,6 +517,9 @@ const instrument = { source: 'binance', id: 'BTCUSDT' }
 
 ## 📋 组件 Props
 
+<details>
+<summary>完整 Props 表</summary>
+
 | 属性 | 类型 | 默认值 | 说明 |
 |------|------|---------|-------------|
 | theme | `'light' \| 'dark'` | — | 图表主题。可用 `v-model:theme` 双向绑定 |
@@ -498,8 +536,13 @@ const instrument = { source: 'binance', id: 'BTCUSDT' }
 | initialZoomLevel | `number` | 3 | 初始缩放级别（1 ~ zoomLevels） |
 | teleportContainer | `string \| HTMLElement` | — | 下拉/弹窗的 Teleport 目标容器（CSS 选择器或元素）。默认渲染到内部 `.chart-wrapper` |
 
+</details>
+
 
 ## 🗺️ Roadmap
+
+<details>
+<summary>已完成与计划项</summary>
 
 - [x] v0.10：图表 AI 原生支持
 - [x] K 线缩放锚点稳定，缩放手感提升
@@ -514,8 +557,13 @@ const instrument = { source: 'binance', id: 'BTCUSDT' }
 - [x] 支持分钟、多日、月、年 K 线显示
 - [ ] 支持将绘制的图形转换为量化代码
 
+</details>
+
 
 ## 🚀 What's New
+
+<details>
+<summary>版本更新摘要</summary>
 
 - **v0.11**
   - **Agent 运行时** - 随包交付的 Agent 运行时，支持 OpenAI 协议，Agent 通过与 UI 相同的 `@tool` 原语驱动图表；新增 @tool 注册基础设施、绘图 Agent 工具，以及 Web/Electron 共享的 Agent 工作区
@@ -537,6 +585,8 @@ const instrument = { source: 'binance', id: 'BTCUSDT' }
 - **v0.5.2** 新增高级绘图工具：平行通道、回归趋势、平滑顶底、不相交通道
 - **v0.5.0** 完整绘图工具系统，支持直线、矩形、文字绘制与样式编辑
 - **v0.4** 现代化 UI，左侧工具栏、右轴优化、TradingView 式缩放手感
+
+</details>
 
 
 ## 产品许可证

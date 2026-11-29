@@ -286,7 +286,7 @@ describe('createMarketDataProvider', () => {
     expect(series.volumeUnit).toBe('lot')
     expect(series.olderData).toBe('unknown')
     expect(series.data).toEqual([
-      expect.objectContaining({ symbol: '600519', close: 1.5, volume: 100 }),
+      expect.objectContaining({ close: 1.5, volume: 100 }),
     ])
   })
 

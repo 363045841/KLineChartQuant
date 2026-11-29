@@ -74,11 +74,11 @@ describe('@363045841yyt/klinechart —tooltip slot contracts', () => {
       low: 29,
       close: 31.5,
       volume: 1500000,
-      symbol: 'TEST',
     }
     const wrapper = mount(KLineTooltip, {
       props: {
         hoverData: kline,
+        symbol: 'TEST',
         index: 0,
         data: [kline],
         pos: { x: 100, y: 200 },

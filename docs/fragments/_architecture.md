@@ -53,6 +53,9 @@ flowchart TB
     Kernel --> Pipe
 ```
 
+<details>
+<summary>Module responsibilities</summary>
+
 - **Core engine** — headless chart engine + `ChartController`; depends on no UI framework.
 - **StateKernel** — single source of truth: readonly signals for reads, actions for writes,
   `computed()` for derivation, `effect()` for DOM side effects.
@@ -64,5 +67,7 @@ flowchart TB
   indicators and drawing tools plug in as Scene Layers.
 - **Agent Native** — the bundled Agent runtime orchestrates the Agent, which invokes the core's
   tool catalog over the domain primitives—the same entry points the UI uses.
+
+</details>
 
 See [docs/architecture/architecture.md]({{root}}docs/architecture/architecture.md) for the full architecture document.

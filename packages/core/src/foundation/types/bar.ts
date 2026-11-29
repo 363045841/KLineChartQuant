@@ -13,7 +13,6 @@ export interface KLineData {
   close: number
   volume?: number
   turnover?: number
-  symbol?: string
   /** 上游日线数据附带的本地日期字符串；不参与计算。 */
   date?: string
   amplitude?: number

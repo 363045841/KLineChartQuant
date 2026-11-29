@@ -5,7 +5,6 @@
  */
 import { DatabaseSync, type SQLOutputValue } from 'node:sqlite'
 import {
-  isInstrumentDescriptor,
   type AlertChannel,
   type AlertRule,
   type AlertRuleId,
@@ -15,6 +14,7 @@ import {
   type AlertTriggerDraft,
   type AlertTriggerRepository,
   type AlertTriggerWindow,
+  isInstrumentDescriptor,
 } from '@363045841yyt/klinechart-core/node'
 
 /** 规则字段的派生类型：本文件只做存储映射，不另立契约。 */

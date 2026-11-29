@@ -110,7 +110,7 @@ const sources = [
       timezone: 'Asia/Shanghai',
       items: [{ timestamp: 1704067200000, open: 1, high: 2, low: 0.5, close: 1.5 }],
     },
-    expectedBar: { symbol: '600519', close: 1.5 },
+    expectedBar: { close: 1.5 },
   },
   {
     id: 'ths',
@@ -126,7 +126,7 @@ const sources = [
       items: [{ timestamp: 1704067200000, open: 1, high: 2, low: 0.5, close: 1.5 }],
       olderData: 'available',
     },
-    expectedBar: { symbol: '600519.SH', close: 1.5 },
+    expectedBar: { close: 1.5 },
   },
   {
     id: 'mt5',
@@ -143,7 +143,7 @@ const sources = [
       ],
       olderData: 'available',
     },
-    expectedBar: { symbol: 'XAUUSD', close: 1.5, turnover: 15 },
+    expectedBar: { close: 1.5, turnover: 15 },
   },
 ] as const
 

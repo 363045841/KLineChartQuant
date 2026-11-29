@@ -20,6 +20,8 @@
 
 {{include:_data-sources.md}}
 
+{{include:_server.md}}
+
 ## 🚀 Quick Start
 
 {{include:_product-vue.md}}
