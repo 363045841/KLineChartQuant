@@ -172,7 +172,12 @@ const browserOptions = { viewport: { width: 1440, height: 900 }, deviceScaleFact
 function observePage(page, onWorker) {
   page.on('pageerror', (error) => recordFailure(error.message))
   page.on('response', (response) => { if (response.status() >= 400) recordFailure(`${response.status()} ${response.url()}`, response.url()) })
-  page.on('requestfailed', (request) => recordFailure(`${request.url()}: ${request.failure()?.errorText}`, request.url()))
+  page.on('requestfailed', (request) => {
+    // 卸载、终止 worker 或路由切换会取消在途请求；取消不是资源缺失，
+    // 缺资源仍会表现为 4xx/5xx 响应或其它错误文本。
+    if (request.failure()?.errorText === 'net::ERR_ABORTED') return
+    recordFailure(`${request.url()}: ${request.failure()?.errorText}`, request.url())
+  })
   page.on('worker', onWorker)
 }
 /**
