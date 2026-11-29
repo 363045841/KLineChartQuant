@@ -1,11 +1,12 @@
 /** 浏览器警报存储：规则按 id、触发按自增主键，追加与裁剪同一事务。 */
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
+import type { InstrumentDescriptor } from '@/data/provider/types.js'
 import { alertDatabase } from '../impl/alertDatabase.js'
 import { openBrowserAlertStore } from '../impl/indexedDbStore.js'
 import type { AlertRule, AlertTriggerDraft } from '../types.js'
 
-const instrument = {
+const instrument: InstrumentDescriptor = {
   id: 'binance:spot:BTCUSDT',
   source: 'binance',
   symbol: 'BTCUSDT',

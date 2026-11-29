@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { createOptionsState } from '../../state/optionsState'
 import { createViewportState } from '../../state/viewportState'
 import { ChartZoomController } from '../chartZoomController'
+import { plotNavigation, slotNavigation } from './helpers/navigation'
 import { createViewportStateDeps } from './helpers/viewportFixture'
 
 /** 装配真实 viewport 与 options，不触碰 DOM。 */
@@ -38,7 +39,7 @@ describe('ChartZoomController.frame', () => {
 
     controller.frame({ level: 4.5, anchorSlot: 7.5 })
 
-    const navigation = viewport.readonly.navigation()
+    const navigation = slotNavigation(viewport.readonly.navigation())
     expect(navigation.zoomLevel).toBeCloseTo(4.5, 8)
     expect(navigation.scroll).toBeCloseTo(viewport.readonly.viewSnapshot().scroll, 8)
     expect(viewport.readonly.viewportState().zoomLevel).toBeCloseTo(4.5, 8)
@@ -49,7 +50,7 @@ describe('ChartZoomController.frame', () => {
 
     controller.frame({ level: 99, anchorSlot: 0 })
 
-    expect(viewport.readonly.navigation().zoomLevel).toBe(6)
+    expect(plotNavigation(viewport.readonly.navigation()).zoomLevel).toBe(6)
   })
 
   it('ignores non-finite targets without writing navigation', () => {

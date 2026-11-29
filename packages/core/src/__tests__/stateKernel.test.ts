@@ -10,6 +10,7 @@ import {
   type WritableSignal,
 } from '../foundation/reactivity/signal'
 import { createViewportStateDeps } from '../engine/state/__tests__/helpers/createViewportStateDeps'
+import { plotNavigation, slotNavigation } from '../engine/viewport/__tests__/helpers/navigation'
 import { zoomLevelToKWidth } from '../engine/viewport/zoom'
 
 describe('createSubState', () => {
@@ -81,7 +82,7 @@ describe('viewportState', () => {
     expect(viewport.readonly.plotHeight()).toBe(570)
 
     const state = viewport.readonly.viewportState()
-    const expectedWidth = zoomLevelToKWidth(viewport.readonly.navigation().zoomLevel, {
+    const expectedWidth = zoomLevelToKWidth(plotNavigation(viewport.readonly.navigation()).zoomLevel, {
       minKWidth: 1,
       maxKWidth: 100,
       zoomLevelCount: 20,
@@ -100,7 +101,7 @@ describe('viewportState', () => {
     viewport.actions.resize(800, 600, 1)
 
     expect(viewport.actions.commitScroll(100)).toBe(true)
-    expect(viewport.readonly.navigation().scroll).toBe(viewport.readonly.scroll())
+    expect(slotNavigation(viewport.readonly.navigation()).scroll).toBe(viewport.readonly.scroll())
     expect(viewport.readonly.scroll()).toBeGreaterThan(0)
     expect(viewport.readonly.domScroll()).toBe(viewport.readonly.scroll() + 800)
   })
@@ -152,7 +153,7 @@ describe('viewportState', () => {
 
 
     viewport.actions.commitZoom(20)
-    expect(viewport.readonly.navigation().zoomLevel).toBe(20)
+    expect(plotNavigation(viewport.readonly.navigation()).zoomLevel).toBe(20)
     expect(viewport.readonly.viewSnapshot().kWidth).toBeCloseTo(100, 6)
     const latest = viewport.readonly.latestScroll.peek()
     expect(latest).not.toBeNull()

@@ -13,6 +13,7 @@ import { ensureStore } from '../migration/impl/database.js'
 import type { DatabaseDefinition, StoreDefinition } from '../migration/types.js'
 import type {
   DocumentDriver,
+  DocumentEntry,
   DocumentKey,
   DocumentStore,
   PersistenceCodec,
@@ -38,7 +39,8 @@ const codec: PersistenceCodec<string[]> = {
 
 /** 把 store 名与契约键合成内存驱动的键；数组键按段拼接。 */
 function memoryKey(storeName: string, key: DocumentKey): string {
-  return [storeName, ...(typeof key === 'string' ? [key] : key)].join('|')
+  const segments = typeof key === 'string' || typeof key === 'number' ? [String(key)] : key
+  return [storeName, ...segments].join('|')
 }
 
 interface MemoryDriver extends DocumentDriver {
@@ -61,10 +63,23 @@ function createMemoryDriver(): MemoryDriver {
             return values.get(memoryKey(storeName, key))
           },
           async put(storeName, value, key) {
+            // 内存驱动不模拟自增键；需要键的场景必须显式给出。
+            if (key === undefined) throw new Error('Memory driver requires an explicit key')
             values.set(memoryKey(storeName, key), value)
+            return key
           },
           async delete(storeName, key) {
             values.delete(memoryKey(storeName, key))
+          },
+          async entries(storeName, options) {
+            const prefix = `${storeName}|`
+            const result: DocumentEntry[] = []
+            for (const [encoded, value] of values) {
+              if (!encoded.startsWith(prefix)) continue
+              result.push({ key: encoded.slice(prefix.length), value })
+              if (options?.limit !== undefined && result.length >= options.limit) break
+            }
+            return result
           },
         }),
       )
