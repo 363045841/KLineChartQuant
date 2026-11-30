@@ -1,6 +1,6 @@
 # 系统架构
 
-> 更新日期：2026-11-03 | 适用范围：整个 monorepo（`packages/*`）与外部行情后端
+> 更新日期：2026-11-30 | 适用范围：整个 monorepo（`packages/*`）与外部行情后端
 
 本文描述 KLineChartQuant 的整体架构：包边界、核心引擎的分层、运行时数据流，
 以及外部行情后端的接入方式。渲染主链路的细节以
@@ -78,7 +78,24 @@ flowchart TB
 > 箭头约定：上层指向下层表示依赖 / 组合关系（如 `Ctl --> Chart`）；数据提供方指向引擎表示数据
 > 流入消费方（如 `Go -->|行情数据| Data`）。行情后端是数据提供方，因此箭头从后端指向引擎数据层。
 
-### 1.1 分层职责
+### 1.1 顶层消费者与装配根
+
+两个顶层消费者各持一个组合根，装配同一批框架无关模块，但拼出的形状不同：
+
+| 消费者 | 组合根 | 装配内容 |
+|---|---|---|
+| Web 浏览器 | `packages/vue/src/composables/runtime/useAppRuntime.ts` 的 `provideBrowserAppRuntime` | `MarketRuntime`（含 `MarketDataService` / `CalculationHub` / `DefinitionRegistry` / `MarketSessionRegistry`）、`AlertService`（浏览器存储）、`ScriptService`（Web Worker 池）、`ChartController` → `Chart` → 渲染管线；Agent 客户端经 MessagePort 连到 SharedWorker 宿主 |
+| Node 无头 | `apps/server/src/compose/root.ts` 的 `composeRoot` | Provider 注册表、`MarketRuntime`、`AlertService`（SQLite）、`ScriptService`（`worker_threads` 池）、`IndicatorSeriesReader`；只暴露只读 HTTP 接口，不创建图表、渲染器或 Agent |
+
+线程 / Worker 归属：
+
+- **Agent Worker**：浏览器独有的 `agent-host.worker.ts`（SharedWorker，每 origin 单例，设置与会话存于 IndexedDB）；页面侧 `shared-worker-transport.ts` 以 MessagePort 接入。Node 无头宿主不含 Agent。
+- **指标计算 Worker**：`ScriptService` 持有的脚本 Worker 池——浏览器为 Web Worker（`script.worker.ts`），Node 为 `worker_threads`（`scriptWorker.node.ts`）；另有独立的编译 Worker（`compiler.worker.ts` / `compilerWorker.node.ts`）。脚本指标与脚本警报在此执行；内置指标在 `CalculationHub` 内直接计算。
+- **警报**：没有独立 Worker。`createAlertRuntime` 让 `AlertService` 消费共享的 `CalculationHub`，脚本警报的计算经该中枢落到脚本 Worker 池；存储由宿主注入（浏览器 IndexedDB、Node SQLite）。
+
+完整装配图见 README「系统架构」一节（由 `docs/fragments/_architecture*.md` 生成），此处不重复绘制。
+
+### 1.2 分层职责
 
 | 层 | 负责 | 不负责 |
 |---|---|---|
@@ -91,7 +108,7 @@ flowchart TB
 | 插件子系统 | 插件注册、钩子、事件总线、渲染器插件管理 | 业务绘制 |
 | 行情后端（外部） | 行情数据服务 | 前端逻辑 |
 
-### 1.2 适配层边界与设计理由
+### 1.3 适配层边界与设计理由
 
 框架绑定只负责容器挂载与卸载、输入事件转发、core Signal 到框架响应式的桥接（Vue `shallowRef`、React `useSyncExternalStore`、Angular signal）。业务状态与绘制归 core，适配层不持有状态副本。
 

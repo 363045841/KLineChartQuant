@@ -78,72 +78,84 @@ KLineChartQuant 将 Agent 视为图表的一等公民，与用户等权。它不
 
 ## 📐 系统架构
 
-KLineChartQuant 是一个 pnpm monorepo，只发布一个产品包 `@363045841yyt/klinechart`。核心引擎不依赖
-任何 UI 框架，通过统一的 `ChartController`（只读信号 + 命令方法）对外暴露能力；Vue 层只负责挂载、
-事件转发与响应式桥接。AI Agent 通过声明式工具目录调用与 UI 相同的领域原语直接驱动图表，共享同一状态源，而非
-桥接层。Vue 层以下的全部模块都随产品 tarball 交付。
+KLineChartQuant 是一个 pnpm monorepo，只发布一个产品包 `@363045841yyt/klinechart`。UI 之下的全部模块都由**组合根装配**而来，而不是作为成品栈直接 import：浏览器与 Node 无头宿主装配同一批与框架无关的模块，但拼出的形状不同。浏览器挂载图表与 Agent；`apps/server` 只在只读 HTTP 接口后装配行情、计算、警报与脚本——没有图表、没有渲染器、没有 Agent。Agent 通过声明式工具目录调用与 UI 相同的领域原语驱动图表，共享同一状态源，而非桥接层。
 
 ```mermaid
 flowchart TB
-    subgraph app["产品 @363045841yyt/klinechart"]
-        UI["UI 层"]
-        VuePkg["Vue 3 组件<br/>KlineWorkbench · useChart"]
-        Agent["AI Agent"]
-        AgentRt["Agent 运行时"]
+    subgraph web["① Web 浏览器（顶层消费者）"]
+        UI["KlineWorkbench / UI"]
+        WebRoot["provideBrowserAppRuntime<br/>Vue 组合根"]
+        Chart["ChartController → Chart<br/>渲染管线 → WebGPU / WebGL2 / Canvas2D"]
+        AgentUI["Agent 面板 / 客户端"]
     end
 
-    subgraph core["核心引擎"]
-        Ctl["ChartController<br/>只读信号 + 命令方法"]
-        Chart["Chart 门面"]
-        Kernel["StateKernel<br/>Reactive SSOT"]
-        Data["数据层<br/>MarketDataService · Buffer · 调度"]
-        Pipe["渲染管线<br/>FrameTransaction · Scene/Layer"]
-        GPU["WebGPU / WebGL2 / Canvas2D"]
-        Plugin["插件子系统<br/>PluginHost · RendererPlugin"]
-        Biz["指标 · 标记 · 画图<br/>分时 · 比较 · 组件"]
+    subgraph node["② Node 无头（apps/server，顶层消费者）"]
+        HTTP["只读 HTTP 接口<br/>bars · indicators · rules · triggers"]
+        NodeRoot["composeRoot<br/>Node 组合根"]
+        Reader["IndicatorSeriesReader"]
+    end
+
+    subgraph shared["两者共同装配的共享模块（core，框架无关）"]
+        Runtime["MarketRuntime<br/>MarketDataService · CalculationHub<br/>DefinitionRegistry · MarketSessions"]
+        AlertSvc["AlertService<br/>（无独立 Worker）"]
+        ScriptSvc["ScriptService<br/>定义注册 · 执行 · 编译"]
+    end
+
+    subgraph threads["线程 / Workers"]
+        AgentW["Agent SharedWorker<br/>agent-host.worker · 每 origin 单例"]
+        CalcW["脚本计算 Worker 池<br/>Web Worker / worker_threads · QuickJS"]
+        CompW["编译 Worker<br/>compiler.worker"]
     end
 
     subgraph conn["行情后端（仓库外平级目录）"]
         Go["GoTDX-Connector<br/>gotdx :8080"]
-        Bn["Binance-Connector<br/>Binance 现货 K 线 / 逐笔成交 :8091"]
+        Bn["Binance-Connector<br/>现货 K 线 / 逐笔成交 :8091"]
         Bs["Baostock-Tradingview-Connector<br/>BaoStock / TradingView :8000"]
         Mt["KCQ-MT5-connector<br/>MT5（Exness）:8090"]
     end
 
-    UI --> VuePkg
-    Agent --> AgentRt
-    VuePkg --> Ctl
-    AgentRt -->|"工具目录（与 UI 同原语）"| Ctl
-    Ctl --> Chart
-    Chart --> Kernel
-    Chart --> Data
-    Chart --> Pipe
-    Chart --> Plugin
-    Plugin --> Biz
-    Biz --> Pipe
-    Pipe --> GPU
-    Go -->|行情数据| Data
-    Bn -->|行情数据| Data
-    Bs -->|行情数据| Data
-    Mt -->|"行情数据 + SSE"| Data
-    Kernel --> Data
-    Kernel --> Pipe
+    UI --> WebRoot
+    WebRoot --> Runtime
+    WebRoot --> AlertSvc
+    WebRoot --> ScriptSvc
+    WebRoot --> Chart
+    AgentUI -->|"MessagePort"| AgentW
+    AgentW -->|"工具目录（与 UI 同原语）"| Chart
+
+    HTTP --> NodeRoot
+    NodeRoot --> Runtime
+    NodeRoot --> AlertSvc
+    NodeRoot --> ScriptSvc
+    NodeRoot --> Reader
+
+    ScriptSvc -->|"注册定义"| Runtime
+    ScriptSvc --> CalcW
+    CalcW --> CompW
+    AlertSvc -->|"消费 CalculationHub"| Runtime
+    Chart -->|"消费 CalculationHub"| Runtime
+    Reader -->|"预览计算"| Runtime
+
+    Go -->|行情数据| Runtime
+    Bn -->|行情数据| Runtime
+    Bs -->|行情数据| Runtime
+    Mt -->|"行情数据 + SSE"| Runtime
 ```
+
+> 箭头约定：组合根指向模块表示「装配」；模块指向 Worker 表示「线程归属」；后端指向运行时表示数据流入。
 
 <details>
 <summary>模块职责</summary>
 
+- **浏览器组合根** — `provideBrowserAppRuntime` 创建应用级唯一的 `MarketRuntime`、`AlertService`（浏览器存储）与 `ScriptService`；工作台挂载 `ChartController`。
+- **Node 组合根** — `composeRoot` 在只读 HTTP 接口后装配 Provider、`MarketRuntime`、`AlertService`（SQLite）、`ScriptService` 与 `IndicatorSeriesReader`。没有图表。
 - **核心引擎** — 无头图表引擎 + `ChartController`，不依赖任何 UI 框架。
-- **StateKernel** — 状态单一事实源：只读信号读、action 写、`computed()` 派生、
-  `effect()` 副作用。
-- **渲染** — 图元一次提交，WebGPU / WebGL2 / Canvas2D 三后端渲染，自动降级
-  （WebGPU → WebGL → Canvas2D）。
-- **数据层** — 统一 `MarketDataService` + 增量缓冲 + 拉取调度；多数据源聚合
-  （gotdx / BaoStock / TradingView / MT5 / mock）与 Binance 现货 K 线 / 逐笔成交。
-- **插件子系统** — PluginHost / HookSystem / EventBus / RendererPluginManager；
-  指标、标记、画图以 Scene Layer 形式接入。
-- **Agent 原生** — 随包交付的 Agent 运行时编排 Agent，通过工具目录调用核心领域原语——
-  与 UI 使用同一入口。
+- **图表装配** — `createChartController` 挂载 DOM 并委托给 `Chart` 门面，后者装配 `StateKernel`、视口、pane、渲染器宿主与插件；只有浏览器消费者会挂载它。
+- **MarketRuntime / StateKernel** — 共享单一事实源：`MarketDataService` + `CalculationHub` + `DefinitionRegistry` + `MarketSessionRegistry`，以及图表的响应式 `StateKernel`（只读信号读、action 写、`computed()` 派生）。
+- **渲染** — 仅浏览器：图元一次提交，WebGPU / WebGL2 / Canvas2D 三后端渲染，自动降级（WebGPU → WebGL → Canvas2D）。
+- **数据层** — 统一 `MarketDataService` + 增量缓冲 + 拉取调度；多数据源聚合（gotdx / BaoStock / TradingView / MT5 / mock）与 Binance 现货 K 线 / 逐笔成交。
+- **插件子系统** — PluginHost / HookSystem / EventBus / RendererPluginManager；指标、标记、画图以 Scene Layer 形式接入。
+- **Workers** — Agent 住在浏览器独有的 `SharedWorker`（每 origin 单例，设置与会话存于 IndexedDB）。脚本指标在脚本 Worker 池执行（浏览器为 Web Worker、Node 为 `worker_threads`），编译另有一条 Worker。**警报没有独立 Worker**：`AlertService` 消费共享的 `CalculationHub`；脚本警报经该中枢落到脚本 Worker 池执行。
+- **Agent 原生** — 面板通过 MessagePort 与 SharedWorker 宿主通信，经与 UI 相同的领域原语调用核心工具目录，无状态桥接。
 
 </details>
 
