@@ -299,7 +299,7 @@ export const scriptEditorTheme = EditorView.theme({
   '.cm-tooltip-autocomplete .cm-completionIcon-property': { display: 'none' },
   '.cm-script-property-icon svg': { verticalAlign: 'middle' },
   '.cm-script-property-icon svg path': { fill: 'currentColor', stroke: 'none' },
-  '.cm-searchMatch': { backgroundColor: 'var(--klc-color-ui-selected)', outline: 'none' },
+  '.cm-searchMatch': { backgroundColor: 'var(--klc-color-ui-highlight)', outline: 'none' },
   '.cm-searchMatch-selected': { outline: '1px solid var(--klc-color-ui-accent)' },
   '.cm-button, .cm-textfield': {
     background: 'var(--klc-color-ui-control-background)',

@@ -175,6 +175,8 @@
   --klc-color-ui-control-background: #F4F4F4;
   --klc-color-ui-hover: #0000000A;
   --klc-color-ui-selected: #E4E4E4;
+  --klc-color-ui-active: #000000;
+  --klc-color-ui-on-active: #FFFFFF;
   --klc-color-ui-brand-surface: #2E6B3A;
   --klc-color-ui-brand-on: #FFFFFF;
   --klc-color-ui-highlight: #0000001A;

@@ -235,6 +235,8 @@
       "controlBackground": { "$type": "color", "$value": "{light.color.ui.controlBackground}" },
       "hover": { "$type": "color", "$value": "{light.color.ui.hover}" },
       "selected": { "$type": "color", "$value": "{light.color.ui.selected}" },
+      "active": { "$type": "color", "$value": "{light.color.ui.active}" },
+      "onActive": { "$type": "color", "$value": "{light.color.ui.onActive}" },
       "brandSurface": { "$type": "color", "$value": "{light.color.ui.brandSurface}" },
       "brandOn": { "$type": "color", "$value": "{light.color.ui.brandOn}" },
       "highlight": { "$type": "color", "$value": "{light.color.ui.highlight}" },

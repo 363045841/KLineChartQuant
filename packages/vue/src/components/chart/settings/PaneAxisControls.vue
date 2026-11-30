@@ -12,7 +12,7 @@
         v-for="shortcut in shortcuts"
         :key="shortcut.on"
         :content="shortcut.label"
-        placement="left"
+        placement="top"
         fill
       >
         <button
@@ -137,13 +137,19 @@
     background-image: linear-gradient(var(--klc-color-ui-hover), var(--klc-color-ui-hover));
   }
 
+  /* 开启态是反相实心块：底与字成对取值，扫一眼即可确认；关闭态保持低调灰块。 */
   .price-axis-shortcuts button[aria-pressed='true'] {
-    border-color: var(--klc-color-ui-border-strong);
-    color: var(--klc-color-ui-text);
-    background-color: var(--klc-color-ui-selected);
+    border-color: var(--klc-color-ui-active);
+    color: var(--klc-color-ui-on-active);
+    background-color: var(--klc-color-ui-active);
   }
 
-  .price-axis-shortcuts button[aria-pressed='true']:hover {
-    background-image: linear-gradient(var(--klc-color-ui-hover), var(--klc-color-ui-hover));
+  /* 开启态 hover 只叠一层前景色轻压，保留「已开启」的反相读法，不整块换成 hover 底。 */
+  .price-axis-shortcuts button[aria-pressed='true']:hover,
+  .price-axis-shortcuts button[aria-pressed='true']:focus-visible {
+    background-image: linear-gradient(
+      color-mix(in srgb, var(--klc-color-ui-on-active) 12%, transparent),
+      color-mix(in srgb, var(--klc-color-ui-on-active) 12%, transparent)
+    );
   }
 </style>

@@ -305,8 +305,12 @@ export interface UiColors {
   /** 浮层菜单与弹层表面：比 input 抬高一级，避免在深色图表背景上失去层次。 */
   readonly popover: ColorValue
   readonly hover: ColorValue
-  /** 选中项常驻底色（列表项、菜单项）；比 hover 更轻，避免整行过重。 */
+  /** 列表、菜单与导航的当前项底色；低强调常驻层，不是控件开关的按下态。 */
   readonly selected: ColorValue
+  /** 控件开启态的反相强调底：左工具栏当前工具、chip 切换按钮与价格轴 A/L 共用。 */
+  readonly active: ColorValue
+  /** active 底色上的文字与图标；与底保持正文级对比度。 */
+  readonly onActive: ColorValue
   /** 品牌标记的 tonal 容器（应用图标这类标记专用），不承担交互态。 */
   readonly brandSurface: ColorValue
   /** 品牌标记容器上的图形色，满足非文本 3:1。 */

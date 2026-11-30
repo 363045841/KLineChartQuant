@@ -55,6 +55,7 @@ export const CONTRAST_PAIRS: readonly ContrastPair[] = [
   text('colors.tooltipText', 'colors.tooltipBg'),
   text('colors.crosshairLabelText', 'colors.crosshairLabelBg'),
   text('colors.ui.onAccent', 'colors.ui.accent'),
+  text('colors.ui.onActive', 'colors.ui.active'),
   text('colors.ui.secondaryButtonText', 'colors.ui.controlBackground'),
   text('colors.ui.warningText', 'colors.ui.warningBackground'),
   text('colors.ui.dangerText', 'colors.ui.dangerBackground'),
@@ -71,6 +72,7 @@ export const CONTRAST_PAIRS: readonly ContrastPair[] = [
   ui('colors.alertTriggered', 'colors.chartBackground'),
   ui('colors.ui.focus', 'colors.ui.background'),
   ui('colors.ui.accent', 'colors.ui.background'),
+  ui('colors.ui.active', 'colors.ui.background'),
   ui('colors.ui.borderStrong', 'colors.ui.background'),
   ui('foundation.brand.accent', 'colors.ui.background', 'brand accent on background'),
   // 脚本 Color 别名逐个当图形色使用，主题必须让每个别名在画布上都可读。

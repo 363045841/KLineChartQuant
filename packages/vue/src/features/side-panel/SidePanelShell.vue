@@ -483,7 +483,7 @@
     /* 选中态图标跟随按钮文字色，不参与悬停提亮。 */
     --klc-icon-feedback-color: currentColor;
     --klc-icon-feedback-hover-color: currentColor;
-    /* 选中底与左侧工具栏同一语义 Token。 */
+    /* 面板导航的当前项：保持低强调选中层，不与控件开关的 active 混用。 */
     background: var(--klc-color-ui-selected);
     color: var(--klc-color-ui-text);
   }

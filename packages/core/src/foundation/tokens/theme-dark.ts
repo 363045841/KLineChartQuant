@@ -264,6 +264,8 @@ export const darkTheme: Theme = {
       controlBackground: darkInterfaceColors.controlBackground,
       hover: darkInterfaceColors.hover,
       selected: darkInterfaceColors.selected,
+      active: darkInterfaceColors.active,
+      onActive: darkInterfaceColors.onActive,
       brandSurface: darkInterfaceColors.brandSurface,
       brandOn: darkInterfaceColors.brandOn,
       highlight: darkInterfaceColors.highlight,

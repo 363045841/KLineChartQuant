@@ -177,6 +177,8 @@ exports[`theme baseline — dark > CSS declaration block (snapshot) 1`] = `
   --klc-color-ui-control-background: #27292E;
   --klc-color-ui-hover: #2D3036;
   --klc-color-ui-selected: #25272D;
+  --klc-color-ui-active: #CBCDD4;
+  --klc-color-ui-on-active: #151619;
   --klc-color-ui-brand-surface: #35784A;
   --klc-color-ui-brand-on: #FFFFFF;
   --klc-color-ui-highlight: #FFFFFF1F;
@@ -407,6 +409,8 @@ exports[`theme baseline — light > CSS declaration block (snapshot) 1`] = `
   --klc-color-ui-control-background: #F4F4F4;
   --klc-color-ui-hover: #0000000A;
   --klc-color-ui-selected: #E4E4E4;
+  --klc-color-ui-active: #000000;
+  --klc-color-ui-on-active: #FFFFFF;
   --klc-color-ui-brand-surface: #2E6B3A;
   --klc-color-ui-brand-on: #FFFFFF;
   --klc-color-ui-highlight: #0000001A;

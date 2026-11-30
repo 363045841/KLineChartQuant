@@ -71,6 +71,10 @@ export function createChartStub(args: {
   /** DOM 坐标为参数的滚动 spy；无论是否提供，kit 内部逻辑滚动量都会同步更新。 */
   scrollTo?: (value: number) => boolean
   scheduleDraw?: () => void
+  /** 价格轴横向平移结果；默认不移动，交互用例只声明自己关心的差异项。 */
+  panPane?: (paneId: string, deltaY: number) => boolean
+  /** 价格轴缩放手势 spy；默认不记录。 */
+  zoomAxis?: (axisId: string, deltaY: number, anchorY?: number) => void
 }) {
   const container = document.createElement('div') as HTMLDivElement
   Object.defineProperty(container, 'scrollLeft', { configurable: true, writable: true, value: 0 })
@@ -193,6 +197,9 @@ export function createChartStub(args: {
       list: () => paneDefs.map((pane) => ({ objectId: pane.id, paneId: pane.id, axisId: pane.id })),
       configuration: () => ({ scaleType: 'linear', rangeMode: 'all' }),
       hitTest: (paneId: string) => paneId,
+      panPane: (paneId: string, deltaY: number) => chart.panPane(paneId, deltaY),
+      zoomAxis: (axisId: string, deltaY: number, anchorY?: number) =>
+        chart.zoomAxis(axisId, deltaY, anchorY),
       scale: (axisId: string, deltaY: number, anchorY?: number) =>
         chart.scalePrice(axisId, deltaY, anchorY),
       translate: (axisId: string, deltaY: number) => chart.translatePrice(axisId, deltaY),
@@ -207,6 +214,8 @@ export function createChartStub(args: {
     clearDrawingHover: () => undefined,
     scheduleDraw: args.scheduleDraw ?? (() => undefined),
     panes: { beginBoundaryResize: () => null },
+    panPane: args.panPane ?? (() => false),
+    zoomAxis: args.zoomAxis ?? (() => undefined),
     scalePrice: (_axisId: string, _deltaY: number, _anchorY?: number) => undefined,
   }
 

@@ -747,15 +747,20 @@
   }
 
   .left-toolbar__button.active {
-    border-color: transparent;
-    /* 选中态用语义 Token：底为 selected，图标回到正文色。 */
-    background: var(--klc-color-ui-selected);
-    color: var(--klc-color-ui-text);
+    /* 开启态与坐标轴 A/L 快捷按钮共用语义 Token：反相实心块，扫一眼即可确认。 */
+    border-color: var(--klc-color-ui-active);
+    background: var(--klc-color-ui-active);
+    color: var(--klc-color-ui-on-active);
   }
 
   .left-toolbar__button:focus-visible {
     outline: none;
     border-color: var(--klc-color-ui-muted);
+  }
+
+  /* 开启态的焦点边框要压在同色底上仍可见，改用它的前景色。 */
+  .left-toolbar__button.active:focus-visible {
+    border-color: var(--klc-color-ui-on-active);
   }
 
   .tool-icon {

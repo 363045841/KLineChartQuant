@@ -31,6 +31,7 @@ Exchange 浅色主题的强调色与 Pro 同源，其余表面沿用自身的分
 | controlBackground | `#F4F4F4` | `surface.elevated` |
 | hover | `#0000000A` | `interactive.hover`，黑色 3.9% |
 | selected | `#E4E4E4` | `interactive.selection` |
+| active / onActive | `#000000` / `#FFFFFF` | 开启态反相强调块：左工具栏当前工具、chip 切换按钮、右侧价格轴 A/L |
 | highlight | `#0000001A` | 轻强调底：说明框、标签胶囊、悬停强调；中性透明层 |
 | selection | `#0000002E` | 文本选区底（编辑器），比 highlight 强一档 |
 | focusRing | `#1717178C` | box-shadow 聚焦环，55% 墨黑，约 4:1 |
@@ -50,8 +51,10 @@ Exchange 浅色主题的强调色与 Pro 同源，其余表面沿用自身的分
 
 - 浅色交互强调用墨黑，不用蓝色系，也不使用 40%~60% 的中间灰压在半透明层上。
 - 描边、悬停这类中性层用黑色透明，不做“每个表面一种灰”。
-- 状态色由语义 Token 提供（`ui.selected`、`ui.highlight`、`ui.selection`、`ui.focusRing`、`ui.hover`、`ui.controlBackground`、`ui.focus`），
+- 状态色由语义 Token 提供（`ui.selected`、`ui.active`、`ui.onActive`、`ui.highlight`、`ui.selection`、`ui.focusRing`、`ui.hover`、`ui.controlBackground`、`ui.focus`），
   组件不得再用 `color-mix(accent N%)` 自造选中态、聚焦态或说明框底色。
+- 开启态是反相实心块：浅色黑底白字、深色 `#CBCDD4` 底深字；左工具栏、价格轴 A/L 与 chip 切换按钮共用 `ui.active` / `ui.onActive`。
+- `ui.selected` 只表示列表、菜单与导航的当前项：低强调、不配前景色；控件开关一律用 `ui.active`。
 - `highlight` / `selection` / `focusRing` 是中性透明层，所有预设继承同一组值，不随各预设 accent 改变。
 - 应用图标这类品牌标记使用实心绿底 + 白色折线（`ui.brandSurface` + `ui.brandOn`），不掺透明度：
   浅色 `#2E6B3A`、深色 `#35784A`，白线分别 8.4:1 / 5.4:1；叶绿色相避开行情青绿（`candleUpBody`）与 `ui.success`。

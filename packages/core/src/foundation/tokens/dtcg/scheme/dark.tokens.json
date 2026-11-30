@@ -54,7 +54,26 @@
       },
       "selected": {
         "$type": "color",
-        "$value": { "colorSpace": "srgb", "components": [0.1451, 0.1529, 0.1765], "hex": "#25272D" }
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.1451, 0.1529, 0.1765],
+          "hex": "#25272D"
+        },
+        "$description": "列表、菜单与导航的当前项底色；低强调常驻层，控件开关用 active。"
+      },
+      "active": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.7961, 0.8039, 0.8314],
+          "hex": "#CBCDD4"
+        },
+        "$description": "开启态的反相强调底：左工具栏当前工具、chip 切换按钮与价格轴 A/L 共用，配 onActive 约 11:1。"
+      },
+      "onActive": {
+        "$type": "color",
+        "$value": "{dark.interface.background}",
+        "$description": "active 底色上的文字与图标：取反相表面色，与底强对比。"
       },
       "brandSurface": {
         "$type": "color",
@@ -1322,6 +1341,8 @@
         "controlBackground": { "$type": "color", "$value": "{dark.interface.controlBackground}" },
         "hover": { "$type": "color", "$value": "{dark.interface.hover}" },
         "selected": { "$type": "color", "$value": "{dark.interface.selected}" },
+        "active": { "$type": "color", "$value": "{dark.interface.active}" },
+        "onActive": { "$type": "color", "$value": "{dark.interface.onActive}" },
         "brandSurface": { "$type": "color", "$value": "{dark.interface.brandSurface}" },
         "brandOn": { "$type": "color", "$value": "{dark.interface.brandOn}" },
         "highlight": { "$type": "color", "$value": "{dark.interface.highlight}" },

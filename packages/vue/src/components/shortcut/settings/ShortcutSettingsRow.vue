@@ -142,12 +142,13 @@
     outline-offset: 2px;
   }
 
+  /* 录入态是临时交互态：虚线强调边框 + 轻强调底，文字回到正文色保证可读。 */
   .shortcut-settings__capture.is-capturing {
     padding: 5px 8px;
     border: 1px dashed var(--klc-color-ui-accent);
     border-radius: var(--klc-radius-sm, 6px);
-    background: var(--klc-color-ui-selected, var(--klc-color-ui-hover));
-    color: var(--klc-color-ui-accent);
+    background: var(--klc-color-ui-highlight);
+    color: var(--klc-color-ui-text);
   }
 
   .shortcut-settings__placeholder {

@@ -1,6 +1,5 @@
 // 交互控制中心
 
-import { PRICE_AXIS_RANGE_MODE } from '../../foundation/config/priceAxisRangeMode.js'
 import { pointInRect, rectFromPoints } from '../../foundation/geometry/index.js'
 import { batch } from '../../foundation/reactivity/signal.js'
 import { createSeriesTimeProjection, resolveSeriesInterval } from '../../foundation/time/index.js'
@@ -19,6 +18,18 @@ import type {
 } from '../state/interactionState.js'
 import { PinchTracker } from './pinchTracker.js'
 import { computeTooltipPosition, type TooltipPositionMode } from './tooltipPosition.js'
+
+/** 滚轮行/页增量换算到像素时使用的行高。 */
+const AXIS_WHEEL_PIXELS_PER_LINE = 16
+/** 单次轴缩放手势的像素上限，避免一帧超大位移把跨度甩飞。 */
+const AXIS_ZOOM_MAX_PIXELS = 100
+/** 一格滚轮约等于 10px 轴拖动：滚轮是离散档位，先换算成拖动像素再统一交给轴层。 */
+const AXIS_WHEEL_PIXELS_TO_DRAG = 0.1
+
+/** 轴缩放手势的单次像素增量：滚轮与拖动共用同一上限。 */
+function clampAxisZoomPixels(pixels: number): number {
+  return Math.max(-AXIS_ZOOM_MAX_PIXELS, Math.min(AXIS_ZOOM_MAX_PIXELS, pixels))
+}
 
 interface PointerLocation {
   mouseX: number
@@ -64,6 +75,7 @@ export class InteractionController {
   /** maxScrollLeft at drag start, cached to prevent jumps when scrollWidth grows mid-drag */
   private activePaneIdOnDrag: string | null = null
   private activeAxisIdOnDrag: string | null = null
+  private scaleAnchorYOnDrag: number | null = null
   private separatorResizeSession: PaneBoundaryResizeSession | null = null
   /** 当前由本控制器拥有的拖拽指针。手势结束不能依赖元素边界事件。 */
   private activePointerId: number | null = null
@@ -441,15 +453,6 @@ export class InteractionController {
         return
       }
 
-      if (this._state.readonly.dragMode.peek() === 'scale-price') {
-        const deltaY = e.clientY - this.dragStartY
-        if (deltaY !== 0 && this.activeAxisIdOnDrag) {
-          this.chart.axes.scale(this.activeAxisIdOnDrag, deltaY)
-          this.dragStartY = e.clientY
-        }
-        return
-      }
-
       // 触屏：长按达到阈值后从 pan 切换到 explore
       if (
         this.isTouchSession &&
@@ -485,14 +488,9 @@ export class InteractionController {
 
         const deltaY = e.clientY - this.dragStartY
         this.dragStartY = e.clientY
+        // 纵向平移由轴层按 Pane 原子完成：交互层只交像素增量，不解析轴也不碰范围状态。
         if (deltaY !== 0 && this.activePaneIdOnDrag) {
-          for (const binding of this.chart.axes
-            .list()
-            .filter((axis) => axis.paneId === this.activePaneIdOnDrag)) {
-            if (!this.canAdjustPriceRange(binding.axisId)) continue
-            this.clearHover(true)
-            this.chart.axes.translate(binding.axisId, deltaY)
-          }
+          if (this.chart.axes.panPane(this.activePaneIdOnDrag, deltaY)) this.clearHover(true)
         }
       }
       return
@@ -582,26 +580,19 @@ export class InteractionController {
     return view.indexAtWorld(screenX + view.scroll)
   }
 
-  /** 只有手动模式且已保存范围的轴接受纵向平移与缩放。 */
-  private canAdjustPriceRange(axisId: string): boolean {
-    return this.chart.axes.configuration(axisId).rangeMode === PRICE_AXIS_RANGE_MODE.Manual
-  }
-
-  /** 将价格轴滚轮增量归一到像素，以鼠标所在 pane 价位为锚点缩放。 */
+  /** 将价格轴滚轮增量归一到拖动像素，以鼠标所在 pane 价位为锚点缩放。 */
   onRightAxisWheel(e: WheelEvent): void {
     if (this.isPointerDown() || !Number.isFinite(e.deltaY) || e.deltaY === 0) return
     const { mouseX, mouseY } = this.getRightAxisPointerLocation(e.clientX, e.clientY)
     const pane = this.getPaneByY(mouseY)
     if (!pane?.capabilities.supportsPriceTranslate) return
     const axisId = this.chart.axes.hitTest(pane.id, mouseX)
-    if (axisId === null || !this.canAdjustPriceRange(axisId)) return
-    const pixelsPerLine = 16
-    const maxWheelPixels = 100
-    const wheelSensitivity = 0.1
-    const unit = e.deltaMode === 1 ? pixelsPerLine : e.deltaMode === 2 ? pane.height : 1
-    const delta = Math.max(-maxWheelPixels, Math.min(maxWheelPixels, e.deltaY * unit))
+    if (axisId === null) return
+    const unit =
+      e.deltaMode === 1 ? AXIS_WHEEL_PIXELS_PER_LINE : e.deltaMode === 2 ? pane.height : 1
+    const deltaPx = clampAxisZoomPixels(e.deltaY * unit) * AXIS_WHEEL_PIXELS_TO_DRAG
     e.preventDefault()
-    this.chart.axes.scale(axisId, delta * wheelSensitivity, mouseY - pane.top)
+    this.chart.axes.zoomAxis(axisId, deltaPx, mouseY - pane.top)
   }
 
   onRightAxisPointerDown(e: PointerEvent) {
@@ -627,9 +618,14 @@ export class InteractionController {
       this._state.readonly.isDragging.peek() &&
       this._state.readonly.dragMode.peek() === 'scale-price'
     ) {
-      const deltaY = e.clientY - this.dragStartY
-      if (deltaY !== 0 && this.activeAxisIdOnDrag) {
-        this.chart.axes.scale(this.activeAxisIdOnDrag, deltaY)
+      const deltaPx = clampAxisZoomPixels(e.clientY - this.dragStartY)
+      if (deltaPx !== 0 && this.activeAxisIdOnDrag) {
+        // 轴拖动与滚轮共用同一个缩放入口；锚点在按下时锁定，抓到的价格停在指针下。
+        this.chart.axes.zoomAxis(
+          this.activeAxisIdOnDrag,
+          deltaPx,
+          this.scaleAnchorYOnDrag ?? undefined,
+        )
         this.dragStartY = e.clientY
       }
       return
@@ -708,13 +704,13 @@ export class InteractionController {
     const pane = this.getPaneByY(mouseY)
     if (!pane) return false
     const axisId = this.chart.axes.hitTest(pane.id, mouseX)
-    if (axisId === null || !this.canAdjustPriceRange(axisId)) {
-      return false
-    }
+    if (axisId === null) return false
     this._state.actions.startDrag('scale-price')
     this.dragStartY = clientY
     this.activePaneIdOnDrag = pane.id
     this.activeAxisIdOnDrag = axisId
+    // 抓取位置就是缩放锚点：后续拖动保持该价位停在指针下。
+    this.scaleAnchorYOnDrag = mouseY - pane.top
     this._state.actions.setRightAxisHover(pane.id)
     this._state.actions.setSeparatorHover(null)
     // 纵向缩放价格轴同样隐藏十字线，但保留取值索引，Legend 数值不随之变化。
@@ -747,6 +743,7 @@ export class InteractionController {
     this._state.actions.endDrag()
     this.activePaneIdOnDrag = null
     this.activeAxisIdOnDrag = null
+    this.scaleAnchorYOnDrag = null
     this.separatorResizeSession = null
     if (releaseCapture && pointerId !== null && captureElement?.hasPointerCapture(pointerId)) {
       captureElement.releasePointerCapture(pointerId)
@@ -1064,8 +1061,6 @@ export class InteractionController {
     this.dragStartX = 0
     this.dragStartY = 0
     this.scrollStartX = 0
-    this.activePaneIdOnDrag = null
-    this.activeAxisIdOnDrag = null
     this.clearSeparatorState()
     this.isTouchSession = false
     this.pinchTracker.reset()

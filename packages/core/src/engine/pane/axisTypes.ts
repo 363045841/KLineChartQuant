@@ -29,7 +29,13 @@ export interface PaneAxisSpec extends AxisSpec {
 /** 统一轴 API 所需端口；实现不直接依赖 Chart 或指标管理器。 */ export interface ObjectAxesDependencies {
   listBindings(): ReadonlyArray<ObjectAxisBinding>
   getAxisPaneId(axisId: string): string | undefined
-  getPane(paneId: string): { axis(axisId: string): PriceScale } | undefined
+  getPane(paneId: string):
+    | {
+        /** 该 Pane 的轴集合；Pane 级手势按轴派发，不能按对象绑定展开。 */
+        readonly axes: ReadonlyArray<{ readonly axisId: string }>
+        axis(axisId: string): PriceScale
+      }
+    | undefined
   getLayout(
     paneId: string,
   ): Readonly<Record<string, { readonly left: number; readonly width: number }>>
@@ -56,8 +62,22 @@ export interface ObjectAxesApi {
   setScaleType(axisId: string, type: ScaleType, baseValue?: number): void
   setRangeMode(axisId: string, mode: PriceAxisRangeMode): void
   resetRange(axisId: string): void
+  /** 低层：按像素平移单条轴；调用方必须已切到手动模式。 */
   translate(axisId: string, deltaY: number): void
+  /** 低层：按像素缩放单条轴；调用方必须已切到手动模式。 */
   scale(axisId: string, deltaY: number, anchorY?: number): void
+  /**
+   * 绘图区纵向平移：一次解析 Pane 的轴集合，每条手动轴只平移一次并原子提交。
+   * 自动口径继续拟合，不被整图拖动固化。
+   *
+   * @returns 是否有轴实际移动
+   */
+  panPane(paneId: string, deltaY: number): boolean
+  /**
+   * 轴手势缩放：自动口径先用当前可见范围冻结为手动，再围绕锚点缩放。
+   * A 快捷按钮读同一份轴状态，接管与缩放会在同一次提交后可见。
+   */
+  zoomAxis(axisId: string, deltaY: number, anchorY?: number): void
   /** 按提交后的轴列位置命中目标；列外返回 null，不选择其他轴。 */
   hitTest(paneId: string, x: number): string | null
 }
