@@ -6,6 +6,9 @@ import {
   type OhlcPlotPoint,
   type ScalarPlotDeclaration as PlotDeclaration,
   type PlotPoint,
+  type ScriptRealtimeBar,
+  type ScriptTimeContext,
+  timeValue,
 } from '@363045841yyt/klinechart-plot-contracts'
 import type { Bar } from '../../contracts/input.js'
 
@@ -17,6 +20,13 @@ export const FIELD_READERS: Readonly<Record<string, (bar: Bar) => number>> = {
   close: (bar) => bar.close,
   volume: (bar) => bar.volume,
   time: (bar) => bar.time,
+}
+
+/** 收盘事件按该根 K 线最后一个有效时刻判定时段，避免传输延迟越过边界。 */
+export function realtimeEventTime(realtime: ScriptRealtimeBar, context: ScriptTimeContext | undefined): number {
+  if (!realtime.closed || !context) return realtime.time
+  const closeTime = timeValue(context, 'close', context.period, realtime.barTime)
+  return Math.min(realtime.time, closeTime - 1)
 }
 
 /**

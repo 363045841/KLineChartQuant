@@ -25,7 +25,7 @@ import type { LogEvent } from '../../contracts/log.js'
 import { ScriptExecutionError, ScriptPlotError } from '../../errors.js'
 import { createScriptConsole } from '../../execution/impl/createScriptConsole.js'
 import { createPreparedScript } from '../../execution/impl/createPreparedScript.js'
-import { FIELD_READERS, toOhlcPlotPoint, toPlotPoint } from '../../execution/impl/scriptRuntime.js'
+import { FIELD_READERS, realtimeEventTime, toOhlcPlotPoint, toPlotPoint } from '../../execution/impl/scriptRuntime.js'
 import { createScriptExecutionSession } from '../../execution/session/impl/createScriptExecutionSession.js'
 import type {
   DrawingDelta,
@@ -98,7 +98,7 @@ interface QuickJSState {
   /** 库在本次运行中提交的新检查点。 */
   committedCheckpoint?: QuickJSCheckpoint
   /** 从该下标起视为实时 bar；省略表示整段历史。 */
-  liveBarIndex?: number
+  realtime?: ScriptRuntimeExecuteOptions['realtime']
   prevPrice?: number | undefined
   /** 本次运行收集到的实时警报事件。 */
   alerts: ScriptAlertEvent[]
@@ -253,22 +253,28 @@ function mountHostFunctions(vm: QuickJSContext, state: QuickJSState, timeout: Sc
   barCount.dispose()
 
   const prevPrice = vm.newFunction('__prevPrice', () => {
-    const price = state.index === state.liveBarIndex ? state.prevPrice : undefined
+    const price = state.realtime?.barTime === state.bars[state.index]?.time ? state.prevPrice : undefined
     return price === undefined ? vm.undefined : vm.newNumber(price)
   })
   vm.setProp(vm.global, '__prevPrice', prevPrice)
   prevPrice.dispose()
+
+  const eventTime = vm.newFunction('__eventTime', () => {
+    const realtime = state.realtime
+    return realtime && realtime.barTime === state.bars[state.index]?.time
+      ? vm.newNumber(realtimeEventTime(realtime, state.execution.time))
+      : vm.undefined
+  })
+  vm.setProp(vm.global, '__eventTime', eventTime)
+  eventTime.dispose()
 
   // 脚本写 `alert(message)` 就能产生一个实时事件；指标脚本调用直接报错。
   const alert = vm.newFunction('alert', (messageHandle) => {
     if (state.kind !== 'alert') {
       throw new Error('alert 只能在 defineAlert 声明的脚本中调用')
     }
-    if (state.index !== state.liveBarIndex) {
-      return vm.undefined
-    }
     const bar = state.bars[state.index]
-    if (!bar) return vm.undefined
+    if (!bar || state.realtime?.barTime !== bar.time) return vm.undefined
     state.alerts.push(
       Object.freeze({
         message: String(vm.dump(messageHandle)),
@@ -593,7 +599,7 @@ function createQuickJSScriptRuntime(
       }
       state.emit = input.emit
       state.phase = 'run'
-      state.liveBarIndex = input.liveBarIndex
+      state.realtime = input.realtime
       state.prevPrice = input.prevPrice
       state.alerts = []
       state.failure = undefined

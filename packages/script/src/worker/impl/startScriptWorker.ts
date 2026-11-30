@@ -72,7 +72,7 @@ function runRequest(
         change: message.input.bars.change,
         params: message.params,
         context: current.context,
-        live: message.live,
+        realtime: message.realtime,
       })
       const { drawings: _drawings, drawingDelta, alerts, ...series } = result
       return {

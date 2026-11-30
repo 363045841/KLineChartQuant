@@ -161,7 +161,7 @@ export function createMarketDataService(options: MarketDataServiceOptions): Mark
   function publishBars(
     entry: BarsEntry,
     before: BarsUpdate['change'],
-    frame?: Pick<BarsUpdate, 'liveBarTime' | 'closedBarTime'>,
+    realtime?: BarsUpdate['realtime'],
   ): void {
     const change = entry.buffer.data.peek()
     if (change === before) return
@@ -170,7 +170,7 @@ export function createMarketDataService(options: MarketDataServiceOptions): Mark
       instrument: entry.instrument,
       revision: ++revision,
       change,
-      ...frame,
+      realtime,
     }
     for (const listener of barListeners) listener(entry.selection, update)
   }
@@ -282,7 +282,7 @@ export function createMarketDataService(options: MarketDataServiceOptions): Mark
     const { period, adjustment } = selection
     let reconciling = false
     let catchingUp = false
-    const queued: { bars: readonly KLineData[]; liveBarTime?: number; closedBarTime?: number }[] = []
+    const queued: { bars: readonly KLineData[]; realtime?: BarsUpdate['realtime'] }[] = []
     const subscription = options.stream.subscribe({
       source: spec.instrument.source,
       channel: 'bars',
@@ -300,17 +300,16 @@ export function createMarketDataService(options: MarketDataServiceOptions): Mark
     /** 增量写入：缓冲是唯一事实来源，收盘标记同步更新。 */
     const write = (
       incoming: readonly KLineData[],
-      liveBarTime?: number,
-      closedBarTime?: number,
+      realtime?: BarsUpdate['realtime'],
     ): void => {
       if (!current() || incoming.length === 0) return
       if (reconciling) {
-        queued.push({ bars: incoming, liveBarTime, closedBarTime })
+        queued.push({ bars: incoming, realtime })
         return
       }
       const before = buffer.data.peek()
       const result = buffer.applyRealtimeBars(incoming)
-      publishBars(entry, before, { liveBarTime, closedBarTime })
+      publishBars(entry, before, realtime)
       if (result.rejected.length === 0) buffer.setError(null)
     }
 
@@ -350,7 +349,7 @@ export function createMarketDataService(options: MarketDataServiceOptions): Mark
         }
         publishBars(entry, before)
         reconciling = false
-        for (const frame of queued.splice(0)) write(frame.bars, frame.liveBarTime, frame.closedBarTime)
+        for (const frame of queued.splice(0)) write(frame.bars, frame.realtime)
       } catch (error) {
         if (current()) buffer.setError(error instanceof Error ? error.message : String(error))
         queued.length = 0
@@ -369,11 +368,11 @@ export function createMarketDataService(options: MarketDataServiceOptions): Mark
         return
       }
       if (frame.type === 'bar') {
-        write(
-          [frame.bar],
-          frame.bar.timestamp,
-          frame.state === 'closed' ? frame.bar.timestamp : undefined,
-        )
+        write([frame.bar], {
+          barTime: frame.bar.timestamp,
+          time: frame.ts,
+          closed: frame.state === 'closed',
+        })
         return
       }
       if (frame.type === 'status' && frame.status === 'upstream-error') {

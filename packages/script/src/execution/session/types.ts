@@ -5,6 +5,7 @@ import type {
   DrawingObject,
   IndicatorSeries,
   ScriptAlertEvent,
+  ScriptRealtimeBar,
 } from '@363045841yyt/klinechart-plot-contracts'
 import type { LogEvent } from '../../contracts/log.js'
 import type { QuickJSScriptDefinition, ScriptParamValue } from '../../quickjs/types.js'
@@ -30,8 +31,7 @@ export interface ScriptRuntimeExecuteOptions {
   readonly params: Readonly<Record<string, ScriptParamValue>>
   readonly execution: RequestExecution
   readonly emit?: (event: LogEvent) => void
-  /** 本次更新的实时末根下标；省略时整段是历史。 */
-  readonly liveBarIndex?: number
+  readonly realtime?: ScriptRealtimeBar
   /** 当前实时 bar 上一次更新的价格。 */
   readonly prevPrice?: number
   /** 最后一根 bar 之前的状态下标；库在完成期渲染后用它提交检查点。 */
@@ -81,8 +81,7 @@ export interface ScriptSessionRunOptions {
   readonly change: ComputeChange
   readonly params?: Readonly<Record<string, ScriptParamValue>>
   readonly context?: ScriptRequestContext
-  /** 最后一根 bar 是否为实时 bar；为 true 时只有最后一根 bar 允许产生警报。 */
-  readonly live?: boolean
+  readonly realtime?: ScriptRealtimeBar
 }
 
 /** 会话运行输出；继承完整绘图，另带本次增量与警报事件。 */

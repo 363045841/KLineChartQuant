@@ -204,7 +204,7 @@ export function createScriptWorker(
             id,
             input: patch,
             params: runInput.params,
-            live: runInput.live,
+            realtime: runInput.realtime,
           },
           inputTransferList(patch),
         )

@@ -4,6 +4,7 @@ import type {
   ComputeChange,
   IndicatorSeries,
   ScriptAlertEvent,
+  ScriptRealtimeBar,
 } from '@363045841yyt/klinechart-plot-contracts'
 import type { LogEvent } from '../contracts/log.js'
 import type { CompiledScriptSources } from '../execution/types.js'
@@ -41,7 +42,7 @@ export interface ScriptRunInput {
   readonly change: ComputeChange
   readonly params?: Readonly<Record<string, ScriptParamValue>>
   readonly context?: ScriptRequestContext
-  readonly live?: boolean
+  readonly realtime?: ScriptRealtimeBar
   readonly signal?: AbortSignal
 }
 
@@ -104,8 +105,7 @@ export type ScriptWorkerRequest = { readonly requestId: number; readonly id: str
       readonly type: 'run'
       readonly input: RunInputPatch
       readonly params?: Readonly<Record<string, ScriptParamValue>>
-      /** 最后一根 bar 是否为实时 bar；true 时只有最后一根允许产生警报。 */
-      readonly live?: boolean
+      readonly realtime?: ScriptRealtimeBar
     }
   | {
       readonly type: 'requests'

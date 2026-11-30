@@ -68,15 +68,18 @@ describe('browser alert store', () => {
     }
   })
 
-  it('appends triggers with generated ids and trims the global window', async () => {
+  it('keeps once completion after its trigger is trimmed from the global window', async () => {
     const store = openBrowserAlertStore({ maxLogs: 2 })
     try {
-      const first = await store.triggers.append(trigger(1))
+      await store.rules.put(rule)
+      const completed: AlertRule = { ...rule, frequency: 'once', completedAt: 1 }
+      const first = await store.triggers.append(trigger(1), completed)
       const second = await store.triggers.append(trigger(2))
       const third = await store.triggers.append(trigger(3))
       expect([first.trigger.id, second.trigger.id, third.trigger.id]).toEqual([1, 2, 3])
       expect(third.triggers.map((item) => item.price)).toEqual([3, 2])
       expect((await store.triggers.list()).map((item) => item.price)).toEqual([3, 2])
+      expect(await store.rules.list()).toEqual([completed])
     } finally {
       await store.dispose()
     }

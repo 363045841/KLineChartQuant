@@ -38,7 +38,6 @@ function feed(dataRevision: number): FeedSnapshot {
     timestamps: BARS.map((bar) => bar.timestamp),
     data: BARS,
     change: { kind: 'reset', start: 0, revision: dataRevision },
-    live: true,
   }
 }
 

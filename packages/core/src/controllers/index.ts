@@ -35,6 +35,7 @@ export type {
   AlertChannel,
   AlertDraft,
   AlertFrequency,
+  AlertLine,
   AlertRule,
   AlertRuleId,
   AlertService,

@@ -14,7 +14,7 @@ import type { ScriptAlertFrequency } from '@363045841yyt/klinechart-plot-contrac
 
 export type AlertRuleId = string
 
-/** 触发频率由脚本声明，规则不覆盖。 */
+/** 触发频率，规则未设置时使用脚本声明。 */
 export type AlertFrequency = ScriptAlertFrequency
 
 /** 投递渠道。 */
@@ -39,6 +39,9 @@ export interface AlertRule {
   readonly channels: readonly AlertChannel[]
   /** 用户是否已启用规则。 */
   readonly enabled: boolean
+  readonly frequency?: AlertFrequency
+  /** 一次性警报进入终态的时间，独立于可清理的触发记录。 */
+  readonly completedAt?: number
   /** 两次触发的最小间隔；缺省不限。 */
   readonly cooldownMs?: number
   /** 绝对时间戳；从该时刻起拒绝触发。 */
@@ -61,6 +64,17 @@ export interface AlertDraft {
   readonly cooldownMs?: number
   readonly expiresAt?: number
   readonly enabled?: boolean
+  readonly frequency?: AlertFrequency
+}
+
+/** 一条可见警报线。通道的两条线共享同一个 ruleId。 */
+export interface AlertLine {
+  readonly ruleId: AlertRuleId
+  readonly plotId: string
+  readonly instrument: Pick<InstrumentDescriptor, 'id' | 'source'>
+  readonly adjust: string
+  readonly price: number
+  readonly label: string
 }
 
 /** 一条触发记录；只追加，不可编辑。 */
@@ -100,7 +114,8 @@ export interface AlertTriggerWindow {
 export interface AlertTriggerRepository {
   /** 从新到旧返回当前窗口。 */
   list(): Promise<readonly AlertTrigger[]>
-  append(trigger: AlertTriggerDraft): Promise<AlertTriggerWindow>
+  /** 一次性警报的规则终态与本次记录同事务落盘。 */
+  append(trigger: AlertTriggerDraft, completed?: AlertRule): Promise<AlertTriggerWindow>
   /** 清空全部或某条规则的记录，返回剩余窗口。 */
   clear(ruleId?: AlertRuleId): Promise<readonly AlertTrigger[]>
 }
@@ -115,6 +130,7 @@ export interface AlertStore {
 export interface AlertService {
   readonly rules: ReadonlySignal<readonly AlertRule[]>
   readonly triggers: ReadonlySignal<readonly AlertTrigger[]>
+  readonly lines: ReadonlySignal<readonly AlertLine[]>
 
   create(draft: AlertDraft): AlertRule
   update(id: AlertRuleId, patch: Partial<AlertDraft>): AlertRule

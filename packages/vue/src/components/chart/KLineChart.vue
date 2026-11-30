@@ -171,6 +171,7 @@
             >
               <div class="scroll-content">
                 <div ref="canvasLayerRef" class="canvas-layer">
+                  <AlertLinesOverlay v-if="alertLines.length" :lines="alertLines" @disable="disableAlert" />
                   <!-- 首帧就给出最终几何：默认 300×150 的 canvas 会在第一次绘制帧被改尺寸，造成底部时间轴的位移。 -->
                   <canvas
                     ref="xAxisCanvasRef"
@@ -426,6 +427,7 @@
       @save="saveScriptEditor"
       @open-window="openScriptEditorWindow"
     />
+    <PriceAlertDialog v-if="priceAlertDialog" v-bind="priceAlertDialog" @close="priceAlertDialog = null" />
     <ToastViewport />
   </div>
 </template>
@@ -449,10 +451,14 @@
     isTimeShareDataView,
     type LegendOptions,
     type LegendTemplateContext,
+    MAIN_PANE_ID,
     type RendererBackendRuntime,
     TIME_SHARE_PERIOD,
   } from '@363045841yyt/klinechart-core/controllers'
   import { bindChartInput, type ChartInputHooks } from '@363045841yyt/klinechart-core/input'
+  import AlertLinesOverlay from '@vue-src/components/alert/AlertLinesOverlay.vue'
+  import PriceAlertDialog from '@vue-src/components/alert/PriceAlertDialog.vue'
+  import { useChartAlerts } from '@vue-src/composables/alerts/useChartAlerts.js'
   import {
     isKLineAdjustment,
     KLINE_PERIODS,
@@ -1032,10 +1038,22 @@
   )
   // 右键菜单与导航按钮共用命令注册表；价格快照在每次打开时刷新。
   const {
+    dialog: priceAlertDialog,
+    projected: alertLines,
+    canCreate: canCreateAlert,
+    create: createAlert,
+    disable: disableAlert,
+  } = useChartAlerts(
+    controller,
+    () => isTimeShareView.value ? undefined : controllerSymbols.value[0],
+    () => appRuntime ? appRuntime.alerts.value : null,
+    props.runtime.definitions,
+  )
+  const {
     groups: chartContextMenuGroups,
     captureCrosshair: captureContextMenuPrice,
     select: selectChartContextMenuItem,
-  } = useChartContextMenu({ controller, commands })
+  } = useChartContextMenu({ controller, commands, canCreateAlert, createAlert })
   // 图元菜单只消费打开瞬间的目标快照，动作按快照 ids 提交。
   /** 周期可见性规则以当前 K 线周期为参考；分时视图不适用。 */
   const visibilityPeriod = computed(() => (isTimeShareView.value ? null : kLineLevel.value))
@@ -1596,7 +1614,15 @@
     })
     contextMenuSource.value = source
     if (source.kind === 'drawing') captureDrawingContextMenu(source.drawingId)
-    else captureContextMenuPrice()
+    else {
+      const y = event.clientY - rect.top
+      const pane = paneAxisItems.value.find((item) => item.id === MAIN_PANE_ID)
+      const chart = controller.value
+      const price = chart && pane && y >= pane.top && y < pane.top + pane.height
+        ? chart.yToPrice(MAIN_PANE_ID, y - pane.top)
+        : null
+      captureContextMenuPrice(price)
+    }
     chartMenu.anchorAt(event.clientX, event.clientY)
   }
 

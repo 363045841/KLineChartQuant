@@ -197,7 +197,7 @@ export function createCalculationHub(options: CalculationHubOptions): Calculatio
       definitionId: request.definitionId,
       dataRevision: feed.dataRevision,
       timestamps: feed.timestamps,
-      ...(feed.closedBarTime === undefined ? {} : { closedBarTime: feed.closedBarTime }),
+      realtime: feed.realtime,
     }
     if (!calculator) {
       return Object.freeze({
@@ -210,13 +210,16 @@ export function createCalculationHub(options: CalculationHubOptions): Calculatio
       })
     }
     const context = options.marketData?.(feed.data, feed.market)
+    const realtime = request.closeOnly
+      ? (feed.realtime?.closed ? feed.realtime : undefined)
+      : (feed.realtime?.barTime === feed.timestamps.at(-1) ? feed.realtime : undefined)
     try {
       const output = await calculator.compute(
         feed.data,
         request.inputs,
         context ? { ...context, signal } : undefined,
         feed.change,
-        feed.live,
+        realtime,
       )
       if (signal.aborted) return null
       return Object.freeze({

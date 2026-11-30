@@ -1,0 +1,165 @@
+<!-- 图表价格警报表单：条件、约束与时段的选项来自已注册的价格警报脚本。 -->
+<template>
+  <BaseModal
+    body="form"
+    :open="true"
+    title="新建价格警报"
+    size="sm"
+    @update:open="!$event && emit('close')"
+  >
+    <div class="price-alert">
+      <AlertSelectField
+        label="条件"
+        :options="conditions"
+        :selected="draft.condition.id"
+        @select="selectCondition"
+      />
+      <div v-if="draft.condition.kind === 'change'" class="price-alert__fields">
+        <BaseField label="涨跌幅（%）" v-slot="{ controlAttrs }">
+          <BaseInput
+            v-bind="controlAttrs"
+            v-model="draft.percent"
+            type="number"
+            :min="input('percent').min"
+            :step="input('percent').step"
+          />
+        </BaseField>
+        <BaseField label="K 线根数" v-slot="{ controlAttrs }">
+          <BaseInput
+            v-bind="controlAttrs"
+            v-model="draft.bars"
+            type="number"
+            :min="input('bars').min"
+            :max="input('bars').max"
+            :step="input('bars').step"
+          />
+        </BaseField>
+      </div>
+      <div v-else-if="draft.condition.kind === 'channel'" class="price-alert__fields">
+        <BaseField label="下沿" v-slot="{ controlAttrs }">
+          <BaseInput v-bind="controlAttrs" v-model="draft.lower" type="number" :step="input('lower').step" />
+        </BaseField>
+        <BaseField label="上沿" v-slot="{ controlAttrs }">
+          <BaseInput v-bind="controlAttrs" v-model="draft.upper" type="number" :step="input('upper').step" />
+        </BaseField>
+      </div>
+      <BaseField v-else label="价格" v-slot="{ controlAttrs }">
+        <BaseInput v-bind="controlAttrs" v-model="draft.price" type="number" :step="input('price').step" />
+      </BaseField>
+      <AlertSelectField
+        label="周期"
+        :options="periodOptions"
+        :selected="draft.period"
+        @select="draft.period = $event"
+      />
+      <BaseField label="名称" v-slot="{ controlAttrs }">
+        <BaseInput v-bind="controlAttrs" v-model="name" />
+      </BaseField>
+      <AlertSelectField
+        label="频率"
+        :options="frequencies"
+        :selected="frequency.id"
+        @select="selectFrequency"
+      />
+      <AlertSelectField
+        label="生效时段"
+        :options="sessions"
+        :selected="draft.activeSession"
+        @select="draft.activeSession = $event"
+      />
+      <template v-if="draft.activeSession === '自定义时段'">
+        <div class="price-alert__fields">
+          <BaseField label="开始时间" hint="按交易所时区" v-slot="{ controlAttrs }">
+            <BaseInput v-bind="controlAttrs" v-model="draft.start" type="time" />
+          </BaseField>
+          <BaseField label="结束时间" v-slot="{ controlAttrs }">
+            <BaseInput v-bind="controlAttrs" v-model="draft.end" type="time" />
+          </BaseField>
+        </div>
+        <AlertSelectField
+          label="星期"
+          multiple
+          :options="weekdays"
+          :selected="draft.weekdays"
+          @select="toggle('weekdays', $event)"
+        />
+      </template>
+      <AlertSelectField
+        label="结束"
+        :options="expirationOptions"
+        :selected="draft.expires"
+        @select="draft.expires = $event"
+      />
+      <BaseField v-if="draft.expires === 'date'" label="结束时间" v-slot="{ controlAttrs }">
+        <BaseInput v-bind="controlAttrs" v-model="draft.expiresAt" type="datetime-local" />
+      </BaseField>
+      <AlertSelectField
+        label="推送至"
+        multiple
+        :options="channels"
+        :selected="draft.channels"
+        @select="toggle('channels', $event)"
+      />
+    </div>
+
+    <template #footer>
+      <BaseButton @click="emit('close')">取消</BaseButton>
+      <BaseButton variant="primary" @click="create">创建</BaseButton>
+    </template>
+  </BaseModal>
+</template>
+
+<script setup lang="ts">
+  import type {
+    AlertDraft,
+    AlertScriptDefinition,
+    AlertService,
+  } from '@363045841yyt/klinechart-core/controllers'
+  import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
+  import BaseModal from '@vue-src/components/common/dialog/BaseModal.vue'
+  import BaseField from '@vue-src/components/common/form/BaseField.vue'
+  import BaseInput from '@vue-src/components/common/form/BaseInput.vue'
+  import { usePriceAlertForm } from '@vue-src/composables/alerts/usePriceAlertForm.js'
+  import { useToast } from '@vue-src/composables/toast/useToast.js'
+  import AlertSelectField from './AlertSelectField.vue'
+
+  const props = defineProps<{
+    alerts: AlertService
+    script: AlertScriptDefinition
+    spec: Pick<AlertDraft, 'instrument' | 'period' | 'adjust'>
+    /** 右键菜单展示的价格文本，表单原样预填，不再二次格式化。 */
+    priceText: string
+  }>()
+  const emit = defineEmits<{ close: [] }>()
+  const toast = useToast()
+  const {
+    draft, name, conditions, sessions, periodOptions, frequency,
+    frequencies, weekdays, channels, input, selectCondition, selectFrequency, toggle, submit,
+  } = usePriceAlertForm(props.alerts, props.script, props.spec, props.priceText)
+
+  const expirationOptions = [{ id: 'never', label: '永不' }, { id: 'date', label: '指定时间' }]
+
+  /** 校验失败保留表单并投递原因，成功后关闭弹窗。 */
+  function create(): void {
+    try {
+      submit()
+      emit('close')
+    } catch (cause) {
+      toast.show({ message: cause instanceof Error ? cause.message : String(cause), tone: 'danger' })
+    }
+  }
+</script>
+
+<style scoped>
+  /* 字段纵向间隔与并排两列；内边距与滚动由弹窗正文统一提供。 */
+  .price-alert {
+    display: grid;
+    gap: var(--klc-space-16);
+  }
+
+  .price-alert__fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--klc-space-12);
+  }
+</style>

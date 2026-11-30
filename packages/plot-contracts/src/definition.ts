@@ -103,7 +103,7 @@ export interface IndicatorComputeOptions<P> {
   /** 本次行情变化；缺省按 reset 处理。 */
   readonly change?: import('./compute.js').ComputeChange
   /** 最后一根 bar 是否为实时 bar；只有实时运行可以产生警报。 */
-  readonly live?: boolean
+  readonly realtime?: import('./scriptAlert.js').ScriptRealtimeBar
 }
 
 /** 可复用的计算端口；同一个定义身份拥有独立会话。 */

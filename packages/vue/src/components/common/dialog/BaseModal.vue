@@ -470,6 +470,12 @@
     padding: var(--base-modal-content-inset);
   }
 
+  /* 列表正文把滚动交给内部 overlay 滚动区：正文必须成为纵向弹性容器，滚动区才拿到受约束高度。 */
+  .base-body--list {
+    display: flex;
+    flex-direction: column;
+  }
+
   .base-body--scroll,
   .base-body--form {
     overflow-y: auto;

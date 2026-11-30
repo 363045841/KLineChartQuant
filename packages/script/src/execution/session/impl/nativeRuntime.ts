@@ -34,7 +34,7 @@ import type { QuickJSScriptDefinition, ScriptParamValue } from '../../../quickjs
 import { CURRENT_SYMBOL } from '../../../request/impl/symbols.js'
 import type { RequestExecution, RequestValue, SecurityRequest } from '../../../request/types.js'
 import { createScriptConsole } from '../../impl/createScriptConsole.js'
-import { FIELD_READERS, toOhlcPlotPoint, toPlotPoint } from '../../impl/scriptRuntime.js'
+import { FIELD_READERS, realtimeEventTime, toOhlcPlotPoint, toPlotPoint } from '../../impl/scriptRuntime.js'
 import type { CompiledScriptSources } from '../../types.js'
 import type {
   DrawingDelta,
@@ -89,8 +89,7 @@ interface NativeState {
   checkpointIndex: number
   /** 库在本次运行中提交的新检查点。 */
   committedCheckpoint?: NativeCheckpoint
-  /** 从该下标起视为实时 bar；省略表示整段历史。 */
-  liveBarIndex?: number
+  realtime?: ScriptRuntimeExecuteOptions['realtime']
   prevPrice?: number | undefined
   /** 本次运行收集到的实时警报事件。 */
   alerts: ScriptAlertEvent[]
@@ -152,7 +151,15 @@ function createScope(state: NativeState): Record<string, unknown> {
     /** 当前已经处理的行情数量。 */
     __count: () => state.index + 1,
     __barCount: () => state.bars.length,
-    __prevPrice: () => (state.index === state.liveBarIndex ? state.prevPrice : undefined),
+    __prevPrice: () =>
+      state.realtime?.barTime === state.bars[state.index]?.time ? state.prevPrice : undefined,
+    __eventTime() {
+      const realtime = state.realtime
+      if (realtime && realtime.barTime === state.bars[state.index]?.time) {
+        return realtimeEventTime(realtime, state.execution.time)
+      }
+      return undefined
+    },
     /** 采集数值点；保留与 QuickJS 相同的无穷值诊断。 */
     __plot(kind: unknown, value: unknown, name: unknown, options: unknown) {
       requireBar('plot')
@@ -195,9 +202,8 @@ function createScope(state: NativeState): Record<string, unknown> {
     alert(message: unknown): void {
       if (state.kind !== 'alert')
         throw new ScriptExecutionError('run', 'alert 只能在 defineAlert 声明的脚本中调用')
-      if (state.index !== state.liveBarIndex) return
       const bar = state.bars[state.index]
-      if (!bar) return
+      if (!bar || state.realtime?.barTime !== bar.time) return
       state.alerts.push(
         Object.freeze({
           message: String(message),
@@ -289,7 +295,7 @@ export function createNativeScriptRuntime(
     state.phase = 'run'
     state.committedCheckpoint = undefined
     state.checkpointIndex = input.checkpointIndex ?? input.endIndex - 1
-    state.liveBarIndex = input.liveBarIndex
+    state.realtime = input.realtime
     state.prevPrice = input.prevPrice
     state.alerts = []
     state.collector.prepare(input.bars.length, input.startIndex)

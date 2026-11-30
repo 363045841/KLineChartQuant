@@ -52,9 +52,6 @@
             >
               <div class="alert-rule__main">
                 <span class="alert-rule__label">{{ row.label }}</span>
-                <span v-if="row.name && row.name !== row.label" class="alert-rule__name">
-                  {{ row.name }}
-                </span>
 
                 <span v-if="row.rule.lastError" class="alert-rule__meta">
                   <BaseTooltip
@@ -329,8 +326,7 @@
     min-width: 0;
   }
 
-  .alert-rule__label,
-  .alert-rule__name {
+  .alert-rule__label {
     flex: 0 1 auto;
     min-width: 0;
     overflow: hidden;
@@ -338,15 +334,8 @@
     white-space: nowrap;
     font-size: var(--klc-text-12-font-size);
     line-height: var(--klc-text-12-line-height);
-  }
-
-  .alert-rule__label {
     color: var(--klc-color-ui-text);
     font-weight: var(--klc-text-label-12-font-weight);
-  }
-
-  .alert-rule__name {
-    color: var(--klc-color-ui-text-soft);
   }
 
   .alert-rule__meta {
@@ -398,8 +387,7 @@
   }
 
   /* 停用只压文字，不压操作列。 */
-  .alert-rule.is-disabled .alert-rule__label,
-  .alert-rule.is-disabled .alert-rule__name {
+  .alert-rule.is-disabled .alert-rule__label {
     color: var(--klc-color-ui-text-soft);
     font-weight: normal;
   }

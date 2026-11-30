@@ -90,7 +90,7 @@ describe.each(BACKENDS)('$name lower timeframe', ({ prepare }) => {
     const bars = [bar(day, 30), bar(day + 86_400_000, 40), bar(day + 172_800_000, 60)]
     const market = { symbol: 'TEST', time: context, snapshots: [{ id: '0', bars: details, change: RESET_CHANGE }] }
     const config = { rowSize: 4, periodUnit: 'day' }
-    const first = script.output(bars, config, market, false, RESET_CHANGE)
+    const first = script.output(bars, config, market, undefined, RESET_CHANGE)
     const nextDetails = [...details, bar(day + 172_800_000 + 60_000, 70)]
     const second = script.output(
       bars,
@@ -105,7 +105,7 @@ describe.each(BACKENDS)('$name lower timeframe', ({ prepare }) => {
           },
         ],
       },
-      false,
+      undefined,
       { kind: 'update', start: bars.length - 1, revision: 1 },
     )
     const completed = (output: typeof first) =>
@@ -258,7 +258,6 @@ describe('exchange clock', () => {
     )
   })
 })
-
 
 
 

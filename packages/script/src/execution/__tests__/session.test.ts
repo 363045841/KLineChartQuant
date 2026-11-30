@@ -47,14 +47,14 @@ describe.each(BACKENDS)('$name session', ({ prepare }) => {
     const updated = [...appended.slice(0, -1), { ...appended.at(-1)!, volume: 999 }]
     const prepended = [bar(-60_000, 5), ...updated]
 
-    script.output(first, {}, undefined, false, reset(0))
+    script.output(first, {}, undefined, undefined, reset(0))
     for (const [bars, change] of [
       [appended, { kind: 'append', start: first.length, revision: 1 }],
       [updated, { kind: 'update', start: updated.length - 1, revision: 2 }],
       [prepended, { kind: 'replace', start: 0, revision: 3 }],
     ] as const) {
-      const result = script.output(bars, {}, undefined, false, change)
-      const replay = fresh.output(bars, {}, undefined, false, reset(99))
+      const result = script.output(bars, {}, undefined, undefined, change)
+      const replay = fresh.output(bars, {}, undefined, undefined, reset(99))
       expect(seriesOf(result)).toEqual(seriesOf(replay))
     }
     script.dispose()
@@ -65,15 +65,15 @@ describe.each(BACKENDS)('$name session', ({ prepare }) => {
     const script = prepare(stateSource('StateRollback'))
     const fresh = prepare(stateSource('StateRollback'))
     const bars = [bar(0, 10), bar(60_000, 20)]
-    script.output(bars, {}, undefined, false, reset(0))
+    script.output(bars, {}, undefined, undefined, reset(0))
     const changed = [bars[0]!, bar(60_000, 99)]
-    const updated = script.output(changed, {}, undefined, false, {
+    const updated = script.output(changed, {}, undefined, undefined, {
       kind: 'update',
       start: 1,
       revision: 1,
     })
     expect(seriesOf(updated)).toEqual(
-      seriesOf(fresh.output(changed, {}, undefined, false, reset(1))),
+      seriesOf(fresh.output(changed, {}, undefined, undefined, reset(1))),
     )
     script.dispose()
     fresh.dispose()
@@ -88,8 +88,8 @@ defineIndicator({ version: 2, name:'StateAppend', position:Position.main, onBar(
 }})`
     const script = prepare(source, [], (event) => events.push(event.message))
     const first = [bar(0, 10)]
-    script.output(first, {}, undefined, false, reset(0))
-    script.output([...first, bar(60_000, 20)], {}, undefined, false, {
+    script.output(first, {}, undefined, undefined, reset(0))
+    script.output([...first, bar(60_000, 20)], {}, undefined, undefined, {
       kind: 'append',
       start: 1,
       revision: 1,
@@ -103,12 +103,12 @@ defineIndicator({ version: 2, name:'StateAppend', position:Position.main, onBar(
     const source = `console.log('init'); defineIndicator({ version: 2,name:'StatefulRange',position:Position.main,onBar(){ plot.Line(ta.ema(close,2)[0],'ema') }})`
     const script = prepare(source, [], (event) => events.push(event.message))
     const bars = [bar(0, 10), bar(60_000, 20), bar(120_000, 30)]
-    script.output(bars, {}, undefined, false, reset(0))
+    script.output(bars, {}, undefined, undefined, reset(0))
     const changed = [bars[0]!, bars[1]!, bar(120_000, 99)]
-    script.output(changed, {}, undefined, false, { kind: 'update', start: 2, revision: 1 })
+    script.output(changed, {}, undefined, undefined, { kind: 'update', start: 2, revision: 1 })
     expect(events.filter((message) => message === 'init')).toHaveLength(1)
     const prepended = [bar(-60_000, 5), ...changed]
-    script.output(prepended, {}, undefined, false, { kind: 'replace', start: 0, revision: 2 })
+    script.output(prepended, {}, undefined, undefined, { kind: 'replace', start: 0, revision: 2 })
     expect(events.filter((message) => message === 'init')).toHaveLength(2)
     script.dispose()
   })
@@ -116,8 +116,8 @@ defineIndicator({ version: 2, name:'StateAppend', position:Position.main, onBar(
   it('keeps completed drawings and only re-emits the changed tail', () => {
     const script = prepare(boxSource)
     const bars = [bar(0, 10), bar(60_000, 20), bar(120_000, 30)]
-    const first = script.output(bars.slice(0, 2), {}, undefined, false, reset(0))
-    const second = script.output(bars, {}, undefined, false, {
+    const first = script.output(bars.slice(0, 2), {}, undefined, undefined, reset(0))
+    const second = script.output(bars, {}, undefined, undefined, {
       kind: 'append',
       start: 2,
       revision: 1,
@@ -133,11 +133,11 @@ defineIndicator({ version: 2, name:'StateAppend', position:Position.main, onBar(
   it('updates the last bar without disturbing earlier values', () => {
     const script = prepare(plotSource)
     const bars = [bar(0, 10), bar(60_000, 20), bar(120_000, 30)]
-    const first = script.output(bars, {}, undefined, false, reset(0))
+    const first = script.output(bars, {}, undefined, undefined, reset(0))
     const values = (output: typeof first) =>
       output.plots[0]?.data.map((point) => (point && 'value' in point ? point.value : undefined))
     const firstValues = values(first)
-    const updated = script.output([bars[0]!, bars[1]!, bar(120_000, 99)], {}, undefined, false, {
+    const updated = script.output([bars[0]!, bars[1]!, bar(120_000, 99)], {}, undefined, undefined, {
       kind: 'update',
       start: 2,
       revision: 1,
@@ -154,8 +154,8 @@ defineIndicator({ version: 2, name:'StateAppend', position:Position.main, onBar(
       [],
       (event) => events.push(event.message),
     )
-    script.output([bar(0, 10)], {}, undefined, false, reset(0))
-    script.output([bar(0, 10), bar(60_000, 20)], {}, undefined, false, {
+    script.output([bar(0, 10)], {}, undefined, undefined, reset(0))
+    script.output([bar(0, 10), bar(60_000, 20)], {}, undefined, undefined, {
       kind: 'append',
       start: 1,
       revision: 1,

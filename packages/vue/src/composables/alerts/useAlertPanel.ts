@@ -28,7 +28,6 @@ export type AlertParamsState = 'ready' | 'no-params' | 'no-script'
 export interface AlertRuleRow {
   readonly rule: AlertRule
   readonly label: string
-  readonly name?: string
   readonly paramsState: AlertParamsState
   readonly paramsHint: string
 }
@@ -77,8 +76,7 @@ export function projectAlertRule(
       : 'ready'
   return {
     rule,
-    label: script?.label ?? rule.name,
-    ...(script?.name === undefined ? {} : { name: script.name }),
+    label: rule.name,
     paramsState,
     paramsHint:
       paramsState === 'no-script'

@@ -64,9 +64,9 @@ export function openBrowserAlertStore(options: BrowserAlertStoreOptions): AlertS
       driver.transaction([ALERT_TRIGGERS_STORE.name], 'readonly', async (transaction) =>
         newestFirst(await transaction.entries(ALERT_TRIGGERS_STORE.name)),
       ),
-    append: (draft) =>
+    append: (draft, completed) =>
       driver.transaction(
-        [ALERT_TRIGGERS_STORE.name],
+        completed ? [ALERT_TRIGGERS_STORE.name, ALERT_RULES_STORE.name] : [ALERT_TRIGGERS_STORE.name],
         'readwrite',
         async (transaction): Promise<AlertTriggerWindow> => {
           await transaction.put(ALERT_TRIGGERS_STORE.name, draft)
@@ -77,6 +77,7 @@ export function openBrowserAlertStore(options: BrowserAlertStoreOptions): AlertS
           const kept = window.slice(0, options.maxLogs)
           const trigger = kept[0]
           if (trigger === undefined) throw new Error('Alert trigger append produced no record')
+          if (completed) await transaction.put(ALERT_RULES_STORE.name, completed)
           return { trigger, triggers: kept }
         },
       ),

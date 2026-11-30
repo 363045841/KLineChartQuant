@@ -15,6 +15,7 @@ import {
   type AlertTriggerRepository,
   type AlertTriggerWindow,
   isInstrumentDescriptor,
+  isScriptAlertFrequency,
 } from '@363045841yyt/klinechart-core/node'
 
 /** 规则字段的派生类型：本文件只做存储映射，不另立契约。 */
@@ -34,6 +35,8 @@ CREATE TABLE IF NOT EXISTS alert_rules (
   message TEXT NOT NULL,
   channels TEXT NOT NULL,
   enabled INTEGER NOT NULL,
+  frequency TEXT,
+  completed_at INTEGER,
   cooldown_ms INTEGER,
   expires_at INTEGER,
   created_at INTEGER NOT NULL
@@ -113,6 +116,11 @@ function parseJson(source: string): unknown {
 function decodeRule(row: Row): AlertRule {
   const cooldown = optionalNumber(row.cooldown_ms)
   const expires = optionalNumber(row.expires_at)
+  const completed = optionalNumber(row.completed_at)
+  const frequency = row.frequency
+  if (frequency !== null && !isScriptAlertFrequency(frequency)) {
+    throw new Error('Invalid alert frequency in storage')
+  }
   return Object.freeze({
     id: text(row.id),
     name: text(row.name),
@@ -124,6 +132,8 @@ function decodeRule(row: Row): AlertRule {
     message: text(row.message),
     channels: toChannels(parseJson(text(row.channels))),
     enabled: numeric(row.enabled) === 1,
+    ...(frequency === null ? {} : { frequency }),
+    ...(completed === undefined ? {} : { completedAt: completed }),
     ...(cooldown === undefined ? {} : { cooldownMs: cooldown }),
     ...(expires === undefined ? {} : { expiresAt: expires }),
     createdAt: numeric(row.created_at),
@@ -153,12 +163,15 @@ export function createSqliteAlertStore(options: SqliteAlertStoreOptions): AlertS
   const database = new DatabaseSync(options.filename)
   database.exec('PRAGMA journal_mode = WAL')
   database.exec(SCHEMA)
+  const columns = new Set(database.prepare('PRAGMA table_info(alert_rules)').all().map((row) => row.name))
+  if (!columns.has('frequency')) database.exec('ALTER TABLE alert_rules ADD COLUMN frequency TEXT')
+  if (!columns.has('completed_at')) database.exec('ALTER TABLE alert_rules ADD COLUMN completed_at INTEGER')
 
   const listRules = database.prepare('SELECT * FROM alert_rules ORDER BY created_at ASC, id ASC')
   const putRule = database.prepare(`
     INSERT INTO alert_rules
-      (id, name, definition_id, inputs, instrument, period, adjust, message, channels, enabled, cooldown_ms, expires_at, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      (id, name, definition_id, inputs, instrument, period, adjust, message, channels, enabled, frequency, completed_at, cooldown_ms, expires_at, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(id) DO UPDATE SET
       name = excluded.name,
       definition_id = excluded.definition_id,
@@ -169,6 +182,8 @@ export function createSqliteAlertStore(options: SqliteAlertStoreOptions): AlertS
       message = excluded.message,
       channels = excluded.channels,
       enabled = excluded.enabled,
+      frequency = excluded.frequency,
+      completed_at = excluded.completed_at,
       cooldown_ms = excluded.cooldown_ms,
       expires_at = excluded.expires_at,
       created_at = excluded.created_at
@@ -209,6 +224,27 @@ export function createSqliteAlertStore(options: SqliteAlertStoreOptions): AlertS
     return listTriggers.all(options.maxLogs).map(decodeTrigger)
   }
 
+  /** 在调用方的事务内写入规则快照。 */
+  function writeRule(rule: AlertRule): void {
+    putRule.run(
+      rule.id,
+      rule.name,
+      rule.definitionId,
+      JSON.stringify(rule.inputs),
+      JSON.stringify(rule.instrument),
+      rule.period,
+      rule.adjust,
+      rule.message,
+      JSON.stringify(rule.channels),
+      rule.enabled ? 1 : 0,
+      rule.frequency ?? null,
+      rule.completedAt ?? null,
+      rule.cooldownMs ?? null,
+      rule.expiresAt ?? null,
+      rule.createdAt,
+    )
+  }
+
   const rules: AlertRuleRepository = {
     async list() {
       requireActive()
@@ -216,21 +252,7 @@ export function createSqliteAlertStore(options: SqliteAlertStoreOptions): AlertS
     },
     async put(rule) {
       requireActive()
-      putRule.run(
-        rule.id,
-        rule.name,
-        rule.definitionId,
-        JSON.stringify(rule.inputs),
-        JSON.stringify(rule.instrument),
-        rule.period,
-        rule.adjust,
-        rule.message,
-        JSON.stringify(rule.channels),
-        rule.enabled ? 1 : 0,
-        rule.cooldownMs ?? null,
-        rule.expiresAt ?? null,
-        rule.createdAt,
-      )
+      writeRule(rule)
     },
     async remove(id: AlertRuleId) {
       requireActive()
@@ -243,7 +265,7 @@ export function createSqliteAlertStore(options: SqliteAlertStoreOptions): AlertS
       requireActive()
       return currentTriggers()
     },
-    async append(draft: AlertTriggerDraft): Promise<AlertTriggerWindow> {
+    async append(draft: AlertTriggerDraft, completed?: AlertRule): Promise<AlertTriggerWindow> {
       requireActive()
       return write(() => {
         insertTrigger.run(
@@ -259,6 +281,7 @@ export function createSqliteAlertStore(options: SqliteAlertStoreOptions): AlertS
         const window = currentTriggers()
         const trigger = window[0]
         if (trigger === undefined) throw new Error('Alert trigger append produced no record')
+        if (completed) writeRule(completed)
         return { trigger, triggers: window }
       })
     },
