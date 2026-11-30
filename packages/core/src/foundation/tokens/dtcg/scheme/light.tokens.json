@@ -81,7 +81,7 @@
           "components": [0, 0, 0],
           "hex": "#000000"
         },
-        "$description": "开启态的反相强调底：左工具栏当前工具、chip 切换按钮与价格轴 A/L 共用，配 onActive 21:1。"
+        "$description": "开启态的反相强调底：左工具栏当前工具与价格轴 A/L 共用，配 onActive 21:1。"
       },
       "onActive": {
         "$type": "color",

@@ -307,7 +307,7 @@ export interface UiColors {
   readonly hover: ColorValue
   /** 列表、菜单与导航的当前项底色；低强调常驻层，不是控件开关的按下态。 */
   readonly selected: ColorValue
-  /** 控件开启态的反相强调底：左工具栏当前工具、chip 切换按钮与价格轴 A/L 共用。 */
+  /** 控件开启态的反相强调底：左工具栏当前工具与价格轴 A/L 共用。 */
   readonly active: ColorValue
   /** active 底色上的文字与图标；与底保持正文级对比度。 */
   readonly onActive: ColorValue

@@ -125,20 +125,12 @@
     font-weight: 600;
   }
 
-  /*
-    开启档是控件状态：与左工具栏、价格轴 A/L 共用反相实心 Token。
-    hover 只压一档，不把开启态换回普通 hover 底色，也不让前景色掉回正文色。
-  */
+  /* 开启档只靠底色与文字色区分；hover 底色指回开启色，避免悬停把开启态抹掉。 */
   .base-button--chip[aria-pressed='true'] {
-    --base-button-hover-background: color-mix(
-      in srgb,
-      var(--klc-color-ui-on-active) 12%,
-      var(--klc-color-ui-active)
-    );
-    --base-button-hover-color: var(--klc-color-ui-on-active);
+    --base-button-hover-background: var(--klc-color-ui-selected);
 
-    background: var(--klc-color-ui-active);
-    color: var(--klc-color-ui-on-active);
+    background: var(--klc-color-ui-selected);
+    color: var(--klc-color-ui-text);
   }
 
   /*

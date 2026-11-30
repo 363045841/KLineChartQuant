@@ -15,7 +15,7 @@ export const darkInterfaceColors: UiColors = {
   controlBackground: '#27292E',
   hover: '#2D3036',
   selected: '#25272D', // 列表、菜单与导航的当前项底色；低强调常驻层，控件开关用 active。
-  active: '#CBCDD4', // 开启态的反相强调底：左工具栏当前工具、chip 切换按钮与价格轴 A/L 共用，配 onActive 约 11:1。
+  active: '#CBCDD4', // 开启态的反相强调底：左工具栏当前工具与价格轴 A/L 共用，配 onActive 约 11:1。
   onActive: '#151619', // active 底色上的文字与图标：取反相表面色，与底强对比。
   brandSurface: '#35784A', // 深色主题的实心绿底：比浅色略亮，保证圆在深色栏上仍可见（约 3.2:1）。
   brandOn: '#FFFFFF', // 深色 brandSurface 上的白色折线，对容器约 5.4:1。
@@ -61,7 +61,7 @@ export const lightInterfaceColors: UiColors = {
   controlBackground: '#F4F4F4',
   hover: '#0000000A', // 黑色 3.9%：叠在任意表面色上都成立，不随背景换配方（参考 Vercel Light 的 interactive.hover #0000000a）。
   selected: '#E4E4E4', // 列表、菜单与导航的当前项底色；低强调常驻层，控件开关用 active。
-  active: '#000000', // 开启态的反相强调底：左工具栏当前工具、chip 切换按钮与价格轴 A/L 共用，配 onActive 21:1。
+  active: '#000000', // 开启态的反相强调底：左工具栏当前工具与价格轴 A/L 共用，配 onActive 21:1。
   onActive: '#FFFFFF', // active 底色上的文字与图标：取反相表面色，与底强对比。
   brandSurface: '#2E6B3A', // 品牌标记的实心绿底；不透明度 100%，配白色折线。
   brandOn: '#FFFFFF', // 品牌标记容器上的图形色：纯白，对 #2E6B3A 约 8.4:1。
