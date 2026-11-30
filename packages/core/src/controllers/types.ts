@@ -10,7 +10,7 @@
 
 import type { Bar, IndicatorMarketContext } from '@363045841yyt/klinechart-plot-contracts'
 import type { SymbolSpec } from '@/data/symbolSpec.js'
-import type { InstrumentCapabilities, InstrumentType } from '../data/provider/types.js'
+import type { InstrumentCapabilities, InstrumentType, KLinePeriod } from '../data/provider/types.js'
 import type { KLineData } from '../foundation/types/bar.js'
 
 export type { KLineData }
@@ -539,6 +539,8 @@ export interface ChartController
   ensureCoverageFrom(fromTs: number): Promise<CoverageResult>
   /** 预置对应的时间窗：终点是最新一根，起点按跨度或年初回推。 */
   getPresetWindow(preset: RangePreset): RangeWindow | null
+  /** 选择能容纳预置跨度的 K 线周期，补历史并定位。 */
+  applyRangePreset(preset: RangePreset, supported: readonly KLinePeriod[]): Promise<void>
   /** 把时间窗装进屏幕。 */
   frameTimeRange(from: number, to: number): void
   /** 当前可见窗口命中的预置；不匹配任何预置时为 null。 */

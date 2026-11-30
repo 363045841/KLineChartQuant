@@ -9,6 +9,7 @@ import type { RuntimeProjectionSnapshot } from '@/engine/runtimeProjection/types
 import type { ChartFrameCaptureContext } from '../../../controllers/screenshot/types.js'
 import { isTimeSharePeriod, type SymbolInfo } from '../../../controllers/types.js'
 import type { CoverageResult } from '../../../data/buffer/types.js'
+import type { KLinePeriod } from '../../../data/provider/types.js'
 import type { MarketDataService } from '../../../data/service/index.js'
 import { GENERIC_ERROR_CODES, KLineChartError } from '../../../errors.js'
 import { type ChartSettings, resolvePriceScaleTypeSetting } from '../../../foundation/config/chartSettings.js'
@@ -44,7 +45,15 @@ import type { RangeSelectionState } from '../../state/interactionState.js'
 import { observeViewport } from '../../viewport/observeViewport.js'
 import { IncrementalLoadHint } from '../../viewport/incrementalLoadHint.js'
 import { ChartZoomController } from '../../viewport/chartZoomController.js'
-import { matchActiveRangePreset, type RangePreset, type RangeWindow, resolveRangeWindow } from '../../viewport/rangePreset.js'
+import {
+  coarsestPeriod,
+  matchActiveRangePreset,
+  pickRangePeriod,
+  rangeBarCapacity,
+  type RangePreset,
+  type RangeWindow,
+  resolveRangeWindow,
+} from '../../viewport/rangePreset.js'
 import { ViewportScrollBridge } from '../../viewport/viewportScrollBridge.js'
 import { ChartTimeNavigation } from '../../viewport/chartTimeNavigation.js'
 import type { PlotNavigation } from '../../viewport/navigation.js'
@@ -698,6 +707,69 @@ export class Chart {
     return resolveRangeWindow(preset, this.dataManager.getData(), this.displayTimeZone())
   }
 
+  /** 先按时间跨度和绘图区挑周期，再补齐该序列的窗口并定位。 */
+  async applyRangePreset(preset: RangePreset, supported: readonly KLinePeriod[]): Promise<void> {
+    const selection = this.kernel.dataManager.readonly.currentSpec
+    const current = selection.peek()
+    if (!current || this.kernel.mode.readonly.dataView.peek() !== ChartDataViewId.KLine) return
+
+    let primary = current
+    if (preset === 'ALL') {
+      // 全部历史没有预定跨度，先在最粗周期探测数据源的起点。
+      const probe = coarsestPeriod(supported)
+      if (probe === null) return
+      const covered = await this.coverRangePeriod(primary, probe, Number.NEGATIVE_INFINITY)
+      if (!covered || selection.peek() !== covered) return
+      primary = covered
+    }
+
+    const target = this.getPresetWindow(preset)
+    if (!target) return
+    const { width, dpr, kGapRatio } = this.kernel.viewport.readonly.viewInput.peek()
+    const { minKWidth } = this.kernel.zoomConfig$.peek()
+    const capacity = rangeBarCapacity(width, minKWidth, dpr, kGapRatio)
+    const period = pickRangePeriod(supported, target.to - target.from, capacity)
+    if (preset !== 'ALL' || (period !== null && period !== primary.period)) {
+      const from = preset === 'ALL' ? Number.NEGATIVE_INFINITY : target.from
+      const covered = await this.coverRangePeriod(primary, period, from)
+      if (!covered || selection.peek() !== covered) return
+    }
+
+    const bars = this.dataManager.getData()
+    const first = bars[0]
+    const last = bars.at(-1)
+    if (!first || !last) return
+    // 更粗周期的最新一根可能在窗口起点之前开盘，此时至少显示这一根。
+    const from = preset === 'ALL' ? first.timestamp : Math.min(target.from, last.timestamp)
+    this.frameTimeRange(from, last.timestamp)
+  }
+
+  /** 切换到选中的周期并等待覆盖；序列被替换时停止定位。 */
+  private async coverRangePeriod(
+    current: SymbolSpec,
+    period: KLinePeriod | null,
+    from: number,
+  ): Promise<SymbolSpec | null> {
+    const selection = this.kernel.dataManager.readonly.currentSpec
+    if (selection.peek() !== current) return null
+    let primary = current
+    if (period !== null && period !== current.period) {
+      await this.setPrimaryMarket({ ...current, period })
+      const selected = selection.peek()
+      if (
+        !selected ||
+        selected.period !== period ||
+        selected.adjust !== current.adjust ||
+        symbolSpecIdentityKey(selected) !== symbolSpecIdentityKey(current)
+      ) {
+        return null
+      }
+      primary = selected
+    }
+    const result = await this.ensureCoverageFrom(from)
+    return result === 'superseded' || selection.peek() !== primary ? null : primary
+  }
+
   /** 当前可见窗口命中的预置；不匹配任何预置时为 null。 */
   get activeRangePreset(): ReadonlySignal<RangePreset | null> {
     return this._activeRangePreset
@@ -1156,4 +1228,3 @@ export class Chart {
    * 销毁图表实例
    */
 }
-

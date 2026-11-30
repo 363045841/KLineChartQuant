@@ -2,12 +2,10 @@
 
 ## 决策
 
-「1D / 7D / 1M / 3M / 6M / YTD / 1Y / 5Y / ALL」这类预置拆成两个独立能力，chip 只做编排：
+「1D / 7D / 1M / 3M / 6M / YTD / 1Y / 5Y / ALL」由 `ChartController.applyRangePreset(preset, supportedPeriods)` 应用。界面提供当前品种的可用周期，Core 依次选择周期、加载历史、定位视口。加载与定位共用现有入口。
 
 - **数据池覆盖**：`ChartController.ensureCoverageFrom(fromTs): Promise<CoverageResult>`，`ChartDataManager` 内部翻页直到覆盖、耗尽或确认无法再向前扩。
-- **视图定位**：`ChartController.frameTimeRange(from, to)` 与 `frameView(snapshot)`，由 `ChartZoomController.frame()` 一次提交档位与滚动。
-
-预置本身不再携带周期：点击 chip 时由界面按窗口跨度挑选周期，再整体替换主品种（`setPrimaryMarket`）。
+- **视图定位**：`ChartController.frameTimeRange(from, to)` 提交时间窗口，视口从窗口和测量尺寸派生缩放与滚动。
 
 ## 原因
 
@@ -22,10 +20,11 @@
 ## 实现
 
 - `engine/viewport/rangePreset.ts` 是纯函数模块：窗口解析、周期挑选、帧几何、高亮匹配与索引二分，不持有状态。
-- 周期完全由窗口的**真实跨度**推导：`pickRangePeriod(supported, spanMs)` 在品种支持的周期里选「跨度 ÷ 周期长度 ≤ 可读根数」的最细一个，都放不下才用最粗的。没有预置到周期的映射表。
+- 有限预置从最新一根按完整跨度回推起点，已加载历史的首根只参与定位索引的查找。`1Y` 从分钟线切换时仍按 365 天选周期并补历史。
+- 估算根数为 `floor(跨度 / 周期长度) + 1`。Core 按绘图区宽度、最小槽距和定位留白算出可容纳根数，上限为 800。选择能容纳估算根数的最细支持周期，全部超过容量时选最粗周期。
 - `ALL` 的跨度来自数据本身：先用最粗支持周期把历史补到耗尽（`ensureCoverageFrom(-Infinity)`），得到完整跨度后按同一规则推导周期，再补到耗尽并框全部。
 - 帧目标只有两个数：连续缩放档位与首槽位。槽距是唯一自由度，`step = 绘图宽 / (根数 + 未来槽位 + 0.5)`，再由 `step / (1 + 间距系数)` 反解 K 线宽度并线性映射到档位；放不下时按配置上下限截断。
-- `ChartZoomController.frame()` 与交互缩放共用 `commitView`：档位与滚动在同一次 batch 提交，档位允许小数。档位未变化时仍然提交，因为定位本身会改变滚动。
+- 时间窗口作为一次导航提交。布局变化时同一个时间窗口会按新的绘图区尺寸重新投影。
 - 覆盖循环是唯一的加载入口：同 buffer 的并发请求共享一次循环并收窄下界；序列切换、源耗尽、页无进展都会结束循环。`checkVisibleRangeGap` 与拖选补历史都只是它的调用方。
 - 数据层不再读写视口：视口快照的保存与恢复移到 `Chart`，恢复走 `frameView`，快照以槽位偏移（`anchorOffsetSlots`）记录位置，不再保存像素偏移与几何换算。
 - 高亮由真实可见窗口派生：右端停在最新一根，且窗口起点与预置起点相差不超过一根时命中。平移、缩放、手动改周期都会让高亮自动熄灭，不另存点击状态。

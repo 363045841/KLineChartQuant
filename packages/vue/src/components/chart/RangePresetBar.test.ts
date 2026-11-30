@@ -42,17 +42,28 @@ describe('RangePresetBar', () => {
     expect(wrapper.find('[aria-pressed="true"]').text()).toBe('1M')
   })
 
-  it('applies the preset through the controller entry points', async () => {
+  it('applies the clicked preset and disables the bar until it finishes', async () => {
     const { controller, wrapper } = setup()
+    let finish!: () => void
+    controller.applyRangePreset.mockImplementation(
+      () => new Promise<void>((resolve) => {
+        finish = resolve
+      }),
+    )
+    const buttons = wrapper.findAll('button')
 
-    await wrapper.findAll('.base-button')[2]!.trigger('click')
+    await buttons[6]!.trigger('click')
 
-    expect(controller.setPrimaryMarket).toHaveBeenCalledWith({
-      ...SPEC,
-      period: KLinePeriod.Min60,
-    })
-    await expect.poll(() => controller.frameTimeRange.mock.calls).toContainEqual([1_000, 2_000])
-    expect(controller.ensureCoverageFrom).toHaveBeenCalledWith(1_000)
+    expect(controller.applyRangePreset).toHaveBeenCalledWith('1Y', [
+      KLinePeriod.Min60,
+      KLinePeriod.Daily,
+    ])
+    expect(buttons.every((button) => button.element.disabled)).toBe(true)
+    await buttons[2]!.trigger('click')
+    expect(controller.applyRangePreset).toHaveBeenCalledOnce()
+
+    finish()
+    await expect.poll(() => buttons.some((button) => button.element.disabled)).toBe(false)
   })
 
   it.each(['timeshare', 'fiveDayTimeShare'] as const)(

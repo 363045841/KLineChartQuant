@@ -9,6 +9,7 @@ import type { KLinePeriod } from '../../data/provider/types.js'
 import { KLinePeriod as Period } from '../../data/provider/types.js'
 import { readParts, zoneOffsetMs } from '../../foundation/time/impl/dtf.js'
 import { LATEST_RIGHT_MARGIN_BARS } from '../scale/impl/scale_X/scaleXStrategies.js'
+import { kGapFromKWidth } from './zoom.js'
 
 /** 可选的时间范围预置。 */
 export type RangePreset = '1D' | '7D' | '1M' | '3M' | '6M' | 'YTD' | '1Y' | '5Y' | 'ALL'
@@ -54,8 +55,9 @@ const PERIOD_SPAN_MS: Readonly<Record<KLinePeriod, number>> = {
   [Period.Yearly]: 365 * DAY_MS,
 }
 
-/** 一个窗口最多在屏幕上放多少根；超过就换更粗的周期，保证蜡烛还能读。 */
+/** 即使绘图区很宽，也限制预置窗口内的估算根数。 */
 const RANGE_MAX_VISIBLE_BARS = 800
+const RANGE_FRAME_EXTRA_SLOTS = LATEST_RIGHT_MARGIN_BARS + 0.5
 
 /** 需要定位的时间窗（闭区间，epoch 毫秒）。 */
 export interface RangeWindow {
@@ -112,7 +114,7 @@ export function resolveRangeWindow(
     preset === 'YTD'
       ? startOfYearInTimeZone(last.timestamp, timeZone)
       : last.timestamp - PRESET_SPAN_MS[preset]
-  return { from: Math.max(first.timestamp, from), to: last.timestamp }
+  return { from, to: last.timestamp }
 }
 
 /**
@@ -130,33 +132,40 @@ function presetStartIndex(
 ): number | null {
   const window = resolveRangeWindow(preset, bars, timeZone)
   if (!window) return null
-  let low = 0
-  let high = bars.length
-  while (low < high) {
-    const middle = (low + high) >>> 1
-    if (bars[middle]!.timestamp < window.from) low = middle + 1
-    else high = middle
-  }
-  return low < bars.length ? low : bars.length - 1
+  return indexAtOrAfter(bars, window.from)
+}
+
+/** 按最小槽距和定位时的留白，计算绘图区能容纳的最多根数。 */
+export function rangeBarCapacity(
+  plotWidth: number,
+  minKWidth: number,
+  dpr: number,
+  gapRatio: number,
+): number {
+  const minStep = minKWidth + kGapFromKWidth(minKWidth, dpr, gapRatio)
+  return Math.max(0, Math.floor(plotWidth / minStep - RANGE_FRAME_EXTRA_SLOTS))
 }
 
 /**
  * 为一个窗口挑选周期：在品种支持的周期里选最细的、且窗口内根数不超过可读上限的那个。
  *
- * 唯一输入是窗口的真实跨度，不做任何预置到周期的映射；全部周期都放不下时用最粗的一个。
+ * 根数按自然时间估算，全部周期都放不下时用最粗的一个。
  *
  * @param supported 品种支持的 K 线周期
  * @param spanMs 窗口的真实跨度（毫秒）
+ * @param barCapacity 绘图区可容纳的根数
  * @returns 目标周期；窗口跨度为非正数时为 null
  */
 export function pickRangePeriod(
   supported: readonly KLinePeriod[],
   spanMs: number,
+  barCapacity = RANGE_MAX_VISIBLE_BARS,
 ): KLinePeriod | null {
   if (!(spanMs > 0) || supported.length === 0) return null
+  const limit = Math.min(barCapacity, RANGE_MAX_VISIBLE_BARS)
   const ordered = [...supported].sort((a, b) => PERIOD_SPAN_MS[a] - PERIOD_SPAN_MS[b])
   for (const period of ordered) {
-    if (spanMs / PERIOD_SPAN_MS[period] <= RANGE_MAX_VISIBLE_BARS) return period
+    if (Math.floor(spanMs / PERIOD_SPAN_MS[period]) + 1 <= limit) return period
   }
   return ordered[ordered.length - 1]!
 }
@@ -234,7 +243,7 @@ export function resolveWindowFrame(input: WindowFrameInput): RangeFrame | null {
   const { plotWidth, minKWidth, maxKWidth, zoomLevelCount, gapRatio } = input
   if (!(plotWidth > 0) || !(maxKWidth > minKWidth) || zoomLevelCount < 2) return null
   if (input.barCount <= 0) return null
-  const slots = input.barCount + LATEST_RIGHT_MARGIN_BARS + 0.5
+  const slots = input.barCount + RANGE_FRAME_EXTRA_SLOTS
   const step = plotWidth / slots
   const kWidth = Math.min(maxKWidth, Math.max(minKWidth, step / (1 + Math.max(0, gapRatio))))
   const progress = (kWidth - minKWidth) / (maxKWidth - minKWidth)

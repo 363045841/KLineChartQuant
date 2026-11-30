@@ -5,6 +5,7 @@
  */
 
 import type { CoverageResult } from '@/data/buffer/types.js'
+import type { KLinePeriod } from '@/data/provider/types.js'
 import type { Chart } from '@/engine/chart/index.js'
 import type { RangePreset, RangeWindow } from '@/engine/viewport/rangePreset.js'
 import type { KLineData, SymbolInfo } from '../types.js'
@@ -67,6 +68,12 @@ export function createDataMethods(chart: Chart, isDisposed: () => boolean) {
     return chart.getPresetWindow(preset)
   }
 
+  /** 应用时间范围预置。 */
+  function applyRangePreset(preset: RangePreset, supported: readonly KLinePeriod[]): Promise<void> {
+    if (isDisposed()) return Promise.resolve()
+    return chart.applyRangePreset(preset, supported)
+  }
+
   /** 把时间窗装进屏幕。 */
   function frameTimeRange(from: number, to: number): void {
     if (isDisposed()) return
@@ -114,6 +121,7 @@ export function createDataMethods(chart: Chart, isDisposed: () => boolean) {
       clearMarketDataCache,
       ensureCoverageFrom,
       getPresetWindow,
+      applyRangePreset,
       frameTimeRange,
       startRangeSelection,
       updateRangeSelection,

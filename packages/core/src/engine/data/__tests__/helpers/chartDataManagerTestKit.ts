@@ -18,6 +18,7 @@ import { MarketSessionRegistry } from '@/foundation/config/marketSession/marketS
 import { systemClock } from '@/foundation/utils/clock'
 import type {
   BarAggregation,
+  BarCapability,
   BarSeries,
   MarketDataProvider,
   OlderDataStatus,
@@ -345,13 +346,14 @@ export type TestBarsSource = {
 
 /** 构造只声明用例关心能力的测试 Provider。 */
 export function createTestProvider(options: {
+  barPeriods?: BarCapability['periods']
   fetchBars?: TestBarsSource
   fetchTimeShare?: NonNullable<MarketDataProvider['timeShare']>['fetch']
   fetchTimeShareRange?: NonNullable<MarketDataProvider['timeShareRange']>['fetch']
 }): MarketDataProvider {
   const capabilities = {
     instrumentTypes: ['stock'],
-    bars: { periods: ['daily'], adjustments: ['none'] },
+    bars: { periods: options.barPeriods ?? ['daily'], adjustments: ['none'] },
     timeShare: true,
     ...(options.fetchTimeShareRange ? { timeShareRange: { maxTradingDays: 5 } } : {}),
   } as const

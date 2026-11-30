@@ -33,15 +33,15 @@ describe('resolveRangeWindow', () => {
     expect(resolveRangeWindow(preset, bars, 'UTC')).toEqual({ from: last - span, to: last })
   })
 
-  it('clamps the start to the first loaded bar', () => {
+  it('keeps the requested start when only recent history is loaded', () => {
     const bars = dailyBars(10, Date.UTC(2026, 10, 20))
     const window = resolveRangeWindow('1Y', bars, 'UTC')
-    expect(window?.from).toBe(bars[0]!.timestamp)
+    expect(window?.from).toBe(bars.at(-1)!.timestamp - 365 * DAY)
   })
 
   it('starts YTD at local January 1st of the display timezone', () => {
     const last = Date.UTC(2026, 10, 20, 12)
-    const bars = [{ timestamp: last - 400 * DAY }, { timestamp: last }]
+    const bars = [{ timestamp: last - DAY }, { timestamp: last }]
     const shanghai = resolveRangeWindow('YTD', bars, 'Asia/Shanghai')
     const utc = resolveRangeWindow('YTD', bars, 'UTC')
     expect(shanghai?.from).toBe(Date.UTC(2025, 11, 31, 16))
