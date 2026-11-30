@@ -6,10 +6,9 @@ import { createSignal } from '@363045841yyt/klinechart-core/reactivity'
 import type { QuickJSLibrary } from '@363045841yyt/klinechart-script'
 import source from '@363045841yyt/klinechart-script/scripts/sma.ts?raw'
 import {
-  COMPILER_WORKER_URL,
+  createBrowserCompilerThread,
+  createBrowserScriptThread,
   createScriptWorkerPool,
-  fromEventTarget,
-  SCRIPT_WORKER_URL,
 } from '@363045841yyt/klinechart-script/worker'
 import {
   createScriptService as createService,
@@ -49,8 +48,8 @@ function createScriptService(
       createScriptWorkerPool({
         ...runtime,
         size: 2,
-        createThread: () => fromEventTarget(new Worker(SCRIPT_WORKER_URL)),
-        createCompilerThread: () => fromEventTarget(new Worker(COMPILER_WORKER_URL)),
+        createThread: createBrowserScriptThread,
+        createCompilerThread: createBrowserCompilerThread,
       }),
     ...options,
   })

@@ -3,19 +3,16 @@
  *
  * 线程入口与持久化都由本文件决定，Core 与 script-chart 只接收能力。
  */
+
+import type { DefinitionRegistry } from '@363045841yyt/klinechart-core'
 import { builtinScriptSources } from '@363045841yyt/klinechart-script'
 import {
-  COMPILER_WORKER_URL,
+  createBrowserCompilerThread,
+  createBrowserScriptThread,
   createScriptWorkerPool,
-  fromEventTarget,
-  SCRIPT_WORKER_URL,
 } from '@363045841yyt/klinechart-script/worker'
+import { createScriptService, type ScriptService } from '@363045841yyt/klinechart-script-chart'
 import { createIndexedDbScriptPersistence } from '@363045841yyt/klinechart-script-chart/browser'
-import {
-  createScriptService,
-  type ScriptService,
-} from '@363045841yyt/klinechart-script-chart'
-import type { DefinitionRegistry } from '@363045841yyt/klinechart-core'
 
 /** 浏览器线程数：CPU 核数减一，至少一条。 */
 function browserPoolSize(): number {
@@ -41,9 +38,8 @@ export function createBrowserScriptService(options: {
       createScriptWorkerPool({
         ...runtime,
         size: browserPoolSize(),
-        createThread: () => fromEventTarget(new Worker(SCRIPT_WORKER_URL, { type: 'module' })),
-        createCompilerThread: () =>
-          fromEventTarget(new Worker(COMPILER_WORKER_URL, { type: 'module' })),
+        createThread: createBrowserScriptThread,
+        createCompilerThread: createBrowserCompilerThread,
       }),
   })
 }

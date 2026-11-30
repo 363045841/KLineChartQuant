@@ -44,6 +44,8 @@ export default defineConfig({
   },
   renderer: {
     root: '.',
+    // 与预览/产品构建一致：脚本 Worker 入口是 ESM 模块。
+    worker: { format: 'es' },
     define: {
       'import.meta.env.VITE_KLINE_COMMIT_HASH': JSON.stringify(buildCommit.hash),
       'import.meta.env.VITE_KLINE_COMMIT_TIME': JSON.stringify(buildCommit.time),

@@ -8,11 +8,13 @@
 import type { DefinitionRegistry, IndicatorFailure } from '@363045841yyt/klinechart-core/node'
 import { builtinScriptSources } from '@363045841yyt/klinechart-script'
 import {
-  COMPILER_NODE_WORKER_URL,
   createScriptWorkerPool,
-  SCRIPT_NODE_WORKER_URL,
   type ScriptWorkerPoolFactory,
 } from '@363045841yyt/klinechart-script/worker'
+import {
+  COMPILER_NODE_WORKER_URL,
+  SCRIPT_NODE_WORKER_URL,
+} from '@363045841yyt/klinechart-script/worker/node'
 import { createScriptService, type ScriptService } from '@363045841yyt/klinechart-script-chart'
 import type { ServerConfig } from '../config.js'
 import { createFolderScriptPersistence, type ScriptRoot } from '../node/folderScriptPersistence.js'

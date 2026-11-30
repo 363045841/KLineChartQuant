@@ -253,16 +253,23 @@ try {
     page = await context.newPage()
     workers = 0
     observePage(page, () => { workers += 1 })
-    // 执行 Worker 由脚本服务异步拉起；在导航前登记事件，避免它先于等待到达。
-    const workerStarted = page.waitForEvent('worker', { timeout: 120_000 })
-    await page.goto(origin)
+    // 脚本服务同时拉起执行与编译 Worker：分别等待生产资源，并检查 MIME 是 JavaScript，
+    // 否则入口会退化成 data: 资源，浏览器在启动线程时就拒绝加载。
+    const [scriptWorker, compilerWorker] = await Promise.all([
+      page.waitForResponse(/\/script\.worker-[^/?]+\.js(?:\?|$)/, { timeout: 120_000 }),
+      page.waitForResponse(/\/compiler\.worker-[^/?]+\.js(?:\?|$)/, { timeout: 120_000 }),
+      page.goto(origin),
+    ])
+    for (const response of [scriptWorker, compilerWorker]) {
+      assert.ok(response.ok(), `Worker request failed: ${response.url()}`)
+      assert.match(response.headers()['content-type'], /^(?:text|application)\/javascript\b/i)
+    }
     await page.waitForFunction(() => document.body.dataset.bars === '160', null, { timeout: 120_000 })
     await page.waitForFunction(() => document.body.dataset.loading === 'false')
     // Agent 面板改为首次点开才挂载，先在侧边菜单中展开。
     await page.getByRole('button', { name: 'Agent', exact: true }).click()
     await page.locator('.agent-workspace').waitFor({ timeout: 60_000 })
     await page.locator('.composer__input').waitFor({ timeout: 60_000 })
-    await workerStarted
     assert.ok(workers > 0, 'Enabled scripts must start the execution Worker')
     // 脚本服务异步初始化：按钮在服务就绪前一直是 disabled，等可用态而不是等它出现。
     await page.locator('button[aria-label="代码编辑器"]:enabled').waitFor({ timeout: 60_000 })

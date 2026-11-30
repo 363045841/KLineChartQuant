@@ -19,6 +19,10 @@
       "types": "./dist/worker/index.d.ts",
       "import": "./dist/worker/index.js"
     },
+    "./worker/node": {
+      "types": "./dist/worker/node.d.ts",
+      "import": "./dist/worker/node.js"
+    },
     "./language": {
       "types": "./dist/language/index.d.ts",
       "import": "./dist/language/index.js"

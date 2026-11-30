@@ -1,6 +1,7 @@
 /** 验证运行时脚本注册、选择器分组和参数类型沿同一目录传递。 */
 import 'fake-indexeddb/auto'
 
+import { createDefinitionRegistry } from '@363045841yyt/klinechart-core'
 import {
   type ChartController,
   createIndicatorCatalog,
@@ -9,18 +10,16 @@ import {
 } from '@363045841yyt/klinechart-core/controllers'
 import type { QuickJSLibrary } from '@363045841yyt/klinechart-script'
 import {
-  COMPILER_WORKER_URL,
+  createBrowserCompilerThread,
+  createBrowserScriptThread,
   createScriptWorkerPool,
-  fromEventTarget,
-  SCRIPT_WORKER_URL,
 } from '@363045841yyt/klinechart-script/worker'
-import { createIndexedDbScriptPersistence } from '@363045841yyt/klinechart-script-chart/browser'
 import {
   createScriptService as createService,
   type ScriptService,
   type ScriptServiceOptions,
 } from '@363045841yyt/klinechart-script-chart'
-import { createDefinitionRegistry } from '@363045841yyt/klinechart-core'
+import { createIndexedDbScriptPersistence } from '@363045841yyt/klinechart-script-chart/browser'
 import { useParams } from '@vue-src/components/params/impl/useParams.js'
 import { coreSignalToVueRef } from '@vue-src/utils/signalBridge.js'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -34,10 +33,7 @@ vi.stubGlobal('Worker', NodeScriptWorker)
 /** 用例只声明差异：线程与存储由浏览器默认实现补齐。 */
 function createScriptService(
   libraries: readonly QuickJSLibrary[],
-  options: Omit<
-    ScriptServiceOptions,
-    'builtinSources' | 'createWorkerPool' | 'persistence'
-  > &
+  options: Omit<ScriptServiceOptions, 'builtinSources' | 'createWorkerPool' | 'persistence'> &
     Partial<Pick<ScriptServiceOptions, 'builtinSources' | 'createWorkerPool' | 'persistence'>>,
 ): Promise<ScriptService> {
   return createService(libraries, {
@@ -47,8 +43,8 @@ function createScriptService(
       createScriptWorkerPool({
         ...runtime,
         size: 2,
-        createThread: () => fromEventTarget(new Worker(SCRIPT_WORKER_URL)),
-        createCompilerThread: () => fromEventTarget(new Worker(COMPILER_WORKER_URL)),
+        createThread: createBrowserScriptThread,
+        createCompilerThread: createBrowserCompilerThread,
       }),
     ...options,
   })
