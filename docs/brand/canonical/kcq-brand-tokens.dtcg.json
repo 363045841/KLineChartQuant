@@ -1,0 +1,219 @@
+{
+  "$schema": "https://tr.designtokens.org/format/",
+  "brand": {
+    "name": {
+      "$type": "string",
+      "$value": "KLineChartQuant"
+    },
+    "monogram": {
+      "$type": "string",
+      "$value": "KCQ"
+    },
+    "color": {
+      "accent": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.298,
+            0.4667,
+            0.7765
+          ],
+          "hex": "#4C77C6"
+        },
+        "$description": "Instrument Cobalt — singular functional UI accent, favicon signal, and Optical Axis candle-meridian radiance (OKLCH 0.576 / 0.131 / 261.6; 4.10:1 dark, 4.05:1 light)."
+      },
+      "accentTextDark": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.3255,
+            0.4941,
+            0.8039
+          ],
+          "hex": "#537ECD"
+        },
+        "$description": "Accent text on dark surfaces (>= 4.5:1 WCAG AA on #151619)."
+      },
+      "accentTextLight": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.2706,
+            0.4353,
+            0.7412
+          ],
+          "hex": "#456FBD"
+        },
+        "$description": "Accent text on light surfaces (>= 4.5:1 WCAG AA on #F5F5F7)."
+      },
+      "surfaceDark": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.0941,
+            0.1059,
+            0.1333
+          ],
+          "hex": "#181B22"
+        },
+        "$description": "Obsidian brand mark container surface in dark mode (#FFFFFF foreground = 17.5:1 WCAG AAA)."
+      },
+      "surfaceLight": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.0431,
+            0.0471,
+            0.0588
+          ],
+          "hex": "#0B0C0F"
+        },
+        "$description": "Carbon obsidian brand mark container surface in light mode (#FFFFFF foreground = 19.7:1 WCAG AAA)."
+      },
+      "onSurface": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            1,
+            1,
+            1
+          ],
+          "hex": "#FFFFFF"
+        },
+        "$description": "Pure optical white mark foreground on brand containers."
+      }
+    },
+    "neutral": {
+      "obsidian": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.0431,
+            0.0471,
+            0.0588
+          ],
+          "hex": "#0B0C0F"
+        }
+      },
+      "chartDark": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.0824,
+            0.0863,
+            0.098
+          ],
+          "hex": "#151619"
+        }
+      },
+      "surfaceDark": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.1098,
+            0.1216,
+            0.149
+          ],
+          "hex": "#1C1F26"
+        }
+      },
+      "ruleDark": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.1647,
+            0.1804,
+            0.2235
+          ],
+          "hex": "#2A2E39"
+        }
+      },
+      "inkDark": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.902,
+            0.9098,
+            0.9333
+          ],
+          "hex": "#E6E8EE"
+        }
+      },
+      "alabaster": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.9608,
+            0.9608,
+            0.9686
+          ],
+          "hex": "#F5F5F7"
+        }
+      },
+      "mist": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.902,
+            0.9137,
+            0.9412
+          ],
+          "hex": "#E6E9F0"
+        }
+      },
+      "inkLight": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.0431,
+            0.0471,
+            0.0588
+          ],
+          "hex": "#0B0C0F"
+        }
+      }
+    },
+    "typography": {
+      "wordmark": {
+        "$type": "fontFamily",
+        "$value": [
+          "Outfit",
+          "sans-serif"
+        ]
+      },
+      "ui": {
+        "$type": "fontFamily",
+        "$value": [
+          "Geist",
+          "HarmonyOS Sans",
+          "Noto Sans SC",
+          "system-ui",
+          "sans-serif"
+        ]
+      },
+      "mono": {
+        "$type": "fontFamily",
+        "$value": [
+          "Geist Mono",
+          "JetBrains Mono",
+          "ui-monospace",
+          "monospace"
+        ]
+      }
+    }
+  }
+}

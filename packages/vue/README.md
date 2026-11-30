@@ -1,7 +1,7 @@
 <h1 align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="../../docs/Pics/kcq-logo-horizontal-dark.svg" />
-    <img src="../../docs/Pics/kcq-logo-horizontal.svg" alt="KlineChartQuant" width="640" />
+    <img src="../../docs/Pics/kcq-logo-horizontal.svg" alt="KLineChartQuant" width="640" />
   </picture>
 </h1>
 
@@ -31,7 +31,7 @@ English | [简体中文](README_CN.md)
 
 A lightweight financial K-line charting library focused on quantitative trading scenarios. **Agent is a first-class citizen** — supports AI Agent direct control of chart operations, providing TradingView-level interaction experience.
 
-![KlineChartQuant workbench with BTCUSDT 5-minute candles and PVP volume profile overlays](../../docs/Pics/hero-workbench.webp)
+![KLineChartQuant workbench with BTCUSDT 5-minute candles and PVP volume profile overlays](../../docs/Pics/hero-workbench.webp)
 
 
 ## 🤖 Agent-Native Architecture

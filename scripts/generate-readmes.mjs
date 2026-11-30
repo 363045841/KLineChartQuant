@@ -63,9 +63,9 @@ function resolveVars(content, vars) {
 // 而是从浅色源替换字标填充生成，避免两份资源各自漂移。
 const BRAND_LOGO = path.join(DOCS, 'Pics/kcq-logo-horizontal.svg')
 const BRAND_LOGO_DARK = path.join(DOCS, 'Pics/kcq-logo-horizontal-dark.svg')
-/** 浅色石墨字标在深色底上不足 1.5:1，深色变体改用 GitHub 深色正文色。 */
-const WORDMARK_FILL_LIGHT = 'class="wordmark" fill="#273142"'
-const WORDMARK_FILL_DARK = 'class="wordmark" fill="#E6EDF3"'
+/** 浅色碳黑主标与字标在深色底上不可读，深色变体整体切换为高反差纯白。 */
+const WORDMARK_FILL_LIGHT = 'class="brand-ink" fill="#0B0C0F"'
+const WORDMARK_FILL_DARK = 'class="brand-ink" fill="#F0F6FC"'
 
 /**
  * 由浅色横向标识派生深色变体，只改字标填充色。

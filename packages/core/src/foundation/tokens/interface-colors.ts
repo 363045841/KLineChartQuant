@@ -17,8 +17,8 @@ export const darkInterfaceColors: UiColors = {
   selected: '#25272D', // 列表、菜单与导航的当前项底色；低强调常驻层，控件开关用 active。
   active: '#CBCDD4', // 开启态的反相强调底：左工具栏当前工具与价格轴 A/L 共用，配 onActive 约 11:1。
   onActive: '#151619', // active 底色上的文字与图标：取反相表面色，与底强对比。
-  brandSurface: '#35784A', // 深色主题的实心绿底：比浅色略亮，保证圆在深色栏上仍可见（约 3.2:1）。
-  brandOn: '#FFFFFF', // 深色 brandSurface 上的白色折线，对容器约 5.4:1。
+  brandSurface: '#F5F5F7', // 深色主题的高反差雪花白实心底；与深色标题栏清晰分离（约 16.7:1），配碳黑主标，避免占用行情绿/红语义色。
+  brandOn: '#0B0C0F', // 深色主题 brandSurface 上的碳黑主标，对 #F5F5F7 达 18.2:1 AAA。
   highlight: '#FFFFFF1F', // 轻强调底：叠加在深色表面上，不随预设 accent 变化。
   selection: '#FFFFFF2E', // 文本选区底，比 highlight 强一档。
   focusRing: '#FFFFFF8C', // box-shadow 聚焦环：55% 白，对深色底满足非文本 3:1。
@@ -63,8 +63,8 @@ export const lightInterfaceColors: UiColors = {
   selected: '#E4E4E4', // 列表、菜单与导航的当前项底色；低强调常驻层，控件开关用 active。
   active: '#000000', // 开启态的反相强调底：左工具栏当前工具与价格轴 A/L 共用，配 onActive 21:1。
   onActive: '#FFFFFF', // active 底色上的文字与图标：取反相表面色，与底强对比。
-  brandSurface: '#2E6B3A', // 品牌标记的实心绿底；不透明度 100%，配白色折线。
-  brandOn: '#FFFFFF', // 品牌标记容器上的图形色：纯白，对 #2E6B3A 约 8.4:1。
+  brandSurface: '#0B0C0F', // 品牌标记的碳黑实心底；不透明度 100%，配纯白主标（对比度 19.7:1 AAA），避免占用行情绿/红语义色。
+  brandOn: '#FFFFFF', // 浅色主题 brandSurface 上的纯白主标，对 #0B0C0F 达 19.7:1 AAA。
   highlight: '#0000001A', // 轻强调底：说明框、标签胶囊、悬停强调。中性透明层，不跟随各预设的 accent。
   selection: '#0000002E', // 文本选区底（编辑器 selection），比 highlight 强一档，仍保持中性。
   focusRing: '#1717178C', // box-shadow 聚焦环：55% 墨黑，对白底约 4:1，满足非文本 3:1；组件不得再用 accent 百分比现算。

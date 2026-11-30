@@ -58,7 +58,7 @@
     width: 48px;
     height: 48px;
     margin-bottom: var(--klc-spacing-lg);
-    /* 与标题栏应用图标同一套品牌绿底 + 白色折线。 */
+    /* 与标题栏应用标识同一套高反差黑白反相 Token。 */
     border-radius: var(--klc-radius-full, 9999px);
     background: var(--klc-color-ui-brand-surface);
     color: var(--klc-color-ui-brand-on);

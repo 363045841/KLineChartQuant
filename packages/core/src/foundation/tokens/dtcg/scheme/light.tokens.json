@@ -92,15 +92,15 @@
         "$type": "color",
         "$value": {
           "colorSpace": "srgb",
-          "components": [0.1804, 0.4196, 0.2275],
-          "hex": "#2E6B3A"
+          "components": [0.0431, 0.0471, 0.0588],
+          "hex": "#0B0C0F"
         },
-        "$description": "品牌标记的实心绿底；不透明度 100%，配白色折线。"
+        "$description": "品牌标记的碳黑实心底；不透明度 100%，配纯白主标（对比度 19.7:1 AAA），避免占用行情绿/红语义色。"
       },
       "brandOn": {
         "$type": "color",
         "$value": { "colorSpace": "srgb", "components": [1, 1, 1], "hex": "#FFFFFF" },
-        "$description": "品牌标记容器上的图形色：纯白，对 #2E6B3A 约 8.4:1。"
+        "$description": "浅色主题 brandSurface 上的纯白主标，对 #0B0C0F 达 19.7:1 AAA。"
       },
       "highlight": {
         "$type": "color",
