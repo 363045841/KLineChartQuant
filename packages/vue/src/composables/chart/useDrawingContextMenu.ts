@@ -106,9 +106,21 @@ const ICONS: Readonly<Record<string, Component>> = {
   [DRAWING_CONTEXT_MENU_ITEM.REMOVE]: IconTablerTrash,
 }
 
+/** 图元菜单只读取目标集合与批量命令。 */
+export type DrawingContextMenuController = Pick<
+  ChartController,
+  | 'selectedDrawingIds'
+  | 'setSelectedDrawingIds'
+  | 'getFullDrawings'
+  | 'updateBatch'
+  | 'copyDrawingsToClipboard'
+  | 'copyDrawings'
+  | 'removeBatch'
+>
+
 export interface DrawingContextMenuOptions {
   /** 当前图表 controller；未就绪时菜单动作不可用。 */
-  readonly controller: Readonly<Ref<ChartController | null>>
+  readonly controller: Readonly<Ref<DrawingContextMenuController | null>>
   /** 图表命令注册表；只读取复制与克隆的快捷键文本。 */
   readonly commands: CommandRegistry | null
   /** 当前 K 线周期；分时等不适用周期规则的视图传 null。 */

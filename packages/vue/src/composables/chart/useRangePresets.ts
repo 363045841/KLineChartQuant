@@ -16,15 +16,28 @@ import type { KLinePeriod } from '@363045841yyt/klinechart-core/market-data'
 import { type ComputedRef, computed, type Ref, shallowRef } from 'vue'
 import { useControllerSignalValue } from './useControllerSignal.js'
 
+/** 时间范围按钮只读取编排所需的信号与命令。 */
+export type RangePresetsController = Pick<
+  ChartController,
+  | 'activeRangePreset'
+  | 'chartMode'
+  | 'symbols'
+  | 'getPresetWindow'
+  | 'setPrimaryMarket'
+  | 'ensureCoverageFrom'
+  | 'getData'
+  | 'frameTimeRange'
+>
+
 /** 一次点击的完整流程。 */
 export function useRangePresets(
-  controller: Readonly<Ref<ChartController | null>>,
+  controller: Readonly<Ref<RangePresetsController | null>>,
   supportedPeriods: () => readonly KLinePeriod[],
 ) {
   /** 正在执行的预置；同排按钮在此期间禁点，避免并发定位。 */
   const pending = shallowRef<RangePreset | null>(null)
   /** 当前可见窗口命中的预置；由 Core 派生，平移缩放后自动熄灭。 */
-  const active = useControllerSignalValue<RangePreset | null, RangePreset | null>(
+  const active = useControllerSignalValue(
     controller,
     (chart) => chart.activeRangePreset,
     (value) => value,
@@ -91,7 +104,10 @@ export function useRangePresets(
    * @param chart 图表控制器
    * @param current 当前主品种
    */
-  async function frameAllHistory(chart: ChartController, current: SymbolSpec): Promise<void> {
+  async function frameAllHistory(
+    chart: RangePresetsController,
+    current: SymbolSpec,
+  ): Promise<void> {
     const probe = coarsestPeriod(supportedPeriods())
     if (probe === null) return
     if (probe !== current.period) {

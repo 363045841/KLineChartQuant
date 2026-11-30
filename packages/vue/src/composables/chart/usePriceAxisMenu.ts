@@ -39,6 +39,14 @@ export interface PriceAxisShortcut {
   text: string
 }
 
+/** 价格轴菜单只读取设置、几何与轴命令。 */
+export type PriceAxisMenuController = Pick<ChartController, 'settings' | 'paneGeometry'> & {
+  readonly axes: Pick<
+    ChartController['axes'],
+    'configuration' | 'setScaleType' | 'setRangeMode' | 'resetRange'
+  >
+}
+
 /**
  * 生成单条轴的类型、范围、重置与位置命令。
  *
@@ -47,7 +55,7 @@ export interface PriceAxisShortcut {
  * @param axisId 读取宿主当前目标；不保存初始化时的轴身份
  */
 export function usePriceAxisMenu(
-  controller: Ref<ChartController | null>,
+  controller: Ref<PriceAxisMenuController | null>,
   applySettings: (settings: ChartSettings) => void,
   axisId: () => string | undefined,
 ) {
@@ -64,7 +72,13 @@ export function usePriceAxisMenu(
   /** 仅主价格轴承载行情价格，指标轴没有可拟合的 K 线。 */
   const isPriceAxis = computed(() => axis.value?.axisId === PRICE_SERIES_AXIS_ID)
   const shortcuts: ReadonlyArray<PriceAxisShortcut> = [
-    { group: GROUP.RANGE, on: AUTO_TOGGLE, off: PRICE_AXIS_RANGE_MODE.Manual, label: '自动', text: 'A' },
+    {
+      group: GROUP.RANGE,
+      on: AUTO_TOGGLE,
+      off: PRICE_AXIS_RANGE_MODE.Manual,
+      label: '自动',
+      text: 'A',
+    },
     { group: GROUP.TYPE, on: ScaleType.Log, off: ScaleType.Linear, label: '对数', text: 'L' },
   ]
 

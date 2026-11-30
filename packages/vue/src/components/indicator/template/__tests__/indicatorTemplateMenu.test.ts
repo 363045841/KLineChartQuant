@@ -1,35 +1,34 @@
 // 指标模板弹层：验证两页签渲染、保存校验与应用调用。
 
 import type {
-  ChartController,
   IndicatorTemplateIndicator,
   IndicatorTemplateSummary,
 } from '@363045841yyt/klinechart-core/controllers'
+import { createSignal } from '@363045841yyt/klinechart-core/reactivity'
 import { mount } from '@vue/test-utils'
 import IndicatorTemplateMenu from '@vue-src/components/indicator/template/impl/IndicatorTemplateMenu.vue'
 import {
   describeApplyMessage,
   INDICATOR_TEMPLATE_TABS,
+  type IndicatorTemplatesController,
 } from '@vue-src/composables/indicator/useIndicatorTemplates.js'
 import { describe, expect, it, vi } from 'vitest'
-import { createTestSignal } from '../../../../__tests__/_mockController.js'
 
-/** 只声明模板弹层实际消费的成员，避免整份控制器替身。 */
+/** 只声明模板弹层实际消费的成员，由窄端口约束完整性。 */
 function createTemplateController(templates: ReadonlyArray<IndicatorTemplateSummary> = []): {
-  controller: ChartController
+  controller: IndicatorTemplatesController
   applyTemplate: ReturnType<typeof vi.fn>
   saveTemplate: ReturnType<typeof vi.fn>
 } {
-  const list = createTestSignal(templates)
-  const recent = createTestSignal<ReadonlyArray<string>>([])
-  const currentIndicators = createTestSignal<ReadonlyArray<IndicatorTemplateIndicator>>([
+  const list = createSignal<ReadonlyArray<IndicatorTemplateSummary>>(templates)
+  const recent = createSignal<ReadonlyArray<string>>([])
+  const currentIndicators = createSignal<ReadonlyArray<IndicatorTemplateIndicator>>([
     { id: 'MACD', label: 'MACD', count: 1 },
     { id: 'RSI', label: 'RSI', count: 2 },
   ])
   const applyTemplate = vi.fn(async () => ({ applied: 2, skipped: [] }))
   const saveTemplate = vi.fn(async () => 'id-1')
-  // 只声明被消费的成员：契约新增其它成员时不必补桩，组件真正读取时才需要。
-  const partial: Partial<ChartController> = {
+  const controller = {
     templates: list,
     recentTemplateIds: recent,
     currentIndicators,
@@ -38,8 +37,8 @@ function createTemplateController(templates: ReadonlyArray<IndicatorTemplateSumm
     renameTemplate: vi.fn(async () => undefined),
     deleteTemplate: vi.fn(async () => undefined),
     applyTemplate,
-  }
-  return { controller: partial as ChartController, applyTemplate, saveTemplate }
+  } satisfies IndicatorTemplatesController
+  return { controller, applyTemplate, saveTemplate }
 }
 
 /** BaseModal 会 Teleport 到 body，这里替换成普通容器以便断言内部结构。 */
@@ -51,7 +50,7 @@ const MODAL_STUB = {
 }
 
 /** 渲染弹层并展开，返回包装器。 */
-async function mountMenu(controller: ChartController) {
+async function mountMenu(controller: IndicatorTemplatesController) {
   const wrapper = mount(IndicatorTemplateMenu, {
     props: { controller },
     global: { stubs: MODAL_STUB },

@@ -1,6 +1,5 @@
 /** 多文档编辑会话：标签页持有各自草稿，当前编辑字段只投影活动标签。 */
 import { generateUUID } from '@363045841yyt/klinechart-core'
-import type { ChartController } from '@363045841yyt/klinechart-core/controllers'
 import type { LogEvent } from '@363045841yyt/klinechart-plot-contracts'
 import {
   computed,
@@ -13,8 +12,8 @@ import {
   watch,
 } from 'vue'
 import {
-  createBlankSource,
   createAlertSource,
+  createBlankSource,
   createCopySource,
   createLibrarySource,
   uniqueScriptName,
@@ -32,6 +31,7 @@ import {
 import { addDraftToChart, runDraft } from './scriptEditor/impl/scriptExecution.js'
 import { type DroppedTreeItems, performTreeAction } from './scriptEditor/impl/scriptTreeActions.js'
 import type {
+  ScriptEditorController,
   ScriptEditorDocument,
   ScriptEditorFolder,
   ScriptEditorTab,
@@ -91,7 +91,7 @@ function requireRevision(draft: EditorDraft): number {
 /** 创建会话；关闭编辑器不丢弃标签，显式关闭标签才移除草稿。 */
 export function useScriptEditor(
   sourceStore: MaybeRef<ScriptSourceStore | undefined>,
-  controller?: Readonly<Ref<ChartController | null>>,
+  controller?: Readonly<Ref<ScriptEditorController | null>>,
 ): ScriptEditorSession {
   let store = unref(sourceStore)
   watch(
@@ -323,14 +323,20 @@ export function useScriptEditor(
   }
 
   /** 当前图表；未挂载时由执行函数给出可展示原因。 */
-  function currentChart(): ChartController | null {
+  function currentChart(): ScriptEditorController | null {
     return controller ? controller.value : null
   }
 
   /** 两个快捷操作共享状态、错误反馈与当前图表；调试只执行草稿，添加才提交定义。 */
   async function execute(action: 'run' | 'add-to-chart'): Promise<void> {
     const draft = current.value
-    if (!draft || draft.kind === 'library' || (action === 'add-to-chart' && draft.kind !== 'indicator') || busy()) return
+    if (
+      !draft ||
+      draft.kind === 'library' ||
+      (action === 'add-to-chart' && draft.kind !== 'indicator') ||
+      busy()
+    )
+      return
     executing.value = action
     update(draft.id, { executionError: null })
     try {
@@ -358,15 +364,14 @@ export function useScriptEditor(
   function openBlank(nextKind: 'indicator' | 'alert' | 'library' = 'indicator', folder = ''): void {
     if (saving.value) return
     refreshDocuments()
-    const templates = { indicator: createBlankSource, library: createLibrarySource, alert: createAlertSource }
+    const templates = {
+      indicator: createBlankSource,
+      library: createLibrarySource,
+      alert: createAlertSource,
+    }
     const names = { indicator: '我的脚本', library: 'myLibrary', alert: '我的警报' }
     const title = uniqueName(names[nextKind])
-    addDraft(
-      nextKind,
-      title,
-      store ? templates[nextKind](title) : '',
-      folder,
-    )
+    addDraft(nextKind, title, store ? templates[nextKind](title) : '', folder)
   }
 
   /** 清理指定草稿；文件与目录删除共用标签选择规则。 */

@@ -1,4 +1,3 @@
-import type { ChartController } from '@363045841yyt/klinechart-core/controllers'
 import { batch, createSignal } from '@363045841yyt/klinechart-core/reactivity'
 import {
   useControllerSignal,
@@ -15,7 +14,6 @@ import {
   shallowRef,
   watchEffect,
 } from 'vue'
-import { createMockChartController } from '../__tests__/_mockController.js'
 import { coreSignalToVueRef, useSignalSource } from './signalBridge.js'
 
 function observedSignal<T>(initial: T) {
@@ -62,9 +60,9 @@ describe('Core signal views', () => {
   it('switches controllers synchronously and releases old and disposed subscriptions', () => {
     const firstSignal = observedSignal(false)
     const secondSignal = observedSignal(true)
-    const first = Object.assign(createMockChartController(), { canUndoDrawing: firstSignal })
-    const second = Object.assign(createMockChartController(), { canUndoDrawing: secondSignal })
-    const controller = shallowRef<ChartController | null>(first)
+    const first = { canUndoDrawing: firstSignal }
+    const second = { canUndoDrawing: secondSignal }
+    const controller = shallowRef<typeof first | null>(first)
     const scope = effectScope()
     let view!: ComputedRef<boolean>
     scope.run(() => {
@@ -111,10 +109,8 @@ describe('Core signal views', () => {
   })
 
   it('ignores viewport changes unrelated to the selected field', async () => {
-    const chart = createMockChartController()
-    const source = observedSignal(chart.viewport.peek())
-    Object.assign(chart, { viewport: source })
-    const controller = shallowRef<ChartController | null>(chart)
+    const source = observedSignal({ zoomLevel: 3, visibleFrom: 0 })
+    const controller = shallowRef({ viewport: source })
     const scope = effectScope()
     let view!: ComputedRef<number>
     let projections = 0

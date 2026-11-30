@@ -1,10 +1,11 @@
 // 图元右键菜单：来源判定、周期规则快照与五个 Core API 的分发。
 import { createCommandRegistry, type DrawingObject } from '@363045841yyt/klinechart-core'
-import { createMockChartController } from '@vue-src/__tests__/_mockController'
+import { createSignal } from '@363045841yyt/klinechart-core/reactivity'
 import { describe, expect, it, vi } from 'vitest'
 import { shallowRef } from 'vue'
 import {
   DRAWING_CONTEXT_MENU_ITEM,
+  type DrawingContextMenuController,
   resolveContextMenuSource,
   useDrawingContextMenu,
 } from '../useDrawingContextMenu'
@@ -26,29 +27,33 @@ function drawing(id: string, extra: Partial<DrawingObject> = {}): DrawingObject 
   }
 }
 
-/** 用真实命令注册表装配菜单，动作落到控制器 API。 */
+/** 用真实命令注册表装配菜单；图元集合是测试输入，批量命令只记录并回写输入。 */
 function createFixture() {
-  const controller = createMockChartController()
-  controller._setDrawings([drawing('a'), drawing('b')])
-  const copyDrawingsToClipboard = vi.fn((): boolean => true)
-  controller.copyDrawingsToClipboard = copyDrawingsToClipboard
+  const drawings = createSignal<ReadonlyArray<DrawingObject>>([drawing('a'), drawing('b')])
+  const selectedDrawingIds = createSignal<ReadonlyArray<string>>([])
+  const copyDrawingsToClipboard = vi.fn(() => true)
   const copyDrawings = vi.fn((): ReadonlyArray<DrawingObject> => [])
-  controller.copyDrawings = copyDrawings
   const updateBatch = vi.fn(
     (ids: ReadonlyArray<string>, patch: Partial<DrawingObject>): ReadonlyArray<DrawingObject> => {
       const target = new Set(ids)
-      const next = controller.drawings
+      const next = drawings
         .peek()
         .map((item) => (target.has(item.id) ? { ...item, ...patch } : item))
-      controller._setDrawings(next)
+      drawings.set(next)
       return next.filter((item) => target.has(item.id))
     },
   )
-  controller.updateBatch = updateBatch
-  const removeBatch = vi.fn((): boolean => true)
-  controller.removeBatch = removeBatch
-  const setSelectedDrawingIds = vi.fn()
-  controller.setSelectedDrawingIds = setSelectedDrawingIds
+  const removeBatch = vi.fn(() => true)
+  const setSelectedDrawingIds = vi.fn((ids: ReadonlyArray<string>) => selectedDrawingIds.set(ids))
+  const controller = {
+    getFullDrawings: () => drawings.peek(),
+    updateBatch,
+    copyDrawingsToClipboard,
+    copyDrawings,
+    removeBatch,
+    selectedDrawingIds,
+    setSelectedDrawingIds,
+  } satisfies DrawingContextMenuController
 
   const registry = createCommandRegistry()
   registry.register([
@@ -74,6 +79,8 @@ function createFixture() {
   })
   return {
     controller,
+    drawings,
+    selectedDrawingIds,
     registry,
     menu,
     currentPeriod,
@@ -166,10 +173,8 @@ describe('绘图图元右键菜单', () => {
   })
 
   it('跨周期打开菜单时按已保存的模式勾选，重新选择时才更新参考周期', () => {
-    const { controller, menu, currentPeriod, updateBatch } = createFixture()
-    controller._setDrawings([
-      drawing('a', { timeframeVisibility: { mode: 'current', period: 'daily' } }),
-    ])
+    const { menu, currentPeriod, updateBatch, drawings } = createFixture()
+    drawings.set([drawing('a', { timeframeVisibility: { mode: 'current', period: 'daily' } })])
     currentPeriod.value = '4h'
     menu.capture('a')
 
@@ -201,15 +206,15 @@ describe('绘图图元右键菜单', () => {
 
   it('已选中图元保留整组操作范围', () => {
     const {
-      controller,
       menu,
+      selectedDrawingIds,
       setSelectedDrawingIds,
       copyDrawingsToClipboard,
       copyDrawings,
       updateBatch,
       removeBatch,
     } = createFixture()
-    controller._setSelectedDrawingIds(['a', 'b'])
+    selectedDrawingIds.set(['a', 'b'])
     menu.capture('a')
 
     expect(setSelectedDrawingIds).not.toHaveBeenCalled()
@@ -226,8 +231,8 @@ describe('绘图图元右键菜单', () => {
   })
 
   it('全部锁定时切换为解锁并禁用移除；混合锁定仍执行锁定', () => {
-    const { controller, menu, updateBatch } = createFixture()
-    controller._setDrawings([drawing('a', { locked: true })])
+    const { menu, updateBatch, drawings, selectedDrawingIds } = createFixture()
+    drawings.set([drawing('a', { locked: true })])
     menu.capture('a')
 
     expect(items(menu)[3]?.label).toBe('解锁')
@@ -235,8 +240,8 @@ describe('绘图图元右键菜单', () => {
     menu.select(DRAWING_CONTEXT_MENU_ITEM.LOCK)
     expect(updateBatch).toHaveBeenCalledWith(['a'], { locked: false })
 
-    controller._setDrawings([drawing('a', { locked: true }), drawing('b')])
-    controller._setSelectedDrawingIds(['a', 'b'])
+    drawings.set([drawing('a', { locked: true }), drawing('b')])
+    selectedDrawingIds.set(['a', 'b'])
     menu.capture('a')
     expect(items(menu)[3]?.label).toBe('锁定')
     expect(items(menu)[5]?.disabled).toBe(false)
@@ -245,9 +250,9 @@ describe('绘图图元右键菜单', () => {
   })
 
   it('动作只认打开瞬间的快照，不随之后选中变化', () => {
-    const { controller, menu, copyDrawings } = createFixture()
+    const { menu, copyDrawings, selectedDrawingIds } = createFixture()
     menu.capture('a')
-    controller._setSelectedDrawingIds(['b'])
+    selectedDrawingIds.set(['b'])
 
     menu.select(DRAWING_CONTEXT_MENU_ITEM.CLONE)
     expect(copyDrawings).toHaveBeenCalledWith(['a'])

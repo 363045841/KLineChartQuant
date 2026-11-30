@@ -3,6 +3,8 @@
   "include": ["packages/**/*.ts", "packages/**/*.tsx", "packages/**/*.vue"],
   "exclude": [
     "**/__tests__/**",
+    "**/*.test.ts",
+    "**/*.test.tsx",
     "**/__bench__/**",
     "**/node_modules",
     "**/dist",

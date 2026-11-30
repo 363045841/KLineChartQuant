@@ -1,10 +1,5 @@
 // 图例移动菜单：目标列表映射、按钮矩形定位，以及关闭事件与选中事件的先后顺序。
-import type {
-  ChartController,
-  LegendAnchorRect,
-  LegendMoveRequest,
-} from '@363045841yyt/klinechart-core/controllers'
-import { createMockChartController } from '@vue-src/__tests__/_mockController'
+import type { LegendAnchorRect, LegendMoveRequest } from '@363045841yyt/klinechart-core/controllers'
 import { describe, expect, it, vi } from 'vitest'
 import { shallowRef } from 'vue'
 import { useLegendMoveMenu } from '../useLegendMoveMenu'
@@ -26,10 +21,9 @@ function createRequest(): MoveRequest {
 
 /** 装配菜单与控制器替身；迁移只断言命令面入参。 */
 function createFixture() {
-  const controller = createMockChartController()
-  const moveTo = vi.spyOn(controller.legend, 'moveTo').mockReturnValue(true)
-  const menu = useLegendMoveMenu(shallowRef<ChartController | null>(controller))
-  return { controller, moveTo, menu }
+  const moveTo = vi.fn(() => true)
+  const menu = useLegendMoveMenu(shallowRef({ legend: { moveTo } }))
+  return { moveTo, menu }
 }
 
 describe('图例移动指标菜单', () => {

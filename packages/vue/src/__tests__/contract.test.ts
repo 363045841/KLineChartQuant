@@ -6,6 +6,7 @@
  * plugin signatures.
  */
 
+import { createSignal } from '@363045841yyt/klinechart-core/reactivity'
 import { mount } from '@vue/test-utils'
 import KLineTooltip from '@vue-src/components/chart/KLineTooltip.vue'
 import type { KlineTooltipSlotProps } from '@vue-src/index'
@@ -13,8 +14,6 @@ import * as VueAdapter from '@vue-src/index'
 import { coreSignalToVueRef } from '@vue-src/index'
 import { describe, expect, it } from 'vitest'
 import { defineComponent, h, nextTick, shallowRef } from 'vue'
-
-import { createTestSignal } from './_mockController'
 
 /** 将颜色归一化为当前测试环境 DOM 的序列化形式，避免断言耦合具体环境的色彩格式。 */
 function normalizeColor(color: string): string {
@@ -35,7 +34,7 @@ describe('@363045841yyt/klinechart — reactivity bridge', () => {
     // Mount a tiny scoped component so coreSignalToVueRef can register
     // its onScopeDispose cleanup. Without a setup scope the ref is still
     // wired up correctly, but cleanup would not be automatic.
-    const signal = createTestSignal<number>(1)
+    const signal = createSignal<number>(1)
     const bridgedRef = shallowRef<{ value: number } | null>(null)
 
     const HostComponent = defineComponent({

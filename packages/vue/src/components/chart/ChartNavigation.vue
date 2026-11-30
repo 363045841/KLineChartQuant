@@ -20,7 +20,7 @@
 </template>
 
 <script setup lang="ts">
-  import type { ChartController } from '@363045841yyt/klinechart-core/controllers'
+  import type { ResetChartVisibilityController } from '@vue-src/composables/chart/useResetChartVisibility.js'
   import { useResetChartVisibility } from '@vue-src/composables/chart/useResetChartVisibility.js'
   import { useDeviceEnvironment } from '@vue-src/composables/useDeviceEnvironment.js'
   import { computed, toRef } from 'vue'
@@ -33,7 +33,7 @@
     readonly dismissed?: boolean
   }
 
-  const props = defineProps<{ controller: ChartController | null }>()
+  const props = defineProps<{ controller: ResetChartVisibilityController | null }>()
 
   const device = useDeviceEnvironment()
 

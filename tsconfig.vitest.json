@@ -1,6 +1,11 @@
 {
   "extends": "./tsconfig.app.json",
-  "include": ["packages/**/__tests__/**/*", "packages/**/*.d.ts"],
+  "include": [
+    "packages/**/__tests__/**/*",
+    "packages/**/*.test.ts",
+    "packages/**/*.test.tsx",
+    "packages/**/*.d.ts"
+  ],
   "exclude": [],
   "compilerOptions": {
     "incremental": true,

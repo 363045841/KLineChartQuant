@@ -34,7 +34,11 @@ function iconOf(target: MoveTarget): Component {
   return target.placement === 'above' ? IconTablerArrowBarUp : IconTablerArrowBarDown
 }
 
-export function useLegendMoveMenu(controller: Ref<ChartController | null>) {
+export type LegendMoveMenuController = {
+  readonly legend: Pick<ChartController['legend'], 'moveTo'>
+}
+
+export function useLegendMoveMenu(controller: Ref<LegendMoveMenuController | null>) {
   /** 当前菜单的图例实例 id；只在打开时写入。 */
   const instanceId = shallowRef<string | null>(null)
   /** Core 投影的目标列表；关闭后保留，保证 select 不被 update:open 的先后顺序影响。 */

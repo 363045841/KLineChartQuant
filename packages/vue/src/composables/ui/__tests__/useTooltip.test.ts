@@ -1,10 +1,13 @@
 /** Tooltip delay, description ownership, and the command tooltip adapter. */
 import { enableAutoUnmount, mount } from '@vue/test-utils'
-import { createMockChartController } from '@vue-src/__tests__/_mockController.js'
 import CommandTooltip from '@vue-src/components/commands/CommandTooltip.vue'
 import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
+import { createChartCommandController } from '@vue-src/composables/commands/__tests__/chartCommandController.js'
 import { createChartCommands } from '@vue-src/composables/commands/chartCommands.js'
-import { bindChartCommandScope, provideChartCommands } from '@vue-src/composables/commands/useCommands.js'
+import {
+  bindChartCommandScope,
+  provideChartCommands,
+} from '@vue-src/composables/commands/useCommands.js'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick, ref } from 'vue'
 import { resetTooltipGroup } from '../useTooltip.js'
@@ -23,7 +26,10 @@ function pointer(target: Element, event: 'pointerenter' | 'pointerleave'): void 
 }
 
 function visibleTips(): string[] {
-  return Array.from(document.querySelectorAll('[role="tooltip"].is-open'), (element) => element.textContent?.trim() ?? '')
+  return Array.from(
+    document.querySelectorAll('[role="tooltip"].is-open'),
+    (element) => element.textContent?.trim() ?? '',
+  )
 }
 
 async function advance(ms: number): Promise<void> {
@@ -32,9 +38,18 @@ async function advance(ms: number): Promise<void> {
 }
 
 it('delays the first tooltip and immediately opens a nearby one', async () => {
-  const wrapper = mount(defineComponent(() => () => h('div', ['Copy', 'Delete'].map((content) =>
-    h(BaseTooltip, { content }, () => h('button', content)),
-  ))), { attachTo: document.body })
+  const wrapper = mount(
+    defineComponent(
+      () => () =>
+        h(
+          'div',
+          ['Copy', 'Delete'].map((content) =>
+            h(BaseTooltip, { content }, () => h('button', content)),
+          ),
+        ),
+    ),
+    { attachTo: document.body },
+  )
   const [first, second] = wrapper.findAll('.base-tooltip__trigger')
   if (!first || !second) throw new Error('Missing tooltip triggers')
   pointer(first.element, 'pointerenter')
@@ -96,22 +111,28 @@ it('tracks disabled triggers and preserves caller-owned descriptions', async () 
 })
 
 it('appends the registered platform shortcut through CommandTooltip', async () => {
-  const controller = createMockChartController()
-  const wrapper = mount(defineComponent(() => {
-    const root = ref<HTMLElement | null>(null)
-    const registry = provideChartCommands()
-    bindChartCommandScope(registry, root)
-    registry.register(createChartCommands({
-      controller: () => controller,
-      openPalette: vi.fn(),
-      toggleFullscreen: vi.fn(),
-      openSettings: vi.fn(),
-      screenshot: vi.fn(),
-    }))
-    return () => h('div', { ref: root }, [
-      h(CommandTooltip, { content: '放大', command: 'view.zoomIn' }, () => h('button', '放大')),
-    ])
-  }), { attachTo: document.body })
+  const controller = createChartCommandController()
+  const wrapper = mount(
+    defineComponent(() => {
+      const root = ref<HTMLElement | null>(null)
+      const registry = provideChartCommands()
+      bindChartCommandScope(registry, root)
+      registry.register(
+        createChartCommands({
+          controller: () => controller,
+          openPalette: vi.fn(),
+          toggleFullscreen: vi.fn(),
+          openSettings: vi.fn(),
+          screenshot: vi.fn(),
+        }),
+      )
+      return () =>
+        h('div', { ref: root }, [
+          h(CommandTooltip, { content: '放大', command: 'view.zoomIn' }, () => h('button', '放大')),
+        ])
+    }),
+    { attachTo: document.body },
+  )
   pointer(wrapper.get('.base-tooltip__trigger').element, 'pointerenter')
   await advance(300)
   expect(visibleTips()).toEqual(['放大Ctrl+↑'])

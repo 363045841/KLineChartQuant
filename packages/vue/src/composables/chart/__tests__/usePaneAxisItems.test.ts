@@ -5,7 +5,6 @@ import type { PaneGeometry } from '@363045841yyt/klinechart-core/controllers'
 import { createSignal } from '@363045841yyt/klinechart-core/reactivity'
 import { expect, it } from 'vitest'
 import { effectScope, shallowRef } from 'vue'
-import { createMockChartController } from '../../../__tests__/_mockController.js'
 import { usePaneAxisItems } from '../usePaneAxisItems.js'
 
 const configuration = {
@@ -35,11 +34,10 @@ it('bridges Core geometry and releases its subscription with the scope', () => {
       axisColumns: [{ axisId: 'object:volume', left: 0, width: 48, configuration }],
     },
   ])
-  const controller = { ...createMockChartController(), paneGeometry: geometry }
+  const controller = { paneGeometry: geometry }
   const scope = effectScope()
   const items = scope.run(() => usePaneAxisItems(shallowRef(controller)))!
   expect(items.value).toEqual(geometry.peek())
-  const layout = controller.paneLayout.peek()
   geometry.set([
     {
       id: 'main',
@@ -50,7 +48,6 @@ it('bridges Core geometry and releases its subscription with the scope', () => {
     },
   ])
   expect(items.value).toEqual(geometry.peek())
-  expect(controller.paneLayout.peek()).toBe(layout)
   scope.stop()
   geometry.set([])
   expect(items.value).toHaveLength(1)

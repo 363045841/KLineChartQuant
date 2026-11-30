@@ -1,8 +1,10 @@
 /** 导航按钮与快捷键共用命令，改绑后 Tooltip 同步读取注册表。 */
-import { type CommandRegistry, createIdleInteractionSnapshot } from '@363045841yyt/klinechart-core'
+import type { ChartViewport, CommandRegistry } from '@363045841yyt/klinechart-core'
+import { createIdleInteractionSnapshot } from '@363045841yyt/klinechart-core'
 import type { DeviceEnvironment } from '@363045841yyt/klinechart-core/config'
+import { createSignal } from '@363045841yyt/klinechart-core/reactivity'
 import { mount } from '@vue/test-utils'
-import { createMockChartController } from '@vue-src/__tests__/_mockController.js'
+import { createChartCommandController } from '@vue-src/composables/commands/__tests__/chartCommandController.js'
 import { createChartCommands } from '@vue-src/composables/commands/chartCommands.js'
 import {
   bindChartCommandScope,
@@ -28,9 +30,20 @@ vi.mock('@vue-src/composables/useDeviceEnvironment.js', async () => {
   }
 })
 
-/** 使用真实注册表与既有控制器替身挂载导航栏。 */
+/** 使用真实注册表与最小控制器挂载导航栏。 */
 function mountNavigation() {
-  const controller = createMockChartController()
+  const viewport = createSignal<ChartViewport>({
+    zoomLevel: 3,
+    kWidth: 6,
+    kGap: 2,
+    plotWidth: 0,
+    plotHeight: 0,
+    dpr: 1,
+    visibleFrom: 0,
+    visibleTo: 0,
+  })
+  const interactionState = createSignal(createIdleInteractionSnapshot())
+  const controller = { ...createChartCommandController(), viewport, interactionState }
   let registry!: CommandRegistry
   const Host = defineComponent({
     setup() {
@@ -123,7 +136,7 @@ describe('ChartNavigation', () => {
       expect(wrapper.find('.is-dismissed').exists()).toBe(true)
 
       // 缩放改变了 zoomLevel，恢复按钮。
-      controller._setViewport({
+      controller.viewport.set({
         ...controller.viewport.peek(),
         zoomLevel: controller.viewport.peek().zoomLevel + 1,
       })
@@ -143,18 +156,18 @@ describe('ChartNavigation', () => {
 
       const idle = createIdleInteractionSnapshot()
       // 点击：拖拽起止，但视图没有变化。
-      controller._setInteractionState({ ...idle, isDragging: true })
-      controller._setInteractionState(idle)
+      controller.interactionState.set({ ...idle, isDragging: true })
+      controller.interactionState.set(idle)
       await nextTick()
       expect(wrapper.find('.is-dismissed').exists()).toBe(true)
 
       // 拖拽：结束前可见区间发生平移。
-      controller._setInteractionState({ ...idle, isDragging: true })
-      controller._setViewport({
+      controller.interactionState.set({ ...idle, isDragging: true })
+      controller.viewport.set({
         ...controller.viewport.peek(),
         visibleTo: controller.viewport.peek().visibleTo + 3,
       })
-      controller._setInteractionState(idle)
+      controller.interactionState.set(idle)
       await nextTick()
       expect(wrapper.find('.is-dismissed').exists()).toBe(false)
     } finally {

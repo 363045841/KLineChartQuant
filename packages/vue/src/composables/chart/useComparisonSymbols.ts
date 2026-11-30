@@ -1,11 +1,18 @@
 /** 原生比较入口：仅增删比较折线，不改写主品种或图表模式。 */
-import type { ChartController } from '@363045841yyt/klinechart-core/controllers'
+
 import type { SymbolSpec } from '@363045841yyt/klinechart-core'
+import type { ChartController } from '@363045841yyt/klinechart-core/controllers'
 import type { SymbolItem } from '@vue-src/components/symbol/SymbolSelector.vue'
+
+/** 比较入口只需要 core 的比较增删命令。 */
+export type ComparisonSymbolsController = Pick<
+  ChartController,
+  'addComparisonSymbol' | 'removeComparisonSymbol'
+>
 
 /** 比较入口需要的主图上下文与错误反馈。 */
 interface ComparisonSymbolsOptions {
-  getController(): ChartController | null
+  getController(): ComparisonSymbolsController | null
   getPrimary(): SymbolSpec | null
   toSpec(item: SymbolItem): SymbolSpec
   onError(item: SymbolItem, error: unknown): void

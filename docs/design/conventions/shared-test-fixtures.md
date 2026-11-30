@@ -1,6 +1,8 @@
 # 测试替身收敛到共享夹具
 
-渲染上下文、绘图适配器、Canvas / PluginHost、渲染后端、Chart DOM、ChartDataManager、depth、provider、领域业务数据（指标 K 线、Kernel、chartTypes、alerts、数值序列、AVWAP、MTF、order book、marker）与 Vue 侧的品种 / 聚合源 / Provider HTTP 替身不再是每个用例各写一份，而是统一由各域 `__tests__/helpers/`（Vue 在 `__tests__/`）下的夹具工厂产出。替身大小 = 接口大小，接口加字段时缺失会变成编译错误。
+渲染上下文、绘图适配器、Canvas / PluginHost、渲染后端、Chart DOM、ChartDataManager、depth、provider、领域业务数据（指标 K 线、Kernel、chartTypes、alerts、数值序列、AVWAP、MTF、order book、marker）与 Vue 侧的品种 / 聚合源 / Provider HTTP 替身不再是每个用例各写一份，而是统一由各域 `__tests__/helpers/`（Vue 在 `__tests__/`）下的夹具工厂产出。
+
+**禁止为 `ChartController` 造全量替身。** 组件 / composable 声明自己实际依赖的窄端口（`Pick<ChartController, ...>`），测试只构造这个端口的惰性输入：核心信号 + `vi.fn`，不复制领域行为。行为测试使用真实实现（如 core 的 `PriceScale` / `createObjectAxesApi`），只验证委托的接线测试直接删除。
 
 ## 问题
 
@@ -12,6 +14,8 @@
 - 已有可复用工厂 `engine/drawing/__tests__/helpers/drawingTestKit.ts`，但自己用 `as unknown as DrawingChartAdapter` 绕过，成员缺失不报错。
 
 后果：渲染上下文新增 `theme`、绘图适配器新增批量方法后，多份副本不同步，只在类型层面报错；7 个测试文件用 `@ts-nocheck` 把漂移整个屏蔽掉。
+
+全量 `ChartController` 替身进一步放大这个问题：接口新增一个方法，所有消费它的测试都被迫补桩；替身还会伪造领域行为（如轴范围），与真实实现漂移。
 
 ## 方案
 
@@ -26,7 +30,8 @@
 | `data/__tests__/helpers/depthTestKit.ts` | `createFakeDepthSource` / `createFakeHeatmapController` |
 | `data/provider/__tests__/helpers/providerTestKit.ts` | `createMockMarketDataProvider` + `DEFAULT_SOURCE_CAPABILITIES` |
 | `rendering/render/__tests__/helpers/rendererTestKit.ts` | `createMockRenderer`（后端只暴露 `primitives` 后端） |
-| `vue/src/__tests__/_mockController.ts` | `createMockChartController` / `createMockApp` / `createTestSignal` |
+| `vue/src/composables/commands/__tests__/chartCommandController.ts` | 命令窄端口的信号 + spy |
+| `vue/src/composables/chart/__tests__/rangePresetsController.ts` | 时间范围窄端口的信号 + spy |
 | `vue/src/composables/__tests__/testSymbols.ts` | `makeSearchableSymbol` / `TEST_SYMBOLS` |
 | `vue/src/composables/__tests__/_aggregationSourceFixtures.ts` | `source` / `createOnlineProbe` / `createOfflineProbe` / `registerProvider` |
 | `vue/src/features/agent/__tests__/_agentProviderFixtures.ts` | `providerModelCatalogResponse` / `stubProviderModelCatalog` / `createOpenAiCompatibleFetchStub` |
@@ -49,6 +54,8 @@
 4. **可观测性内建**：`createMockCanvasContext` 记录 `strokeLineWidths` / `strokedPaths` / `dashedPaths`，并带最小 `canvas.width`；状态类替身（`PluginHost` 共享状态、绘图选择集合与工具状态）由内存变量承载，替换原先每个用例手写的 store。
 5. **含私有字段的 class 视为 DOM 同类**：`ViewportStateModule` 与 `ChartDataManager`（私有状态、成员过多）无法结构化满足，替身内部保留唯一一处集中强转，并对消费方暴露 class 类型 / 只读信号接口。
 6. **spy 签名与被测接口一致**：`vi.fn` 的形参按生产签名声明，`mock.calls[i][j]` 保持类型；不写 `ReturnType<typeof vi.fn>`（vitest 5 下其含构造签名、不可调用）。
+7. **测试夹具不进入 source 程序**：`tsconfig.app.json` 排除 `**/__tests__/**`、`**/*.test.ts`、`**/*.test.tsx`；`tsconfig.vitest.json` 同时收集目录内与源码旁的测试文件。夹具只在 `type-check:tests` 下接受检查。
+
 
 ## 边界
 

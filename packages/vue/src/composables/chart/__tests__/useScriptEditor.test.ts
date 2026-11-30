@@ -1,39 +1,45 @@
 /** 编辑器通过正式脚本服务打开、保存，并拒绝覆盖另一会话的新版本。 */
 import 'fake-indexeddb/auto'
 
-import source from '@363045841yyt/klinechart-script/scripts/sma.ts?raw'
+import { createDefinitionRegistry, type IndicatorInstance } from '@363045841yyt/klinechart-core'
+import { createSignal } from '@363045841yyt/klinechart-core/reactivity'
 import type { QuickJSLibrary } from '@363045841yyt/klinechart-script'
+import source from '@363045841yyt/klinechart-script/scripts/sma.ts?raw'
 import {
   COMPILER_WORKER_URL,
   createScriptWorkerPool,
   fromEventTarget,
   SCRIPT_WORKER_URL,
 } from '@363045841yyt/klinechart-script/worker'
-import { createIndexedDbScriptPersistence } from '@363045841yyt/klinechart-script-chart/browser'
 import {
   createScriptService as createService,
   type ScriptService,
   type ScriptServiceOptions,
   type ScriptWorkspace,
 } from '@363045841yyt/klinechart-script-chart'
-import { createDefinitionRegistry } from '@363045841yyt/klinechart-core'
+import { createIndexedDbScriptPersistence } from '@363045841yyt/klinechart-script-chart/browser'
 import { describe, expect, it, vi } from 'vitest'
 import { effectScope, shallowRef } from 'vue'
 import { NodeScriptWorker } from '../../../../../script/src/worker/__tests__/nodeWorker.js'
-import { createMockChartController } from '../../../__tests__/_mockController.js'
 import { useScriptRemoval } from '../../indicator/useScriptRemoval.js'
 import type { ScriptSourceStore } from '../scriptEditor/types.js'
 import { useScriptEditor } from '../useScriptEditor.js'
+
+/** 编辑器只依赖临时计算、实例集合与添加命令；替身只提供这三项。 */
+function createEditorChart() {
+  return {
+    withIndicatorData: vi.fn(),
+    indicators: createSignal<ReadonlyArray<IndicatorInstance>>([]),
+    addIndicator: vi.fn(() => 'debug-instance'),
+  }
+}
 
 vi.stubGlobal('Worker', NodeScriptWorker)
 
 /** 用例只声明差异：线程与存储由浏览器默认实现补齐。 */
 function createScriptService(
   libraries: readonly QuickJSLibrary[],
-  options: Omit<
-    ScriptServiceOptions,
-    'builtinSources' | 'createWorkerPool' | 'persistence'
-  > &
+  options: Omit<ScriptServiceOptions, 'builtinSources' | 'createWorkerPool' | 'persistence'> &
     Partial<Pick<ScriptServiceOptions, 'builtinSources' | 'createWorkerPool' | 'persistence'>>,
 ): Promise<ScriptService> {
   return createService(libraries, {
@@ -72,7 +78,8 @@ describe('useScriptEditor', () => {
   })
 
   it('服务稍后就绪时同步目录，保留草稿并启用脚本删除', async () => {
-    const scripts = await createScriptService([], { definitions: createDefinitionRegistry(),
+    const scripts = await createScriptService([], {
+      definitions: createDefinitionRegistry(),
       persistence: { load: async () => null, save: async () => true },
     })
     const scope = effectScope()
@@ -109,11 +116,12 @@ describe('useScriptEditor', () => {
   })
 
   it('草稿直接运行产生输出，添加才保存并启用，重复添加不增加实例', async () => {
-    const scripts = await createScriptService([], { definitions: createDefinitionRegistry(),
+    const scripts = await createScriptService([], {
+      definitions: createDefinitionRegistry(),
       persistence: { load: async () => null, save: async () => true },
     })
-    const chart = createMockChartController()
-    vi.spyOn(chart, 'withIndicatorData').mockImplementation((compute) =>
+    const chart = createEditorChart()
+    chart.withIndicatorData.mockImplementation((compute) =>
       compute([{ time: 1, open: 10, high: 10, low: 10, close: 10, volume: 0 }], {
         symbol: 'TEST',
         loadBars: async () => {
@@ -121,7 +129,7 @@ describe('useScriptEditor', () => {
         },
       }),
     )
-    const add = vi.spyOn(chart, 'addIndicator').mockReturnValue('debug-instance')
+    const add = chart.addIndicator
     const scope = effectScope()
     const editor = scope.run(() => useScriptEditor(scripts, shallowRef(chart)))!
     try {
@@ -159,14 +167,15 @@ describe('useScriptEditor', () => {
   })
 
   it('调试失败只写执行通道，编辑源码后旧结论作废', async () => {
-    const scripts = await createScriptService([], { definitions: createDefinitionRegistry(),
+    const scripts = await createScriptService([], {
+      definitions: createDefinitionRegistry(),
       persistence: { load: async () => null, save: async () => true },
     })
-    const chart = createMockChartController()
+    const chart = createEditorChart()
     const scope = effectScope()
     const editor = scope.run(() => useScriptEditor(scripts, shallowRef(chart)))!
     try {
-      vi.spyOn(chart, 'withIndicatorData').mockRejectedValue(new Error('脚本运行失败'))
+      chart.withIndicatorData.mockRejectedValue(new Error('脚本运行失败'))
       editor.openBlank()
       await editor.run()
       expect(editor.executionError.value).toBe('脚本运行失败')
@@ -205,7 +214,8 @@ describe('useScriptEditor', () => {
 
   it('文件夹与文件操作走同一脚本服务，复制保留目录、删除关闭标签', async () => {
     let saved: ScriptWorkspace | null = null
-    const scripts = await createScriptService([], { definitions: createDefinitionRegistry(),
+    const scripts = await createScriptService([], {
+      definitions: createDefinitionRegistry(),
       persistence: {
         load: async () => saved,
         save: async (workspace) => {
@@ -255,7 +265,8 @@ describe('useScriptEditor', () => {
 
   it('删除提交失败保留标签和未保存源码，错误由统一动作入口反馈', async () => {
     let writable = true
-    const scripts = await createScriptService([], { definitions: createDefinitionRegistry(),
+    const scripts = await createScriptService([], {
+      definitions: createDefinitionRegistry(),
       persistence: {
         load: async () => null,
         save: async () => writable,
@@ -320,7 +331,10 @@ describe('useScriptEditor', () => {
 
   it('内置脚本只读，副本生成独立用户身份并沿同一入口保存', async () => {
     const builtinSource = source.replace("name: 'SMA'", "name: 'Builtin SMA'")
-    const scripts = await createScriptService([], { definitions: createDefinitionRegistry(), builtinSources: [builtinSource] })
+    const scripts = await createScriptService([], {
+      definitions: createDefinitionRegistry(),
+      builtinSources: [builtinSource],
+    })
     const editor = useScriptEditor(scripts)
     editor.openFor('Builtin SMA')
     expect(editor.identity.value).toBe('builtin')

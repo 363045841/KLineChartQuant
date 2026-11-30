@@ -1,17 +1,13 @@
 /** 多实例容器不能被首指标的 UI 投影截断，批量写入必须交给 Core 聚合命令。 */
-import type {
-  ChartController,
-  IndicatorInstance,
-  PaneSpec,
-} from '@363045841yyt/klinechart-core/controllers'
-import { createSignal } from '@363045841yyt/klinechart-core/reactivity'
+
 import { createDefinitionRegistry } from '@363045841yyt/klinechart-core'
+import type { IndicatorInstance, PaneSpec } from '@363045841yyt/klinechart-core/controllers'
+import { createSignal } from '@363045841yyt/klinechart-core/reactivity'
 import { describe, expect, it, vi } from 'vitest'
 import { effectScope, shallowRef } from 'vue'
-import { createMockChartController } from '../../../__tests__/_mockController.js'
-import { useIndicatorManager } from '../useIndicatorManager.js'
+import { type IndicatorManagerController, useIndicatorManager } from '../useIndicatorManager.js'
 
-/** 复用共享控制器替身，只声明本组测试需要的实例与容器差异。 */
+/** 指标管理只投影实例与容器，命令由 spy 记录。 */
 function createManager() {
   const instances = createSignal<ReadonlyArray<IndicatorInstance>>([
     {
@@ -44,16 +40,22 @@ function createManager() {
     { id: 'main', ratio: 0.5 },
     { id: 'other', ratio: 0.25 },
   ])
-  const controller: ChartController = {
-    ...createMockChartController(),
+  const controller = {
     indicators: instances,
     paneLayout: layout,
-    removeIndicatorsByDefinition: vi.fn(),
+    loadIndicators: vi.fn(async () => {}),
+    addIndicator: vi.fn(() => 'instance'),
+    removePane: vi.fn(),
     clearPanes: vi.fn(),
+    clearAllIndicators: vi.fn(),
+    updateIndicator: vi.fn(),
     reorderPanes: vi.fn(() => true),
-  }
+    removeIndicatorsByDefinition: vi.fn(),
+  } satisfies IndicatorManagerController
   const scope = effectScope()
-  const manager = scope.run(() => useIndicatorManager(shallowRef(controller), createDefinitionRegistry()))!
+  const manager = scope.run(() =>
+    useIndicatorManager(shallowRef(controller), createDefinitionRegistry()),
+  )!
   return { controller, manager, instances, stop: () => scope.stop() }
 }
 

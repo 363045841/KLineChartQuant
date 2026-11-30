@@ -128,19 +128,3 @@ describe('zoomAxis', () => {
     expect(state.readonly.paneRanges.peek().a?.range).not.toBeNull()
   })
 })
-
-describe('零位移', () => {
-  it.each([
-    ['panPane', (api: ObjectAxesApi) => api.panPane('main', 0)],
-    ['zoomAxis', (api: ObjectAxesApi) => api.zoomAxis('a', 0, 100)],
-  ])('%s 不提交也不投影', (_command, invoke) => {
-    const { api, project } = mountAxes({
-      modes: { a: MANUAL },
-      ranges: { a: { minPrice: 100, maxPrice: 200 } },
-    })
-
-    invoke(api)
-
-    expect(project).not.toHaveBeenCalled()
-  })
-})

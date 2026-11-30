@@ -1,11 +1,10 @@
 /** 调试执行与添加到图表：一次性的草稿外发，不持有会话状态。 */
-import type { ChartController } from '@363045841yyt/klinechart-core/controllers'
-import type { ScriptEditorDocument, ScriptSourceStore } from '../types.js'
+import type { ScriptEditorController, ScriptEditorDocument, ScriptSourceStore } from '../types.js'
 import type { EditorDraft } from './scriptDrafts.js'
 
 /** 一次调试运行所需的宿主、草稿与输出键回写入口。 */
 export interface RunDraftRequest {
-  readonly chart: ChartController | null
+  readonly chart: ScriptEditorController | null
   readonly store: ScriptSourceStore | undefined
   /** 会话身份；调试输出按“会话:标签”归属，不占用定义 id。 */
   readonly sessionId: string
@@ -33,7 +32,7 @@ export async function runDraft(request: RunDraftRequest): Promise<void> {
  * @param onDocument 已启用文档回写，用于后续输出订阅
  */
 export async function addDraftToChart(
-  chart: ChartController | null,
+  chart: ScriptEditorController | null,
   draft: EditorDraft,
   persist: (draft: EditorDraft) => Promise<ScriptEditorDocument>,
   onDocument: (document: ScriptEditorDocument) => void,

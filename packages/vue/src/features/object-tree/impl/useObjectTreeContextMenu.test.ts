@@ -1,14 +1,16 @@
 // 对象树图元右键菜单：行来源判定、目标快照、打开位置与快捷键文案共用。
 import type { CommandRegistry, DrawingObject, PaneObjectRow } from '@363045841yyt/klinechart-core'
+import type { ChartController } from '@363045841yyt/klinechart-core/controllers'
 import { drawingObjectLayerId } from '@363045841yyt/klinechart-core/engine/drawing'
+import { createSignal } from '@363045841yyt/klinechart-core/reactivity'
 import { mount } from '@vue/test-utils'
-import { createMockChartController } from '@vue-src/__tests__/_mockController.js'
 import { DRAWING_CONTEXT_MENU_ITEM } from '@vue-src/composables/chart/useDrawingContextMenu.js'
 import { provideChartCommands } from '@vue-src/composables/commands/useCommands.js'
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, shallowRef } from 'vue'
 import {
   type DrawingContextMenuHandle,
+  type ObjectTreeContextMenuController,
   useObjectTreeContextMenu,
 } from './useObjectTreeContextMenu.js'
 
@@ -50,8 +52,26 @@ function drawing(id: string): DrawingObject {
   }
 }
 
+/** 对象树菜单的控制器：图元集合是输入，批量命令只记录并回写。 */
+function createObjectTreeController() {
+  const drawings = createSignal<ReadonlyArray<DrawingObject>>([drawing('a')])
+  const selectedDrawingIds = createSignal<ReadonlyArray<string>>([])
+  const setSelectedDrawingIds = vi.fn((ids: ReadonlyArray<string>) => selectedDrawingIds.set(ids))
+  return {
+    chartMode: createSignal<ReturnType<ChartController['chartMode']['peek']>>('kline'),
+    lastBarPeriod: createSignal('daily'),
+    selectedDrawingIds,
+    setSelectedDrawingIds,
+    getFullDrawings: () => drawings.peek(),
+    updateBatch: vi.fn(() => []),
+    copyDrawingsToClipboard: vi.fn(() => true),
+    copyDrawings: vi.fn(() => []),
+    removeBatch: vi.fn(() => true),
+  } satisfies ObjectTreeContextMenuController
+}
+
 /** 父级提供命令表，子组件使用对象树菜单，与正式运行结构一致。 */
-function mountContextMenu(controller: ReturnType<typeof createMockChartController>) {
+function mountContextMenu(controller: ReturnType<typeof createObjectTreeController>) {
   const menu: DrawingContextMenuHandle = { anchorAt: vi.fn() }
   let api!: ReturnType<typeof useObjectTreeContextMenu>
   let registry!: CommandRegistry
@@ -87,22 +107,19 @@ function contextMenuEvent(): MouseEvent {
 
 describe('对象树图元右键菜单', () => {
   it('图元行接管右键，快照目标并在指针处打开菜单', () => {
-    const controller = createMockChartController()
-    controller._setDrawings([drawing('a')])
-    const setSelectedDrawingIds = vi.fn()
-    controller.setSelectedDrawingIds = setSelectedDrawingIds
+    const controller = createObjectTreeController()
     const { api, menu, wrapper } = mountContextMenu(controller)
     const event = contextMenuEvent()
 
     expect(api.openRowContextMenu(event, row('a', 'drawing'))).toBe(true)
     expect(event.defaultPrevented).toBe(true)
-    expect(setSelectedDrawingIds).toHaveBeenCalledWith(['a'])
+    expect(controller.setSelectedDrawingIds).toHaveBeenCalledWith(['a'])
     expect(menu.anchorAt).toHaveBeenCalledWith(12, 34)
     wrapper.unmount()
   })
 
   it('非图元行不接管，保留浏览器菜单', () => {
-    const { api, menu, wrapper } = mountContextMenu(createMockChartController())
+    const { api, menu, wrapper } = mountContextMenu(createObjectTreeController())
     const event = contextMenuEvent()
 
     expect(api.openRowContextMenu(event, row('i', 'indicator'))).toBe(false)
@@ -112,9 +129,7 @@ describe('对象树图元右键菜单', () => {
   })
 
   it('复用共同父级命令表的快捷键文案', () => {
-    const controller = createMockChartController()
-    controller._setDrawings([drawing('a')])
-    controller.setSelectedDrawingIds = vi.fn()
+    const controller = createObjectTreeController()
     const { api, registry, wrapper } = mountContextMenu(controller)
     api.openRowContextMenu(contextMenuEvent(), row('a', 'drawing'))
 

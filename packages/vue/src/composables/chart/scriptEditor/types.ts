@@ -1,8 +1,15 @@
 /** 脚本编辑器与宿主的源码仓库契约；不依赖 script 包，保持图表包的 Apache 边界。 */
 
+import type { ChartController } from '@363045841yyt/klinechart-core/controllers'
 import type { ScriptLogSource, ScriptRunOptions } from '@363045841yyt/klinechart-plot-contracts'
 import type { Diagnostic } from '@codemirror/lint'
 import type { InjectionKey, Ref } from 'vue'
+
+/** 编辑器只读取临时计算行情并确保定义已启用。 */
+export type ScriptEditorController = Pick<
+  ChartController,
+  'withIndicatorData' | 'indicators' | 'addIndicator'
+>
 
 /** 问题面板的诊断快照；服务或保存失败没有可跳转的位置。 */
 export interface ScriptEditorProblem {

@@ -10,6 +10,7 @@ import type { ChartController } from '@363045841yyt/klinechart-core/controllers'
 import { isTimeShareDataView } from '@363045841yyt/klinechart-core/controllers'
 import { useControllerSignal } from '@vue-src/composables/chart/useControllerSignal.js'
 import {
+  type DrawingContextMenuController,
   resolveContextMenuSource,
   useDrawingContextMenu,
 } from '@vue-src/composables/chart/useDrawingContextMenu.js'
@@ -21,6 +22,10 @@ export interface DrawingContextMenuHandle {
   anchorAt(x: number, y: number): void
 }
 
+/** 对象树图元菜单只读取视图模式与图元批量命令。 */
+export type ObjectTreeContextMenuController = Pick<ChartController, 'chartMode' | 'lastBarPeriod'> &
+  DrawingContextMenuController
+
 /**
  * 创建对象树的图元右键菜单。
  *
@@ -29,7 +34,7 @@ export interface DrawingContextMenuHandle {
  * @returns 菜单分组、行右键入口与选择事件转发
  */
 export function useObjectTreeContextMenu(
-  controller: Readonly<Ref<ChartController | null>>,
+  controller: Readonly<Ref<ObjectTreeContextMenuController | null>>,
   menu: DrawingContextMenuHandle,
 ) {
   // 命令表由共同父级提供，菜单与画布共用同一份快捷键文案。

@@ -15,18 +15,21 @@
 </template>
 
 <script setup lang="ts">
-  import type { ChartController, RangePreset } from '@363045841yyt/klinechart-core/controllers'
+  import type { RangePreset } from '@363045841yyt/klinechart-core/controllers'
   import { RANGE_PRESETS } from '@363045841yyt/klinechart-core/controllers'
   import type { KLinePeriod } from '@363045841yyt/klinechart-core/market-data'
   import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import { toRef } from 'vue'
-  import { useRangePresets } from '../../composables/chart/useRangePresets.js'
+  import {
+    type RangePresetsController,
+    useRangePresets,
+  } from '../../composables/chart/useRangePresets.js'
 
   const ARIA_LABEL = '时间范围'
 
   const props = defineProps<{
     /** 当前图表控制器；未就绪时按钮置灰。 */
-    controller: ChartController | null
+    controller: RangePresetsController | null
     /** 当前品种支持的 K 线周期，用于挑选粒度。 */
     supportedPeriods: readonly KLinePeriod[]
   }>()

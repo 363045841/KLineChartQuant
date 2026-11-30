@@ -39,10 +39,28 @@ export const CHART_COMMAND_ICONS: Readonly<Record<string, Component>> = {
   'view.fullscreen': IconTablerMaximize,
 }
 
+/** 命令目录只读取视图动作和绘图历史/剪贴板状态。 */
+export type ChartCommandController = Pick<
+  ChartController,
+  | 'zoomIn'
+  | 'zoomOut'
+  | 'scrollByBars'
+  | 'resetChart'
+  | 'canUndoDrawing'
+  | 'undoDrawing'
+  | 'canRedoDrawing'
+  | 'redoDrawing'
+  | 'selectedDrawingIds'
+  | 'copyDrawingsToClipboard'
+  | 'pasteDrawings'
+  | 'hasDrawingClipboard'
+  | 'copyDrawings'
+>
+
 /** 命令目录需要的宿主能力。 */
 export interface ChartCommandHost {
   /** 当前图表的 controller；未就绪返回 null。 */
-  readonly controller: () => ChartController | null
+  readonly controller: () => ChartCommandController | null
   /** 打开/关闭命令面板（⌘K 命令的动作）。 */
   openPalette(): void
   /** 切换图表容器的全屏状态。 */

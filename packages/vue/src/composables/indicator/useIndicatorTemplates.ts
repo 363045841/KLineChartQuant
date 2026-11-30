@@ -37,8 +37,21 @@ export function describeApplyMessage(applied: number, skipped: ReadonlyArray<str
   return `已恢复 ${applied} 个指标，${skipped.length} 个无法加载：${skipped.join('、')}`
 }
 
+/** 模板弹层只读取模板信号与五项模板命令。 */
+export type IndicatorTemplatesController = Pick<
+  ChartController,
+  | 'templates'
+  | 'recentTemplateIds'
+  | 'currentIndicators'
+  | 'listTemplates'
+  | 'saveTemplate'
+  | 'renameTemplate'
+  | 'deleteTemplate'
+  | 'applyTemplate'
+>
+
 /** 创建模板弹层的响应式状态与操作。 */
-export function useIndicatorTemplates(controller: Ref<ChartController | null>) {
+export function useIndicatorTemplates(controller: Ref<IndicatorTemplatesController | null>) {
   const templates = useControllerSignal(
     controller,
     (api) => api.templates,
@@ -88,7 +101,9 @@ export function useIndicatorTemplates(controller: Ref<ChartController | null>) {
   })
 
   /** 统一的异步执行：失败写错误文案，成功后清空。 */
-  async function run(operation: (api: ChartController) => Promise<unknown>): Promise<boolean> {
+  async function run(
+    operation: (api: IndicatorTemplatesController) => Promise<unknown>,
+  ): Promise<boolean> {
     const api = controller.value
     if (busy.value || !api) return false
     busy.value = true

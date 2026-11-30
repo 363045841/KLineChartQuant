@@ -210,10 +210,7 @@
   import '@vue-src/components/common/menu/control-button.css'
   import '@vue-src/components/common/dialog/modal-list.css'
 
-  import type {
-    ChartController,
-    IndicatorTemplateSummary,
-  } from '@363045841yyt/klinechart-core/controllers'
+  import type { IndicatorTemplateSummary } from '@363045841yyt/klinechart-core/controllers'
   import BaseChip from '@vue-src/components/common/BaseChip.vue'
   import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
   import BaseModal from '@vue-src/components/common/dialog/BaseModal.vue'
@@ -226,6 +223,7 @@
   import BaseTabs from '@vue-src/components/common/tabs/BaseTabs.vue'
   import {
     INDICATOR_TEMPLATE_TABS,
+    type IndicatorTemplatesController,
     type IndicatorTemplateTab,
     useIndicatorTemplates,
   } from '@vue-src/composables/indicator/useIndicatorTemplates.js'
@@ -240,7 +238,7 @@
   import IndicatorTemplateNameDialog from './IndicatorTemplateNameDialog.vue'
 
   const props = defineProps<{
-    controller?: ChartController | null
+    controller?: IndicatorTemplatesController | null
   }>()
   const emit = defineEmits<{ toggleIndicator: [] }>()
 

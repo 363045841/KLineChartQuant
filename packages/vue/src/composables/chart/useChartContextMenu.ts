@@ -69,9 +69,20 @@ function formatPrice(price: number | null): string | null {
   return price === null ? null : formatLegendPrice(price)
 }
 
+/** 图表右键菜单只读取指标、交互快照与四项动作。 */
+export type ChartContextMenuController = Pick<
+  ChartController,
+  | 'indicators'
+  | 'interactionState'
+  | 'clearAllIndicators'
+  | 'createDrawing'
+  | 'lockCrosshairAt'
+  | 'unlockCrosshair'
+>
+
 export interface ChartContextMenuOptions {
   /** 当前图表 controller；未就绪时菜单动作不可用。 */
-  readonly controller: Readonly<Ref<ChartController | null>>
+  readonly controller: Readonly<Ref<ChartContextMenuController | null>>
   /** 图表命令注册表；重置与设置调用与工具栏、快捷键同一份命令。 */
   readonly commands: CommandRegistry | null
 }

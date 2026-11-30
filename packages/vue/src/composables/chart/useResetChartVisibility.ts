@@ -13,13 +13,16 @@ interface DragView {
   readonly kWidth: number
 }
 
+/** 重置按钮显隐只读取视图与拖拽状态。 */
+export type ResetChartVisibilityController = Pick<ChartController, 'viewport' | 'interactionState'>
+
 /**
  * 读取当前 X 轴视图。
  *
  * @param controller 图表控制器；未就绪时返回 null
  * @returns 用于拖拽前后对比的视图快照
  */
-function readView(controller: ChartController | null): DragView | null {
+function readView(controller: ResetChartVisibilityController | null): DragView | null {
   if (!controller) return null
   const viewport = controller.viewport.peek()
   return {
@@ -54,7 +57,9 @@ function viewChanged(from: DragView, to: DragView): boolean {
  * @param controller 当前图表控制器
  * @returns 收起态与命令执行入口
  */
-export function useResetChartVisibility(controller: Readonly<Ref<ChartController | null>>) {
+export function useResetChartVisibility(
+  controller: Readonly<Ref<ResetChartVisibilityController | null>>,
+) {
   /** 重置后按钮是否处于收起态。 */
   const dismissed = ref(false)
 

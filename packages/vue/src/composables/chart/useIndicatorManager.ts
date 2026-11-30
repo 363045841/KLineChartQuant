@@ -1,16 +1,32 @@
 /** 指标 UI 只投影 Core 实例与容器；开关按定义、编辑按实例、布局按 paneId 寻址。 */
+
+import type { DefinitionRegistry } from '@363045841yyt/klinechart-core/controllers'
 import {
   type ChartController,
   INDICATOR_ROLE,
   type SubIndicatorType,
 } from '@363045841yyt/klinechart-core/controllers'
-import type { DefinitionRegistry } from '@363045841yyt/klinechart-core/controllers'
 import { computed, type Ref } from 'vue'
 import { useControllerSignal } from './useControllerSignal.js'
 
+/** 指标管理只投影实例与容器，并通过领域命令增删改。 */
+export type IndicatorManagerController = Pick<
+  ChartController,
+  | 'indicators'
+  | 'paneLayout'
+  | 'loadIndicators'
+  | 'addIndicator'
+  | 'removePane'
+  | 'clearPanes'
+  | 'clearAllIndicators'
+  | 'updateIndicator'
+  | 'reorderPanes'
+  | 'removeIndicatorsByDefinition'
+>
+
 /** 保留所有实例，仅从 Core 配置读取容器身份和顺序。 */
 export function useIndicatorManager(
-  ctrl: Ref<ChartController | null>,
+  ctrl: Ref<IndicatorManagerController | null>,
   definitions: DefinitionRegistry,
 ) {
   const indicatorInstances = useControllerSignal(
@@ -52,9 +68,9 @@ export function useIndicatorManager(
 
   /** 加载期间控制器可能替换或销毁，完成后必须重新确认接收者。 */
   async function loadIndicator(
-    controller: ChartController,
+    controller: IndicatorManagerController,
     indicatorId: string,
-  ): Promise<ChartController | null> {
+  ): Promise<IndicatorManagerController | null> {
     await controller.loadIndicators([indicatorId])
     return ctrl.value === controller ? controller : null
   }

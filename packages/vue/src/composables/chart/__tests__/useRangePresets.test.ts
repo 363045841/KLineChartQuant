@@ -4,8 +4,8 @@ import type { InstrumentDescriptor } from '@363045841yyt/klinechart-core/market-
 import { KLinePeriod } from '@363045841yyt/klinechart-core/market-data'
 import { describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
-import { createMockChartController } from '../../../__tests__/_mockController'
 import { useRangePresets } from '../useRangePresets'
+import { createRangePresetsController } from './rangePresetsController'
 
 const INSTRUMENT: InstrumentDescriptor = {
   id: 'mock:MAIN',
@@ -19,21 +19,12 @@ const INSTRUMENT: InstrumentDescriptor = {
 }
 const SPEC: SymbolSpec = { instrument: INSTRUMENT, period: KLinePeriod.Daily }
 
-/** 构造控制器与编排实例；用例只声明差异。 */
+/** 构造最小控制器与编排实例；用例只声明差异。 */
 function setup(periods: readonly KLinePeriod[] = [KLinePeriod.Min60, KLinePeriod.Daily]) {
-  const controller = createMockChartController()
-  controller._setSymbols([SPEC])
-  const ensure = vi.fn(async () => 'covered' as const)
-  const frame = vi.fn()
-  Object.assign(controller, {
-    ensureCoverageFrom: ensure,
-    frameTimeRange: frame,
-    getPresetWindow: (preset: string) =>
-      preset === 'ALL' ? { from: 1, to: 9 } : { from: 1_000, to: 2_000 },
-  })
-  const controllerRef = ref(controller)
-  const api = useRangePresets(controllerRef, () => periods)
-  return { controller, ensure, frame, api, controllerRef }
+  const controller = createRangePresetsController()
+  controller.symbols.set([SPEC])
+  const api = useRangePresets(ref(controller), () => periods)
+  return { controller, api }
 }
 
 describe('useRangePresets', () => {
@@ -61,53 +52,51 @@ describe('useRangePresets', () => {
       expected: null,
     },
   ])('derives the period from the real window span ($preset)', async (input) => {
-    const { controller, ensure, frame, api } = setup(input.supported)
-    const setMarket = vi.spyOn(controller, 'setPrimaryMarket')
-    controller._setSymbols([{ ...SPEC, period: input.current }])
-    Object.assign(controller, { getPresetWindow: () => input.window })
+    const { controller, api } = setup(input.supported)
+    controller.symbols.set([{ ...SPEC, period: input.current }])
+    controller.getPresetWindow.mockImplementation(() => input.window)
 
     await api.apply(input.preset as '1M')
 
-    if (input.expected === null) expect(setMarket).not.toHaveBeenCalled()
-    else expect(setMarket).toHaveBeenCalledWith({ ...SPEC, period: input.expected })
-    expect(ensure).toHaveBeenCalledWith(input.window.from)
-    expect(frame).toHaveBeenCalledWith(input.window.from, input.window.to)
+    if (input.expected === null) expect(controller.setPrimaryMarket).not.toHaveBeenCalled()
+    else
+      expect(controller.setPrimaryMarket).toHaveBeenCalledWith({ ...SPEC, period: input.expected })
+    expect(controller.ensureCoverageFrom).toHaveBeenCalledWith(input.window.from)
+    expect(controller.frameTimeRange).toHaveBeenCalledWith(input.window.from, input.window.to)
   })
 
   it('frames the full history on the coarsest period and derives the period from it', async () => {
-    const { controller, ensure, frame, api } = setup([KLinePeriod.Min60, KLinePeriod.Daily])
-    const setMarket = vi.spyOn(controller, 'setPrimaryMarket')
-    controller._setData([
+    const { controller, api } = setup([KLinePeriod.Min60, KLinePeriod.Daily])
+    controller.data.set([
       { timestamp: 0, open: 1, high: 1, low: 1, close: 1 },
       { timestamp: 300 * 86_400_000, open: 1, high: 1, low: 1, close: 1 },
     ])
-    Object.assign(controller, {
-      getPresetWindow: (preset: string) =>
-        preset === 'ALL' ? { from: 0, to: 300 * 86_400_000 } : { from: 1_000, to: 2_000 },
-    })
+    controller.getPresetWindow.mockImplementation((preset: string) =>
+      preset === 'ALL' ? { from: 0, to: 300 * 86_400_000 } : { from: 1_000, to: 2_000 },
+    )
 
     await api.apply('ALL')
 
     // 当前已是日线（最粗支持周期），不再切换；跨度 300 天推导出的周期也是日线。
-    expect(setMarket).not.toHaveBeenCalled()
-    expect(ensure).toHaveBeenCalledWith(Number.NEGATIVE_INFINITY)
-    expect(frame).toHaveBeenCalledWith(0, 300 * 86_400_000)
+    expect(controller.setPrimaryMarket).not.toHaveBeenCalled()
+    expect(controller.ensureCoverageFrom).toHaveBeenCalledWith(Number.NEGATIVE_INFINITY)
+    expect(controller.frameTimeRange).toHaveBeenCalledWith(0, 300 * 86_400_000)
   })
 
   it.each(['timeshare', 'fiveDayTimeShare'] as const)(
     'disables the bar outside the K-line view (%s)',
     async (mode) => {
       const { controller, api } = setup()
-      controller._setChartMode(mode)
+      controller.chartMode.set(mode)
       await Promise.resolve()
       expect(api.disabled.value).toBe(true)
     },
   )
 
   it('ignores a second click while the first is running', async () => {
-    const { ensure, api } = setup()
+    const { controller, api } = setup()
     let release!: () => void
-    ensure.mockImplementation(
+    controller.ensureCoverageFrom.mockImplementation(
       () =>
         new Promise<'covered'>((resolve) => {
           release = () => resolve('covered')
@@ -115,11 +104,11 @@ describe('useRangePresets', () => {
     )
 
     const first = api.apply('1M')
-    await vi.waitFor(() => expect(ensure).toHaveBeenCalledOnce())
+    await vi.waitFor(() => expect(controller.ensureCoverageFrom).toHaveBeenCalledOnce())
     // 运行期间整排禁点，第二次点击被忽略。
     expect(api.disabled.value).toBe(true)
     await api.apply('3M')
-    expect(ensure).toHaveBeenCalledTimes(1)
+    expect(controller.ensureCoverageFrom).toHaveBeenCalledTimes(1)
 
     release()
     await first

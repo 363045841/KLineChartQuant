@@ -4,8 +4,8 @@
  */
 import { createCommandRegistry } from '@363045841yyt/klinechart-core'
 import { describe, expect, it, vi } from 'vitest'
-import { createMockChartController } from '../../../__tests__/_mockController.js'
 import { createChartCommands } from '../chartCommands.js'
+import { createChartCommandController } from './chartCommandController.js'
 
 const inChart = { withinScope: true, editable: false }
 
@@ -22,7 +22,7 @@ const key = (
 })
 
 /** 用 win 平台建注册表并注册图表命令。 */
-function registryFor(controller: ReturnType<typeof createMockChartController>) {
+function registryFor(controller: ReturnType<typeof createChartCommandController>) {
   const registry = createCommandRegistry({ platform: 'win' })
   registry.register(
     createChartCommands({
@@ -38,10 +38,10 @@ function registryFor(controller: ReturnType<typeof createMockChartController>) {
 
 describe('createChartCommands', () => {
   it('gates undo/redo on controller history availability', () => {
-    const controller = createMockChartController()
+    const controller = createChartCommandController()
     const registry = registryFor(controller)
     expect(registry.resolveKeyboardEvent(key('z', { ctrlKey: true }), inChart)).toBeNull()
-    controller._setDrawingHistory(true, false)
+    controller.canUndoDrawing.set(true)
     expect(registry.resolveKeyboardEvent(key('z', { ctrlKey: true }), inChart)?.id).toBe(
       'drawing.undo',
     )
@@ -49,8 +49,8 @@ describe('createChartCommands', () => {
   })
 
   it('binds the standard redo combos', () => {
-    const controller = createMockChartController()
-    controller._setDrawingHistory(false, true)
+    const controller = createChartCommandController()
+    controller.canRedoDrawing.set(true)
     const registry = registryFor(controller)
     expect(registry.resolveKeyboardEvent(key('y', { ctrlKey: true }), inChart)?.id).toBe(
       'drawing.redo',
@@ -61,8 +61,9 @@ describe('createChartCommands', () => {
   })
 
   it('runs the same controller action an Agent tool would', async () => {
-    const controller = createMockChartController()
-    controller._setDrawingHistory(true, true)
+    const controller = createChartCommandController()
+    controller.canUndoDrawing.set(true)
+    controller.canRedoDrawing.set(true)
     const registry = registryFor(controller)
     const undo = vi.spyOn(controller, 'undoDrawing')
     const redo = vi.spyOn(controller, 'redoDrawing')
@@ -73,16 +74,16 @@ describe('createChartCommands', () => {
   })
 
   it('binds copy and paste to drawing selection and clipboard availability', async () => {
-    const controller = createMockChartController()
+    const controller = createChartCommandController()
     const registry = registryFor(controller)
     expect(registry.resolveKeyboardEvent(key('c', { ctrlKey: true }), inChart)).toBeNull()
     expect(registry.resolveKeyboardEvent(key('v', { ctrlKey: true }), inChart)).toBeNull()
 
-    controller._setSelectedDrawingIds(['first'])
+    controller.selectedDrawingIds.set(['first'])
     expect(registry.resolveKeyboardEvent(key('c', { ctrlKey: true }), inChart)?.id).toBe(
       'drawing.copy',
     )
-    controller._setDrawingClipboard(true)
+    controller.hasDrawingClipboard.set(true)
     expect(registry.resolveKeyboardEvent(key('v', { ctrlKey: true }), inChart)?.id).toBe(
       'drawing.paste',
     )
@@ -96,7 +97,7 @@ describe('createChartCommands', () => {
   })
 
   it('binds the view commands to TradingView-style keys', () => {
-    const registry = registryFor(createMockChartController())
+    const registry = registryFor(createChartCommandController())
     expect(registry.resolveKeyboardEvent(key('ArrowUp', { ctrlKey: true }), inChart)?.id).toBe(
       'view.zoomIn',
     )
@@ -114,7 +115,7 @@ describe('createChartCommands', () => {
   })
 
   it('drives viewport actions through controller methods', async () => {
-    const controller = createMockChartController()
+    const controller = createChartCommandController()
     const registry = registryFor(controller)
     const zoomIn = vi.spyOn(controller, 'zoomIn')
     const zoomOut = vi.spyOn(controller, 'zoomOut')
@@ -133,7 +134,7 @@ describe('createChartCommands', () => {
   })
 
   it('routes fullscreen to the host capability', async () => {
-    const controller = createMockChartController()
+    const controller = createChartCommandController()
     const toggleFullscreen = vi.fn()
     const registry = createCommandRegistry({ platform: 'win' })
     registry.register(

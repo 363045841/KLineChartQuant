@@ -4,13 +4,18 @@ import {
   createCommandRegistry,
   createIdleInteractionSnapshot,
   type DrawingObject,
+  type IndicatorInstance,
 } from '@363045841yyt/klinechart-core'
 import { drawingToolStyle } from '@363045841yyt/klinechart-core/engine/drawing'
+import { createSignal } from '@363045841yyt/klinechart-core/reactivity'
 import { flushPromises } from '@vue/test-utils'
-import { createMockChartController } from '@vue-src/__tests__/_mockController'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { shallowRef } from 'vue'
-import { CHART_CONTEXT_MENU_ITEM, useChartContextMenu } from '../useChartContextMenu'
+import {
+  CHART_CONTEXT_MENU_ITEM,
+  type ChartContextMenuController,
+  useChartContextMenu,
+} from '../useChartContextMenu'
 
 const toastShow = vi.hoisted(() => vi.fn())
 
@@ -18,8 +23,20 @@ vi.mock('@vue-src/composables/toast/useToast.js', () => ({
   useToast: () => ({ show: toastShow }),
 }))
 
+/** 菜单只读取交互快照、指标集合与四项动作；替身不复制领域状态。 */
+function createContextController() {
+  return {
+    interactionState: createSignal(createIdleInteractionSnapshot()),
+    indicators: createSignal<ReadonlyArray<IndicatorInstance>>([]),
+    clearAllIndicators: vi.fn(),
+    createDrawing: vi.fn((): DrawingObject => ({}) as DrawingObject),
+    lockCrosshairAt: vi.fn(),
+    unlockCrosshair: vi.fn(),
+  } satisfies ChartContextMenuController
+}
+
 interface Fixture {
-  readonly controller: ReturnType<typeof createMockChartController>
+  readonly controller: ReturnType<typeof createContextController>
   readonly registry: CommandRegistry
   readonly openSettings: ReturnType<typeof vi.fn>
   readonly resetChart: ReturnType<typeof vi.fn>
@@ -32,17 +49,8 @@ interface Fixture {
 
 /** 用真实命令注册表装配菜单，动作分别落到控制器与设置入口。 */
 function createFixture(): Fixture {
-  const controller = createMockChartController()
+  const controller = createContextController()
   const resetChart = vi.fn()
-  controller.resetChart = resetChart
-  const clearAllIndicators = vi.fn()
-  controller.clearAllIndicators = clearAllIndicators
-  const createDrawing = vi.fn((): DrawingObject => ({}) as DrawingObject)
-  controller.createDrawing = createDrawing
-  const lockCrosshairAt = vi.fn()
-  controller.lockCrosshairAt = lockCrosshairAt
-  const unlockCrosshair = vi.fn()
-  controller.unlockCrosshair = unlockCrosshair
   const openSettings = vi.fn()
   const registry = createCommandRegistry()
   registry.register([
@@ -51,7 +59,7 @@ function createFixture(): Fixture {
       group: 'view',
       title: { zh: '重置图表', en: 'Reset chart' },
       shortcut: 'Alt+R',
-      run: () => controller.resetChart(),
+      run: resetChart,
     },
     {
       id: CHART_CONTEXT_MENU_ITEM.SETTINGS,
@@ -67,10 +75,10 @@ function createFixture(): Fixture {
     registry,
     openSettings,
     resetChart,
-    clearAllIndicators,
-    lockCrosshairAt,
-    unlockCrosshair,
-    createDrawing,
+    clearAllIndicators: controller.clearAllIndicators,
+    lockCrosshairAt: controller.lockCrosshairAt,
+    unlockCrosshair: controller.unlockCrosshair,
+    createDrawing: controller.createDrawing,
     menu,
   }
 }
@@ -89,7 +97,7 @@ afterEach(() => {
 describe('图表右键菜单', () => {
   it('打开时快照十字线价格，作为复制项文案', () => {
     const { controller, menu } = createFixture()
-    controller._setInteractionState({
+    controller.interactionState.set({
       ...createIdleInteractionSnapshot(),
       crosshairPrice: 123.456,
     })
@@ -129,7 +137,7 @@ describe('图表右键菜单', () => {
 
   it('没有十字线价格时复制项禁用，且不写入剪贴板', async () => {
     const { controller, menu } = createFixture()
-    controller._setInteractionState(createIdleInteractionSnapshot())
+    controller.interactionState.set(createIdleInteractionSnapshot())
     const writeText = vi.fn().mockResolvedValue(undefined)
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
     menu.captureCrosshair()
@@ -142,7 +150,7 @@ describe('图表右键菜单', () => {
 
   it('复制价格写入两位小数且成功时不弹提示', async () => {
     const { controller, menu } = createFixture()
-    controller._setInteractionState({
+    controller.interactionState.set({
       ...createIdleInteractionSnapshot(),
       crosshairPrice: 99.999,
     })
@@ -168,7 +176,7 @@ describe('图表右键菜单', () => {
   it('没有指标时移除项禁用，有指标时调用控制器的清空命令', () => {
     const { controller, menu, clearAllIndicators } = createFixture()
     expect(items(menu)[4]?.disabled).toBe(true)
-    controller._setIndicators([
+    controller.indicators.set([
       {
         id: 'instance-1',
         definitionId: 'MA',
@@ -185,12 +193,12 @@ describe('图表右键菜单', () => {
 
   it('锁定项：无十字线禁用，锁定时显示对勾，选择时按快照锁定或解除', () => {
     const { controller, menu, lockCrosshairAt, unlockCrosshair } = createFixture()
-    controller._setInteractionState(createIdleInteractionSnapshot())
+    controller.interactionState.set(createIdleInteractionSnapshot())
     menu.captureCrosshair()
     expect(items(menu)[3]?.disabled).toBe(true)
     expect(items(menu)[3]?.icon).toBeUndefined()
 
-    controller._setInteractionState({
+    controller.interactionState.set({
       ...createIdleInteractionSnapshot(),
       crosshairIndex: 7,
       crosshairPrice: 10,
@@ -201,7 +209,7 @@ describe('图表右键菜单', () => {
     expect(lockCrosshairAt).toHaveBeenCalledWith(7)
     expect(unlockCrosshair).not.toHaveBeenCalled()
 
-    controller._setInteractionState({
+    controller.interactionState.set({
       ...createIdleInteractionSnapshot(),
       crosshairLock: { timestamp: 1, intervalMs: 60_000 },
     })
@@ -214,7 +222,7 @@ describe('图表右键菜单', () => {
 
   it('用快照价格在十字线所在 pane 创建水平线', () => {
     const { controller, menu, createDrawing } = createFixture()
-    controller._setInteractionState({
+    controller.interactionState.set({
       ...createIdleInteractionSnapshot(),
       activePaneId: 'main',
       crosshairPrice: 12.345,
@@ -233,7 +241,7 @@ describe('图表右键菜单', () => {
 
   it('没有价格或没有十字线所在 pane 时不创建水平线', () => {
     const { controller, menu, createDrawing } = createFixture()
-    controller._setInteractionState({
+    controller.interactionState.set({
       ...createIdleInteractionSnapshot(),
       activePaneId: 'main',
     })
@@ -241,7 +249,7 @@ describe('图表右键菜单', () => {
     expect(items(menu)[2]?.disabled).toBe(true)
     menu.select(CHART_CONTEXT_MENU_ITEM.DRAW_HORIZONTAL_LINE)
 
-    controller._setInteractionState({
+    controller.interactionState.set({
       ...createIdleInteractionSnapshot(),
       crosshairPrice: 10,
     })
