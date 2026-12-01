@@ -29,6 +29,14 @@ it('opens the original preset form for the preset and raw parameters for the scr
     if (!script) throw new Error('Missing built-in price alert')
     const spec = { ...CURRENT, instrument: { ...CURRENT.instrument, sessionId: 'ashare' } }
     const form = usePriceAlertForm(alerts, script, { mode: 'create', spec, priceText: '100.00' })
+    expect(form.draft.expires).toBe('never')
+    expect(form.draft.expiresAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/)
+    expect(Math.abs(Date.parse(form.draft.expiresAt) - (Date.now() + 86_400_000))).toBeLessThan(60_000)
+    expect(form.expirationMin).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/)
+    expect(form.expirationPresets.map((preset) => preset.days)).toEqual([1, 3, 7])
+    form.setExpiration(3)
+    expect(form.draft.expires).toBe('date')
+    expect(Math.abs(Date.parse(form.draft.expiresAt) - (Date.now() + 3 * 86_400_000))).toBeLessThan(60_000)
     form.selectCondition('进入通道')
     form.selectFrequency('per-bar-close')
     form.draft.period = 'daily'

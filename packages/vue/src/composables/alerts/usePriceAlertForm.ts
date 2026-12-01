@@ -34,6 +34,15 @@ const CHANNELS = [
   { id: 'sound', label: '声音' },
 ]
 
+const DAY_MS = 24 * 60 * 60_000
+
+/** 结束时间的快捷选项；都从当前时间起算。 */
+const EXPIRATION_PRESETS = [
+  { label: '1 天', days: 1 },
+  { label: '3 天', days: 3 },
+  { label: '1 周', days: 7 },
+] as const
+
 /** 新建用右键价格，编辑用实例快照。 */
 export type PriceAlertTarget =
   | { readonly mode: 'create'; readonly spec: Pick<AlertDraft, 'instrument' | 'period' | 'adjust'>; readonly priceText: string }
@@ -43,6 +52,11 @@ export type PriceAlertTarget =
 function localDateTime(timestamp: number): string {
   const date = new Date(timestamp)
   return new Date(timestamp - date.getTimezoneOffset() * 60_000).toISOString().slice(0, -1)
+}
+
+/** 新建表单的默认结束时间：当前本地时间 + 1 天，精确到分钟。 */
+function defaultExpiration(): string {
+  return localDateTime(Date.now() + DAY_MS).slice(0, 16)
 }
 
 /** 将脚本时段还原为表单的两个时间字段和星期选项。 */
@@ -113,7 +127,7 @@ export function usePriceAlertForm(
     ? channelRange(target.priceText)
     : { lower: String(value('lower')), upper: String(value('upper')) }
   const initialExpiration = rule?.expiresAt
-  const expirationText = initialExpiration === undefined ? '' : localDateTime(initialExpiration)
+  const expirationText = initialExpiration === undefined ? defaultExpiration() : localDateTime(initialExpiration)
   const channels: AlertChannel[] = rule ? [...rule.channels] : ['in-app']
   const draft = reactive({
     condition,
@@ -180,6 +194,15 @@ export function usePriceAlertForm(
     }
   }
 
+  /** 新建时禁止选择过去；编辑保留原值，不因过期而让整张表单无效。 */
+  const expirationMin = target.mode === 'create' ? localDateTime(Date.now()).slice(0, 16) : undefined
+
+  /** 快捷结束时间从当前时间重新起算，并切到指定时间。 */
+  function setExpiration(days: number): void {
+    draft.expires = 'date'
+    draft.expiresAt = localDateTime(Date.now() + days * DAY_MS).slice(0, 16)
+  }
+
   /** 共用校验与参数编码，按表单模式提交。 */
   function submit(): void {
     if (draft.channels.length === 0) throw new Error('至少选择一个推送渠道')
@@ -238,6 +261,7 @@ export function usePriceAlertForm(
   return {
     draft, name, conditions, sessions, periodOptions,
     frequencies: FREQUENCIES, weekdays: WEEKDAYS, channels: CHANNELS,
+    expirationMin, expirationPresets: EXPIRATION_PRESETS, setExpiration,
     input, selectCondition, selectFrequency, toggle, submit,
   }
 }

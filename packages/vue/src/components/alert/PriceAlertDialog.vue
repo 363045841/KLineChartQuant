@@ -90,9 +90,26 @@
         :selected="draft.expires"
         @select="draft.expires = $event"
       />
-      <BaseField v-if="draft.expires === 'date'" label="结束时间" v-slot="{ controlAttrs }">
-        <BaseInput v-bind="controlAttrs" v-model="draft.expiresAt" type="datetime-local" step="any" />
-      </BaseField>
+      <div v-if="draft.expires === 'date'" class="price-alert__expiration">
+        <BaseField label="结束时间" v-slot="{ controlAttrs }">
+          <BaseDateTimeInput
+            v-bind="controlAttrs"
+            v-model="draft.expiresAt"
+            step="any"
+            :min="expirationMin"
+          />
+        </BaseField>
+        <div class="price-alert__presets">
+          <BaseButton
+            v-for="preset in expirationPresets"
+            :key="preset.days"
+            size="sm"
+            @click="setExpiration(preset.days)"
+          >
+            {{ preset.label }}
+          </BaseButton>
+        </div>
+      </div>
       <AlertSelectField
         label="推送至"
         multiple
@@ -117,6 +134,7 @@
   import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import BaseModal from '@vue-src/components/common/dialog/BaseModal.vue'
   import BaseField from '@vue-src/components/common/form/BaseField.vue'
+  import BaseDateTimeInput from '@vue-src/components/common/form/BaseDateTimeInput.vue'
   import BaseInput from '@vue-src/components/common/form/BaseInput.vue'
   import { type PriceAlertTarget, usePriceAlertForm } from '@vue-src/composables/alerts/usePriceAlertForm.js'
   import { useToast } from '@vue-src/composables/toast/useToast.js'
@@ -132,7 +150,9 @@
   const editing = props.target.mode === 'edit'
   const {
     draft, name, conditions, sessions, periodOptions,
-    frequencies, weekdays, channels, input, selectCondition, selectFrequency, toggle, submit,
+    frequencies, weekdays, channels,
+    expirationMin, expirationPresets, setExpiration,
+    input, selectCondition, selectFrequency, toggle, submit,
   } = usePriceAlertForm(props.alerts, props.script, props.target)
 
   const expirationOptions = [{ id: 'never', label: '永不' }, { id: 'date', label: '指定时间' }]
@@ -159,5 +179,16 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--klc-space-12);
+  }
+
+  .price-alert__expiration {
+    display: flex;
+    flex-direction: column;
+    gap: var(--klc-space-8);
+  }
+
+  .price-alert__presets {
+    display: flex;
+    gap: var(--klc-space-4);
   }
 </style>
