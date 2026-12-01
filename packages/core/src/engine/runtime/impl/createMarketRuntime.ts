@@ -109,9 +109,10 @@ export function createMarketRuntime(options: MarketRuntimeOptions): MarketRuntim
     }
     const { change, instrument, liveBarTime, closedBarTime } = update
     if (!change.data.length) return
-    // 盘中逐帧刷新只对算得快的指标成立：最近一轮超过阈值就等收线，
+    // 盘中逐帧刷新只对算得快的指标成立：最近一轮超过阈值就只吃收线帧；收线帧永远放行。
     // 否则成交量分布这类全窗统计会一直占满脚本线程（实测单轮数百毫秒）。
-    if (change.kind === DATA_CHANGE_KINDS.tail && (calculation.cost(feedKey) ?? 0) > LIVE_REFRESH_MAX_MS) {
+    const forming = liveBarTime !== undefined && closedBarTime === undefined
+    if (forming && (calculation.cost(feedKey) ?? 0) > LIVE_REFRESH_MAX_MS) {
       return
     }
     feedPump.push({
