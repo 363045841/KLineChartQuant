@@ -9,6 +9,7 @@ import { DATA_CHANGE_KINDS, type DataChangeKind } from '@/data/buffer/types.js'
 import type { BarsSelection } from '@/data/buffer/seriesSelection.js'
 import type { InstrumentDescriptor } from '@/data/provider/types.js'
 import type { KLineData } from '@/foundation/types/price.js'
+import type { ScriptRealtimeBar } from '@363045841yyt/klinechart-plot-contracts'
 
 /** 一次待合并的行情更新；修订号由泵在冲刷时分配。 */
 export interface CalculationFeedUpdate {
@@ -17,8 +18,8 @@ export interface CalculationFeedUpdate {
   readonly data: readonly KLineData[]
   readonly kind: DataChangeKind
   readonly start: number
-  /** 该帧是否是正在形成的那根实时 K 线；缺省表示这一帧带收线数据。 */
-  readonly realtime?: boolean
+  /** 正在形成的那根实时 K 线；缺省表示这一帧带收线数据。 */
+  readonly realtime?: ScriptRealtimeBar
 }
 
 /** 一次冲刷产出的行情帧；同一窗口的多次更新已合并成一条。 */
