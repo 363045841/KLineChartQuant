@@ -47,7 +47,6 @@ function update(overrides: Partial<CalculationFeedUpdate> = {}): CalculationFeed
     data: BARS,
     kind: DATA_CHANGE_KINDS.tail,
     start: 1,
-    live: true,
     ...overrides,
   }
 }
