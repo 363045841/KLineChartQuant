@@ -24,7 +24,13 @@
         <path class="tab-bar__outline-stroke" :d="outlineStrokePath" />
       </svg>
       <div class="tab-bar__application-menu">
-        <WorkspaceMenu :accent="accent" :theme-mode="themeMode" @theme-change="emit('theme-change', $event)" />
+        <slot name="application-menu">
+          <WorkspaceMenu
+            :accent="accent"
+            :theme-mode="themeMode"
+            @theme-change="emit('theme-change', $event)"
+          />
+        </slot>
       </div>
       <div
         class="tab-bar__list"
