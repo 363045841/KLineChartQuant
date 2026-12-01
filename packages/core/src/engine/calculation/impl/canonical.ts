@@ -39,10 +39,11 @@ export function canonicalizeInput(value: CalculationInputValue): string {
 
 /** 同一序列上的计算由定义与输入唯一决定。 */
 export function createLocalCalculationKey(
-  request: Pick<CalculationRequest, 'definitionId' | 'inputs'>,
+  request: Pick<CalculationRequest, 'definitionId' | 'inputs' | 'closeOnly'>,
 ): string {
   if (!request.definitionId) throw new TypeError('Calculation definitionId is required')
-  return `${JSON.stringify(request.definitionId)}:${canonicalizeInput(request.inputs)}`
+  const key = `${JSON.stringify(request.definitionId)}:${canonicalizeInput(request.inputs)}`
+  return request.closeOnly ? `${key}:close` : key
 }
 
 /** 全局结果键；feed 与消费者本地键拼接，跨数据源不会串结果。 */

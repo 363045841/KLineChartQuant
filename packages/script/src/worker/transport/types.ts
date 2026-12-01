@@ -33,7 +33,10 @@ export type PackedPlot = {
   readonly length: number
   readonly offset: number
 } & (
-  | { readonly type: 'scalar'; readonly metadata: PlotMetadata<ScalarPlot> }
+  | {
+    readonly type: 'scalar'
+    readonly metadata: PlotMetadata<ScalarPlot>
+  }
   | { readonly type: 'ohlc'; readonly metadata: PlotMetadata<OhlcPlot> }
 )
 

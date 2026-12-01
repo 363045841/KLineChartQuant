@@ -26,6 +26,11 @@ function timeClose(period = timeframe.period, session?: string, timezone?: strin
 }
 
 const session = Object.freeze({
+  /** 查询本次实时更新是否落在常规盘或指定时段内。 */
+  includesEvent(custom?: string): boolean {
+    const eventTime = __eventTime()
+    return eventTime !== undefined && __timeValue('market', '', eventTime, custom) === 1
+  },
   get isMarket() {
     return __timeValue('market', '', time[0]) === 1
   },

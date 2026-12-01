@@ -81,6 +81,10 @@ const label: DrawingLabelApi = createDrawingLabelApi(__drawingStore, {
 })
 /** 当前 K 线的执行状态。 */
 const barstate = Object.freeze({
+  /** 当前回调是否正在处理本次实时更新的 K 线。 */
+  get isRealtime() {
+    return __eventTime() !== undefined
+  },
   get isLast() {
     return __count() > 0 && __count() === __barCount()
   },

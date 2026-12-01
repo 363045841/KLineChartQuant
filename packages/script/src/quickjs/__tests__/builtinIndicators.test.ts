@@ -87,6 +87,7 @@ describe('迁移的内置指标', () => {
     'obv',
     'open-close-average',
     'pivot',
+    'price-alert',
     'pvp',
     'pvt',
     'sar',

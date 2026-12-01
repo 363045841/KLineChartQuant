@@ -22,6 +22,7 @@ import type {
   StepLinePlotDeclaration,
 } from './declaration.js'
 import type { HLine, HLineFill } from './hline.js'
+import type { AlertLineBinding, AlertLineReference } from './scriptAlert.js'
 import {
   type ArrowPlot,
   type CharPlot,
@@ -68,6 +69,8 @@ export class PlotCollector {
   private readonly entries = new Map<string, CollectedPlot | CollectedOhlcPlot>()
   private readonly hlines: HLine[] = []
   private readonly hlineFills: HLineFill[] = []
+  /** 警报参考线绑定按 plot 保存最新声明，不逐点存储。 */
+  private readonly alertReferences = new Map<string, AlertLineReference>()
 
   /** 登记 bar 数量；Plot 条目在首次输出时按 name 建立，填充由 onFill 登记。 */
   constructor(options: PlotCollectorOptions) {
@@ -79,6 +82,7 @@ export class PlotCollector {
    * 保留区间之外的列，避免每次重算都重建整份 Plot 数据。
    */
   prepare(barCount: number, startIndex: number, endIndex: number = barCount): void {
+    if (startIndex === 0) this.alertReferences.clear()
     if (barCount !== this.barCount) {
       for (const entry of this.entries.values())
         resizeColumn<PlotPoint | OhlcPlotPoint>(entry.data, barCount, undefined)
@@ -185,6 +189,16 @@ export class PlotCollector {
       throw new TypeError(`Unknown hline fill source: ${title ?? `${from}-${to}`}`)
     if (color === null) return
     this.hlineFills.push({ id: title ?? `${from}-${to}`, from, to, color, visible })
+  }
+
+  /** 登记一列绘图与警报输入的绑定；同一列以最后一次声明为准。 */
+  onAlertBinding(plot: string, binding: AlertLineBinding): void {
+    this.alertReferences.set(plot, Object.freeze({ plot, ...binding }))
+  }
+
+  /** 取本次运行的最新警报参考线绑定；与绘图序列分开返回。 */
+  collectAlertReferences(): readonly AlertLineReference[] {
+    return [...this.alertReferences.values()]
   }
 
   /** 产出 IndicatorSeries：Plot 按首次出现顺序输出，再补齐填充。 */

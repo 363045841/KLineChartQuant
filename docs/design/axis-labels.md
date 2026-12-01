@@ -62,7 +62,7 @@ interface TimeAxisLabel {
 | 来源 | 产出 |
 |---|---|
 | `ticksSource` | 每条可见轴按自身显示范围生成刻度 |
-| `indicatorOutputsSource` | 每个可见价格定位输出的最后一个有效值 + 参考线 |
+| `indicatorOutputsSource` | 每个可见价格定位输出在可见窗口内的最右侧有效值 + 参考线 |
 | `crosshairSource` | 活动 Pane 每条可见轴的指针价签 |
 | `lastPriceSource` | K 线视图主价格轴的最新价与收盘倒计时 |
 | `drawingSelectionSource` | 本帧绘图投影里选中图元的轴标签 |
@@ -118,3 +118,4 @@ interface TimeAxisLabel {
   且当前调色板下现有标签文字色对比足够。
 - **左轴只画刻度**：左轴是主轴的原始价镜像，仅在主轴为百分比语义时出现。
 - **绘图标签仍只在选中时出现**：触发条件留在投影阶段，绘制端不区分来源。
+- **指标输出价签跟随视口**：取值窗口是本帧 `range`（与 plot 绘制同一份），最新值离屏时显示窗口内最右侧有效值，不引用视图外的值。

@@ -105,9 +105,9 @@ describe('market data service', () => {
       })
       const stream = [...fixture.streams][0]!
       stream.onFrame({ type: 'snapshot', instrumentId: 'A', seq: 1, ts: 1, bars })
-      expect(updates.mock.lastCall?.[1]?.liveBarTime).toBeUndefined()
+      expect(updates.mock.lastCall?.[1]?.realtime).toBeUndefined()
       stream.onFrame({ type: 'bar', instrumentId: 'A', seq: 2, ts: 2, state: 'closed', bar: { ...bars[0]!, close: 2 } })
-      expect(updates.mock.lastCall?.[1]).toMatchObject({ liveBarTime: 1, closedBarTime: 1 })
+      expect(updates.mock.lastCall?.[1]?.realtime).toMatchObject({ barTime: 1, closed: true })
       expect((await service.read({ spec, aggregation: 'original', limit: 2 })).data).toEqual(series.getRawData())
     } finally {
       unsubscribe()

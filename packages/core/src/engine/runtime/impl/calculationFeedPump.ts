@@ -17,8 +17,8 @@ export interface CalculationFeedUpdate {
   readonly data: readonly KLineData[]
   readonly kind: DataChangeKind
   readonly start: number
-  readonly live: boolean
-  readonly closedBarTime?: number
+  /** 该帧是否是正在形成的那根实时 K 线；缺省表示这一帧带收线数据。 */
+  readonly realtime?: boolean
 }
 
 /** 一次冲刷产出的行情帧；同一窗口的多次更新已合并成一条。 */
@@ -52,12 +52,10 @@ function mergeUpdates(
 ): CalculationFeedUpdate {
   const kind =
     KIND_PRIORITY[next.kind] >= KIND_PRIORITY[previous.kind] ? next.kind : previous.kind
-  const closedBarTime = next.closedBarTime ?? previous.closedBarTime
   return {
     ...next,
     kind,
     start: Math.min(previous.start, next.start),
-    ...(closedBarTime === undefined ? {} : { closedBarTime }),
   }
 }
 

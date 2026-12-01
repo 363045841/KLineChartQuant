@@ -11,6 +11,7 @@
 
 import type { Format } from '@363045841yyt/klinechart-plot-contracts'
 import type { PaneAxisSpec } from '@/engine/pane/axisTypes.js'
+import type { VisibleRange } from '@/engine/viewport/viewport.js'
 import type {
   IndicatorRenderStateReader,
   PaneInfo,
@@ -98,6 +99,8 @@ export interface AxisLabelScope {
   readonly axisTicks: ReadonlyMap<string, readonly YAxisTick[]>
   /** 本帧行情数据：最新价取最后一根，分时时间刻度取逐槽时间。 */
   readonly data: readonly ChartSeriesDatum[]
+  /** 本帧可索引的可见槽位窗口（start 含、end 不含）：指标输出标签只在该窗口内取最右侧有效值。 */
+  readonly visibleRange: VisibleRange
   readonly dataView: ChartDataView
   readonly period: string
   /** 展示时间格式化（时间轴刻度与十字线时间签）。 */
@@ -120,7 +123,7 @@ export interface AxisLabelScope {
   readonly drawingLabels: readonly AxisLabel[]
   /** 逻辑槽位 → 时间戳；十字线时间文本使用。 */
   readonly logicalToTime: (index: number) => number | null
-  /** 指标渲染状态：取每个输出最后一个有效值（指标输出标签）。 */
+  /** 指标渲染状态：取每个输出在可见窗口内最右侧的有效值（指标输出标签）。 */
   readonly indicatorState: IndicatorRenderStateReader
   /** 主题与配色覆盖：标签底色与文字色。 */
   readonly theme: RenderThemeContext

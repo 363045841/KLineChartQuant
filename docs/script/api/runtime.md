@@ -28,6 +28,7 @@
 | 名称 | 类型 | 说明 |
 | --- | --- | --- |
 | `barstate.isLast` | `boolean` | 当前执行 bar 是否是本次数据的最后一根。 |
+| `barstate.isRealtime` | `boolean` | 当前 K 线是否是这次实时行情帧的目标。 |
 | `barstate.prevPrice` | `number \| undefined` | 同一根 K 线上一次实时更新的价格。首个实时更新与历史计算返回 undefined。 |
 | `timeframe.period` | `string` | — |
 | `session.isMarket` | `boolean` | — |
@@ -54,6 +55,16 @@ timeframe.inSeconds(period?: string): number
 ```ts
 timeframe.change(period: string): boolean
 ```
+
+<a id="session-includesevent"></a>
+
+### session.includesEvent
+
+```ts
+session.includesEvent(custom?: string): boolean
+```
+
+根据实时事件时间判断常规盘或自定义时段，时段字符串使用交易所时区。
 
 ## 输入参数
 
@@ -315,7 +326,7 @@ defineAlert(definition: ScriptAlertDeclaration): void
 与指标共用同一套执行链路，但没有渲染位置，也不会进入指标面板。
 必须声明 frequency（'once' | 'per-bar' | 'per-bar-close' | 'all'），
 并调用 alert() 才能产出事件；指标脚本调用 alert() 会直接报错。
-频率由脚本决定，规则不覆盖。
+frequency 声明默认频率，警报规则可以覆盖。
 
 ```ts
 defineAlert({
@@ -339,8 +350,9 @@ alert(message: string): void
 
 输出一条实时警报事件。
 
-只在最后一根实时 bar 上产出；只能在 defineAlert 声明的脚本中调用。
+只在当前实时帧对应的 K 线上产出，只能在 defineAlert 声明的脚本中调用。
 频率、冷却与投递由宿主的警报规则决定。
+参考线可用 alert.line(plotRef, binding) 声明与规则参数的绑定，绑定不参与绘图。
 
 <a id="derive"></a>
 

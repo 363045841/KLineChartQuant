@@ -130,15 +130,15 @@ describe('calculation feed pump', () => {
     expect(frames[1]!.start).toBe(start)
   })
 
-  it('keeps a close signal that arrived earlier in the same window', () => {
+  it('marks the merged frame realtime only when the newest update still is', () => {
     const { pump, frames, flush } = harness()
     prime(pump)
 
-    pump.push(update({ closedBarTime: 2 }))
-    pump.push(update())
+    pump.push(update({ realtime: true }))
+    pump.push(update({ realtime: false }))
     flush()
 
-    expect(frames[1]!.closedBarTime).toBe(2)
+    expect(frames[1]!.realtime).toBe(false)
   })
 
   it('publishes one frame per series with separate revisions', () => {

@@ -101,11 +101,13 @@ defineIndicator({
 
 警报脚本用 `defineAlert` 声明，与指标共用同一套执行链路，但没有渲染位置，也不会出现在指标面板中。
 `alert(message)` 产生一条实时警报事件；历史加载、前插与回放中的调用会被运行时丢弃，
-只有最后一根实时 bar 能产生事件。警报脚本源码必须包含直接的 `alert()` 调用，否则注册期报错；
+只有当前实时帧对应的 K 线能产生事件。警报脚本源码必须包含直接的 `alert()` 调用，否则注册期报错；
 指标脚本调用 `alert()` 同样会报错。
 
-`frequency` 是警报的必填声明，决定同一根 bar 内允许触发几次：
-`once` / `per-bar` / `per-bar-close` / `all`。规则不覆盖该值，只负责冷却、过期与投递。
+`frequency` 声明默认频率，规则可覆盖：`once` / `per-bar` / `per-bar-close` / `all`。
+收盘模式只在收盘帧判断警报条件。`session.includesEvent()` 检查实时事件是否在常规盘，可传入
+自定义时段字符串，例如 `session.includesEvent('0930-1600:23456')`。
+警报脚本可用 `plot.Line` 输出参考价，警报服务读取各列在最新 K 线上的值。
 
 ```js
 defineAlert({

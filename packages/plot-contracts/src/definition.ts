@@ -8,7 +8,7 @@ import type { Bar } from './bar.js'
 import type { Format } from './format.js'
 import type { IndicatorMarketContext, Timeframe } from './market.js'
 import type { IndicatorSeries } from './plots.js'
-import type { ScriptAlertEvent, ScriptAlertFrequency } from './scriptAlert.js'
+import type { ScriptAlertEvent, ScriptAlertFrequency, AlertLineReference } from './scriptAlert.js'
 
 /** 脚本声明种类；由使用的声明函数决定，不允许调用方自定义。 */
 export type ScriptDefinitionKind =
@@ -92,6 +92,8 @@ export interface IndicatorComputeResult {
   readonly series: IndicatorSeries
   /** 本次运行产生的实时警报事件；指标通常为空。 */
   readonly alerts?: readonly ScriptAlertEvent[]
+  /** 警报参考线与规则参数的绑定；指标为空。 */
+  readonly alertReferences?: readonly AlertLineReference[]
 }
 
 /** 计算选项；新增字段不需要改动所有实现。 */
@@ -103,7 +105,7 @@ export interface IndicatorComputeOptions<P> {
   /** 本次行情变化；缺省按 reset 处理。 */
   readonly change?: import('./compute.js').ComputeChange
   /** 最后一根 bar 是否为实时 bar；只有实时运行可以产生警报。 */
-  readonly live?: boolean
+  readonly realtime?: import('./scriptAlert.js').ScriptRealtimeBar
 }
 
 /** 可复用的计算端口；同一个定义身份拥有独立会话。 */

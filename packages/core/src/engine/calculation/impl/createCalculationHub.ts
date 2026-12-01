@@ -210,32 +210,37 @@ export function createCalculationHub(options: CalculationHubOptions): Calculatio
       definitionId: request.definitionId,
       dataRevision: feed.dataRevision,
       timestamps: feed.timestamps,
-      ...(feed.closedBarTime === undefined ? {} : { closedBarTime: feed.closedBarTime }),
+      realtime: feed.realtime,
     }
     if (!calculator) {
       return Object.freeze({
         ...base,
         series: undefined,
         alerts: Object.freeze([]),
+        alertReferences: Object.freeze([]),
         error: Object.freeze({
           message: `Unknown calculation definition: ${request.definitionId}`,
         }),
       })
     }
     const context = options.marketData?.(feed.data, feed.market)
+    const realtime = request.closeOnly
+      ? (feed.realtime?.closed ? feed.realtime : undefined)
+      : (feed.realtime?.barTime === feed.timestamps.at(-1) ? feed.realtime : undefined)
     try {
       const output = await calculator.compute(
         feed.data,
         request.inputs,
         context ? { ...context, signal } : undefined,
         feed.change,
-        feed.live,
+        realtime,
       )
       if (signal.aborted) return null
       return Object.freeze({
         ...base,
         series: output.series,
         alerts: Object.freeze(output.alerts ?? []),
+        alertReferences: Object.freeze(output.alertReferences ?? []),
       })
     } catch (error) {
       if (signal.aborted) return null
@@ -243,6 +248,7 @@ export function createCalculationHub(options: CalculationHubOptions): Calculatio
         ...base,
         series: undefined,
         alerts: Object.freeze([]),
+        alertReferences: Object.freeze([]),
         error: toFailure(error),
       })
     }
@@ -379,7 +385,7 @@ export function createCalculationHub(options: CalculationHubOptions): Calculatio
       // 硬上限：极端情况下也不让积压无限增长，收线帧永不丢。
       while (existing.queued.length > MAX_QUEUED_WORKS) {
         const index = existing.queued.findIndex(
-          (queued) => queued.snapshot.closedBarTime === undefined,
+          (queued) => queued.snapshot.realtime === undefined,
         )
         if (index < 0) break
         const dropped = existing.queued.splice(index, 1)[0]

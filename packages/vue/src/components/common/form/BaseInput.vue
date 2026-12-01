@@ -33,7 +33,8 @@
     { variant: 'default', type: 'text' },
   )
 
-  const model = defineModel<string>({ required: true })
+  // Vue 会把 type=number 的输入转为数值。共享组件的模型始终向调用方提供字符串。
+  const model = defineModel<string>({ required: true, set: (value) => String(value) })
   const field = useTemplateRef<HTMLInputElement>('field')
 
   defineExpose({

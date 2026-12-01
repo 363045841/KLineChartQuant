@@ -18,7 +18,6 @@ it('returns live alerts from the worker and keeps history silent', async () => {
       bars,
       change: { kind: 'reset', start: 0, revision: 0 },
       params: {},
-      live: false,
     })
     expect(history.alerts).toEqual([])
     expect(history.series.plots).toHaveLength(0)
@@ -27,7 +26,7 @@ it('returns live alerts from the worker and keeps history silent', async () => {
       bars,
       change: { kind: 'update', start: 1, revision: 1 },
       params: {},
-      live: true,
+      realtime: { barTime: 2, time: 2, closed: false },
     })
     expect(live.alerts).toHaveLength(1)
     expect(live.alerts[0]).toEqual({
@@ -39,4 +38,3 @@ it('returns live alerts from the worker and keeps history silent', async () => {
     worker.dispose()
   }
 })
-

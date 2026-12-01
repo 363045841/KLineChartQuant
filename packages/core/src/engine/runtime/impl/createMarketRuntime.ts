@@ -100,8 +100,7 @@ export function createMarketRuntime(options: MarketRuntimeOptions): MarketRuntim
         timestamps: frame.data.map((bar) => bar.timestamp),
         data: frame.data,
         change: toComputeChange(frame.kind, frame.start, frame.revision),
-        live: frame.live,
-        ...(frame.closedBarTime === undefined ? {} : { closedBarTime: frame.closedBarTime }),
+        ...(frame.realtime === undefined ? {} : { realtime: frame.realtime }),
         market: { selection: frame.selection, instrument: frame.instrument },
       })
     },
@@ -129,7 +128,7 @@ export function createMarketRuntime(options: MarketRuntimeOptions): MarketRuntim
       calculation.removeFeed(feedKey)
       return
     }
-    const { change, instrument, liveBarTime, closedBarTime } = update
+    const { change, instrument, realtime } = update
     if (!change.data.length) return
     diagnostics.push(feedKey)
     feedPump.push({
@@ -138,8 +137,7 @@ export function createMarketRuntime(options: MarketRuntimeOptions): MarketRuntim
       data: change.data,
       kind: change.kind,
       start: change.start,
-      live: liveBarTime !== undefined && liveBarTime === change.data.at(-1)?.timestamp,
-      ...(closedBarTime === undefined ? {} : { closedBarTime }),
+      realtime,
     })
   })
 

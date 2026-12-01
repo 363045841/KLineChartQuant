@@ -16,6 +16,7 @@ import { useToast } from '@vue-src/composables/toast/useToast.js'
 import type { Component } from 'vue'
 import { computed, type Ref, ref } from 'vue'
 import IconTablerCheck from '~icons/tabler/check'
+import IconTablerBellPlus from '~icons/tabler/bell-plus'
 import IconTablerCopy from '~icons/tabler/copy'
 import IconTablerEraser from '~icons/tabler/eraser'
 import IconTablerMinus from '~icons/tabler/minus'
@@ -29,6 +30,7 @@ export const CHART_CONTEXT_MENU_ITEM = {
   COPY_PRICE: 'copy-price',
   LOCK_CROSSHAIR: 'crosshair.lock',
   DRAW_HORIZONTAL_LINE: 'drawing.horizontalLine',
+  CREATE_ALERT: 'alert.create',
   CLEAR_INDICATORS: 'indicator.clearAll',
   SETTINGS: 'settings.open',
 } as const
@@ -38,6 +40,7 @@ const ICONS: Readonly<Record<string, Component>> = {
   [CHART_CONTEXT_MENU_ITEM.RESET]: IconTablerRefresh,
   [CHART_CONTEXT_MENU_ITEM.COPY_PRICE]: IconTablerCopy,
   [CHART_CONTEXT_MENU_ITEM.DRAW_HORIZONTAL_LINE]: IconTablerMinus,
+  [CHART_CONTEXT_MENU_ITEM.CREATE_ALERT]: IconTablerBellPlus,
   [CHART_CONTEXT_MENU_ITEM.CLEAR_INDICATORS]: IconTablerEraser,
   [CHART_CONTEXT_MENU_ITEM.SETTINGS]: IconTablerSettings,
 }
@@ -50,6 +53,7 @@ const MENU_ITEMS: ReadonlyArray<MenuItemDeclaration> = [
     group: 'price',
     label: '绘制水平线',
   },
+  { id: CHART_CONTEXT_MENU_ITEM.CREATE_ALERT, group: 'alert', label: '新建警报' },
   { id: CHART_CONTEXT_MENU_ITEM.LOCK_CROSSHAIR, group: 'crosshair', label: '锁定垂直光标' },
   {
     id: CHART_CONTEXT_MENU_ITEM.CLEAR_INDICATORS,
@@ -85,12 +89,16 @@ export interface ChartContextMenuOptions {
   readonly controller: Readonly<Ref<ChartContextMenuController | null>>
   /** 图表命令注册表；重置与设置调用与工具栏、快捷键同一份命令。 */
   readonly commands: CommandRegistry | null
+  readonly createAlert?: (priceText: string) => void
+  readonly canCreateAlert?: () => boolean
 }
 
 export function useChartContextMenu(options: ChartContextMenuOptions) {
   const toast = useToast()
   // 打开瞬间快照十字线价格、K 线下标与所在 pane：指针移入菜单会触发 pointerleave 并清空 crosshair。
   const price = ref<number | null>(null)
+  // 新建警报的预填价在打开菜单时格式化一次，菜单文案与表单共用这份文本。
+  const alertPriceText = ref<string | null>(null)
   const crosshairIndex = ref<number | null>(null)
   // 水平线必须落在十字线所在 pane，价格轴按 pane 独立，不能固定用主图。
   const activePaneId = ref<string | null>(null)
@@ -109,8 +117,11 @@ export function useChartContextMenu(options: ChartContextMenuOptions) {
     () => false,
   )
 
-  /** 菜单项文案；复制价格与绘制水平线都带上当前十字线价格。 */
+  /** 菜单项文案；复制价格、绘制水平线与新建警报都带上打开瞬间的价格。 */
   function labelOf(item: MenuItemDeclaration): string {
+    if (item.id === CHART_CONTEXT_MENU_ITEM.CREATE_ALERT && alertPriceText.value !== null) {
+      return `在 ${alertPriceText.value} 新建警报`
+    }
     const text = formatPrice(price.value)
     if (item.id === CHART_CONTEXT_MENU_ITEM.COPY_PRICE) {
       return text === null ? item.label : `${item.label} ${text}`
@@ -133,6 +144,7 @@ export function useChartContextMenu(options: ChartContextMenuOptions) {
   function disabledOf(item: MenuItemDeclaration): boolean {
     if (item.id === CHART_CONTEXT_MENU_ITEM.RESET) return options.controller.value === null
     if (item.id === CHART_CONTEXT_MENU_ITEM.COPY_PRICE) return price.value === null
+    if (item.id === CHART_CONTEXT_MENU_ITEM.CREATE_ALERT) return alertPriceText.value === null
     if (item.id === CHART_CONTEXT_MENU_ITEM.LOCK_CROSSHAIR) {
       return !crosshairLocked.value && crosshairIndex.value === null
     }
@@ -144,7 +156,9 @@ export function useChartContextMenu(options: ChartContextMenuOptions) {
   }
 
   const groups = computed<ReadonlyArray<DropMenuGroup>>(() =>
-    buildMenuGroups(MENU_ITEMS, (item) => ({
+    buildMenuGroups(MENU_ITEMS.filter((item) => (
+      item.id !== CHART_CONTEXT_MENU_ITEM.CREATE_ALERT || options.canCreateAlert?.()
+    )), (item) => ({
       id: item.id,
       label: labelOf(item),
       icon: iconOf(item),
@@ -154,15 +168,22 @@ export function useChartContextMenu(options: ChartContextMenuOptions) {
   )
 
   /** 每次打开前刷新十字线快照；没有有效指针位置时复制与锁定保持禁用。 */
-  function captureCrosshair(): void {
+  function captureCrosshair(mainPrice: number | null = null): void {
     const state = options.controller.value?.interactionState.peek()
     price.value = state?.crosshairPrice ?? null
     crosshairIndex.value = state?.crosshairIndex ?? null
     activePaneId.value = state?.activePaneId ?? null
+    alertPriceText.value = options.canCreateAlert?.() && mainPrice !== null && Number.isFinite(mainPrice)
+      ? formatPrice(mainPrice)
+      : null
   }
 
   /** 菜单选择：复制与锁定本地处理，清空指标走 controller 聚合命令，其余交给命令层。 */
   function select(itemId: string): void {
+    if (itemId === CHART_CONTEXT_MENU_ITEM.CREATE_ALERT) {
+      if (alertPriceText.value !== null) options.createAlert?.(alertPriceText.value)
+      return
+    }
     if (itemId === CHART_CONTEXT_MENU_ITEM.COPY_PRICE) {
       void copyPrice()
       return
