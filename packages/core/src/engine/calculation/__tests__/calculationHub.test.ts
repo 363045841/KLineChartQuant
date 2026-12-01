@@ -187,7 +187,7 @@ describe('calculation hub', () => {
     hub.dispose()
   })
 
-  it('keeps only the newest revision waiting and commits the newest result', async () => {
+  it('commits the finished revision before running the queued one, then catches up', async () => {
     const gate = deferred<{ series: number }>()
     let startRevision = 0
     const identity = {}
@@ -211,7 +211,43 @@ describe('calculation hub', () => {
     gate.resolve({ series: 1 })
 
     await vi.waitFor(() => expect(sink.commits.at(-1)?.dataRevision).toBe(2))
-    expect(sink.commits.every((commit) => commit.dataRevision === 2)).toBe(true)
+    // 落后一版先提交，再补一版追平；提交序号只前进，不回头。
+    expect(sink.commits.map((commit) => commit.dataRevision)).toEqual([1, 2])
+    hub.dispose()
+  })
+
+  it('keeps committing while revisions keep arriving instead of starving', async () => {
+    const gates = [
+      deferred<{ series: number }>(),
+      deferred<{ series: number }>(),
+      deferred<{ series: number }>(),
+    ]
+    let started = 0
+    const identity = {}
+    const hub = createCalculationHub({
+      resolveDefinition: () =>
+        definition(async () => gates[Math.min(started++, 2)]!.promise, { identity }),
+    })
+    const sink = collect()
+    const client = hub.createClient('a', sink.handlers)
+    hub.updateFeed(feed(1))
+    client.setPlan([plan()])
+    await vi.waitFor(() => expect(started).toBe(1))
+
+    // 计算期间行情推进两版：旧实现会一直排队重算、永远不提交。
+    hub.updateFeed(feed(2))
+    hub.updateFeed(feed(3))
+    gates[0]!.resolve({ series: 1 })
+
+    await vi.waitFor(() => expect(sink.commits.length).toBeGreaterThanOrEqual(1))
+    expect(sink.commits[0]!.dataRevision).toBeLessThan(3)
+
+    gates[1]!.resolve({ series: 2 })
+    gates[2]!.resolve({ series: 3 })
+    await vi.waitFor(() => expect(sink.commits.at(-1)?.dataRevision).toBe(3))
+
+    const revisions = sink.commits.map((commit) => commit.dataRevision)
+    expect(revisions).toEqual([...revisions].sort((left, right) => left - right))
     hub.dispose()
   })
 

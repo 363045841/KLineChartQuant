@@ -25,13 +25,24 @@ import { createCalculationKey } from './canonical.js'
 /** 预览结果保留份数；超出后按最久未使用淘汰。 */
 const PREVIEW_RESULT_LIMIT = 16
 
+/** 同一条计算链最多积压几版等待；只裁非收线帧，保证警报能看到收线。 */
+const MAX_QUEUED_WORKS = 8
+
+/** 一次提交的标记：判断还有没有更新鲜的结果可提交。 */
+interface CommittedMark {
+  /** 已提交结果对应的行情修订；落后当前行情时由后续调度追平。 */
+  readonly revision: number
+  /** 提交时的计划版本；计划变了即使行情没动也要重新提交。 */
+  readonly planVersion: number
+}
+
 interface ClientState {
   readonly id: string
   readonly handlers: CalculationClientHandlers
   plan: readonly FeedPlan[]
   planVersion: number
-  /** feed 上一次已提交的修订身份；避免同一版本重复回调。 */
-  readonly committed: Map<FeedKey, string>
+  /** 每个 feed 上一次的提交标记；避免同一份结果重复回调。 */
+  readonly committed: Map<FeedKey, CommittedMark>
   disposed: boolean
 }
 
@@ -235,27 +246,35 @@ export function createCalculationHub(options: CalculationHubOptions): Calculatio
     }
   }
 
-  /** 提交一个消费者在某份行情上的完整结果；不完整就等下一次任务完成。 */
+  /**
+   * 提交一个消费者在某份行情上的完整结果；不完整就等下一次任务完成。
+   *
+   * 只要求结果不比当前行情新，不要求严格等于最新修订。实时行情在计算期间推进会
+   * 让「等于最新修订」永远不成立，指标因此一直停在等待状态；落后一版先提交，
+   * 随后由本函数排一次追平。
+   */
   function commitClient(client: ClientState, feedKey: FeedKey): void {
     if (disposed || client.disposed || !client.handlers.onCommit) return
     const feed = feeds.get(feedKey)
     if (!feed) return
     const entry = client.plan.find((item) => item.feed === feedKey)
     if (!entry) return
-    const revision = `${feed.dataRevision}:${client.planVersion}`
-    if (client.committed.get(feedKey) === revision) return
     const results = new Map<string, CalculationResult>()
+    let revision = feed.dataRevision
     for (const request of entry.requests) {
       const stored = store.get(internalKey(feedKey, request.key))
-      if (!isFresh(stored, feed)) return
-      results.set(request.key, stored!)
+      // 结果必须已算出，且不能来自比当前行情更新的数据。
+      if (stored === undefined || stored.dataRevision > feed.dataRevision) return
+      revision = Math.min(revision, stored.dataRevision)
+      results.set(request.key, stored)
     }
-    client.committed.set(feedKey, revision)
-    client.handlers.onCommit({
-      feed: feedKey,
-      dataRevision: feed.dataRevision,
-      results,
-    })
+    const mark = client.committed.get(feedKey)
+    const planChanged = mark?.planVersion !== client.planVersion
+    if (!planChanged && mark !== undefined && revision <= mark.revision) return
+    client.committed.set(feedKey, { revision, planVersion: client.planVersion })
+    client.handlers.onCommit({ feed: feedKey, dataRevision: revision, results })
+    // 结果落后当前行情时补排一版，把提交追平到最新数据。
+    if (revision < feed.dataRevision) scheduleFeed(feedKey)
   }
 
   /** 该行情上的全部消费者都尝试提交；零任务也会得到一次提交。 */
@@ -306,6 +325,9 @@ export function createCalculationHub(options: CalculationHubOptions): Calculatio
         }
       }
     }
+    // 每完成一版都先尝试提交：队列里还有下一版时也要把这一版画出来，
+    // 否则行情持续更新会让提交永远轮不到（指标一直停在等待状态）。
+    commitFeed(work.feedKey)
     if (lanes.get(work.internalKey) !== current) return
     current.running = undefined
     const next = current.queued.shift()
@@ -319,7 +341,6 @@ export function createCalculationHub(options: CalculationHubOptions): Calculatio
       calculators.get(work.internalKey)?.dispose?.()
       calculators.delete(work.internalKey)
     }
-    commitFeed(work.feedKey)
 
     // 运行期间行情又前进了：用最新快照再排一版，旧结果不会被提交。
     const live = feeds.get(work.feedKey)
@@ -342,14 +363,24 @@ export function createCalculationHub(options: CalculationHubOptions): Calculatio
         (work) => work.snapshot.dataRevision === feed.dataRevision,
       )
       if (matching) return matching
+      const work = createWork(feedKey, feed, request)
+      // 有消费者要逐次结果（警报）时不能丢中间版本；只有纯提交型消费者才裁剪。
       const ordered = [...(desired.get(internal)?.clients ?? [])].some(
         (id) => clients.get(id)?.handlers.onResult,
       )
       if (!ordered && !previewKeys.has(internal)) {
-        for (const work of existing.queued.splice(0)) work.complete(null)
+        for (const stale of existing.queued.splice(0)) stale.complete(null)
       }
-      const work = createWork(feedKey, feed, request)
       existing.queued.push(work)
+      // 硬上限：极端情况下也不让积压无限增长，收线帧永不丢。
+      while (existing.queued.length > MAX_QUEUED_WORKS) {
+        const index = existing.queued.findIndex(
+          (queued) => queued.snapshot.closedBarTime === undefined,
+        )
+        if (index < 0) break
+        const dropped = existing.queued.splice(index, 1)[0]
+        dropped?.complete(null)
+      }
       return work
     }
     const work = createWork(feedKey, feed, request)
