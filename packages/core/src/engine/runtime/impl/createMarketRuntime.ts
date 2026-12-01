@@ -88,6 +88,8 @@ export function createMarketRuntime(options: MarketRuntimeOptions): MarketRuntim
       })
     },
     schedule: scheduleMergeWindow,
+    // 背压：上一版指标还没算完就先攒着行情，避免重指标被逐帧全量重算。
+    ready: (feedKey) => !calculation.busy(feedKey),
   })
 
   const unsubscribeBars = data.subscribeBars((selection, update) => {

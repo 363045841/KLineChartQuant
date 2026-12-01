@@ -251,6 +251,24 @@ describe('calculation hub', () => {
     hub.dispose()
   })
 
+  it('reports the feed as busy only while a calculation is in flight', async () => {
+    const gate = deferred<{ series: number }>()
+    const identity = {}
+    const hub = createCalculationHub({
+      resolveDefinition: () => definition(async () => gate.promise, { identity }),
+    })
+    const sink = collect()
+    const client = hub.createClient('a', sink.handlers)
+    hub.updateFeed(feed(1))
+    client.setPlan([plan()])
+
+    await vi.waitFor(() => expect(hub.busy(FEED)).toBe(true))
+    gate.resolve({ series: 1 })
+    await vi.waitFor(() => expect(sink.commits).toHaveLength(1))
+    expect(hub.busy(FEED)).toBe(false)
+    hub.dispose()
+  })
+
   it('does not recompute an unchanged revision and recomputes after definition invalidation', async () => {
     let calls = 0
     const identity = {}

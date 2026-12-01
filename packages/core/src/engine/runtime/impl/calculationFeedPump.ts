@@ -70,6 +70,8 @@ function mergeUpdates(
 export function createCalculationFeedPump(options: {
   readonly publish: (frame: CalculationFeedFrame) => void
   readonly schedule: (run: () => void) => () => void
+  /** 该序列是否可以直接推送；忙时先把帧攒着，等计算完成再推（背压）。 */
+  readonly ready?: (feedKey: string) => boolean
 }): CalculationFeedPump {
   const pending = new Map<string, CalculationFeedUpdate>()
   /** 已推送过至少一帧的序列；首帧立即推送，读方不用等合并窗口。 */
@@ -82,12 +84,18 @@ export function createCalculationFeedPump(options: {
   function flush(): void {
     cancelScheduled = null
     if (disposed) return
-    const frames = [...pending.values()]
-    pending.clear()
-    for (const update of frames) {
+    let deferred = false
+    for (const [key, update] of pending) {
+      // 上一版还没算完就继续攒：重指标不会因为行情快而被反复全量重算。
+      if (options.ready !== undefined && !options.ready(key)) {
+        deferred = true
+        continue
+      }
+      pending.delete(key)
       revision += 1
       options.publish({ ...update, revision })
     }
+    if (deferred) cancelScheduled = options.schedule(flush)
   }
 
   return {
@@ -95,12 +103,14 @@ export function createCalculationFeedPump(options: {
       if (disposed) return
       const key = seriesSelectionKey(update.selection)
       // 首帧没有可合并的对象，直接推送：读方（Agent、警报）不必等一个窗口。
-      if (!known.has(key)) {
+      const ready = options.ready === undefined || options.ready(key)
+      if (!known.has(key) && ready) {
         known.add(key)
         revision += 1
         options.publish({ ...update, revision })
         return
       }
+      known.add(key)
       const previous = pending.get(key)
       pending.set(key, previous === undefined ? update : mergeUpdates(previous, update))
       cancelScheduled ??= options.schedule(flush)

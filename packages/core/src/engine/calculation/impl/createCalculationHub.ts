@@ -481,6 +481,16 @@ export function createCalculationHub(options: CalculationHubOptions): Calculatio
       return feeds.get(feed)?.dataRevision
     },
 
+    busy(feed) {
+      if (disposed) return false
+      const prefix = `${feed}\u0000`
+      for (const [key, lane] of lanes) {
+        if (!key.startsWith(prefix)) continue
+        if (lane.running !== undefined || lane.queued.length > 0) return true
+      }
+      return false
+    },
+
     removeFeed(feedKey) {
       if (disposed) return
       feeds.delete(feedKey)

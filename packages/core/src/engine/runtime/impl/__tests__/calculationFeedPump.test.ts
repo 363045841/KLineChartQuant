@@ -53,7 +53,7 @@ function update(overrides: Partial<CalculationFeedUpdate> = {}): CalculationFeed
 }
 
 /** 手工调度器：测试在需要时才冲刷，不依赖真实定时器。 */
-function harness() {
+function harness(ready?: (feedKey: string) => boolean) {
   const frames: CalculationFeedFrame[] = []
   let scheduled: (() => void) | null = null
   const pump = createCalculationFeedPump({
@@ -64,6 +64,7 @@ function harness() {
         scheduled = null
       }
     },
+    ...(ready === undefined ? {} : { ready }),
   })
   return {
     pump,
@@ -155,6 +156,22 @@ describe('calculation feed pump', () => {
       'TEST',
       'OTHER',
     ])
+  })
+
+  it('defers while the feed is busy and publishes after it goes idle', () => {
+    let busy = true
+    const { pump, frames, flush } = harness(() => !busy)
+
+    pump.push(update())
+    expect(frames).toHaveLength(0)
+
+    flush()
+    expect(frames).toHaveLength(0)
+
+    busy = false
+    flush()
+    expect(frames).toHaveLength(1)
+    expect(frames[0]!.revision).toBe(1)
   })
 
   it('drops the pending frame of a forgotten series', () => {
