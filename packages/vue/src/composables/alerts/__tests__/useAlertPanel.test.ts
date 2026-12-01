@@ -77,19 +77,16 @@ describe('useAlertPanel', () => {
     }
   })
 
-  it('edits parameters through the shared dialog values', async () => {
+  it('opens the selected rule in the shared editor', async () => {
     const { service, panel, dispose } = await setup()
     try {
       const rule = service.create(draft(CURRENT))
       await settle()
-      panel.openParams(rule)
-      expect(panel.paramsScript.value?.id).toBe('PriceCross')
-      expect(panel.paramsValues.value).toEqual({ price: 100 })
+      panel.openEditor(rule.id)
+      expect(panel.editor.value).toMatchObject({ rule: { id: rule.id, editorKind: 'script' }, script: { id: 'PriceCross' } })
 
-      panel.confirmParams({ price: 120 })
-      await settle()
-      expect(service.get(rule.id)?.inputs).toEqual({ price: 120 })
-      expect(panel.paramsVisible.value).toBe(false)
+      panel.closeEditor()
+      expect(panel.editor.value).toBeNull()
     } finally {
       await dispose()
     }
@@ -135,14 +132,14 @@ describe('useAlertPanel', () => {
   })
 
   it('reports a missing script instead of opening an empty params dialog', async () => {
-    const { service, panel, dispose } = await setup()
+    const { service, definitions, panel, dispose } = await setup()
     try {
       const rule = service.create(draft(CURRENT))
+      definitions.clear()
       await settle()
-      const missing = { ...rule, definitionId: 'MissingScript' }
 
-      panel.openParams(missing)
-      expect(panel.paramsVisible.value).toBe(false)
+      panel.openEditor(rule.id)
+      expect(panel.editor.value).toBeNull()
       expect(panel.error.value).toContain('脚本不可用')
     } finally {
       await dispose()

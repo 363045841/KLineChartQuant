@@ -91,9 +91,9 @@ export function createScriptExecutor(
     params: Readonly<Record<string, number | string | boolean>>,
     market?: IndicatorMarketContext,
     change: ComputeChange = { kind: 'reset', start: 0, revision: 0 },
-    live?: boolean,
+    realtime?: import('@363045841yyt/klinechart-plot-contracts').ScriptRealtimeBar,
   ): Promise<ScriptRunResult> {
-    if (market === undefined) return worker.run(handle, { bars, change, params, live })
+    if (market === undefined) return worker.run(handle, { bars, change, params, realtime })
     let snapshots = requestSnapshots.get(handle)
     if (!snapshots) {
       snapshots = new Map<string, RequestSnapshotState>()
@@ -105,7 +105,7 @@ export function createScriptExecutor(
       change,
       params,
       context,
-      live,
+      realtime,
       signal: market.signal,
     })
   }
@@ -187,7 +187,7 @@ export function createScriptExecutor(
           params,
           options.market,
           options.change,
-          options.live,
+          options.realtime,
         )
       }
       return Object.assign(run, { dispose: release })

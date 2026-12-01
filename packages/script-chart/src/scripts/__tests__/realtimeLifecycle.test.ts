@@ -133,7 +133,6 @@ describe('realtime script lifecycle', () => {
       data,
       timestamps,
       change: { kind: 'reset', start: 0, revision: dataRevision },
-      live: true,
     })
     client.setPlan([
       {
@@ -170,4 +169,3 @@ describe('realtime script lifecycle', () => {
     }
   })
 })
-

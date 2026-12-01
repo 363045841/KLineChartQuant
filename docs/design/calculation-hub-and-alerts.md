@@ -7,21 +7,31 @@
 - `MarketRuntime` 持有行情宿主、实例级定义注册表、`MarketDataService`、`CalculationHub` 与市场时段；Worker 池由脚本执行服务持有。图表和警报只持有自己的 client 与 feed。
 - 图表与警报是平级消费者：图表用 `onCommit` 取最新完整结果，警报用 `onResult` 逐次消费。任何一方销毁都不释放中枢。
 - 定义注册表随运行时创建，不再有全局注册表。定义替换时注册表写入新的元数据对象，计算层据此换掉旧计算器并让中枢丢弃旧结果。
-- 警报规则身份是 `(脚本, 品种, 参数)`；同一脚本可以在多个品种上各有一条规则，选择器按当前品种投影规则。
-- 运行时由 `createMarketRuntime({ market, definitions, clock })` 创建；图表与警报分别通过 `createChartController({ runtime })` 与 `createAlertRuntime({ runtime, rules, fires, limits, onError })` 接入。警报的时间取自 `runtime.clock`，容量与错误出口由宿主显式给出。两者都从 `runtime.data` 取数，没有图表时警报仍按同一服务运行。
+- 每条规则使用独立 ID。同品种上的同一脚本可以创建多条规则。行情序列、定义、参数和求值时机相同的规则共用计算，各自记录和投递事件。
+- 运行时由 `createMarketRuntime({ market, definitions, clock })` 创建。图表通过 `createChartController({ runtime })` 接入，警报通过 `createAlertRuntime({ runtime, store, onError })` 接入。两者都从 `runtime.data` 取数，没有图表时警报仍运行。
 
 ## 行情与计算
 
-- `MarketDataService` 按序列向计算 Hub 发布修订，图表与警报只登记计算需求。`closedBarTime` 取自上游收盘帧的时间戳。
+- `MarketDataService` 随序列修订发布实时帧的 K 线时间、事件时间和收盘标记。历史加载只提供序列修订。
 - 视图读取最新完整结果。警报按顺序接收每次计算结果，因此中间的上穿或收盘帧不会被更新的快照替代。
 - `barstate.prevPrice` 读取同一根 K 线上一次实时更新价。实时首笔与历史计算返回 `undefined`。`close[0]` 是当前 K 线的最新价格。
-- 指标和警报共用计算输出。警报事件随 `alerts` 返回，只有本次更新的实时末根可以产出事件。
+- 指标和警报共用计算输出。警报只在本次实时帧对应的 K 线上产出事件，已收盘 K 线可在下一根形成后结算。
 - `CalculationDefinition.identity` 直接取自定义注册表的元数据对象；同一对象表示同一份实现，计算器跨修订复用，替换定义则换新身份并销毁旧会话。
 
 ## 脚本与规则
 
-- `defineAlert({ version, name, frequency, title?, info?, onBar })` 声明警报。频率由脚本声明并贯穿目录与规则求值。编译器检查源码是否有直接的 `alert()` 调用，运行时按条件执行。
-- 指标与警报各有一份选择器投影。规则的 `script` 字段引用稳定定义 ID 和参数覆盖项。计算使用最新的脚本默认值。警报文档只接受当前版本，不做旧字段迁移。
-- `once` 在首次接受事件后终止，状态随规则保存。`per-bar` 每根 K 线接受第一条事件。`all` 接受每条事件。`per-bar-close` 保留当前 K 线最后一条事件，在收到同一根 K 线的收盘帧时结算。
+- `defineAlert({ version, name, frequency, title?, info?, onBar })` 声明警报。规则可以覆盖脚本声明的默认频率。编译器检查源码是否有直接的 `alert()` 调用。
+- 规则通过 `definitionId` 引用脚本，`inputs` 保存实例参数。计算合并脚本默认值。内置价格脚本按参数判断常规交易时段或自定义时段。实时计算使用行情事件时间，收盘按对应 K 线的结束边界计算。
+- `once` 在首次接受事件后终止，完成时间随规则保存。`per-bar` 每根 K 线接受第一条事件。`all` 接受每条事件。`per-bar-close` 在收到收盘帧时使用对应 K 线重新判断。
 - 新建、编辑和启用规则后，从下一次行情更新开始消费事件。停用规则仍然引用脚本。默认工作区在删除脚本或文件夹前检查规则引用。
 - 服务记录已触发事件，并按规则渠道投递。图表卡片订阅 `in-app`；声音订阅 `sound`，需要在规则上显式开启，浏览器允许播放后生效。其他宿主可通过 `subscribeNotifications` 接入。
+
+## 图表参考线
+
+- 规则创建时保存 `editorKind`。右键创建的价格警报使用 `price-alert`，从脚本创建的实例使用 `script`。图表和侧栏按该字段打开编辑器，`definitionId` 继续标识计算脚本。
+
+- 内置价格脚本使用同一目标价判断条件和输出参考线。涨跌以所选周期的 `close[X]` 为基准。通道输出两条线，共用规则 ID。
+- 警报服务从已提交的计算结果投影生效规则的参考线。图表按品种和复权筛选，再用主图坐标轴投影价格。关闭按钮提交规则 ID，由服务停用规则并收起全部参考线。暂停、完成和已过期规则仍保留在列表中。
+- 脚本随参考价输出可编辑参数及其价格换算关系。拖动期间只更新图表预览；松手提交一次参数修改，参考线按计算任务身份与中枢提交结果交接。
+
+- 警报参考线与规则输入的绑定由脚本通过 `alert.line` 单独声明，随运行结果进入 `ScriptSessionOutput.alertReferences` 与计算结果的同级字段；绘图点与绘图选项不携带警报字段。

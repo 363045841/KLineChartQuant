@@ -1,20 +1,29 @@
 <!--
   警报面板：按品种分组展示全部规则，占满工作台侧栏面板。
   - 列表自身滚动，间距对齐自选股面板：组间 2px、组头/行上下 4px、行间 0；
-  - 新建由独立 AlertAddDialog 承担，本组件只处理已有规则；
+  - 新建分模板与脚本两个入口：模板用当前收盘价预填，脚本打开独立选择弹窗；
   - 字号统一 12px，标题走 SidePanelHeader。
 -->
 <template>
   <section class="alert-panel" aria-label="警报">
     <SidePanelHeader title="警报">
       <template #actions>
-        <BaseTooltip content="添加警报" placement="bottom">
+        <BaseTooltip content="新建模板警报" placement="bottom">
           <BaseIconButton
-            label="添加警报"
+            label="新建模板警报"
+            :disabled="!templateDraft"
+            @click="templateOpen = true"
+          >
+            <IconTablerTemplate aria-hidden="true" />
+          </BaseIconButton>
+        </BaseTooltip>
+        <BaseTooltip content="新建脚本警报" placement="bottom">
+          <BaseIconButton
+            label="新建脚本警报"
             :disabled="!controller || !currentSpec"
             @click="addOpen = true"
           >
-            <IconTablerPlus aria-hidden="true" />
+            <IconTablerFileCode aria-hidden="true" />
           </BaseIconButton>
         </BaseTooltip>
       </template>
@@ -52,9 +61,6 @@
             >
               <div class="alert-rule__main">
                 <span class="alert-rule__label">{{ row.label }}</span>
-                <span v-if="row.name && row.name !== row.label" class="alert-rule__name">
-                  {{ row.name }}
-                </span>
 
                 <span v-if="row.rule.lastError" class="alert-rule__meta">
                   <BaseTooltip
@@ -77,7 +83,7 @@
                       class="alert-rule__action"
                       :label="`编辑参数：${row.label}`"
                       :disabled="row.paramsState === 'no-params'"
-                      @click="openParams(row.rule)"
+                      @click="openEditor(row.rule.id)"
                     >
                       <IconTablerSettings aria-hidden="true" />
                     </BaseIconButton>
@@ -121,15 +127,18 @@
       :enabled-source-names="enabledSourceNames"
     />
 
-    <ParamsDialog
-      v-if="paramsScript"
-      :visible="paramsVisible"
-      :definition-name="paramsScript.name"
-      :description="paramsScript.description"
-      :params="paramsScript.inputs"
-      :values="paramsValues"
-      @close="closeParams"
-      @confirm="confirmParams"
+    <PriceAlertDialog
+      v-if="templateOpen && templateDraft"
+      :alerts="templateDraft.alerts"
+      :script="templateDraft.script"
+      :target="templateDraft.target"
+      @close="templateOpen = false"
+    />
+
+    <AlertRuleEditor
+      v-if="editor"
+      :editor="editor"
+      @close="closeEditor"
     />
   </section>
 </template>
@@ -140,24 +149,27 @@
   } from '@363045841yyt/klinechart-core/controllers'
   import type { SymbolSpec } from '@363045841yyt/klinechart-core'
   import AlertAddDialog from '@vue-src/components/alert/AlertAddDialog.vue'
+  import AlertRuleEditor from '@vue-src/components/alert/AlertRuleEditor.vue'
+  import PriceAlertDialog from '@vue-src/components/alert/PriceAlertDialog.vue'
   import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
   import BaseEmptyState from '@vue-src/components/common/feedback/BaseEmptyState.vue'
   import ToggleSwitch from '@vue-src/components/common/form/ToggleSwitch.vue'
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
-  import ParamsDialog from '@vue-src/components/params/impl/ParamsDialog.vue'
   import type { SymbolItem } from '@vue-src/components/symbol/SymbolSelector.vue'
   import { useAlertPanel } from '@vue-src/composables/alerts/useAlertPanel.js'
+  import { useAlertTemplateDraft } from '@vue-src/composables/alerts/useAlertTemplateDraft.js'
   import { useAppRuntime } from '@vue-src/composables/runtime/useAppRuntime.js'
   import { useControllerSignal } from '@vue-src/composables/chart/useControllerSignal.js'
   import type { AggregationSourceDefinition } from '@vue-src/composables/market/useAggregationSources.js'
   import { fromSymbolInfo } from '@vue-src/composables/symbol/symbolSpec.js'
   import type { SymbolSearchFn } from '@vue-src/composables/symbol/useSymbolSearch.js'
   import SidePanelHeader from '@vue-src/features/side-panel/SidePanelHeader.vue'
-  import { computed, ref, toRef } from 'vue'
+  import { computed, ref, toRef, watch } from 'vue'
   import IconTablerAlertTriangle from '~icons/tabler/alert-triangle'
   import IconChevronDown from '~icons/tabler/chevron-down'
-  import IconTablerPlus from '~icons/tabler/plus'
+  import IconTablerFileCode from '~icons/tabler/file-code'
   import IconTablerSettings from '~icons/tabler/settings'
+  import IconTablerTemplate from '~icons/tabler/template'
   import IconTablerTrash from '~icons/tabler/trash'
 
   const props = defineProps<{
@@ -171,15 +183,27 @@
   }>()
 
   const addOpen = ref(false)
+  const templateOpen = ref(false)
   const runtime = useAppRuntime()
   const controllerRef = toRef(props, 'controller')
   // 当前品种与本地品种池都从控制器派生，新建规则默认沿用图表的品种、周期与复权。
   const symbols = useControllerSignal(controllerRef, (ctrl) => ctrl.symbols, () => [])
   const symbolCatalog = useControllerSignal(controllerRef, (ctrl) => ctrl.symbolCatalog, () => [])
+  const data = useControllerSignal(controllerRef, (ctrl) => ctrl.data, () => [])
   const currentSpec = computed<SymbolSpec | null>(() => symbols.value[0] ?? null)
   const instrumentPool = computed<readonly SymbolItem[]>(() =>
     symbolCatalog.value.map(fromSymbolInfo),
   )
+  const templateDraft = useAlertTemplateDraft(
+    () => runtime.alerts.value,
+    () => currentSpec.value,
+    () => data.value.at(-1)?.close,
+    runtime.market.definitions,
+  )
+  // 图表切换或数据清空时模板上下文会消失，避免残留一个无法提交的弹窗。
+  watch(templateDraft, (draft) => {
+    if (!draft) templateOpen.value = false
+  })
 
   const {
     error,
@@ -188,12 +212,9 @@
     toggleGroup,
     setEnabled,
     removeRule,
-    paramsScript,
-    paramsValues,
-    paramsVisible,
-    openParams,
-    closeParams,
-    confirmParams,
+    editor,
+    openEditor,
+    closeEditor,
   } = useAlertPanel({
     alerts: () => runtime.alerts.value,
     definitions: runtime.market.definitions,
@@ -329,8 +350,7 @@
     min-width: 0;
   }
 
-  .alert-rule__label,
-  .alert-rule__name {
+  .alert-rule__label {
     flex: 0 1 auto;
     min-width: 0;
     overflow: hidden;
@@ -338,15 +358,8 @@
     white-space: nowrap;
     font-size: var(--klc-text-12-font-size);
     line-height: var(--klc-text-12-line-height);
-  }
-
-  .alert-rule__label {
     color: var(--klc-color-ui-text);
     font-weight: var(--klc-text-label-12-font-weight);
-  }
-
-  .alert-rule__name {
-    color: var(--klc-color-ui-text-soft);
   }
 
   .alert-rule__meta {
@@ -398,8 +411,7 @@
   }
 
   /* 停用只压文字，不压操作列。 */
-  .alert-rule.is-disabled .alert-rule__label,
-  .alert-rule.is-disabled .alert-rule__name {
+  .alert-rule.is-disabled .alert-rule__label {
     color: var(--klc-color-ui-text-soft);
     font-weight: normal;
   }

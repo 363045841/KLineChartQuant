@@ -16,6 +16,7 @@ const instrument = makeSymbolSpec({ id: 'BTC', symbol: 'BTCUSDT', source: 'binan
 const symbol = { instrument, period: '1min', adjust: 'none' }
 const identity = resolveBarsSelection(symbol, 'original')
 const draft: AlertDraft = {
+  editorKind: 'script',
   name: 'PriceCross',
   definitionId: 'PriceCross',
   inputs: {},
@@ -69,8 +70,8 @@ async function setup(frequency: AlertFrequency, options: { maxLogs?: number } = 
     hub.updateFeed({
       identity: target, dataRevision: revision, timestamps: [time],
       data: [{ timestamp: time, close, open: close, high: close, low: close }],
-      change: { kind: 'reset', start: 0, revision }, live: true,
-      ...(closed ? { closedBarTime: time } : {}),
+      change: { kind: 'reset', start: 0, revision },
+      realtime: { barTime: time, time, closed },
     })
   }
   const push = (time: number, events: readonly number[], closed = false) =>
@@ -89,9 +90,9 @@ async function setup(frequency: AlertFrequency, options: { maxLogs?: number } = 
 describe('alert rules', () => {
   it.each<{ frequency: AlertFrequency; expected: number[] }>([
     { frequency: 'once', expected: [1] },
-    { frequency: 'per-bar', expected: [1, 4] },
-    { frequency: 'per-bar-close', expected: [3] },
-    { frequency: 'all', expected: [1, 2, 3, 4] },
+    { frequency: 'per-bar', expected: [1, 5] },
+    { frequency: 'per-bar-close', expected: [4] },
+    { frequency: 'all', expected: [1, 2, 3, 4, 5] },
   ])('applies $frequency consistently across a batch, close and rollover', async ({ frequency, expected }) => {
     const { hub, service, push } = await setup(frequency)
     const delivered: number[] = []
@@ -100,8 +101,8 @@ describe('alert rules', () => {
       service.create(draft)
       push(10, [1, 2])
       push(10, [3])
-      push(10, [], true)
-      push(20, [4])
+      push(10, [4], true)
+      push(20, [5])
       await vi.waitFor(() => expect(delivered).toEqual(expected))
       await vi.waitFor(() => expect(service.triggers.peek()).toHaveLength(expected.length))
       expect(service.triggers.peek().map((trigger) => trigger.price)).toEqual(expected.slice().reverse())
@@ -115,6 +116,7 @@ describe('alert rules', () => {
     const { hub, service } = await setup('all')
     const otherInstrument = makeSymbolSpec({ id: 'ETH', symbol: 'ETHUSDT', source: 'binance', period: '1min', adjust: 'none' }).instrument
     try {
+      expect(() => service.create({ ...draft, editorKind: 'price-alert' })).toThrow('Invalid alert editor and script combination')
       const btc = service.create(draft)
       const eth = service.create({
         ...draft,
@@ -268,7 +270,8 @@ describe('alert rules', () => {
       hub.updateFeed({
         identity, dataRevision: revision, timestamps: [timestamp],
         data: [{ timestamp, close: 1, open: 1, high: 1, low: 1 }],
-        change: { kind: 'reset', start: 0, revision }, live: true,
+        change: { kind: 'reset', start: 0, revision },
+        realtime: { barTime: timestamp, time: timestamp, closed: false },
       })
     try {
       // 恢复出的最近一根 bar 已经触发过，同 bar 不再追加。

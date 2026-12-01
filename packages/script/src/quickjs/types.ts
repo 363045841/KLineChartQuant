@@ -93,7 +93,7 @@ export interface PreparedScriptRunInput {
   readonly change: import('@363045841yyt/klinechart-plot-contracts').ComputeChange
   readonly params?: Readonly<Record<string, ScriptParamValue>>
   readonly context?: ScriptRequestContext
-  readonly live?: boolean
+  readonly realtime?: import('@363045841yyt/klinechart-plot-contracts').ScriptRealtimeBar
 }
 
 /** 一个源码版本的常驻执行会话；编译与运行态跨 tick 复用，释放时统一销毁。 */

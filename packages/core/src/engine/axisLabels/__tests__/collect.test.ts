@@ -76,7 +76,7 @@ function collect(
 }
 
 describe('collectAxisLabels', () => {
-  it('每个可见价格输出取最后一个有效值，颜色与格式跟随该点', () => {
+  it('可见窗口内取最右侧的有效值，颜色与格式跟随该点', () => {
     const labels = collect(
       [PRICE_AXIS],
       plotState({
@@ -100,6 +100,37 @@ describe('collectAxisLabels', () => {
       format: 'volume',
       background: '#00ff00',
     })
+  })
+
+  it.each<{
+    label: string
+    plot: Plot
+    visibleRange: { start: number; end: number }
+    value: number | null
+  }>([
+    {
+      label: '最新值在窗口外时取窗口内最右值',
+      plot: linePlot([1, 2, 3]),
+      visibleRange: { start: 0, end: 2 },
+      value: 2,
+    },
+    {
+      label: '窗口内全为空值时不产出标签',
+      plot: linePlot([Number.NaN, Number.NaN, 5]),
+      visibleRange: { start: 0, end: 2 },
+      value: null,
+    },
+    {
+      label: '正位移把点推入未来槽位时按显示下标取右端',
+      plot: linePlot([1, 2], { offset: 1 }),
+      visibleRange: { start: 0, end: 3 },
+      value: 2,
+    },
+  ])('$label', ({ plot, visibleRange, value }) => {
+    const labels = collect([PRICE_AXIS], plotState({ plots: [plot] }), { visibleRange })
+    expect(labels.map((label) => (label.kind === 'value' ? label.value : null))).toEqual(
+      value === null ? [] : [value],
+    )
   })
 
   it('全空输出不产出标签', () => {

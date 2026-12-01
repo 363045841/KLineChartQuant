@@ -4,6 +4,7 @@
  * 只做 tail 增量：追加与末根更新复用状态，历史回补、前置插入、参数或品种变化整段重建。
  */
 import type {
+  AlertLineReference,
   Bar,
   ComputeChange,
   DrawingObject,
@@ -204,7 +205,11 @@ export function createScriptExecutionSession<Checkpoint>(
 
   /** 提交一次主运行结果：应用绘图增量并保留上一轮未变化的绘图对象。 */
   function commit(
-    result: { readonly series: IndicatorSeries; readonly alerts: readonly ScriptAlertEvent[] },
+    result: {
+      readonly series: IndicatorSeries
+      readonly alerts: readonly ScriptAlertEvent[]
+      readonly alertReferences: readonly AlertLineReference[]
+    },
     reset: boolean,
     params: Readonly<Record<string, ScriptParamValue>>,
   ): ScriptSessionOutput {
@@ -216,6 +221,7 @@ export function createScriptExecutionSession<Checkpoint>(
       drawings: retainedDrawings,
       drawingDelta,
       alerts: result.alerts,
+      alertReferences: result.alertReferences,
     }
   }
 
@@ -225,19 +231,20 @@ export function createScriptExecutionSession<Checkpoint>(
     bars: readonly Bar[],
     params: Readonly<Record<string, ScriptParamValue>>,
     execution: RequestExecution,
-    realtime: Pick<ScriptRuntimeExecuteOptions, 'liveBarIndex' | 'prevPrice'>,
+    realtime: Pick<ScriptRuntimeExecuteOptions, 'realtime' | 'prevPrice'>,
     reset: boolean,
   ): ScriptSessionOutput {
-    if (bars.length > 1 && start < bars.length - 1) {
-      main.execute({
+    const previous = bars.length > 1 && start < bars.length - 1
+      ? main.execute({
         bars,
         startIndex: start,
         endIndex: bars.length - 1,
         params,
         execution,
         emit: options.onLog,
-      })
-    }
+        ...realtime,
+      }).alerts
+      : []
     rewind = main.checkpoint()
     const result = main.execute({
       bars,
@@ -251,7 +258,7 @@ export function createScriptExecutionSession<Checkpoint>(
     })
     // 库在完成期提交的检查点包含已完成绘图；下一次末根更新从它回滚。
     rewind = result.checkpoint ?? rewind
-    return commit(result, reset, params)
+    return commit(previous.length ? { ...result, alerts: [...previous, ...result.alerts] } : result, reset, params)
   }
 
   resetMain({}, CURRENT_SYMBOL)
@@ -275,13 +282,14 @@ export function createScriptExecutionSession<Checkpoint>(
       if (dirty || !sameParams(mainParams, params) || symbol !== mainSymbol)
         resetMain(params, symbol)
 
-      if (!input.live && change.kind === 'reset') lastLiveBar = undefined
+      if (!input.realtime && change.kind === 'reset') lastLiveBar = undefined
       if (bars.length === 0) {
         if (rewind !== undefined) resetMain(params, symbol)
         return {
           ...emptyCollection(),
           drawingDelta: { reset: true, upsert: [], remove: [] },
           alerts: [],
+          alertReferences: [],
         }
       }
 
@@ -305,12 +313,16 @@ export function createScriptExecutionSession<Checkpoint>(
         }
 
         const execution = resolveRequests({ bars, params, context: input.context, symbol })
-        const liveBar = input.live ? bars[bars.length - 1] : undefined
+        const tail = bars[bars.length - 1]
+        const event = input.realtime
+        const liveBar = event?.barTime === tail?.time
+          ? tail
+          : event?.closed ? bars.find((bar) => bar.time === event.barTime) : undefined
         const prevPrice =
-          liveBar && lastLiveBar?.time === liveBar.time ? lastLiveBar.price : undefined
-        if (liveBar) lastLiveBar = { time: liveBar.time, price: liveBar.close }
+          liveBar && lastLiveBar && lastLiveBar.time === liveBar.time ? lastLiveBar.price : undefined
+        if (liveBar && liveBar === tail) lastLiveBar = { time: liveBar.time, price: liveBar.close }
         const realtime = liveBar
-          ? { liveBarIndex: bars.length - 1, ...(prevPrice === undefined ? {} : { prevPrice }) }
+          ? { realtime: input.realtime, prevPrice }
           : {}
         return executeFrom(start, bars, params, execution, realtime, reset)
       } catch (error) {

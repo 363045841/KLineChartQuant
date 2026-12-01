@@ -1,9 +1,11 @@
 /** Script Worker 的异步执行接口与消息协议。 */
 import type {
+  AlertLineReference,
   Bar,
   ComputeChange,
   IndicatorSeries,
   ScriptAlertEvent,
+  ScriptRealtimeBar,
 } from '@363045841yyt/klinechart-plot-contracts'
 import type { LogEvent } from '../contracts/log.js'
 import type { CompiledScriptSources } from '../execution/types.js'
@@ -19,6 +21,7 @@ import type { PackedIndicatorSeries, RunInputPatch } from './transport/types.js'
 export interface ScriptRunResult {
   readonly series: IndicatorSeries
   readonly alerts: readonly ScriptAlertEvent[]
+  readonly alertReferences: readonly AlertLineReference[]
 }
 
 /**
@@ -41,7 +44,7 @@ export interface ScriptRunInput {
   readonly change: ComputeChange
   readonly params?: Readonly<Record<string, ScriptParamValue>>
   readonly context?: ScriptRequestContext
-  readonly live?: boolean
+  readonly realtime?: ScriptRealtimeBar
   readonly signal?: AbortSignal
 }
 
@@ -104,8 +107,7 @@ export type ScriptWorkerRequest = { readonly requestId: number; readonly id: str
       readonly type: 'run'
       readonly input: RunInputPatch
       readonly params?: Readonly<Record<string, ScriptParamValue>>
-      /** 最后一根 bar 是否为实时 bar；true 时只有最后一根允许产生警报。 */
-      readonly live?: boolean
+      readonly realtime?: ScriptRealtimeBar
     }
   | {
       readonly type: 'requests'
@@ -142,6 +144,7 @@ export type ScriptWorkerResponse = { readonly requestId: number } & (
       readonly series: PackedIndicatorSeries
       readonly drawingDelta: PackedDrawingDelta
       readonly alerts: readonly ScriptAlertEvent[]
+      readonly alertReferences: readonly AlertLineReference[]
     }
   | { readonly type: 'requests'; readonly requests: readonly SecurityRequest[] }
   | { readonly type: 'release' }

@@ -77,6 +77,7 @@ export {
 export type { AlertRuntimeOptions } from './features/alerts/impl/createAlertRuntime.js'
 export { createAlertRuntime } from './features/alerts/impl/createAlertRuntime.js'
 export { createAlertService } from './features/alerts/impl/createAlertService.js'
+export { isScriptAlertFrequency } from '@363045841yyt/klinechart-plot-contracts'
 export type { MemoryAlertStoreOptions } from './features/alerts/impl/memoryStore.js'
 export { createMemoryAlertStore } from './features/alerts/impl/memoryStore.js'
 export type {

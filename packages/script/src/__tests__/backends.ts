@@ -1,5 +1,5 @@
 /** 两种执行后端与说明：同一脚本在原生与 QuickJS 后端上必须给出同一份结果。 */
-import type { Bar, IndicatorSeries, ComputeChange } from '@363045841yyt/klinechart-plot-contracts'
+import type { Bar, IndicatorSeries, ComputeChange, ScriptRealtimeBar } from '@363045841yyt/klinechart-plot-contracts'
 import type { LogEvent } from '../contracts/log.js'
 import { compileSources } from '../execution/impl/compileSources.js'
 import { prepareNativeModule } from '../execution/impl/prepareNativeModule.js'
@@ -23,14 +23,14 @@ export interface PreparedTestScript {
     bars: readonly Bar[],
     params?: Readonly<Record<string, ScriptParamValue>>,
     context?: ScriptRequestContext,
-    live?: boolean,
+    realtime?: ScriptRealtimeBar,
     change?: ComputeChange,
   ): IndicatorSeries
   output(
     bars: readonly Bar[],
     params?: Readonly<Record<string, ScriptParamValue>>,
     context?: ScriptRequestContext,
-    live?: boolean,
+    realtime?: ScriptRealtimeBar,
     change?: ComputeChange,
   ): ScriptSessionOutput
   dispose(): void
@@ -48,7 +48,7 @@ function testPort(script: {
     readonly change: ComputeChange
     readonly params?: Readonly<Record<string, ScriptParamValue>>
     readonly context?: ScriptRequestContext
-    readonly live?: boolean
+    readonly realtime?: ScriptRealtimeBar
   }): ScriptSessionOutput
   dispose(): void
 }): PreparedTestScript {
@@ -57,7 +57,7 @@ function testPort(script: {
     bars: readonly Bar[],
     params: Readonly<Record<string, ScriptParamValue>> = {},
     context?: ScriptRequestContext,
-    live?: boolean,
+    realtime?: ScriptRealtimeBar,
     change?: ComputeChange,
   ) =>
     script.run({
@@ -65,7 +65,7 @@ function testPort(script: {
       change: change ?? { kind: 'reset', start: 0, revision: ++revision },
       params,
       context,
-      live,
+      realtime,
     })
   return {
     definition: script.definition,

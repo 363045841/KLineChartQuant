@@ -65,7 +65,7 @@ export function createMarketRuntime(options: MarketRuntimeOptions): MarketRuntim
       calculation.removeFeed(seriesSelectionKey(selection))
       return
     }
-    const { change, instrument, revision, liveBarTime, closedBarTime } = update
+    const { change, instrument, revision, realtime } = update
     if (!change.data.length) return
     calculation.updateFeed({
       identity: selection,
@@ -73,8 +73,7 @@ export function createMarketRuntime(options: MarketRuntimeOptions): MarketRuntim
       timestamps: change.data.map((bar) => bar.timestamp),
       data: change.data,
       change: toComputeChange(change, revision),
-      live: liveBarTime !== undefined && liveBarTime === change.data.at(-1)?.timestamp,
-      ...(closedBarTime === undefined ? {} : { closedBarTime }),
+      realtime,
       market: { selection, instrument },
     })
   })

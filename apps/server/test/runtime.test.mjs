@@ -79,6 +79,7 @@ test('reads directory scripts, serves bars and computes indicators through HTTP'
     capabilities: instrumentCapabilities,
   }
   const rule = {
+    editorKind: 'script',
     id: 'rule',
     name: 'Rule',
     definitionId: 'script:scripts/test-alert',
@@ -145,6 +146,7 @@ test('reads directory scripts, serves bars and computes indicators through HTTP'
   try {
     root = await composeRoot(config, fetchImpl, open, (error) => errors.push(error))
     assert.equal(root.alerts.rules.peek().length, 1)
+    assert.equal(root.alerts.rules.peek()[0].editorKind, 'script')
     assert.deepEqual(probes, ['gotdx'])
     gate.resolve()
 

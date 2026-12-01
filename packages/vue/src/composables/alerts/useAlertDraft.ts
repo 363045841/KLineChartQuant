@@ -78,9 +78,7 @@ export function useAlertDraft(options: AlertDraftOptions) {
   /**
    * 提交草稿。
    *
-   * 同一脚本在同一品种已有规则时只重新启用，不新增重复规则。
-   *
-   * @returns 创建或启用成功时为 true
+   * @returns 创建成功时为 true
    */
   function confirm(): boolean {
     const alerts = options.alerts()
@@ -89,23 +87,17 @@ export function useAlertDraft(options: AlertDraftOptions) {
     if (!alerts || !script || !spec) return false
 
     try {
-      const existing = alerts
-        .list({ symbol: spec })
-        .find((rule) => rule.definitionId === script.id)
-      if (existing) {
-        alerts.setEnabled(existing.id, true)
-      } else {
-        alerts.create({
-          name: script.label,
-          definitionId: script.id,
-          inputs: {},
-          instrument: spec.instrument,
-          period: spec.period,
-          adjust: spec.adjust,
-          message: '{{message}}',
-          channels: ['in-app'],
-        })
-      }
+      alerts.create({
+        name: script.label,
+        editorKind: 'script',
+        definitionId: script.id,
+        inputs: {},
+        instrument: spec.instrument,
+        period: spec.period,
+        adjust: spec.adjust,
+        message: '{{message}}',
+        channels: ['in-app'],
+      })
       error.value = null
       return true
     } catch (cause) {

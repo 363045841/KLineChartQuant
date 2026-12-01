@@ -60,10 +60,11 @@ export function createMemoryAlertStore(options: MemoryAlertStoreOptions): AlertS
       requireActive()
       return newestFirst(triggers)
     },
-    async append(draft: AlertTriggerDraft): Promise<AlertTriggerWindow> {
+    async append(draft: AlertTriggerDraft, completed?: AlertRule): Promise<AlertTriggerWindow> {
       requireActive()
       const trigger: AlertTrigger = Object.freeze({ id: nextId++, ...draft })
       triggers = [trigger, ...triggers].slice(0, options.maxLogs)
+      if (completed) rules.set(completed.id, completed)
       return { trigger, triggers: newestFirst(triggers) }
     },
     async clear(ruleId?: AlertRuleId) {

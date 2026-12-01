@@ -1,4 +1,4 @@
-/** 新建警报草稿：默认品种、同键复用与跨品种创建。 */
+/** 新建警报草稿：默认品种、同脚本多实例与跨品种创建。 */
 import { describe, expect, it } from 'vitest'
 import { useAlertDraft } from '@vue-src/composables/alerts/useAlertDraft.js'
 import {
@@ -46,6 +46,7 @@ describe('useAlertDraft', () => {
 
       const rules = service.list()
       expect(rules).toHaveLength(1)
+      expect(rules[0]?.editorKind).toBe('script')
       expect(rules[0]?.instrument.id).toBe(BTC.id)
       expect(rules[0]?.period).toBe('1min')
     } finally {
@@ -53,7 +54,7 @@ describe('useAlertDraft', () => {
     }
   })
 
-  it('re-enables the same script and instrument instead of creating a duplicate', async () => {
+  it('creates another instance without changing the existing rule', async () => {
     const { service, draft: state, scriptDefinition, dispose } = await setup()
     try {
       const existing = service.create({ ...draft(CURRENT), enabled: false })
@@ -61,8 +62,8 @@ describe('useAlertDraft', () => {
       expect(state.confirm()).toBe(true)
       await settle()
 
-      expect(service.list()).toHaveLength(1)
-      expect(service.get(existing.id)?.enabled).toBe(true)
+      expect(service.list()).toHaveLength(2)
+      expect(service.get(existing.id)?.enabled).toBe(false)
     } finally {
       await dispose()
     }

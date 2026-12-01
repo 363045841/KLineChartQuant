@@ -34,7 +34,14 @@ import type { QuickJSScriptDefinition, ScriptParamValue } from '../../../quickjs
 import { CURRENT_SYMBOL } from '../../../request/impl/symbols.js'
 import type { RequestExecution, RequestValue, SecurityRequest } from '../../../request/types.js'
 import { createScriptConsole } from '../../impl/createScriptConsole.js'
-import { FIELD_READERS, toOhlcPlotPoint, toPlotPoint } from '../../impl/scriptRuntime.js'
+import {
+  FIELD_READERS,
+  readAlertBinding,
+  readPlotName,
+  realtimeEventTime,
+  toOhlcPlotPoint,
+  toPlotPoint,
+} from '../../impl/scriptRuntime.js'
 import type { CompiledScriptSources } from '../../types.js'
 import type {
   DrawingDelta,
@@ -89,8 +96,7 @@ interface NativeState {
   checkpointIndex: number
   /** 库在本次运行中提交的新检查点。 */
   committedCheckpoint?: NativeCheckpoint
-  /** 从该下标起视为实时 bar；省略表示整段历史。 */
-  liveBarIndex?: number
+  realtime?: ScriptRuntimeExecuteOptions['realtime']
   prevPrice?: number | undefined
   /** 本次运行收集到的实时警报事件。 */
   alerts: ScriptAlertEvent[]
@@ -124,6 +130,26 @@ function createScope(state: NativeState): Record<string, unknown> {
   function requireBar(kind: string): void {
     if (state.index < 0) throw new ScriptExecutionError('compile', `${kind} 只能在 onBar 中调用`)
   }
+  /** 产生一个实时警报事件；只有警报脚本可以使用。 */
+  function alertEvent(message: unknown): void {
+    if (state.kind !== 'alert')
+      throw new ScriptExecutionError('run', 'alert 只能在 defineAlert 声明的脚本中调用')
+    const bar = state.bars[state.index]
+    if (!bar || state.realtime?.barTime !== bar.time) return
+    state.alerts.push(
+      Object.freeze({
+        message: String(message),
+        barTime: bar.time,
+        price: bar.close,
+      }),
+    )
+  }
+  /** 声明参考线与规则输入的绑定；只接受 plot.* 的句柄。 */
+  alertEvent.line = (plot: unknown, options: unknown): void => {
+    if (state.kind !== 'alert')
+      throw new ScriptExecutionError('run', 'alert.line 只能在 defineAlert 声明的脚本中调用')
+    state.collector.onAlertBinding(readPlotName(plot), readAlertBinding(options))
+  }
   const scope: Record<string, unknown> = {
     console: createScriptConsole(
       (event) => {
@@ -152,7 +178,15 @@ function createScope(state: NativeState): Record<string, unknown> {
     /** 当前已经处理的行情数量。 */
     __count: () => state.index + 1,
     __barCount: () => state.bars.length,
-    __prevPrice: () => (state.index === state.liveBarIndex ? state.prevPrice : undefined),
+    __prevPrice: () =>
+      state.realtime?.barTime === state.bars[state.index]?.time ? state.prevPrice : undefined,
+    __eventTime() {
+      const realtime = state.realtime
+      if (realtime && realtime.barTime === state.bars[state.index]?.time) {
+        return realtimeEventTime(realtime, state.execution.time)
+      }
+      return undefined
+    },
     /** 采集数值点；保留与 QuickJS 相同的无穷值诊断。 */
     __plot(kind: unknown, value: unknown, name: unknown, options: unknown) {
       requireBar('plot')
@@ -191,21 +225,8 @@ function createScope(state: NativeState): Record<string, unknown> {
       if (state.index >= 0) throw new ScriptExecutionError('compile', 'hline 只能在文件顶层声明')
       return state.collector.onHLine(readHLineCall(price, options))
     },
-    /** 产生一个实时警报事件；只有警报脚本可以使用。 */
-    alert(message: unknown): void {
-      if (state.kind !== 'alert')
-        throw new ScriptExecutionError('run', 'alert 只能在 defineAlert 声明的脚本中调用')
-      if (state.index !== state.liveBarIndex) return
-      const bar = state.bars[state.index]
-      if (!bar) return
-      state.alerts.push(
-        Object.freeze({
-          message: String(message),
-          barTime: bar.time,
-          price: bar.close,
-        }),
-      )
-    },
+    /** 产生实时事件，并可声明参考线绑定。 */
+    alert: alertEvent,
   }
   // 保留原生全局能力的读取，运行库写入仍归本次 scope 所有；这里不做安全隔离。
   Object.setPrototypeOf(scope, globalThis)
@@ -289,7 +310,7 @@ export function createNativeScriptRuntime(
     state.phase = 'run'
     state.committedCheckpoint = undefined
     state.checkpointIndex = input.checkpointIndex ?? input.endIndex - 1
-    state.liveBarIndex = input.liveBarIndex
+    state.realtime = input.realtime
     state.prevPrice = input.prevPrice
     state.alerts = []
     state.collector.prepare(input.bars.length, input.startIndex)
@@ -315,6 +336,7 @@ export function createNativeScriptRuntime(
       series: { ...state.collector.collect(), drawings: runtime.drawings() },
       values: state.values,
       alerts: Object.freeze(state.alerts),
+      alertReferences: state.collector.collectAlertReferences(),
       ...(state.committedCheckpoint === undefined ? {} : { checkpoint: state.committedCheckpoint }),
     }
   }

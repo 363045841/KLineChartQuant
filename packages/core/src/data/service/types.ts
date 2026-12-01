@@ -71,8 +71,7 @@ export interface BarsUpdate {
   readonly instrument: InstrumentDescriptor
   readonly revision: number
   readonly change: DataChange<KLineData>
-  readonly liveBarTime?: number
-  readonly closedBarTime?: number
+  readonly realtime?: import('@363045841yyt/klinechart-plot-contracts').ScriptRealtimeBar
 }
 
 /** 分时序列参数；单日与多日共用同一条加载路径。 */

@@ -3,7 +3,7 @@
  *
  * 不属于对外 API；生产链路一律通过 Worker 池执行。
  */
-import type { Bar, ComputeChange } from '@363045841yyt/klinechart-plot-contracts'
+import type { Bar, ComputeChange, ScriptRealtimeBar } from '@363045841yyt/klinechart-plot-contracts'
 import type { LogEvent } from '../../contracts/log.js'
 import { compileSources } from '../../execution/impl/compileSources.js'
 import type { ScriptSessionOutput } from '../../execution/session/types.js'
@@ -27,7 +27,7 @@ export interface TestScript {
     bars: readonly Bar[],
     params?: Readonly<Record<string, ScriptParamValue>>,
     context?: ScriptRequestContext,
-    live?: boolean,
+    realtime?: ScriptRealtimeBar,
   ): ScriptSessionOutput
   dispose(): void
 }
@@ -44,9 +44,9 @@ export function prepareQuickJSScript(
   return {
     definition: script.definition,
     requests: (params = {}, symbol = 'TEST') => script.requests(params, symbol),
-    run(bars, params = {}, context?, live?) {
+    run(bars, params = {}, context?, realtime?) {
       const change: ComputeChange = { kind: 'reset', start: 0, revision: ++revision }
-      return script.run({ bars, change, params, context, live })
+      return script.run({ bars, change, params, context, realtime })
     },
     dispose: () => script.dispose(),
   }

@@ -32,7 +32,7 @@ export function createPreparedScript(session: ScriptExecutionSession): PreparedS
       readonly change: ComputeChange
       readonly params?: Readonly<Record<string, ScriptParamValue>>
       readonly context?: ScriptRequestContext
-      readonly live?: boolean
+      readonly realtime?: import('@363045841yyt/klinechart-plot-contracts').ScriptRealtimeBar
     }) {
       return session.run(input)
     },

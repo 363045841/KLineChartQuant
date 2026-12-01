@@ -5,9 +5,11 @@
  * 图表与警报都只是计算结果的消费者。
  */
 import type {
+  AlertLineReference,
   ComputeChange,
   IndicatorMarketContext,
   ScriptAlertEvent,
+  ScriptRealtimeBar,
 } from '@363045841yyt/klinechart-plot-contracts'
 import type { BarsSelection } from '@/data/buffer/seriesSelection.js'
 import type { KLineData } from '@/foundation/types/price.js'
@@ -27,10 +29,7 @@ export interface FeedSnapshot {
   readonly data: readonly KLineData[]
   /** 本次行情的变化；执行器据此决定从哪根重算。 */
   readonly change: ComputeChange
-  /** 最后一根 bar 是否为实时 bar；由行情提交者给出，历史加载与前插为 false。 */
-  readonly live: boolean
-  /** 本次更新明确确认收盘的 K 线时间。 */
-  readonly closedBarTime?: number
+  readonly realtime?: ScriptRealtimeBar
   /** 品种独立于活动图表时提供该行情的取数上下文。 */
   readonly market?: ScriptMarketIdentity
 }
@@ -59,6 +58,8 @@ export interface CalculationRequest {
   readonly key: CalculationKey
   readonly definitionId: string
   readonly inputs: CalculationInputs
+  /** 只把收盘更新交给脚本作为实时事件，其他更新仍可计算序列。 */
+  readonly closeOnly?: true
   /** 等待状态上报的宿主对象身份；与计算身份无关。 */
   readonly owners?: readonly string[]
 }
@@ -86,9 +87,11 @@ export interface CalculationResult {
   /** 计算时的时间轴；展示映射在消费边界生成。 */
   readonly timestamps: readonly number[]
   readonly series: unknown
-  readonly closedBarTime?: number
+  readonly realtime?: ScriptRealtimeBar
   /** 本次运行产生的警报事件；指标通常为空。 */
   readonly alerts: readonly ScriptAlertEvent[]
+  /** 警报参考线与规则参数的绑定；指标为空。 */
+  readonly alertReferences: readonly AlertLineReference[]
   readonly error?: CalculationFailure
 }
 
@@ -103,6 +106,8 @@ export interface CalculationCommit {
 export interface CalculationOutput {
   readonly series: unknown
   readonly alerts?: readonly ScriptAlertEvent[]
+  /** 警报参考线绑定；只有警报脚本会提供。 */
+  readonly alertReferences?: readonly AlertLineReference[]
 }
 
 export type CalculationCompute = (
@@ -110,7 +115,7 @@ export type CalculationCompute = (
   inputs: CalculationInputs,
   market?: IndicatorMarketContext,
   change?: ComputeChange,
-  live?: boolean,
+  realtime?: ScriptRealtimeBar,
 ) => CalculationOutput | Promise<CalculationOutput>
 
 /** 已注册的可计算定义；由宿主定义仓库提供。 */

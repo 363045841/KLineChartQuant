@@ -72,9 +72,9 @@ function runRequest(
         change: message.input.bars.change,
         params: message.params,
         context: current.context,
-        live: message.live,
+        realtime: message.realtime,
       })
-      const { drawings: _drawings, drawingDelta, alerts, ...series } = result
+      const { drawings: _drawings, drawingDelta, alerts, alertReferences, ...series } = result
       return {
         requestId,
         type: 'run',
@@ -89,6 +89,7 @@ function runRequest(
           }),
         },
         alerts,
+        alertReferences,
       }
     }
     case 'requests':
