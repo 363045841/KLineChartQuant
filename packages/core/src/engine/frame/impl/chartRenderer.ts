@@ -1854,6 +1854,7 @@ export class ChartRenderer {
       axes: this.deps.getIndicatorManager().getAxesInPane(pane.id),
       axisTicks,
       data: frame.data,
+      visibleRange: frame.range,
       dataView: context.dataView,
       period: context.period,
       timeFormatter: context.displayTimeFormatter,

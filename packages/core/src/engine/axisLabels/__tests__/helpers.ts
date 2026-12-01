@@ -16,6 +16,7 @@ export function createLabelScope(
     pane: context.pane,
     axes: [],
     data: context.data,
+    visibleRange: { start: 0, end: context.data.length },
     dataView: context.dataView,
     period: context.period,
     timeFormatter: context.displayTimeFormatter,
