@@ -318,8 +318,7 @@ describe('calculation hub', () => {
     hub.dispose()
   })
 
-  it('carries alert events in the result and reports pending owners', async () => {
-    const pending: Array<readonly [readonly string[], boolean]> = []
+  it('carries alert events in the result', async () => {
     const identity = {}
     const hub = createCalculationHub({
       resolveDefinition: () =>
@@ -332,29 +331,13 @@ describe('calculation hub', () => {
         ),
     })
     const sink = collect()
-    const client = hub.createClient('a', {
-      ...sink.handlers,
-      onPending(owners, value) {
-        pending.push([owners, value])
-      },
-    })
+    const client = hub.createClient('a', sink.handlers)
     hub.updateFeed(feed(1))
-    client.setPlan([
-      {
-        feed: FEED,
-        requests: [
-          { key: 'ma', definitionId: 'ma', inputs: {}, owners: ['i1'] },
-        ],
-      },
-    ])
+    client.setPlan([plan()])
 
     await vi.waitFor(() => expect(sink.commits).toHaveLength(1))
     const result = sink.commits[0]!.results.get('ma')!
     expect(result.alerts).toHaveLength(1)
-    expect(pending).toEqual([
-      [['i1'], true],
-      [['i1'], false],
-    ])
     hub.dispose()
   })
 

@@ -6,7 +6,8 @@
 内置逐 bar 指标位于 Script 包（`packages/script/scripts/*.ts`）。主行情、分时均价、最新价线等系统绘制由图表视图注册为 Layer。
 
 完整契约见
-[`docs/design/indicator/indicator-instance-state.md`](../../../../../docs/design/indicator/indicator-instance-state.md)
+[`docs/design/indicator/indicator-instance-state.md`](../../../../../docs/design/indicator/indicator-instance-state.md)（配置状态）、
+[`docs/design/indicator/indicator-instance-status.md`](../../../../../docs/design/indicator/indicator-instance-status.md)（运行时状态）
 与
 [`docs/design/indicator/indicator-instance-render-binding.md`](../../../../../docs/design/indicator/indicator-instance-render-binding.md)。
 
@@ -23,6 +24,11 @@ StateKernel.data + StateKernel.indicator（配置 SSOT）
   -> composeInstanceRenderState（逐 instanceId 生成投影）
   -> createRenderStateReader().get(instanceId)
   -> engine/renderers/Indicator
+
+同一份计划 + 最近一次提交
+  -> resolveIndicatorState（切换事件只有提交）
+  -> IndicatorInstanceDescriptor.state
+  -> 图例加载圈 / 错误条
 ```
 
 本目录负责：
@@ -114,7 +120,7 @@ Agent 的 `indicator_series_query` 通过 `CalculationHub.submit` 提交预览�
 逐实例把结果投影为公共 Plot 状态：实例输入与展示配置合入 renderer 读取的 `params`，Plot 投影由
 `plots/impl/projectPlots.ts` 完成；未声明 `plots` 的定义不产生渲染状态。
 提交完成后 `renderStates` 是按 `instanceId` 索引的只读投影；可见范围变化只重算投影，不触发 Worker，
-也不改变业务结果版本。
+也不改变业务结果版本。提交同时是实例状态的唯一切换事件：状态由同一份结果推导，不另存一份缓存。
 
 ## Renderer 协作
 
@@ -129,15 +135,25 @@ interface IndicatorRenderStateReader {
 指标 renderer 与 scale renderer 在创建时注入自己的 `instanceId`，绘制时只读取该实例的投影，
 不再通过 `resolveStateKey` 推导 key，也不向 PluginHost StateStore 写入或读取指标事实状态。
 `ChartRenderer` 在每帧开始时创建 reader 并通过 RenderContext 传入，使同一帧全部 renderer 看到同一份投影。
+实例状态不经过这个 reader，随实例目录发布。
 
-## 服务注册
+## 实例服务与状态
 
 `ChartIndicatorManager` 向 PluginHost 注册实例相关服务，服务键定义在
 `instances/api/indicatorRenderBinding.ts`：
 
 - `INDICATOR_INSTANCE_STATE_SERVICE`：值为 `IndicatorRenderStateReader`，renderer 按 `instanceId` 读取投影。
-- `INDICATOR_INSTANCE_CATALOG_SERVICE`：值为 `IndicatorInstanceCatalog`，主图图例按实例枚举并读取标题。
-- `INDICATOR_AVAILABILITY_SERVICE`：异步数据源上报的实例加载状态。
+- `INDICATOR_INSTANCE_CATALOG_SERVICE`：值为 `IndicatorInstanceCatalog`，图例按实例枚举标题与运行时状态。
+
+实例状态是目录快照的一部分：`IndicatorInstanceDescriptor.state` 取 `loading` / `ready` / `error`，
+由 `resolveIndicatorState(hasResult, error)` 从「当前计算身份是否已有已提交结果」推导。没有结果即等待，
+结果报错即错误，其余就绪；没有 runtime 的实例不产生计算请求，直接就是就绪。
+`loading` 不表达计算任务是否正在执行，因此行情刷新、实时帧与追加历史都不会让加载圈重新出现。
+
+状态没有第二份来源：不存在异步来源集合、帧级可用性读取器或计算中枢的 pending 回调。
+定义注册表提交 `updated` / `removed` 时，适配器同步丢弃这些定义的已提交结果，让实例回到首次等待。
+完整规则与场景表见
+[docs/design/indicator/indicator-instance-status.md](../../../../../docs/design/indicator/indicator-instance-status.md)。
 
 ## 新增或修改指标
 
@@ -157,6 +173,8 @@ interface IndicatorRenderStateReader {
 - `controllers/__tests__/indicatorOnDemand.test.ts`：恢复布局、目录同步与渲染结果读取。
 - `engine/calculation/__tests__/calculationHub.test.ts` / `calculationKey.test.ts`：去重、排队、修订校验与身份编码。
 - `__tests__/stateComposer.test.ts`：实例结果到 Plot 状态的投影。
+- `__tests__/instanceStatus.test.ts`：实例状态三态推导。
+- `engine/legend/__tests__/indicatorRow.test.ts`：实例状态到图例行加载圈与错误条。
 - `projection/__tests__/indicatorTimelineProjection.test.ts`：计算时间轴到展示时间轴的投影。
 
 指标数值测试位于 Script 包。运行 Core 指标相关测试：

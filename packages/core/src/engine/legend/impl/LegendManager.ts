@@ -411,7 +411,6 @@ export class LegendManager implements LegendApi {
       const title = projectIndicator(
         instance,
         context.indicatorStateReader,
-        context.indicatorAvailability,
         data,
         index,
         colors,

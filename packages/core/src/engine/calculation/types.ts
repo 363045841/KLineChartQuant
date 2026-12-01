@@ -60,8 +60,6 @@ export interface CalculationRequest {
   readonly inputs: CalculationInputs
   /** 只把收盘更新交给脚本作为实时事件，其他更新仍可计算序列。 */
   readonly closeOnly?: true
-  /** 等待状态上报的宿主对象身份；与计算身份无关。 */
-  readonly owners?: readonly string[]
 }
 
 /** 消费者对一份行情的完整计划；空 requests 表示只等待提交事件。 */
@@ -149,7 +147,6 @@ export interface CalculationClientHandlers {
   onCommit?(commit: CalculationCommit): void
   /** 逐次接收计算结果。计划变更不会重放缓存。 */
   onResult?(feed: FeedKey, result: CalculationResult): void
-  onPending?: (owners: readonly string[], pending: boolean) => void
   onError?: (error: unknown) => void
 }
 

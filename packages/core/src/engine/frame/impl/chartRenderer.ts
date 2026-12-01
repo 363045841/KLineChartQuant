@@ -15,7 +15,6 @@ import {
 } from '../../../foundation/config/priceAxisRangeMode.js'
 import type {
   DrawingPrimitive,
-  IndicatorAvailabilityReader,
   IndicatorRenderStateReader,
   RenderContext,
   TimeShareGeometry,
@@ -146,8 +145,6 @@ type FrameContext = {
   comparisonProjection: ReturnType<ChartDataManager['getComparisonProjection']> | null
   /** 本帧指标实例状态读取器，范围解析与绘制共用。 */
   indicatorStateReader: IndicatorRenderStateReader
-  /** 本帧指标可用性读取器。 */
-  indicatorAvailability: IndicatorAvailabilityReader
   /** 本帧时间轴刻度；网格线与时间轴共享同一份结果。 */
   timeTicks: readonly TimeTick[]
 }
@@ -945,7 +942,6 @@ export class ChartRenderer {
       comparisonActive: false,
       comparisonProjection: null,
       indicatorStateReader: indicatorManager.createRenderStateReader(),
-      indicatorAvailability: indicatorManager.createAvailabilityReader(),
     }
   }
 
@@ -1514,7 +1510,6 @@ export class ChartRenderer {
       kWidthPx: frame.kWidthPx,
       visiblePriceExtrema: frame.visiblePriceExtrema,
       indicatorStateReader: frame.indicatorStateReader,
-      indicatorAvailability: frame.indicatorAvailability,
       crosshairIndex: this.deps.getInteraction().getCrosshairIndex(),
       yAxisCtx: optional(contexts.yAxisCtx),
       yAxisOverlayCtx: optional(contexts.yAxisOverlayCtx),

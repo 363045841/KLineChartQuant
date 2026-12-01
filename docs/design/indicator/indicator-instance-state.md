@@ -30,3 +30,5 @@ Core 主序列 Layer 只安装一次，可见性由视图状态派生，与指�
 ## 投影
 
 所有指标从同一实例集合进入计算、轴、标题与资源投影，不保存主副图各自的挂载配置副本。完整决策见 [指标实例的单向运行时投影](../indicator-instance-runtime.md)。
+
+本文件描述配置状态。实例的运行时 `loading / ready / error` 由渲染侧单独定义，与这里的配置信号无关，见 [指标实例运行时状态](./indicator-instance-status.md)。

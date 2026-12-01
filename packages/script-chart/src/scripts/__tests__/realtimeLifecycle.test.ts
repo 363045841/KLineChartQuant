@@ -112,17 +112,10 @@ describe('realtime script lifecycle', () => {
       }),
     })
     const feedKey: FeedKey = seriesSelectionKey(IDENTITY)
-    const loading = new Set<string>()
     const commits: { revision: number; keys: string[] }[] = []
     const client = hub.createClient('test', {
       onCommit: (commit) => {
         commits.push({ revision: commit.dataRevision, keys: [...commit.results.keys()] })
-      },
-      onPending(owners, pending) {
-        for (const id of owners) {
-          if (pending) loading.add(id)
-          else loading.delete(id)
-        }
       },
     })
     const data = createTestData(5)
@@ -138,8 +131,8 @@ describe('realtime script lifecycle', () => {
       {
         feed: feedKey,
         requests: [
-          { key: 'slow', definitionId: 'slow', inputs: {}, owners: ['slow'] },
-          { key: 'fast', definitionId: 'fast', inputs: {}, owners: ['fast'] },
+          { key: 'slow', definitionId: 'slow', inputs: {} },
+          { key: 'fast', definitionId: 'fast', inputs: {} },
         ],
       },
     ])
@@ -149,14 +142,15 @@ describe('realtime script lifecycle', () => {
       await vi.waitFor(() => expect(loadBars).toHaveBeenCalledOnce())
       await vi.waitFor(() => expect(hub.peek(feedKey, 'fast')).toBeDefined())
       const workerCount = created
-      expect(loading.has('slow')).toBe(true)
+      // 慢指标等待历史时快指标已经产出，两条身份互不阻塞。
+      expect(hub.peek(feedKey, 'slow')).toBeUndefined()
       for (let revision = 2; revision <= 21; revision++) update(revision)
       expect(loadBars).toHaveBeenCalledOnce()
       expect(terminated).toBe(0)
       finishHistory(
         data.map(({ timestamp, ...bar }) => ({ time: timestamp, ...bar, volume: bar.volume ?? 0 })),
       )
-      await vi.waitFor(() => expect(loading.size).toBe(0))
+      await vi.waitFor(() => expect(hub.peek(feedKey, 'slow')).toBeDefined())
       for (let revision = 22; revision < 27; revision++) update(revision)
       await vi.waitFor(() => expect(commits.at(-1)?.revision).toBe(26))
       expect(terminated).toBe(0)
