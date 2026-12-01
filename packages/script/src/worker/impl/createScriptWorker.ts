@@ -7,6 +7,7 @@ import type { QuickJSScriptDefinition } from '../../quickjs/types.js'
 import type { CompilationHost, CompilationLease } from '../compiler/types.js'
 import { encodeRunInput, inputTransferList, WorkerInputReceiver } from '../transport/impl/input.js'
 import { unpackIndicatorSeries } from '../transport/impl/series.js'
+import { needsFullFrame } from './fullFrame.js'
 import {
   ScriptThreadFailure,
   type ScriptRequestsInput,
@@ -24,8 +25,8 @@ interface ScriptEntry {
   readonly source: string
   readonly trusted: boolean
   installed: boolean
-  /** 已应用到的行情修订号；不连续时改发全量。 */
-  revision: number
+  /** Worker 已应用的 K 线根数；补丁基点超出它时改发全量。 */
+  applied?: number
 }
 
 /**
@@ -149,7 +150,7 @@ export function createScriptWorker(
       .then((response) => {
         if (response.type !== 'prepare') throw new Error('Script Worker 响应类型不匹配')
         entries.get(id)?.lease.release()
-        entries.set(id, { lease, source, trusted, installed: false, revision: -1 })
+        entries.set(id, { lease, source, trusted, installed: false })
         drawings.delete(id)
         seriesStore.delete(id)
         return response.definition
@@ -193,10 +194,8 @@ export function createScriptWorker(
         if (!entry) throw new Error(`脚本尚未准备：${id}`)
         await ensureInstalled(id, entry)
         if (failure) throw failure
-        const reset = entry.revision !== runInput.change.revision - 1
+        const reset = needsFullFrame(entry.applied, runInput.change)
         const patch = encodeRunInput(runInput, reset)
-        // 行情在发送前已同步；脚本错误不回退修订号，只有线程失败才丢弃条目。
-        entry.revision = runInput.change.revision
         const response = await request(
           {
             requestId: ++nextRequestId,
@@ -209,6 +208,8 @@ export function createScriptWorker(
           inputTransferList(patch),
         )
         if (response.type !== 'run') throw new Error('Script Worker 响应类型不匹配')
+        // 补丁已应用：只有成功后才推进基点，失败保持旧基点以便下次整帧重发。
+        entry.applied = runInput.bars.length
         const series = unpackIndicatorSeries(response.series, seriesStore.get(id))
         seriesStore.set(id, series)
         const deltaCollection = unpackIndicatorSeries(response.drawingDelta.series)

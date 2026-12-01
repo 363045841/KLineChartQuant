@@ -3,13 +3,13 @@
  */
 
 import { seriesSelectionKey } from '@/data/buffer/seriesSelection.js'
-import { DATA_CHANGE_KINDS, type DataChange, type DataChangeKind } from '@/data/buffer/types.js'
-import type { KLineData } from '@/foundation/types/price.js'
+import { DATA_CHANGE_KINDS, type DataChangeKind } from '@/data/buffer/types.js'
 import type { ComputeChange } from '@363045841yyt/klinechart-plot-contracts'
 import { createMarketDataService } from '@/data/service/index.js'
 import { applyMarketSessions } from '@/foundation/config/marketSession/applyMarketSessions.js'
 import { MarketSessionRegistry } from '@/foundation/config/marketSession/marketSessionRegistry.js'
 import { createCalculationHub } from '../../calculation/index.js'
+import { createCalculationFeedPump } from './calculationFeedPump.js'
 import { createCalculationMarket } from '../../calculation/market/index.js'
 import { toCalculationDefinition } from '../../indicators/instances/assembly/toCalculationDefinition.js'
 import type { MarketRuntime, MarketRuntimeOptions } from '../types.js'
@@ -24,13 +24,26 @@ const CHANGE_KINDS: Readonly<Record<DataChangeKind, ComputeChange['kind']>> = {
 }
 
 /** 把数据层的变化翻译成计算层的变化；start 是首个受影响下标。 */
-function toComputeChange(change: DataChange<KLineData>, revision: number): ComputeChange {
-  const kind = CHANGE_KINDS[change.kind]
+function toComputeChange(
+  dataKind: DataChangeKind,
+  start: number,
+  revision: number,
+): ComputeChange {
+  const kind = CHANGE_KINDS[dataKind]
   return {
     kind,
-    start: kind === 'append' || kind === 'update' ? change.start : 0,
+    start: kind === 'append' || kind === 'update' ? start : 0,
     revision,
   }
+}
+
+/** 合并窗口长度：一个刷新周期内的高频更新只推一帧。 */
+const CALCULATION_FLUSH_MS = 16
+
+/** 安排一次合并窗口冲刷；返回取消函数。 */
+function scheduleMergeWindow(run: () => void): () => void {
+  const id = setTimeout(run, CALCULATION_FLUSH_MS)
+  return () => clearTimeout(id)
 }
 
 /** 创建共享运行时；所有资源由本对象持有并释放。 */
@@ -60,22 +73,40 @@ export function createMarketRuntime(options: MarketRuntimeOptions): MarketRuntim
     marketData: createCalculationMarket(data, marketSessions),
   })
 
+  // 实时行情先并入合并窗口再推给计算中枢：指标跟着最新价走，但不会逐帧重算。
+  const feedPump = createCalculationFeedPump({
+    publish: (frame) => {
+      calculation.updateFeed({
+        identity: frame.selection,
+        dataRevision: frame.revision,
+        timestamps: frame.data.map((bar) => bar.timestamp),
+        data: frame.data,
+        change: toComputeChange(frame.kind, frame.start, frame.revision),
+        live: frame.live,
+        ...(frame.closedBarTime === undefined ? {} : { closedBarTime: frame.closedBarTime }),
+        market: { selection: frame.selection, instrument: frame.instrument },
+      })
+    },
+    schedule: scheduleMergeWindow,
+  })
+
   const unsubscribeBars = data.subscribeBars((selection, update) => {
+    const feedKey = seriesSelectionKey(selection)
     if (!update) {
-      calculation.removeFeed(seriesSelectionKey(selection))
+      feedPump.forget(feedKey)
+      calculation.removeFeed(feedKey)
       return
     }
-    const { change, instrument, revision, liveBarTime, closedBarTime } = update
+    const { change, instrument, liveBarTime, closedBarTime } = update
     if (!change.data.length) return
-    calculation.updateFeed({
-      identity: selection,
-      dataRevision: revision,
-      timestamps: change.data.map((bar) => bar.timestamp),
+    feedPump.push({
+      selection,
+      instrument,
       data: change.data,
-      change: toComputeChange(change, revision),
+      kind: change.kind,
+      start: change.start,
       live: liveBarTime !== undefined && liveBarTime === change.data.at(-1)?.timestamp,
       ...(closedBarTime === undefined ? {} : { closedBarTime }),
-      market: { selection, instrument },
     })
   })
 
@@ -100,6 +131,7 @@ export function createMarketRuntime(options: MarketRuntimeOptions): MarketRuntim
       unsubscribeDefinitions()
       unsubscribeSessions()
       unsubscribeBars()
+      feedPump.dispose()
       data.dispose()
       calculation.dispose()
     },
