@@ -74,7 +74,7 @@ function runRequest(
         context: current.context,
         realtime: message.realtime,
       })
-      const { drawings: _drawings, drawingDelta, alerts, ...series } = result
+      const { drawings: _drawings, drawingDelta, alerts, alertReferences, ...series } = result
       return {
         requestId,
         type: 'run',
@@ -89,6 +89,7 @@ function runRequest(
           }),
         },
         alerts,
+        alertReferences,
       }
     }
     case 'requests':

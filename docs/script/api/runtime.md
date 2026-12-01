@@ -352,6 +352,7 @@ alert(message: string): void
 
 只在当前实时帧对应的 K 线上产出，只能在 defineAlert 声明的脚本中调用。
 频率、冷却与投递由宿主的警报规则决定。
+参考线可用 alert.line(plotRef, binding) 声明与规则参数的绑定，绑定不参与绘图。
 
 <a id="derive"></a>
 

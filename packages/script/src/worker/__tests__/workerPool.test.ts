@@ -60,6 +60,7 @@ class FakeThread implements ScriptThread {
               series: packIndicatorSeries(EMPTY_SERIES),
             },
             alerts: [],
+            alertReferences: [],
           }),
         fail: (message) =>
           this.respond({

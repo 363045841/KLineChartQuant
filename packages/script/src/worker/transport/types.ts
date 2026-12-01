@@ -1,6 +1,5 @@
 /** Worker 私有传输契约；领域对象只在计算端与消费端存在，通信使用数值块。 */
 import type {
-  AlertInputBinding,
   ComputeChange,
   DrawingObject,
   IndicatorSeries,
@@ -37,8 +36,6 @@ export type PackedPlot = {
   | {
     readonly type: 'scalar'
     readonly metadata: PlotMetadata<ScalarPlot>
-    /** 稀疏的逐点警报参数绑定，索引与整列对齐。 */
-    readonly alertInputs?: readonly (readonly [index: number, binding: AlertInputBinding])[]
   }
   | { readonly type: 'ohlc'; readonly metadata: PlotMetadata<OhlcPlot> }
 )

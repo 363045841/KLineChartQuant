@@ -35,7 +35,6 @@ plot.Line(value: number | null, name: string, options?: PlotStyleOptions<"line">
 
 | 选项 | 类型 | 说明 |
 | --- | --- | --- |
-| `alertInput?` | `AlertInputBinding` | 警报参考线的可编辑输入，可随 bar 改变。 |
 | `dash?` | `readonly number[]` | 虚线的线段与间隔长度，单位为逻辑像素；不填或填空数组则画实线。 |
 | `label?` | `string` | 图例名称；不填则取 name。 |
 | `color?` | `Color \| string` | 图形颜色，支持 CSS 颜色值；常用色可用 `Color` 枚举，可为每根 K 线设置不同颜色。 |
@@ -55,16 +54,7 @@ plot.LineBR(value: number | null, name: string, options?: PlotStyleOptions<"line
 
 输出断线折线点，空值处断开，对应 Pine plot.style_linebr。
 
-| 选项 | 类型 | 说明 |
-| --- | --- | --- |
-| `dash?` | `readonly number[]` | 虚线的线段与间隔长度，单位为逻辑像素；不填或填空数组则画实线。 |
-| `label?` | `string` | 图例名称；不填则取 name。 |
-| `color?` | `Color \| string` | 图形颜色，支持 CSS 颜色值；常用色可用 `Color` 枚举，可为每根 K 线设置不同颜色。 |
-| `format?` | `Format` | 数值格式档位；缺省继承指标级 format，用于图例数值显示。 |
-| `textColor?` | `Color \| string` | 标记附加文字的颜色，支持 CSS 颜色值；常用色可用 `Color` 枚举，默认与图形颜色一致。 |
-| `offset?` | `number` | 图形移动的 K 线根数；正值向右、负值向左，不填则不移动。 |
-| `visible?` | `boolean` | 是否显示图形；不填则显示。 |
-| `size?` | `ShapeSize` | 图形尺寸档位；不填则使用 ShapeSize.auto。 折线控制线宽，散点控制直径，形状和字符控制外框，箭头控制最大高度。 具体尺寸见 ShapeSize 的档位对照表。 |
+选项与 [plot.Line](#plot-line) 相同。
 
 <a id="plot-stepline"></a>
 
@@ -76,7 +66,7 @@ plot.StepLine(value: number | null, name: string, options?: PlotStyleOptions<"st
 
 输出阶梯线点，在相邻有效点的水平中点跳变，跨空值连接，对应 Pine plot.style_stepline。
 
-选项与 [plot.LineBR](#plot-linebr) 相同。
+选项与 [plot.Line](#plot-line) 相同。
 
 <a id="plot-steplinebr"></a>
 
@@ -88,7 +78,7 @@ plot.StepLineBR(value: number | null, name: string, options?: PlotStyleOptions<"
 
 输出断线阶梯线点，空值处断开，对应 Pine plot.style_steplinebr。
 
-选项与 [plot.LineBR](#plot-linebr) 相同。
+选项与 [plot.Line](#plot-line) 相同。
 
 <a id="plot-histogram"></a>
 

@@ -22,6 +22,24 @@ export function isScriptAlertFrequency(value: unknown): value is ScriptAlertFreq
   )
 }
 
+/**
+ * 警报参考线与规则输入的绑定。
+ *
+ * 只由警报脚本声明，不参与绘图样式；价格 = basePrice + pricePerUnit × 输入值。
+ */
+export interface AlertLineBinding {
+  readonly input: string
+  readonly basePrice: number
+  readonly pricePerUnit: number
+  readonly minExclusive?: number
+  readonly maxExclusive?: number
+}
+
+/** 一列绘图及其警报绑定；plot 是 `plot.*` 的列名。 */
+export interface AlertLineReference extends AlertLineBinding {
+  readonly plot: string
+}
+
 export interface ScriptAlertEvent {
   readonly message: string
   /** 事件所在 bar 的时间戳，不是墙钟时间。 */

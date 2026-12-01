@@ -218,7 +218,11 @@ export function createScriptWorker(
           remove: response.drawingDelta.remove,
         })
         drawings.set(id, next)
-        return { series: { ...series, drawings: next }, alerts: response.alerts }
+        return {
+          series: { ...series, drawings: next },
+          alerts: response.alerts,
+          alertReferences: response.alertReferences,
+        }
       })
     },
 

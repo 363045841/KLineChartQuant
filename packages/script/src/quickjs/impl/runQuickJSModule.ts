@@ -25,7 +25,14 @@ import type { LogEvent } from '../../contracts/log.js'
 import { ScriptExecutionError, ScriptPlotError } from '../../errors.js'
 import { createScriptConsole } from '../../execution/impl/createScriptConsole.js'
 import { createPreparedScript } from '../../execution/impl/createPreparedScript.js'
-import { FIELD_READERS, realtimeEventTime, toOhlcPlotPoint, toPlotPoint } from '../../execution/impl/scriptRuntime.js'
+import {
+  FIELD_READERS,
+  readAlertBinding,
+  readPlotName,
+  realtimeEventTime,
+  toOhlcPlotPoint,
+  toPlotPoint,
+} from '../../execution/impl/scriptRuntime.js'
 import { createScriptExecutionSession } from '../../execution/session/impl/createScriptExecutionSession.js'
 import type {
   DrawingDelta,
@@ -285,6 +292,19 @@ function mountHostFunctions(vm: QuickJSContext, state: QuickJSState, timeout: Sc
     return vm.undefined
   })
   vm.setProp(vm.global, 'alert', alert)
+  // 参考线绑定是警报规则元数据，不进入绘图点；句柄来自 plot.*。
+  const alertLine = vm.newFunction('line', (plotHandle, optionsHandle) => {
+    if (state.kind !== 'alert') {
+      throw new Error('alert.line 只能在 defineAlert 声明的脚本中调用')
+    }
+    state.collector.onAlertBinding(
+      readPlotName(vm.dump(plotHandle)),
+      readAlertBinding(vm.dump(optionsHandle)),
+    )
+    return vm.undefined
+  })
+  vm.setProp(alert, 'line', alertLine)
+  alertLine.dispose()
   alert.dispose()
 
   const time = vm.newFunction('__timeValue', (mode, period, timestamp, session, timezone) =>
@@ -631,6 +651,7 @@ function createQuickJSScriptRuntime(
         series: state.collector.collect(),
         values: state.values,
         alerts: Object.freeze(state.alerts),
+        alertReferences: state.collector.collectAlertReferences(),
         ...(state.committedCheckpoint === undefined
           ? {}
           : { checkpoint: state.committedCheckpoint }),

@@ -232,6 +232,9 @@ export async function createAlertService(deps: AlertServiceDependencies): Promis
     for (const [calculationKey, route] of routes) {
       const result = committed.get(calculationKey)
       if (!result || result.error || !isIndicatorSeries(result.series)) continue
+      const references = new Map(
+        result.alertReferences.map((reference) => [reference.plot, reference]),
+      )
       for (const id of route.ids) {
         const rule = requireRule(id)
         const script = readScript(definitions, rule.definitionId)
@@ -242,7 +245,7 @@ export async function createAlertService(deps: AlertServiceDependencies): Promis
           if (plot.kind !== PlotKind.Line || !plot.visible) continue
           const point = plotPointAt(plot, result.timestamps.length - 1)
           if (point === undefined) continue
-          const binding = point.alertInput
+          const binding = references.get(plot.id)
           const value = binding && route.inputs[binding.input]
           const field = binding && script?.inputDefs?.[binding.input]
           const step = field?.step

@@ -1,5 +1,6 @@
 /** Script Worker 的异步执行接口与消息协议。 */
 import type {
+  AlertLineReference,
   Bar,
   ComputeChange,
   IndicatorSeries,
@@ -20,6 +21,7 @@ import type { PackedIndicatorSeries, RunInputPatch } from './transport/types.js'
 export interface ScriptRunResult {
   readonly series: IndicatorSeries
   readonly alerts: readonly ScriptAlertEvent[]
+  readonly alertReferences: readonly AlertLineReference[]
 }
 
 /**
@@ -142,6 +144,7 @@ export type ScriptWorkerResponse = { readonly requestId: number } & (
       readonly series: PackedIndicatorSeries
       readonly drawingDelta: PackedDrawingDelta
       readonly alerts: readonly ScriptAlertEvent[]
+      readonly alertReferences: readonly AlertLineReference[]
     }
   | { readonly type: 'requests'; readonly requests: readonly SecurityRequest[] }
   | { readonly type: 'release' }

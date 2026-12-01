@@ -1,5 +1,6 @@
 /** 脚本执行会话的公共契约：一次准备对应一个常驻运行时，行情按变化事件推进。 */
 import type {
+  AlertLineReference,
   Bar,
   ComputeChange,
   DrawingObject,
@@ -43,6 +44,8 @@ export interface ScriptRuntimeExecuteResult<Checkpoint = never> {
   readonly series: IndicatorSeries
   readonly values: readonly RequestValue[]
   readonly alerts: readonly ScriptAlertEvent[]
+  /** 警报脚本声明的参考线绑定；与绘图序列分开。 */
+  readonly alertReferences: readonly AlertLineReference[]
   /** 库在本次运行中提交的新检查点；未提交时沿用调用方的检查点。 */
   readonly checkpoint?: Checkpoint
 }
@@ -89,6 +92,8 @@ export interface ScriptSessionOutput extends IndicatorSeries {
   readonly drawingDelta: DrawingDelta
   /** 本次运行产生的实时警报事件；历史运行恒为空。 */
   readonly alerts: readonly ScriptAlertEvent[]
+  /** 本次运行声明的最新警报参考线绑定；指标为空。 */
+  readonly alertReferences: readonly AlertLineReference[]
 }
 
 /** 脚本执行会话：宿主唯一入口，不暴露运行时细节。 */

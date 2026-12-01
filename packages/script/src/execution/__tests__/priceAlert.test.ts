@@ -53,9 +53,9 @@ describe.each(BACKENDS)('$name 价格警报', ({ prepare }) => {
     try {
       const output = script.output(barsFromCloses([100, baseline, 99]), { kind: 'change', changeCondition })
       const point = output.plots.find((plot) => plot.kind === 'line')?.data.at(-1)
-      expect(point).toMatchObject({
-        value: baseline + pricePerUnit,
-        alertInput: { input: 'percent', basePrice: baseline, pricePerUnit },
+      expect(point?.value).toBe(baseline + pricePerUnit)
+      expect(output.alertReferences).toContainEqual({
+        plot: 'target', input: 'percent', basePrice: baseline, pricePerUnit,
       })
     } finally {
       script.dispose()

@@ -32,9 +32,9 @@ it('previews without writing and keeps the submitted Y until the asynchronous re
         plots.onPlot('target', data.length - 1, {
           value: price,
           color: '#fff',
-          alertInput: { input: 'price', basePrice: 0, pricePerUnit: 1 },
         }, 'line')
-        return { series: plots.collect() }
+        plots.onAlertBinding('target', { input: 'price', basePrice: 0, pricePerUnit: 1 })
+        return { series: plots.collect(), alertReferences: plots.collectAlertReferences() }
       },
     }),
   })

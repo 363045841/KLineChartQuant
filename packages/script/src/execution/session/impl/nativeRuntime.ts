@@ -34,7 +34,14 @@ import type { QuickJSScriptDefinition, ScriptParamValue } from '../../../quickjs
 import { CURRENT_SYMBOL } from '../../../request/impl/symbols.js'
 import type { RequestExecution, RequestValue, SecurityRequest } from '../../../request/types.js'
 import { createScriptConsole } from '../../impl/createScriptConsole.js'
-import { FIELD_READERS, realtimeEventTime, toOhlcPlotPoint, toPlotPoint } from '../../impl/scriptRuntime.js'
+import {
+  FIELD_READERS,
+  readAlertBinding,
+  readPlotName,
+  realtimeEventTime,
+  toOhlcPlotPoint,
+  toPlotPoint,
+} from '../../impl/scriptRuntime.js'
 import type { CompiledScriptSources } from '../../types.js'
 import type {
   DrawingDelta,
@@ -123,6 +130,26 @@ function createScope(state: NativeState): Record<string, unknown> {
   function requireBar(kind: string): void {
     if (state.index < 0) throw new ScriptExecutionError('compile', `${kind} 只能在 onBar 中调用`)
   }
+  /** 产生一个实时警报事件；只有警报脚本可以使用。 */
+  function alertEvent(message: unknown): void {
+    if (state.kind !== 'alert')
+      throw new ScriptExecutionError('run', 'alert 只能在 defineAlert 声明的脚本中调用')
+    const bar = state.bars[state.index]
+    if (!bar || state.realtime?.barTime !== bar.time) return
+    state.alerts.push(
+      Object.freeze({
+        message: String(message),
+        barTime: bar.time,
+        price: bar.close,
+      }),
+    )
+  }
+  /** 声明参考线与规则输入的绑定；只接受 plot.* 的句柄。 */
+  alertEvent.line = (plot: unknown, options: unknown): void => {
+    if (state.kind !== 'alert')
+      throw new ScriptExecutionError('run', 'alert.line 只能在 defineAlert 声明的脚本中调用')
+    state.collector.onAlertBinding(readPlotName(plot), readAlertBinding(options))
+  }
   const scope: Record<string, unknown> = {
     console: createScriptConsole(
       (event) => {
@@ -198,20 +225,8 @@ function createScope(state: NativeState): Record<string, unknown> {
       if (state.index >= 0) throw new ScriptExecutionError('compile', 'hline 只能在文件顶层声明')
       return state.collector.onHLine(readHLineCall(price, options))
     },
-    /** 产生一个实时警报事件；只有警报脚本可以使用。 */
-    alert(message: unknown): void {
-      if (state.kind !== 'alert')
-        throw new ScriptExecutionError('run', 'alert 只能在 defineAlert 声明的脚本中调用')
-      const bar = state.bars[state.index]
-      if (!bar || state.realtime?.barTime !== bar.time) return
-      state.alerts.push(
-        Object.freeze({
-          message: String(message),
-          barTime: bar.time,
-          price: bar.close,
-        }),
-      )
-    },
+    /** 产生实时事件，并可声明参考线绑定。 */
+    alert: alertEvent,
   }
   // 保留原生全局能力的读取，运行库写入仍归本次 scope 所有；这里不做安全隔离。
   Object.setPrototypeOf(scope, globalThis)
@@ -321,6 +336,7 @@ export function createNativeScriptRuntime(
       series: { ...state.collector.collect(), drawings: runtime.drawings() },
       values: state.values,
       alerts: Object.freeze(state.alerts),
+      alertReferences: state.collector.collectAlertReferences(),
       ...(state.committedCheckpoint === undefined ? {} : { checkpoint: state.committedCheckpoint }),
     }
   }

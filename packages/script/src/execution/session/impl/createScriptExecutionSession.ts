@@ -4,6 +4,7 @@
  * 只做 tail 增量：追加与末根更新复用状态，历史回补、前置插入、参数或品种变化整段重建。
  */
 import type {
+  AlertLineReference,
   Bar,
   ComputeChange,
   DrawingObject,
@@ -204,7 +205,11 @@ export function createScriptExecutionSession<Checkpoint>(
 
   /** 提交一次主运行结果：应用绘图增量并保留上一轮未变化的绘图对象。 */
   function commit(
-    result: { readonly series: IndicatorSeries; readonly alerts: readonly ScriptAlertEvent[] },
+    result: {
+      readonly series: IndicatorSeries
+      readonly alerts: readonly ScriptAlertEvent[]
+      readonly alertReferences: readonly AlertLineReference[]
+    },
     reset: boolean,
     params: Readonly<Record<string, ScriptParamValue>>,
   ): ScriptSessionOutput {
@@ -216,6 +221,7 @@ export function createScriptExecutionSession<Checkpoint>(
       drawings: retainedDrawings,
       drawingDelta,
       alerts: result.alerts,
+      alertReferences: result.alertReferences,
     }
   }
 
@@ -283,6 +289,7 @@ export function createScriptExecutionSession<Checkpoint>(
           ...emptyCollection(),
           drawingDelta: { reset: true, upsert: [], remove: [] },
           alerts: [],
+          alertReferences: [],
         }
       }
 

@@ -1,6 +1,7 @@
 /** 两种执行后端共用的行情字段与绘图点转换；不依赖源码编译器。 */
 import {
   DEFAULT_PLOT_COLOR,
+  type AlertLineBinding,
   type MarkerPoint,
   type OhlcPlotDeclaration,
   type OhlcPlotPoint,
@@ -10,6 +11,7 @@ import {
   type ScriptTimeContext,
   timeValue,
 } from '@363045841yyt/klinechart-plot-contracts'
+import { ScriptExecutionError } from '../../errors.js'
 import type { Bar } from '../../contracts/input.js'
 
 /** 行情字段的唯一读取映射，未知字段由调用方返回 NaN。 */
@@ -30,6 +32,47 @@ export function realtimeEventTime(realtime: ScriptRealtimeBar, context: ScriptTi
 }
 
 /**
+ * 读取警报绑定；价格换算必须完整，避免图表拿到无法反算的参数。
+ *
+ * @param value 脚本传入的绑定对象
+ * @returns 已冻结的绑定
+ */
+export function readAlertBinding(value: unknown): AlertLineBinding {
+  if (value === null || typeof value !== 'object') {
+    throw new ScriptExecutionError('run', 'alert.line 需要绑定对象')
+  }
+  const { input, basePrice, pricePerUnit, minExclusive, maxExclusive } = value as Record<string, unknown>
+  if (typeof input !== 'string' || !input) {
+    throw new ScriptExecutionError('run', 'alert.line 需要输入名称')
+  }
+  if (typeof basePrice !== 'number' || !Number.isFinite(basePrice) ||
+    typeof pricePerUnit !== 'number' || !Number.isFinite(pricePerUnit) || pricePerUnit === 0) {
+    throw new ScriptExecutionError('run', 'alert.line 需要有效的价格换算')
+  }
+  for (const bound of [minExclusive, maxExclusive]) {
+    if (bound !== undefined && (typeof bound !== 'number' || !Number.isFinite(bound))) {
+      throw new ScriptExecutionError('run', 'alert.line 的边界必须是有限数值')
+    }
+  }
+  return Object.freeze({
+    input,
+    basePrice,
+    pricePerUnit,
+    ...(typeof minExclusive === 'number' ? { minExclusive } : {}),
+    ...(typeof maxExclusive === 'number' ? { maxExclusive } : {}),
+  })
+}
+
+/** 读取 plot.* 返回的绘图句柄名，警报绑定只接受真实绘图列。 */
+export function readPlotName(value: unknown): string {
+  if (value === null || typeof value !== 'object' || !('name' in value) ||
+    typeof value.name !== 'string' || !value.name) {
+    throw new ScriptExecutionError('run', 'alert.line 需要 plot 句柄')
+  }
+  return value.name
+}
+
+/**
  * 把单根 bar 的绘图值转成最终点：颜色在这里物化，运行期模型不再有缺省色。
  *
  * @param declaration 当前 bar 的调用声明
@@ -44,8 +87,6 @@ export function toPlotPoint(declaration: PlotDeclaration, value: number): PlotPo
   // 标记点的文字色逐 bar 记录，缺省与图形同色。
   if (declaration.kind === 'shape' || declaration.kind === 'char')
     return { value, color, textColor: declaration.textColor ?? color }
-  if (declaration.kind === 'line' && declaration.alertInput)
-    return { value, color, alertInput: declaration.alertInput }
   return { value, color }
 }
 

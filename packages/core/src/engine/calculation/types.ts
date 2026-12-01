@@ -5,6 +5,7 @@
  * 图表与警报都只是计算结果的消费者。
  */
 import type {
+  AlertLineReference,
   ComputeChange,
   IndicatorMarketContext,
   ScriptAlertEvent,
@@ -89,6 +90,8 @@ export interface CalculationResult {
   readonly realtime?: ScriptRealtimeBar
   /** 本次运行产生的警报事件；指标通常为空。 */
   readonly alerts: readonly ScriptAlertEvent[]
+  /** 警报参考线与规则参数的绑定；指标为空。 */
+  readonly alertReferences: readonly AlertLineReference[]
   readonly error?: CalculationFailure
 }
 
@@ -103,6 +106,8 @@ export interface CalculationCommit {
 export interface CalculationOutput {
   readonly series: unknown
   readonly alerts?: readonly ScriptAlertEvent[]
+  /** 警报参考线绑定；只有警报脚本会提供。 */
+  readonly alertReferences?: readonly AlertLineReference[]
 }
 
 export type CalculationCompute = (

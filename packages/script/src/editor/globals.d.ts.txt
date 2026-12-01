@@ -1,6 +1,6 @@
 /** 脚本虚拟程序专用声明资源，不参与宿主 TypeScript 程序。 */
 /// <reference path="../quickjs/runtime/plotKind.ts" />
-import type { HLineOptions, HLineRef, InputDef, InputOptions } from '@363045841yyt/klinechart-plot-contracts'
+import type { AlertLineBinding, HLineOptions, HLineRef, InputDef, InputOptions } from '@363045841yyt/klinechart-plot-contracts'
 import type { LibraryModules } from '../contracts/library.js'
 import type { TechnicalAnalysisLibrary } from '../Library/types.js'
 import { Position as PositionEnum } from '../quickjs/types.js'
@@ -157,8 +157,18 @@ declare global {
    *
    * 只在当前实时帧对应的 K 线上产出，只能在 defineAlert 声明的脚本中调用。
    * 频率、冷却与投递由宿主的警报规则决定。
+   * 参考线可用 alert.line(plotRef, binding) 声明与规则参数的绑定，绑定不参与绘图。
    */
   function alert(message: string): void
+  namespace alert {
+    /**
+     * 声明参考线与警报规则参数的绑定。
+     *
+     * 只接受 plot.* 返回的句柄；绑定不参与绘图，只供图表拖动和规则编辑使用。
+     * 只能在 defineAlert 声明的脚本中调用。
+     */
+    function line(plot: PlotRef, binding: AlertLineBinding): void
+  }
   /**
    * 惰性派生序列；读取时按绝对 bar 缓存，不主动填充历史。
    * key 必须稳定且区分输入与参数；同 key 复用首次注册的回调。

@@ -10,7 +10,7 @@ import type { ReadonlySignal } from '../../foundation/reactivity/signal.js'
 import type { SymbolSpec } from '@/data/symbolSpec.js'
 import type { InstrumentDescriptor } from '@/data/provider/types.js'
 import type { CalculationInputs } from '../../engine/calculation/index.js'
-import type { AlertInputBinding, ScriptAlertFrequency } from '@363045841yyt/klinechart-plot-contracts'
+import type { AlertLineBinding, ScriptAlertFrequency } from '@363045841yyt/klinechart-plot-contracts'
 
 export type AlertRuleId = string
 
@@ -89,7 +89,7 @@ export interface AlertLine {
   /** 脚本输出的警报线说明；没有声明时为空，不回退到规则名称。 */
   readonly condition: string
   /** 与本条线一起计算的输入值，以及脚本声明的编辑范围。 */
-  readonly alertInput?: AlertInputBinding & {
+  readonly alertInput?: AlertLineBinding & {
     readonly value: number
     readonly step: number
     readonly min?: number

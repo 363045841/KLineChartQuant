@@ -204,6 +204,7 @@ export function createCalculationHub(options: CalculationHubOptions): Calculatio
         ...base,
         series: undefined,
         alerts: Object.freeze([]),
+        alertReferences: Object.freeze([]),
         error: Object.freeze({
           message: `Unknown calculation definition: ${request.definitionId}`,
         }),
@@ -226,6 +227,7 @@ export function createCalculationHub(options: CalculationHubOptions): Calculatio
         ...base,
         series: output.series,
         alerts: Object.freeze(output.alerts ?? []),
+        alertReferences: Object.freeze(output.alertReferences ?? []),
       })
     } catch (error) {
       if (signal.aborted) return null
@@ -233,6 +235,7 @@ export function createCalculationHub(options: CalculationHubOptions): Calculatio
         ...base,
         series: undefined,
         alerts: Object.freeze([]),
+        alertReferences: Object.freeze([]),
         error: toFailure(error),
       })
     }
