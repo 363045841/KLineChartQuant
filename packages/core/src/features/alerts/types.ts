@@ -74,7 +74,8 @@ export interface AlertLine {
   readonly instrument: Pick<InstrumentDescriptor, 'id' | 'source'>
   readonly adjust: string
   readonly price: number
-  readonly label: string
+  /** 脚本输出的警报线说明；没有声明时为空，不回退到规则名称。 */
+  readonly condition: string
 }
 
 /** 一条触发记录；只追加，不可编辑。 */

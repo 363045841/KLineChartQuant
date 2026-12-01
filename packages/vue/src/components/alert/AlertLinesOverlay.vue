@@ -15,11 +15,12 @@
 
       <span class="alert-lines__chip" @pointerdown.stop @dblclick.stop>
         <IconTablerBell class="alert-lines__icon" aria-hidden="true" />
-        <span class="alert-lines__text">{{ line.label }}</span>
+        <span class="alert-lines__price">{{ line.priceText }}</span>
+        <span v-if="line.condition" class="alert-lines__condition">{{ line.condition }}</span>
         <BaseIconButton
           class="alert-lines__close"
           size="xs"
-          :label="`关闭警报 ${line.label}`"
+          :label="`关闭警报 ${line.priceText} ${line.condition}`"
           @click.stop="emit('disable', line.ruleId)"
         >
           <IconTablerX aria-hidden="true" />
@@ -93,9 +94,14 @@
     color: var(--klc-color-ui-accent);
   }
 
-  .alert-lines__text {
+  .alert-lines__price {
+    color: var(--klc-color-ui-text);
+  }
+
+  .alert-lines__condition {
     min-width: 0;
     overflow: hidden;
+    color: var(--klc-color-ui-text-soft);
     text-overflow: ellipsis;
   }
 

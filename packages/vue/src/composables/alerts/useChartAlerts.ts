@@ -21,7 +21,8 @@ const LAYER_ID = 'alert-lines'
 export interface ChartAlertLine {
   readonly key: string
   readonly ruleId: AlertRuleId
-  readonly label: string
+  readonly priceText: string
+  readonly condition: string
   readonly top: number
 }
 
@@ -65,14 +66,16 @@ export function useChartAlerts(
       next.push({
         key: `${line.ruleId}:${line.plotId}`,
         ruleId: line.ruleId,
-        label: `${formatLegendPrice(line.price)} ${line.label}`,
+        priceText: formatLegendPrice(line.price),
+        condition: line.condition,
         top: context.pane.top + y,
       })
     }
     const previous = projected.value
     if (next.length === previous.length && next.every((line, index) => {
       const old = previous[index]!
-      return line.key === old.key && line.label === old.label && line.top === old.top
+      return line.key === old.key && line.priceText === old.priceText &&
+        line.condition === old.condition && line.top === old.top
     })) return
     projected.value = next
   }

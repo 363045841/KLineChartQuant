@@ -242,7 +242,7 @@ export async function createAlertService(deps: AlertServiceDependencies): Promis
             instrument: { id: rule.instrument.id, source: rule.instrument.source },
             adjust: rule.adjust,
             price: point.value,
-            label: plot.label === plot.id ? rule.name : `${rule.name} · ${plot.label}`,
+            condition: plot.label === plot.id ? '' : plot.label,
           })
         }
       }

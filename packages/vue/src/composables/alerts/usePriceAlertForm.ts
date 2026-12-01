@@ -1,4 +1,5 @@
 /** 价格警报表单从脚本声明读取条件、时段与参数约束，提交到唯一的警报服务。 */
+import { formatLegendPrice } from '@363045841yyt/klinechart-core'
 import type {
   AlertChannel,
   AlertDraft,
@@ -69,13 +70,27 @@ export function usePriceAlertForm(
   const periods = spec.instrument.capabilities.bars?.periods
   if (!periods?.some((period) => period === spec.period)) throw new Error(`品种不支持周期 ${spec.period}`)
   const periodOptions = periods.map((period) => ({ id: period, label: period }))
+
+  /** 通道以右键价格为中轴展开；宽度取脚本自己的默认涨跌幅，不另写一份常量。 */
+  function channelRange(): { lower: string; upper: string } {
+    const anchor = Number(initialPriceText)
+    const width = Number(input('percent').default)
+    if (!Number.isFinite(anchor) || !Number.isFinite(width) || width <= 0)
+      throw new Error('无效的警报价格或通道宽度')
+    return {
+      lower: formatLegendPrice(anchor * (1 - width / 100)),
+      upper: formatLegendPrice(anchor * (1 + width / 100)),
+    }
+  }
+  const range = channelRange()
+
   const frequency = shallowRef<(typeof FREQUENCIES)[number]>(FREQUENCIES[0])
   const draft = reactive({
     condition: defaultCondition,
     period: spec.period,
     price: initialPriceText,
-    lower: String(input('lower').default),
-    upper: String(input('upper').default),
+    lower: range.lower,
+    upper: range.upper,
     percent: String(input('percent').default),
     bars: String(input('bars').default),
     activeSession: defaultSession,
