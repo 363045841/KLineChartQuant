@@ -9,6 +9,7 @@ import { createMarketDataService } from '@/data/service/index.js'
 import { applyMarketSessions } from '@/foundation/config/marketSession/applyMarketSessions.js'
 import { MarketSessionRegistry } from '@/foundation/config/marketSession/marketSessionRegistry.js'
 import { createCalculationHub } from '../../calculation/index.js'
+import { createCalculationDiagnostics } from './calculationDiagnostics.js'
 import { createCalculationFeedPump } from './calculationFeedPump.js'
 import { createCalculationMarket } from '../../calculation/market/index.js'
 import { toCalculationDefinition } from '../../indicators/instances/assembly/toCalculationDefinition.js'
@@ -45,8 +46,8 @@ function toComputeChange(
  */
 const CALCULATION_FLUSH_MS = 500
 
-/** 单轮计算超过这个耗时就不做盘中刷新：留给收线，避免脚本线程常驻满载。 */
-const LIVE_REFRESH_MAX_MS = 50
+/** 发布节奏上限：再重的指标也至少每 5 秒刷一次，保证盘中可见。 */
+const CADENCE_MAX_MS = 5000
 
 /** 安排一次合并窗口冲刷；返回取消函数。 */
 function scheduleMergeWindow(run: () => void): () => void {
@@ -81,9 +82,18 @@ export function createMarketRuntime(options: MarketRuntimeOptions): MarketRuntim
     marketData: createCalculationMarket(data, marketSessions),
   })
 
+  // 常驻诊断：每 30 秒按序列打一行，能看到推送、拦截、发布与最近耗时。
+  const diagnostics = createCalculationDiagnostics(
+    (feedKey) =>
+      `cost=${calculation.cost(feedKey) ?? '-'}ms revision=${calculation.readDataRevision(feedKey) ?? '-'}`,
+  )
+
   // 实时行情先并入合并窗口再推给计算中枢：指标跟着最新价走，但不会逐帧重算。
   const feedPump = createCalculationFeedPump({
     publish: (frame) => {
+      const key = seriesSelectionKey(frame.selection)
+      publishedAt.set(key, Date.now())
+      diagnostics.publish(key)
       calculation.updateFeed({
         identity: frame.selection,
         dataRevision: frame.revision,
@@ -96,12 +106,21 @@ export function createMarketRuntime(options: MarketRuntimeOptions): MarketRuntim
       })
     },
     schedule: scheduleMergeWindow,
-    // 背压：上一版指标还没算完就先攒着行情，避免重指标被逐帧全量重算。
-    ready: (feedKey) => !calculation.busy(feedKey),
+    // 背压加节奏：上一版没算完、或者离上次发布还没到该序列的间隔，就先攒着。
+    // 这样重指标不会被逐帧重算，也不会被整段丢弃——成交量分布必须看到盘中数据才会长。
+    ready: (feedKey) =>
+      !calculation.busy(feedKey) &&
+      Date.now() - (publishedAt.get(feedKey) ?? 0) >= cadenceOf(feedKey),
   })
 
-  /** 每条序列最近一次见到的末根时间戳，用来识别是否跨到新 K 线。 */
-  const lastBarTime = new Map<string, number>()
+  /** 每条序列最近一次发布的时间，用于按耗时控制节奏。 */
+  const publishedAt = new Map<string, number>()
+
+  /** 单条序列的发布间隔：算得越久，间隔越长；轻指标保持 500 毫秒。 */
+  function cadenceOf(feedKey: string): number {
+    const cost = calculation.cost(feedKey) ?? 0
+    return Math.min(CADENCE_MAX_MS, Math.max(CALCULATION_FLUSH_MS, cost * 6))
+  }
 
   const unsubscribeBars = data.subscribeBars((selection, update) => {
     const feedKey = seriesSelectionKey(selection)
@@ -112,18 +131,7 @@ export function createMarketRuntime(options: MarketRuntimeOptions): MarketRuntim
     }
     const { change, instrument, liveBarTime, closedBarTime } = update
     if (!change.data.length) return
-    // 盘中逐帧刷新只对算得快的指标成立：最近一轮超过阈值就只吃收线帧，
-    // 否则成交量分布这类全窗统计会一直占满脚本线程（实测单轮数百毫秒）。
-    // 收线帧必须永远放行，否则警报和指标会停在旧的一根 K 线上。
-    // 桌面端实时行情不带收线标记，一律按「末根时间戳是否变化」判断有没有跨到新 K 线。
-    const barTime = change.data.at(-1)?.timestamp
-    const previousBarTime = lastBarTime.get(feedKey)
-    if (barTime !== undefined) lastBarTime.set(feedKey, barTime)
-    const newBar = previousBarTime !== undefined && barTime !== previousBarTime
-    const forming = !newBar && liveBarTime !== undefined && closedBarTime === undefined
-    if (forming && (calculation.cost(feedKey) ?? 0) > LIVE_REFRESH_MAX_MS) {
-      return
-    }
+    diagnostics.push(feedKey)
     feedPump.push({
       selection,
       instrument,
@@ -157,6 +165,7 @@ export function createMarketRuntime(options: MarketRuntimeOptions): MarketRuntim
       unsubscribeSessions()
       unsubscribeBars()
       feedPump.dispose()
+      diagnostics.dispose()
       data.dispose()
       calculation.dispose()
     },
