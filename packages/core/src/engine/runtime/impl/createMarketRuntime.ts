@@ -37,8 +37,16 @@ function toComputeChange(
   }
 }
 
-/** 合并窗口长度：一个刷新周期内的高频更新只推一帧。 */
-const CALCULATION_FLUSH_MS = 16
+/**
+ * 合并窗口长度：一个刷新周期内的高频更新只推一帧。
+ *
+ * 窗口按最重的指标（成交量分布、期权关键位这类全窗统计）定：它们单轮要几百毫秒，
+ * 16 毫秒推一帧会让脚本线程持续满载。500 毫秒既保留盘中可见，又不会把机器打满。
+ */
+const CALCULATION_FLUSH_MS = 500
+
+/** 单轮计算超过这个耗时就不做盘中刷新：留给收线，避免脚本线程常驻满载。 */
+const LIVE_REFRESH_MAX_MS = 50
 
 /** 安排一次合并窗口冲刷；返回取消函数。 */
 function scheduleMergeWindow(run: () => void): () => void {
@@ -101,6 +109,11 @@ export function createMarketRuntime(options: MarketRuntimeOptions): MarketRuntim
     }
     const { change, instrument, liveBarTime, closedBarTime } = update
     if (!change.data.length) return
+    // 盘中逐帧刷新只对算得快的指标成立：最近一轮超过阈值就等收线，
+    // 否则成交量分布这类全窗统计会一直占满脚本线程（实测单轮数百毫秒）。
+    if (change.kind === DATA_CHANGE_KINDS.tail && (calculation.cost(feedKey) ?? 0) > LIVE_REFRESH_MAX_MS) {
+      return
+    }
     feedPump.push({
       selection,
       instrument,

@@ -102,6 +102,8 @@ export function createCalculationHub(options: CalculationHubOptions): Calculatio
   const desired = new Map<string, DesiredRequest>()
   const store = new Map<string, CalculationResult>()
   const lanes = new Map<string, Lane>()
+  /** 单条 feed 最近一次计算耗时，供行情侧决定盘中要不要逐帧刷新。 */
+  const costs = new Map<FeedKey, number>()
   const calculators = new Map<string, CalculationDefinition & { dispose?(): void }>()
   /** 预览结果的有界保留顺序；不参与任何消费者提交。 */
   const previewKeys = new Set<string>()
@@ -304,6 +306,7 @@ export function createCalculationHub(options: CalculationHubOptions): Calculatio
     const lane = lanes.get(work.internalKey)
     if (!lane || lane.running !== work) return
     reportPending(work.internalKey, true)
+    const startedAt = Date.now()
     let result: CalculationResult | null = null
     try {
       result = await execute(work.request, work.snapshot, work.controller.signal)
@@ -311,6 +314,7 @@ export function createCalculationHub(options: CalculationHubOptions): Calculatio
       reportError(error)
     } finally {
       reportPending(work.internalKey, false)
+      costs.set(work.feedKey, Date.now() - startedAt)
     }
     work.complete(result)
     const current = lanes.get(work.internalKey)
@@ -479,6 +483,10 @@ export function createCalculationHub(options: CalculationHubOptions): Calculatio
 
     readDataRevision(feed) {
       return feeds.get(feed)?.dataRevision
+    },
+
+    cost(feed) {
+      return costs.get(feed)
     },
 
     busy(feed) {

@@ -269,6 +269,26 @@ describe('calculation hub', () => {
     hub.dispose()
   })
 
+  it('records how long the last calculation took', async () => {
+    const identity = {}
+    const hub = createCalculationHub({
+      resolveDefinition: () =>
+        definition(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 20))
+          return { series: 1 }
+        }, { identity }),
+    })
+    const sink = collect()
+    const client = hub.createClient('a', sink.handlers)
+    expect(hub.cost(FEED)).toBeUndefined()
+    hub.updateFeed(feed(1))
+    client.setPlan([plan()])
+
+    await vi.waitFor(() => expect(sink.commits).toHaveLength(1))
+    expect(hub.cost(FEED)).toBeGreaterThanOrEqual(10)
+    hub.dispose()
+  })
+
   it('does not recompute an unchanged revision and recomputes after definition invalidation', async () => {
     let calls = 0
     const identity = {}
