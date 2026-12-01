@@ -46,6 +46,23 @@ describe.each(BACKENDS)('$name 价格警报', ({ prepare }) => {
   })
 
   it.each([
+    { changeCondition: '上涨', baseline: 120, pricePerUnit: 1.2 },
+    { changeCondition: '下跌', baseline: 120, pricePerUnit: -1.2 },
+  ])('$changeCondition 参考线携带末根实际使用的基准价', ({ changeCondition, baseline, pricePerUnit }) => {
+    const script = prepare(shippedSource('price-alert'))
+    try {
+      const output = script.output(barsFromCloses([100, baseline, 99]), { kind: 'change', changeCondition })
+      const point = output.plots.find((plot) => plot.kind === 'line')?.data.at(-1)
+      expect(point).toMatchObject({
+        value: baseline + pricePerUnit,
+        alertInput: { input: 'percent', basePrice: baseline, pricePerUnit },
+      })
+    } finally {
+      script.dispose()
+    }
+  })
+
+  it.each([
     { activeSession: '始终', start: 480, eventTime: 500, closed: false, triggered: true },
     { activeSession: '仅在交易时段内', start: 570, eventTime: 560, closed: false, triggered: false },
     { activeSession: '仅在交易时段内', start: 959, eventTime: 961, closed: true, triggered: true },

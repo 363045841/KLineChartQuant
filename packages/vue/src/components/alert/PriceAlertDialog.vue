@@ -3,7 +3,7 @@
   <BaseModal
     body="form"
     :open="true"
-    title="新建价格警报"
+    :title="editing ? '编辑价格警报' : '新建价格警报'"
     size="sm"
     @update:open="!$event && emit('close')"
   >
@@ -58,7 +58,7 @@
       <AlertSelectField
         label="频率"
         :options="frequencies"
-        :selected="frequency.id"
+        :selected="draft.frequency"
         @select="selectFrequency"
       />
       <AlertSelectField
@@ -91,7 +91,7 @@
         @select="draft.expires = $event"
       />
       <BaseField v-if="draft.expires === 'date'" label="结束时间" v-slot="{ controlAttrs }">
-        <BaseInput v-bind="controlAttrs" v-model="draft.expiresAt" type="datetime-local" />
+        <BaseInput v-bind="controlAttrs" v-model="draft.expiresAt" type="datetime-local" step="any" />
       </BaseField>
       <AlertSelectField
         label="推送至"
@@ -104,14 +104,13 @@
 
     <template #footer>
       <BaseButton @click="emit('close')">取消</BaseButton>
-      <BaseButton variant="primary" @click="create">创建</BaseButton>
+      <BaseButton variant="primary" @click="save">{{ editing ? '保存' : '创建' }}</BaseButton>
     </template>
   </BaseModal>
 </template>
 
 <script setup lang="ts">
   import type {
-    AlertDraft,
     AlertScriptDefinition,
     AlertService,
   } from '@363045841yyt/klinechart-core/controllers'
@@ -119,28 +118,27 @@
   import BaseModal from '@vue-src/components/common/dialog/BaseModal.vue'
   import BaseField from '@vue-src/components/common/form/BaseField.vue'
   import BaseInput from '@vue-src/components/common/form/BaseInput.vue'
-  import { usePriceAlertForm } from '@vue-src/composables/alerts/usePriceAlertForm.js'
+  import { type PriceAlertTarget, usePriceAlertForm } from '@vue-src/composables/alerts/usePriceAlertForm.js'
   import { useToast } from '@vue-src/composables/toast/useToast.js'
   import AlertSelectField from './AlertSelectField.vue'
 
   const props = defineProps<{
     alerts: AlertService
     script: AlertScriptDefinition
-    spec: Pick<AlertDraft, 'instrument' | 'period' | 'adjust'>
-    /** 右键菜单展示的价格文本，表单原样预填，不再二次格式化。 */
-    priceText: string
+    target: PriceAlertTarget
   }>()
   const emit = defineEmits<{ close: [] }>()
   const toast = useToast()
+  const editing = props.target.mode === 'edit'
   const {
-    draft, name, conditions, sessions, periodOptions, frequency,
+    draft, name, conditions, sessions, periodOptions,
     frequencies, weekdays, channels, input, selectCondition, selectFrequency, toggle, submit,
-  } = usePriceAlertForm(props.alerts, props.script, props.spec, props.priceText)
+  } = usePriceAlertForm(props.alerts, props.script, props.target)
 
   const expirationOptions = [{ id: 'never', label: '永不' }, { id: 'date', label: '指定时间' }]
 
   /** 校验失败保留表单并投递原因，成功后关闭弹窗。 */
-  function create(): void {
+  function save(): void {
     try {
       submit()
       emit('close')

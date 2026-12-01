@@ -46,6 +46,7 @@ describe('useAlertDraft', () => {
 
       const rules = service.list()
       expect(rules).toHaveLength(1)
+      expect(rules[0]?.editorKind).toBe('script')
       expect(rules[0]?.instrument.id).toBe(BTC.id)
       expect(rules[0]?.period).toBe('1min')
     } finally {

@@ -23,21 +23,22 @@ import {
 } from '../../../engine/calculation/index.js'
 import type { DefinitionRegistry } from '../../../engine/indicators/registry/index.js'
 import { ALERT_ERROR_CODES, KLineChartError } from '../../../errors.js'
-import { asReadonlySignal, createSignal } from '../../../foundation/reactivity/signal.js'
+import { asReadonlySignal, batch, createSignal } from '@/foundation/reactivity/signal.js'
 import type { Clock } from '../../../foundation/utils/clock.js'
 import { deepFreezeSnapshot } from '../../../foundation/utils/deepFreezeSnapshot.js'
 import { generateUUID } from '../../../foundation/utils/uuid.js'
-import type {
-  AlertChannel,
-  AlertDraft,
-  AlertFrequency,
-  AlertLine,
-  AlertRule,
-  AlertRuleId,
-  AlertService,
-  AlertStore,
-  AlertTrigger,
-  AlertTriggerDraft,
+import {
+  PRICE_ALERT_ID,
+  type AlertChannel,
+  type AlertDraft,
+  type AlertFrequency,
+  type AlertLine,
+  type AlertRule,
+  type AlertRuleId,
+  type AlertService,
+  type AlertStore,
+  type AlertTrigger,
+  type AlertTriggerDraft,
 } from '../types.js'
 import { alertStatus } from './alertStatus.js'
 
@@ -55,7 +56,7 @@ interface AlertServiceDependencies {
 /** 同一计算可被多条实例使用，行情与任务键也用于读取已提交的参考价。 */
 interface AlertRoute {
   readonly feed: FeedKey
-  readonly key: string
+  readonly inputs: CalculationInputs
   readonly ids: AlertRuleId[]
 }
 
@@ -76,11 +77,14 @@ function alertSeries(symbol: SymbolSpec) {
 
 function readScript(definitions: DefinitionRegistry, id: string) {
   const descriptor = definitions.getDescriptor(id)
-  if (descriptor?.kind !== 'alert') return undefined
-  return { id: descriptor.name, frequency: descriptor.frequency, defaults: descriptor.defaultInputs }
+  return descriptor?.kind === 'alert' ? descriptor : undefined
 }
 
 function validateDraft(draft: AlertDraft): void {
+  if (draft.editorKind !== 'script' &&
+    (draft.editorKind !== 'price-alert' || draft.definitionId !== PRICE_ALERT_ID)) {
+    throw new KLineChartError(ALERT_ERROR_CODES.INVALID_CONDITION, 'Invalid alert editor and script combination')
+  }
   alertSeries({ instrument: draft.instrument, period: draft.period, adjust: draft.adjust })
   if (
     !draft.name.trim() ||
@@ -116,7 +120,7 @@ function scriptDefinitionId(definitions: DefinitionRegistry, definitionId: strin
       `Alert requires a registered alert script: ${definitionId}`,
     )
   }
-  return script.id
+  return script.name
 }
 
 function isScalar(value: unknown): value is number | string | boolean {
@@ -197,6 +201,7 @@ export async function createAlertService(deps: AlertServiceDependencies): Promis
   const rulesSignal = createSignal<readonly AlertRule[]>(snapshotRules())
   const triggersSignal = createSignal<readonly AlertTrigger[]>(history)
   const linesSignal = createSignal<readonly AlertLine[]>([])
+  const committed = new Map<string, CalculationResult>()
   const evaluatedRevisions = new Map<AlertRuleId, number>()
   const leases = new Map<FeedKey, () => void>()
   const listeners = new Map<AlertChannel, Set<(trigger: AlertTrigger) => void>>()
@@ -205,14 +210,15 @@ export async function createAlertService(deps: AlertServiceDependencies): Promis
   let writes: Promise<void> = Promise.resolve()
   let disposed = false
 
-  /** 规则快照合并运行时错误；错误不进入持久层。 */
+  /** 读取规则及运行时错误。 */
+  function snapshotRule(rule: AlertRule): AlertRule {
+    const error = errors.get(rule.id)
+    return error === undefined ? rule : Object.freeze({ ...rule, lastError: error })
+  }
+
+  /** 列表信号持有完整规则快照。 */
   function snapshotRules(): readonly AlertRule[] {
-    return Object.freeze(
-      [...rules.values()].map((rule) => {
-        const error = errors.get(rule.id)
-        return error === undefined ? rule : Object.freeze({ ...rule, lastError: error })
-      }),
-    )
+    return Object.freeze([...rules.values()].map(snapshotRule))
   }
 
   function publishRules(): void {
@@ -223,26 +229,36 @@ export async function createAlertService(deps: AlertServiceDependencies): Promis
   function publishLines(): void {
     const now = clock.now()
     const lines: AlertLine[] = []
-    for (const route of routes.values()) {
-      const result = deps.hub.peek(route.feed, route.key)
+    for (const [calculationKey, route] of routes) {
+      const result = committed.get(calculationKey)
       if (!result || result.error || !isIndicatorSeries(result.series)) continue
       for (const id of route.ids) {
         const rule = requireRule(id)
-        const frequency = readScript(definitions, rule.definitionId)?.frequency
-        if (alertStatus(rule, frequency, now, lastTriggered.get(id)?.at, errors.get(id)) !== 'active') {
+        const script = readScript(definitions, rule.definitionId)
+        if (alertStatus(rule, script?.frequency, now, lastTriggered.get(id)?.at, errors.get(id)) !== 'active') {
           continue
         }
         for (const plot of result.series.plots) {
           if (plot.kind !== PlotKind.Line || !plot.visible) continue
           const point = plotPointAt(plot, result.timestamps.length - 1)
           if (point === undefined) continue
+          const binding = point.alertInput
+          const value = binding && route.inputs[binding.input]
+          const field = binding && script?.inputDefs?.[binding.input]
+          const step = field?.step
+          const alertInput = binding && typeof value === 'number' && field && step !== undefined &&
+            Number.isFinite(step) && step > 0
+            ? { ...binding, value, step, min: field.min, max: field.max }
+            : undefined
           lines.push({
             ruleId: id,
+            calculationKey,
             plotId: plot.id,
             instrument: { id: rule.instrument.id, source: rule.instrument.source },
             adjust: rule.adjust,
             price: point.value,
             condition: plot.label === plot.id ? '' : plot.label,
+            ...(alertInput === undefined ? {} : { alertInput }),
           })
         }
       }
@@ -272,8 +288,8 @@ export async function createAlertService(deps: AlertServiceDependencies): Promis
       const symbol = ruleSymbol(rule)
       const feed = seriesSelectionKey(alertSeries(symbol))
       const request: Omit<CalculationRequest, 'key'> = {
-        definitionId: script.id,
-        inputs: calculationInputs(script.defaults, rule.inputs),
+        definitionId: script.name,
+        inputs: calculationInputs(script.defaultInputs, rule.inputs),
         ...((rule.frequency ?? script.frequency) === 'per-bar-close' ? { closeOnly: true } : {}),
       }
       if (rule.expiresAt !== undefined) nextExpiry = Math.min(nextExpiry, rule.expiresAt)
@@ -288,8 +304,9 @@ export async function createAlertService(deps: AlertServiceDependencies): Promis
       forFeed.set(key, { ...request, key })
       const existing = routes.get(route)
       if (existing) existing.ids.push(rule.id)
-      else routes.set(route, { feed, key, ids: [rule.id] })
+      else routes.set(route, { feed, inputs: request.inputs, ids: [rule.id] })
     }
+    for (const key of committed.keys()) if (!routes.has(key)) committed.delete(key)
     client.setPlan([...requests].map(([feed, group]) => ({ feed, requests: [...group.values()] })))
     for (const [feed, release] of leases) {
       if (symbols.has(feed)) continue
@@ -410,17 +427,27 @@ export async function createAlertService(deps: AlertServiceDependencies): Promis
       deps.hub.readDataRevision(seriesSelectionKey(alertSeries(ruleSymbol(snapshot)))) ?? 0,
     )
     enqueue(() => deps.store.rules.put(snapshot))
-    updatePlan()
-    publishRules()
+    batch(() => {
+      updatePlan()
+      publishRules()
+    })
     return snapshot
   }
 
   const client = deps.hub.createClient('alerts', {
     onResult: acceptResult,
-    onCommit: publishLines,
+    onCommit({ feed, results }) {
+      for (const [key, result] of results) committed.set(createCalculationKey(feed, key), result)
+      publishLines()
+    },
     onError: reportError,
   })
-  const unsubscribeCatalog = definitions.revision.subscribe(updatePlan)
+  const unsubscribeCatalog = definitions.revision.subscribe(() => {
+    const change = definitions.commits.peek()
+    const updated = new Set(change?.updated.map((definition) => definition.name))
+    for (const [key, result] of committed) if (updated.has(result.definitionId)) committed.delete(key)
+    updatePlan()
+  })
   updatePlan()
 
   return {
@@ -428,12 +455,12 @@ export async function createAlertService(deps: AlertServiceDependencies): Promis
     triggers: asReadonlySignal(triggersSignal),
     lines: asReadonlySignal(linesSignal),
     create(draft) {
-      validateDraft(draft)
+      const definitionId = scriptDefinitionId(definitions, draft.definitionId)
+      validateDraft({ ...draft, definitionId })
       return saveRule({
         ...draft,
         id: generateUUID(),
-        definitionId: scriptDefinitionId(definitions, draft.definitionId),
-        channels: [...new Set(draft.channels)],
+        definitionId,
         enabled: draft.enabled ?? true,
         createdAt: clock.now(),
       })
@@ -452,7 +479,7 @@ export async function createAlertService(deps: AlertServiceDependencies): Promis
         period: patch.period ?? rule.period,
         adjust: patch.adjust ?? rule.adjust,
         cooldownMs: patch.cooldownMs ?? rule.cooldownMs,
-        expiresAt: patch.expiresAt ?? rule.expiresAt,
+        expiresAt: patch.expiresAt === null ? undefined : patch.expiresAt ?? rule.expiresAt,
         message: patch.message ?? rule.message,
         channels: patch.channels ?? rule.channels,
         enabled: patch.enabled ?? rule.enabled,
@@ -480,7 +507,14 @@ export async function createAlertService(deps: AlertServiceDependencies): Promis
       publishRules()
     },
     get(id) {
-      return snapshotRules().find((rule) => rule.id === id) ?? null
+      const rule = rules.get(id)
+      return rule ? snapshotRule(rule) : null
+    },
+    pendingLineKey(id) {
+      for (const [key, route] of routes) {
+        if (route.ids.includes(id) && !committed.has(key) && deps.hub.readDataRevision(route.feed) !== undefined) return key
+      }
+      return undefined
     },
     list({ symbol, status } = {}) {
       const feed = symbol && seriesSelectionKey(alertSeries(symbol))

@@ -36,26 +36,37 @@ export interface PlotDeclarationBase extends PlotStyleBase {
   readonly name: string
 }
 
+/** 单点参考价与警报输入的关系：价格 = 基准价 + 每单位价差 × 输入值。 */
+export interface AlertInputBinding {
+  readonly input: string
+  readonly basePrice: number
+  readonly pricePerUnit: number
+  readonly minExclusive?: number
+  readonly maxExclusive?: number
+}
+
 /** 普通折线及其样式，跨空值连接有效点。 */
 export interface LinePlotDeclaration extends PlotDeclarationBase {
   /** 绘图类型：折线。 */
   readonly kind: 'line'
   /** 虚线的线段与间隔长度，单位为逻辑像素；不填或填空数组则画实线。 */
   readonly dash?: readonly number[]
+  /** 警报参考线的可编辑输入，可随 bar 改变。 */
+  readonly alertInput?: AlertInputBinding
 }
 
 /** 断线折线及其样式，空值处断开。 */
-export interface LineBRPlotDeclaration extends Omit<LinePlotDeclaration, 'kind'> {
+export interface LineBRPlotDeclaration extends Omit<LinePlotDeclaration, 'kind' | 'alertInput'> {
   readonly kind: 'linebr'
 }
 
 /** 阶梯线声明，在相邻有效点的水平中点跳变，跨空值连接。 */
-export interface StepLinePlotDeclaration extends Omit<LinePlotDeclaration, 'kind'> {
+export interface StepLinePlotDeclaration extends Omit<LinePlotDeclaration, 'kind' | 'alertInput'> {
   readonly kind: 'stepline'
 }
 
 /** 断线阶梯线声明，空值处断开。 */
-export interface StepLineBRPlotDeclaration extends Omit<LinePlotDeclaration, 'kind'> {
+export interface StepLineBRPlotDeclaration extends Omit<LinePlotDeclaration, 'kind' | 'alertInput'> {
   readonly kind: 'steplinebr'
 }
 
@@ -155,7 +166,7 @@ export interface PlotCallOptions
     ShapeOptions,
     CharOptions,
     ArrowOptions,
-    Pick<LinePlotDeclaration, 'dash'>,
+    Pick<LinePlotDeclaration, 'dash' | 'alertInput'>,
     Pick<HistogramPlotDeclaration, 'baseline' | 'size'> {}
 
 /** 两个图形之间的填充区域及其样式。 */

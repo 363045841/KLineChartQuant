@@ -42,6 +42,7 @@ export type {
   AlertStatus,
   AlertTrigger,
 } from '../features/alerts/types.js'
+export { PRICE_ALERT_ID } from '../features/alerts/types.js'
 export {
   FIVE_DAY_TIME_SHARE_PERIOD,
   isTimeSharePeriod,

@@ -74,7 +74,7 @@
                       class="alert-rule__action"
                       :label="`编辑参数：${row.label}`"
                       :disabled="row.paramsState === 'no-params'"
-                      @click="openParams(row.rule)"
+                      @click="openEditor(row.rule.id)"
                     >
                       <IconTablerSettings aria-hidden="true" />
                     </BaseIconButton>
@@ -118,15 +118,10 @@
       :enabled-source-names="enabledSourceNames"
     />
 
-    <ParamsDialog
-      v-if="paramsScript"
-      :visible="paramsVisible"
-      :definition-name="paramsScript.name"
-      :description="paramsScript.description"
-      :params="paramsScript.inputs"
-      :values="paramsValues"
-      @close="closeParams"
-      @confirm="confirmParams"
+    <AlertRuleEditor
+      v-if="editor"
+      :editor="editor"
+      @close="closeEditor"
     />
   </section>
 </template>
@@ -137,11 +132,11 @@
   } from '@363045841yyt/klinechart-core/controllers'
   import type { SymbolSpec } from '@363045841yyt/klinechart-core'
   import AlertAddDialog from '@vue-src/components/alert/AlertAddDialog.vue'
+  import AlertRuleEditor from '@vue-src/components/alert/AlertRuleEditor.vue'
   import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
   import BaseEmptyState from '@vue-src/components/common/feedback/BaseEmptyState.vue'
   import ToggleSwitch from '@vue-src/components/common/form/ToggleSwitch.vue'
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
-  import ParamsDialog from '@vue-src/components/params/impl/ParamsDialog.vue'
   import type { SymbolItem } from '@vue-src/components/symbol/SymbolSelector.vue'
   import { useAlertPanel } from '@vue-src/composables/alerts/useAlertPanel.js'
   import { useAppRuntime } from '@vue-src/composables/runtime/useAppRuntime.js'
@@ -185,12 +180,9 @@
     toggleGroup,
     setEnabled,
     removeRule,
-    paramsScript,
-    paramsValues,
-    paramsVisible,
-    openParams,
-    closeParams,
-    confirmParams,
+    editor,
+    openEditor,
+    closeEditor,
   } = useAlertPanel({
     alerts: () => runtime.alerts.value,
     definitions: runtime.market.definitions,

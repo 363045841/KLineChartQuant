@@ -17,6 +17,7 @@ const instrument: InstrumentDescriptor = {
 }
 
 const rule: AlertRule = {
+  editorKind: 'price-alert',
   id: 'rule',
   name: 'Rule',
   definitionId: 'script',

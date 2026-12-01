@@ -171,7 +171,15 @@
             >
               <div class="scroll-content">
                 <div ref="canvasLayerRef" class="canvas-layer">
-                  <AlertLinesOverlay v-if="alertLines.length" :lines="alertLines" @disable="disableAlert" />
+                  <AlertLinesOverlay
+                    v-if="alertLines.length"
+                    :lines="alertLines"
+                    @disable="disableAlert"
+                    @edit="openAlertEditor"
+                    @drag-start="beginAlertDrag"
+                    @drag-move="moveAlertDrag"
+                    @drag-end="endAlertDrag"
+                  />
                   <!-- 首帧就给出最终几何：默认 300×150 的 canvas 会在第一次绘制帧被改尺寸，造成底部时间轴的位移。 -->
                   <canvas
                     ref="xAxisCanvasRef"
@@ -428,6 +436,11 @@
       @open-window="openScriptEditorWindow"
     />
     <PriceAlertDialog v-if="priceAlertDialog" v-bind="priceAlertDialog" @close="priceAlertDialog = null" />
+    <AlertRuleEditor
+      v-if="alertEditor"
+      :editor="alertEditor"
+      @close="closeAlertEditor"
+    />
     <ToastViewport />
   </div>
 </template>
@@ -457,6 +470,7 @@
   } from '@363045841yyt/klinechart-core/controllers'
   import { bindChartInput, type ChartInputHooks } from '@363045841yyt/klinechart-core/input'
   import AlertLinesOverlay from '@vue-src/components/alert/AlertLinesOverlay.vue'
+  import AlertRuleEditor from '@vue-src/components/alert/AlertRuleEditor.vue'
   import PriceAlertDialog from '@vue-src/components/alert/PriceAlertDialog.vue'
   import { useChartAlerts } from '@vue-src/composables/alerts/useChartAlerts.js'
   import {
@@ -1043,6 +1057,12 @@
     canCreate: canCreateAlert,
     create: createAlert,
     disable: disableAlert,
+    beginDrag: beginAlertDrag,
+    moveDrag: moveAlertDrag,
+    endDrag: endAlertDrag,
+    editor: alertEditor,
+    openEditor: openAlertEditor,
+    closeEditor: closeAlertEditor,
   } = useChartAlerts(
     controller,
     () => isTimeShareView.value ? undefined : controllerSymbols.value[0],

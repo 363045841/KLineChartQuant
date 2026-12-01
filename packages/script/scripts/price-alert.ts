@@ -30,8 +30,12 @@ defineAlert({
     if (kind === 'channel') {
       if (lower >= upper) throw new RangeError('通道下沿必须低于上沿')
       condition = channelCondition
-      plot.Line(upper, 'upper', { label: condition })
-      plot.Line(lower, 'lower', { label: condition })
+      plot.Line(upper, 'upper', {
+        label: condition, alertInput: { input: 'upper', basePrice: 0, pricePerUnit: 1, minExclusive: lower },
+      })
+      plot.Line(lower, 'lower', {
+        label: condition, alertInput: { input: 'lower', basePrice: 0, pricePerUnit: 1, maxExclusive: upper },
+      })
       const inside = current >= lower && current <= upper
       const wasInside = previous >= lower && previous <= upper
       switch (condition) {
@@ -45,12 +49,17 @@ defineAlert({
       if (!(baseline > 0)) return
       condition = changeCondition
       const rise = condition === '上涨'
-      const target = baseline * (1 + (rise ? percent : -percent) / 100)
-      plot.Line(target, 'target', { label: condition })
+      const pricePerUnit = (rise ? baseline : -baseline) / 100
+      const target = baseline + pricePerUnit * percent
+      plot.Line(target, 'target', {
+        label: condition, alertInput: { input: 'percent', basePrice: baseline, pricePerUnit },
+      })
       matched = rise ? current >= target : current <= target
     } else {
       condition = priceCondition
-      plot.Line(price, 'target', { label: condition })
+      plot.Line(price, 'target', {
+        label: condition, alertInput: { input: 'price', basePrice: 0, pricePerUnit: 1 },
+      })
       const crossedUp = previous < price && current >= price
       const crossedDown = previous > price && current <= price
       switch (condition) {

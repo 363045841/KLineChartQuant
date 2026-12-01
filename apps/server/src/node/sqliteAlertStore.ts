@@ -27,6 +27,7 @@ const SCHEMA = `
 CREATE TABLE IF NOT EXISTS alert_rules (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
+  editor_kind TEXT NOT NULL CHECK (editor_kind IN ('price-alert', 'script')),
   definition_id TEXT NOT NULL,
   inputs TEXT NOT NULL,
   instrument TEXT NOT NULL,
@@ -117,6 +118,10 @@ function decodeRule(row: Row): AlertRule {
   const cooldown = optionalNumber(row.cooldown_ms)
   const expires = optionalNumber(row.expires_at)
   const completed = optionalNumber(row.completed_at)
+  const editorKind = row.editor_kind
+  if (editorKind !== 'price-alert' && editorKind !== 'script') {
+    throw new Error('Invalid alert editor kind in storage')
+  }
   const frequency = row.frequency
   if (frequency !== null && !isScriptAlertFrequency(frequency)) {
     throw new Error('Invalid alert frequency in storage')
@@ -124,6 +129,7 @@ function decodeRule(row: Row): AlertRule {
   return Object.freeze({
     id: text(row.id),
     name: text(row.name),
+    editorKind,
     definitionId: text(row.definition_id),
     inputs: toInputs(parseJson(text(row.inputs))),
     instrument: toInstrument(parseJson(text(row.instrument))),
@@ -170,10 +176,11 @@ export function createSqliteAlertStore(options: SqliteAlertStoreOptions): AlertS
   const listRules = database.prepare('SELECT * FROM alert_rules ORDER BY created_at ASC, id ASC')
   const putRule = database.prepare(`
     INSERT INTO alert_rules
-      (id, name, definition_id, inputs, instrument, period, adjust, message, channels, enabled, frequency, completed_at, cooldown_ms, expires_at, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      (id, name, editor_kind, definition_id, inputs, instrument, period, adjust, message, channels, enabled, frequency, completed_at, cooldown_ms, expires_at, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(id) DO UPDATE SET
       name = excluded.name,
+      editor_kind = excluded.editor_kind,
       definition_id = excluded.definition_id,
       inputs = excluded.inputs,
       instrument = excluded.instrument,
@@ -229,6 +236,7 @@ export function createSqliteAlertStore(options: SqliteAlertStoreOptions): AlertS
     putRule.run(
       rule.id,
       rule.name,
+      rule.editorKind,
       rule.definitionId,
       JSON.stringify(rule.inputs),
       JSON.stringify(rule.instrument),

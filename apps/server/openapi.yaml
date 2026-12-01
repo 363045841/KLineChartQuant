@@ -870,12 +870,16 @@ components:
     AlertRule:
       type: object
       required:
-        [id, name, definitionId, inputs, instrument, period, adjust, message, channels, enabled, createdAt]
+        [id, name, editorKind, definitionId, inputs, instrument, period, adjust, message, channels, enabled, createdAt]
       properties:
         id:
           type: string
         name:
           type: string
+        editorKind:
+          type: string
+          enum: [price-alert, script]
+          description: 创建时选择的实例编辑器。
         definitionId:
           type: string
           description: 警报脚本定义身份；脚本被删除后历史规则会指向不存在的定义。

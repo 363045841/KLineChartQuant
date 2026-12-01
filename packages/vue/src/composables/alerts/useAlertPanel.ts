@@ -11,24 +11,21 @@ import {
   type AlertService,
   type DefinitionRegistry,
 } from '@363045841yyt/klinechart-core/controllers'
-import type { ParamValues } from '@vue-src/components/params/types.js'
 import { symbolIdentityKey } from '@vue-src/composables/symbol/useSymbolSearch.js'
 import { coreSignalToVueRef, useSignalSource } from '@vue-src/utils/signalBridge.js'
 import { computed, ref } from 'vue'
+import { alertEditorState, type AlertEditorState, useAlertEditor } from './useAlertEditor.js'
 
 export interface AlertPanelOptions {
   readonly alerts: () => AlertService | null
   readonly definitions: DefinitionRegistry
 }
 
-/** 参数入口的三种状态：可编辑、脚本无参数、脚本定义缺失。 */
-export type AlertParamsState = 'ready' | 'no-params' | 'no-script'
-
 /** 规则行投影：脚本查找、标签与参数状态在进入模板前一次算好。 */
 export interface AlertRuleRow {
   readonly rule: AlertRule
   readonly label: string
-  readonly paramsState: AlertParamsState
+  readonly paramsState: AlertEditorState
   readonly paramsHint: string
 }
 
@@ -38,17 +35,6 @@ interface AlertGroup {
   readonly label: string
   readonly instrument: InstrumentDescriptor
   readonly rules: readonly AlertRuleRow[]
-}
-
-/** 把规则输入过滤成参数弹窗可接受的标量。 */
-function scalarInputs(values: Readonly<Record<string, unknown>>): ParamValues {
-  const inputs: ParamValues = {}
-  for (const [key, value] of Object.entries(values)) {
-    if (typeof value === 'number' || typeof value === 'string' || typeof value === 'boolean') {
-      inputs[key] = value
-    }
-  }
-  return inputs
 }
 
 /** 分组标题只展示品种与交易所；完整名称留给 title 提示。 */
@@ -69,11 +55,7 @@ export function projectAlertRule(
   scripts: readonly AlertScriptDefinition[],
 ): AlertRuleRow {
   const script = scripts.find((item) => item.id === rule.definitionId)
-  const paramsState: AlertParamsState = !script
-    ? 'no-script'
-    : script.inputs.length === 0
-      ? 'no-params'
-      : 'ready'
+  const paramsState = alertEditorState(rule, script)
   return {
     rule,
     label: rule.name,
@@ -102,8 +84,7 @@ export function useAlertPanel(options: AlertPanelOptions) {
   )
   const error = ref<string | null>(null)
   const collapsedGroups = ref<ReadonlySet<string>>(new Set())
-  const paramsRuleId = ref<string | null>(null)
-  const paramsVisible = ref(false)
+  const { editor, openEditor, closeEditor } = useAlertEditor(options.alerts, rules, scripts, (message) => { error.value = message })
 
   function fail(cause: unknown): void {
     error.value = cause instanceof Error ? cause.message : String(cause)
@@ -111,10 +92,6 @@ export function useAlertPanel(options: AlertPanelOptions) {
 
   function clearError(): void {
     error.value = null
-  }
-
-  function scriptFor(rule: AlertRule): AlertScriptDefinition | undefined {
-    return scripts.value.find((script) => script.id === rule.definitionId)
   }
 
   const groups = computed<readonly AlertGroup[]>(() => {
@@ -165,52 +142,6 @@ export function useAlertPanel(options: AlertPanelOptions) {
     }
   }
 
-  const paramsRule = computed(() =>
-    rules.value.find((rule) => rule.id === paramsRuleId.value),
-  )
-  const paramsScript = computed(() =>
-    paramsRule.value === undefined ? undefined : scriptFor(paramsRule.value),
-  )
-  const paramsValues = computed<ParamValues>(() => {
-    const script = paramsScript.value
-    const rule = paramsRule.value
-    if (!script || !rule) return {}
-    const values: ParamValues = {}
-    for (const input of script.inputs) {
-      if (input.default !== undefined) values[input.key] = input.default
-    }
-    return { ...values, ...scalarInputs(rule.inputs) }
-  })
-
-  function openParams(rule: AlertRule): void {
-    if (!scriptFor(rule)) {
-      error.value = `脚本不可用：${rule.definitionId}`
-      paramsRuleId.value = null
-      paramsVisible.value = false
-      return
-    }
-    clearError()
-    paramsRuleId.value = rule.id
-    paramsVisible.value = true
-  }
-
-  function closeParams(): void {
-    paramsVisible.value = false
-  }
-
-  function confirmParams(values: ParamValues): void {
-    const rule = paramsRule.value
-    const script = paramsScript.value
-    if (!rule || !script) return
-    try {
-      options.alerts()?.update(rule.id, { inputs: values })
-      paramsVisible.value = false
-      clearError()
-    } catch (cause) {
-      fail(cause)
-    }
-  }
-
   return {
     error,
     groups,
@@ -218,11 +149,8 @@ export function useAlertPanel(options: AlertPanelOptions) {
     toggleGroup,
     setEnabled,
     removeRule,
-    paramsScript,
-    paramsValues,
-    paramsVisible,
-    openParams,
-    closeParams,
-    confirmParams,
+    editor,
+    openEditor,
+    closeEditor,
   }
 }

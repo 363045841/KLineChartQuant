@@ -47,7 +47,7 @@ export interface AlertTestContext {
   readonly definitions: DefinitionRegistry
   registerScript(): void
   scriptDefinition(id?: string): AlertScriptDefinition
-  createBackend(): Promise<{
+  createBackend(hub?: ReturnType<typeof createCalculationHub>): Promise<{
     service: AlertService
     dispose(): Promise<void>
   }>
@@ -73,6 +73,7 @@ export function createAlertTestContext(): AlertTestContext {
             category: 'sub',
             defaultPaneId: 'sub_alert',
             defaultInputs: { price: 100 },
+            inputDefs: { price: { step: 0.01 } },
             info: '收盘价上穿设定价格时触发。',
           },
         },
@@ -88,8 +89,7 @@ export function createAlertTestContext(): AlertTestContext {
   }
 
   /** 新建真实的警报服务；计算中枢不参与这些 UI 用例。 */
-  async function createBackend() {
-    const hub = createCalculationHub({ resolveDefinition: () => undefined })
+  async function createBackend(hub = createCalculationHub({ resolveDefinition: () => undefined })) {
     const service: AlertService = await createAlertService({
       hub,
       definitions,
@@ -113,6 +113,7 @@ export function createAlertTestContext(): AlertTestContext {
 /** 规则草稿；默认使用当前图表品种。 */
 export function draft(binding: AlertBindingFixture, name = '价格穿越') {
   return {
+    editorKind: 'script' as const,
     name,
     definitionId: SCRIPT_ID,
     inputs: {},

@@ -1,5 +1,6 @@
 /** 绘图结果的列式通信：数值、颜色索引和 PVP 锚点共用一个转移块，声明与样式按批去重。 */
 import {
+  type AlertInputBinding,
   type DrawingObject,
   type IndicatorSeries,
   isOhlcPlot,
@@ -156,8 +157,10 @@ export function packIndicatorSeries(series: IndicatorSeries, from = 0): PackedIn
       return { type: 'ohlc', metadata, start, offset, length: data.length }
     }
     const { data, ...metadata } = plot
+    let alertInputs: [number, AlertInputBinding][] | undefined
     for (let index = start; index < data.length; index++) {
       const point = data[index]
+      if (point?.alertInput) (alertInputs ??= []).push([index, point.alertInput])
       const flags =
         point === undefined
           ? PointFlag.Missing
@@ -169,7 +172,10 @@ export function packIndicatorSeries(series: IndicatorSeries, from = 0): PackedIn
       writer.put(texts.code(point?.color))
       writer.put(texts.code(point?.textColor))
     }
-    return { type: 'scalar', metadata, start, offset, length: data.length }
+    return {
+      type: 'scalar', metadata, start, offset, length: data.length,
+      ...(alertInputs === undefined ? {} : { alertInputs }),
+    }
   })
   const fills = series.fills.map(({ colors, ...metadata }) => {
     const offset = writer.offset
@@ -330,6 +336,10 @@ export function unpackIndicatorSeries(
                 ? { textColor: textAt(strings, values[offset + 3]!) }
                 : {}),
             }
+    }
+    for (const [index, alertInput] of plot.alertInputs ?? []) {
+      const point = data[index]
+      if (point) data[index] = { ...point, alertInput }
     }
     return { ...plot.metadata, data }
   })

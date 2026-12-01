@@ -111,7 +111,13 @@ function isDash(value: unknown): boolean {
 
 /** 折线与阶梯线只额外声明虚线；线宽由公共 size 决定。 */
 function isLineFields(value: Record<string, unknown>): boolean {
-  return isDash(value.dash)
+  const input = value.alertInput
+  return isDash(value.dash) && (input === undefined || (
+    value.kind === PlotKind.Line && isRecord(input) && typeof input.input === 'string' && input.input.length > 0 &&
+    Number.isFinite(input.basePrice) && Number.isFinite(input.pricePerUnit) && input.pricePerUnit !== 0 &&
+    (input.minExclusive === undefined || Number.isFinite(input.minExclusive)) &&
+    (input.maxExclusive === undefined || Number.isFinite(input.maxExclusive))
+  ))
 }
 
 /** histogram 只额外声明基线。 */

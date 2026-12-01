@@ -89,6 +89,7 @@ export function useAlertDraft(options: AlertDraftOptions) {
     try {
       alerts.create({
         name: script.label,
+        editorKind: 'script',
         definitionId: script.id,
         inputs: {},
         instrument: spec.instrument,

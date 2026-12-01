@@ -61,6 +61,7 @@ describe('alert pipeline', () => {
     })
     try {
       const draft = {
+        editorKind: 'price-alert' as const,
         definitionId: 'PriceAlert',
         inputs: { price: 100 },
         instrument: SYMBOL.instrument,
@@ -92,6 +93,10 @@ describe('alert pipeline', () => {
       push([99, 99])
       await vi.waitFor(() => expect(alerts.lines.peek()).toHaveLength(4))
       expect(prices(channel.id)).toEqual([105, 95])
+      expect(alerts.lines.peek().filter((line) => line.ruleId === channel.id).map((line) => line.alertInput)).toMatchObject([
+        { input: 'upper', basePrice: 0, pricePerUnit: 1, minExclusive: 95, value: 105, step: 0.01 },
+        { input: 'lower', basePrice: 0, pricePerUnit: 1, maxExclusive: 105, value: 95, step: 0.01 },
+      ])
       expect(alerts.triggers.peek()).toEqual([])
 
       push([99, 101], 2)

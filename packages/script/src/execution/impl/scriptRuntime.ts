@@ -44,6 +44,8 @@ export function toPlotPoint(declaration: PlotDeclaration, value: number): PlotPo
   // 标记点的文字色逐 bar 记录，缺省与图形同色。
   if (declaration.kind === 'shape' || declaration.kind === 'char')
     return { value, color, textColor: declaration.textColor ?? color }
+  if (declaration.kind === 'line' && declaration.alertInput)
+    return { value, color, alertInput: declaration.alertInput }
   return { value, color }
 }
 

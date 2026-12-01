@@ -16,6 +16,7 @@ const instrument = makeSymbolSpec({ id: 'BTC', symbol: 'BTCUSDT', source: 'binan
 const symbol = { instrument, period: '1min', adjust: 'none' }
 const identity = resolveBarsSelection(symbol, 'original')
 const draft: AlertDraft = {
+  editorKind: 'script',
   name: 'PriceCross',
   definitionId: 'PriceCross',
   inputs: {},
@@ -115,6 +116,7 @@ describe('alert rules', () => {
     const { hub, service } = await setup('all')
     const otherInstrument = makeSymbolSpec({ id: 'ETH', symbol: 'ETHUSDT', source: 'binance', period: '1min', adjust: 'none' }).instrument
     try {
+      expect(() => service.create({ ...draft, editorKind: 'price-alert' })).toThrow('Invalid alert editor and script combination')
       const btc = service.create(draft)
       const eth = service.create({
         ...draft,

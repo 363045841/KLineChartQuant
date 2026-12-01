@@ -5,11 +5,13 @@
  * 而它不依赖任何包。这样两个包互不认识，同时绘图数据只有这一处定义。
  */
 
+import type { AlertInputBinding } from './declaration.js'
 import type { HLine, HLineFill } from './hline.js'
 
 /** 单个有效绘图点；颜色在采集时已物化为该 bar 的最终值。 */
 export interface PlotPoint {
   readonly value: number
+  readonly alertInput?: AlertInputBinding
   /** 该 bar 的最终颜色；缺省色已由生产端填入，消费端不再回退。 */
   readonly color: string
   /** 标记文字色；标记点必须逐点提供，非标记点不携带。 */

@@ -10,9 +10,13 @@ import type { ReadonlySignal } from '../../foundation/reactivity/signal.js'
 import type { SymbolSpec } from '@/data/symbolSpec.js'
 import type { InstrumentDescriptor } from '@/data/provider/types.js'
 import type { CalculationInputs } from '../../engine/calculation/index.js'
-import type { ScriptAlertFrequency } from '@363045841yyt/klinechart-plot-contracts'
+import type { AlertInputBinding, ScriptAlertFrequency } from '@363045841yyt/klinechart-plot-contracts'
 
 export type AlertRuleId = string
+
+/** 创建入口选择的实例编辑器。 */
+type AlertEditorKind = 'price-alert' | 'script'
+export const PRICE_ALERT_ID = 'PriceAlert'
 
 /** 触发频率，规则未设置时使用脚本声明。 */
 export type AlertFrequency = ScriptAlertFrequency
@@ -27,6 +31,7 @@ export type AlertStatus = 'active' | 'triggered' | 'expired' | 'error' | 'paused
 export interface AlertRule {
   readonly id: AlertRuleId
   readonly name: string
+  readonly editorKind: AlertEditorKind
   /** 被引用的警报脚本定义身份。 */
   readonly definitionId: string
   /** 用户设定的参数值；求值时与脚本当前默认值合并。 */
@@ -54,6 +59,7 @@ export interface AlertRule {
 /** create / update 入参：没有身份、创建时间与运行态字段。 */
 export interface AlertDraft {
   readonly name: string
+  readonly editorKind: AlertEditorKind
   readonly definitionId: string
   readonly inputs: CalculationInputs
   readonly instrument: InstrumentDescriptor
@@ -67,15 +73,28 @@ export interface AlertDraft {
   readonly frequency?: AlertFrequency
 }
 
+/** 编辑器类型在创建时确定，null 显式清除结束时间。 */
+type AlertRulePatch = Partial<Omit<AlertDraft, 'editorKind' | 'expiresAt'>> & {
+  readonly expiresAt?: number | null
+}
+
 /** 一条可见警报线。通道的两条线共享同一个 ruleId。 */
 export interface AlertLine {
   readonly ruleId: AlertRuleId
+  readonly calculationKey: string
   readonly plotId: string
   readonly instrument: Pick<InstrumentDescriptor, 'id' | 'source'>
   readonly adjust: string
   readonly price: number
   /** 脚本输出的警报线说明；没有声明时为空，不回退到规则名称。 */
   readonly condition: string
+  /** 与本条线一起计算的输入值，以及脚本声明的编辑范围。 */
+  readonly alertInput?: AlertInputBinding & {
+    readonly value: number
+    readonly step: number
+    readonly min?: number
+    readonly max?: number
+  }
 }
 
 /** 一条触发记录；只追加，不可编辑。 */
@@ -134,9 +153,11 @@ export interface AlertService {
   readonly lines: ReadonlySignal<readonly AlertLine[]>
 
   create(draft: AlertDraft): AlertRule
-  update(id: AlertRuleId, patch: Partial<AlertDraft>): AlertRule
+  update(id: AlertRuleId, patch: AlertRulePatch): AlertRule
   remove(id: AlertRuleId): void
   get(id: AlertRuleId): AlertRule | null
+  /** 尚未发布参考线的计算任务身份。 */
+  pendingLineKey(id: AlertRuleId): string | undefined
   list(query?: { symbol?: SymbolSpec; status?: AlertStatus }): readonly AlertRule[]
   setEnabled(id: AlertRuleId, enabled: boolean): AlertRule
   clearHistory(ruleId?: AlertRuleId): void
