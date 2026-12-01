@@ -1,29 +1,17 @@
-/** 自选行图标：用代码首字符做图标文字，底色按代码稳定散列到指标色板。 */
+/** 自选行图标辅助函数：色板散列复用商品品牌图标模块，避免两处维护。 */
+import {
+  AVATAR_PALETTE_SIZE,
+  symbolPaletteIndex,
+} from '@vue-src/components/symbol/logo/impl/resolveSymbolLogo.js'
 
-/** 指标色板槽位数，对应 ColorTokens.palette 的 i1..i10。 */
-export const AVATAR_PALETTE_SIZE = 10
+export { AVATAR_PALETTE_SIZE, symbolPaletteIndex }
 
 /**
- * 取品种代码首字符作为图标文字。
+ * 取品种代码首字符作为纯代码首字标识。
  *
  * @param symbol - 品种代码
  */
 export function symbolInitial(symbol: string): string {
   const trimmed = symbol.trim()
   return trimmed.length > 0 ? trimmed.charAt(0).toUpperCase() : '?'
-}
-
-/**
- * 把代码散列到 1..AVATAR_PALETTE_SIZE 的色板槽位。
- *
- * 散列只依赖代码，同一品种在任何会话、任何分组下底色一致。
- *
- * @param symbol - 品种代码
- */
-export function symbolPaletteIndex(symbol: string): number {
-  let hash = 0
-  for (const char of symbol) {
-    hash = (hash * 31 + (char.codePointAt(0) ?? 0)) % AVATAR_PALETTE_SIZE
-  }
-  return hash + 1
 }

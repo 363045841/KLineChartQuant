@@ -212,6 +212,8 @@ export interface InstrumentDescriptor {
   currency?: string
   tickSize?: number
   lotSize?: number
+  /** 品种矢量品牌图标地址；省略时由视图层按市场目录解析或生成语义徽标。 */
+  logoUrl?: string
   providerRef?: ProviderRef
   capabilities: InstrumentCapabilities
 }

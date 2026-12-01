@@ -101,6 +101,7 @@ export interface ProtocolInstrumentDescriptor {
   currency?: string // 计价货币
   tickSize?: number // 最小报价单位
   lotSize?: number // 最小交易手数
+  logoUrl?: string // 品种矢量品牌图标地址
   providerRef?: ProviderRef // 数据源私有路由引用
   capabilities: ProtocolInstrumentCapabilities // 可被前端启用的行情能力
 }

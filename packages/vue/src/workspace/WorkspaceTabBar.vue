@@ -55,6 +55,12 @@
           @dragstart="onDragStart($event, tab.id)"
           @dragend="onDragEnd($event, tab.id)"
         >
+          <SymbolAvatar
+            v-if="tab.spec"
+            :symbol="tab.spec.instrument"
+            size="xs"
+            class="tab-bar__icon"
+          />
           <span class="tab-bar__label">{{ tabLabelForSpec(tab.spec) }}</span>
           <IconX
             v-if="tabs.length > 1"
@@ -132,6 +138,7 @@
 
 <script setup lang="ts">
   import type { ChartSettings } from '@363045841yyt/klinechart-core/config'
+  import SymbolAvatar from '@vue-src/components/symbol/logo/SymbolAvatar.vue'
   import {
     computed,
     nextTick,
@@ -700,6 +707,10 @@
 
   .tab-bar__tab.is-drop-after {
     box-shadow: inset -2px 0 0 var(--tab-accent);
+  }
+
+  .tab-bar__icon {
+    margin-right: var(--klc-space-6, 6px);
   }
 
   .tab-bar__label {
