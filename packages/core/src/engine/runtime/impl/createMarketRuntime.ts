@@ -100,6 +100,9 @@ export function createMarketRuntime(options: MarketRuntimeOptions): MarketRuntim
     ready: (feedKey) => !calculation.busy(feedKey),
   })
 
+  /** 每条序列最近一次见到的末根时间戳，用来识别是否跨到新 K 线。 */
+  const lastBarTime = new Map<string, number>()
+
   const unsubscribeBars = data.subscribeBars((selection, update) => {
     const feedKey = seriesSelectionKey(selection)
     if (!update) {
@@ -109,9 +112,15 @@ export function createMarketRuntime(options: MarketRuntimeOptions): MarketRuntim
     }
     const { change, instrument, liveBarTime, closedBarTime } = update
     if (!change.data.length) return
-    // 盘中逐帧刷新只对算得快的指标成立：最近一轮超过阈值就只吃收线帧；收线帧永远放行。
+    // 盘中逐帧刷新只对算得快的指标成立：最近一轮超过阈值就只吃收线帧，
     // 否则成交量分布这类全窗统计会一直占满脚本线程（实测单轮数百毫秒）。
-    const forming = liveBarTime !== undefined && closedBarTime === undefined
+    // 收线帧必须永远放行，否则警报和指标会停在旧的一根 K 线上。
+    // 桌面端实时行情不带收线标记，一律按「末根时间戳是否变化」判断有没有跨到新 K 线。
+    const barTime = change.data.at(-1)?.timestamp
+    const previousBarTime = lastBarTime.get(feedKey)
+    if (barTime !== undefined) lastBarTime.set(feedKey, barTime)
+    const newBar = previousBarTime !== undefined && barTime !== previousBarTime
+    const forming = !newBar && liveBarTime !== undefined && closedBarTime === undefined
     if (forming && (calculation.cost(feedKey) ?? 0) > LIVE_REFRESH_MAX_MS) {
       return
     }
