@@ -6,6 +6,7 @@
 import {
   type Bar,
   DEFAULT_INTRABAR_LIMIT,
+  DEFAULT_INTRABAR_PAGE_LIMIT,
   DEFAULT_REQUEST_BARS,
   type IndicatorBarsRequest,
   timeValue,
@@ -17,6 +18,12 @@ import type { KLineData } from '@/foundation/types/price.js'
 import type { ScriptMarketIdentity } from '../../../data/series/types.js'
 import { marketClock, projectIndicatorBars } from './projectBars.js'
 import { assertSecurityPeriod, requestPeriod } from './requestPeriod.js'
+
+/** 低周期明细诊断的节流间隔：同一条序列 5 秒最多打一行。 */
+const LTF_LOG_INTERVAL_MS = 5000
+
+/** 低周期明细诊断的上次输出时间，按序列键节流。 */
+const ltfLoggedAt = new Map<string, number>()
 
 interface IndicatorBarsDependencies {
   readonly data: MarketDataService
@@ -51,8 +58,12 @@ export async function readIndicatorBars(
   const adjustment: KLineAdjustment = session.selection.adjustment
   const aggregation = session.selection.barAggregation
   const budget = Math.min(request.calcBarsCount, DEFAULT_INTRABAR_LIMIT)
+  // 低周期明细分页按连接器单页上限取数：300 根一页时 12 天明细要串行拉近 60 页，
+  // 冷启动要等上百次往返；security 模式仍用默认请求根数，避免一次拉过多历史。
   const limit =
-    request.mode === 'lower_tf' ? Math.min(DEFAULT_REQUEST_BARS, budget) : request.calcBarsCount
+    request.mode === 'lower_tf'
+      ? Math.min(DEFAULT_INTRABAR_PAGE_LIMIT, budget)
+      : request.calcBarsCount
   const clock = marketClock(session, deps.sessions)
   if (request.mode === 'lower_tf' && !clock) {
     throw new Error('低周期明细需要品种的市场时段配置')
@@ -65,8 +76,10 @@ export async function readIndicatorBars(
       ? timeValue(clock!, 'close', session.selection.period, to)
       : undefined
   const collected: KLineData[] = []
+  let pages = 0
 
   for (;;) {
+    pages += 1
     const page = sameInstrument
       ? await deps.data.read({
           spec: { instrument: session.instrument, period, adjust: adjustment },
@@ -103,6 +116,20 @@ export async function readIndicatorBars(
     const next = page.data[0]!.timestamp
     if (cursor !== undefined && next >= cursor) throw new Error('Request 历史游标没有前进')
     cursor = next
+  }
+
+  // 常驻诊断：低周期明细到底取到哪一根，和新 K 线差多少秒。
+  // 判据：stale 持续变大说明明细没有跟上主图，指标会停在旧时间点。
+  if (request.mode === 'lower_tf') {
+    const key = `${source}:${request.symbol}:${period}`
+    const now = Date.now()
+    if (now - (ltfLoggedAt.get(key) ?? 0) >= LTF_LOG_INTERVAL_MS) {
+      ltfLoggedAt.set(key, now)
+      const last = collected.at(-1)?.timestamp
+      console.info(
+        `[calc-ltf] ${key} pages=${pages} bars=${collected.length} budget=${budget} last=${last ?? '-'} mainLast=${to} stale=${last === undefined ? '-' : Math.max(0, Math.round((to - last) / 1000)) + 's'}`,
+      )
+    }
   }
 
   return projectIndicatorBars(collected, request, session, clock, to)

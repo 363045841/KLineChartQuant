@@ -1,19 +1,12 @@
 /** 图表实例级行情内存缓存：按领域请求补齐数据覆盖范围并复用 Provider 请求结果。 */
-import type { KLineData } from '@/foundation/types/bar.js'
-import type {
-  BarsCacheQuery,
-  BarsCacheResult,
-  BarsWindowCacheQuery,
-  BarsWindowCacheResult,
-  MarketDataCacheStats,
-  TimeShareCacheQuery,
-  TimeShareCacheResult,
-  TimeShareRangeCacheQuery,
-  TimeShareRangeCacheResult,
-  TradesCacheQuery,
-} from '../types.js'
+import type { MarketDataCacheStats } from '../types.js'
+import type { KLineData } from '@/controllers/types.js'
 import { ERROR_CODES, KLineChartError } from '@/errors.js'
-import { asReadonlySignal, createSignal, type ReadonlySignal } from '@/foundation/reactivity/signal.js'
+import {
+  asReadonlySignal,
+  createSignal,
+  type ReadonlySignal,
+} from '@/foundation/reactivity/signal.js'
 import { formatDateInTimeZone } from '@/foundation/time/index.js'
 import type { MarketDataProviderRegistry } from '../../provider/registry.js'
 import { SourceRouter } from '../../provider/impl/router.js'
@@ -24,6 +17,7 @@ import type {
   InstrumentType,
   OlderDataStatus,
   TimeShareRange,
+  ProviderTimeShareSeries,
   TradingDate,
 } from '../../provider/types.js'
 import {
@@ -49,23 +43,113 @@ import {
   type TradeStatus,
   type TradeUpdate,
 } from '../../trades/types.js'
+import { continuousTail, periodStepMs } from './barContinuity.js'
+import {
+  type BarCachePage,
+  type BarPageStore,
+  createIndexedDbBarStore,
+  sameBarValues,
+} from './indexedDbBarStore.js'
 import {
   DEFAULT_MARKET_DATA_CACHE_MAX_BYTES,
   FETCH_TOTAL_ATTEMPTS,
   retryBackoffMs,
 } from './marketDataPolicy.js'
 import {
-  instrumentKeyFromSpec,
   LATEST_TRADING_DATE,
+  SeriesRepository,
   seriesSelectionKey,
-  type BarsSelection,
   type TradesSelection,
-} from '../seriesSelection.js'
+} from './seriesRepository.js'
 
 /** Agent 日期窗口查询最多向前翻的页数；用尽仍未覆盖 `from` 时如实标记截断。 */
 const BARS_WINDOW_PAGE_BUDGET = 12
 
-/** 成交查询沿用公共请求生命周期，范围由成交完整性记录决定。 */interface CacheEntry {
+/** 成交查询沿用公共请求生命周期，范围由成交完整性记录决定。 */ export interface TradesCacheQuery {
+  readonly selection: TradesSelection
+  readonly instrument: InstrumentDescriptor
+  readonly range: TradeRange
+  readonly signal?: AbortSignal
+}
+
+/** 落盘页超过这个年龄就抽一页回源比对，用于发现深历史被上游修正。 */
+const PERSIST_STALE_PROBE_MS = 24 * 60 * 60 * 1000
+
+/** 窗口查询的尾页回源间隔：10 秒足够跟上新 K 线，又不会把上游打成轮询。 */
+const TAIL_REVALIDATE_MS = 10 * 1000
+
+/** 自动校验间隔：只回源最新页，用于发现上游对已收盘 K 线的修正。 */
+const PERSIST_AUTO_VERIFY_MS = 60 * 1000
+
+export interface BarsCacheQuery {
+  readonly symbol: string
+  readonly period: KLinePeriod
+  readonly adjustment: KLineAdjustment
+  readonly barAggregation: BarAggregation
+  readonly source?: string
+  readonly instrument?: InstrumentDescriptor
+  readonly exchange?: string
+  readonly instrumentType?: InstrumentType
+  /** 请求的根数；拉多少就请求多少，不按时间范围外推。 */
+  readonly limit: number
+  /** 排他上界时间戳；省略表示从数据源最新一根开始。 */
+  readonly beforeTimestamp?: number
+  readonly signal?: AbortSignal
+}
+
+export interface BarsCacheResult {
+  readonly source: string
+  readonly instrument: InstrumentDescriptor
+  readonly series: BarSeries
+}
+
+/** Agent 的日期窗口查询：`from` / `to` 为该品种时区下的交易日或 RFC 3339。 */
+export interface BarsWindowCacheQuery extends BarsCacheQuery {
+  readonly from?: string
+  readonly to?: string
+}
+
+/** 窗口查询结果；truncated 表示 limit 用尽仍未覆盖到 from。 */
+export interface BarsWindowCacheResult extends BarsCacheResult {
+  readonly truncated: boolean
+}
+
+export interface TimeShareCacheQuery {
+  readonly symbol: string
+  readonly instrument?: InstrumentDescriptor
+  readonly tradingDate?: TradingDate
+  readonly resolveTradingDate?: (instrument: InstrumentDescriptor) => TradingDate
+  readonly source?: string
+  readonly exchange?: string
+  readonly instrumentType?: InstrumentType
+  readonly signal?: AbortSignal
+}
+
+export interface TimeShareRangeCacheQuery {
+  readonly symbol: string
+  readonly instrument?: InstrumentDescriptor
+  readonly endTradingDate?: TradingDate
+  readonly resolveEndTradingDate?: (instrument: InstrumentDescriptor) => TradingDate
+  readonly days: number
+  readonly source?: string
+  readonly exchange?: string
+  readonly instrumentType?: InstrumentType
+  readonly signal?: AbortSignal
+}
+
+export interface TimeShareCacheResult {
+  readonly source: string
+  readonly instrument: InstrumentDescriptor
+  readonly series: ProviderTimeShareSeries
+}
+
+export interface TimeShareRangeCacheResult {
+  readonly source: string
+  readonly instrument: InstrumentDescriptor
+  readonly range: TimeShareRange
+}
+
+interface CacheEntry {
   source: string
   instrument: InstrumentDescriptor
   series: Omit<BarSeries, 'data' | 'olderData'>
@@ -92,6 +176,8 @@ interface QueryState {
 interface QueryPlan {
   next(): (() => Promise<void>) | null
 }
+
+/** 图表实例缓存的近似内存统计；字节数基于可序列化数据的保守估算。 */
 
 /** 将单页上游结果规范为时间升序且时间戳唯一的数据，保留同时间戳的最后一条修正值。 */
 function normalizeIncomingBars(incoming: ReadonlyArray<KLineData>): KLineData[] {
@@ -208,7 +294,7 @@ function resolveTradeStatus(facts: TradeFacts, query?: QueryState): TradeStatus 
 
 /** 仅允许一个覆盖请求补齐同一缓存条目，避免并发滚动重复拉取同一页。 */
 export class MarketDataCache {
-  private readonly tradeBuffers = new Map<string, { selection: TradesSelection; buffer: TradeBuffer }>()
+  readonly repository = new SeriesRepository()
   private readonly router: SourceRouter
   private readonly registry: MarketDataProviderRegistry
   private readonly bars = new Map<string, CacheEntry>()
@@ -223,10 +309,23 @@ export class MarketDataCache {
     usedBytes: 0,
     maxBytes: DEFAULT_MARKET_DATA_CACHE_MAX_BYTES,
     entryCount: 0,
+    diskBytes: 0,
   })
   private lifecycleAbortController = new AbortController()
   private usedBytes = 0
   private maxBytes = DEFAULT_MARKET_DATA_CACHE_MAX_BYTES
+  /** 落盘占用字节；每次写盘或清理后刷新。 */
+  private diskBytes = 0
+  /** 本会话已做过陈旧探测的选择身份，避免每次命中都回源。 */
+  private readonly staleProbed = new Set<string>()
+  /** 尾页回源节流：按序列记录上次回源时间，避免每次窗口查询都打上游。 */
+  private readonly tailRevalidated = new Map<string, number>()
+  /** 最近一次查询参数；自动校验按它回源各自的最新页。 */
+  private readonly lastQueries = new Map<string, BarsCacheQuery>()
+  /** 自动校验定时器与可见性监听；没有 DOM 的环境保持关闭。 */
+  private autoVerifyTimer: ReturnType<typeof setInterval> | null = null
+  private autoVerifyHandler: (() => void) | null = null
+  private lastAutoVerifyAt = 0
   private destroyed = false
   private readonly unsubscribeRegistry: () => void
 
@@ -234,9 +333,15 @@ export class MarketDataCache {
   readonly stats = asReadonlySignal(this.statsSignal)
 
   /** 创建绑定一个 Provider Registry 的图表实例级缓存。 */
-  constructor(registry: MarketDataProviderRegistry, private readonly readLiveBars: (selection: BarsSelection) => readonly KLineData[]) {
+  constructor(
+    registry: MarketDataProviderRegistry,
+    /** 落盘缓存；测试与隐私模式可注入空实现关闭持久化。 */
+    private readonly barStore: BarPageStore = createIndexedDbBarStore(),
+  ) {
     this.router = new SourceRouter(registry)
     this.registry = registry
+    // 首屏就把已有落盘占用带出来，设置面板不必等第一次取数。
+    void this.refreshDiskStats()
     let previous = registry.state.peek()
     this.unsubscribeRegistry = registry.state.subscribe(() => {
       const next = registry.state.peek()
@@ -252,25 +357,45 @@ export class MarketDataCache {
       previous = next
       if (changedSources.length) {
         this.clear()
-        for (const [key, { selection, buffer }] of this.tradeBuffers) {
-          if (!changedSources.includes(selection.source)) continue
-          buffer.dispose()
-          this.tradeBuffers.delete(key)
+        for (const [instrumentKey] of this.repository.snapshot.peek()) {
+          for (const source of changedSources) this.repository.deleteSource(instrumentKey, source)
         }
       }
     })
+    this.startAutoVerify()
+  }
+
+  /**
+   * 启动自动校验：每分钟回源一次正在使用的最新页。
+   *
+   * 修正判定与落盘作废都复用 revalidateLatest，手动入口仍是 verifyPersistent。
+   * 页面隐藏时跳过；没有 DOM 的环境（Node 测试、Worker）不起定时器。
+   */
+  private startAutoVerify(): void {
+    if (typeof document === 'undefined' || typeof setInterval !== 'function') return
+    const tick = (): void => {
+      if (this.destroyed || document.hidden) return
+      this.lastAutoVerifyAt = Date.now()
+      void this.verifyActive()
+    }
+    this.autoVerifyTimer = setInterval(tick, PERSIST_AUTO_VERIFY_MS)
+    this.autoVerifyHandler = () => {
+      if (this.destroyed || document.hidden) return
+      // 回到前台且距上次校验超过一个间隔时补一次，避免频繁切标签页反复回源。
+      if (Date.now() - this.lastAutoVerifyAt < PERSIST_AUTO_VERIFY_MS) return
+      tick()
+    }
+    document.addEventListener('visibilitychange', this.autoVerifyHandler)
   }
 
   /** 返回仓库中唯一的成交实例，并纳入公共缓存的内存统计与淘汰。 */
   getTradeBuffer(selection: TradesSelection, instrument: InstrumentDescriptor): TradeBuffer {
     this.throwIfDestroyed()
     const key = seriesSelectionKey(selection)
-    let buffer = this.tradeBuffers.get(key)?.buffer
-    if (!buffer || buffer.disposed || buffer.snapshot.peek().tickSize !== String(instrument.tickSize ?? 0)) {
-      buffer?.dispose()
-      buffer = createTradeBuffer(instrument)
-      this.tradeBuffers.set(key, { selection, buffer })
-    }
+    const existing = this.repository.getTrades(selection)
+    if (existing && existing.snapshot.peek().tickSize !== String(instrument.tickSize ?? 0))
+      this.repository.delete(selection)
+    const buffer = this.repository.getOrCreateTrades(selection, () => createTradeBuffer(instrument))
     const id = this.entryId('trades', key)
     const tracked = this.entries.get(id)
     if (tracked?.kind !== 'trades' || tracked.buffer !== buffer) {
@@ -399,7 +524,7 @@ export class MarketDataCache {
   }
 
   /** 查询一页 K 线；缓存命中该页则直接返回，否则请求 Provider 一页并合并。 */
-  async queryBars(query: BarsCacheQuery, includeLive = true): Promise<BarsCacheResult> {
+  async queryBars(query: BarsCacheQuery): Promise<BarsCacheResult> {
     this.throwIfDestroyed()
     if (!Number.isInteger(query.limit) || query.limit < 1) {
       throw new TypeError('[MarketDataCache] limit must be a positive integer')
@@ -412,23 +537,58 @@ export class MarketDataCache {
     await this.ensurePage(key, query)
     this.throwIfDestroyed()
     const entry = this.bars.get(key)
-    if (!entry) throw new Error('[MarketDataCache] query completed without a cache entry')
+    if (!entry) {
+      // 首轮并发或请求被取消时可能还没建缓存条目：返回空页而不是抛错，
+      // 调用方按「暂无数据」继续，下一轮查询会拿到真实数据。
+      const instrument = query.instrument
+      if (instrument === undefined) {
+        // 首轮并发或请求被取消时既没有缓存条目、调用方也还没解析出品种。
+        // 这里按「暂无数据」返回空页：调用方下一轮查询会拿到真实数据，
+        // 不让一次正常竞态变成红字报错。
+        const source = query.source ?? ''
+        return {
+          source,
+          instrument: {
+            id: source.length > 0 ? `${source}:${query.symbol}` : query.symbol,
+            source,
+            symbol: query.symbol,
+            name: query.symbol,
+            instrumentType: query.instrumentType ?? 'unknown',
+            exchange: query.exchange ?? '',
+            capabilities: {},
+          },
+          series: {
+            instrumentId: source.length > 0 ? `${source}:${query.symbol}` : query.symbol,
+            period: query.period,
+            adjustment: query.adjustment,
+            barAggregation: query.barAggregation,
+            timezone: 'UTC',
+            data: [],
+            olderData: OLDER_DATA_STATUS.UNKNOWN,
+          },
+        }
+      }
+      return {
+        source: instrument.source,
+        instrument,
+        series: {
+          instrumentId: instrument.id,
+          period: query.period,
+          adjustment: query.adjustment,
+          barAggregation: query.barAggregation,
+          timezone: 'UTC',
+          data: [],
+          olderData: OLDER_DATA_STATUS.UNKNOWN,
+        },
+      }
+    }
     this.touchEntry('bars', key)
 
-    const live = includeLive ? this.readLiveBars({
-      kind: 'bars',
-      instrumentKey: instrumentKeyFromSpec({ instrument: entry.instrument }),
-      source: entry.source,
-      period: entry.series.period,
-      adjustment: entry.series.adjustment,
-      barAggregation: entry.series.barAggregation,
-    }) : []
-    const bars = live.length ? mergeBars(entry.data, live) : entry.data
     const beforeTimestamp = query.beforeTimestamp
     const data =
       beforeTimestamp === undefined
-        ? bars.slice(-query.limit)
-        : bars.filter((item) => item.timestamp < beforeTimestamp).slice(-query.limit)
+        ? entry.data.slice(Math.max(0, entry.data.length - query.limit))
+        : entry.data.filter((item) => item.timestamp < beforeTimestamp).slice(-query.limit)
     return {
       source: entry.source,
       instrument: entry.instrument,
@@ -486,6 +646,28 @@ export class MarketDataCache {
     }
   }
 
+  /** 实时帧回写所有指向同一事实序列的查询条目，后续历史查询不会覆盖最新尾部。 */
+  acceptBars(
+    selection: import('./seriesRepository.js').BarsSelection,
+    instrument: InstrumentDescriptor,
+    bars: readonly KLineData[],
+  ): void {
+    this.throwIfDestroyed()
+    for (const [key, entry] of this.bars) {
+      if (
+        entry.source !== selection.source ||
+        entry.instrument.id !== instrument.id ||
+        entry.series.period !== selection.period ||
+        entry.series.adjustment !== selection.adjustment ||
+        entry.series.barAggregation !== selection.barAggregation
+      )
+        continue
+      const value = { ...entry, data: mergeBars(entry.data, bars) }
+      this.bars.set(key, value)
+      this.recordEntry({ kind: 'bars', key, bytes: estimateBytes(value) })
+    }
+  }
+
   /** 查询单个交易日分时，命中后直接返回缓存快照。 */
   /** 指定序列失效后重新请求，等待旧查询完成后再撤销其缓存事实。 */
   async refreshBars(
@@ -521,7 +703,7 @@ export class MarketDataCache {
     const maximum =
       this.registry.getRequired(query.source).source.capabilities?.bars?.maxBarsPerRequest ??
       query.limit
-    let result = await this.queryBars({ ...query, limit: Math.min(query.limit, maximum) }, false)
+    let result = await this.queryBars({ ...query, limit: Math.min(query.limit, maximum) })
     let data = [...result.series.data]
     while (
       data.length < query.limit &&
@@ -533,7 +715,7 @@ export class MarketDataCache {
         ...query,
         beforeTimestamp,
         limit: Math.min(query.limit - data.length, maximum),
-      }, false)
+      })
       if (result.series.data.length === 0) break
       data = [...result.series.data, ...data]
     }
@@ -629,11 +811,24 @@ export class MarketDataCache {
     this.bars.clear()
     this.timeShares.clear()
     this.timeShareRanges.clear()
+    this.lastQueries.clear()
     this.pending.clear()
     this.queries.clear()
     this.queryRevisionSignal.set(this.queryRevisionSignal.peek() + 1)
     this.entries.clear()
     this.usedBytes = 0
+    this.publishStats()
+  }
+
+  /** 清空内存与落盘缓存；设置面板的「清除行情缓存」走这里。 */
+  async clearAll(): Promise<void> {
+    this.clear()
+    try {
+      await this.barStore.clearAll()
+    } catch {
+      // 落盘清理失败不影响内存已清空的结果。
+    }
+    this.diskBytes = 0
     this.publishStats()
   }
 
@@ -650,17 +845,23 @@ export class MarketDataCache {
   /** 销毁图表实例缓存，中止请求并阻止异步响应回写。 */
   destroy(): void {
     if (this.destroyed) return
+    if (this.autoVerifyTimer !== null) clearInterval(this.autoVerifyTimer)
+    this.autoVerifyTimer = null
+    if (this.autoVerifyHandler && typeof document !== 'undefined')
+      document.removeEventListener('visibilitychange', this.autoVerifyHandler)
+    this.autoVerifyHandler = null
     this.unsubscribeRegistry()
     this.destroyed = true
     this.lifecycleAbortController.abort()
     this.clear()
-    for (const { buffer } of this.tradeBuffers.values()) buffer.dispose()
-    this.tradeBuffers.clear()
+    this.repository.dispose()
   }
 
   /** 确保一页请求的根数可从缓存命中，未命中时等待已有请求后重新判断。 */
   private async ensurePage(key: string, query: BarsCacheQuery): Promise<void> {
     const signal = this.requestSignal(query.signal)
+    this.lastQueries.set(key, query)
+    if (!this.coversPage(this.bars.get(key), query)) await this.hydratePage(key, query)
     let completed = false
     return this.ensureQuery(this.entryId('bars', key), signal, {
       next: () =>
@@ -671,6 +872,299 @@ export class MarketDataCache {
               completed = true
             },
     })
+  }
+
+  /**
+   * 内存未命中时先读落盘页。
+   *
+   * 读失败或数据不足都按未命中处理，绝不阻断网络取数：落盘只是加速层。
+   */
+  private async hydratePage(key: string, query: BarsCacheQuery): Promise<void> {
+    const stepMs = periodStepMs(query.period)
+    let page: Awaited<ReturnType<BarPageStore['read']>> = null
+    try {
+      page = await this.barStore.read(key, {
+        ...(query.beforeTimestamp === undefined ? {} : { beforeTimestamp: query.beforeTimestamp }),
+        limit: query.limit,
+        // 落盘读取按周期步长裁掉缺口；缺口凑不满一页时 read 返回 null，转去回源。
+        ...(stepMs === null ? {} : { stepMs }),
+      })
+    } catch {
+      return
+    }
+    if (page === null || page.bars.length === 0) return
+    const current = this.bars.get(key)
+    if (this.coversPage(current, query)) {
+      await this.revalidateTailIfStale(key, query)
+      return
+    }
+    // 内存侧同样不能拼接缺口：只保留末尾连续段。
+    // 内存里的实时帧比落盘页新：落盘只用于补齐缺口，不能用旧值覆盖内存。
+    const merged = mergeBars([...page.bars], current?.data ?? [])
+    const data = [...continuousTail(merged, stepMs)]
+    this.bars.set(key, {
+      source: page.meta.sourceId,
+      instrument: page.meta.instrument,
+      series: page.meta.series,
+      data,
+      olderData: page.olderData,
+    })
+    this.recordEntry({ kind: 'bars', key, bytes: estimateBytes(this.bars.get(key)!) })
+    // 截断说明落盘页与内存之间有缺口。原实现把它留给「下次查询发现覆盖不足」，
+    // 但截断后根数仍可能满足 coversPage，缺口就一直留着：用户看到少几根柱子，
+    // 依赖这段数据的指标也拿不到完整序列。这里立刻回源补一次，失败就保持现状。
+    if (data.length < merged.length) {
+      try {
+        await this.fetchPage(key, { ...query, beforeTimestamp: undefined })
+      } catch {
+        // 补洞失败不影响已经装好的连续段，下次查询会再试。
+      }
+      return
+    }
+    // 最新一页必须回源校验：上游修正历史时，落盘页在这里被识别并整体作废。
+    // 窗口查询同样要校验尾页：落盘页可能停在几小时前，不校验就一直返回旧明细。
+    if (query.beforeTimestamp === undefined) await this.revalidateLatest(key, query)
+    else {
+      await this.revalidateTailIfStale(key, query)
+      void this.probeStaleHistory(key, page.savedAt)
+    }
+  }
+
+  /**
+   * 陈旧探测：命中较老的落盘页时，抽一页回源比对。
+   *
+   * 深历史修正不会与最新页重叠，靠这里按「每会话每选择一次」抽样发现；
+   * 抽样只查最旧的一页，避免把一次加载放大成上百次请求。
+   */
+  private async probeStaleHistory(key: string, savedAt: number): Promise<void> {
+    if (Date.now() - savedAt <= PERSIST_STALE_PROBE_MS || this.staleProbed.has(key)) return
+    this.staleProbed.add(key)
+    let pages: readonly BarCachePage[]
+    try {
+      pages = await this.barStore.listSelection(key)
+    } catch {
+      return
+    }
+    if (pages.length === 0) return
+    // 最旧页覆盖深历史，中间页覆盖「最新页」与「最旧页」之间的盲区。
+    // 取样位置取中点而不是随机数：同一份缓存每次探测的范围可复现。
+    const middle = pages[Math.floor((pages.length - 1) / 2)]
+    const targets = middle === pages[0] ? [pages[0]] : [pages[0], middle]
+    let corrected = false
+    for (const page of targets) {
+      if (this.destroyed) break
+      if (await this.verifyStoredPage(key, pages, page)) {
+        corrected = true
+        break
+      }
+    }
+    if (corrected) this.queryRevisionSignal.set(this.queryRevisionSignal.peek() + 1)
+    await this.refreshDiskStats()
+  }
+
+  /**
+   * 回源校验最新页，并把新鲜值并入内存条目。
+   *
+   * 命中落盘页时仍要发这一次请求，代价与没有落盘时相同；它换来的是
+   * 「供应商改了历史就立刻纠正」，以及落盘层收到 corrected 后整体作废。
+   */
+  /**
+   * 窗口查询命中缓存后仍校验尾页：低周期明细按「主图末根收盘时间」取数，新 K 线进来后
+   * 这个上界一直往前走，而落盘页停在旧时间点；不校验就会一直拿旧明细，依赖明细的指标
+   * （成交量分布、价值区）表现为停在某一根不再延伸。按序列节流，避免每次计算都回源。
+   */
+  private async revalidateTailIfStale(key: string, query: BarsCacheQuery): Promise<void> {
+    if (query.beforeTimestamp === undefined) return
+    const newest = this.bars.get(key)?.data.at(-1)?.timestamp
+    if (newest === undefined || query.beforeTimestamp < newest) return
+    const last = this.tailRevalidated.get(key) ?? 0
+    if (Date.now() - last < TAIL_REVALIDATE_MS) return
+    this.tailRevalidated.set(key, Date.now())
+    await this.revalidateLatest(key, { ...query, beforeTimestamp: undefined })
+  }
+
+  private async revalidateLatest(key: string, query: BarsCacheQuery): Promise<boolean> {
+    let result: BarsCacheResult
+    try {
+      result = await this.requestPage(query, this.bars.get(key))
+    } catch {
+      // 校验失败保留落盘值，下次加载再试。
+      return false
+    }
+    const current = this.bars.get(key)
+    const fresh = result.series.data
+    if (!current || fresh.length === 0) return false
+    let corrected = false
+    try {
+      corrected = (
+        await this.barStore.write({
+          selectionKey: key,
+          bars: fresh,
+          olderData: result.series.olderData,
+          meta: {
+            sourceId: result.source,
+            instrument: result.instrument,
+            series: current.series,
+          },
+        })
+      ).corrected
+    } catch {
+      corrected = false
+    }
+    this.bars.set(key, {
+      ...current,
+      data: mergeBars(current.data, fresh),
+      olderData: result.series.olderData,
+    })
+    this.recordEntry({ kind: 'bars', key, bytes: estimateBytes(this.bars.get(key)!) })
+    if (corrected) this.queryRevisionSignal.set(this.queryRevisionSignal.peek() + 1)
+    return corrected
+  }
+
+  /**
+   * 自动校验正在使用的选择：只回源各自最新一页。
+   *
+   * 与 verifyPersistent 的区别：不扫落盘全量、不重建历史，代价是每个在用选择一次请求，
+   * 适合放进定时器。命中修正时落盘整段作废，并递增查询 revision 让图表重取。
+   *
+   * @returns corrected 至少一个选择被判定为已修正并作废
+   */
+  async verifyActive(): Promise<{ corrected: boolean }> {
+    if (this.destroyed) return { corrected: false }
+    let corrected = false
+    for (const [key, query] of [...this.lastQueries]) {
+      if (this.destroyed) break
+      if (!this.bars.has(key)) continue
+      if (await this.revalidateLatest(key, query)) corrected = true
+    }
+    return { corrected }
+  }
+
+  /** 把这次取到的新鲜页写入落盘缓存；失败只丢加速层，不影响本次结果。 */
+  private async persistPage(
+    key: string,
+    entry: CacheEntry,
+    fresh: readonly KLineData[],
+  ): Promise<void> {
+    if (fresh.length === 0) return
+    try {
+      await this.barStore.write({
+        selectionKey: key,
+        bars: fresh,
+        olderData: entry.olderData,
+        meta: {
+          sourceId: entry.source,
+          instrument: entry.instrument,
+          series: entry.series,
+        },
+      })
+    } catch {
+      // 落盘失败不改变取数结果。
+    }
+    await this.refreshDiskStats()
+  }
+
+  /** 刷新落盘占用并发布统计；读失败保留上一次的值。 */
+  private async refreshDiskStats(): Promise<void> {
+    try {
+      this.diskBytes = (await this.barStore.stats()).bytes
+    } catch {
+      return
+    }
+    this.publishStats()
+  }
+
+  /**
+   * 校验落盘历史与上游是否一致，不一致就整体作废该选择。
+   *
+   * 校验按页回源：同一时间窗重新取一遍，逐根比对 O/H/L/C/V。
+   * 命中修正后整段选择作废，交给下次加载重新取，不在原地做逐页修补。
+   *
+   * @param selectionKey 目标选择身份；省略表示全部已落盘的选择
+   * @param maxPages 每个选择最多校验的页数（从最旧的页开始），省略表示全部
+   * @returns corrected 至少有一个选择被判定为已修正并作废
+   */
+  /**
+   * 回源核对一页落盘数据；命中修正时作废整个选择。
+   *
+   * 回源缺了某个已落盘的时间戳同样算修正：落盘里有、上游没有，
+   * 说明这一页已不可信，继续用就是给图表和 Agent 喂假数据。
+   *
+   * @param key 选择身份
+   * @param pages 该选择的全部页，用于判断是否最新页
+   * @param page 本次要核对的页
+   * @returns 是否判定为已修正并已作废
+   */
+  private async verifyStoredPage(
+    key: string,
+    pages: readonly BarCachePage[],
+    page: BarCachePage,
+  ): Promise<boolean> {
+    const query: BarsCacheQuery = {
+      source: page.meta.sourceId,
+      instrument: page.meta.instrument,
+      symbol: page.meta.instrument.symbol,
+      exchange: page.meta.instrument.exchange,
+      instrumentType: page.meta.instrument.instrumentType,
+      period: page.meta.series.period,
+      adjustment: page.meta.series.adjustment,
+      barAggregation: page.meta.series.barAggregation,
+      limit: page.bars.length,
+      beforeTimestamp: page.lastTimestamp + 1,
+    }
+    let fresh: readonly KLineData[]
+    try {
+      fresh = (await this.requestPage(query, undefined)).series.data
+    } catch {
+      return false
+    }
+    const freshByTimestamp = new Map(fresh.map((bar) => [bar.timestamp, bar]))
+    // 最新一页的最后一根还可能在形成中，取值变化不算历史修正。
+    const isNewestPage = page.lastTimestamp === pages[pages.length - 1]?.lastTimestamp
+    const comparable = isNewestPage ? page.bars.slice(0, -1) : page.bars
+    const changed = comparable.some((bar) => {
+      const candidate = freshByTimestamp.get(bar.timestamp)
+      return candidate === undefined || !sameBarValues(bar, candidate)
+    })
+    if (!changed) return false
+    try {
+      await this.barStore.clearSelection(key)
+    } catch {
+      return false
+    }
+    return true
+  }
+
+  async verifyPersistent(
+    selectionKey?: string,
+    maxPages?: number,
+  ): Promise<{ corrected: boolean }> {
+    let selections: readonly string[]
+    try {
+      selections =
+        selectionKey === undefined ? await this.barStore.listSelections() : [selectionKey]
+    } catch {
+      return { corrected: false }
+    }
+    let corrected = false
+    for (const key of selections) {
+      let pages: Awaited<ReturnType<BarPageStore['listSelection']>>
+      try {
+        pages = await this.barStore.listSelection(key)
+      } catch {
+        continue
+      }
+      const targets = maxPages === undefined ? pages : pages.slice(0, maxPages)
+      for (const page of targets) {
+        if (this.destroyed) break
+        if (!(await this.verifyStoredPage(key, pages, page))) continue
+        corrected = true
+        break
+      }
+    }
+    if (corrected) this.queryRevisionSignal.set(this.queryRevisionSignal.peek() + 1)
+    await this.refreshDiskStats()
+    return { corrected }
   }
 
   /** K 线和成交共用单任务协调：等待在途请求后重新检查需求，避免复制分页请求链路。 */
@@ -746,7 +1240,10 @@ export class MarketDataCache {
         previous.filter((bar) => before.get(bar.timestamp) !== bar),
       )
     }
-    const progressed = merged.length > previous.length || previous.length === 0
+    // 先裁到末尾连续段，再判断这次回源有没有带来新覆盖：缺口两端的 K 线不能被拼成
+    // 一条序列，被整页裁掉的页面也不能算「补上了历史」（#26 的判定顺序缺陷）。
+    merged = [...continuousTail(merged, periodStepMs(query.period))]
+    const advanced = merged.length > previous.length || previous.length === 0
     const value: CacheEntry = {
       source: result.source,
       instrument: result.instrument,
@@ -763,11 +1260,15 @@ export class MarketDataCache {
     }
     this.bars.set(key, value)
     this.recordEntry({ kind: 'bars', key, bytes: estimateBytes(value) })
+    // 等待落盘完成：页写入是毫秒级，换来的是缓存内容与请求顺序一致，测试与调试都确定。
+    await this.persistPage(key, value, result.series.data)
     if (result.series.data.length === 0 || result.series.olderData === OLDER_DATA_STATUS.EXHAUSTED)
       return
-    if (!progressed) {
-      throw new Error('[MarketDataCache] Provider cursor page did not advance cached coverage')
-    }
+    // 没有新覆盖不是数据源违约：这一页已被缓存覆盖，或整页落在缺口之外。
+    // 晚于游标的根由 registeredDataSource 的游标校验拦截，真正的违约到不了这里。
+    // 旧实现把这一情形当违约抛错，导致整条序列加载失败、依赖它的指标同时停算；
+    // 现在保留已有序列（本次写入的 olderData 已生效）正常返回。
+    if (!advanced) return
   }
 
   /** 执行一页 Provider 请求，并在暂时失败时在缓存层重试。 */
@@ -885,6 +1386,7 @@ export class MarketDataCache {
       usedBytes: this.usedBytes,
       maxBytes: this.maxBytes,
       entryCount: this.entries.size,
+      diskBytes: this.diskBytes,
     })
   }
 
