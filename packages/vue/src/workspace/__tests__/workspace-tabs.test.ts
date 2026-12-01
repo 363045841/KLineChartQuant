@@ -4,7 +4,7 @@
 
 import type { SymbolSpec } from '@363045841yyt/klinechart-core'
 import { describe, expect, it } from 'vitest'
-import { reorderTabs, tabLabelForSpec } from '../impl/workspace-tabs.js'
+import { readWorkspaceTabs, reorderTabs, tabLabelForSpec } from '../impl/workspace-tabs.js'
 import type { WorkspaceTab } from '../types.js'
 
 /** 造一份带品种名称的图表品种描述。 */
@@ -32,6 +32,27 @@ function tabs(...ids: string[]): ReadonlyArray<WorkspaceTab> {
 function ids(value: ReadonlyArray<WorkspaceTab>): string[] {
   return value.map((tab) => tab.id)
 }
+
+describe('readWorkspaceTabs', () => {
+  // 品种规格过不了守卫时只归零 spec：标签 ID 是布局归档的持有者，不能整条记录作废
+  it('保留标签身份并把不成立的品种规格归零', () => {
+    const result = readWorkspaceTabs({
+      tabs: [{ id: 'a', spec: { instrument: { id: 'x' } } }, { id: 'b', spec: null }],
+      activeTabId: 'b',
+    })
+
+    expect(result?.tabs).toEqual([
+      { id: 'a', spec: null },
+      { id: 'b', spec: null },
+    ])
+    expect(result?.activeTabId).toBe('b')
+  })
+
+  it('身份不成立时整条记录判为无效', () => {
+    expect(readWorkspaceTabs({ tabs: [{ spec: null }], activeTabId: '' })).toBeNull()
+    expect(readWorkspaceTabs({ tabs: 'nope' })).toBeNull()
+  })
+})
 
 describe('reorderTabs', () => {
   it.each([

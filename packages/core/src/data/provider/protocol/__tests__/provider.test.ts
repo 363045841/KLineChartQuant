@@ -241,6 +241,20 @@ describe('createMarketDataProvider', () => {
     ).resolves.toEqual([instrument])
   })
 
+  // 旧连接器不报 instrumentType：归为 unknown，不能让规格在持久化边界上失效
+  it('normalizes a missing instrumentType to unknown', async () => {
+    const provider = createProvider(
+      fakeTransport({
+        searchInstruments: async () => ({
+          items: [{ ...wireInstrument, instrumentType: undefined }],
+        }),
+      }),
+    )
+    await expect(provider.catalog!.search({ keyword: '茅台', limit: 10 })).resolves.toEqual([
+      { ...instrument, instrumentType: 'unknown' },
+    ])
+  })
+
   // 目录里单个品种的能力声明不合协议时只丢弃该品种，其余品种仍可用于路由
   it('drops catalog items whose capabilities are unusable', async () => {
     const provider = createProvider(
