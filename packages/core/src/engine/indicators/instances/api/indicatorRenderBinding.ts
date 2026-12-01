@@ -1,8 +1,8 @@
 /**
  * 指标实例渲染绑定契约。
  *
- * renderer 与 scale renderer 在创建时绑定自己的 instanceId；帧内状态读取、
- * 图例枚举主图实例都通过这里定义的 service key，不依赖旧 scheduler。
+ * renderer 与 scale renderer 在创建时绑定自己的 instanceId；实例清单、实例状态
+ * 与帧内投影都通过这里定义的契约读取，不依赖旧 scheduler。
  */
 import type { TimeframeVisibility } from '@363045841yyt/klinechart-plot-contracts'
 import type { IndicatorRenderStateReader } from '@/foundation/plugin/index.js'
@@ -10,34 +10,49 @@ import type { IndicatorRenderStateReader } from '@/foundation/plugin/index.js'
 /** 提供帧外实例状态读取的服务键；值类型为 `IndicatorRenderStateReader`。 */
 export const INDICATOR_INSTANCE_STATE_SERVICE = 'indicatorInstanceStateReader'
 
-/** 提供实例异步可用性上报与读取的服务键；值类型为 `IndicatorAvailabilityRegistry`。 */
-export const INDICATOR_AVAILABILITY_SERVICE = 'indicatorAvailability'
+/** 提供当前启用指标实例清单的服务键。 */
+export const INDICATOR_INSTANCE_CATALOG_SERVICE = 'indicatorInstanceCatalog'
 
-/** 内置异步来源 token；聚合层只用它区分来源，不解释其含义。 */
-export const INDICATOR_AVAILABILITY_SOURCE = Object.freeze({
-  /** 指标计算结果尚未提交。 */
-  compute: 'compute',
+/**
+ * 指标实例唯一的运行时状态。
+ *
+ * 只表达「当前计算身份是否已有可展示结果」，不表达计算任务是否正在执行：
+ * 行情更新、实时帧与追加历史沿用已提交结果，因此不会回到 loading。
+ */
+export const INDICATOR_INSTANCE_STATUS = Object.freeze({
+  /** 当前计算身份还没有已提交结果，等待首个提交。 */
+  loading: 'loading',
+  /** 当前计算身份已有可展示的已提交结果。 */
+  ready: 'ready',
+  /** 最近一次提交的结果携带错误。 */
+  error: 'error',
+} as const)
+
+/** 实例状态的完整快照；状态与错误原因来自同一份提交，消费方不再分别推导。 */
+export type IndicatorInstanceState =
+  | { readonly status: 'loading' }
+  | { readonly status: 'ready' }
+  | { readonly status: 'error'; readonly error: string }
+
+/** 没有等待中计算时的状态；渲染型实例与未进入计划的实例共用。 */
+export const READY_INDICATOR_STATE: IndicatorInstanceState = Object.freeze({
+  status: INDICATOR_INSTANCE_STATUS.ready,
 })
 
 /**
- * 实例异步可用性上报接口。
+ * 唯一的实例状态推导。
  *
- * 任何异步来源（框架计算、领域数据、第三方）都可上报；token 不透明，
- * 聚合为「来源集合非空即加载」，多来源叠加、互不覆盖。
+ * @param hasResult 当前计算身份是否已有已提交结果
+ * @param error 已提交结果的错误消息；没有错误时传 null
+ * @returns 等待首个结果、就绪或错误三态之一
  */
-export interface IndicatorAvailabilityReporter {
-  /** 上报某来源在实例上的等待状态；pending=false 表示该来源已完成。 */
-  report(instanceId: string, source: string, pending: boolean): void
+export function resolveIndicatorState(
+  hasResult: boolean,
+  error: string | null,
+): IndicatorInstanceState {
+  if (!hasResult) return { status: INDICATOR_INSTANCE_STATUS.loading }
+  return error === null ? READY_INDICATOR_STATE : { status: INDICATOR_INSTANCE_STATUS.error, error }
 }
-
-/** 供宿主注册的实例可用性注册表：上报 + 读取。 */
-export interface IndicatorAvailabilityRegistry extends IndicatorAvailabilityReporter {
-  /** 指定实例是否仍在等待任一来源完成。 */
-  isLoading(instanceId: string): boolean
-}
-
-/** 提供当前启用指标实例清单的服务键。 */
-export const INDICATOR_INSTANCE_CATALOG_SERVICE = 'indicatorInstanceCatalog'
 
 /** 图例等消费者需要的最小实例描述。 */
 export interface IndicatorInstanceDescriptor {
@@ -48,6 +63,8 @@ export interface IndicatorInstanceDescriptor {
   readonly ordinal: number
   /** 指标是否被隐藏：隐藏时图例保留但置灰。 */
   readonly hidden: boolean
+  /** 当前计算身份的运行时状态；图例据此显示加载圈或错误。 */
+  readonly state: IndicatorInstanceState
   readonly timeframeVisibility?: TimeframeVisibility | undefined
   readonly inputs: Readonly<Record<string, unknown>>
 }
@@ -59,5 +76,3 @@ export interface IndicatorInstanceCatalog {
   /** 指定 pane 的实例；一个 pane 可以有多条。 */
   listPaneInstances(paneId: string): ReadonlyArray<IndicatorInstanceDescriptor>
 }
-
-/** 帧外状态读取服务。 */

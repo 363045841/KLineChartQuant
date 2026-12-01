@@ -4,6 +4,8 @@
 
 展示数据直接从本帧实例投影发送给 DOM renderer，不通过 Vue ref、computed 或 watcher。renderer 按 Pane 与实例复用行、span 及 Text 节点；高频更新先比较旧值，只修改变化的 Text.data、颜色及位置。更新期间不读取 DOM 几何，不估算鼠标命中区域。节点增删限于结构变化；数值变化不重建整行。
 
+指标行的加载圈与错误条只读图例行上的 `loading` / `error`，它们来自实例目录的唯一运行时状态：当前计算身份还没有已提交结果时显示加载圈，结果报错时在行内展示错误文本。行情刷新与普通重算不改变该状态，DOM renderer 不推导加载态，规则见 [指标实例状态](../indicator/indicator-instance-status.md)。
+
 Legend 显式消费字体 Token 中的 Trebuchet MS、Roboto、Ubuntu 无衬线字体栈，并固定为 12px 常规字重，避免继承页面字体影响指标文字的外观和宽度。
 
 K 线视图的 OHLC 行持续显示。鼠标进入或离开画布不再新增或移除 OHLC 行，避免主图指标 Legend 位移导致悬浮工具条无法稳定触发。

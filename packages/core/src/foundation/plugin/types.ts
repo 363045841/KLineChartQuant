@@ -273,12 +273,6 @@ export interface IndicatorRenderStateReader {
   get<T = unknown>(instanceId: string): T | undefined
 }
 
-/** 当前帧读取指标实例异步可用性的只读接口；缺省视为全部就绪。 */
-export interface IndicatorAvailabilityReader {
-  /** 指定实例是否仍在等待任一异步来源（计算 / 网络等）完成。 */
-  isLoading(instanceId: string): boolean
-}
-
 /** 渲染数据子契约：序列数据、数据视图与本帧坐标。 */
 export interface RenderDataContext {
   /** 绘图使用的稳定标的身份；不含周期。 */
@@ -390,8 +384,6 @@ export interface RenderOverlayContext {
 export interface RenderIndicatorContext {
   /** 当前帧绑定的指标渲染快照，所有指标 renderer 共用同一版本。 */
   indicatorStateReader?: IndicatorRenderStateReader
-  /** 当前帧指标实例的异步可用性；缺省视为全部就绪。 */
-  indicatorAvailability?: IndicatorAvailabilityReader
   /**
    * Scene 本帧 Renderer（Scene.paint 注入）。
    * 业务绘制提交公共原语并写入 Scene 指定的 ctx；失败由统一提交器完整回退。

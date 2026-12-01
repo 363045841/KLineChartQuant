@@ -28,6 +28,12 @@ interface IndicatorRenderStateReader {
 
 `resolveStateKey`、`createIndicatorStateKey`、`createXxxStateKey(paneId)` 不再参与指标结果寻址。
 
+## 实例状态
+
+加载圈与错误条不属于渲染投影：实例状态随实例目录的 `IndicatorInstanceDescriptor.state` 发布，
+由 `ChartIndicatorManager` 按「当前计算身份是否已有已提交结果」推导，与 `indicatorStateReader` 无关。
+完整定义见 [指标实例状态](./indicator-instance-status.md)。
+
 ## 注入方式
 
 - `IndicatorRendererOptions` / `IndicatorScaleRendererOptions` 增加 `instanceId`。

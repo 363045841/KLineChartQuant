@@ -66,9 +66,9 @@ export interface LegendIndicatorRow {
   definitionId: string
   /** 隐藏的指标图例保留并置灰。 */
   hidden: boolean
-  /** 指标实例仍在异步加载：行内展示加载圈。 */
+  /** 当前计算身份尚无已提交结果：行内展示加载圈。 */
   loading: boolean
-  /** 计算失败时保留指标身份，错误消息供默认和自定义图例展示。 */
+  /** 错误态的可读原因；保留指标身份供默认和自定义图例展示。 */
   error?: string
   name: string
   /** 参数文本片段；数字参数与枚举参数统一按顺序拼接展示。 */

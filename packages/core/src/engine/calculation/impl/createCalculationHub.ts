@@ -163,20 +163,6 @@ export function createCalculationHub(options: CalculationHubOptions): Calculatio
     pruneOwned()
   }
 
-  /** 向拥有该任务的全部消费者上报等待状态。 */
-  function reportPending(key: string, pending: boolean): void {
-    const entry = desired.get(key)
-    if (!entry) return
-    for (const clientId of entry.clients) {
-      const client = clients.get(clientId)
-      const owners = client?.plan
-        .find((plan) => plan.feed === entry.feed)
-        ?.requests.filter((request) => request.key === entry.request.key)
-        .flatMap((request) => request.owners ?? [])
-      if (owners?.length) client?.handlers.onPending?.(owners, pending)
-    }
-  }
-
   /** 向全部消费者上报非任务型错误。 */
   function reportError(error: unknown): void {
     for (const client of clients.values()) client.handlers.onError?.(error)
@@ -290,14 +276,11 @@ export function createCalculationHub(options: CalculationHubOptions): Calculatio
   async function runWork(work: Work): Promise<void> {
     const lane = lanes.get(work.internalKey)
     if (!lane || lane.running !== work) return
-    reportPending(work.internalKey, true)
     let result: CalculationResult | null = null
     try {
       result = await execute(work.request, work.snapshot, work.controller.signal)
     } catch (error) {
       reportError(error)
-    } finally {
-      reportPending(work.internalKey, false)
     }
     work.complete(result)
     const current = lanes.get(work.internalKey)

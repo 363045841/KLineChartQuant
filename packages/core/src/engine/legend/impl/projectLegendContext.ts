@@ -2,7 +2,10 @@
 
 import { symbolSpecIdentityKey } from '@/engine/data/symbolIdentity.js'
 import type { TitleInfo } from '@/engine/indicators/indicatorMetadata.js'
-import type { IndicatorInstanceDescriptor } from '@/engine/indicators/instances/api/indicatorRenderBinding.js'
+import {
+  INDICATOR_INSTANCE_STATUS,
+  type IndicatorInstanceDescriptor,
+} from '@/engine/indicators/instances/api/indicatorRenderBinding.js'
 import type { DefinitionRegistry } from '@/engine/indicators/registry/index.js'
 import { resolveIndicatorRendering } from '@/engine/renderers/Indicator/plotBinding.js'
 import { PANE_HEADER_INSET_PX } from '@/engine/pane/types.js'
@@ -121,13 +124,13 @@ function projectCurrentBar(
 /**
  * 主副图指标从同一实例目录及帧读取器生成标题。
  *
+ * 加载与错误直接读实例目录携带的唯一状态，不在图例侧组合计算任务或来源；
  * 只要定义已注册就返回一行：当前位置没有取值只表现为没有 values，
  * 不回退隐藏整个指标。主副图据此保持一致的可见性。
  */
 export function projectIndicator(
   instance: IndicatorInstanceDescriptor,
   stateReader: RenderContext['indicatorStateReader'],
-  availability: RenderContext['indicatorAvailability'],
   data: KLineData[],
   index: number,
   colors: ColorTokens,
@@ -135,9 +138,9 @@ export function projectIndicator(
 ): LegendIndicatorRow | null {
   const meta = definitions.getDefinition(instance.definitionId)
   if (!meta) return null
-  const error = stateReader?.get<{ error?: { message: string } }>(instance.instanceId)?.error
-    ?.message
-  const loading = !error && availability?.isLoading(instance.instanceId) === true
+  const { state } = instance
+  const error = state.status === INDICATOR_INSTANCE_STATUS.error ? state.error : undefined
+  const loading = state.status === INDICATOR_INSTANCE_STATUS.loading
   const params: Record<string, number | boolean | string> = {}
   for (const [key, value] of Object.entries(instance.inputs)) {
     if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'string')

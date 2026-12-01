@@ -4,17 +4,17 @@
  * 职责只有三件事：
  * 1. 把 Kernel 的指标实例投影为计算请求，交给计算层；
  * 2. 订阅计算提交，按实例生成渲染投影；
- * 3. 维护图层与异步可用性。
+ * 3. 维护图层与实例状态。
  *
  * 计算、调度、结果仓库全部在会话级 `engine/calculation`；本类只创建自己的 client，
- * 不创建也不释放中枢，不持有行情或任务状态。
+ * 不创建也不释放中枢，不持有行情或任务状态。实例状态只由「当前计算身份是否已有
+ * 已提交结果」推导，不跟踪任务是否在跑。
  */
 
 import { GENERIC_ERROR_CODES, INDICATOR_SERIES_ERROR_CODES, KLineChartError } from '@/errors.js'
 import type { ObjectAxisBinding } from '@/foundation/geometry/axisBinding.js'
 import { generateUUID } from '@/foundation/utils/uuid.js'
 import type {
-  IndicatorAvailabilityReader,
   IndicatorRenderStateReader,
   PluginHostImpl,
   RenderContext,
@@ -48,13 +48,13 @@ import { createIndicatorCalculationRequest } from './calculationRequest.js'
 import type { IndicatorMetadata } from './indicatorMetadata.js'
 import { isIndicatorVisibleOnPeriod } from './indicatorPeriodVisibility.js'
 import {
-  INDICATOR_AVAILABILITY_SERVICE,
-  INDICATOR_AVAILABILITY_SOURCE,
   INDICATOR_INSTANCE_CATALOG_SERVICE,
   INDICATOR_INSTANCE_STATE_SERVICE,
-  type IndicatorAvailabilityRegistry,
   type IndicatorInstanceCatalog,
   type IndicatorInstanceDescriptor,
+  type IndicatorInstanceState,
+  READY_INDICATOR_STATE,
+  resolveIndicatorState,
 } from './instances/api/indicatorRenderBinding.js'
 import {
   createIndicatorTimelineProjection,
@@ -154,9 +154,8 @@ export class ChartIndicatorManager {
   // ========== 视图投影状态（只读消费） ==========
   /** 当前行情身份；没有数据时为 null。 */
   private feedKey: string | null = null
-  /** 当前行情修订；提交只接受该修订的结果。 */
-  /** 当前状态下的实例与请求映射。 */
-  private planned: readonly PlannedInstance[] = []
+  /** 当前状态下的实例与请求映射；实例状态由它与最近一次提交推导。 */
+  private planned: ReadonlyMap<string, PlannedInstance> = new Map()
   /** 最近一次提交；滚动/缩放只重投影，不重算。 */
   private results: ReadonlyMap<string, CalculationResult> | null = null
   private visibleRange: VisibleRange = { start: 0, end: 0 }
@@ -187,8 +186,6 @@ export class ChartIndicatorManager {
       timeline: IndicatorTimelineProjection
     }
   >()
-  /** 每个实例尚未完成的异步来源集合；集合非空即视为加载中。 */
-  private readonly availabilitySources = new Map<string, Set<string>>()
 
   /** 按指标实例身份提供整份可见输出；隐藏不删除计算结果。 */
   getRenderStatesSnapshot(): ReadonlyMap<string, unknown> {
@@ -226,10 +223,6 @@ export class ChartIndicatorManager {
     this.definitions = deps.definitions
     this.client = this.hub.createClient(generateUUID(), {
       onCommit: (commit) => this.publishResults(commit.results),
-      onPending: (owners, pending) => {
-        for (const id of owners)
-          this.reportAvailability(id, INDICATOR_AVAILABILITY_SOURCE.compute, pending)
-      },
       onError: (error) => this.handleCalculationError(error),
     })
     this.unsubscribeDefinitions = this.definitions.commits.subscribe(() => {
@@ -238,6 +231,9 @@ export class ChartIndicatorManager {
       for (const definition of commit.removed) {
         this.deps.removeInstancesByDefinition(this.definitions.resolveCanonicalId(definition))
       }
+      // 定义被替换后旧结果不再代表当前实现，丢弃后实例回到首次等待。
+      const changed = new Set([...commit.updated, ...commit.removed].map((item) => item.name))
+      if (this.dropResults(changed)) this.deps.scheduleDraw()
     })
 
     this.registerPluginServices()
@@ -296,14 +292,10 @@ export class ChartIndicatorManager {
   projectIndicators(inputs: IndicatorRuntimeInputs): void {
     this.planned = this.createPlan(inputs.instances)
     this.applyPlan()
-    const activeInstanceIds = new Set(inputs.instances.map((instance) => instance.instanceId))
-    for (const instanceId of [...this.availabilitySources.keys()]) {
-      if (!activeInstanceIds.has(instanceId)) this.availabilitySources.delete(instanceId)
-    }
 
     const instanceAxes = resolveObjectAxisMap(this.paneAxes)
     this.releaseLayerResources()
-    for (const { spec, metadata } of this.planned) {
+    for (const { spec, metadata } of this.planned.values()) {
       // 注册表只保证计算描述；图表要建 Layer 必须先有渲染绑定。
       const rendering = resolveIndicatorRendering(metadata)
       if (!rendering)
@@ -331,29 +323,30 @@ export class ChartIndicatorManager {
   }
 
   /** 把当前实例映射为渲染计划；只有声明 runtime 的实例产生计算请求。 */
-  private createPlan(instances: readonly IndicatorInstanceSpec[]): readonly PlannedInstance[] {
-    const planned: PlannedInstance[] = []
+  private createPlan(
+    instances: readonly IndicatorInstanceSpec[],
+  ): ReadonlyMap<string, PlannedInstance> {
+    const planned = new Map<string, PlannedInstance>()
     for (const spec of instances) {
       const metadata = this.definitions.getDefinition(spec.indicatorId)
       if (!metadata) continue
-      planned.push({
+      planned.set(spec.instanceId, {
         spec,
         metadata,
         request: metadata.runtime
-          ? {
-              ...createIndicatorCalculationRequest(metadata.name, metadata.runtime, spec.params),
-              owners: [spec.instanceId],
-            }
+          ? createIndicatorCalculationRequest(metadata.name, metadata.runtime, spec.params)
           : null,
         presentation: ChartIndicatorManager.resolvePresentation(metadata, spec.params),
       })
     }
-    return Object.freeze(planned)
+    return planned
   }
 
   /** 把计划提交给计算层；渲染型实例不产生请求。 */
   private applyPlan(): void {
-    const requests = this.planned.flatMap((entry) => (entry.request ? [entry.request] : []))
+    const requests = [...this.planned.values()].flatMap((entry) =>
+      entry.request ? [entry.request] : [],
+    )
     this.client.setPlan(this.feedKey === null ? [] : [{ feed: this.feedKey, requests }])
   }
 
@@ -378,44 +371,18 @@ export class ChartIndicatorManager {
     const host = this.deps.getPluginHost()
     host.registerService(INDICATOR_INSTANCE_STATE_SERVICE, this.createRenderStateReader())
     host.registerService(INDICATOR_INSTANCE_CATALOG_SERVICE, this.createInstanceCatalog())
-    host.registerService(INDICATOR_AVAILABILITY_SERVICE, this.createAvailabilityRegistry())
   }
 
   /**
-   * 上报某异步来源在实例上的等待状态。
-   * 多来源以集合叠加，任一来源未完成即视为加载中。
+   * 实例状态唯一推导：当前计算身份有已提交结果即就绪。
+   *
+   * 没有 runtime 的实例不产生计算，未进入计划的实例也没有等待项，两者都直接就绪。
    */
-  reportAvailability(instanceId: string, source: string, pending: boolean): void {
-    const sources = this.availabilitySources.get(instanceId)
-    if (pending) {
-      if (sources?.has(source)) return
-      const next = sources ?? new Set<string>()
-      next.add(source)
-      this.availabilitySources.set(instanceId, next)
-    } else {
-      if (!sources?.delete(source)) return
-      if (sources.size === 0) this.availabilitySources.delete(instanceId)
-    }
-    this.deps.scheduleDraw()
-  }
-
-  /** 指定实例是否仍在等待任一异步来源完成。 */
-  private isInstanceLoading(instanceId: string): boolean {
-    return (this.availabilitySources.get(instanceId)?.size ?? 0) > 0
-  }
-
-  /** 供帧上下文读取实例异步可用性的只读视图。 */
-  createAvailabilityReader(): IndicatorAvailabilityReader {
-    return { isLoading: (instanceId) => this.isInstanceLoading(instanceId) }
-  }
-
-  /** 供宿主注册的实例可用性注册表：第三方异步来源经此上报。 */
-  private createAvailabilityRegistry(): IndicatorAvailabilityRegistry {
-    return Object.freeze({
-      report: (instanceId: string, source: string, pending: boolean) =>
-        this.reportAvailability(instanceId, source, pending),
-      isLoading: (instanceId: string) => this.isInstanceLoading(instanceId),
-    })
+  private readInstanceState(instanceId: string): IndicatorInstanceState {
+    const request = this.planned.get(instanceId)?.request
+    if (!request) return READY_INDICATOR_STATE
+    const result = this.results?.get(request.key)
+    return resolveIndicatorState(result !== undefined, result?.error?.message ?? null)
   }
 
   /** 当前启用实例目录；主图与副图按同一实例身份枚举。 */
@@ -432,6 +399,7 @@ export class ChartIndicatorManager {
           paneId: instance.paneId,
           ordinal: instance.ordinal,
           hidden: instance.hidden === true,
+          state: this.readInstanceState(instance.instanceId),
           timeframeVisibility: instance.timeframeVisibility,
           inputs: instance.params,
         }))
@@ -465,6 +433,19 @@ export class ChartIndicatorManager {
     this.renderStates = new Map()
     this.visibleRenderStatesCache = null
     this.timelineProjection = null
+  }
+
+  /** 丢弃指定定义的结果：定义实现已变，旧快照不再是对应计算身份的投影。 */
+  private dropResults(definitionIds: ReadonlySet<string>): boolean {
+    if (this.results === null || definitionIds.size === 0) return false
+    const next = new Map(this.results)
+    for (const [key, result] of this.results) {
+      if (definitionIds.has(result.definitionId)) next.delete(key)
+    }
+    if (next.size === this.results.size) return false
+    this.results = next
+    this.reprojectRenderStates()
+    return true
   }
 
   /**
@@ -547,7 +528,7 @@ export class ChartIndicatorManager {
   ): ReadonlyMap<string, unknown> {
     const timestamp = Date.now()
     const renderStates = new Map<string, unknown>()
-    for (const entry of this.planned) {
+    for (const entry of this.planned.values()) {
       const { metadata, spec, presentation, request } = entry
       if (!request) continue
       const result = results.get(request.key)
@@ -706,7 +687,7 @@ export class ChartIndicatorManager {
     this.destroyed = true
     this.releaseLayerResources()
     this.paneAxes = new Map()
-    this.planned = []
+    this.planned = new Map()
     this.results = null
     this.feedKey = null
   }
