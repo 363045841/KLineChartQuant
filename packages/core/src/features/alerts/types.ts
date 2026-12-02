@@ -39,7 +39,7 @@ export interface AlertRule {
   readonly instrument: InstrumentDescriptor
   readonly period: string
   readonly adjust: string
-  /** 投递正文，支持 {{ticker}} {{interval}} {{close}} {{time}} {{message}}。 */
+  /** 投递正文模板，支持 {{ticker}} {{exchange}} {{interval}} {{name}} {{open}} {{high}} {{low}} {{close}} {{volume}} {{time}} {{timenow}} {{condition}} {{level}} {{message}}。 */
   readonly message: string
   readonly channels: readonly AlertChannel[]
   /** 用户是否已启用规则。 */

@@ -15,7 +15,7 @@ import { useToast } from '@vue-src/composables/toast/useToast.js'
 import { coreSignalToVueRef, useSignalSource } from '@vue-src/utils/signalBridge.js'
 import { computed, onScopeDispose, type Ref, shallowRef, watch } from 'vue'
 import { useAlertEditor } from './useAlertEditor.js'
-import type { PriceAlertTarget } from './usePriceAlertForm.js'
+import type { AlertPreviewBar, PriceAlertTarget } from './usePriceAlertForm.js'
 
 const LAYER_ID = 'alert-lines'
 
@@ -70,6 +70,7 @@ export function useChartAlerts(
   primary: () => SymbolSpec | undefined,
   alerts: () => AlertService | null,
   definitions: DefinitionRegistry,
+  sample: () => AlertPreviewBar | undefined,
 ) {
   const toast = useToast()
   const scripts = coreSignalToVueRef(createAlertCatalog(definitions))
@@ -82,6 +83,7 @@ export function useChartAlerts(
     alerts: AlertService
     script: (typeof scripts.value)[number]
     target: PriceAlertTarget
+    sample?: AlertPreviewBar
   } | null>(null)
   const projected = shallowRef<readonly ChartAlertLine[]>([])
   let pending: { ruleId: AlertRuleId; calculationKey: string; lines: readonly AlertLine[] } | undefined
@@ -273,7 +275,13 @@ export function useChartAlerts(
     const context = creationContext.value
     if (!context) return
     const { alerts, script, spec } = context
-    dialog.value = { alerts, script, target: { mode: 'create', spec, priceText } }
+    const last = sample()
+    dialog.value = {
+      alerts,
+      script,
+      target: { mode: 'create', spec, priceText },
+      ...(last === undefined ? {} : { sample: last }),
+    }
   }
 
   /** 关闭警报：只停用规则，规则本身与历史仍留在警报面板。 */

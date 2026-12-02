@@ -345,14 +345,20 @@ defineAlert({
 ### alert
 
 ```ts
-alert(message: string): void
+alert(message: string, context?: { condition?: string; level?: number; }): void
 ```
 
 输出一条实时警报事件。
 
 只在当前实时帧对应的 K 线上产出，只能在 defineAlert 声明的脚本中调用。
 频率、冷却与投递由宿主的警报规则决定。
+第二参提供模板占位符用的条件文案与触发价位；缺省时对应占位符保持原样。
 参考线可用 alert.line(plotRef, binding) 声明与规则参数的绑定，绑定不参与绘图。
+
+| 选项 | 类型 | 说明 |
+| --- | --- | --- |
+| `condition?` | `string` | — |
+| `level?` | `number` | — |
 
 <a id="derive"></a>
 

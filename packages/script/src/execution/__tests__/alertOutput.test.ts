@@ -33,6 +33,10 @@ describe('脚本 alert 输出', () => {
       message: 'reach 11',
       barTime: bars[2]!.time,
       price: 11,
+      open: 11,
+      high: 11,
+      low: 11,
+      volume: 1,
     })
   })
 

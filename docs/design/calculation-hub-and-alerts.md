@@ -26,6 +26,16 @@
 - 新建、编辑和启用规则后，从下一次行情更新开始消费事件。停用规则仍然引用脚本。默认工作区在删除脚本或文件夹前检查规则引用。
 - 服务记录已触发事件，并按规则渠道投递。图表卡片订阅 `in-app`；声音订阅 `sound`，需要在规则上显式开启，浏览器允许播放后生效。其他宿主可通过 `subscribeNotifications` 接入。
 
+## 投递模板
+
+规则保存一条消息模板，触发时由 `features/alerts/template.ts` 渲染；`in-app`、`sound` 与后续渠道共用同一条文本。
+
+- 占位符：`{{ticker}}` `{{exchange}}` `{{interval}}` `{{name}}` `{{open}}` `{{high}}` `{{low}}` `{{close}}` `{{volume}}` `{{time}}` `{{timenow}}` `{{condition}}` `{{level}}` `{{message}}`。
+- 取值唯一来源：规则快照、触发事件与时钟；价格/成交量复用 `foundation/format/quoteText.ts`，未知占位符原样保留。
+- 脚本用 `alert(message, { condition, level })` 提供条件文案与触发价位；不提供时对应占位符保持原样。
+- 事件携带触发 bar 的 OHLCV；实时帧是当前未完成 bar，收盘帧是已收盘 bar。
+- 模板只在触发时渲染一次，触发记录保存渲染结果；之后修改模板不影响历史。
+
 ## 图表参考线
 
 - 规则创建时保存 `editorKind`。右键创建的价格警报使用 `price-alert`，从脚本创建的实例使用 `script`。图表和侧栏按该字段打开编辑器，`definitionId` 继续标识计算脚本。

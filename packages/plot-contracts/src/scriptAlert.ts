@@ -40,10 +40,27 @@ export interface AlertLineReference extends AlertLineBinding {
   readonly plot: string
 }
 
+/** 一次警报的结构化附加上下文；由脚本在触发点显式给出。 */
+export interface ScriptAlertContext {
+  /** 条件文案，规则模板里的 `{{condition}}`。 */
+  readonly condition?: string
+  /** 触发价位，规则模板里的 `{{level}}`。 */
+  readonly level?: number
+}
+
 export interface ScriptAlertEvent {
   readonly message: string
   /** 事件所在 bar 的时间戳，不是墙钟时间。 */
   readonly barTime: number
-  /** 产生事件时的实时价格。 */
+  /** 产生事件时的实时价格，也是该 bar 的收盘价。 */
   readonly price: number
+  /** 触发 bar 的开高低收与成交量；实时帧是当前未完成 bar。 */
+  readonly open: number
+  readonly high: number
+  readonly low: number
+  readonly volume: number
+  /** 脚本声明的条件文案。 */
+  readonly condition?: string
+  /** 脚本声明的触发价位。 */
+  readonly level?: number
 }
