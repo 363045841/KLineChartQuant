@@ -201,7 +201,8 @@ export async function createAlertService(deps: AlertServiceDependencies): Promis
   const rulesSignal = createSignal<readonly AlertRule[]>(snapshotRules())
   const triggersSignal = createSignal<readonly AlertTrigger[]>(history)
   const linesSignal = createSignal<readonly AlertLine[]>([])
-  const committed = new Map<string, CalculationResult>()
+  /** 已提交结果按「整批修订号」记录：一条结果自己的修订号可能比同批其他结果新。 */
+  const committed = new Map<string, { result: CalculationResult; revision: number }>()
   const evaluatedRevisions = new Map<AlertRuleId, number>()
   const leases = new Map<FeedKey, () => void>()
   const listeners = new Map<AlertChannel, Set<(trigger: AlertTrigger) => void>>()
@@ -230,7 +231,7 @@ export async function createAlertService(deps: AlertServiceDependencies): Promis
     const now = clock.now()
     const lines: AlertLine[] = []
     for (const [calculationKey, route] of routes) {
-      const result = committed.get(calculationKey)
+      const result = committed.get(calculationKey)?.result
       if (!result || result.error || !isIndicatorSeries(result.series)) continue
       const references = new Map(
         result.alertReferences.map((reference) => [reference.plot, reference]),
@@ -439,8 +440,10 @@ export async function createAlertService(deps: AlertServiceDependencies): Promis
 
   const client = deps.hub.createClient('alerts', {
     onResult: acceptResult,
-    onCommit({ feed, results }) {
-      for (const [key, result] of results) committed.set(createCalculationKey(feed, key), result)
+    onCommit({ feed, dataRevision, results }) {
+      for (const [key, result] of results) {
+        committed.set(createCalculationKey(feed, key), { result, revision: dataRevision })
+      }
       publishLines()
     },
     onError: reportError,
@@ -448,7 +451,7 @@ export async function createAlertService(deps: AlertServiceDependencies): Promis
   const unsubscribeCatalog = definitions.revision.subscribe(() => {
     const change = definitions.commits.peek()
     const updated = new Set(change?.updated.map((definition) => definition.name))
-    for (const [key, result] of committed) if (updated.has(result.definitionId)) committed.delete(key)
+    for (const [key, item] of committed) if (updated.has(item.result.definitionId)) committed.delete(key)
     updatePlan()
   })
   updatePlan()
@@ -515,7 +518,11 @@ export async function createAlertService(deps: AlertServiceDependencies): Promis
     },
     pendingLineKey(id) {
       for (const [key, route] of routes) {
-        if (route.ids.includes(id) && !committed.has(key) && deps.hub.readDataRevision(route.feed) !== undefined) return key
+        const revision = deps.hub.readDataRevision(route.feed)
+        if (revision === undefined || !route.ids.includes(id)) continue
+        // 待定判据是「已提交的整批结果还没跟上当前行情」：允许落后一版提交后，
+        // 只存在一条旧结果不代表已经画出最新值。
+        if ((committed.get(key)?.revision ?? -1) < revision) return key
       }
       return undefined
     },
