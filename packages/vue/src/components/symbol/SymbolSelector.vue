@@ -32,7 +32,6 @@
       aria-haspopup="dialog"
       @click="picker.togglePopup"
     >
-      <SymbolAvatar v-if="currentSymbol" :symbol="currentSymbol" size="xs" />
       <span class="symbol-chip__code">{{ displayText }}</span>
       <LoadingSpinner v-if="loading && !retrying" class="symbol-selector__spinner" />
       <span
