@@ -25,7 +25,7 @@ import { createCalculationKey } from './canonical.js'
 /** 预览结果保留份数；超出后按最久未使用淘汰。 */
 const PREVIEW_RESULT_LIMIT = 16
 
-/** 同一条计算链最多积压几版等待；只裁非收线帧，保证警报能看到收线。 */
+/** 同一条计算链最多积压几版等待；只裁还在形成的非收线帧，收线帧永不丢。 */
 const MAX_QUEUED_WORKS = 8
 
 /** 一次提交的标记：判断还有没有更新鲜的结果可提交。 */
@@ -70,6 +70,19 @@ interface Lane {
 /** 判断已提交结果是否仍对应当前行情修订。 */
 function isFresh(result: CalculationResult | undefined, feed: FeedSnapshot): boolean {
   return result !== undefined && result.dataRevision === feed.dataRevision
+}
+
+/**
+ * 判断一版行情是否已收线：没有 forming realtime，或 realtime 已标记 closed。
+ *
+ * 收线帧承载最终结果，警报也依赖它；队列裁剪只能动还在形成的帧。
+ *
+ * @param snapshot - 行情快照
+ * @returns 收线帧为 true
+ */
+export function isClosedSnapshot(snapshot: FeedSnapshot): boolean {
+  const realtime = snapshot.realtime
+  return realtime === undefined || realtime.closed
 }
 
 /** 冻结消费者计划，防止提交后外部修改。 */
@@ -211,8 +224,12 @@ export function createCalculationHub(options: CalculationHubOptions): Calculatio
     }
     const context = options.marketData?.(feed.data, feed.market)
     const realtime = request.closeOnly
-      ? (feed.realtime?.closed ? feed.realtime : undefined)
-      : (feed.realtime?.barTime === feed.timestamps.at(-1) ? feed.realtime : undefined)
+      ? feed.realtime?.closed
+        ? feed.realtime
+        : undefined
+      : feed.realtime?.barTime === feed.timestamps.at(-1)
+        ? feed.realtime
+        : undefined
     try {
       const output = await calculator.compute(
         feed.data,
@@ -366,14 +383,15 @@ export function createCalculationHub(options: CalculationHubOptions): Calculatio
         for (const stale of existing.queued.splice(0)) stale.complete(null)
       }
       existing.queued.push(work)
-      // 硬上限：极端情况下也不让积压无限增长，收线帧永不丢。
-      while (existing.queued.length > MAX_QUEUED_WORKS) {
-        const index = existing.queued.findIndex(
-          (queued) => queued.snapshot.realtime === undefined,
-        )
-        if (index < 0) break
-        const dropped = existing.queued.splice(index, 1)[0]
-        dropped?.complete(null)
+      // 硬上限：极端情况下也不让积压无限增长；只裁还在形成的非收线帧。
+      // 收线帧与需要逐次结果（警报）的消费者永不丢。
+      if (!ordered) {
+        while (existing.queued.length > MAX_QUEUED_WORKS) {
+          const index = existing.queued.findIndex((queued) => !isClosedSnapshot(queued.snapshot))
+          if (index < 0) break
+          const dropped = existing.queued.splice(index, 1)[0]
+          dropped?.complete(null)
+        }
       }
       return work
     }

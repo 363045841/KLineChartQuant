@@ -2,9 +2,9 @@
  * 计算中枢：去重、latest-wins、修订校验、版本身份复用与预览缓存。
  */
 import { describe, expect, it, vi } from 'vitest'
-
-import type { KLineData } from '@/foundation/types/price.js'
 import { type BarsSelection, seriesSelectionKey } from '@/data/buffer/seriesSelection.js'
+import type { KLineData } from '@/foundation/types/price.js'
+import { isClosedSnapshot } from '../impl/createCalculationHub.js'
 import {
   type CalculationCommit,
   type CalculationDefinition,
@@ -84,6 +84,25 @@ function collect() {
   }
 }
 
+describe('isClosedSnapshot', () => {
+  it.each([
+    { name: '缺省 realtime 视为收线帧', realtime: undefined, closed: true },
+    {
+      name: 'forming realtime 不是收线帧',
+      realtime: { barTime: 1, time: 1, closed: false },
+      closed: false,
+    },
+    {
+      name: 'closed realtime 是收线帧',
+      realtime: { barTime: 1, time: 1, closed: true },
+      closed: true,
+    },
+  ])('$name', ({ realtime, closed }) => {
+    const snapshot: FeedSnapshot = realtime === undefined ? feed(1) : { ...feed(1), realtime }
+    expect(isClosedSnapshot(snapshot)).toBe(closed)
+  })
+})
+
 describe('calculation hub', () => {
   it('shares one calculation between consumers with the same identity', async () => {
     let calls = 0
@@ -124,9 +143,10 @@ describe('calculation hub', () => {
       resolveDefinition: () =>
         definition(async () => ({ series: 0 }), {
           identity,
-          createCompute: () => Object.assign(async () => ({ series: ++sequence }), {
-            dispose: createDispose,
-          }),
+          createCompute: () =>
+            Object.assign(async () => ({ series: ++sequence }), {
+              dispose: createDispose,
+            }),
         }),
     })
     const sink = collect()
@@ -250,6 +270,33 @@ describe('calculation hub', () => {
     hub.dispose()
   })
 
+  it('keeps every queued revision when a consumer needs each result', async () => {
+    const gates = Array.from({ length: 12 }, () => deferred<{ series: number }>())
+    let started = 0
+    const identity = {}
+    const hub = createCalculationHub({
+      resolveDefinition: () =>
+        definition(async () => gates[Math.min(started++, gates.length - 1)]!.promise, { identity }),
+    })
+    const revisions: number[] = []
+    const client = hub.createClient('alert', {
+      onResult: (_feed, result) => {
+        revisions.push(result.dataRevision)
+      },
+    })
+    hub.updateFeed(feed(1))
+    client.setPlan([plan()])
+    await vi.waitFor(() => expect(started).toBe(1))
+
+    // 计算期间行情连续推进：警报需要逐次结果，队列上限不能裁掉中间版本。
+    for (let revision = 2; revision <= gates.length; revision += 1) hub.updateFeed(feed(revision))
+    for (const gate of gates) gate.resolve({ series: 1 })
+
+    await vi.waitFor(() => expect(revisions).toHaveLength(gates.length))
+    expect(revisions).toEqual([...revisions].sort((left, right) => left - right))
+    hub.dispose()
+  })
+
   it('reports the feed as busy only while a calculation is in flight', async () => {
     const gate = deferred<{ series: number }>()
     const identity = {}
@@ -272,10 +319,13 @@ describe('calculation hub', () => {
     const identity = {}
     const hub = createCalculationHub({
       resolveDefinition: () =>
-        definition(async () => {
-          await new Promise((resolve) => setTimeout(resolve, 20))
-          return { series: 1 }
-        }, { identity }),
+        definition(
+          async () => {
+            await new Promise((resolve) => setTimeout(resolve, 20))
+            return { series: 1 }
+          },
+          { identity },
+        ),
     })
     const sink = collect()
     const client = hub.createClient('a', sink.handlers)
