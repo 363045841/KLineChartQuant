@@ -79,7 +79,7 @@
                   <button
                     type="button"
                     class="indicator-template__item-main"
-                    :disabled="busy"
+                    :disabled="busy || !!template.unavailableReason"
                     @click="applyTemplate(template.id)"
                   >
                     <span class="indicator-template__item-name">{{ template.name }}</span>
@@ -94,7 +94,7 @@
                         v-if="template.labels.length === 0"
                         class="indicator-template__item-empty"
                       >
-                        无指标
+                        {{ template.unavailableReason ?? '无指标' }}
                       </span>
                     </span>
                   </button>
@@ -136,7 +136,7 @@
                 <button
                   type="button"
                   class="indicator-template__item-main"
-                  :disabled="busy"
+                  :disabled="busy || !!template.unavailableReason"
                   @click="applyTemplate(template.id)"
                 >
                   <span class="indicator-template__item-name">{{ template.name }}</span>
@@ -148,7 +148,7 @@
                       {{ label }}
                     </BaseChip>
                     <span v-if="template.labels.length === 0" class="indicator-template__item-empty">
-                      无指标
+                      {{ template.unavailableReason ?? '无指标' }}
                     </span>
                   </span>
                 </button>
@@ -156,7 +156,7 @@
                   <BaseIconButton
                     class="indicator-template__item-action"
                     :label="`重命名 ${template.name}`"
-                    :disabled="busy"
+                    :disabled="busy || !!template.unavailableReason"
                     @click="startRename(template)"
                   >
                     <IconTablerPencil aria-hidden="true" />

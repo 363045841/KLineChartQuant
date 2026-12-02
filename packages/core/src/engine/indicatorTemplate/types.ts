@@ -11,8 +11,11 @@ import type { ReadonlySignal } from '../../foundation/reactivity/signal.js'
 import type { ChartWorkspaceId } from '../../foundation/types/chartView.js'
 import type { LayoutWorkspace } from '../layout/types.js'
 
-/** 模板文档版本；Alpha 阶段只接受当前版本，不迁移旧文档。 */
+/** 当前可应用的模板文档版本。 */
 export const INDICATOR_TEMPLATE_VERSION = 1
+
+/** 归档版本；最初发布的归档没有版本字段。 */
+export const INDICATOR_TEMPLATE_ARCHIVE_VERSION = 2
 
 /**
  * 单个数据视图的指标组合。
@@ -46,6 +49,8 @@ export interface IndicatorTemplateSummary {
   readonly labels: ReadonlyArray<string>
   /** 模板内指标实例总数，供列表展示规模。 */
   readonly instanceCount: number
+  /** 原始记录已保留，当前版本无法应用时给出原因。 */
+  readonly unavailableReason?: string
 }
 
 /** 当前图表中的一个指标定义摘要；id 用于保存时过滤，label 为 name 元数据。 */
@@ -58,7 +63,9 @@ export interface IndicatorTemplateIndicator {
 
 /** 模板归档的持久化形状；按模板身份索引，不含「当前模板」概念。 */
 export interface IndicatorTemplateArchive {
-  readonly documents: Readonly<Record<string, NamedIndicatorTemplate>>
+  readonly schemaVersion: typeof INDICATOR_TEMPLATE_ARCHIVE_VERSION
+  /** 按模板 id 保留原始记录；应用前单独校验文档。 */
+  readonly documents: Readonly<Record<string, unknown>>
   /** 最近应用过的模板身份，最新在前；用于弹层的「最近用过」分组。 */
   readonly recentIds: ReadonlyArray<string>
 }
@@ -84,7 +91,7 @@ export interface IndicatorTemplateApi {
    * 与模板列表共用同一名称汇总规则；保存对话框直接消费，界面不再自行推导。
    */
   readonly currentIndicators: ReadonlySignal<ReadonlyArray<IndicatorTemplateIndicator>>
-  /** 读取归档并返回最新列表；首次调用时初始化存储。 */
+  /** 从存储刷新归档并返回最新列表。 */
   listTemplates(): Promise<ReadonlyArray<IndicatorTemplateSummary>>
   /**
    * 保存当前图表的指标组合。

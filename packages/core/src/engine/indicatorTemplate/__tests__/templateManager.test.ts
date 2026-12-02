@@ -1,16 +1,21 @@
 // 使用真实 Kernel 与 IndexedDB 替身验证指标模板的保存、覆盖、应用与列表一致性。
 import 'fake-indexeddb/auto'
-import { beforeEach, expect, it } from 'vitest'
+import { beforeEach, expect, it, vi } from 'vitest'
 import { makeSymbolSpec } from '@/engine/data/__tests__/helpers/symbolSpecFixture'
-import { ChartWorkspaceId } from '../../../foundation/types/chartView.js'
 import { createTestDefinitions } from '@/engine/indicators/__tests__/helpers/definitionsTestKit.js'
+import { registerPlotIndicatorFixture } from '@/engine/indicators/__tests__/helpers/plotIndicatorTestKit.js'
 import type { DefinitionRegistry } from '@/engine/indicators/registry/index.js'
+import { createDatabaseDriver } from '@/foundation/persistence/index.js'
+import { ChartWorkspaceId } from '../../../foundation/types/chartView.js'
 import { createTestChartStateKernel } from '../../state/__tests__/helpers/createTestChartStateKernel.js'
+import {
+  INDICATOR_TEMPLATE_ARCHIVE_KEY,
+  INDICATOR_TEMPLATE_STORE,
+  indicatorTemplateDatabase,
+} from '../impl/indicatorTemplateDatabase.js'
 import { extractTemplate, selectTemplateIndicators } from '../impl/templateExtract.js'
 import { IndicatorTemplateManager } from '../impl/templateManager.js'
 import type { TemplateWorkspaces } from '../types.js'
-
-const DATABASE_NAME = '@363045841yyt/klinechart-indicator-templates'
 
 /** 本用例独立的定义注册表。 */
 let definitions: DefinitionRegistry
@@ -19,7 +24,7 @@ let definitions: DefinitionRegistry
 beforeEach(async () => {
   definitions = createTestDefinitions()
   await new Promise<void>((resolve, reject) => {
-    const request = indexedDB.deleteDatabase(DATABASE_NAME)
+    const request = indexedDB.deleteDatabase(indicatorTemplateDatabase.name)
     request.onsuccess = () => resolve()
     request.onerror = () => reject(request.error)
   })
@@ -83,6 +88,169 @@ function addSubIndicator(
   return paneId
 }
 
+it('归档提交后通知其他实例刷新列表和最近使用', async () => {
+  const writer = createManager()
+  const reader = createManager()
+  try {
+    await reader.manager.initialize()
+    const id = await writer.manager.saveTemplate({ name: '短线' })
+    await vi.waitFor(() => expect(reader.manager.templates.peek().map(({ id }) => id)).toEqual([id]))
+
+    await writer.manager.renameTemplate({ id, name: '波段' })
+    await vi.waitFor(() => expect(reader.manager.templates.peek()[0]?.name).toBe('波段'))
+
+    await writer.manager.applyTemplate({ id })
+    await vi.waitFor(() => expect(reader.manager.recentTemplateIds.peek()).toEqual([id]))
+
+    await writer.manager.deleteTemplate({ id })
+    await vi.waitFor(() => {
+      expect(reader.manager.templates.peek()).toEqual([])
+      expect(reader.manager.recentTemplateIds.peek()).toEqual([])
+    })
+  } finally {
+    await Promise.all([writer.manager.dispose(), reader.manager.dispose()])
+    writer.kernel.dispose()
+    reader.kernel.dispose()
+  }
+})
+
+it('没有广播时，应用读取最新参数，列表重读能补上变更', async () => {
+  vi.stubGlobal('BroadcastChannel', undefined)
+  const writer = createManager()
+  const reader = createManager()
+  const indicatorId = registerTestIndicator('RSI')
+  try {
+    addSubIndicator(writer.kernel, indicatorId, { period: 14 })
+    const id = await writer.manager.saveTemplate({ name: '短线' })
+    await reader.manager.initialize()
+
+    writer.kernel.indicator.actions.removeInstance(`instance-${indicatorId}`)
+    addSubIndicator(writer.kernel, indicatorId, { period: 20 })
+    expect(await writer.manager.saveTemplate({ name: '短线' })).toBe(id)
+    await reader.manager.applyTemplate({ id })
+    expect(reader.kernel.indicator.readonly.subPanes.peek()[0]?.params).toEqual({ period: 20 })
+
+    await writer.manager.renameTemplate({ id, name: '波段' })
+    expect(reader.manager.templates.peek()[0]?.name).toBe('短线')
+    expect((await reader.manager.listTemplates())[0]?.name).toBe('波段')
+
+    const applied = reader.appliedSnapshot()
+    await writer.manager.deleteTemplate({ id })
+    await expect(reader.manager.applyTemplate({ id })).rejects.toThrow('模板不存在')
+    expect(reader.appliedSnapshot()).toBe(applied)
+    expect(reader.manager.templates.peek()).toEqual([])
+  } finally {
+    vi.unstubAllGlobals()
+    await Promise.all([writer.manager.dispose(), reader.manager.dispose()])
+    writer.kernel.dispose()
+    reader.kernel.dispose()
+  }
+})
+
+it('升级旧库后保留模板参数、最近使用和无法识别的原始记录', async () => {
+  const { kernel, manager, appliedSnapshot } = createManager()
+  const indicatorId = 'RSI'
+  registerPlotIndicatorFixture(definitions, {
+    name: indicatorId,
+    category: 'sub',
+    defaultInputs: { period: 14 },
+    compute: () => ({ plots: [], fills: [] }),
+  })
+  addSubIndicator(kernel, indicatorId, { period: 14 })
+  const first = {
+    version: 1,
+    id: 'first',
+    name: '旧模板一',
+    workspaces: extractTemplate(kernel.snapshotViewWorkspaces()),
+  }
+  const second = { ...first, id: 'second', name: '旧模板二' }
+  const future = { version: 99, id: 'future', name: '未来模板', payload: { original: [1, 2] } }
+  const invalid = { ...first, id: 'invalid', name: '损坏模板', workspaces: {} }
+  const legacyArchive = {
+    documents: { first, second, future, invalid },
+    recentIds: ['second', 'future', 'first'],
+  }
+  const storeName = INDICATOR_TEMPLATE_STORE.name
+  const key = INDICATOR_TEMPLATE_ARCHIVE_KEY
+  const legacy = createDatabaseDriver({
+    ...indicatorTemplateDatabase,
+    steps: indicatorTemplateDatabase.steps.filter((step) => step.version === 1),
+  })
+  const current = createDatabaseDriver(indicatorTemplateDatabase)
+
+  try {
+    await legacy.transaction([storeName], 'readwrite', (transaction) =>
+      transaction.put(storeName, legacyArchive, key),
+    )
+    expect(await manager.listTemplates()).toEqual([
+      { id: 'first', name: first.name, labels: [indicatorId], instanceCount: 1 },
+      { id: 'second', name: second.name, labels: [indicatorId], instanceCount: 1 },
+      {
+        id: 'future',
+        name: future.name,
+        labels: [],
+        instanceCount: 0,
+        unavailableReason: '模板版本 99 不兼容',
+      },
+      {
+        id: 'invalid',
+        name: invalid.name,
+        labels: [],
+        instanceCount: 0,
+        unavailableReason: '模板格式无法识别',
+      },
+    ])
+    expect(manager.recentTemplateIds.peek()).toEqual(legacyArchive.recentIds)
+    const readArchive = () =>
+      current.transaction([storeName], 'readonly', (transaction) => transaction.get(storeName, key))
+    expect(await readArchive()).toEqual({ ...legacyArchive, schemaVersion: 2 })
+    await expect(
+      legacy.transaction([storeName], 'readwrite', (transaction) =>
+        transaction.put(storeName, {}, key),
+      ),
+    ).rejects.toThrow('存储版本高于当前页面')
+    await expect(manager.applyTemplate({ id: future.id })).rejects.toThrow('模板版本 99 不兼容')
+    await expect(manager.saveTemplate({ name: future.name })).rejects.toThrow('无法覆盖同名模板')
+    const added = await manager.saveTemplate({ name: '新模板' })
+    expect(await readArchive()).toEqual({
+      ...legacyArchive,
+      schemaVersion: 2,
+      documents: { ...legacyArchive.documents, [added]: { ...first, id: added, name: '新模板' } },
+    })
+    await expect(manager.applyTemplate({ id: first.id })).resolves.toEqual({
+      applied: 1,
+      skipped: [],
+    })
+    expect(appliedSnapshot()).toEqual(first.workspaces)
+    expect(kernel.indicator.readonly.subPanes.peek()[0]?.params).toEqual({ period: 14 })
+  } finally {
+    await Promise.all([manager.dispose(), legacy.dispose(), current.dispose()])
+    kernel.dispose()
+  }
+})
+
+it('归档版本无法识别时拒绝覆盖原始归档', async () => {
+  const { kernel, manager } = createManager()
+  const driver = createDatabaseDriver(indicatorTemplateDatabase)
+  const storeName = INDICATOR_TEMPLATE_STORE.name
+  const key = INDICATOR_TEMPLATE_ARCHIVE_KEY
+  const archive = { schemaVersion: 99, documents: {}, recentIds: [], original: [1, 2] }
+  try {
+    await driver.transaction([storeName], 'readwrite', (transaction) =>
+      transaction.put(storeName, archive, key),
+    )
+    await expect(manager.saveTemplate({ name: '新模板' })).rejects.toThrow('持久化记录格式无法识别')
+    expect(
+      await driver.transaction([storeName], 'readonly', (transaction) =>
+        transaction.get(storeName, key),
+      ),
+    ).toEqual(archive)
+  } finally {
+    await Promise.all([manager.dispose(), driver.dispose()])
+    kernel.dispose()
+  }
+})
+
 it('保存后列表与归档一致，刷新仍可读回', async () => {
   const own = createManager()
   try {
@@ -140,9 +308,7 @@ it('应用模板只替换指标与副图，商品与周期保持不变', async (
 
     // 换掉图上指标与品种，再应用模板：指标回来，品种不回来。
     own.kernel.indicator.actions.removeInstance('instance-MACD')
-    own.kernel.actions.setSymbols([
-      makeSymbolSpec({ symbol: 'AAPL', market: 'us', period: '1d' }),
-    ])
+    own.kernel.actions.setSymbols([makeSymbolSpec({ symbol: 'AAPL', market: 'us', period: '1d' })])
     await own.manager.applyTemplate({ id })
 
     const spec = own.kernel.dataManager.readonly.currentSpec.peek()
@@ -338,4 +504,3 @@ it('按 indicatorIds 过滤模板实例并移除无引用副图', () => {
   expect(kline.instances.map((instance) => instance.indicatorId)).toEqual(['MA'])
   expect(kline.paneSpecs.map((spec) => spec.id)).toEqual(['main'])
 })
-

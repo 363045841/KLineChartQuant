@@ -10,7 +10,8 @@
 import {
   createIndexedDbDocumentStore,
   type DocumentStore,
-} from '../../../foundation/persistence/index.js'
+  scopedPersistenceName,
+} from '@/foundation/persistence/index.js'
 import {
   asReadonlySignal,
   batch,
@@ -21,6 +22,7 @@ import {
 import type { ChartWorkspaceId } from '../../../foundation/types/chartView.js'
 import type { IndicatorInstanceConfig } from '../../state/indicatorState.js'
 import {
+  INDICATOR_TEMPLATE_ARCHIVE_VERSION,
   INDICATOR_TEMPLATE_VERSION,
   type IndicatorTemplateApi,
   type IndicatorTemplateApplyResult,
@@ -30,7 +32,17 @@ import {
   type NamedIndicatorTemplate,
   type TemplateWorkspaces,
 } from '../types.js'
-import { indicatorTemplateDatabase } from './indicatorTemplateDatabase.js'
+import {
+  INDICATOR_TEMPLATE_ARCHIVE_KEY,
+  INDICATOR_TEMPLATE_STORE,
+  indicatorTemplateDatabase,
+} from './indicatorTemplateDatabase.js'
+import {
+  decodeTemplateArchive,
+  describeUnavailableTemplate,
+  isNamedTemplate,
+  readTemplateName,
+} from './templateArchiveCodec.js'
 import { collectTemplateIndicatorIds, selectTemplateIndicators } from './templateExtract.js'
 import {
   countWorkspaceInstances,
@@ -41,34 +53,20 @@ import {
 
 /** 最近使用列表的容量上限。 */
 const RECENT_LIMIT = 10
+const ARCHIVE_CHANGED = 'archive-changed'
 
-/** 判断值是否为普通对象（排除 null 与数组）。 */
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
+const EMPTY_ARCHIVE: IndicatorTemplateArchive = {
+  schemaVersion: INDICATOR_TEMPLATE_ARCHIVE_VERSION,
+  documents: {},
+  recentIds: [],
 }
 
-/** 模板文档的最小结构校验；其余字段由恢复入口补齐。 */
-function isNamedTemplate(value: unknown): value is NamedIndicatorTemplate {
-  return (
-    isRecord(value) &&
-    value.version === INDICATOR_TEMPLATE_VERSION &&
-    typeof value.id === 'string' &&
-    typeof value.name === 'string' &&
-    isRecord(value.workspaces)
-  )
-}
-
-/** 归档存储校验：只接受结构完整的模板，避免指标被删除时留下失效记录。 */
-function decodeArchive(value: unknown): IndicatorTemplateArchive | null {
-  if (!isRecord(value) || !isRecord(value.documents)) return null
-  const documents: Record<string, NamedIndicatorTemplate> = {}
-  for (const [id, document] of Object.entries(value.documents)) {
-    if (isNamedTemplate(document)) documents[id] = document
-  }
-  const recentIds = Array.isArray(value.recentIds)
-    ? value.recentIds.filter((id): id is string => typeof id === 'string' && id in documents)
-    : []
-  return { documents, recentIds }
+/** 应用和改名需要可识别的文档；不兼容记录留在归档里。 */
+function requireTemplate(archive: IndicatorTemplateArchive, id: string): NamedIndicatorTemplate {
+  if (!Object.hasOwn(archive.documents, id)) throw new Error('模板不存在')
+  const document = archive.documents[id]
+  if (!isNamedTemplate(document, id)) throw new Error(describeUnavailableTemplate(document))
+  return document
 }
 
 /** 模板名在存储前拒绝空白；与界面的校验文案保持一致。 */
@@ -82,15 +80,15 @@ export class IndicatorTemplateManager implements IndicatorTemplateApi {
   private readonly archiveStore: DocumentStore<IndicatorTemplateArchive> =
     createIndexedDbDocumentStore<IndicatorTemplateArchive>({
       database: indicatorTemplateDatabase,
-      storeName: 'templates',
-      key: 'archive',
-      codec: { decode: decodeArchive, encode: (value) => value },
+      storeName: INDICATOR_TEMPLATE_STORE.name,
+      key: INDICATOR_TEMPLATE_ARCHIVE_KEY,
+      codec: { decode: decodeTemplateArchive, encode: (value) => value },
     })
-  private archive: IndicatorTemplateArchive = { documents: {}, recentIds: [] }
   private queue: Promise<unknown> = Promise.resolve()
   private readonly listSignal = createSignal<ReadonlyArray<IndicatorTemplateSummary>>([])
   private readonly recentSignal = createSignal<ReadonlyArray<string>>([])
-  private loaded = false
+  private channel: BroadcastChannel | undefined
+  private disposed = false
   readonly templates = asReadonlySignal(this.listSignal)
   readonly recentTemplateIds = asReadonlySignal(this.recentSignal)
   readonly currentIndicators: ReadonlySignal<ReadonlyArray<IndicatorTemplateIndicator>>
@@ -125,80 +123,113 @@ export class IndicatorTemplateManager implements IndicatorTemplateApi {
 
   // ── 归档读写 ──
 
-  /** 在单个事务内基于内存快照更新归档，应用变更后再把结果发布回内存。 */
+  /** 订阅同一持久化范围的变更；通知只触发重读，和本地操作共用队列。 */
+  private subscribeToChanges(): void {
+    if (this.disposed || this.channel || typeof BroadcastChannel === 'undefined') return
+    try {
+      const database = scopedPersistenceName(indicatorTemplateDatabase.name)
+      this.channel = new BroadcastChannel(`${database}:archive-changes`)
+      this.channel.onmessage = (event: MessageEvent<unknown>) => {
+        if (this.disposed || event.data !== ARCHIVE_CHANGED) return
+        void this.run(async () => {
+          if (!this.disposed) await this.readArchive()
+        }).catch((error: unknown) => {
+          if (!this.disposed) console.warn('[IndicatorTemplate] 刷新归档失败', error)
+        })
+      }
+    } catch (error) {
+      console.warn('[IndicatorTemplate] 无法订阅归档变更', error)
+    }
+  }
+
+  /** 广播失败时，本次事务仍已提交，调用方可以继续从存储读取。 */
+  private notifyChanges(): void {
+    try {
+      this.channel?.postMessage(ARCHIVE_CHANGED)
+    } catch (error) {
+      console.warn('[IndicatorTemplate] 无法广播归档变更', error)
+    }
+  }
+
+  /** 在单个事务内基于最新存储值更新归档，提交后再发布到内存。 */
   private async updateArchive(
     change: (current: IndicatorTemplateArchive) => IndicatorTemplateArchive,
-  ): Promise<IndicatorTemplateArchive> {
-    const next = await this.archiveStore.update((current) =>
-      change(current ?? { documents: {}, recentIds: [] }),
-    )
-    this.archive = next
-    this.publish()
-    return next
+  ): Promise<void> {
+    const next = await this.archiveStore.update((current) => change(current ?? EMPTY_ARCHIVE))
+    this.notifyChanges()
+    this.publish(next)
   }
 
   /** 只发布摘要与文档写入顺序；重命名同名模板不改变列表位置。 */
-  private publish(): void {
-    const { documents, recentIds } = this.archive
+  private publish({ documents, recentIds }: IndicatorTemplateArchive): void {
+    if (this.disposed) return
     const templates = Object.freeze(
-      Object.entries(documents).map(([id, document]) =>
-        Object.freeze({
+      Object.entries(documents).map(([id, document]) => {
+        if (!isNamedTemplate(document, id)) {
+          return Object.freeze({
+            id,
+            name: readTemplateName(document) ?? id,
+            labels: Object.freeze([]),
+            instanceCount: 0,
+            unavailableReason: describeUnavailableTemplate(document),
+          })
+        }
+        return Object.freeze({
           id,
           name: document.name,
           labels: Object.freeze(
             summarizeTemplateIndicators(this.dependencies.definitions, document.workspaces),
           ),
           instanceCount: countWorkspaceInstances(document.workspaces),
-        }),
-      ),
+        })
+      }),
     )
     batch(() => {
       this.listSignal.set(templates)
-      this.recentSignal.set(Object.freeze([...recentIds]))
+      this.recentSignal.set(Object.freeze(recentIds.filter((id) => Object.hasOwn(documents, id))))
     })
-  }
-
-  /** 找不到模板时明确失败，避免静默创建空模板。 */
-  private requireTemplate(id: string): NamedIndicatorTemplate {
-    const document = this.archive.documents[id]
-    if (!document) throw new Error('模板不存在')
-    return document
   }
 
   /** 串行化归档操作；单次失败不阻断后续操作。 */
   private run<T>(operation: () => Promise<T>): Promise<T> {
-    const result = this.queue.then(operation)
+    const result = this.queue.then(() => {
+      this.subscribeToChanges()
+      return operation()
+    })
     this.queue = result.catch(() => undefined)
     return result
   }
 
-  /** 首次读取归档；不可用时明确失败，由界面转成可读的文案。 */
-  private async load(): Promise<void> {
-    if (this.loaded) return
-    const stored = await this.archiveStore.read()
-    if (stored) this.archive = stored
-    this.loaded = true
-    this.publish()
+  /** 从存储读取最新归档，并刷新列表和最近使用。 */
+  private async readArchive(): Promise<IndicatorTemplateArchive> {
+    const archive = (await this.archiveStore.read()) ?? EMPTY_ARCHIVE
+    this.publish(archive)
+    return archive
   }
 
   // ── 生命周期 ──
 
   /** 启动时读取归档；失败不把图表指标列表清空。 */
   initialize(): Promise<void> {
-    return this.run(() => this.load())
+    return this.run(async () => {
+      await this.readArchive()
+    })
   }
 
   /** 释放存储资源；模板按显式保存语义，不做退出时的补写。 */
   async dispose(): Promise<void> {
+    this.disposed = true
+    this.channel?.close()
+    this.channel = undefined
     await this.archiveStore.dispose()
   }
 
   // ── 模板操作 ──
 
-  /** 查询模板列表，同时初始化归档。 */
+  /** 从存储刷新模板列表，补上未收到的变更。 */
   listTemplates(): Promise<ReadonlyArray<IndicatorTemplateSummary>> {
     return this.run(async () => {
-      await this.load()
+      await this.readArchive()
       return this.templates.peek()
     })
   }
@@ -206,7 +237,6 @@ export class IndicatorTemplateManager implements IndicatorTemplateApi {
   /** 保存当前指标组合；同名模板按名称覆盖，不产生重复项。 */
   saveTemplate(input: { name: string; indicatorIds?: ReadonlyArray<string> }): Promise<string> {
     return this.run(async () => {
-      await this.load()
       const name = requireName(input.name)
       const workspaces = selectTemplateIndicators(
         this.dependencies.extractIndicators(),
@@ -214,8 +244,13 @@ export class IndicatorTemplateManager implements IndicatorTemplateApi {
       )
       let id = ''
       await this.updateArchive((current) => {
-        const existing = Object.values(current.documents).find((document) => document.name === name)
-        id = existing?.id ?? crypto.randomUUID()
+        const existing = Object.entries(current.documents).find(
+          ([, document]) => readTemplateName(document) === name,
+        )
+        if (existing && !isNamedTemplate(existing[1], existing[0])) {
+          throw new Error(`无法覆盖同名模板：${describeUnavailableTemplate(existing[1])}`)
+        }
+        id = existing ? existing[0] : crypto.randomUUID()
         return {
           ...current,
           documents: {
@@ -231,13 +266,11 @@ export class IndicatorTemplateManager implements IndicatorTemplateApi {
   /** 修改模板名称；与其他模板重名时拒绝，保持列表名称唯一。 */
   renameTemplate(input: { id: string; name: string }): Promise<void> {
     return this.run(async () => {
-      await this.load()
       const name = requireName(input.name)
       await this.updateArchive((current) => {
-        const target = current.documents[input.id]
-        if (!target) throw new Error('模板不存在')
-        const conflict = Object.values(current.documents).find(
-          (document) => document.name === name && document.id !== target.id,
+        const target = requireTemplate(current, input.id)
+        const conflict = Object.entries(current.documents).some(
+          ([id, document]) => id !== input.id && readTemplateName(document) === name,
         )
         if (conflict) throw new Error('已存在同名模板')
         return {
@@ -251,12 +284,12 @@ export class IndicatorTemplateManager implements IndicatorTemplateApi {
   /** 删除模板，同时从「最近使用」列表中移除。 */
   deleteTemplate(input: { id: string }): Promise<void> {
     return this.run(async () => {
-      await this.load()
       await this.updateArchive((current) => {
-        if (!current.documents[input.id]) throw new Error('模板不存在')
+        if (!Object.hasOwn(current.documents, input.id)) throw new Error('模板不存在')
         const documents = { ...current.documents }
         delete documents[input.id]
         return {
+          ...current,
           documents,
           recentIds: current.recentIds.filter((id) => id !== input.id),
         }
@@ -264,17 +297,19 @@ export class IndicatorTemplateManager implements IndicatorTemplateApi {
     })
   }
 
-  /** 应用模板：先加载实现，再替换当前图表上的用户指标。 */
+  /** 应用存储中的最新模板：先加载实现，再替换当前图表上的用户指标。 */
   applyTemplate(input: { id: string }): Promise<IndicatorTemplateApplyResult> {
     return this.run(async () => {
-      await this.load()
-      const template = this.requireTemplate(input.id)
+      const archive = await this.readArchive()
+      const template = requireTemplate(archive, input.id)
       const indicatorIds = collectTemplateIndicatorIds(template.workspaces)
       // 先加载实现再判断缺失；脚本指标注册完成即可恢复，失败则跳过并报告。
       await this.dependencies.loadIndicators?.(indicatorIds)
       const skipped = findMissingIndicators(this.dependencies.definitions, template.workspaces)
       this.dependencies.applyIndicators(template.workspaces)
       await this.updateArchive((current) => {
+        // 加载指标期间其他页面可能已经删除模板。
+        if (!Object.hasOwn(current.documents, template.id)) return current
         const recentIds = [template.id, ...current.recentIds.filter((id) => id !== template.id)]
         return { ...current, recentIds: recentIds.slice(0, RECENT_LIMIT) }
       })

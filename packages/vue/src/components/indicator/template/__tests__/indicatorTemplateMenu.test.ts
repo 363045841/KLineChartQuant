@@ -127,6 +127,27 @@ describe('指标模板弹层', () => {
     expect(wrapper.text()).not.toContain('已应用模板')
   })
 
+  it('不兼容模板显示原因并禁用应用', async () => {
+    const { controller, applyTemplate } = createTemplateController([
+      {
+        id: 'future',
+        name: '未来模板',
+        labels: [],
+        instanceCount: 0,
+        unavailableReason: '模板版本 99 不兼容',
+      },
+    ])
+    const wrapper = await mountMenu(controller)
+
+    await wrapper.findAll('[role="tab"]')[1].trigger('click')
+    const row = wrapper.get('.indicator-template__item-main')
+    expect(row.text()).toContain('模板版本 99 不兼容')
+    expect(row.attributes('disabled')).toBeDefined()
+    await row.trigger('click')
+    expect(applyTemplate).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
   it('搜索词过滤模板列表', async () => {
     const { controller } = createTemplateController([
       { id: 'a', name: 'A股', labels: ['MACD'], instanceCount: 1 },
