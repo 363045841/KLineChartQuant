@@ -48,7 +48,7 @@ export interface ScriptAlertContext {
   readonly level?: number
 }
 
-export interface ScriptAlertEvent {
+export interface ScriptAlertEvent extends ScriptAlertContext {
   readonly message: string
   /** 事件所在 bar 的时间戳，不是墙钟时间。 */
   readonly barTime: number
@@ -59,8 +59,4 @@ export interface ScriptAlertEvent {
   readonly high: number
   readonly low: number
   readonly volume: number
-  /** 脚本声明的条件文案。 */
-  readonly condition?: string
-  /** 脚本声明的触发价位。 */
-  readonly level?: number
 }

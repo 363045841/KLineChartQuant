@@ -6,7 +6,7 @@ import { getFont } from '@/foundation/tokens/fonts.js'
 export const AXIS_LABEL_FONT_SIZE = 12
 
 /** 带底色标签的纵向内边距（上下与行间共用）。 */
-export const AXIS_TAG_PADDING = 2
+const AXIS_TAG_PADDING = 2
 
 /** 时间轴标签左右内边距。 */
 export const AXIS_TIME_TAG_PADDING = 8

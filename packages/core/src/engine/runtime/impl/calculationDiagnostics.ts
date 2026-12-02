@@ -19,7 +19,7 @@ export interface CalculationDiagnostics {
 }
 
 /** 日志前缀；排查时按它过滤控制台。 */
-export const CALCULATION_DIAGNOSTICS_PREFIX = '[calc]'
+const CALCULATION_DIAGNOSTICS_PREFIX = '[calc]'
 
 /** 日志周期：太密会淹没控制台，太稀看不出停更发生的时间点。 */
 const REPORT_INTERVAL_MS = 30_000

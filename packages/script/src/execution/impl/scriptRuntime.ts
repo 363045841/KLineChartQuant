@@ -8,6 +8,7 @@ import {
   type ScalarPlotDeclaration as PlotDeclaration,
   type PlotPoint,
   type ScriptRealtimeBar,
+  type ScriptAlertContext,
   type ScriptTimeContext,
   timeValue,
 } from '@363045841yyt/klinechart-plot-contracts'
@@ -78,10 +79,7 @@ export function readPlotName(value: unknown): string {
  * @param value 脚本 alert() 的第二参
  * @returns 条件文案与触发价位；未提供的字段不出现
  */
-export function readAlertContext(value: unknown): {
-  readonly condition?: string
-  readonly level?: number
-} {
+export function readAlertContext(value: unknown): ScriptAlertContext {
   if (value === undefined || value === null) return {}
   if (typeof value !== 'object' || Array.isArray(value)) {
     throw new ScriptExecutionError('run', 'alert 上下文需要对象')
