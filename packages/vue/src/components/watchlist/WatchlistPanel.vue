@@ -315,7 +315,7 @@
   }
 
   .watchlist__columns span {
-    text-align: center;
+    text-align: right;
   }
 
   .watchlist__columns-spacer {
@@ -507,7 +507,7 @@
     font-family: var(--klc-font-family-mono);
     font-weight: var(--klc-font-weight-mono);
     font-variant-numeric: tabular-nums;
-    text-align: center;
+    text-align: right;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
