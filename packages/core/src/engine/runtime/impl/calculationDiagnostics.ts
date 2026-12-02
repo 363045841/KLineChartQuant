@@ -1,21 +1,19 @@
 /**
- * 计算链路常驻诊断：按行情序列累计推送、拦截、发布与最近耗时，定期打一行日志。
+ * 计算链路常驻诊断：按行情序列累计推送与发布，定期打一行日志。
  *
  * 目的是让「指标停在某一根 K 线」这类问题不必靠临时埋点复现：日志里能直接看到
- * 某条序列收到多少帧、被门控拦掉多少、最近一次计算是否发生。
+ * 某条序列收到多少帧、发布多少帧、最近一次计算是否发生。
  */
 
 /** 单条序列的累计计数；每轮日志后清零。 */
 interface Counters {
   pushed: number
-  gated: number
   published: number
 }
 
 /** 诊断接口；运行时不关心实现，测试可以传空实现。 */
 export interface CalculationDiagnostics {
   push(feed: string): void
-  gate(feed: string): void
   publish(feed: string): void
   dispose(): void
 }
@@ -43,7 +41,7 @@ export function createCalculationDiagnostics(
   function counterOf(feed: string): Counters {
     const existing = counters.get(feed)
     if (existing) return existing
-    const created: Counters = { pushed: 0, gated: 0, published: 0 }
+    const created: Counters = { pushed: 0, published: 0 }
     counters.set(feed, created)
     return created
   }
@@ -52,10 +50,9 @@ export function createCalculationDiagnostics(
     if (counters.size === 0) return
     for (const [feed, item] of counters) {
       log(
-        `${CALCULATION_DIAGNOSTICS_PREFIX} ${feed} pushed=${item.pushed} gated=${item.gated} published=${item.published} ${snapshot(feed)}`,
+        `${CALCULATION_DIAGNOSTICS_PREFIX} ${feed} pushed=${item.pushed} published=${item.published} ${snapshot(feed)}`,
       )
       item.pushed = 0
-      item.gated = 0
       item.published = 0
     }
   }, intervalMs)
@@ -66,9 +63,6 @@ export function createCalculationDiagnostics(
   return {
     push(feed) {
       counterOf(feed).pushed += 1
-    },
-    gate(feed) {
-      counterOf(feed).gated += 1
     },
     publish(feed) {
       counterOf(feed).published += 1
