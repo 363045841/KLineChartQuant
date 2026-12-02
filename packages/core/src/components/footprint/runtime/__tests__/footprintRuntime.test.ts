@@ -77,7 +77,7 @@ describe('足迹主序列运行模块', () => {
     expect(state.input.peek()).toBe(currentInput)
     expect(state.renderState.peek()?.series).toBe(series)
     expect(state.renderState.peek()?.textMode).toBe(FOOTPRINT_TEXT_MODES.Delta)
-    selectPeriod('5min')
+    selectPeriod('5')
     expect(kernel.data.readonly.trades.peek().batches).toHaveLength(0)
     expect(state.renderState.peek()?.series.bars).toHaveLength(0)
     kernel.actions.setDataView('timeshare')
@@ -97,7 +97,7 @@ describe('足迹主序列运行模块', () => {
     await vi.waitFor(() => expect(state.renderState.peek()?.series.bars[0]?.total).toBe('2.4'))
     expect(state.supported.peek()).toBe(true)
     // 会话不再声明原始成交流能力：不请求成交、不聚合，图上既无足迹也无提示文案。
-    selectPeriod('1min', { instrumentTypes: ['stock'] })
+    selectPeriod('1', { instrumentTypes: ['stock'] })
     expect(state.supported.peek()).toBe(false)
     expect(state.enabled.peek()).toBe(false)
     expect(state.input.peek()).toBeNull()

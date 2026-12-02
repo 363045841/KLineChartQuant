@@ -378,7 +378,7 @@ export function createDrawingViewportPort(
     },
     getDrawingWorkspaceId: () => 'kline',
     getDrawingSymbolKey: () => undefined,
-    getDrawingPeriod: () => 'daily',
+    getDrawingPeriod: () => 'D',
     priceToY,
     yToPrice,
     getPaneInfo: () => ({ paneId: 'main', top: 0, height: 240 }),

@@ -47,7 +47,7 @@ function openStream(provider: MarketDataProvider, instrumentId: string) {
       source: 'mock',
       channel: 'bars',
       instrumentIds: [instrumentId],
-      period: 'daily',
+      period: 'D',
       barAggregation: 'original',
       adjustment: 'none',
     },
@@ -75,7 +75,7 @@ function barQuery(
 ): BarQuery {
   return {
     instrument,
-    period: 'daily',
+    period: 'D',
     adjustment: 'none',
     barAggregation: 'original',
     limit,

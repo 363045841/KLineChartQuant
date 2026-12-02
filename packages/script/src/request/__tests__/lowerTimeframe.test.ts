@@ -14,7 +14,7 @@ import { requireValues } from '../../__tests__/marketData.js'
 import { preloadQuickJS } from '../../__tests__/helpers/quickJSScript.js'
 
 const context: ScriptTimeContext = {
-  period: 'daily',
+  period: 'D',
   session: {
     timeZone: 'UTC',
     sessions: [{ open: 0, close: 1440 }],
@@ -250,10 +250,10 @@ describe('exchange clock', () => {
     const sunday = Date.UTC(2026, 0, 4, 20)
     const monday = Date.UTC(2026, 0, 5, 8)
     expect(timeValue(overnight, 'tradingday', '', sunday)).toBe(Date.UTC(2026, 0, 5))
-    expect(timeValue(overnight, 'open', '1D', sunday)).toBe(
-      timeValue(overnight, 'open', '1D', monday),
+    expect(timeValue(overnight, 'open', 'D', sunday)).toBe(
+      timeValue(overnight, 'open', 'D', monday),
     )
-    expect(timeValue(clock, 'open', '1D', Date.UTC(2026, 0, 5, 15), '0930-1600:23456')).toBe(
+    expect(timeValue(clock, 'open', 'D', Date.UTC(2026, 0, 5, 15), '0930-1600:23456')).toBe(
       Date.UTC(2026, 0, 5, 14, 30),
     )
   })

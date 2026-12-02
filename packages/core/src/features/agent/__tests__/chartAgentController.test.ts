@@ -18,7 +18,7 @@ const BAR_SELECTION = {
   kind: SERIES_SELECTION_KIND.bars,
   instrumentKey: 'TEST',
   source: 'fixture',
-  period: 'daily' as const,
+  period: 'D' as const,
   adjustment: 'none' as const,
   barAggregation: 'original' as const,
 }
@@ -48,7 +48,7 @@ function stubTools(): ChartAgentToolDeps {
       series: unused,
     },
     drawings: {
-      list: () => ({ timezone: 'UTC', period: 'daily', drawings: [] }),
+      list: () => ({ timezone: 'UTC', period: 'D', drawings: [] }),
       create: unused,
       update: unused,
       remove: unused,
@@ -93,7 +93,7 @@ function createFixture() {
         exchange: 'BINANCE',
         name: 'BTCUSDT',
         instrumentType: 'crypto',
-        period: 'daily',
+        period: 'D',
         adjust: 'none',
         source: 'fixture',
       }),

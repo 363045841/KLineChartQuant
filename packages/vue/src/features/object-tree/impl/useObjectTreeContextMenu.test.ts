@@ -59,7 +59,7 @@ function createObjectTreeController() {
   const setSelectedDrawingIds = vi.fn((ids: ReadonlyArray<string>) => selectedDrawingIds.set(ids))
   return {
     chartMode: createSignal<ReturnType<ChartController['chartMode']['peek']>>('kline'),
-    lastBarPeriod: createSignal('daily'),
+    lastBarPeriod: createSignal('D'),
     selectedDrawingIds,
     setSelectedDrawingIds,
     getFullDrawings: () => drawings.peek(),

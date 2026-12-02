@@ -12,17 +12,17 @@ export interface ParsedIndicatorPeriod {
 
 /** 周期到单位/数值的静态映射；顺序即枚举顺序。 */
 const PERIOD_PARTS: Readonly<Record<string, ParsedIndicatorPeriod>> = {
-  '1min': { unit: 'minute', value: 1 },
-  '5min': { unit: 'minute', value: 5 },
-  '15min': { unit: 'minute', value: 15 },
-  '30min': { unit: 'minute', value: 30 },
-  '60min': { unit: 'minute', value: 60 },
-  '4h': { unit: 'hour', value: 4 },
-  daily: { unit: 'day', value: 1 },
-  weekly: { unit: 'week', value: 1 },
-  monthly: { unit: 'month', value: 1 },
-  quarterly: { unit: 'quarter', value: 1 },
-  yearly: { unit: 'month', value: 12 },
+  '1': { unit: 'minute', value: 1 },
+  '5': { unit: 'minute', value: 5 },
+  '15': { unit: 'minute', value: 15 },
+  '30': { unit: 'minute', value: 30 },
+  '60': { unit: 'minute', value: 60 },
+  '240': { unit: 'hour', value: 4 },
+  D: { unit: 'day', value: 1 },
+  W: { unit: 'week', value: 1 },
+  M: { unit: 'month', value: 1 },
+  '3M': { unit: 'quarter', value: 1 },
+  '12M': { unit: 'month', value: 12 },
 }
 
 /**

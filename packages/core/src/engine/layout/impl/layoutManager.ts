@@ -13,6 +13,7 @@ import {
   type NamedLayoutDocument,
 } from '../types.js'
 import { migrateLayoutDrawingLabels } from './migrateDrawingLabels.js'
+import { migrateLayoutPeriods } from './migratePeriods.js'
 import { layoutDatabase } from './layoutDatabase.js'
 
 const DEFAULT_LAYOUT_ID = 'default'
@@ -49,7 +50,7 @@ function decodeArchive(value: unknown): LayoutArchive | null {
     return null
   const documents: Record<string, NamedLayoutDocument> = {}
   for (const [id, document] of Object.entries(value.documents)) {
-    if (isNamedLayoutDocument(document)) documents[id] = migrateLayoutDrawingLabels(document)
+    if (isNamedLayoutDocument(document)) documents[id] = migrateLayoutPeriods(migrateLayoutDrawingLabels(document))
   }
   return { documents, activeId: value.activeId, autoSave: value.autoSave }
 }
@@ -225,7 +226,7 @@ export class LayoutManager implements LayoutApi {
 
   /** 把文档恢复到图表；用于恢复或重载，文档由调用方或索引提供。 */
   async applyLayout(input: LayoutDocument): Promise<void> {
-    const document = migrateLayoutDrawingLabels(input)
+    const document = migrateLayoutPeriods(migrateLayoutDrawingLabels(input))
     await this.applySnapshot(document)
     await this.dependencies.loadContent?.(document)
   }

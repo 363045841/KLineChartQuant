@@ -23,7 +23,7 @@ const instrument: InstrumentDescriptor = {
   sessionId: 'CN',
   providerRef: { market: 1, kind: 'stock' },
   capabilities: {
-    bars: { periods: ['daily'], adjustments: ['none'] },
+    bars: { periods: ['D'], adjustments: ['none'] },
     timeShare: true,
   },
 }
@@ -38,7 +38,7 @@ function fakeTransport(overrides: Partial<MarketDataTransport> = {}): MarketData
     searchInstruments: async (): Promise<ProtocolInstrumentSearchResult> => ({ items: [] }),
     fetchBars: async (): Promise<ProtocolBarSeries> => ({
       instrumentId: 'gotdx:stock:1:600519',
-      period: 'daily',
+      period: 'D',
       adjustment: 'none',
       barAggregation: 'original',
       timezone: 'Asia/Shanghai',
@@ -82,7 +82,7 @@ describe('createMarketDataProvider', () => {
         checkedAt: 1,
         capabilities: {
           instrumentTypes: ['stock'],
-          bars: { periods: ['daily'], adjustments: ['none'], maxBarsPerRequest },
+          bars: { periods: ['D'], adjustments: ['none'], maxBarsPerRequest },
         },
       }),
     })
@@ -93,7 +93,7 @@ describe('createMarketDataProvider', () => {
       await provider.probe()
       await provider.bars!.fetch({
         instrument,
-        period: 'daily',
+        period: 'D',
         adjustment: 'none',
         barAggregation: 'original',
         limit: 3099,
@@ -119,7 +119,7 @@ describe('createMarketDataProvider', () => {
           checkedAt: 1,
           capabilities: {
             instrumentTypes: ['stock'],
-            bars: { periods: ['daily'], adjustments: ['none'], maxBarsPerRequest: sourceLimit },
+            bars: { periods: ['D'], adjustments: ['none'], maxBarsPerRequest: sourceLimit },
           },
         }),
       })
@@ -133,10 +133,10 @@ describe('createMarketDataProvider', () => {
           ...instrument,
           capabilities: {
             ...instrument.capabilities,
-            bars: { periods: ['daily'], adjustments: ['none'], maxBarsPerRequest: instrumentLimit },
+            bars: { periods: ['D'], adjustments: ['none'], maxBarsPerRequest: instrumentLimit },
           },
         },
-        period: 'daily',
+        period: 'D',
         adjustment: 'none',
         barAggregation: 'original',
         limit: requested,
@@ -197,7 +197,7 @@ describe('createMarketDataProvider', () => {
       shape: '合法声明',
       capabilities: {
         instrumentTypes: ['stock'],
-        bars: { periods: ['daily'], adjustments: ['none'], maxBarsPerRequest: 798 },
+        bars: { periods: ['D'], adjustments: ['none'], maxBarsPerRequest: 798 },
         timeShareRange: { maxTradingDays: 5 },
         depth: true,
       },
@@ -280,7 +280,7 @@ describe('createMarketDataProvider', () => {
       fakeTransport({
         fetchBars: async () => ({
           instrumentId: 'gotdx:stock:1:600519',
-          period: 'daily',
+          period: 'D',
           adjustment: 'none',
           barAggregation: 'original',
           timezone: 'Asia/Shanghai',
@@ -291,7 +291,7 @@ describe('createMarketDataProvider', () => {
     )
     const series = await provider.bars!.fetch({
       instrument,
-      period: 'daily',
+      period: 'D',
       adjustment: 'none',
       barAggregation: 'original',
       limit: 500,
@@ -308,7 +308,7 @@ describe('createMarketDataProvider', () => {
       fakeTransport({
         fetchBars: async () => ({
           instrumentId: 'gotdx:stock:1:600519',
-          period: 'daily',
+          period: 'D',
           adjustment: 'none',
           barAggregation: 'original',
           timezone: 'Asia/Shanghai',
@@ -320,7 +320,7 @@ describe('createMarketDataProvider', () => {
     )
     const series = await provider.bars!.fetch({
       instrument,
-      period: 'daily',
+      period: 'D',
       adjustment: 'none',
       barAggregation: 'original',
       limit: 500,
@@ -335,7 +335,7 @@ describe('createMarketDataProvider', () => {
     await expect(
       provider.bars!.fetch({
         instrument: noBars,
-        period: 'daily',
+        period: 'D',
         adjustment: 'none',
         barAggregation: 'original',
         limit: 500,
@@ -421,7 +421,7 @@ describe('createMarketDataProvider', () => {
       transport: fakeTransport({
         fetchBars: async (request) => ({
           instrumentId: request.instrument.id,
-          period: 'daily',
+          period: 'D',
           adjustment: 'none',
           barAggregation: 'original',
           timezone: '',
@@ -442,9 +442,9 @@ describe('createMarketDataProvider', () => {
           source: 'binance',
           sessionId,
           exchange: 'BINANCE',
-          capabilities: { bars: { periods: ['daily'], adjustments: ['none'] } },
+          capabilities: { bars: { periods: ['D'], adjustments: ['none'] } },
         },
-        period: 'daily',
+        period: 'D',
         adjustment: 'none',
         barAggregation: 'original',
         limit: 10,

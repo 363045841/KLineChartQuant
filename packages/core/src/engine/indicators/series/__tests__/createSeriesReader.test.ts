@@ -30,7 +30,7 @@ const BARS = [1, 2, 3].map((close) => ({
 }))
 const SPEC = (instrument: InstrumentDescriptor) => ({
   instrument,
-  period: 'daily',
+  period: 'D',
   adjust: 'none',
 })
 
@@ -92,7 +92,7 @@ describe('createIndicatorSeriesReader', () => {
       new AbortController().signal,
     )
     expect(result.instrument.id).toBe('A')
-    expect(result.period).toBe('daily')
+    expect(result.period).toBe('D')
     expect(result.timezone).toBe('Asia/Shanghai')
     expect(result.view.series.columns).toEqual([{ id: 'close', label: 'CLOSE', kind: 'line' }])
     expect(result.view.series.rows.map((row) => row.slice(0, 3))).toEqual([
@@ -151,7 +151,7 @@ describe('createIndicatorSeriesReader', () => {
       instrumentType: 'stock',
       exchange: 'TEST',
       sessionId: 'CN',
-      capabilities: { bars: { periods: ['daily'], adjustments: ['none'] } },
+      capabilities: { bars: { periods: ['D'], adjustments: ['none'] } },
     }
     const error = await createIndicatorSeriesReader({ runtime })
       .read({ spec: SPEC(instrument), definitionId: 'Probe' }, new AbortController().signal)

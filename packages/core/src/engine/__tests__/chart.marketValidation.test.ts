@@ -40,7 +40,7 @@ function currentSpec(): SymbolSpec {
       sessionId: 'HK',
       capabilities: {},
     },
-    period: 'daily',
+    period: 'D',
     incremental: false,
   }
 }
@@ -157,7 +157,7 @@ describe('Chart market validation boundaries', () => {
         sessionId: 'HK',
         capabilities: {},
       },
-      period: 'daily',
+      period: 'D',
     })
     const nextBuffer = chart.kernel.data.readonly.activeSelection.peek()
     expect(nextBuffer).not.toEqual(oldBuffer)

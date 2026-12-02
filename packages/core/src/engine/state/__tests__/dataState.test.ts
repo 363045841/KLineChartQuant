@@ -13,7 +13,7 @@ const barsSelection: BarsSelection = {
   kind: SERIES_SELECTION_KIND.bars,
   instrumentKey: '["CN","SH","600000"]',
   source: 'gotdx',
-  period: 'daily',
+  period: 'D',
   adjustment: 'none',
   barAggregation: 'original',
 }

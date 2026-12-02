@@ -3,6 +3,7 @@
  * 数据源适配器负责把私有协议转换为这些类型，图表和 UI 不解析上游字段。
  */
 
+import { Timeframe } from '@363045841yyt/klinechart-plot-contracts'
 import type { KLineData, TimeShareData } from '../../foundation/types/bar.js'
 import type { MarketSessionConfig } from '../../foundation/utils/sessionTimeLabels.js'
 import type { DepthSource } from '../depth/types.js'
@@ -50,20 +51,23 @@ export function isFilterableInstrumentType(
 
 /**
  * 图表支持的标准 K 线周期；运行时值与类型同名。
- * 对象顺序即由小到大的比较顺序，`request.security` 判断目标周期是否低于主图时直接使用。
+ *
+ * 值的唯一字面量表是 plot-contracts 的 `Timeframe`（同时是脚本 API 的周期枚举），
+ * 这里只做宿主键名映射，禁止再写第二套字面量。对象顺序即由小到大的比较顺序，
+ * `request.security` 判断目标周期是否低于主图时直接使用。
  */
 export const KLinePeriod = {
-  Min1: '1min',
-  Min5: '5min',
-  Min15: '15min',
-  Min30: '30min',
-  Min60: '60min',
-  Hour4: '4h',
-  Daily: 'daily',
-  Weekly: 'weekly',
-  Monthly: 'monthly',
-  Quarterly: 'quarterly',
-  Yearly: 'yearly',
+  Min1: Timeframe.minute1,
+  Min5: Timeframe.minute5,
+  Min15: Timeframe.minute15,
+  Min30: Timeframe.minute30,
+  Min60: Timeframe.hour1,
+  Hour4: Timeframe.hour4,
+  Daily: Timeframe.day,
+  Weekly: Timeframe.week,
+  Monthly: Timeframe.month1,
+  Quarterly: Timeframe.month3,
+  Yearly: Timeframe.month12,
 } as const
 
 export type KLinePeriod = (typeof KLinePeriod)[keyof typeof KLinePeriod]

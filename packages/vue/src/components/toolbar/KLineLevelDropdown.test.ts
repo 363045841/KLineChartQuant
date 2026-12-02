@@ -49,7 +49,7 @@ describe('KLineLevelDropdown favorites', () => {
     const wrapper = mountDropdown(state, [KLinePeriod.Min1, KLinePeriod.Daily, KLinePeriod.Weekly])
 
     const chips = wrapper.findAll('.base-button')
-    expect(chips.map((chip) => chip.text())).toEqual(['分时', '1分', '1周'])
+    expect(chips.map((chip) => chip.text())).toEqual(['分时', '1 分钟', '1 周'])
     expect(chips.map((chip) => (chip.element as HTMLButtonElement).disabled)).toEqual([
       true,
       false,
@@ -65,7 +65,7 @@ describe('KLineLevelDropdown favorites', () => {
     await wrapper.get('.drop-menu__trigger').trigger('click')
     await nextTick()
     const star = document.querySelector<HTMLButtonElement>(
-      '.drop-menu__item[data-item-id="1min"] .drop-menu__item-action button',
+      '.drop-menu__item[data-item-id="1"] .drop-menu__item-action button',
     )
     if (!star) throw new Error('star button missing')
     star.click()

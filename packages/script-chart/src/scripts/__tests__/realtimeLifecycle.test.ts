@@ -23,7 +23,7 @@ const IDENTITY: BarsSelection = {
   kind: 'bars',
   source: 'test',
   instrumentKey: 'TEST',
-  period: '5min',
+  period: '5',
   adjustment: 'none',
   barAggregation: 'original',
 }

@@ -5,6 +5,32 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { makeSymbolSpec } from '../../../../core/src/engine/data/__tests__/helpers/symbolSpecFixture.js'
 import { useWorkspaceTabs } from '../impl/useWorkspaceTabs.js'
 import { openWorkspaceTabsStore } from '../impl/workspace-tabs-store.js'
+import { workspaceTabsDatabase } from '../impl/workspaceTabsDatabase.js'
+
+/** 以旧库版本 1 写入一条带旧周期的工作区记录，模拟升级前的标签数据。 */
+function seedLegacyTabs(): Promise<void> {
+  const spec = { ...makeSymbolSpec({ symbol: 'BTCUSDT', market: 'binance' }), period: 'daily' }
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(workspaceTabsDatabase.name, 1)
+    request.onupgradeneeded = () => {
+      request.result.createObjectStore('workspaces')
+    }
+    request.onerror = () => reject(request.error)
+    request.onsuccess = () => {
+      const database = request.result
+      const transaction = database.transaction('workspaces', 'readwrite')
+      transaction.objectStore('workspaces').put(
+        { tabs: [{ id: 'legacy-tab', spec }], activeTabId: 'legacy-tab' },
+        'workspace:legacy',
+      )
+      transaction.oncomplete = () => {
+        database.close()
+        resolve()
+      }
+      transaction.onerror = () => reject(transaction.error)
+    }
+  })
+}
 
 beforeEach(() => vi.stubGlobal('indexedDB', new IDBFactory()))
 afterEach(() => {
@@ -30,6 +56,17 @@ it('页面重新挂载后恢复标签品种、排序与活动项，并始终保�
   await restored.removeTab(first)
   expect(restored.tabs.value.map((tab) => tab.id)).toEqual([first])
   expect(restored.activeTabId.value).toBe(first)
+})
+
+it('升级时把标签里的旧周期值迁移成新写法', async () => {
+  await seedLegacyTabs()
+  const store = openWorkspaceTabsStore('legacy')
+  try {
+    const record = await store.load()
+    expect(record?.tabs[0]?.spec?.period).toBe('D')
+  } finally {
+    await store.dispose()
+  }
 })
 
 /** 源、目标都走真实初始化入口，源工作区特意只有一个标签以覆盖空记录语义。 */

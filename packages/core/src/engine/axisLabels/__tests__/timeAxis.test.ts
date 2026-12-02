@@ -25,7 +25,7 @@ function collectTimeLabels(
 function dailyContext(range: { start: number; end: number }, paneWidth = 800, scrollLeft = 0) {
   return createMockRenderContext({
     data: createDailyBars(DATA_LENGTH),
-    period: 'daily',
+    period: 'D',
     kWidth: 4,
     kGap: 2,
     range,
@@ -102,7 +102,7 @@ describe('时间轴刻度消费帧坐标', () => {
 
   it('小时级刻度按日界显示日期且不补时分', () => {
     const context = intradayContext({
-      period: '4h',
+      period: '240',
       stepMs: 4 * 60 * 60 * 1000,
       count: 12,
       scrollLeft: -8,
@@ -114,7 +114,7 @@ describe('时间轴刻度消费帧坐标', () => {
   })
 
   it('日内十字线签在日期后补齐时分', () => {
-    const context = intradayContext({ period: '5min', stepMs: 5 * 60 * 1000, count: 12 })
+    const context = intradayContext({ period: '5', stepMs: 5 * 60 * 1000, count: 12 })
     const timestamp = context.coordinates.logicalToTime(5)!
     expect(crosshairTimeText(collectTimeLabels(context, { y: 12, index: 5 }))).toBe(
       formatter.formatDateTimeWithWeekday(timestamp),

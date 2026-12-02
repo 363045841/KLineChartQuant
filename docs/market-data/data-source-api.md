@@ -56,7 +56,7 @@ provideBrowserAppRuntime(host, true, console.error)
 </script>
 
 <template>
-  <KlineWorkbench :instrument="{ source: 'broker', id: 'stable-instrument-id' }" period="daily" />
+  <KlineWorkbench :instrument="{ source: 'broker', id: 'stable-instrument-id' }" period="D" />
 </template>
 ```
 

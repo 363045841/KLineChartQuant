@@ -41,11 +41,11 @@ const session = Object.freeze({
     return __timeValue('postmarket', '', time[0]) === 1
   },
   get isFirstBar() {
-    return timeframe.change('1D')
+    return timeframe.change('D')
   },
   get isFirstBarRegular() {
     if (!session.isMarket) return false
-    return __count() === 1 || __timeValue('market', '', time[1]) !== 1 || timeframe.change('1D')
+    return __count() === 1 || __timeValue('market', '', time[1]) !== 1 || timeframe.change('D')
   },
 })
 Object.defineProperty(globalThis, 'timeTradingDay', {

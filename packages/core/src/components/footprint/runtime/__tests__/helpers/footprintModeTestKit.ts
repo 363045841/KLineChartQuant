@@ -57,7 +57,7 @@ export function createFootprintHarness() {
       market,
     )
   }
-  selectPeriod('1min')
+  selectPeriod('1')
   const runtime = createFootprintRuntime({
     input$: kernel.footprint.readonly.input,
     commit: kernel.footprint.actions.commit,

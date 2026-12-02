@@ -117,7 +117,7 @@ describe('createChartController direct mount', () => {
     const host = new MarketDataContext()
     host.registerDataSource(createDataSourceFixture(data, false).source)
     const instrument = await host.resolveInstrument('test', 'A')
-    const symbols = [{ instrument, period: 'daily' }]
+    const symbols = [{ instrument, period: 'D' }]
     const first = document.createElement('div')
     document.body.appendChild(first)
     const ctrlA = await createChartController({ container: first, market: host })
@@ -145,7 +145,7 @@ describe('createChartController direct mount', () => {
     const spec = makeSymbolSpec({
       market: 'CN',
       symbol: '600000',
-      period: 'daily',
+      period: 'D',
       source: 'custom',
     })
     const second = document.createElement('div')

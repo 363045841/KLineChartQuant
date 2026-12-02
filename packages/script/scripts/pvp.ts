@@ -57,7 +57,7 @@ defineIndicator({
           low,
           close,
           volume,
-          timeOpen(periodUnit === 'day' ? '1D' : periodUnit === 'week' ? '1W' : '1M'),
+          timeOpen(periodUnit === 'day' ? 'D' : periodUnit === 'week' ? 'W' : 'M'),
         ] as const,
     )
     vp.collect(t, e, o, h, l, c, v, periodUnit === 'candle' ? k.map(() => barIndex) : k, time[0])

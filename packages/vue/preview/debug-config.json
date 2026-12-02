@@ -5,7 +5,7 @@
     "symbol": "601360",
     "startDate": "2025-01-01",
     "endDate": "2026-05-17",
-    "period": "daily",
+    "period": "D",
     "adjust": "qfq"
   },
   "indicators": {

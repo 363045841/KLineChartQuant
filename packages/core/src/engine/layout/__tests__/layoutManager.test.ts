@@ -552,7 +552,7 @@ it('自动保存补写最后一次变更，重新打开恢复活动布局和列�
 
 it('当前品种的完整路由、周期和复权随布局落盘，重新打开交给恢复入口', async () => {
   const symbol: SymbolSpec = {
-    period: 'daily',
+    period: 'D',
     adjust: 'splits',
     instrument: {
       id: 'NASDAQ:AAPL',
@@ -563,7 +563,7 @@ it('当前品种的完整路由、周期和复权随布局落盘，重新打开�
       exchange: 'NASDAQ',
       sessionId: 'US',
       providerRef: { exchange: 'NASDAQ' },
-      capabilities: { bars: { periods: ['daily'], adjustments: ['splits'] } },
+      capabilities: { bars: { periods: ['D'], adjustments: ['splits'] } },
     },
   }
   const first = createManager()
@@ -574,7 +574,7 @@ it('当前品种的完整路由、周期和复权随布局落盘，重新打开�
   expect(snapshot.currentSymbol).not.toBe(symbol)
   const id = await first.manager.saveLayout({ name: 'Apple 日线' })
   // 品种切换也会触发自动保存；这里直接调用调度入口以隔离行情网络请求。
-  first.kernel.actions.setSymbols([{ ...symbol, period: '60min', adjust: 'none' }])
+  first.kernel.actions.setSymbols([{ ...symbol, period: '60', adjust: 'none' }])
   first.manager.scheduleAutoSave()
   expect(first.manager.layoutDirty.peek()).toBe(true)
   await first.manager.dispose()
@@ -593,7 +593,7 @@ it('当前品种的完整路由、周期和复权随布局落盘，重新打开�
   try {
     await restored.initialize()
     expect(restored.activeLayoutId.peek()).toBe(id)
-    expect(restoredSymbol).toEqual({ ...symbol, period: '60min', adjust: 'none' })
+    expect(restoredSymbol).toEqual({ ...symbol, period: '60', adjust: 'none' })
   } finally {
     await restored.dispose()
     restoredKernel.dispose()
@@ -605,7 +605,7 @@ it('视口快照随布局文档归档', async () => {
   const storage = createRawLayoutStorage()
   try {
     await manager.initialize()
-    const key = 'US:AAPL:daily:none:Kline'
+    const key = 'US:AAPL:D:none:Kline'
     const snapshot = { fromTime: 1_700_000_000_000, toTime: 1_700_086_400_000 }
     kernel.viewMemory.importMap({ [key]: snapshot })
     const id = await manager.saveLayout({ name: '带视口' })

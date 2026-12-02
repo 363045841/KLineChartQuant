@@ -31,7 +31,7 @@ it.skipIf(!process.env.BINANCE_CONNECTOR_TEST_URL)(
     if (!instrument) throw new Error('BTCUSDT absent from actual Binance directory')
     const result = await provider.bars.fetch({
       instrument,
-      period: '1min',
+      period: '1',
       adjustment: 'none',
       barAggregation: 'original',
       limit: 2,

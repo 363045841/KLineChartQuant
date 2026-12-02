@@ -288,7 +288,7 @@ describe('projectDrawingsForFrame', () => {
         { timestamp: start, open: 1, high: 2, low: 0, close: 1 },
         { timestamp: start + 300_000, open: 1, high: 2, low: 0, close: 1 },
       ],
-      period: '5min',
+      period: '5',
       marketSession: { timeZone: 'UTC', sessions: [{ open: 0, close: 1440 }] },
     })
     const bar = createDrawingObject({
@@ -730,7 +730,7 @@ describe('projectDrawingsForFrame', () => {
         close: 1,
       })),
       range: { start: 0, end: 4 },
-      period: '5min',
+      period: '5',
       kLineCenters: [10, 30, 50, 70],
     })
 

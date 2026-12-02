@@ -20,7 +20,7 @@ pnpm setup:backends   # 幂等：目录已存在则跳过
 
 - source id：`mt5`（`packages/core/src/data/provider/impl/sources/mt5.ts`）
 - 默认地址：`http://127.0.0.1:8090`
-- 支持周期：`1min` / `5min` / `15min` / `30min` / `60min` / `4h` / `daily` / `weekly` / `monthly`
+- 支持周期：`1` / `5` / `15` / `30` / `60` / `240` / `D` / `W` / `M`
 - 复权：`none`
 - 会话：`MT5`（7x24 UTC，仅用于时区解析，不裁剪 K 线）
 - 实时消费：数据源声明 `stream` 传输，由 `data/stream` 的连接注册表统一建立 SSE，帧写入图表缓冲。

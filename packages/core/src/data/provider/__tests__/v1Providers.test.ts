@@ -51,7 +51,7 @@ const gotdxInstrument = {
   sessionId: 'CN',
   providerRef: { market: 1, kind: 'stock' },
   capabilities: {
-    bars: { periods: ['daily'] as const, adjustments: ['none'] as const },
+    bars: { periods: ['D'] as const, adjustments: ['none'] as const },
     timeShare: true,
   },
 }
@@ -67,7 +67,7 @@ const thsInstrument = {
   currency: 'CNY',
   providerRef: { thscode: '600519.SH', assetType: 'a-share' },
   capabilities: {
-    bars: { periods: ['daily'] as const, adjustments: ['none', 'qfq', 'hfq'] as const },
+    bars: { periods: ['D'] as const, adjustments: ['none', 'qfq', 'hfq'] as const },
   },
 }
 
@@ -83,15 +83,15 @@ const mt5Instrument = {
   capabilities: {
     bars: {
       periods: [
-        '1min',
-        '5min',
-        '15min',
-        '30min',
-        '60min',
-        '4h',
-        'daily',
-        'weekly',
-        'monthly',
+        '1',
+        '5',
+        '15',
+        '30',
+        '60',
+        '240',
+        'D',
+        'W',
+        'M',
       ] as const,
       adjustments: ['none'] as const,
     },
@@ -105,7 +105,7 @@ const sources = [
     baseUrl: 'http://127.0.0.1:8080',
     instrument: gotdxInstrument,
     barsData: {
-      period: 'daily',
+      period: 'D',
       adjustment: 'none',
       timezone: 'Asia/Shanghai',
       items: [{ timestamp: 1704067200000, open: 1, high: 2, low: 0.5, close: 1.5 }],
@@ -118,7 +118,7 @@ const sources = [
     baseUrl: 'http://127.0.0.1:8092',
     instrument: thsInstrument,
     barsData: {
-      period: 'daily',
+      period: 'D',
       adjustment: 'none',
       barAggregation: 'original',
       timezone: 'Asia/Shanghai',
@@ -134,7 +134,7 @@ const sources = [
     baseUrl: 'http://127.0.0.1:8090',
     instrument: mt5Instrument,
     barsData: {
-      period: '4h',
+      period: '240',
       adjustment: 'none',
       barAggregation: 'original',
       timezone: 'UTC',
@@ -253,7 +253,7 @@ describe('THS 源行为', () => {
     await expect(
       barsOf(thsMarketDataProvider).fetch({
         instrument: thsInstrument,
-        period: '1min',
+        period: '1',
         adjustment: 'none',
         barAggregation: 'original',
         limit: 30,

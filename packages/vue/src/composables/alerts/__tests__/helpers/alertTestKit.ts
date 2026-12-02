@@ -24,7 +24,7 @@ export function instrument(id: string, symbol: string): InstrumentDescriptor {
     instrumentType: 'stock',
     exchange: 'SZ',
     capabilities: {
-      bars: { periods: ['1min', 'daily'], adjustments: ['none'] },
+      bars: { periods: ['1', 'D'], adjustments: ['none'] },
       timeShare: true,
     },
   }
@@ -40,7 +40,7 @@ export interface AlertBindingFixture {
   readonly adjust: string
 }
 
-export const CURRENT: AlertBindingFixture = { instrument: BTC, period: '1min', adjust: 'none' }
+export const CURRENT: AlertBindingFixture = { instrument: BTC, period: '1', adjust: 'none' }
 
 /** 一个用例独占的警报夹具：注册表、脚本注册与真实服务。 */
 export interface AlertTestContext {

@@ -132,7 +132,7 @@ export function createMarketBarsQueryTool(market: ChartAgentMarketQueries): Char
         exchange: InstrumentExchangeParameter,
         instrumentType: InstrumentTypeParameter,
         period: Type.Optional(
-          Type.Enum(KLINE_PERIODS, { description: 'Bar period. Defaults to "daily".' }),
+          Type.Enum(KLINE_PERIODS, { description: 'Bar period. Defaults to "D".' }),
         ),
         adjustment: Type.Optional(
           Type.Enum(KLINE_ADJUSTMENTS, { description: 'Price adjustment. Defaults to "none".' }),
@@ -162,14 +162,14 @@ export function createMarketBarsQueryTool(market: ChartAgentMarketQueries): Char
     ),
     summarizeInput: (input) => {
       const args = input as BarsQueryInput
-      return `${args.symbol} ${args.period ?? 'daily'}`
+      return `${args.symbol} ${args.period ?? 'D'}`
     },
     async execute(input, context) {
       const args = input as Partial<BarsQueryInput> & { readonly symbol: string }
       const result = await market.bars(
         {
           symbol: args.symbol,
-          period: args.period ?? 'daily',
+          period: args.period ?? 'D',
           adjustment: args.adjustment ?? 'none',
           limit: args.limit ?? BARS_QUERY_DEFAULT_LIMIT,
           ...(args.from === undefined ? {} : { from: args.from }),

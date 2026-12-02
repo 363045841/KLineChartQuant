@@ -67,6 +67,19 @@
     focus: () => field.value?.focus(),
     select: () => field.value?.select(),
     el: field,
+    /** 在光标处插入文本，替换选区并把光标移到插入内容之后。 */
+    insertAtCursor: (text: string) => {
+      const element = field.value
+      if (!element) return
+      const start = element.selectionStart ?? model.value.length
+      const end = element.selectionEnd ?? start
+      model.value = `${model.value.slice(0, start)}${text}${model.value.slice(end)}`
+      void nextTick(() => {
+        element.focus()
+        const caret = start + text.length
+        element.setSelectionRange(caret, caret)
+      })
+    },
   })
 </script>
 

@@ -4,14 +4,14 @@
     {
       "id": "gotdx",
       "repo": "https://github.com/363045841/GoTDX-Connector.git",
-      "commit": "bf01ac223434ce274117cf4def827541dc6215b2",
+      "commit": "8cd9ffcd64e211b09e1b57e4925f1b98836a4975",
       "package": "./services/tdx-api",
       "binary": "gotdx"
     },
     {
       "id": "binance",
       "repo": "https://github.com/363045841/Binance-Connector.git",
-      "commit": "1b5d24cf2b13771af9b00ca45e850c9cc819b9f6",
+      "commit": "9d15d475235dd097374353946242e79c3ffa550d",
       "package": "./cmd/binance-connector",
       "binary": "binance"
     }

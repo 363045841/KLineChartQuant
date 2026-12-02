@@ -29,7 +29,7 @@ describe('Chart indicator commands', () => {
       registerEmptyPlot(definitions, definitionId)
       const restricted = chart.indicators.add(definitionId, {}, 'main')!
       const unrestricted = chart.indicators.add(definitionId, {}, 'main')!
-      const timeframeVisibility = { mode: 'above', period: 'daily' } as const
+      const timeframeVisibility = { mode: 'above', period: 'D' } as const
       expect(chart.legend.update(restricted, { timeframeVisibility })).toBe(true)
 
       const layout = chart.kernel.exportLayout()
@@ -38,7 +38,7 @@ describe('Chart indicator commands', () => {
       expect(chart.legend.get(restricted)).toMatchObject({ timeframeVisibility })
       expect(chart.legend.get(unrestricted)).not.toHaveProperty('timeframeVisibility')
 
-      chart.legend.projectFrame([createMockRenderContext({ period: '4h' })])
+      chart.legend.projectFrame([createMockRenderContext({ period: '240' })])
       const row = chart.legend.rows.peek().find((item) => item.key === restricted)
       expect(row?.actions).toEqual(
         expect.arrayContaining([

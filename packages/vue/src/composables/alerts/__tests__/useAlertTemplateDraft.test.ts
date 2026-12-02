@@ -41,7 +41,7 @@ describe('useAlertTemplateDraft', () => {
         target: {
           mode: 'create',
           priceText: '123.46',
-          spec: { period: '1min', adjust: 'none' },
+          spec: { period: '1', adjust: 'none' },
         },
       })
     } finally {

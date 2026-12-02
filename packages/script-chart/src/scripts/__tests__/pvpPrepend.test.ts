@@ -40,7 +40,7 @@ describe('PVP service prepend', () => {
     const market = {
       symbol: 'TEST',
       time: {
-        period: 'daily',
+        period: 'D',
         session: {
           timeZone: 'UTC',
           sessions: [{ open: 0, close: 1440 }],

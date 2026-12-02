@@ -13,7 +13,7 @@ function page(
 ) {
   return {
     instrumentId: 'test:BTCUSDT',
-    period: 'daily' as const,
+    period: 'D' as const,
     adjustment: 'none' as const,
     barAggregation: 'original' as const,
     timezone: 'UTC',
@@ -33,7 +33,7 @@ function createCache(
     name: 'Bitcoin',
     instrumentType: 'crypto' as const,
     exchange: 'BINANCE',
-    capabilities: { bars: { periods: ['daily'] as const, adjustments: ['none'] as const } },
+    capabilities: { bars: { periods: ['D'] as const, adjustments: ['none'] as const } },
   }
   registry.register({
     source: {
@@ -41,7 +41,7 @@ function createCache(
       displayName: 'Test',
       capabilities: {
         instrumentTypes: ['crypto'],
-        bars: { periods: ['daily'], adjustments: ['none'] },
+        bars: { periods: ['D'], adjustments: ['none'] },
       },
     },
     probe: async () => ({ status: 'online', checkedAt: 1 }),
@@ -57,7 +57,7 @@ function query(overrides: { limit?: number; beforeTimestamp?: number } = {}) {
     symbol: 'BTCUSDT',
     exchange: 'BINANCE',
     instrumentType: 'crypto' as const,
-    period: 'daily' as const,
+    period: 'D' as const,
     adjustment: 'none' as const,
     barAggregation: 'original' as const,
     limit: overrides.limit ?? 100,

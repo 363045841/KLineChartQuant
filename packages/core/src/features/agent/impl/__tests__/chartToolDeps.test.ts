@@ -169,7 +169,7 @@ describe('indicator commands', () => {
       isRendererAvailable: (indicator) => indicator !== 'no-renderer',
       readInputDefs: (indicator) =>
         indicator === 'MA' ? MA_INPUTS : indicator === 'empty' ? [] : undefined,
-      scope: () => ({ period: 'daily', timezone: 'UTC' }),
+      scope: () => ({ period: 'D', timezone: 'UTC' }),
     })
     return { commands, added, moved, updated, removed, reads }
   }
@@ -484,7 +484,7 @@ describe('drawing commands', () => {
       },
       scope: () => ({
         rows: ROWS,
-        period: '5min',
+        period: '5',
         timezone: 'Asia/Shanghai',
         workspace: 'kline',
       }),
@@ -522,11 +522,11 @@ describe('drawing commands', () => {
   it('周期规则决定当前周期可见性', () => {
     const { commands } = fixture([
       drawing('d-1', 'main', {
-        timeframeVisibility: { mode: 'current', period: 'daily' },
+        timeframeVisibility: { mode: 'current', period: 'D' },
       }),
     ])
     expect(commands.list().drawings[0]).toMatchObject({
-      timeframeVisibility: { mode: 'current', period: 'daily' },
+      timeframeVisibility: { mode: 'current', period: 'D' },
       visibleInCurrentPeriod: false,
     })
   })
@@ -664,13 +664,13 @@ describe('drawing commands', () => {
       kind: 'horizontal-line',
       anchors: [{ price: 10 }],
       style: { stroke: '#fff' },
-      timeframeVisibility: { mode: 'current', period: 'daily' },
+      timeframeVisibility: { mode: 'current', period: 'D' },
       visible: false,
     })
     expect(created).toEqual([
       expect.objectContaining({
         paneId: 'main',
-        timeframeVisibility: { mode: 'current', period: 'daily' },
+        timeframeVisibility: { mode: 'current', period: 'D' },
         visible: false,
       }),
     ])
@@ -807,7 +807,7 @@ describe('market queries', () => {
       name: '贵州茅台',
       instrumentType: 'stock',
       exchange: 'SSE',
-      capabilities: { bars: { periods: ['daily'], adjustments: ['none'] } },
+      capabilities: { bars: { periods: ['D'], adjustments: ['none'] } },
     }
   }
 
@@ -826,7 +826,7 @@ describe('market queries', () => {
       instrument: instrument(),
       series: {
         instrumentId: 'tdx:stock:600519',
-        period: 'daily',
+        period: 'D',
         adjustment: 'none',
         barAggregation: 'original',
         timezone: TIMEZONE,
@@ -974,7 +974,7 @@ describe('market queries', () => {
     })
     const result = await queries.bars({
       symbol: '600519',
-      period: 'daily',
+      period: 'D',
       adjustment: 'none',
       limit: 60,
       from: '2026-08-01',
@@ -994,16 +994,16 @@ describe('market queries', () => {
   it.each([
     {
       name: '日线窗口不接受 RFC 3339',
-      input: { period: 'daily', adjustment: 'none', limit: 10, from: '2026-08-01T09:30:00+08:00' },
+      input: { period: 'D', adjustment: 'none', limit: 10, from: '2026-08-01T09:30:00+08:00' },
     },
     {
       name: '日内窗口不接受纯日期',
-      input: { period: '1min', adjustment: 'none', limit: 10, from: '2026-08-01' },
+      input: { period: '1', adjustment: 'none', limit: 10, from: '2026-08-01' },
     },
     {
       name: 'from 不能晚于 to',
       input: {
-        period: 'daily',
+        period: 'D',
         adjustment: 'none',
         limit: 10,
         from: '2026-10-01',
@@ -1023,7 +1023,7 @@ describe('market queries', () => {
     await expect(
       queries.bars({
         symbol: '600519',
-        period: 'daily',
+        period: 'D',
         adjustment: 'none',
         limit: 10,
         source: 'ths',

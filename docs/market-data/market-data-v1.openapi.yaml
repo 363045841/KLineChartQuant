@@ -229,7 +229,7 @@ components:
 
     KLinePeriod:
       type: string
-      enum: [1min, 5min, 15min, 30min, 60min, daily, weekly, monthly, quarterly, yearly]
+      enum: ['1', '5', '15', '30', '60', 'D', 'W', 'M', '3M', '12M']
 
     KLineAdjustment:
       type: string

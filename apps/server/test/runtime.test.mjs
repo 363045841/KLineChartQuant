@@ -32,7 +32,7 @@ function barResponse(instrumentId, bar) {
   return Response.json({
     data: {
       instrumentId,
-      period: 'daily',
+      period: 'D',
       adjustment: 'none',
       barAggregation: 'original',
       timezone: 'Asia/Shanghai',
@@ -54,10 +54,10 @@ test('reads directory scripts, serves bars and computes indicators through HTTP'
 
   const sourceCapabilities = {
     instrumentTypes: ['stock'],
-    bars: { periods: ['daily'], adjustments: ['none'] },
+    bars: { periods: ['D'], adjustments: ['none'] },
     liveBars: true,
   }
-  const instrumentCapabilities = { bars: { periods: ['daily'], adjustments: ['none'] } }
+  const instrumentCapabilities = { bars: { periods: ['D'], adjustments: ['none'] } }
   const instrument = {
     id: 'gotdx:stock:1:600519',
     source: 'gotdx',
@@ -85,7 +85,7 @@ test('reads directory scripts, serves bars and computes indicators through HTTP'
     definitionId: 'script:scripts/test-alert',
     inputs: {},
     instrument,
-    period: 'daily',
+    period: 'D',
     adjust: 'none',
     enabled: true,
     channels: ['in-app'],
@@ -168,7 +168,7 @@ test('reads directory scripts, serves bars and computes indicators through HTTP'
 
     const bars = await (
       await fetch(
-        `${origin}/bars?source=gotdx&symbol=600519&instrumentId=${encodeURIComponent(instrument.id)}&period=daily&adjust=none&limit=1`,
+        `${origin}/bars?source=gotdx&symbol=600519&instrumentId=${encodeURIComponent(instrument.id)}&period=D&adjust=none&limit=1`,
       )
     ).json()
     assert.equal(bars.data.length, 1)
@@ -186,7 +186,7 @@ test('reads directory scripts, serves bars and computes indicators through HTTP'
         source: 'gotdx',
         symbol: '600519',
         instrumentId: instrument.id,
-        period: 'daily',
+        period: 'D',
         adjust: 'none',
         definition: 'script:base/test-indicator',
       }),
@@ -203,7 +203,7 @@ test('reads directory scripts, serves bars and computes indicators through HTTP'
       body: JSON.stringify({
         source: 'gotdx',
         symbol: '600519',
-        period: 'daily',
+        period: 'D',
         adjust: 'none',
         definition: 'missing',
       }),

@@ -45,7 +45,7 @@ describe('projectLegendContext layout', () => {
   it('主图图例左、上内边距一致', () => {
     const context = createMockRenderContext({
       data: [{ timestamp: 1, open: 10, high: 11, low: 9, close: 10 }],
-      period: 'daily',
+      period: 'D',
       dataView: 'kline',
       range: { start: 0, end: 1 },
       paneWidth: 800,
@@ -67,7 +67,7 @@ describe('projectLegendContext timeshare baseline', () => {
     })
     const kline = createMockRenderContext({
       data: [{ timestamp: 1, open: 10, high: 11, low: 9, close: 10, volume: 12_345 }],
-      period: 'daily',
+      period: 'D',
       dataView: ChartDataViewId.KLine,
       range: { start: 0, end: 1 },
       crosshairIndex: 0,
@@ -140,7 +140,7 @@ describe('projectLegendContext shared change readout', () => {
           { timestamp: 1000, open: 9, high: 9, low: 9, close: 9 },
           { timestamp: 2000, open: 9, high: 10, low: 9, close: 10 },
         ],
-        period: 'daily',
+        period: 'D',
         dataView: ChartDataViewId.KLine,
         range: { start: 0, end: 2 },
         crosshairIndex: 1,
@@ -251,7 +251,7 @@ describe('projectLegendContext comparison rows', () => {
   }> = [
     {
       spec: {
-        period: 'daily',
+        period: 'D',
         instrument: {
           id: 'SH.600000',
           source: 'test',
@@ -266,7 +266,7 @@ describe('projectLegendContext comparison rows', () => {
       expectedPercent: 100 / 15,
     },
     {
-      spec: makeSymbolSpec({ symbol: 'COMP.A', market: 'CN', period: 'daily' }),
+      spec: makeSymbolSpec({ symbol: 'COMP.A', market: 'CN', period: 'D' }),
       label: 'without id',
       expectedPercent: 10,
     },
@@ -279,7 +279,7 @@ describe('projectLegendContext comparison rows', () => {
       const comparisonData = new Map([[identity, comparisonDataFor(spec)]])
       const context = createMockRenderContext({
         data: mainData,
-        period: 'daily',
+        period: 'D',
         dataView: 'kline',
         range: { start: 0, end: 2 },
         crosshairIndex: 1,
@@ -316,11 +316,11 @@ describe('projectLegendContext comparison rows', () => {
       id: 'SH.600000',
       symbol: '600000',
       market: 'SH',
-      period: 'daily',
+      period: 'D',
     })
     const context = createMockRenderContext({
       data: mainData,
-      period: 'daily',
+      period: 'D',
       range: { start: 0, end: 2 },
       paneWidth: 800,
       isAsiaMarket: true,

@@ -11,8 +11,8 @@ describe('symbolSpecIdentityKey', () => {
       source: 'gotdx',
       market: 'CN',
     })
-    const daily = makeSymbolSpec({ instrument, period: 'daily', adjust: 'none' })
-    const weekly = makeSymbolSpec({ instrument, period: 'weekly', adjust: 'qfq' })
+    const daily = makeSymbolSpec({ instrument, period: 'D', adjust: 'none' })
+    const weekly = makeSymbolSpec({ instrument, period: 'W', adjust: 'qfq' })
 
     expect(symbolSpecIdentityKey(daily)).toBe('instrument:gotdx:gotdx:stock:1:600519')
     expect(symbolSpecIdentityKey(weekly)).toBe(symbolSpecIdentityKey(daily))

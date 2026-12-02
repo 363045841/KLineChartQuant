@@ -127,7 +127,7 @@ paths:
                     lotSize: 0.00001
                     capabilities:
                       bars:
-                        periods: [1min, 5min, 15min, 30min, 60min, 4h, daily, weekly, monthly]
+                        periods: ['1', '5', '15', '30', '60', '240', 'D', 'W', 'M']
                         adjustments: [none]
                 searchedSources: [binance]
                 failedSources: []
@@ -187,8 +187,8 @@ paths:
           required: true
           schema:
             type: string
-            enum: [1min, 5min, 15min, 30min, 60min, 4h, daily, weekly, monthly, quarterly, yearly]
-            example: daily
+            enum: ['1', '5', '15', '30', '60', '240', 'D', 'W', 'M', '3M', '12M']
+            example: 'D'
         - name: adjust
           in: query
           required: true
@@ -233,7 +233,7 @@ paths:
                   sessionId: BINANCE_SPOT
                   capabilities:
                     bars:
-                      periods: [daily]
+                      periods: ['D']
                       adjustments: [none]
                 data:
                   - timestamp: 1795737600000
@@ -315,7 +315,7 @@ paths:
               source: binance
               symbol: BTCUSDT
               instrumentId: 'binance:spot:BTCUSDT'
-              period: daily
+              period: 'D'
               adjust: none
               definition: ALMA
               inputs: {}
@@ -339,9 +339,9 @@ paths:
                   sessionId: BINANCE_SPOT
                   capabilities:
                     bars:
-                      periods: [daily]
+                      periods: ['D']
                       adjustments: [none]
-                period: daily
+                period: 'D'
                 timezone: UTC
                 dataRevision: 42
                 view:
@@ -471,7 +471,7 @@ components:
       description: 查询筛选可用的品种类型；`unknown` 不是有效筛选值。
     KLinePeriod:
       type: string
-      enum: [1min, 5min, 15min, 30min, 60min, 4h, daily, weekly, monthly, quarterly, yearly]
+      enum: ['1', '5', '15', '30', '60', '240', 'D', 'W', 'M', '3M', '12M']
     KLineAdjustment:
       type: string
       enum: [qfq, hfq, splits, none]
@@ -721,7 +721,7 @@ components:
         source: binance
         symbol: BTCUSDT
         instrumentId: 'binance:spot:BTCUSDT'
-        period: daily
+        period: 'D'
         adjust: none
         definition: ALMA
         inputs: {}
@@ -745,8 +745,8 @@ components:
           $ref: '#/components/schemas/FilterableInstrumentType'
         period:
           type: string
-          enum: [1min, 5min, 15min, 30min, 60min, 4h, daily, weekly, monthly, quarterly, yearly]
-          example: daily
+          enum: ['1', '5', '15', '30', '60', '240', 'D', 'W', 'M', '3M', '12M']
+          example: 'D'
         adjust:
           type: string
           enum: [qfq, hfq, splits, none]

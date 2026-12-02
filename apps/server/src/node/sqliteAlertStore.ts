@@ -16,6 +16,8 @@ import {
   type AlertTriggerWindow,
   isInstrumentDescriptor,
   isScriptAlertFrequency,
+  migrateLegacyInstrument,
+  migrateLegacyPeriod,
 } from '@363045841yyt/klinechart-core/node'
 
 /** 规则字段的派生类型：本文件只做存储映射，不另立契约。 */
@@ -59,6 +61,49 @@ export interface SqliteAlertStoreOptions {
   readonly filename: string
   /** 触发记录的全局滚动窗口。 */
   readonly maxLogs: number
+}
+
+/** 数据迁移版本；写在 SQLite 的 user_version 里，只升不降。 */
+const DATA_VERSION = 1
+
+/** 读取已执行的数据迁移版本。 */
+function readDataVersion(database: DatabaseSync): number {
+  const row = database.prepare('PRAGMA user_version').get()
+  return row === undefined ? 0 : numeric(row.user_version)
+}
+
+/**
+ * 一次性把旧周期写法迁移成 TV/Pine 写法；规则与触发记录在同一事务内改写。
+ *
+ * @param database 已建表的连接
+ */
+function migrateLegacyPeriods(database: DatabaseSync): void {
+  if (readDataVersion(database) >= DATA_VERSION) return
+  const rules = database.prepare('SELECT id, period, instrument FROM alert_rules').all()
+  const triggers = database.prepare('SELECT id, period FROM alert_triggers').all()
+  const updateRule = database.prepare(
+    'UPDATE alert_rules SET period = ?, instrument = ? WHERE id = ?',
+  )
+  const updateTrigger = database.prepare('UPDATE alert_triggers SET period = ? WHERE id = ?')
+  database.exec('BEGIN')
+  try {
+    for (const row of rules) {
+      const instrument = migrateLegacyInstrument(toInstrument(parseJson(text(row.instrument))))
+      updateRule.run(
+        migrateLegacyPeriod(text(row.period)),
+        JSON.stringify(instrument),
+        text(row.id),
+      )
+    }
+    for (const row of triggers) {
+      updateTrigger.run(migrateLegacyPeriod(text(row.period)), numeric(row.id))
+    }
+    database.exec(`PRAGMA user_version = ${DATA_VERSION}`)
+    database.exec('COMMIT')
+  } catch (error) {
+    database.exec('ROLLBACK')
+    throw error
+  }
 }
 
 type Row = Record<string, SQLOutputValue>
@@ -172,6 +217,7 @@ export function createSqliteAlertStore(options: SqliteAlertStoreOptions): AlertS
   const columns = new Set(database.prepare('PRAGMA table_info(alert_rules)').all().map((row) => row.name))
   if (!columns.has('frequency')) database.exec('ALTER TABLE alert_rules ADD COLUMN frequency TEXT')
   if (!columns.has('completed_at')) database.exec('ALTER TABLE alert_rules ADD COLUMN completed_at INTEGER')
+  migrateLegacyPeriods(database)
 
   const listRules = database.prepare('SELECT * FROM alert_rules ORDER BY created_at ASC, id ASC')
   const putRule = database.prepare(`

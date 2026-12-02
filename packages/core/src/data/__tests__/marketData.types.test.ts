@@ -22,7 +22,7 @@ const stock = {
   providerRef: { market: 0, kind: 'stock' },
   capabilities: {
     bars: {
-      periods: ['1min', 'daily', 'weekly'],
+      periods: ['1', 'D', 'W'],
       adjustments: ['qfq', 'hfq', 'none'],
     },
     timeShare: true,
@@ -88,7 +88,7 @@ describe('MarketData 类型契约', () => {
 
     const result = await provider.bars.fetch({
       instrument: stock,
-      period: 'daily',
+      period: 'D',
       adjustment: 'qfq',
       barAggregation: 'original',
       limit: 500,

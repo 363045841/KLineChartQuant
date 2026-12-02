@@ -78,7 +78,7 @@ const selection = (symbol: string): SymbolSpec => ({
     sessionId: 'CN',
     capabilities: {},
   },
-  period: 'daily',
+  period: 'D',
 })
 
 describe('KLineChart', () => {

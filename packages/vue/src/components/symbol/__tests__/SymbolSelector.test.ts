@@ -14,7 +14,7 @@ const BTC: InstrumentDescriptor = {
   instrumentType: 'stock',
   exchange: 'SZ',
   capabilities: {
-    bars: { periods: ['1min', 'daily'], adjustments: ['none'] },
+    bars: { periods: ['1', 'D'], adjustments: ['none'] },
     timeShare: true,
   },
 }

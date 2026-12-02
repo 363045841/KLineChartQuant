@@ -46,14 +46,14 @@ export function createE2eDataSource(onSubscriptionChange?: (active: number) => v
     instrumentType: 'crypto',
     sessionId: 'CN',
     timezone: 'Asia/Shanghai',
-    capabilities: { bars: { periods: ['daily'], adjustments: ['none'] }, liveBars: true },
+    capabilities: { bars: { periods: ['D'], adjustments: ['none'] }, liveBars: true },
   }
   const source: MarketDataSource = {
     id: 'e2e-fixture',
     name: 'Acceptance market data',
     capabilities: {
       instrumentTypes: ['crypto'],
-      bars: { periods: ['daily'], adjustments: ['none'] },
+      bars: { periods: ['D'], adjustments: ['none'] },
       liveBars: true,
     },
     instruments: {

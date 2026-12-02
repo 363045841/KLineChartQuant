@@ -22,7 +22,7 @@ createApp({
         // Agent 面板首次点开才挂载；验收从收起态开始，用侧边菜单验证开合。
         initialAgentPanelOpen: false,
         instrument: fixture.instrument,
-        period: 'daily',
+        period: 'D',
         chart: { leftAxisWidth: 60, settings: { theme: 'light', rendererBackend: 'canvas' } },
         onControllerReady(value: ChartController) {
           controller = value

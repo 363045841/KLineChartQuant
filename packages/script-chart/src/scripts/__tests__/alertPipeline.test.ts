@@ -22,7 +22,7 @@ const SYMBOL = makeSymbolSpec({
   id: 'BTC',
   symbol: 'BTCUSDT',
   source: 'test',
-  period: '1min',
+  period: '1',
   adjust: 'none',
 })
 const IDENTITY = resolveBarsSelection(SYMBOL, 'original')
@@ -65,7 +65,7 @@ describe('alert pipeline', () => {
         definitionId: 'PriceAlert',
         inputs: { price: 100 },
         instrument: SYMBOL.instrument,
-        period: '1min',
+        period: '1',
         adjust: 'none',
         message: '{{message}}',
         channels: ['in-app'] as const,

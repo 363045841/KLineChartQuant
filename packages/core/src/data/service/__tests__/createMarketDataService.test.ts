@@ -51,7 +51,7 @@ describe('market data service', () => {
     const fixture = createDataSourceFixture([bar])
     context.registerDataSource(fixture.source)
     const instrument = await context.resolveInstrument('test', 'A')
-    const series = service.bars({ instrument, period: 'daily', adjust: 'none' }, {
+    const series = service.bars({ instrument, period: 'D', adjust: 'none' }, {
       aggregation: 'original', initialBars: 1, deferLive: true,
     })
 
@@ -70,7 +70,7 @@ describe('market data service', () => {
     const fixture = createDataSourceFixture(bars)
     context.registerDataSource(fixture.source)
     const instrument = await context.resolveInstrument('test', 'A')
-    const series = service.bars({ instrument, period: 'daily', adjust: 'none' }, {
+    const series = service.bars({ instrument, period: 'D', adjust: 'none' }, {
       aggregation: 'original', initialBars: 2, deferLive: true,
     })
     try {
@@ -94,7 +94,7 @@ describe('market data service', () => {
     const bars = [1, 2].map((timestamp) => ({ timestamp, open: 1, high: 2, low: 1, close: 1 }))
     const fixture = createDataSourceFixture(bars)
     context.registerDataSource(fixture.source)
-    const spec = { instrument: await context.resolveInstrument('test', 'A'), period: 'daily', adjust: 'none' }
+    const spec = { instrument: await context.resolveInstrument('test', 'A'), period: 'D', adjust: 'none' }
     const updates = vi.fn<Parameters<MarketDataService['subscribeBars']>[0]>()
     const unsubscribe = service.subscribeBars(updates)
     const series = service.bars(spec, { aggregation: 'original', initialBars: 2 })

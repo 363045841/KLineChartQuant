@@ -83,7 +83,7 @@ const TimeframeVisibility = Type.Object(
     period: Type.Optional(
       Type.String({
         minLength: 1,
-        description: 'Reference period; required unless mode is "all", for example "daily".',
+        description: 'Reference period; required unless mode is "all", for example "D".',
       }),
     ),
   },
@@ -288,7 +288,7 @@ function parseVisibility(input: TimeframeVisibilityInput): DrawingTimeframeVisib
   if (input.mode === 'all') return { mode: 'all' }
   if (input.period === undefined) {
     throw new ToolInputValidationError(
-      `timeframeVisibility.mode '${input.mode}' requires period, for example "daily".`,
+      `timeframeVisibility.mode '${input.mode}' requires period, for example "D".`,
     )
   }
   return { mode: input.mode, period: input.period }

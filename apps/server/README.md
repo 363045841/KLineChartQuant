@@ -46,7 +46,7 @@ node apps/server/dist/main.js --port=8787 --db=./data/state.db --scripts=./data/
 {
   "source": "gotdx",
   "symbol": "600519",
-  "period": "daily",
+  "period": "D",
   "adjust": "none",
   "definition": "script:base/my-macd",
   "inputs": { "fast": 12 },

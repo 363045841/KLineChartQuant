@@ -34,7 +34,7 @@ function instrument(
 /** 主品种：只用于补齐日期边界。 */
 const PRIMARY: SymbolSpec = {
   instrument: instrument('MAIN', { name: 'MAIN 名称' }),
-  period: 'daily',
+  period: 'D',
   adjust: 'none',
   startDate: '2020-01-01',
   endDate: '2024-01-01',
