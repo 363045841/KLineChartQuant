@@ -33,6 +33,10 @@ it('returns live alerts from the worker and keeps history silent', async () => {
       message: 'hit 10',
       barTime: 2,
       price: 10,
+      open: 10,
+      high: 10,
+      low: 10,
+      volume: 1,
     })
   } finally {
     worker.dispose()
