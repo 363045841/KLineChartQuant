@@ -62,6 +62,7 @@ describe('SymbolAvatar', () => {
         new Response(JSON.stringify({ data: [{ s: 'SSE:600519', d: ['moutai'] }] }), {
           status: 200,
         }),
+      resolveScannerBase: () => 'https://connector.test/logos',
     })
     const symbol = {
       symbol: '600519',
@@ -114,6 +115,7 @@ describe('SymbolAvatar', () => {
   ])('renders the initial-letter fallback for $label', async ({ symbol }) => {
     const directory = createSymbolLogoDirectory({
       fetchImpl: async () => new Response(JSON.stringify({ data: [] }), { status: 200 }),
+      resolveScannerBase: () => 'https://connector.test/logos',
     })
 
     const wrapper = mount(SymbolAvatar, {

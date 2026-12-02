@@ -12,10 +12,14 @@ function createMemoryStorage(): SymbolLogoStorage {
   }
 }
 
+const SCANNER_BASE = 'https://connector.test/api/v1/market-data/symbol-logos'
+const resolveScannerBase = (): string => SCANNER_BASE
+
 describe('createSymbolLogoDirectory', () => {
   it('coalesces concurrent lookups per market into one batch POST and persists hits/misses', async () => {
     const storage = createMemoryStorage()
-    const fetchImpl = vi.fn<typeof fetch>(async (_input, init) => {
+    const fetchImpl = vi.fn<typeof fetch>(async (input, init) => {
+      expect(input).toBe(`${SCANNER_BASE}/china`)
       const bodyText = typeof init?.body === 'string' ? init.body : '{}'
       const parsed: unknown = JSON.parse(bodyText)
       expect(parsed).toEqual({
@@ -34,7 +38,7 @@ describe('createSymbolLogoDirectory', () => {
       )
     })
 
-    const directory = createSymbolLogoDirectory({ fetchImpl, storage })
+    const directory = createSymbolLogoDirectory({ fetchImpl, storage, resolveScannerBase })
     const [moutai, catl, dupMoutai, unknown] = await Promise.all([
       directory.lookup({ market: 'china', ticker: 'SSE:600519' }),
       directory.lookup({ market: 'china', ticker: 'SZSE:300750' }),
@@ -49,7 +53,7 @@ describe('createSymbolLogoDirectory', () => {
     expect(unknown).toBeNull()
 
     // 重新实例化的目录直接命中持久层缓存（含负缓存），不再发网络请求。
-    const hydrated = createSymbolLogoDirectory({ fetchImpl, storage })
+    const hydrated = createSymbolLogoDirectory({ fetchImpl, storage, resolveScannerBase })
     expect(hydrated.peek({ market: 'china', ticker: 'SSE:600519' })).toBe(
       'https://s3-symbol-logo.tradingview.com/moutai.svg',
     )
@@ -60,14 +64,15 @@ describe('createSymbolLogoDirectory', () => {
 
   it('does not negative-cache transient network failures so subsequent lookups can retry', async () => {
     let shouldFail = true
-    const fetchImpl = vi.fn<typeof fetch>(async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async (input) => {
+      expect(input).toBe(`${SCANNER_BASE}/america`)
       if (shouldFail) return new Response('bad gateway', { status: 502 })
       return new Response(JSON.stringify({ data: [{ s: 'NASDAQ:AAPL', d: ['apple'] }] }), {
         status: 200,
       })
     })
 
-    const directory = createSymbolLogoDirectory({ fetchImpl })
+    const directory = createSymbolLogoDirectory({ fetchImpl, resolveScannerBase })
     expect(await directory.lookup({ market: 'america', ticker: 'NASDAQ:AAPL' })).toBeNull()
     expect(directory.peek({ market: 'america', ticker: 'NASDAQ:AAPL' })).toBeUndefined()
 
@@ -76,5 +81,17 @@ describe('createSymbolLogoDirectory', () => {
       'https://s3-symbol-logo.tradingview.com/apple.svg',
     )
     expect(fetchImpl).toHaveBeenCalledTimes(2)
+  })
+
+  it('normalizes the proxy base and appends the market', async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async () =>
+      new Response('{"data":[]}', { status: 200 }),
+    )
+    const directory = createSymbolLogoDirectory({
+      fetchImpl,
+      resolveScannerBase: () => `${SCANNER_BASE}/`,
+    })
+    expect(await directory.lookup({ market: 'hongkong', ticker: 'HKEX:700' })).toBeNull()
+    expect(fetchImpl).toHaveBeenCalledWith(`${SCANNER_BASE}/hongkong`, expect.anything())
   })
 })

@@ -7,9 +7,35 @@ import type { MarketDataContext } from '@363045841yyt/klinechart-core/market-dat
 import type { ChartAgentScripts } from '@363045841yyt/klinechart-core/controllers'
 import type { ScriptService } from '@363045841yyt/klinechart-script-chart'
 import { inject, onScopeDispose, provide, shallowRef, type InjectionKey, type ShallowRef } from 'vue'
+import {
+  createSymbolLogoDirectory,
+  SYMBOL_LOGO_DIRECTORY_KEY,
+  type SymbolLogoStorage,
+} from '../../components/symbol/logo/impl/symbolLogoDirectory.js'
 import { SCRIPT_SOURCE_STORE_KEY } from '../chart/scriptEditor/types.js'
 import { provideMarketDataContext } from '../market/useMarketDataContext.js'
 import { createScriptsPort } from '../../features/agent/browser-agent/host/impl/script-port.js'
+
+/** 品牌图标查询走本机 TradingView connector，浏览器不直连 TV。 */
+function resolveSymbolLogoBase(context: MarketDataContext): string | undefined {
+  const provider = context.registry.get('tradingview')
+  if (!provider) return undefined
+  const configured = context.registry.getConfig('tradingview').baseUrl
+  const base = configured ?? provider.source.defaultBaseUrl
+  return base === undefined
+    ? undefined
+    : `${base.replace(/\/+$/, '')}/api/v1/market-data/symbol-logos`
+}
+
+/** 隐私模式下 sessionStorage 访问会抛错，退化为纯内存缓存。 */
+function symbolLogoStorage(): SymbolLogoStorage | null {
+  if (typeof window === 'undefined') return null
+  try {
+    return window.sessionStorage
+  } catch {
+    return null
+  }
+}
 
 interface AppRuntime {
   readonly market: MarketRuntime
@@ -49,6 +75,11 @@ export function provideBrowserAppRuntime(context: MarketDataContext, scriptsEnab
   void openingScripts?.then((service) => { if (active) scripts.value = service }, onError)
 
   provideMarketDataContext(context)
+  provide(SYMBOL_LOGO_DIRECTORY_KEY, createSymbolLogoDirectory({
+    fetchImpl: typeof window === 'undefined' ? null : window.fetch.bind(window),
+    storage: symbolLogoStorage(),
+    resolveScannerBase: () => resolveSymbolLogoBase(context),
+  }))
   provide(SCRIPT_SOURCE_STORE_KEY, scripts)
   provide(APP_RUNTIME_KEY, { market, alerts, scriptTools: openingScripts && createScriptsPort(async () => {
     const service = await openingScripts
