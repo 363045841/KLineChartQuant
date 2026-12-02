@@ -4,8 +4,8 @@ import { makeSymbolSpec } from '@/engine/data/__tests__/helpers/symbolSpecFixtur
 import { seriesViewportKey } from '../impl/key.js'
 import { createSeriesViewportMemory } from '../impl/memory.js'
 
-const daily = makeSymbolSpec({ symbol: 'AAA', period: 'daily', adjust: 'none' })
-const hourly = makeSymbolSpec({ symbol: 'AAA', period: '60min', adjust: 'none' })
+const daily = makeSymbolSpec({ symbol: 'AAA', period: 'D', adjust: 'none' })
+const hourly = makeSymbolSpec({ symbol: 'AAA', period: '60', adjust: 'none' })
 const range = { fromTime: 100, toTime: 300 }
 
 describe('seriesViewportMemory', () => {
@@ -33,7 +33,7 @@ describe('seriesViewportMemory', () => {
     expect(Object.keys(memory.exportMap())).toEqual([seriesViewportKey(daily)])
 
     for (let index = 0; index < 205; index += 1)
-      memory.save(makeSymbolSpec({ symbol: `S${index}`, period: 'daily', adjust: 'none' }), range)
+      memory.save(makeSymbolSpec({ symbol: `S${index}`, period: 'D', adjust: 'none' }), range)
     expect(Object.keys(memory.exportMap())).toHaveLength(200)
   })
 })

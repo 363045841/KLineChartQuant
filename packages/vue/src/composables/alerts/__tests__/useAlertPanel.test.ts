@@ -42,7 +42,7 @@ describe('useAlertPanel', () => {
     const { service, panel, dispose } = await setup()
     try {
       const btc = service.create(draft(CURRENT))
-      service.create(draft({ instrument: ETH, period: '1min', adjust: 'none' }, 'ETH 穿越'))
+      service.create(draft({ instrument: ETH, period: '1', adjust: 'none' }, 'ETH 穿越'))
       service.setEnabled(btc.id, false)
       await settle()
 
@@ -109,7 +109,7 @@ describe('useAlertPanel', () => {
 
   it.each([
     { name: 'ready', mode: 'keep', state: 'ready', hint: '编辑参数' },
-    { name: 'no-params', mode: 'no-params', state: 'no-params', hint: '该脚本没有参数' },
+    { name: 'no-params', mode: 'no-params', state: 'no-params', hint: '编辑消息' },
     { name: 'no-script', mode: 'no-script', state: 'no-script', hint: '脚本不可用' },
   ] as const)('projects the $name params entry', async ({ mode, state, hint }) => {
     const { service, definitions, dispose } = await setup()

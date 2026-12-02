@@ -20,7 +20,7 @@ describe('K 线比较叠加', () => {
       range: { start: 0, end: 1 },
       kLineCenters: [10],
       comparisonSymbols: comparison
-        ? [makeSymbolSpec({ symbol: 'CMP', market: 'CN', period: 'daily' })]
+        ? [makeSymbolSpec({ symbol: 'CMP', market: 'CN', period: 'D' })]
         : [],
     })
     createCandleLayer(MAIN_PANE_ID).paint({ ...context, paneId: 'main', clear: false })

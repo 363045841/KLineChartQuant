@@ -29,6 +29,11 @@ export {
   KNOWN_INSTRUMENT_TYPES,
   ORIGINAL_BAR_AGGREGATION,
 } from './data/provider/types.js'
+export {
+  migrateLegacyInstrument,
+  migrateLegacyPeriod,
+  migrateLegacySymbolSpec,
+} from './data/provider/legacyPeriods.js'
 export type { BarsPage } from './data/service/index.js'
 export type { EventStream, EventStreamFactory, EventStreamHandlers } from './data/stream/types.js'
 export type { SymbolSpec } from './data/symbolSpec.js'

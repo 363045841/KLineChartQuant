@@ -421,7 +421,7 @@ const instrument = { source: 'binance', id: 'BTCUSDT' }
   <div style="height: 700px">
     <KlineWorkbench
       :instrument="instrument"
-      period="daily"
+      period="D"
     />
   </div>
 </template>

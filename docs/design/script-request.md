@@ -43,7 +43,7 @@ QuickJS 注入保留 NaN/Infinity，不用 JSON 的 null 替换缺值。
 其值只登记图表已支持的周期，新增周期需要同时扩 KLinePeriod 与 Timeframe。
 
 计划值 SecurityRequest.timeframe 仍是字符串。脚本持久化保存源码文本，旧脚本里写死的
-Provider 周期名（如 '60min'、'daily'）要继续能跑，解析与拒绝统一由 core 的 requestPeriod 负责，
+周期写法（如 `'60'`、`'D'`）要继续能跑，解析与拒绝统一由 core 的 requestPeriod 负责，
 不在这里收窄，也不做第二套校验。
 
 ## 时间语义与验证

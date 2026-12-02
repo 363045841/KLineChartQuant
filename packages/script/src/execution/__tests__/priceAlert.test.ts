@@ -8,7 +8,7 @@ import type { ScriptRequestContext } from '../../request/types.js'
 const context: ScriptRequestContext = {
   symbol: 'TEST',
   snapshots: [],
-  time: { period: '1min', session: { timeZone: 'UTC', sessions: [{ open: 570, close: 960 }] } },
+  time: { period: '1', session: { timeZone: 'UTC', sessions: [{ open: 570, close: 960 }] } },
 }
 const monday = Date.parse('2026-09-21T00:00:00Z')
 

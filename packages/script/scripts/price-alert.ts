@@ -26,6 +26,7 @@ defineAlert({
     const current = close[0]
     const previous = barstate.prevPrice ?? close[1]
     let condition: string
+    let level: number | undefined
     let matched = false
     if (kind === 'channel') {
       if (lower >= upper) throw new RangeError('通道下沿必须低于上沿')
@@ -54,12 +55,14 @@ defineAlert({
       alert.line(plot.Line(target, 'target', { label: condition }), {
         input: 'percent', basePrice: baseline, pricePerUnit,
       })
+      level = target
       matched = rise ? current >= target : current <= target
     } else {
       condition = priceCondition
       alert.line(plot.Line(price, 'target', { label: condition }), {
         input: 'price', basePrice: 0, pricePerUnit: 1,
       })
+      level = price
       const crossedUp = previous < price && current >= price
       const crossedDown = previous > price && current <= price
       switch (condition) {
@@ -74,6 +77,9 @@ defineAlert({
     if (!matched) return
     if (activeSession === '仅在交易时段内' && !session.includesEvent()) return
     if (activeSession === '自定义时段' && !session.includesEvent(customSession)) return
-    alert(`${condition} ${current}`)
+    alert(
+      `${condition} ${current}`,
+      level === undefined ? { condition } : { condition, level },
+    )
   },
 })

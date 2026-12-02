@@ -31,7 +31,7 @@ describe('chartModel', () => {
     const m = createChartModel()
     expect(m.readonly.chartMode.peek()).toBe('kline')
     expect(m.readonly.dataView.peek()).toBe('kline')
-    expect(m.readonly.lastBarPeriod.peek()).toBe('daily')
+    expect(m.readonly.lastBarPeriod.peek()).toBe('D')
     expect(m.readonly.effectivePrimaryRenderer.peek()).toBe('candlestick')
     expect(m.readonly.interactionCapabilities.peek().allowZoom).toBe(true)
   })
@@ -49,9 +49,9 @@ describe('chartModel', () => {
   it('derives the effective renderer and interaction capabilities from dataView', () => {
     const m = createChartModel()
 
-    m.actions.setDataView('timeshare', '60min')
+    m.actions.setDataView('timeshare', '60')
 
-    expect(m.readonly.lastBarPeriod.peek()).toBe('60min')
+    expect(m.readonly.lastBarPeriod.peek()).toBe('60')
     expect(m.readonly.effectivePrimaryRenderer.peek()).toBe('line')
     expect(m.readonly.interactionCapabilities.peek()).toEqual({
       allowPan: false,
@@ -64,10 +64,10 @@ describe('chartModel', () => {
   it('keeps five-day timeshare as a distinct view with timeshare semantics', () => {
     const m = createChartModel()
 
-    m.actions.setDataView('fiveDayTimeShare', 'daily')
+    m.actions.setDataView('fiveDayTimeShare', 'D')
 
     expect(m.readonly.dataView.peek()).toBe('fiveDayTimeShare')
-    expect(m.readonly.lastBarPeriod.peek()).toBe('daily')
+    expect(m.readonly.lastBarPeriod.peek()).toBe('D')
     expect(m.readonly.effectivePrimaryRenderer.peek()).toBe('line')
     expect(m.readonly.interactionCapabilities.peek().allowPan).toBe(true)
     expect(m.readonly.interactionCapabilities.peek().allowZoom).toBe(true)
@@ -93,7 +93,7 @@ describe('chartModel', () => {
 
     const before = kernel.activeRenderers$.peek()
     kernel.actions.setComparisonSpecs([
-      makeSymbolSpec({ symbol: 'CMP', market: 'CN', period: 'daily' }),
+      makeSymbolSpec({ symbol: 'CMP', market: 'CN', period: 'D' }),
     ])
     expect(kernel.activeRenderers$.peek()).toEqual([
       ...before,

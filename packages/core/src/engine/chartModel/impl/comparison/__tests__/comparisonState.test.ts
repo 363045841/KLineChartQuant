@@ -27,7 +27,7 @@ describe('comparisonState', () => {
     const m = createComparisonState()
     expect(m.readonly.active()).toBe(false)
 
-    const specs: SymbolSpec[] = [makeSymbolSpec({ symbol: 'CMP', market: 'CN', period: 'weekly' })]
+    const specs: SymbolSpec[] = [makeSymbolSpec({ symbol: 'CMP', market: 'CN', period: 'W' })]
     m.actions.setSpecs(specs)
 
     const stored = m.readonly.specs.peek()
@@ -55,7 +55,7 @@ describe('ChartStateKernel comparison selection transaction', () => {
     kernel.comparison.readonly.colors.subscribe(capture)
 
     kernel.actions.setComparisonSpecs([
-      makeSymbolSpec({ symbol: 'CMP', market: 'CN', period: 'daily' }),
+      makeSymbolSpec({ symbol: 'CMP', market: 'CN', period: 'D' }),
     ])
 
     expect(snapshots.length).toBeGreaterThan(0)
@@ -71,8 +71,8 @@ describe('ChartStateKernel comparison selection transaction', () => {
     const kernel = createTestChartStateKernel()
 
     kernel.actions.setSymbols([
-      makeSymbolSpec({ symbol: 'MAIN', market: 'CN', period: 'daily' }),
-      makeSymbolSpec({ symbol: 'CMP', market: 'CN', period: 'daily' }),
+      makeSymbolSpec({ symbol: 'MAIN', market: 'CN', period: 'D' }),
+      makeSymbolSpec({ symbol: 'CMP', market: 'CN', period: 'D' }),
     ])
 
     expect(kernel.data.readonly.symbols.peek().map((spec) => spec.instrument.symbol)).toEqual([
@@ -86,7 +86,7 @@ describe('ChartStateKernel comparison selection transaction', () => {
     const kernel = createTestChartStateKernel()
 
     kernel.actions.setComparisonSpecs([
-      makeSymbolSpec({ symbol: 'CMP', market: 'CN', period: 'daily' }),
+      makeSymbolSpec({ symbol: 'CMP', market: 'CN', period: 'D' }),
     ])
 
     expect(kernel.dataLength$()).toBe(kernel.data.readonly.dataLength())

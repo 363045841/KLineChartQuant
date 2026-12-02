@@ -1,12 +1,13 @@
 /**
  * 远程品种矢量图标目录：按市场将同微任务内的品种请求合并为单次批量查询，
  * 结果缓存于内存与 sessionStorage，避免搜索弹窗与自选列表逐行发起请求。
+ *
+ * 请求发往宿主提供的同源/受控代理，不在浏览器里直连 TradingView。
  */
 import type { InjectionKey } from 'vue'
 import type { ScannerMarket, ScannerTickerTarget, SymbolLogoDirectory } from '../types.js'
 import { tradingViewLogoUrl } from './resolveSymbolLogo.js'
 
-const SCANNER_BASE = 'https://scanner.tradingview.com'
 const STORAGE_KEY = '@363045841yyt/klinechart/symbol-logos/v1'
 const MAX_CACHE_ENTRIES = 500
 const MAX_BATCH_SIZE = 80
@@ -20,6 +21,13 @@ export interface CreateSymbolLogoDirectoryOptions {
   /** 网络获取实现；省略或为 null 时仅使用缓存而不发起远程请求。 */
   readonly fetchImpl?: typeof fetch | null
   readonly storage?: SymbolLogoStorage | null
+  /**
+   * 品牌图标代理基地址；目录按 `/{market}` 追加市场。
+   *
+   * 由宿主注入本机 connector 的地址，浏览器因此不再跨域直连 TradingView；
+   * 省略时目录只读缓存，不发起网络请求。
+   */
+  readonly resolveScannerBase?: () => string | undefined
 }
 
 function targetKey(target: ScannerTickerTarget): string {
@@ -99,8 +107,9 @@ export function createSymbolLogoDirectory(
     pending: ReadonlyMap<string, ReadonlyArray<(url: string | null) => void>>,
   ): Promise<void> {
     const fetchImpl = options.fetchImpl
+    const base = options.resolveScannerBase?.()?.replace(/\/+$/, '')
     const allTickers = [...pending.keys()]
-    if (!fetchImpl || allTickers.length === 0) {
+    if (!fetchImpl || !base || allTickers.length === 0) {
       for (const resolvers of pending.values()) {
         for (const resolve of resolvers) resolve(null)
       }
@@ -112,7 +121,7 @@ export function createSymbolLogoDirectory(
       let hits = new Map<string, string>()
       let succeeded = false
       try {
-        const response = await fetchImpl(`${SCANNER_BASE}/${market}/scan`, {
+        const response = await fetchImpl(`${base}/${market}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -186,15 +195,11 @@ export const SYMBOL_LOGO_DIRECTORY_KEY: InjectionKey<SymbolLogoDirectory> = Symb
 
 let defaultBrowserDirectory: SymbolLogoDirectory | null = null
 
-/** 浏览器运行时共享目录；测试环境默认关闭隐式外网请求，由测试显式注入 fetchImpl。 */
+/** 默认目录只读本地缓存；网络查询由宿主注入带代理地址的目录。 */
 export function useDefaultSymbolLogoDirectory(): SymbolLogoDirectory {
   if (defaultBrowserDirectory) return defaultBrowserDirectory
-  const isBrowserRuntime =
-    typeof window !== 'undefined' &&
-    typeof window.fetch === 'function' &&
-    !('__vitest_worker__' in globalThis)
   let storage: SymbolLogoStorage | null = null
-  if (isBrowserRuntime) {
+  if (typeof window !== 'undefined') {
     try {
       storage = window.sessionStorage
     } catch {
@@ -202,8 +207,9 @@ export function useDefaultSymbolLogoDirectory(): SymbolLogoDirectory {
     }
   }
   defaultBrowserDirectory = createSymbolLogoDirectory({
-    fetchImpl: isBrowserRuntime ? window.fetch.bind(window) : null,
+    fetchImpl: null,
     storage,
+    resolveScannerBase: () => undefined,
   })
   return defaultBrowserDirectory
 }

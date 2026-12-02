@@ -9,6 +9,17 @@ export { createAlertRuntime } from './impl/createAlertRuntime.js'
 export type { AlertRuntimeOptions } from './impl/createAlertRuntime.js'
 export { createAlertService } from './impl/createAlertService.js'
 export { alertStatus } from './impl/alertStatus.js'
+export {
+  ALERT_TEMPLATE_TOKEN_IDS,
+  createAlertTemplateValues,
+  renderAlertTemplate,
+} from './template.js'
+export type {
+  AlertTemplateBar,
+  AlertTemplateInput,
+  AlertTemplateToken,
+  AlertTemplateValues,
+} from './template.js'
 export type {
   AlertChannel,
   AlertDraft,

@@ -37,7 +37,7 @@ function frame(minutes: number, symbolKey = 'asset-a') {
   const context = createMockRenderContext({
     symbolKey,
     data,
-    period: minutes === 1440 ? 'daily' : `${minutes}min`,
+    period: minutes === 1440 ? 'D' : `${minutes}min`,
     kWidth: 18,
     kGap: 2,
     kLineCenters: data.map((_, i) => 10 + i * 20),

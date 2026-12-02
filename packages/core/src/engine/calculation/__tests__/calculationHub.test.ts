@@ -19,7 +19,7 @@ const IDENTITY: BarsSelection = {
   kind: 'bars',
   source: 'test',
   instrumentKey: 'TEST',
-  period: '1min',
+  period: '1',
   adjustment: 'none',
   barAggregation: 'original',
 }
@@ -375,7 +375,7 @@ describe('calculation hub', () => {
         definition(
           async () => ({
             series: 0,
-            alerts: [{ message: 'cross', barTime: 1, price: 2 }],
+            alerts: [{ message: 'cross', barTime: 1, price: 2, open: 2, high: 2, low: 2, volume: 0 }],
           }),
           { identity },
         ),

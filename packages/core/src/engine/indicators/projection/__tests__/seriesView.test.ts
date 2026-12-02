@@ -41,7 +41,7 @@ describe('projectIndicatorSeriesView', () => {
     const view = projectIndicatorSeriesView({
       result: result({ plots: [line('zz', [3176.08, null, 3201.44])], fills: [] }),
       limit: 10,
-      period: 'daily',
+      period: 'D',
       timezone: 'UTC',
     })
     expect(view.series.columns).toEqual([{ id: 'zz', label: 'ZZ', kind: 'line' }])
@@ -80,7 +80,7 @@ describe('projectIndicatorSeriesView', () => {
         fills: [],
       }),
       limit: 10,
-      period: 'daily',
+      period: 'D',
       timezone: 'UTC',
     })
     expect(view.series.columns.map((column) => column.id)).toEqual([
@@ -116,7 +116,7 @@ describe('projectIndicatorSeriesView', () => {
         fills: [],
       }),
       limit: 10,
-      period: 'daily',
+      period: 'D',
       timezone: 'UTC',
     })
     expect(view.series.columns[0]).toMatchObject({
@@ -131,7 +131,7 @@ describe('projectIndicatorSeriesView', () => {
     const view = projectIndicatorSeriesView({
       result: result({ plots: [line('shifted', [1, 2, 3], { offset: 1 })], fills: [] }),
       limit: 10,
-      period: 'daily',
+      period: 'D',
       timezone: 'UTC',
     })
     expect(view.series.rows.map((row) => row[2])).toEqual([null, 1, 2])
@@ -166,7 +166,7 @@ describe('projectIndicatorSeriesView', () => {
         ],
       }),
       limit: 1,
-      period: 'daily',
+      period: 'D',
       timezone: 'UTC',
     })
     expect(view.objects).toEqual([
@@ -183,7 +183,7 @@ describe('projectIndicatorSeriesView', () => {
         hlines: [{ id: '0', price: 80, color: '#fff', dash: [], width: 1, title: 'overbought' }],
       }),
       limit: 10,
-      period: 'daily',
+      period: 'D',
       timezone: 'UTC',
     })
     expect(view.hlines).toEqual([{ id: '0', price: 80, title: 'overbought' }])
@@ -195,7 +195,7 @@ describe('projectIndicatorSeriesView', () => {
       from: '2026-09-02',
       to: '2026-09-03',
       limit: 10,
-      period: 'daily',
+      period: 'D',
       timezone: 'UTC',
     })
     expect(daily.series.rows.map((row) => row[0])).toEqual([1, 2])
@@ -205,7 +205,7 @@ describe('projectIndicatorSeriesView', () => {
       from: '2026-09-02T00:00:00+00:00',
       to: '2026-09-03T00:00:00+00:00',
       limit: 10,
-      period: '5min',
+      period: '5',
       timezone: 'UTC',
     })
     expect(intraday.series.rows).toEqual([
@@ -219,7 +219,7 @@ describe('projectIndicatorSeriesView', () => {
       projectIndicatorSeriesView({
         result: result(undefined as never),
         limit: 10,
-        period: 'daily',
+        period: 'D',
         timezone: 'UTC',
       }),
     ).toThrow(expect.objectContaining({ code: INDICATOR_SERIES_ERROR_CODES.UNREADABLE_SERIES }))

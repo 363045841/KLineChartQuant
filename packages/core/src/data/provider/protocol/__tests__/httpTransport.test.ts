@@ -46,7 +46,7 @@ describe('createHttpMarketDataTransport', () => {
     const calendar = await transport.fetchTradingCalendar!({
       sourceId: 'test',
       instrument: { id: 'a', symbol: 'A', exchange: 'X' },
-      period: 'daily',
+      period: 'D',
       adjustment: 'none',
       barAggregation: 'original',
       anchorTimestamp: 100,
@@ -67,7 +67,7 @@ describe('createHttpMarketDataTransport', () => {
           checkedAt: 1,
           capabilities: {
             instrumentTypes: ['stock'],
-            bars: { periods: ['daily'], adjustments: ['none'] },
+            bars: { periods: ['D'], adjustments: ['none'] },
           },
         },
         requestId: 'r',
@@ -80,7 +80,7 @@ describe('createHttpMarketDataTransport', () => {
       checkedAt: 1,
       capabilities: {
         instrumentTypes: ['stock'],
-        bars: { periods: ['daily'], adjustments: ['none'] },
+        bars: { periods: ['D'], adjustments: ['none'] },
       },
     })
     expect(fetchMock).toHaveBeenCalledWith(
@@ -130,7 +130,7 @@ describe('createHttpMarketDataTransport', () => {
       jsonResponse({
         data: {
           instrumentId: 'gotdx:stock:1:600519',
-          period: 'daily',
+          period: 'D',
           adjustment: 'none',
           barAggregation: 'original',
           timezone: 'Asia/Shanghai',
@@ -145,7 +145,7 @@ describe('createHttpMarketDataTransport', () => {
     const result = await transport.fetchBars({
       sourceId: 'gotdx',
       instrument: { id: 'gotdx:stock:1:600519', symbol: '600519', exchange: 'SH' },
-      period: 'daily',
+      period: 'D',
       adjustment: 'none',
       barAggregation: 'original',
       limit: 500,
@@ -158,7 +158,7 @@ describe('createHttpMarketDataTransport', () => {
     expect(url).toBe(`${DEFAULT_V1_BASE_URL}/api/v1/market-data/bars`)
     expect(JSON.parse(String(init?.body))).toMatchObject({
       sourceId: 'gotdx',
-      period: 'daily',
+      period: 'D',
       limit: 500,
       beforeTimestamp: 2,
     })

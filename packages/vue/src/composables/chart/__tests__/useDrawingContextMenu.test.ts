@@ -71,7 +71,7 @@ function createFixture() {
       run: () => {},
     },
   ])
-  const currentPeriod = shallowRef<string | null>('daily')
+  const currentPeriod = shallowRef<string | null>('D')
   const menu = useDrawingContextMenu({
     controller: shallowRef(controller),
     commands: registry,
@@ -167,15 +167,15 @@ describe('绘图图元右键菜单', () => {
 
     menu.select('above', DRAWING_CONTEXT_MENU_ITEM.PERIOD_VISIBILITY)
     expect(updateBatch).toHaveBeenCalledWith(['a'], {
-      timeframeVisibility: { mode: 'above', period: 'daily' },
+      timeframeVisibility: { mode: 'above', period: 'D' },
     })
     expect(timeframeItems(menu).map((item) => item.checked)).toEqual([true, false, false, false])
   })
 
   it('跨周期打开菜单时按已保存的模式勾选，重新选择时才更新参考周期', () => {
     const { menu, currentPeriod, updateBatch, drawings } = createFixture()
-    drawings.set([drawing('a', { timeframeVisibility: { mode: 'current', period: 'daily' } })])
-    currentPeriod.value = '4h'
+    drawings.set([drawing('a', { timeframeVisibility: { mode: 'current', period: 'D' } })])
+    currentPeriod.value = '240'
     menu.capture('a')
 
     expect(timeframeItems(menu).find((item) => item.checked)?.id).toBe('current')
@@ -183,7 +183,7 @@ describe('绘图图元右键菜单', () => {
 
     menu.select('current', DRAWING_CONTEXT_MENU_ITEM.PERIOD_VISIBILITY)
     expect(updateBatch).toHaveBeenCalledWith(['a'], {
-      timeframeVisibility: { mode: 'current', period: '4h' },
+      timeframeVisibility: { mode: 'current', period: '240' },
     })
   })
 

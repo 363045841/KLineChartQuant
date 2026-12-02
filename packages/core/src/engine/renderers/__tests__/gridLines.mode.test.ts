@@ -58,7 +58,7 @@ function buildContext(dataView: ChartDataView, paneTop = 0) {
     kLinePositions: [0, 10, 20],
     kLineCenters: [1, 11, 21],
     pane: { top: paneTop, height: 400 },
-    period: 'daily',
+    period: 'D',
     dataView,
     isAsiaMarket: true,
     colorPresetSettings: {},
@@ -122,7 +122,7 @@ describe('gridLines 未来区纵向网格', () => {
     const context = createMockRenderContext({
       ctx,
       data: createDailyBars(dataLength),
-      period: 'daily',
+      period: 'D',
       dataView: ChartDataViewId.KLine,
       isAsiaMarket: true,
       colorPresetSettings: {},

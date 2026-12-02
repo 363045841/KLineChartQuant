@@ -1,20 +1,5 @@
-/** 脚本请求周期写法映射到标准周期；未支持的写法直接拒绝。 */
-import { isKLinePeriod, KLINE_PERIODS, KLinePeriod } from '@/data/provider/types.js'
-
-/** 对外短写法与标准周期名不一致的部分；标准名由校验恒等放行。 */
-const REQUEST_PERIOD_ALIASES: Readonly<Record<string, KLinePeriod>> = {
-  '1': KLinePeriod.Min1,
-  '5': KLinePeriod.Min5,
-  '15': KLinePeriod.Min15,
-  '30': KLinePeriod.Min30,
-  '60': KLinePeriod.Min60,
-  '240': KLinePeriod.Hour4,
-  D: KLinePeriod.Daily,
-  W: KLinePeriod.Weekly,
-  M: KLinePeriod.Monthly,
-  '3M': KLinePeriod.Quarterly,
-  '12M': KLinePeriod.Yearly,
-}
+/** 脚本请求周期校验；脚本与宿主共用同一套周期值，不需要别名。 */
+import { isKLinePeriod, KLINE_PERIODS, type KLinePeriod } from '@/data/provider/types.js'
 
 /** security 只接受同周期或更高周期；低周期走 lower_tf。 */
 export function assertSecurityPeriod(target: KLinePeriod, primary: KLinePeriod): void {
@@ -23,10 +8,13 @@ export function assertSecurityPeriod(target: KLinePeriod, primary: KLinePeriod):
   }
 }
 
-/** 先解析别名，再恒等放行标准周期名，其余一律拒绝。 */
+/**
+ * 校验并返回标准周期；只接受宿主的周期值。
+ *
+ * @param value 脚本传入的目标周期
+ * @returns 与宿主 `KLinePeriod` 相同的值
+ */
 export function requestPeriod(value: string): KLinePeriod {
-  const alias = REQUEST_PERIOD_ALIASES[value]
-  if (alias !== undefined) return alias
   if (isKLinePeriod(value)) return value
   throw new TypeError(`不支持的 Request 周期：${value}`)
 }

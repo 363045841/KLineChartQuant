@@ -50,7 +50,9 @@ it('previews without writing and keeps the submitted Y until the asynchronous re
       },
       removeRenderer() {},
     })
-    const chart = scope.run(() => useChartAlerts(controller, () => CURRENT, () => service, definitions))
+    const chart = scope.run(() =>
+      useChartAlerts(controller, () => CURRENT, () => service, definitions, () => undefined),
+    )
     if (!chart) throw new Error('Alert drag scope did not run')
     const update = vi.spyOn(service, 'update')
     const props = draft(CURRENT)

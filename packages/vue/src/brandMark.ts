@@ -13,6 +13,3 @@ export const BRAND_MARK_PATH =
 
 /** 主标在 256×256 网格中的紧包围盒，用于等比缩放与画布居中定位。 */
 export const BRAND_MARK_VIEWBOX = { x: 12, y: 16, width: 232, height: 224 } as const
-
-/** 主标所在规范画布边长。 */
-export const BRAND_MARK_CANVAS_SIZE = 256 as const

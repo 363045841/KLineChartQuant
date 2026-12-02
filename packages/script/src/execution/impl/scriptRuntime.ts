@@ -8,6 +8,7 @@ import {
   type ScalarPlotDeclaration as PlotDeclaration,
   type PlotPoint,
   type ScriptRealtimeBar,
+  type ScriptAlertContext,
   type ScriptTimeContext,
   timeValue,
 } from '@363045841yyt/klinechart-plot-contracts'
@@ -70,6 +71,31 @@ export function readPlotName(value: unknown): string {
     throw new ScriptExecutionError('run', 'alert.line 需要 plot 句柄')
   }
   return value.name
+}
+
+/**
+ * 读取警报的结构化上下文；缺省返回空对象。
+ *
+ * @param value 脚本 alert() 的第二参
+ * @returns 条件文案与触发价位；未提供的字段不出现
+ */
+export function readAlertContext(value: unknown): ScriptAlertContext {
+  if (value === undefined || value === null) return {}
+  if (typeof value !== 'object' || Array.isArray(value)) {
+    throw new ScriptExecutionError('run', 'alert 上下文需要对象')
+  }
+  const record = value as Record<string, unknown>
+  const { condition, level } = record
+  if (condition !== undefined && (typeof condition !== 'string' || condition.length === 0)) {
+    throw new ScriptExecutionError('run', 'alert 上下文的 condition 需要非空字符串')
+  }
+  if (level !== undefined && (typeof level !== 'number' || !Number.isFinite(level))) {
+    throw new ScriptExecutionError('run', 'alert 上下文的 level 需要有限数值')
+  }
+  return {
+    ...(condition === undefined ? {} : { condition }),
+    ...(level === undefined ? {} : { level }),
+  }
 }
 
 /**

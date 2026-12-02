@@ -207,7 +207,7 @@ export function createChartStub(args: {
     getData: () => data,
     getRenderData: () => data,
     getInternalData: () => data,
-    currentPeriod: 'daily',
+    currentPeriod: 'D',
     handlePinchZoom: () => undefined,
     translatePrice: (_axisId: string, _deltaY: number) => undefined,
     updateDrawingHover: () => undefined,

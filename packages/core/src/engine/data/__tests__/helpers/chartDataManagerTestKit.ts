@@ -271,7 +271,7 @@ export function makeTestSymbolSpec(
     symbol,
     market: 'CN',
     source: 'test',
-    period: 'daily',
+    period: 'D',
     adjust: 'none',
     instrument: instrumentFor(symbol),
     ...overrides,
@@ -285,7 +285,7 @@ export function makeBarsPage(
 ): TestBarSeries {
   return {
     instrumentId: options.instrumentId ?? 'test:sh.600000',
-    period: 'daily',
+    period: 'D',
     adjustment: 'none',
     timezone: 'Asia/Shanghai',
     olderData: options.olderData ?? 'exhausted',
@@ -319,7 +319,7 @@ export function instrumentFor(symbol: string) {
     exchange: 'SZ',
     sessionId: 'CN',
     capabilities: {
-      bars: { periods: ['daily'] as const, adjustments: ['none'] as const },
+      bars: { periods: ['D'] as const, adjustments: ['none'] as const },
       timeShare: true,
     },
   }
@@ -353,7 +353,7 @@ export function createTestProvider(options: {
 }): MarketDataProvider {
   const capabilities = {
     instrumentTypes: ['stock'],
-    bars: { periods: options.barPeriods ?? ['daily'], adjustments: ['none'] },
+    bars: { periods: options.barPeriods ?? ['D'], adjustments: ['none'] },
     timeShare: true,
     ...(options.fetchTimeShareRange ? { timeShareRange: { maxTradingDays: 5 } } : {}),
   } as const

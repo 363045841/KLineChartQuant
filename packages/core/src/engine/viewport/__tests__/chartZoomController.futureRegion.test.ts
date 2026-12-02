@@ -23,7 +23,7 @@ function expectPixelAnchor(view: ScaleXSnapshot, slot: number, anchor: number, d
 }
 
 /** 组装真实 viewportState / optionsState 与控制器（无 DOM 依赖）。 */
-function makeController(dpr = 1, period = 'daily', dataLength = 10, width = 1000) {
+function makeController(dpr = 1, period = 'D', dataLength = 10, width = 1000) {
   const deps = createViewportStateDeps({ dataLength, period })
   const viewport = createViewportState(
     createViewportStateDeps({ dataLength, period, initialZoomLevel: 6, zoomLevelCount: 6, minKWidth: 3, maxKWidth: 21 }),
@@ -111,7 +111,7 @@ describe('ChartZoomController smooth zoom', () => {
   it.each(pointerAnchorCases)(
     'keeps the last several candles at the pointer throughout zoom, width=$width dpr=$dpr distance=$distance delta=$delta',
     ({ width, dpr, distance, delta }) => {
-      const { controller, viewport } = makeController(dpr, 'daily', 600, width)
+      const { controller, viewport } = makeController(dpr, 'D', 600, width)
       controller.zoomToLevel(delta < 0 ? 4 : 5)
       const slot = 600 - distance + 0.2
       const anchor = width * 0.75
@@ -258,7 +258,7 @@ describe('ChartZoomController smooth zoom', () => {
   it.each([1, 1.25, 1.5, 2, 3])(
     'does not change geometry when the final animation frame becomes idle at DPR=%s',
     (dpr) => {
-      const { controller, viewport } = makeController(dpr, 'daily', 600)
+      const { controller, viewport } = makeController(dpr, 'D', 600)
       controller.zoomToLevel(3)
       controller.zoomIn(317.37)
       step(300)
@@ -277,7 +277,7 @@ describe('ChartZoomController smooth zoom', () => {
     'never reverses a displayed candle during the complete zoom tail at DPR=%s',
     (dpr) => {
       for (const direction of [-1, 1]) {
-        const { controller, viewport } = makeController(dpr, 'daily', 600)
+        const { controller, viewport } = makeController(dpr, 'D', 600)
         controller.zoomToLevel(4)
         const before = viewport.readonly.viewSnapshot.peek()
         const anchor = 317.37
@@ -307,7 +307,7 @@ describe('ChartZoomController smooth zoom', () => {
   it.each([1, 1.25, 1.5, 2, 3])(
     'commits pixel-aligned geometry on every animation frame at DPR=%s',
     (dpr) => {
-      const { controller, viewport } = makeController(dpr, 'daily', 600)
+      const { controller, viewport } = makeController(dpr, 'D', 600)
       controller.zoomToLevel(4)
       controller.handleWheel(-100, 317.37)
       let count = 0
@@ -347,7 +347,7 @@ describe('ChartZoomController smooth zoom', () => {
   })
 
   it('adopts a moved pointer without changing the currently displayed size', () => {
-    const { controller, viewport } = makeController(1, 'daily', 600)
+    const { controller, viewport } = makeController(1, 'D', 600)
     controller.zoomToLevel(4)
     controller.handleWheel(-100, 300)
     step(40)

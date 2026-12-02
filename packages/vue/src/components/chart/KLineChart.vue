@@ -1052,6 +1052,7 @@
     () => isTimeShareView.value ? undefined : controllerSymbols.value[0],
     () => appRuntime ? appRuntime.alerts.value : null,
     props.runtime.definitions,
+    () => controller.value?.data.peek().at(-1),
   )
   const {
     groups: chartContextMenuGroups,

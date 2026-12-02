@@ -97,7 +97,7 @@ describe('共享脚本语义会话', () => {
     expect(display).toContain('Color | (string & {})')
   })
 
-  it('带 title 的指标接受 Request 的 Timeframe 参数，并拒绝 Provider 周期名', () => {
+  it('带 title 的指标接受 Request 的 Timeframe 参数，并拒绝非 Timeframe 字符串', () => {
     const session = createScriptLanguageSession()
     session.updateSource(`defineIndicator({ version: 2, name: 'Request', title: '展示名', position: Position.main, onBar() {
       const timeframe = input.timeframe(Timeframe.hour1, { options: [Timeframe.hour1, Timeframe.day] })
@@ -108,7 +108,7 @@ describe('共享脚本语义会话', () => {
     } })`)
     expect(diagnosticCodes(session)).toEqual([])
     session.updateSource(`defineIndicator({ version: 2, name: 'RawPeriod', position: Position.main, onBar() {
-      const ma: number = request.security(syminfo.tickerId, 'daily', () => ta.sma(close, 20))
+      const ma: number = request.security(syminfo.tickerId, '1D', () => ta.sma(close, 20))
       plot.Line(ma, 'ma')
     } })`)
     // 2345 = 实参类型不属于 Timeframe。

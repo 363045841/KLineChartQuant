@@ -2,28 +2,22 @@
  * 图例行情读数的唯一格式化入口：价格、涨跌与成交量/额。
  *
  * K 线与分时共用同一套基准、符号、精度与颜色规则，投影层只提供原始数值，
- * 避免两条路径各自拼文本后发生格式漂移。
+ * 避免两条路径各自拼文本后发生格式漂移。文本格式复用 foundation/format 的纯函数。
  */
 
+import {
+  formatPriceText,
+  formatQuantityText,
+  formatSignedText,
+} from '@/foundation/format/quoteText.js'
 import type { ColorTokens } from '@/foundation/tokens/index.js'
 import type { LegendBarChange, LegendText } from '../types.js'
 import { LEGEND_READOUT_GAP_PX } from './legendGeometry.js'
 
-/** 图例价格统一保留两位小数。 */
-export function formatLegendPrice(value: number): string {
-  return value.toFixed(2)
-}
-
-/** 涨跌额/涨跌幅正数补 + 号，其余按两位小数展示。 */
-export function formatLegendSigned(value: number): string {
-  return `${value > 0 ? '+' : ''}${value.toFixed(2)}`
-}
-
-/** 成交量/成交额按中文 “万/亿” 缩写，保留两位小数。 */
-export function formatLegendQuantity(value: number): string {
-  if (value >= 1e8) return (value / 1e8).toFixed(2) + '亿'
-  if (value >= 1e4) return (value / 1e4).toFixed(2) + '万'
-  return value.toFixed(2)
+export {
+  formatPriceText as formatLegendPrice,
+  formatQuantityText as formatLegendQuantity,
+  formatSignedText as formatLegendSigned,
 }
 
 /** 涨跌颜色：正为涨色、负为跌色，零与缺失用正文色。 */
@@ -53,9 +47,9 @@ export function resolveLegendChange(
 /** 涨跌额与涨跌幅是一组读数，统一格式为 `+2.00 (+20.00%)`，组内只空 1/4 格。 */
 export function formatLegendChange(change: LegendBarChange): LegendText[] {
   return [
-    { text: formatLegendSigned(change.amount), color: change.color },
+    { text: formatSignedText(change.amount), color: change.color },
     {
-      text: `(${formatLegendSigned(change.percent)}%)`,
+      text: `(${formatSignedText(change.percent)}%)`,
       color: change.color,
       gapBefore: LEGEND_READOUT_GAP_PX,
     },

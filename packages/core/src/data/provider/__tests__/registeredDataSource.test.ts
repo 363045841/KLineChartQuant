@@ -28,7 +28,7 @@ function setup(realtime = true, options: MockDataDependenciesOptions = {}) {
   /** 选择稳定品种，经解析后的标准身份进入既有取数链路。 */
   async function select(id: string) {
     const instrument = await host.resolveInstrument('test', id)
-    manager.setPrimaryMarket({ instrument, period: 'daily' })
+    manager.setPrimaryMarket({ instrument, period: 'D' })
     await vi.waitFor(() => {
       expect(manager.getData()).toHaveLength(3)
       expect(manager.dataBuffer.loading.peek()).toBe(false)
@@ -80,7 +80,7 @@ describe('registered data source', () => {
       expect(harness.fixture.requests).toHaveLength(1)
       const request = {
         instrument,
-        period: 'daily' as const,
+        period: 'D' as const,
         adjustment: 'none' as const,
         barAggregation: 'original' as const,
         limit: 3,

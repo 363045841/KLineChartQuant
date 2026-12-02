@@ -25,7 +25,7 @@ function input(
 ) {
   return {
     bars: overrides.bars ?? BARS,
-    period: overrides.period ?? 'daily',
+    period: overrides.period ?? 'D',
     timezone: overrides.timezone ?? TIMEZONE,
   }
 }
@@ -65,8 +65,8 @@ describe('drawing anchor time', () => {
   })
 
   it('日内周期拒绝日期简写，避免所有锚点落到当天首根 K 线', () => {
-    expect(() => parseDrawingAnchorTime('2026-11-18', input({ period: '5min' }))).toThrow(
-      /This chart is 5min; include the time and offset/,
+    expect(() => parseDrawingAnchorTime('2026-11-18', input({ period: '5' }))).toThrow(
+      /This chart is 5; include the time and offset/,
     )
   })
 

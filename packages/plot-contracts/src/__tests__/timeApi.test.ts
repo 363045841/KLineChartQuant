@@ -18,7 +18,7 @@ describe('time API bounded reuse', () => {
         for (let index = 0; index < 1000; index++) {
           const time = timestamp + index * 60_000
           expect(timeValue(context, 'close', '1', time)).toBe(time + 60_000)
-          expect(timeValue(context, 'open', '1D', time)).toBe(Date.UTC(2026, 0, 4, 21))
+          expect(timeValue(context, 'open', 'D', time)).toBe(Date.UTC(2026, 0, 4, 21))
         }
       }
       // 两轮相同历史只解析一次当地字段；允许实现细节带来的少量额外调用。
@@ -44,20 +44,20 @@ describe('time API bounded reuse', () => {
     }
     // 1900 年上海采用 UTC+08:05:43；UTC 的同一分钟内可跨当地午夜。
     const midnight = Date.UTC(1900, 0, 1, 15, 54, 17)
-    expect(timeValue(historical, 'open', '1D', midnight - 1)).not.toBe(
-      timeValue(historical, 'open', '1D', midnight),
+    expect(timeValue(historical, 'open', 'D', midnight - 1)).not.toBe(
+      timeValue(historical, 'open', 'D', midnight),
     )
   })
 
   it('preserves DST transitions and overnight weekday ownership', () => {
     const context = clock('America/New_York')
     expect(
-      timeValue(context, 'close', '1D', Date.UTC(2026, 2, 8, 17)) -
-        timeValue(context, 'open', '1D', Date.UTC(2026, 2, 8, 17)),
+      timeValue(context, 'close', 'D', Date.UTC(2026, 2, 8, 17)) -
+        timeValue(context, 'open', 'D', Date.UTC(2026, 2, 8, 17)),
     ).toBe(23 * 3600000)
     expect(
-      timeValue(context, 'close', '1D', Date.UTC(2026, 10, 1, 17)) -
-        timeValue(context, 'open', '1D', Date.UTC(2026, 10, 1, 17)),
+      timeValue(context, 'close', 'D', Date.UTC(2026, 10, 1, 17)) -
+        timeValue(context, 'open', 'D', Date.UTC(2026, 10, 1, 17)),
     ).toBe(25 * 3600000)
     const overnight: ScriptTimeContext = {
       period: '60',
@@ -67,10 +67,10 @@ describe('time API bounded reuse', () => {
         tradingDays: [0, 1, 2, 3, 4],
       },
     }
-    expect(timeValue(overnight, 'open', '1D', Date.UTC(2026, 0, 4, 20))).toBe(
+    expect(timeValue(overnight, 'open', 'D', Date.UTC(2026, 0, 4, 20))).toBe(
       Date.UTC(2026, 0, 4, 18),
     )
-    expect(timeValue(overnight, 'open', '1D', Date.UTC(2026, 0, 5, 8))).toBe(
+    expect(timeValue(overnight, 'open', 'D', Date.UTC(2026, 0, 5, 8))).toBe(
       Date.UTC(2026, 0, 4, 18),
     )
   })
@@ -94,23 +94,23 @@ describe('time API bounded reuse', () => {
       },
     }
     expect(timeValue(context, 'market', '', Date.UTC(2026, 0, 1, 15))).toBe(0)
-    expect(timeValue(context, 'close', '1D', Date.UTC(2026, 10, 27, 15))).toBe(
+    expect(timeValue(context, 'close', 'D', Date.UTC(2026, 10, 27, 15))).toBe(
       Date.UTC(2026, 10, 27, 18),
     )
     expect(timeValue(context, 'premarket', '', Date.UTC(2026, 0, 5, 13))).toBe(1)
     expect(timeValue(context, 'postmarket', '', Date.UTC(2026, 0, 5, 22))).toBe(1)
     const time = Date.UTC(2026, 0, 5, 15)
-    expect(timeValue(context, 'open', '1D', time, '0930-1600:23456')).toBe(
+    expect(timeValue(context, 'open', 'D', time, '0930-1600:23456')).toBe(
       Date.UTC(2026, 0, 5, 14, 30),
     )
-    expect(timeValue(context, 'open', '1D', time, '0930-1600:23456', 'UTC')).toBe(
+    expect(timeValue(context, 'open', 'D', time, '0930-1600:23456', 'UTC')).toBe(
       Date.UTC(2026, 0, 5, 9, 30),
     )
     const replaced: ScriptTimeContext = {
       ...context,
       session: { ...context.session, sessions: [{ open: 600, close: 960 }] },
     }
-    expect(timeValue(replaced, 'open', '1D', time)).toBe(Date.UTC(2026, 0, 5, 15))
-    expect(timeValue(context, 'open', '1D', time)).toBe(Date.UTC(2026, 0, 5, 14, 30))
+    expect(timeValue(replaced, 'open', 'D', time)).toBe(Date.UTC(2026, 0, 5, 15))
+    expect(timeValue(context, 'open', 'D', time)).toBe(Date.UTC(2026, 0, 5, 14, 30))
   })
 })

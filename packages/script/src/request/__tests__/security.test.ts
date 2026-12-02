@@ -40,7 +40,7 @@ describe.each(BACKENDS)('$name Request', ({ prepare }) => {
     const script =
       prepare(`defineIndicator({ version: 2,name:'EnumRequest',position:Position.main,onBar(){
       const value = request.security(syminfo.tickerId, Timeframe.day, () => close)
-      plot.Line(value, 'daily')
+      plot.Line(value, 'D')
     }})`)
     expect(script.requests({}, 'BTCUSDT')).toEqual([
       { id: '0', symbol: 'BTCUSDT', timeframe: 'D', mode: 'security' },

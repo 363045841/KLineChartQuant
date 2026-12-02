@@ -145,7 +145,7 @@ describe('public chart renderer access', () => {
       ...dom,
       definitions,
       market: host,
-      symbols: [{ instrument, period: 'daily' }],
+      symbols: [{ instrument, period: 'D' }],
       settings: { rendererBackend: 'canvas' },
     })
     controllers.push(controller)

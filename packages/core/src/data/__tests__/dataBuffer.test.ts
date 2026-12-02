@@ -17,7 +17,7 @@ describe('DataBuffer', () => {
     expect(buffer.data().origin).toBe(-1)
 
     buffer.setSymbol(
-      makeSymbolSpec({ symbol: 'BTCUSDT', market: 'crypto', period: 'daily', source: 'test' }),
+      makeSymbolSpec({ symbol: 'BTCUSDT', market: 'crypto', period: 'D', source: 'test' }),
     )
 
     expect(buffer.getRawData()).toEqual([])

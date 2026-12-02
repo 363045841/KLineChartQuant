@@ -8,7 +8,7 @@ import type { SymbolSpec } from '@/data/symbolSpec.js'
  * instrument.id 已按来源唯一，键只保留 id 与周期；复权共用同一份视图。
  *
  * @param spec - 业务品种
- * @returns 视图键，例如 `binance:spot:BTCUSDT:daily`
+ * @returns 视图键，例如 `binance:spot:BTCUSDT:D`
  */
 export function seriesViewportKey(spec: SymbolSpec): string {
   return [spec.instrument.id, spec.period ?? DEFAULT_KLINE_PERIOD].join(':')

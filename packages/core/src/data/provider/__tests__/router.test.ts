@@ -21,7 +21,7 @@ const baseInstrument: InstrumentDescriptor = {
   exchange: 'SH',
   sessionId: 'CN',
   providerRef: { market: 1 },
-  capabilities: { bars: { periods: ['daily'], adjustments: ['none'] } },
+  capabilities: { bars: { periods: ['D'], adjustments: ['none'] } },
 }
 
 describe('SourceRouter', () => {
@@ -55,7 +55,7 @@ describe('SourceRouter', () => {
           expect(query.instrument.tickSize).toBe(0.01)
           return {
             instrumentId: instrument.id,
-            period: 'daily',
+            period: 'D',
             adjustment: 'none',
             barAggregation: 'original',
             timezone: 'UTC',
@@ -70,7 +70,7 @@ describe('SourceRouter', () => {
       instrument: { ...instrument, tickSize: undefined },
       symbol: instrument.symbol,
       exchange: instrument.exchange,
-      period: 'daily',
+      period: 'D',
       adjustment: 'none',
       barAggregation: 'original',
       limit: 2,
@@ -102,7 +102,7 @@ describe('SourceRouter', () => {
           expect(query.instrument.tickSize).toBe(0.01)
           return {
             instrumentId: instrument.id,
-            period: 'daily',
+            period: 'D',
             adjustment: 'none',
             barAggregation: 'original',
             timezone: 'UTC',
@@ -117,7 +117,7 @@ describe('SourceRouter', () => {
       instrument,
       symbol: instrument.symbol,
       exchange: instrument.exchange,
-      period: 'daily',
+      period: 'D',
       adjustment: 'none',
       barAggregation: 'original',
       limit: 2,
@@ -153,7 +153,7 @@ describe('SourceRouter', () => {
       expect(beforeTimestamp).toBe(2)
       return {
         instrumentId: instrument.id,
-        period: 'daily' as const,
+        period: 'D' as const,
         adjustment: 'none' as const,
         barAggregation: 'original' as const,
         timezone: 'Asia/Shanghai',
@@ -176,7 +176,7 @@ describe('SourceRouter', () => {
       symbol: baseInstrument.symbol,
       exchange: baseInstrument.exchange,
       instrumentType: baseInstrument.instrumentType,
-      period: 'daily',
+      period: 'D',
       adjustment: 'none',
       barAggregation: 'original',
       limit: 500,
@@ -205,7 +205,7 @@ describe('SourceRouter', () => {
         fallbackCalled = true
         return {
           instrumentId: 'baostock:stock:600519',
-          period: 'daily',
+          period: 'D',
           adjustment: 'none',
           barAggregation: 'original',
           timezone: 'Asia/Shanghai',
@@ -224,7 +224,7 @@ describe('SourceRouter', () => {
         instrument: baseInstrument,
         symbol: baseInstrument.symbol,
         exchange: baseInstrument.exchange,
-        period: 'daily',
+        period: 'D',
         adjustment: 'none',
         barAggregation: 'original',
         limit: 500,
@@ -251,7 +251,7 @@ describe('SourceRouter', () => {
         fallbackCalled = true
         return {
           instrumentId: 'baostock:stock:600519',
-          period: 'daily',
+          period: 'D',
           adjustment: 'none',
           barAggregation: 'original',
           timezone: 'Asia/Shanghai',
@@ -270,7 +270,7 @@ describe('SourceRouter', () => {
         instrument: baseInstrument,
         symbol: baseInstrument.symbol,
         exchange: baseInstrument.exchange,
-        period: 'daily',
+        period: 'D',
         adjustment: 'none',
         barAggregation: 'original',
         limit: 500,
@@ -301,7 +301,7 @@ describe('SourceRouter', () => {
     const promise = router.bars({
       symbol: baseInstrument.symbol,
       exchange: baseInstrument.exchange,
-      period: 'daily',
+      period: 'D',
       adjustment: 'none',
       barAggregation: 'original',
       limit: 500,
@@ -332,7 +332,7 @@ describe('SourceRouter', () => {
     await expect(
       new SourceRouter(registry).bars({
         symbol: '600519',
-        period: 'daily',
+        period: 'D',
         adjustment: 'none',
         barAggregation: 'original',
         limit: 10,
@@ -374,7 +374,7 @@ describe('SourceRouter', () => {
     await expect(
       new SourceRouter(registry).bars({
         symbol: '600519',
-        period: 'daily',
+        period: 'D',
         adjustment: 'none',
         barAggregation: 'original',
         limit: 10,
@@ -408,7 +408,7 @@ describe('SourceRouter', () => {
         ],
         fetchBars: async ({ instrument }) => ({
           instrumentId: instrument.id,
-          period: 'daily',
+          period: 'D',
           adjustment: 'none',
           barAggregation: 'original',
           timezone: 'Asia/Shanghai',
@@ -423,7 +423,7 @@ describe('SourceRouter', () => {
       symbol: baseInstrument.symbol,
       exchange: baseInstrument.exchange,
       instrumentType: baseInstrument.instrumentType,
-      period: 'daily',
+      period: 'D',
       adjustment: 'none',
       barAggregation: 'original',
       limit: 500,
@@ -447,13 +447,13 @@ describe('SourceRouter', () => {
       // 源声明的 instrumentTypes 不含 unknown：修复前会因此把 gotdx 整源筛掉。
       capabilities: {
         instrumentTypes: [InstrumentType.Index],
-        bars: { periods: ['daily'], adjustments: ['none'] },
+        bars: { periods: ['D'], adjustments: ['none'] },
       },
       fetchBars: async ({ instrument }) => {
         fetched = true
         return {
           instrumentId: instrument.id,
-          period: 'daily' as const,
+          period: 'D' as const,
           adjustment: 'none' as const,
           barAggregation: 'original' as const,
           timezone: 'Asia/Shanghai',
@@ -470,7 +470,7 @@ describe('SourceRouter', () => {
       symbol: unknownInstrument.symbol,
       exchange: unknownInstrument.exchange,
       instrumentType: unknownInstrument.instrumentType,
-      period: 'daily',
+      period: 'D',
       adjustment: 'none',
       barAggregation: 'original',
       limit: 500,

@@ -2,33 +2,16 @@
 import type { ScriptMarketSession, ScriptSessionRange, ScriptTimeContext } from './time.js'
 
 const DAY = 86_400_000
-const ALIASES: Readonly<Record<string, string>> = {
-  '1min': '1',
-  '5min': '5',
-  '15min': '15',
-  '30min': '30',
-  '60min': '60',
-  '4h': '240',
-  daily: '1D',
-  weekly: '1W',
-  monthly: '1M',
-  quarterly: '3M',
-  yearly: '12M',
-  D: '1D',
-  W: '1W',
-  M: '1M',
-}
 
-/** 将宿主周期名转换为Pine周期字符串。 */
-function pinePeriod(value: string): string {
-  return ALIASES[value] ?? value
-}
-
-/** 周期比较仅用于合法性检查；实际月边界使用日历，绝不按30天分桶。 */
+/**
+ * 周期比较仅用于合法性检查；实际月边界使用日历，绝不按30天分桶。
+ *
+ * 周期写法与宿主 `KLinePeriod` 完全一致：分钟是裸数字，日/周/月是 `D`/`W`/`M`。
+ */
 export function timeframeSeconds(value: string): number {
-  const match = /^(\d+)([SDWM]?)$/.exec(pinePeriod(value))
+  const match = /^(\d*)([SDWM]?)$/.exec(value)
   if (!match) throw new TypeError(`未知周期：${value}`)
-  const count = Number(match[1])
+  const count = match[1] ? Number(match[1]) : 1
   if (!(count > 0)) throw new TypeError('周期必须大于0')
   return count * ({ S: 1, D: 86400, W: 604800, M: 2629800 }[match[2]!] ?? 60)
 }
@@ -280,10 +263,10 @@ export function timeValue(
   const dayIndex = active?.day ?? local.dayIndex
   const tradingDay = dayIndex + (active && active.range.close > 1440 ? 1 : 0)
   if (mode === 'tradingday') return tradingDay * DAY
-  const normalized = pinePeriod(period || context.period)
-  const match = /^(\d+)([SDWM]?)$/.exec(normalized)
+  const normalized = period || context.period
+  const match = /^(\d*)([SDWM]?)$/.exec(normalized)
   if (!match) throw new TypeError(`未知周期：${period}`)
-  const count = Number(match[1])
+  const count = match[1] ? Number(match[1]) : 1
   const unit = match[2]
   let start: number
   let end: number

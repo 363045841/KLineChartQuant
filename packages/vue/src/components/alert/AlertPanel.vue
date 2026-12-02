@@ -81,8 +81,8 @@
                   <BaseTooltip :content="row.paramsHint" placement="top">
                     <BaseIconButton
                       class="alert-rule__action"
-                      :label="`编辑参数：${row.label}`"
-                      :disabled="row.paramsState === 'no-params'"
+                      :label="`编辑警报：${row.label}`"
+                      :disabled="row.paramsState === 'no-script'"
                       @click="openEditor(row.rule.id)"
                     >
                       <IconTablerSettings aria-hidden="true" />
@@ -132,12 +132,14 @@
       :alerts="templateDraft.alerts"
       :script="templateDraft.script"
       :target="templateDraft.target"
+      :sample="sample"
       @close="templateOpen = false"
     />
 
     <AlertRuleEditor
       v-if="editor"
       :editor="editor"
+      :sample="sample"
       @close="closeEditor"
     />
   </section>
@@ -191,6 +193,8 @@
   const symbolCatalog = useControllerSignal(controllerRef, (ctrl) => ctrl.symbolCatalog, () => [])
   const data = useControllerSignal(controllerRef, (ctrl) => ctrl.data, () => [])
   const currentSpec = computed<SymbolSpec | null>(() => symbols.value[0] ?? null)
+  /** 消息模板预览使用图表末根 K 线；没有行情时 undefined。 */
+  const sample = computed(() => data.value.at(-1))
   const instrumentPool = computed<readonly SymbolItem[]>(() =>
     symbolCatalog.value.map(fromSymbolInfo),
   )

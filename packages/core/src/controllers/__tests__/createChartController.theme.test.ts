@@ -140,12 +140,12 @@ describe('createChartController mount theme', () => {
     const first = await createChartController({
       container: firstContainer,
       market: host,
-      symbols: [{ instrument: firstInstrument, period: 'daily' }],
+      symbols: [{ instrument: firstInstrument, period: 'D' }],
     })
     const second = await createChartController({
       container: secondContainer,
       market: host,
-      symbols: [{ instrument: secondInstrument, period: 'daily' }],
+      symbols: [{ instrument: secondInstrument, period: 'D' }],
     })
     await vi.waitFor(() => expect(first.getData()).toHaveLength(30))
     await vi.waitFor(() => expect(second.getData()).toHaveLength(30))
@@ -156,7 +156,7 @@ describe('createChartController mount theme', () => {
     expect(second.agent.getContext()).toMatchObject({ symbol: 'B' })
     first.setTheme('light')
 
-    await first.setPrimaryMarket({ instrument: secondInstrument, period: 'daily' })
+    await first.setPrimaryMarket({ instrument: secondInstrument, period: 'D' })
     await vi.waitFor(() => expect(first.getData()).toHaveLength(30))
     const afterData = first.agent.getContext()
     expect(afterData.symbol).toBe('B')

@@ -41,6 +41,7 @@ import {
   type AlertTriggerDraft,
 } from '../types.js'
 import { alertStatus } from './alertStatus.js'
+import { createAlertTemplateValues, renderAlertTemplate } from '../template.js'
 
 interface AlertServiceDependencies {
   readonly hub: CalculationHub
@@ -156,22 +157,32 @@ function canEvaluate(
   return status === 'active' || status === 'error'
 }
 
-/** 把脚本事件渲染成一条待追加的触发记录。 */
+/** 把脚本事件按规则的模板渲染成一条待追加的触发记录。 */
 function makeTrigger(
   rule: AlertRule,
   event: ScriptAlertEvent,
   triggeredAt: number,
 ): AlertTriggerDraft {
-  const tokens = new Map([
-    ['ticker', rule.instrument.symbol],
-    ['interval', rule.period],
-    ['close', String(event.price)],
-    ['time', String(event.barTime)],
-    ['message', event.message],
-  ])
-  const message = rule.message.replace(
-    /\{\{(\w+)\}\}/g,
-    (token, name: string) => tokens.get(name) ?? token,
+  const message = renderAlertTemplate(
+    rule.message,
+    createAlertTemplateValues({
+      ticker: rule.instrument.symbol,
+      exchange: rule.instrument.exchange,
+      interval: rule.period,
+      name: rule.name,
+      message: event.message,
+      bar: {
+        open: event.open,
+        high: event.high,
+        low: event.low,
+        close: event.price,
+        volume: event.volume,
+      },
+      barTime: event.barTime,
+      firedAt: triggeredAt,
+      ...(event.condition === undefined ? {} : { condition: event.condition }),
+      ...(event.level === undefined ? {} : { level: event.level }),
+    }),
   )
   return {
     ruleId: rule.id,

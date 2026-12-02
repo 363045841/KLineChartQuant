@@ -28,6 +28,7 @@ import { createPreparedScript } from '../../execution/impl/createPreparedScript.
 import {
   FIELD_READERS,
   readAlertBinding,
+  readAlertContext,
   readPlotName,
   realtimeEventTime,
   toOhlcPlotPoint,
@@ -275,8 +276,8 @@ function mountHostFunctions(vm: QuickJSContext, state: QuickJSState, timeout: Sc
   vm.setProp(vm.global, '__eventTime', eventTime)
   eventTime.dispose()
 
-  // 脚本写 `alert(message)` 就能产生一个实时事件；指标脚本调用直接报错。
-  const alert = vm.newFunction('alert', (messageHandle) => {
+  // 脚本写 `alert(message, context)` 就能产生一个实时事件；指标脚本调用直接报错。
+  const alert = vm.newFunction('alert', (messageHandle, contextHandle) => {
     if (state.kind !== 'alert') {
       throw new Error('alert 只能在 defineAlert 声明的脚本中调用')
     }
@@ -287,6 +288,11 @@ function mountHostFunctions(vm: QuickJSContext, state: QuickJSState, timeout: Sc
         message: String(vm.dump(messageHandle)),
         barTime: bar.time,
         price: bar.close,
+        open: bar.open,
+        high: bar.high,
+        low: bar.low,
+        volume: bar.volume,
+        ...readAlertContext(contextHandle === undefined ? undefined : vm.dump(contextHandle)),
       }),
     )
     return vm.undefined

@@ -37,6 +37,7 @@ import { createScriptConsole } from '../../impl/createScriptConsole.js'
 import {
   FIELD_READERS,
   readAlertBinding,
+  readAlertContext,
   readPlotName,
   realtimeEventTime,
   toOhlcPlotPoint,
@@ -131,7 +132,7 @@ function createScope(state: NativeState): Record<string, unknown> {
     if (state.index < 0) throw new ScriptExecutionError('compile', `${kind} 只能在 onBar 中调用`)
   }
   /** 产生一个实时警报事件；只有警报脚本可以使用。 */
-  function alertEvent(message: unknown): void {
+  function alertEvent(message: unknown, context?: unknown): void {
     if (state.kind !== 'alert')
       throw new ScriptExecutionError('run', 'alert 只能在 defineAlert 声明的脚本中调用')
     const bar = state.bars[state.index]
@@ -141,6 +142,11 @@ function createScope(state: NativeState): Record<string, unknown> {
         message: String(message),
         barTime: bar.time,
         price: bar.close,
+        open: bar.open,
+        high: bar.high,
+        low: bar.low,
+        volume: bar.volume,
+        ...readAlertContext(context),
       }),
     )
   }

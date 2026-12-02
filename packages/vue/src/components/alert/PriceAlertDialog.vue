@@ -117,6 +117,11 @@
         :selected="draft.channels"
         @select="toggle('channels', $event)"
       />
+      <AlertMessageField
+        v-model="draft.message"
+        :placeholders="placeholders"
+        :preview="preview"
+      />
     </div>
 
     <template #footer>
@@ -136,24 +141,27 @@
   import BaseField from '@vue-src/components/common/form/BaseField.vue'
   import BaseDateTimeInput from '@vue-src/components/common/form/BaseDateTimeInput.vue'
   import BaseInput from '@vue-src/components/common/form/BaseInput.vue'
-  import { type PriceAlertTarget, usePriceAlertForm } from '@vue-src/composables/alerts/usePriceAlertForm.js'
+  import { type PriceAlertTarget, type AlertPreviewBar, usePriceAlertForm } from '@vue-src/composables/alerts/usePriceAlertForm.js'
   import { useToast } from '@vue-src/composables/toast/useToast.js'
+  import AlertMessageField from './AlertMessageField.vue'
   import AlertSelectField from './AlertSelectField.vue'
 
   const props = defineProps<{
     alerts: AlertService
     script: AlertScriptDefinition
     target: PriceAlertTarget
+    /** 图表末根 K 线；没有行情时预览为空。 */
+    sample?: AlertPreviewBar
   }>()
   const emit = defineEmits<{ close: [] }>()
   const toast = useToast()
   const editing = props.target.mode === 'edit'
   const {
     draft, name, conditions, sessions, periodOptions,
-    frequencies, weekdays, channels,
+    frequencies, weekdays, channels, placeholders, preview,
     expirationMin, expirationPresets, setExpiration,
     input, selectCondition, selectFrequency, toggle, submit,
-  } = usePriceAlertForm(props.alerts, props.script, props.target)
+  } = usePriceAlertForm(props.alerts, props.script, props.target, { sample: props.sample })
 
   const expirationOptions = [{ id: 'never', label: '永不' }, { id: 'date', label: '指定时间' }]
 

@@ -22,7 +22,7 @@ function instrument(overrides: Partial<InstrumentDescriptor> = {}): InstrumentDe
     name: '贵州茅台',
     instrumentType: 'stock',
     exchange: 'SSE',
-    capabilities: { bars: { periods: ['daily'], adjustments: ['none'] } },
+    capabilities: { bars: { periods: ['D'], adjustments: ['none'] } },
     ...overrides,
   }
 }
@@ -31,7 +31,7 @@ function instrument(overrides: Partial<InstrumentDescriptor> = {}): InstrumentDe
 function barSeries(overrides: Partial<BarSeries> = {}): BarSeries {
   return {
     instrumentId: 'tdx:stock:600519',
-    period: 'daily',
+    period: 'D',
     adjustment: 'none',
     barAggregation: 'original',
     timezone: TIMEZONE,
@@ -120,7 +120,7 @@ describe('formatBars', () => {
     {
       name: '日内用带偏移的 RFC 3339 列',
       series: barSeries({
-        period: '1min',
+        period: '1',
         data: [{ timestamp: MINUTE_BAR, open: 1, high: 2, low: 0.5, close: 1.5, volume: 100 }],
       }),
       expected: '| 2026-11-18T09:31:00+08:00 | 1 | 2 | 0.5 | 1.5 | 100 |',

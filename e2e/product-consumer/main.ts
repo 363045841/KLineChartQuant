@@ -34,7 +34,7 @@ createApp({
               agent: query.get('agent') !== '0',
               scripts: query.get('scripts') !== '0',
               instrument: fixture.instrument,
-              period: 'daily',
+              period: 'D',
               chart: {
                 leftAxisWidth: 60,
                 settings: { theme: 'light', rendererBackend: 'canvas' },

@@ -132,7 +132,7 @@ it('应用模板只替换指标与副图，商品与周期保持不变', async (
   try {
     registerTestIndicator('MACD')
     own.kernel.actions.setSymbols([
-      makeSymbolSpec({ symbol: 'BTCUSDT', market: 'crypto', period: '4h' }),
+      makeSymbolSpec({ symbol: 'BTCUSDT', market: 'crypto', period: '240' }),
     ])
     addSubIndicator(own.kernel, 'MACD', { fast: 12, slow: 26 })
     await own.manager.initialize()

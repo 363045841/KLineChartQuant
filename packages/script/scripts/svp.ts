@@ -58,7 +58,7 @@ defineIndicator({
           close,
           volume,
           sessionMode === 'custom'
-            ? timeOpen('1D', sessionHours, sessionTimezone || undefined)
+            ? timeOpen('D', sessionHours, sessionTimezone || undefined)
             : sessionMode === 'regular' && !session.isMarket
               ? Number.NaN
               : timeTradingDay,

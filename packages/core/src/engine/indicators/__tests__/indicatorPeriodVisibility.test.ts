@@ -10,10 +10,10 @@ import { isIndicatorVisibleOnPeriod, parseIndicatorPeriod } from '../indicatorPe
 
 describe('parseIndicatorPeriod', () => {
   it.each([
-    { period: '15min', expected: { unit: 'minute', value: 15 } },
-    { period: '4h', expected: { unit: 'hour', value: 4 } },
-    { period: 'daily', expected: { unit: 'day', value: 1 } },
-    { period: 'weekly', expected: { unit: 'week', value: 1 } },
+    { period: '15', expected: { unit: 'minute', value: 15 } },
+    { period: '240', expected: { unit: 'hour', value: 4 } },
+    { period: 'D', expected: { unit: 'day', value: 1 } },
+    { period: 'W', expected: { unit: 'week', value: 1 } },
     { period: 'bogus', expected: undefined },
   ])('解析 $period', ({ period, expected }) => {
     expect(parseIndicatorPeriod(period)).toEqual(expected)
@@ -26,15 +26,15 @@ describe('isIndicatorVisibleOnPeriod', () => {
     { unit: 'minute', min: 5, max: 30 },
   ] satisfies IndicatorMetadata['visiblePeriods']
   it.each([
-    { scenario: '未配置', period: 'daily', ranges: undefined, visible: true },
-    { scenario: '空配置', period: 'daily', ranges: [], visible: true },
-    { scenario: '匹配分钟', period: '5min', ranges: units, visible: true },
-    { scenario: '匹配小时', period: '4h', ranges: units, visible: true },
-    { scenario: '单位不匹配', period: 'daily', ranges: units, visible: false },
-    { scenario: '低于下限', period: '1min', ranges: bounded, visible: false },
-    { scenario: '等于下限', period: '5min', ranges: bounded, visible: true },
-    { scenario: '等于上限', period: '30min', ranges: bounded, visible: true },
-    { scenario: '高于上限', period: '60min', ranges: bounded, visible: false },
+    { scenario: '未配置', period: 'D', ranges: undefined, visible: true },
+    { scenario: '空配置', period: 'D', ranges: [], visible: true },
+    { scenario: '匹配分钟', period: '5', ranges: units, visible: true },
+    { scenario: '匹配小时', period: '240', ranges: units, visible: true },
+    { scenario: '单位不匹配', period: 'D', ranges: units, visible: false },
+    { scenario: '低于下限', period: '1', ranges: bounded, visible: false },
+    { scenario: '等于下限', period: '5', ranges: bounded, visible: true },
+    { scenario: '等于上限', period: '30', ranges: bounded, visible: true },
+    { scenario: '高于上限', period: '60', ranges: bounded, visible: false },
   ])('$scenario', ({ period, ranges, visible }) => {
     expect(isIndicatorVisibleOnPeriod(period, ranges)).toBe(visible)
   })
@@ -87,7 +87,7 @@ describe('renderer layer gating', () => {
       axisId: 'main',
     })
     expect(assembled.id).toContain('fake_main')
-    for (const [index, period] of ['daily', '5min'].entries()) {
+    for (const [index, period] of ['D', '5'].entries()) {
       assembled.paint({ ...createMockRenderContext({ period }), paneId: 'main', clear: false })
       expect(paint).toHaveBeenCalledTimes(calls[index]!)
     }
@@ -102,12 +102,12 @@ describe('renderer layer gating', () => {
       indicatorId: 'fake',
       instanceId: 'fake_main',
       axisId: 'main',
-      timeframeVisibility: { mode: 'above', period: '5min' },
+      timeframeVisibility: { mode: 'above', period: '5' },
     })
-    for (const period of ['1min', 'daily', '5min']) {
+    for (const period of ['1', 'D', '5']) {
       assembled.paint({ ...createMockRenderContext({ period }), paneId: 'main', clear: false })
     }
-    expect(paint).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ period: '5min' }))
+    expect(paint).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ period: '5' }))
   })
 })
 

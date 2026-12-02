@@ -169,9 +169,9 @@ Comparison legends expose the real price, change relative to the comparison base
 
 ```typescript
 const instrument = await marketData.resolveInstrument('baostock', 'sh.600000')
-chart.setPrimaryMarket({ instrument, period: 'daily' })
+chart.setPrimaryMarket({ instrument, period: 'D' })
 
-chart.addComparisonSymbol({ symbol: '000002', market: 'CN', period: 'daily' })
+chart.addComparisonSymbol({ symbol: '000002', market: 'CN', period: 'D' })
 chart.removeComparisonSymbol('000002')
 chart.setPrimaryMarket({ instrument, period: 'timeshare' }, { date: 20240102 })
 ```

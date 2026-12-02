@@ -6,7 +6,7 @@ import type { DrawingObject } from '../../types'
 import { DrawingStore } from '../impl/DrawingStore'
 
 describe('DrawingStore projection', () => {
-  const scope = (workspaceId: 'kline' | 'timeshare' = 'kline', period = 'daily') => ({
+  const scope = (workspaceId: 'kline' | 'timeshare' = 'kline', period = 'D') => ({
     paneId: 'main',
     workspaceId,
     symbolKey: undefined,
@@ -63,15 +63,15 @@ describe('DrawingStore projection', () => {
   it('filters drawings by the stored timeframe rule', () => {
     const state = createDrawingState()
     state.actions.setDrawings([
-      createTrendLine('above', { timeframeVisibility: { mode: 'above', period: '60min' } }),
+      createTrendLine('above', { timeframeVisibility: { mode: 'above', period: '60' } }),
     ])
     const store = new DrawingStore({
       drawings$: state.readonly.drawings,
       selectedDrawingIds$: state.readonly.selectedDrawingIds,
     })
 
-    expect(store.getVisibleByPane(scope('kline', 'daily')).map((d) => d.id)).toEqual(['above'])
-    expect(store.getVisibleByPane(scope('kline', '5min'))).toEqual([])
+    expect(store.getVisibleByPane(scope('kline', 'D')).map((d) => d.id)).toEqual(['above'])
+    expect(store.getVisibleByPane(scope('kline', '5'))).toEqual([])
   })
 
   it('merges session overlay for paint without changing kernel signal', () => {

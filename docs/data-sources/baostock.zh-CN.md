@@ -20,7 +20,7 @@ pnpm setup:backends   # 幂等：目录已存在则跳过
 
 - fetcher 名：`baostock`（`packages/core/src/data/provider/impl/sources/baostock.ts`）
 - 默认地址：`http://localhost:8000`，请求 `/api/stock/kdata`
-- 支持周期：`daily` / `weekly` / `monthly`、`5min` / `15min` / `30min` / `60min`
+- 支持周期：`D` / `W` / `M`、`5` / `15` / `30` / `60`
 - 复权：`none`（3）/ `qfq`（2）/ `hfq`（1）
 - 语义配置 `source` 字段取值：`baostock`
 - 运行时可通过 `setFetcherBaseUrl('baostock', ...)` 覆盖默认地址

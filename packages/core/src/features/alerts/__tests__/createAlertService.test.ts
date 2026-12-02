@@ -12,8 +12,11 @@ import {
   type AlertStore,
 } from '../index.js'
 
-const instrument = makeSymbolSpec({ id: 'BTC', symbol: 'BTCUSDT', source: 'binance', period: '1min', adjust: 'none' }).instrument
-const symbol = { instrument, period: '1min', adjust: 'none' }
+const instrument = {
+  ...makeSymbolSpec({ id: 'BTC', symbol: 'BTCUSDT', source: 'binance', period: '1', adjust: 'none' }).instrument,
+  exchange: 'BINANCE',
+}
+const symbol = { instrument, period: '1', adjust: 'none' }
 const identity = resolveBarsSelection(symbol, 'original')
 const draft: AlertDraft = {
   editorKind: 'script',
@@ -21,7 +24,7 @@ const draft: AlertDraft = {
   definitionId: 'PriceCross',
   inputs: {},
   instrument,
-  period: '1min',
+  period: '1',
   adjust: 'none',
   message: '{{message}}',
   channels: ['in-app'],
@@ -48,7 +51,7 @@ async function setup(frequency: AlertFrequency, options: { maxLogs?: number } = 
         observed(inputs, data.at(-1)?.close)
         const bar = data.at(-1)!
         return { series: undefined, alerts: (payloads.get(bar.close) ?? []).map((price) =>
-          ({ barTime: bar.timestamp, price, message: String(price) })) }
+          ({ barTime: bar.timestamp, price, message: String(price), open: bar.open, high: bar.high, low: bar.low, volume: bar.volume ?? 0, condition: 'cross', level: price })) }
       },
     }),
   })
@@ -112,9 +115,27 @@ describe('alert rules', () => {
     }
   })
 
-  it('filters rules by bound series and projects them independently', async () => {
-    const { hub, service } = await setup('all')
-    const otherInstrument = makeSymbolSpec({ id: 'ETH', symbol: 'ETHUSDT', source: 'binance', period: '1min', adjust: 'none' }).instrument
+  it('renders the delivery template from the event and rule snapshot', async () => {
+    const { hub, service, push } = await setup('once')
+    try {
+      service.create({
+        ...draft,
+        message:
+          '{{ticker}} {{exchange}} {{interval}} {{condition}} {{level}} {{close}} {{volume}} {{message}}',
+      })
+      push(10, [42])
+      await vi.waitFor(() => expect(service.triggers.peek()).toHaveLength(1))
+      expect(service.triggers.peek()[0]?.message).toBe(
+        'BTCUSDT BINANCE 1 cross 42.00 42.00 0.00 42',
+      )
+    } finally {
+      await service.dispose()
+      hub.dispose()
+    }
+  })
+
+  it('filters rules by bound series and projects them independently', async () => {    const { hub, service } = await setup('all')
+    const otherInstrument = makeSymbolSpec({ id: 'ETH', symbol: 'ETHUSDT', source: 'binance', period: '1', adjust: 'none' }).instrument
     try {
       expect(() => service.create({ ...draft, editorKind: 'price-alert' })).toThrow('Invalid alert editor and script combination')
       const btc = service.create(draft)
@@ -125,7 +146,7 @@ describe('alert rules', () => {
       })
       expect(service.list({ symbol })).toEqual([btc])
       expect(
-        service.list({ symbol: { instrument: otherInstrument, period: '1min', adjust: 'none' } }),
+        service.list({ symbol: { instrument: otherInstrument, period: '1', adjust: 'none' } }),
       ).toEqual([eth])
       expect(service.list()).toHaveLength(2)
       service.remove(btc.id)
@@ -161,8 +182,8 @@ describe('alert rules', () => {
   })
 
   it('keeps one global rolling window of triggers across rules', async () => {
-    const otherInstrument = makeSymbolSpec({ id: 'ETH', symbol: 'ETHUSDT', source: 'binance', period: '1min', adjust: 'none' }).instrument
-    const ethIdentity = resolveBarsSelection({ instrument: otherInstrument, period: '1min', adjust: 'none' }, 'original')
+    const otherInstrument = makeSymbolSpec({ id: 'ETH', symbol: 'ETHUSDT', source: 'binance', period: '1', adjust: 'none' }).instrument
+    const ethIdentity = resolveBarsSelection({ instrument: otherInstrument, period: '1', adjust: 'none' }, 'original')
     const { hub, service, pushOn } = await setup('all', { maxLogs: 3 })
     try {
       service.create(draft)
@@ -180,8 +201,8 @@ describe('alert rules', () => {
   })
 
   it('clears history per rule and keeps the remaining window', async () => {
-    const otherInstrument = makeSymbolSpec({ id: 'ETH', symbol: 'ETHUSDT', source: 'binance', period: '1min', adjust: 'none' }).instrument
-    const ethIdentity = resolveBarsSelection({ instrument: otherInstrument, period: '1min', adjust: 'none' }, 'original')
+    const otherInstrument = makeSymbolSpec({ id: 'ETH', symbol: 'ETHUSDT', source: 'binance', period: '1', adjust: 'none' }).instrument
+    const ethIdentity = resolveBarsSelection({ instrument: otherInstrument, period: '1', adjust: 'none' }, 'original')
     const { hub, service, pushOn } = await setup('all')
     try {
       const btc = service.create(draft)
@@ -219,7 +240,7 @@ describe('alert rules', () => {
       createdAt: 0,
     })
     await store.triggers.append({
-      ruleId: 'rule', triggeredAt: 500, barTime: 100, ticker: 'BTCUSDT', period: '1min', price: 1, message: 'fired',
+      ruleId: 'rule', triggeredAt: 500, barTime: 100, ticker: 'BTCUSDT', period: '1', price: 1, message: 'fired',
     })
     const service = await createAlertService({
       hub,
@@ -255,13 +276,13 @@ describe('alert rules', () => {
         definitionId, identity: definitionIdentity, dependency: { kind: 'stateful' },
         compute(data) {
           const bar = data.at(-1)!
-          return { series: undefined, alerts: [{ barTime: bar.timestamp, price: bar.close, message: 'x' }] }
+          return { series: undefined, alerts: [{ barTime: bar.timestamp, price: bar.close, message: 'x', open: bar.open, high: bar.high, low: bar.low, volume: bar.volume ?? 0 }] }
         },
       }),
     })
     await store.rules.put({ ...draft, id: 'rule', enabled: true, createdAt: 0 })
     await store.triggers.append({
-      ruleId: 'rule', triggeredAt: 500, barTime: 100, ticker: 'BTCUSDT', period: '1min', price: 1, message: 'fired',
+      ruleId: 'rule', triggeredAt: 500, barTime: 100, ticker: 'BTCUSDT', period: '1', price: 1, message: 'fired',
     })
     const service = await createAlertService({
       hub, definitions, store, acquireBars: () => () => {}, clock: { now: () => 1000 }, onError: vi.fn(),

@@ -122,10 +122,10 @@ describe('time formatter', () => {
 
 describe('time axis ticks', () => {
   it.each([
-    ['5min', 'day'],
-    ['4h', 'day'],
-    ['daily', 'month'],
-    ['weekly', 'year'],
+    ['5', 'day'],
+    ['240', 'day'],
+    ['D', 'month'],
+    ['W', 'year'],
   ] as const)('%s 使用 %s 刻度', (period, unit) => {
     expect(resolveTimeTickUnit(period)).toBe(unit)
   })

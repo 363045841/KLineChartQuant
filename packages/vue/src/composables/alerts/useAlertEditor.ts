@@ -57,7 +57,7 @@ export function useAlertEditor(
       reportError(`脚本不可用：${rule.definitionId}`)
       return
     }
-    if (state !== 'ready') return
+    if (state !== 'ready' && state !== 'no-params') return
     reportError(null)
     selection.value = { alerts: service, id }
   }

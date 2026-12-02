@@ -41,7 +41,7 @@ beforeEach(async () => {
     layoutStorageId: crypto.randomUUID(),
     market,
     definitions,
-    symbols: [{ instrument, period: 'daily' }],
+    symbols: [{ instrument, period: 'D' }],
   }
 })
 

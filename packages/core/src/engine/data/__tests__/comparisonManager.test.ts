@@ -90,7 +90,7 @@ describe('ComparisonManager runtime projection', () => {
     harness.setSpecs([first])
     expect(harness.manager.specs).toEqual([first])
 
-    harness.setSpecs([spec('B', { source: 'custom', period: 'weekly' })])
+    harness.setSpecs([spec('B', { source: 'custom', period: 'W' })])
     expect(harness.manager.specs[0]?.instrument.symbol).toBe('B')
   })
 
@@ -109,7 +109,7 @@ describe('ComparisonManager runtime projection', () => {
     harness.setSpecs([
       spec('000001', { market: 'CN', exchange: 'SH', source: 'gotdx' }),
       spec('000001', { market: 'CN', exchange: 'SH', source: 'baostock' }),
-      spec('000001', { market: 'HK', exchange: 'HKEX', source: 'gotdx', period: 'weekly' }),
+      spec('000001', { market: 'HK', exchange: 'HKEX', source: 'gotdx', period: 'W' }),
     ])
 
     harness.manager.reconcile()

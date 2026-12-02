@@ -1,5 +1,11 @@
 /** 价格警报表单从脚本声明读取条件、时段与参数约束，提交到唯一的警报服务。 */
-import { formatLegendPrice } from '@363045841yyt/klinechart-core'
+import {
+  createAlertTemplateValues,
+  formatLegendPrice,
+  renderAlertTemplate,
+} from '@363045841yyt/klinechart-core'
+import { formatKLinePeriod } from '@vue-src/composables/market/periodLabels.js'
+import { alertPlaceholders } from './placeholders.js'
 import type {
   AlertChannel,
   AlertDraft,
@@ -43,6 +49,23 @@ const EXPIRATION_PRESETS = [
   { label: '1 周', days: 7 },
 ] as const
 
+/** 模板预览使用的一根 K 线；来自图表已加载数据。 */
+export interface AlertPreviewBar {
+  readonly timestamp: number
+  readonly open: number
+  readonly high: number
+  readonly low: number
+  readonly close: number
+  readonly volume?: number
+}
+
+/** 新建规则的默认消息；通道条件没有单一价位，不写 level。 */
+function defaultMessage(kind: 'price' | 'channel' | 'change'): string {
+  return kind === 'channel'
+    ? '{{ticker}} {{condition}}（{{interval}}），最新价 {{close}}'
+    : '{{ticker}} {{condition}} {{level}}（{{interval}}），最新价 {{close}}'
+}
+
 /** 新建用右键价格，编辑用实例快照。 */
 export type PriceAlertTarget =
   | { readonly mode: 'create'; readonly spec: Pick<AlertDraft, 'instrument' | 'period' | 'adjust'>; readonly priceText: string }
@@ -75,6 +98,7 @@ export function usePriceAlertForm(
   alerts: AlertService,
   script: AlertScriptDefinition,
   target: PriceAlertTarget,
+  previewOptions: { readonly sample?: AlertPreviewBar },
 ) {
   const rule = target.mode === 'edit' ? target.rule : undefined
   const spec = target.mode === 'edit' ? target.rule : target.spec
@@ -110,7 +134,7 @@ export function usePriceAlertForm(
   }))
   const periods = spec.instrument.capabilities.bars?.periods
   if (!periods?.some((period) => period === spec.period)) throw new Error(`品种不支持周期 ${spec.period}`)
-  const periodOptions = periods.map((period) => ({ id: period, label: period }))
+  const periodOptions = periods.map((period) => ({ id: period, label: formatKLinePeriod(period) }))
 
   /** 通道以右键价格为中轴展开；宽度取脚本自己的默认涨跌幅，不另写一份常量。 */
   function channelRange(priceText: string): { lower: string; upper: string } {
@@ -143,6 +167,7 @@ export function usePriceAlertForm(
     expires: initialExpiration === undefined ? 'never' : 'date',
     expiresAt: expirationText,
     channels,
+    message: rule?.message ?? defaultMessage(condition.kind),
   })
   const nameOverride = ref<string | null>(rule?.name ?? null)
   const name = computed({
@@ -155,6 +180,45 @@ export function usePriceAlertForm(
       : condition.kind === 'channel' ? `${draft.lower}–${draft.upper}`
       : `${draft.percent}% · ${draft.bars} 根 K 线`
     return `${spec.instrument.symbol} ${condition.label} ${target}`
+  })
+
+  /** 可选占位符：通道条件没有单一价位。 */
+  const placeholders = computed(() =>
+    alertPlaceholders(draft.condition.kind === 'channel' ? ['level'] : []),
+  )
+
+  /** 用图表末根 K 线渲染预览；没有行情时返回空串，不伪造读数。 */
+  const preview = computed(() => {
+    const sample = previewOptions.sample
+    if (!sample) return ''
+    const kind = draft.condition.kind
+    // 涨跌条件的真实基线是 close[bars]，预览用末根收盘价近似。
+    const level = kind === 'price'
+      ? Number(draft.price)
+      : kind === 'change'
+        ? sample.close * (1 + (Number(draft.percent) / 100) * (draft.condition.id === '上涨' ? 1 : -1))
+        : undefined
+    return renderAlertTemplate(
+      draft.message,
+      createAlertTemplateValues({
+        ticker: spec.instrument.symbol,
+        exchange: spec.instrument.exchange,
+        interval: draft.period,
+        name: name.value,
+        message: `${draft.condition.label} ${formatLegendPrice(sample.close)}`,
+        bar: {
+          open: sample.open,
+          high: sample.high,
+          low: sample.low,
+          close: sample.close,
+          volume: sample.volume ?? 0,
+        },
+        barTime: sample.timestamp,
+        firedAt: Date.now(),
+        condition: draft.condition.label,
+        ...(level !== undefined && Number.isFinite(level) ? { level } : {}),
+      }),
+    )
   })
 
   /** 通过脚本参数的范围统一校验数值字段。 */
@@ -206,6 +270,8 @@ export function usePriceAlertForm(
   /** 共用校验与参数编码，按表单模式提交。 */
   function submit(): void {
     if (draft.channels.length === 0) throw new Error('至少选择一个推送渠道')
+    const message = draft.message.trim()
+    if (!message) throw new Error('消息不能为空')
     const keepsExpiration = initialExpiration !== undefined && draft.expiresAt === expirationText
     const expiresAt = draft.expires === 'date'
       ? keepsExpiration ? initialExpiration : Date.parse(draft.expiresAt)
@@ -219,6 +285,7 @@ export function usePriceAlertForm(
       inputs: { ...conditionInputs(), ...sessionInputs() },
       frequency: draft.frequency,
       channels: draft.channels,
+      message,
     }
     if (target.mode === 'edit') {
       alerts.update(target.rule.id, { ...fields, expiresAt: expiresAt ?? null })
@@ -230,7 +297,6 @@ export function usePriceAlertForm(
         instrument: spec.instrument,
         adjust: spec.adjust,
         expiresAt,
-        message: '{{message}}',
       })
     }
   }
@@ -261,6 +327,7 @@ export function usePriceAlertForm(
   return {
     draft, name, conditions, sessions, periodOptions,
     frequencies: FREQUENCIES, weekdays: WEEKDAYS, channels: CHANNELS,
+    placeholders, preview,
     expirationMin, expirationPresets: EXPIRATION_PRESETS, setExpiration,
     input, selectCondition, selectFrequency, toggle, submit,
   }

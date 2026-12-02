@@ -30,7 +30,7 @@ export function createDataSourceFixture(bars: readonly KLineData[], realtime = t
     sessionId: 'CN',
     timezone: 'Asia/Shanghai',
     capabilities: {
-      bars: { periods: ['daily', '1min'], adjustments: ['none'] },
+      bars: { periods: ['D', '1'], adjustments: ['none'] },
       liveBars: realtime,
     },
   }))
@@ -39,7 +39,7 @@ export function createDataSourceFixture(bars: readonly KLineData[], realtime = t
     name: 'Test data source',
     capabilities: {
       instrumentTypes: ['stock'],
-      bars: { periods: ['daily', '1min'], adjustments: ['none'] },
+      bars: { periods: ['D', '1'], adjustments: ['none'] },
       liveBars: realtime,
     },
     instruments: {
@@ -86,10 +86,10 @@ export function createDataSourceFixture(bars: readonly KLineData[], realtime = t
   return { source, instruments, streams, requests }
 }
 
-/** 测试默认源级能力：stock / daily / none。 */
+/** 测试默认源级能力：stock / D / none。 */
 const DEFAULT_SOURCE_CAPABILITIES: SourceCapabilities = {
   instrumentTypes: ['stock'],
-  bars: { periods: ['daily'], adjustments: ['none'] },
+  bars: { periods: ['D'], adjustments: ['none'] },
 }
 
 /** MarketDataProvider 替身入参。 */

@@ -145,3 +145,10 @@ export {
   KNOWN_INSTRUMENT_TYPES,
   ORIGINAL_BAR_AGGREGATION,
 } from './types.js'
+export {
+  migrateLegacyInstrument,
+  migrateLegacyPeriod,
+  migrateLegacySymbolSpec,
+} from './legacyPeriods.js'
+export { isSymbolSpec } from '../symbolSpecGuard.js'
+export type { SymbolSpec } from '../symbolSpec.js'

@@ -139,7 +139,7 @@ function createDrawings(): ChartAgentDrawingCommands & {
     created,
     updated,
     removed,
-    list: () => ({ timezone: 'Asia/Shanghai', period: '5min', drawings: [view()] }),
+    list: () => ({ timezone: 'Asia/Shanghai', period: '5', drawings: [view()] }),
     create: (input) => {
       created.push(input)
       return view({ kind: input.kind, row: input.row, anchors: input.anchors })
@@ -522,7 +522,7 @@ describe('chart tool catalog', () => {
     const result = await tool.execute({}, context())
     expect(JSON.parse(result.content)).toEqual({
       timezone: 'Asia/Shanghai',
-      period: '5min',
+      period: '5',
       drawings: [
         {
           id: 'd-1',
@@ -804,7 +804,7 @@ describe('chart tool catalog', () => {
     },
     {
       name: 'create 不再接受周期与复权',
-      input: { action: 'create', symbol: '600519', period: 'daily', adjust: 'qfq' },
+      input: { action: 'create', symbol: '600519', period: 'D', adjust: 'qfq' },
       pattern: /does not accept period, adjust/,
     },
   ])('对比写入拒绝：$name', async ({ input, pattern }) => {
@@ -854,7 +854,7 @@ describe('chart tool catalog', () => {
       name: 'K 线省略周期、复权与根数',
       tool: 'market_bars_query',
       input: { symbol: '600519' },
-      expected: { period: 'daily', adjustment: 'none', limit: 200 },
+      expected: { period: 'D', adjustment: 'none', limit: 200 },
     },
     {
       name: 'K 线显式区间不被改写',

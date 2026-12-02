@@ -12,17 +12,17 @@ type PeriodLength = { unit: 'minute' | 'month'; value: number }
 
 /** 完整覆盖标准周期，新增周期时必须显式定义长度。 */
 const PERIOD_LENGTHS = {
-  '1min': { unit: 'minute', value: 1 },
-  '5min': { unit: 'minute', value: 5 },
-  '15min': { unit: 'minute', value: 15 },
-  '30min': { unit: 'minute', value: 30 },
-  '60min': { unit: 'minute', value: 60 },
-  '4h': { unit: 'minute', value: 240 },
-  daily: { unit: 'minute', value: 24 * 60 },
-  weekly: { unit: 'minute', value: 7 * 24 * 60 },
-  monthly: { unit: 'month', value: 1 },
-  quarterly: { unit: 'month', value: 3 },
-  yearly: { unit: 'month', value: 12 },
+  '1': { unit: 'minute', value: 1 },
+  '5': { unit: 'minute', value: 5 },
+  '15': { unit: 'minute', value: 15 },
+  '30': { unit: 'minute', value: 30 },
+  '60': { unit: 'minute', value: 60 },
+  '240': { unit: 'minute', value: 240 },
+  D: { unit: 'minute', value: 24 * 60 },
+  W: { unit: 'minute', value: 7 * 24 * 60 },
+  M: { unit: 'month', value: 1 },
+  '3M': { unit: 'month', value: 3 },
+  '12M': { unit: 'month', value: 12 },
 } as const satisfies Readonly<Record<KLinePeriod, PeriodLength>>
 
 /** 在 UTC 下增加日历月份，保留开线时刻；目标月份无对应日期时截到月末。 */
@@ -83,7 +83,7 @@ export function getLastPriceRemainingMs(
   ) {
     return null
   }
-  if (period === 'daily' && market && !market.approximate) {
+  if (period === 'D' && market && !market.approximate) {
     return getDailySessionRemainingMs(barTimestamp, now, market)
   }
   if (now < barTimestamp) return null

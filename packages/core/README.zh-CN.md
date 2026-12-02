@@ -168,9 +168,9 @@ chart.legend.rows.peek() // 所有 Pane 的展示行，包含按钮能力 action
 
 ```typescript
 const instrument = await marketData.resolveInstrument('baostock', 'sh.600000')
-chart.setPrimaryMarket({ instrument, period: 'daily' })
+chart.setPrimaryMarket({ instrument, period: 'D' })
 
-chart.addComparisonSymbol({ symbol: '000002', market: 'CN', period: 'daily' })
+chart.addComparisonSymbol({ symbol: '000002', market: 'CN', period: 'D' })
 chart.removeComparisonSymbol('000002')
 chart.setPrimaryMarket({ instrument, period: 'timeshare' }, { date: 20240102 })
 ```

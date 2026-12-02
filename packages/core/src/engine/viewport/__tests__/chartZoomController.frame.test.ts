@@ -11,7 +11,7 @@ import { plotNavigation, slotNavigation } from './helpers/navigation'
 import { createViewportStateDeps } from './helpers/viewportFixture'
 
 /** 装配真实 viewport 与 options，不触碰 DOM。 */
-function makeController(period = 'daily', dataLength = 10) {
+function makeController(period = 'D', dataLength = 10) {
   const deps = createViewportStateDeps({ dataLength, period, initialZoomLevel: 3, zoomLevelCount: 6 })
   const viewport = createViewportState(deps)
   viewport.actions.resize(1000, 500, 1)

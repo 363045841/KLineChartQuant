@@ -64,7 +64,7 @@ export function projectAlertRule(
       paramsState === 'no-script'
         ? '脚本不可用'
         : paramsState === 'no-params'
-          ? '该脚本没有参数'
+          ? '编辑消息'
           : '编辑参数',
   }
 }

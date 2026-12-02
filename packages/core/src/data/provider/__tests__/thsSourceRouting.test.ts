@@ -1,7 +1,7 @@
 /**
  * 同花顺 capability 写实带来的源筛选验收。
  *
- * 场景：THS 只声明 daily（上游端外无分钟级行情）。请求 1min 时，
+ * 场景：THS 只声明 D（上游端外无分钟级行情）。请求 1 时，
  * SourceRouter 应在 **capability 筛选阶段** 就把 THS 排除，而不是先请求 THS
  * 拿到错误再回退——这正是「capability 写实声明」的设计价值：无需任何特判。
  *
@@ -15,7 +15,7 @@ import { MarketDataProviderRegistry } from '../registry'
 import { SourceRouter } from '../impl/router'
 import { createMockMarketDataProvider } from './helpers/providerTestKit'
 
-/** THS 侧品种：symbol 为完整 thscode，只声明 daily。 */
+/** THS 侧品种：symbol 为完整 thscode，只声明 D。 */
 const thsInstrument = {
   id: 'ths:600519.SH',
   source: 'ths',
@@ -25,17 +25,17 @@ const thsInstrument = {
   exchange: 'SH',
   sessionId: 'CN',
   providerRef: { thscode: '600519.SH', assetType: 'a-share' },
-  capabilities: { bars: { periods: ['daily'] as const, adjustments: ['none'] as const } },
+  capabilities: { bars: { periods: ['D'] as const, adjustments: ['none'] as const } },
 }
 
-/** 另一数据源：同一 symbol 格式，声明 1min 能力。 */
+/** 另一数据源：同一 symbol 格式，声明 1 能力。 */
 const minuteInstrument = {
   ...thsInstrument,
   id: 'other:600519.SH',
   source: 'other',
   providerRef: { code: '600519.SH' },
   capabilities: {
-    bars: { periods: ['1min', 'daily'] as const, adjustments: ['none'] as const },
+    bars: { periods: ['1', 'D'] as const, adjustments: ['none'] as const },
   },
 }
 
@@ -50,13 +50,13 @@ describe('THS capability 声明驱动的源筛选', () => {
     registry = new MarketDataProviderRegistry()
   })
 
-  it('请求 1min 时 THS 在筛选阶段即被排除，不会被请求', async () => {
+  it('请求 1 时 THS 在筛选阶段即被排除，不会被请求', async () => {
     const thsFetch = vi.fn(async () => {
-      throw new Error('THS 不应被调用：它只声明 daily，应在筛选阶段被排除')
+      throw new Error('THS 不应被调用：它只声明 D，应在筛选阶段被排除')
     })
     const otherFetch = vi.fn(async () => ({
       instrumentId: minuteInstrument.id,
-      period: '1min' as const,
+      period: '1' as const,
       adjustment: 'none' as const,
       barAggregation: 'original' as const,
       timezone: 'Asia/Shanghai',
@@ -69,7 +69,7 @@ describe('THS capability 声明驱动的源筛选', () => {
         source: 'ths',
         capabilities: {
           instrumentTypes: ['stock'],
-          bars: { periods: ['daily'], adjustments: ['none'] },
+          bars: { periods: ['D'], adjustments: ['none'] },
         },
         search: async () => [thsInstrument],
         fetchBars: thsFetch,
@@ -80,7 +80,7 @@ describe('THS capability 声明驱动的源筛选', () => {
         source: 'other',
         capabilities: {
           instrumentTypes: ['stock'],
-          bars: { periods: ['1min', 'daily'], adjustments: ['none'] },
+          bars: { periods: ['1', 'D'], adjustments: ['none'] },
         },
         search: async () => [minuteInstrument],
         fetchBars: otherFetch,
@@ -95,7 +95,7 @@ describe('THS capability 声明驱动的源筛选', () => {
       instrument: thsInstrument,
       symbol: thsInstrument.symbol,
       exchange: thsInstrument.exchange,
-      period: '1min',
+      period: '1',
       adjustment: 'none',
       barAggregation: 'original',
       limit: 30,
@@ -106,13 +106,13 @@ describe('THS capability 声明驱动的源筛选', () => {
     expect(otherFetch).toHaveBeenCalledTimes(1)
   })
 
-  it('源级能力查询对 1min 不返回 THS', () => {
+  it('源级能力查询对 1 不返回 THS', () => {
     registry.register(
       createMockMarketDataProvider({
         source: 'ths',
         capabilities: {
           instrumentTypes: ['stock'],
-          bars: { periods: ['daily'], adjustments: ['none'] },
+          bars: { periods: ['D'], adjustments: ['none'] },
         },
         search: async () => [thsInstrument],
         fetchBars: async () => {
@@ -125,7 +125,7 @@ describe('THS capability 声明驱动的源筛选', () => {
         source: 'other',
         capabilities: {
           instrumentTypes: ['stock'],
-          bars: { periods: ['1min'], adjustments: ['none'] },
+          bars: { periods: ['1'], adjustments: ['none'] },
         },
         search: async () => [minuteInstrument],
         fetchBars: async () => {
@@ -135,12 +135,12 @@ describe('THS capability 声明驱动的源筛选', () => {
     )
 
     const forMinute = registry
-      .getEnabledByCapability({ capability: 'bars', period: '1min', adjustment: 'none' })
+      .getEnabledByCapability({ capability: 'bars', period: '1', adjustment: 'none' })
       .map((provider) => provider.source.id)
     expect(forMinute).toEqual(['other'])
 
     const forDaily = registry
-      .getEnabledByCapability({ capability: 'bars', period: 'daily', adjustment: 'none' })
+      .getEnabledByCapability({ capability: 'bars', period: 'D', adjustment: 'none' })
       .map((provider) => provider.source.id)
     expect(forDaily).toContain('ths')
   })
@@ -148,7 +148,7 @@ describe('THS capability 声明驱动的源筛选', () => {
   it('日线请求由 THS 提供，并保留 volumeUnit 声明', async () => {
     const thsFetch = vi.fn(async () => ({
       instrumentId: thsInstrument.id,
-      period: 'daily' as const,
+      period: 'D' as const,
       adjustment: 'none' as const,
       barAggregation: 'original' as const,
       timezone: 'Asia/Shanghai',
@@ -162,7 +162,7 @@ describe('THS capability 声明驱动的源筛选', () => {
         source: 'ths',
         capabilities: {
           instrumentTypes: ['stock'],
-          bars: { periods: ['daily'], adjustments: ['none'] },
+          bars: { periods: ['D'], adjustments: ['none'] },
         },
         search: async () => [thsInstrument],
         fetchBars: thsFetch,
@@ -175,7 +175,7 @@ describe('THS capability 声明驱动的源筛选', () => {
       instrument: thsInstrument,
       symbol: thsInstrument.symbol,
       exchange: thsInstrument.exchange,
-      period: 'daily',
+      period: 'D',
       adjustment: 'none',
       barAggregation: 'original',
       limit: 30,

@@ -11,7 +11,7 @@ const gotdxProvider = {
     displayName: 'GOTDX',
     capabilities: {
       instrumentTypes: [InstrumentType.Stock],
-      bars: { periods: ['daily'], adjustments: ['none'] },
+      bars: { periods: ['D'], adjustments: ['none'] },
     },
   },
   /** 返回固定在线状态，避免测试依赖网络。 */
@@ -26,7 +26,7 @@ const mockProvider = {
     displayName: 'Mock',
     capabilities: {
       instrumentTypes: [InstrumentType.Index],
-      bars: { periods: ['daily'], adjustments: ['none'] },
+      bars: { periods: ['D'], adjustments: ['none'] },
     },
   },
   /** 返回固定在线状态，避免测试依赖网络。 */
@@ -110,7 +110,7 @@ describe('MarketDataProviderRegistry', () => {
       registry.getEnabledByCapability({
         capability: 'bars',
         instrumentType: 'stock',
-        period: 'daily',
+        period: 'D',
         adjustment: 'none',
       }),
     ).toEqual([gotdxProvider])
@@ -119,7 +119,7 @@ describe('MarketDataProviderRegistry', () => {
       registry.getEnabledByCapability({
         capability: 'bars',
         instrumentType: 'unknown',
-        period: 'daily',
+        period: 'D',
         adjustment: 'none',
       }),
     ).toEqual([mockProvider, gotdxProvider])

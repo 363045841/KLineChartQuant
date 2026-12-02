@@ -35,5 +35,5 @@ export function installDailySource(dayCount = 400, registry?: MarketDataProvider
 
 /** 日线主品种；换 symbol 可模拟序列切换。 */
 export function dailySpec(symbol = 'sh.600000'): SymbolSpec {
-  return { instrument: instrumentFor(symbol), period: 'daily', adjust: 'none' }
+  return { instrument: instrumentFor(symbol), period: 'D', adjust: 'none' }
 }

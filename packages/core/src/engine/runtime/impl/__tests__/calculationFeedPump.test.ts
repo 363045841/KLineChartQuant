@@ -24,7 +24,7 @@ const SELECTION: BarsSelection = {
   kind: 'bars',
   source: 'test',
   instrumentKey: 'TEST',
-  period: '1min',
+  period: '1',
   adjustment: 'none',
   barAggregation: 'original',
 }
