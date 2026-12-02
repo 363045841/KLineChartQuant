@@ -2,9 +2,9 @@
  * 计算中枢：去重、latest-wins、修订校验、版本身份复用与预览缓存。
  */
 import { describe, expect, it, vi } from 'vitest'
-
-import type { KLineData } from '@/foundation/types/price.js'
 import { type BarsSelection, seriesSelectionKey } from '@/data/buffer/seriesSelection.js'
+import type { KLineData } from '@/foundation/types/price.js'
+import { isClosedSnapshot } from '../impl/createCalculationHub.js'
 import {
   type CalculationCommit,
   type CalculationDefinition,
@@ -84,6 +84,25 @@ function collect() {
   }
 }
 
+describe('isClosedSnapshot', () => {
+  it.each([
+    { name: '缺省 realtime 视为收线帧', realtime: undefined, closed: true },
+    {
+      name: 'forming realtime 不是收线帧',
+      realtime: { barTime: 1, time: 1, closed: false },
+      closed: false,
+    },
+    {
+      name: 'closed realtime 是收线帧',
+      realtime: { barTime: 1, time: 1, closed: true },
+      closed: true,
+    },
+  ])('$name', ({ realtime, closed }) => {
+    const snapshot: FeedSnapshot = realtime === undefined ? feed(1) : { ...feed(1), realtime }
+    expect(isClosedSnapshot(snapshot)).toBe(closed)
+  })
+})
+
 describe('calculation hub', () => {
   it('shares one calculation between consumers with the same identity', async () => {
     let calls = 0
@@ -124,9 +143,10 @@ describe('calculation hub', () => {
       resolveDefinition: () =>
         definition(async () => ({ series: 0 }), {
           identity,
-          createCompute: () => Object.assign(async () => ({ series: ++sequence }), {
-            dispose: createDispose,
-          }),
+          createCompute: () =>
+            Object.assign(async () => ({ series: ++sequence }), {
+              dispose: createDispose,
+            }),
         }),
     })
     const sink = collect()
@@ -186,7 +206,7 @@ describe('calculation hub', () => {
     hub.dispose()
   })
 
-  it('keeps only the newest revision waiting and commits the newest result', async () => {
+  it('commits the finished revision before running the queued one, then catches up', async () => {
     const gate = deferred<{ series: number }>()
     let startRevision = 0
     const identity = {}
@@ -210,7 +230,111 @@ describe('calculation hub', () => {
     gate.resolve({ series: 1 })
 
     await vi.waitFor(() => expect(sink.commits.at(-1)?.dataRevision).toBe(2))
-    expect(sink.commits.every((commit) => commit.dataRevision === 2)).toBe(true)
+    // 落后一版先提交，再补一版追平；提交序号只前进，不回头。
+    expect(sink.commits.map((commit) => commit.dataRevision)).toEqual([1, 2])
+    hub.dispose()
+  })
+
+  it('keeps committing while revisions keep arriving instead of starving', async () => {
+    const gates = [
+      deferred<{ series: number }>(),
+      deferred<{ series: number }>(),
+      deferred<{ series: number }>(),
+    ]
+    let started = 0
+    const identity = {}
+    const hub = createCalculationHub({
+      resolveDefinition: () =>
+        definition(async () => gates[Math.min(started++, 2)]!.promise, { identity }),
+    })
+    const sink = collect()
+    const client = hub.createClient('a', sink.handlers)
+    hub.updateFeed(feed(1))
+    client.setPlan([plan()])
+    await vi.waitFor(() => expect(started).toBe(1))
+
+    // 计算期间行情推进两版：旧实现会一直排队重算、永远不提交。
+    hub.updateFeed(feed(2))
+    hub.updateFeed(feed(3))
+    gates[0]!.resolve({ series: 1 })
+
+    await vi.waitFor(() => expect(sink.commits.length).toBeGreaterThanOrEqual(1))
+    expect(sink.commits[0]!.dataRevision).toBeLessThan(3)
+
+    gates[1]!.resolve({ series: 2 })
+    gates[2]!.resolve({ series: 3 })
+    await vi.waitFor(() => expect(sink.commits.at(-1)?.dataRevision).toBe(3))
+
+    const revisions = sink.commits.map((commit) => commit.dataRevision)
+    expect(revisions).toEqual([...revisions].sort((left, right) => left - right))
+    hub.dispose()
+  })
+
+  it('keeps every queued revision when a consumer needs each result', async () => {
+    const gates = Array.from({ length: 12 }, () => deferred<{ series: number }>())
+    let started = 0
+    const identity = {}
+    const hub = createCalculationHub({
+      resolveDefinition: () =>
+        definition(async () => gates[Math.min(started++, gates.length - 1)]!.promise, { identity }),
+    })
+    const revisions: number[] = []
+    const client = hub.createClient('alert', {
+      onResult: (_feed, result) => {
+        revisions.push(result.dataRevision)
+      },
+    })
+    hub.updateFeed(feed(1))
+    client.setPlan([plan()])
+    await vi.waitFor(() => expect(started).toBe(1))
+
+    // 计算期间行情连续推进：警报需要逐次结果，队列上限不能裁掉中间版本。
+    for (let revision = 2; revision <= gates.length; revision += 1) hub.updateFeed(feed(revision))
+    for (const gate of gates) gate.resolve({ series: 1 })
+
+    await vi.waitFor(() => expect(revisions).toHaveLength(gates.length))
+    expect(revisions).toEqual([...revisions].sort((left, right) => left - right))
+    hub.dispose()
+  })
+
+  it('reports the feed as busy only while a calculation is in flight', async () => {
+    const gate = deferred<{ series: number }>()
+    const identity = {}
+    const hub = createCalculationHub({
+      resolveDefinition: () => definition(async () => gate.promise, { identity }),
+    })
+    const sink = collect()
+    const client = hub.createClient('a', sink.handlers)
+    hub.updateFeed(feed(1))
+    client.setPlan([plan()])
+
+    await vi.waitFor(() => expect(hub.busy(FEED)).toBe(true))
+    gate.resolve({ series: 1 })
+    await vi.waitFor(() => expect(sink.commits).toHaveLength(1))
+    expect(hub.busy(FEED)).toBe(false)
+    hub.dispose()
+  })
+
+  it('records how long the last calculation took', async () => {
+    const identity = {}
+    const hub = createCalculationHub({
+      resolveDefinition: () =>
+        definition(
+          async () => {
+            await new Promise((resolve) => setTimeout(resolve, 20))
+            return { series: 1 }
+          },
+          { identity },
+        ),
+    })
+    const sink = collect()
+    const client = hub.createClient('a', sink.handlers)
+    expect(hub.cost(FEED)).toBeUndefined()
+    hub.updateFeed(feed(1))
+    client.setPlan([plan()])
+
+    await vi.waitFor(() => expect(sink.commits).toHaveLength(1))
+    expect(hub.cost(FEED)).toBeGreaterThanOrEqual(10)
     hub.dispose()
   })
 

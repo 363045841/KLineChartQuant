@@ -68,12 +68,17 @@ export interface WorkspaceTabs {
   readonly activeTabId: string
 }
 
-/** 判断是否为完整标签；用于 IPC 输入与落盘数据的同一份校验。 */
-function isWorkspaceTab(value: unknown): value is WorkspaceTab {
-  if (typeof value !== 'object' || value === null) return false
+/**
+ * 把一条落盘记录归一成标签；身份不成立时返回 null。
+ *
+ * 品种规格不成立时只把 spec 归零、保留标签身份：标签 ID 同时是布局归档的持有者，
+ * 丢掉整条记录会连带丢用户的图表与指标。
+ */
+function toWorkspaceTab(value: unknown): WorkspaceTab | null {
+  if (typeof value !== 'object' || value === null) return null
   const tab = value as Record<string, unknown>
-  if (typeof tab.id !== 'string' || tab.id.length === 0) return false
-  return tab.spec === null || isSymbolSpec(tab.spec)
+  if (typeof tab.id !== 'string' || tab.id.length === 0) return null
+  return { id: tab.id, spec: isSymbolSpec(tab.spec) ? tab.spec : null }
 }
 
 /** 生成一个空标签页（新建图表）；ID 走 core 的 UUID 生成器，非安全上下文同样可用。 */
@@ -91,8 +96,12 @@ export function readWorkspaceTabs(value: unknown): WorkspaceTabs | null {
   if (typeof value !== 'object' || value === null) return null
   const record = value as Record<string, unknown>
   if (!Array.isArray(record.tabs)) return null
-  if (!record.tabs.every(isWorkspaceTab)) return null
-  const tabs = record.tabs
+  const tabs: WorkspaceTab[] = []
+  for (const item of record.tabs) {
+    const tab = toWorkspaceTab(item)
+    if (!tab) return null
+    tabs.push(tab)
+  }
   if (tabs.length === 0) return { tabs, activeTabId: '' }
   const activeTabId =
     typeof record.activeTabId === 'string' && tabs.some((tab) => tab.id === record.activeTabId)

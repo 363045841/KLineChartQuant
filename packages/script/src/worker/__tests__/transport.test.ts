@@ -269,12 +269,12 @@ it('keeps revision continuity across real thread calculations and failures', asy
     ).toEqual({ value: 1501, color: '@blue' })
     expect(transfers.at(-1)![0]).toBeLessThan(fullBytes)
 
-    // 修订号断层：端口自动改发全量。
+    // 修订号断层来自合并窗口丢弃的中间版本，不代表数据断裂：仍走增量。
     await worker.run('wire', {
       bars,
       change: { kind: 'update', start: 1499, revision: 99 },
     })
-    expect(transfers.at(-1)![0]).toBe(fullBytes)
+    expect(transfers.at(-1)![0]).toBeLessThan(fullBytes)
 
     await worker.release('wire')
     await worker.prepare('wire', source, [], true)

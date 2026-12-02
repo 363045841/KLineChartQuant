@@ -66,7 +66,9 @@ function mapInstrument(item: ProtocolInstrumentDescriptor): InstrumentDescriptor
     source: item.sourceId,
     symbol: item.symbol,
     name: item.name,
-    instrumentType: item.instrumentType,
+    // 旧方言连接器不报 instrumentType；缺省归为 unknown 而不是留空，
+    // 否则持久化的品种规格过不了 isSymbolSpec，标签记录会整体失效。
+    instrumentType: item.instrumentType ?? InstrumentType.Unknown,
     exchange: item.exchange,
     sessionId: item.sessionId,
     currency: item.currency,

@@ -95,7 +95,8 @@ export interface ProtocolInstrumentDescriptor {
   sourceId: string // 所属数据源 ID
   symbol: string // 品种代码
   name: string // 品种名称
-  instrumentType: InstrumentType // 品种类别
+  // 品种类别；旧连接器（只报 assetClass）不提供，映射时归为 unknown
+  instrumentType?: InstrumentType
   exchange: string // 交易所标识
   sessionId?: string // 交易时段标识
   currency?: string // 计价货币

@@ -65,6 +65,9 @@ import {
 /** Agent 日期窗口查询最多向前翻的页数；用尽仍未覆盖 `from` 时如实标记截断。 */
 const BARS_WINDOW_PAGE_BUDGET = 12
 
+/** 窗口查询尾页回源的间隔：10 秒足够跟上新 K 线，又不会把上游打成轮询。 */
+const TAIL_REFRESH_MS = 10 * 1000
+
 /** 成交查询沿用公共请求生命周期，范围由成交完整性记录决定。 */interface CacheEntry {
   source: string
   instrument: InstrumentDescriptor
@@ -215,6 +218,8 @@ export class MarketDataCache {
   private readonly timeShares = new Map<string, TimeShareCacheResult>()
   private readonly timeShareRanges = new Map<string, TimeShareRangeCacheResult>()
   private readonly pending = new Map<string, Promise<void>>()
+  /** 窗口查询尾页回源的节流时间，按序列记录。 */
+  private readonly tailRefreshedAt = new Map<string, number>()
   private readonly queries = new Map<string, QueryState>()
   private readonly queryRevisionSignal = createSignal(0)
   readonly queryRevision = asReadonlySignal(this.queryRevisionSignal)
@@ -664,7 +669,7 @@ export class MarketDataCache {
     let completed = false
     return this.ensureQuery(this.entryId('bars', key), signal, {
       next: () =>
-        completed || this.coversPage(this.bars.get(key), query)
+        completed || (this.coversPage(this.bars.get(key), query) && !this.takeTailRefresh(key, query))
           ? null
           : async () => {
               await this.fetchPage(key, { ...query, signal })
@@ -714,6 +719,26 @@ export class MarketDataCache {
         })
       throw error
     }
+  }
+
+  /**
+   * 窗口查询的尾页是否该回源：游标比缓存里最新一根还新时，缓存只覆盖旧时间点。
+   *
+   * 低周期明细按「主图末根收盘时间」取数，新 K 线进来后游标一直往前走；只按根数判断
+   * 覆盖会让它永远命中旧页，依赖明细的指标（成交量分布、价值区）就停在某一根不再延伸。
+   * 按序列节流，避免每次计算都回源。
+   *
+   * @returns 需要回源时为 true，并记录本次回源时间
+   */
+  private takeTailRefresh(key: string, query: BarsCacheQuery): boolean {
+    if (query.beforeTimestamp === undefined) return false
+    const entry = this.bars.get(key)
+    const newest = entry?.data[entry.data.length - 1]?.timestamp
+    if (newest === undefined || query.beforeTimestamp <= newest) return false
+    const last = this.tailRefreshedAt.get(key) ?? 0
+    if (Date.now() - last < TAIL_REFRESH_MS) return false
+    this.tailRefreshedAt.set(key, Date.now())
+    return true
   }
 
   /** 判断缓存是否已包含请求游标之前的根数；历史耗尽时按已有数据返回。 */

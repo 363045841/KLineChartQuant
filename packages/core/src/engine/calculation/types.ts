@@ -160,6 +160,10 @@ export interface CalculationHub {
   createClient(id: string, handlers: CalculationClientHandlers): CalculationClient
   /** 覆盖一份行情；同一 feed 的新修订会淘汰旧结果并重新排队。 */
   updateFeed(snapshot: FeedSnapshot): void
+  /** 该序列是否还有未完成的计算；行情推送据此做背压，避免逐帧积压。 */
+  busy(feed: FeedKey): boolean
+  /** 该序列最近一次计算耗时（毫秒）；用于决定盘中是否值得逐帧刷新。 */
+  cost(feed: FeedKey): number | undefined
   readDataRevision(feed: FeedKey): number | undefined
   /** 移除一份行情；该序列的结果、任务与租约一并释放。 */
   removeFeed(feed: FeedKey): void
