@@ -32,6 +32,7 @@
       aria-haspopup="dialog"
       @click="picker.togglePopup"
     >
+      <SymbolAvatar v-if="currentSymbol" :symbol="currentSymbol" size="xs" />
       <span class="symbol-chip__code">{{ displayText }}</span>
       <LoadingSpinner v-if="loading && !retrying" class="symbol-selector__spinner" />
       <span
@@ -90,9 +91,12 @@
             :aria-selected="symbolIdentityKey(item) === selectedKey"
           >
             <button type="button" class="symbol-list__select" @click="selectSymbol(item)">
-              <span class="list-text">
-                <span class="symbol-list__code">{{ item.symbol }}</span>
-                <span class="symbol-list__desc">{{ item.name }}</span>
+              <span class="symbol-list__lead">
+                <SymbolAvatar :symbol="item" size="md" />
+                <span class="list-text">
+                  <span class="symbol-list__code">{{ item.symbol }}</span>
+                  <span class="symbol-list__desc">{{ item.name }}</span>
+                </span>
               </span>
               <SymbolMetaBadge :symbol="item" />
             </button>
@@ -139,6 +143,7 @@
   import { computed, ref, watch } from 'vue'
   import IconTablerAlertTriangle from '~icons/tabler/alert-triangle'
   import IconTablerPlus from '~icons/tabler/plus'
+  import SymbolAvatar from './logo/SymbolAvatar.vue'
   import SymbolMetaBadge from './SymbolMetaBadge.vue'
   import SymbolSearchDialog from './SymbolSearchDialog.vue'
   import SymbolSearchEmpty from './SymbolSearchEmpty.vue'
@@ -197,11 +202,13 @@
     props.selectedItem ? symbolIdentityKey(props.selectedItem) : undefined,
   )
 
-  const currentSymbol = computed<SymbolItem | undefined>(() =>
-    selectedKey.value
-      ? props.symbols.find((s) => symbolIdentityKey(s) === selectedKey.value)
-      : props.symbols.find((s) => s.symbol === props.symbol),
-  )
+  const currentSymbol = computed<SymbolItem | undefined>(() => {
+    if (!props.symbol) return undefined
+    return selectedKey.value
+      ? (props.symbols.find((s) => symbolIdentityKey(s) === selectedKey.value) ??
+          (props.selectedItem?.symbol === props.symbol ? props.selectedItem : undefined))
+      : props.symbols.find((s) => s.symbol === props.symbol)
+  })
 
   const displayText = computed(() => {
     const cur = currentSymbol.value
@@ -278,14 +285,21 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
-    padding-block: 10px;
+    gap: var(--klc-space-8, 8px);
+    padding-block: var(--klc-space-10, 10px);
     border: 0;
     background: transparent;
     color: var(--klc-color-ui-text);
     cursor: pointer;
     font: inherit;
     text-align: left;
+  }
+
+  .symbol-list__lead {
+    min-width: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--klc-space-10, 10px);
   }
 
   .symbol-list__item:last-child {

@@ -285,9 +285,7 @@ describe('createMarketDataProvider', () => {
     expect(series.timezone).toBe('Asia/Shanghai')
     expect(series.volumeUnit).toBe('lot')
     expect(series.olderData).toBe('unknown')
-    expect(series.data).toEqual([
-      expect.objectContaining({ close: 1.5, volume: 100 }),
-    ])
+    expect(series.data).toEqual([expect.objectContaining({ close: 1.5, volume: 100 })])
   })
 
   // 验证 K 线请求透传自定义成交量单位规则（后端返回优先）
@@ -439,5 +437,21 @@ describe('createMarketDataProvider', () => {
       })
       expect(series.timezone).toBe('UTC')
     }
+  })
+
+  it('preserves non-empty vector logoUrl from protocol instrument descriptors', async () => {
+    const provider = createProvider(
+      fakeTransport({
+        searchInstruments: async () => ({
+          items: [
+            { ...wireInstrument, logoUrl: '  https://s3-symbol-logo.tradingview.com/moutai.svg  ' },
+            { ...wireInstrument, id: 'gotdx:stock:1:601318', symbol: '601318', logoUrl: '   ' },
+          ],
+        }),
+      }),
+    )
+    const found = await provider.catalog!.search({ keyword: '60', limit: 5 })
+    expect(found[0]?.logoUrl).toBe('https://s3-symbol-logo.tradingview.com/moutai.svg')
+    expect(found[1]?.logoUrl).toBeUndefined()
   })
 })

@@ -125,25 +125,18 @@
                     : priceAxisPosition === 'left' ? axisHostWidth : 0
                 }px`,
               }"
-              aria-label="KlineChartQuant"
+              :aria-label="BRAND_NAME"
             >
-              <!-- 品牌折线取自应用图标 kcq-logo.svg，去掉圆底与磨砂后按当前文字色绘制。 -->
+              <!-- 品牌主标与 docs/brand/canonical/kcq-symbol-mono.svg 同源，按当前文字色填充绘制。 -->
               <svg
                 class="chart-brand-mark"
                 :viewBox="brandMarkViewBox"
                 aria-hidden="true"
                 focusable="false"
               >
-                <path
-                  :d="BRAND_MARK_PATH"
-                  fill="none"
-                  stroke="currentColor"
-                  :stroke-width="BRAND_MARK_STROKE_WIDTH"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
+                <path :d="BRAND_MARK_PATH" fill="currentColor" />
               </svg>
-              <span>KlineChartQuant</span>
+              <span>{{ BRAND_NAME }}</span>
             </a>
             <div
               ref="leftAxisLayerRef"
@@ -446,8 +439,8 @@
 </template>
 
 <script setup lang="ts">
-  import { FOOTPRINT_SHAPE } from '@363045841yyt/klinechart-core'
   import type { SymbolSpec } from '@363045841yyt/klinechart-core'
+  import { FOOTPRINT_SHAPE } from '@363045841yyt/klinechart-core'
   import {
     type ChartSettings,
     normalizeSettings,
@@ -479,15 +472,9 @@
     KLineAdjustment,
     KLinePeriod,
   } from '@363045841yyt/klinechart-core/market-data'
-  import {
-    BRAND_MARK_PATH,
-    BRAND_MARK_STROKE_WIDTH,
-    BRAND_MARK_VIEWBOX,
-  } from '@vue-src/brandMark.js'
+  import { BRAND_MARK_PATH, BRAND_MARK_VIEWBOX, BRAND_NAME } from '@vue-src/brandMark.js'
   import { useAggregationSources } from '@vue-src/composables/market/useAggregationSources.js'
-  import {
-    provideMarketDataContext,
-  } from '@vue-src/composables/market/useMarketDataContext.js'
+  import { provideMarketDataContext } from '@vue-src/composables/market/useMarketDataContext.js'
   import { useMarketDataSourceCatalog } from '@vue-src/composables/market/useMarketDataSourceCatalog.js'
   import { provideToast, TOAST_STORE_KEY, useToast } from '@vue-src/composables/toast/useToast.js'
   import { useDeviceEnvironment } from '@vue-src/composables/useDeviceEnvironment.js'
@@ -576,15 +563,15 @@
     provideChartCommands,
     useRegisterCommands,
   } from '@vue-src/composables/commands/useCommands.js'
+  import { tryUseAppRuntime } from '@vue-src/composables/runtime/useAppRuntime.js'
   import { switchChartSymbol } from '@vue-src/composables/symbol/chartSymbolSwitch.js'
+  import { createInstrumentSearch } from '@vue-src/composables/symbol/createInstrumentSearch.js'
   import {
     fromSymbolInfo,
     type SymbolSpecSelection,
     symbolItemForSpec,
     toSymbolSpec,
   } from '@vue-src/composables/symbol/symbolSpec.js'
-  import { createInstrumentSearch } from '@vue-src/composables/symbol/createInstrumentSearch.js'
-  import { tryUseAppRuntime } from '@vue-src/composables/runtime/useAppRuntime.js'
   import { symbolIdentityKey } from '@vue-src/composables/symbol/useSymbolSearch.js'
   import { useWatchlist } from '@vue-src/composables/watchlist/useWatchlist.js'
 
@@ -866,10 +853,7 @@
     }
   }
 
-  const searchSymbols = createInstrumentSearch(
-    marketDataContext,
-    () => enabledSourceNames.value,
-  )
+  const searchSymbols = createInstrumentSearch(marketDataContext, () => enabledSourceNames.value)
 
   /** 当前图表上下文：周期、复权与主品种日期边界。 */
   function currentSelection(adjust = kLineAdjust.value): SymbolSpecSelection {

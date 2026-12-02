@@ -7,9 +7,13 @@
       class="control-button workspace-menu__button"
       aria-label="应用菜单"
     >
-      <ColorAvatar :color="accent" variant="contrast">
-        <KcqLogo />
-      </ColorAvatar>
+      <img
+        class="workspace-menu__logo"
+        :src="greenMarkUrl"
+        alt=""
+        aria-hidden="true"
+        draggable="false"
+      />
     </button>
   </BaseTooltip>
   <MenuSurface
@@ -39,16 +43,15 @@
   import '@vue-src/components/common/menu/control-button.css'
 
   import type { ChartSettings } from '@363045841yyt/klinechart-core/config'
-  import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
-  import ColorAvatar from '@vue-src/components/common/ColorAvatar.vue'
   import MenuSurface from '@vue-src/components/common/menu/MenuSurface.vue'
   import { useMenuButton } from '@vue-src/components/common/menu/useMenuButton.js'
-  import ThemeModeControl from './ThemeModeControl.vue'
+  import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
+  import greenMarkUrl from '@vue-src/workspace/assets/kcq-button-mark-green.svg'
   import { useWorkspaceMenu } from '../impl/useWorkspaceMenu.js'
   import AboutDialog from './AboutDialog.vue'
-  import KcqLogo from './KcqLogo.vue'
+  import ThemeModeControl from './ThemeModeControl.vue'
 
-  defineProps<{ accent: string; themeMode?: ChartSettings['theme'] }>()
+  defineProps<{ themeMode?: ChartSettings['theme'] }>()
   const emit = defineEmits<{ 'theme-change': [mode: ChartSettings['theme']] }>()
   const menu = useWorkspaceMenu()
   const dropdown = useMenuButton(undefined, 'dialog')
@@ -71,6 +74,12 @@
     line-height: 0;
     -webkit-app-region: no-drag;
     app-region: no-drag;
+  }
+
+  .workspace-menu__logo {
+    display: block;
+    width: 22px;
+    height: 22px;
   }
 
   .workspace-menu__appearance {

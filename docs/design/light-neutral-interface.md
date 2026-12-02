@@ -56,6 +56,6 @@ Exchange 浅色主题的强调色与 Pro 同源，其余表面沿用自身的分
 - 开启态是反相实心块：浅色黑底白字、深色 `#CBCDD4` 底深字；左工具栏与价格轴 A/L 共用 `ui.active` / `ui.onActive`。
 - `ui.selected` 只表示列表、菜单与导航的当前项：低强调、不配前景色；控件开关一律用 `ui.active`。
 - `highlight` / `selection` / `focusRing` 是中性透明层，所有预设继承同一组值，不随各预设 accent 改变。
-- 应用图标这类品牌标记使用实心绿底 + 白色折线（`ui.brandSurface` + `ui.brandOn`），不掺透明度：
-  浅色 `#2E6B3A`、深色 `#35784A`，白线分别 8.4:1 / 5.4:1；叶绿色相避开行情青绿（`candleUpBody`）与 `ui.success`。
+- 应用图标这类品牌标记使用高反差黑白反相实心底 + Candle-Chevron K 主标（`ui.brandSurface` + `ui.brandOn`），不掺透明度：
+  浅色 `#0B0C0F` 底配 `#FFFFFF` 主标（19.7:1 AAA）、深色 `#F5F5F7` 底配 `#0B0C0F` 主标（18.2:1 AAA），彻底避免占用行情绿/红语义色。
 - 深色主题、行情方向色和其余命名风格预设保留各自定义。

@@ -17,16 +17,12 @@ import type {
   KLineData,
   ReadonlySignal,
 } from '@363045841yyt/klinechart-core'
-import { createChartController, createIndicatorSelectorController } from '@363045841yyt/klinechart-core'
-import { KlineChart } from '@vue-src/components/index.js'
 import {
-  type ComputedRef,
-  onBeforeUnmount,
-  onScopeDispose,
-  type Ref,
-  shallowRef,
-  watch,
-} from 'vue'
+  createChartController,
+  createIndicatorSelectorController,
+} from '@363045841yyt/klinechart-core'
+import { KlineChart } from '@vue-src/components/index.js'
+import { type ComputedRef, onBeforeUnmount, onScopeDispose, type Ref, shallowRef, watch } from 'vue'
 import KlineWorkbench from './workbench/KlineWorkbench.vue'
 import './styles/theme-scheme.css'
 import './styles/fonts.css'
@@ -160,6 +156,8 @@ export {
 } from '@363045841yyt/klinechart-core/market-data/sources'
 export { createPersistedMarketDataHost } from '@vue-src/features/market/impl/persisted-market-data-host.js'
 export type { PersistedMarketDataHost } from '@vue-src/features/market/types.js'
+export { default as AlertNotificationStack } from './components/alert/AlertNotificationStack.vue'
+export { provideBrowserAppRuntime } from './composables/runtime/useAppRuntime.js'
 export {
   createSidePanelSideStorage,
   createSidePanelWidthStorage,
@@ -174,8 +172,6 @@ export type {
 } from './features/side-panel/types.js'
 export type { KlineWorkbenchHandle, KlineWorkbenchProps } from './workbench/types.js'
 export { KlineWorkbench }
-export { provideBrowserAppRuntime } from './composables/runtime/useAppRuntime.js'
-export { default as AlertNotificationStack } from './components/alert/AlertNotificationStack.vue'
 
 // ---------------------------------------------------------------------------
 // createChart — imperative mount
@@ -385,6 +381,21 @@ export function useIndicatorSelector(controller: ChartController): {
 // ---------------------------------------------------------------------------
 
 export { CORE_VERSION, VERSION } from '@vue-src/version.js'
+export {
+  resolveSymbolLogo,
+  symbolMonogram,
+} from './components/symbol/logo/impl/resolveSymbolLogo.js'
+export {
+  createSymbolLogoDirectory,
+  SYMBOL_LOGO_DIRECTORY_KEY,
+} from './components/symbol/logo/impl/symbolLogoDirectory.js'
+export { default as SymbolAvatar } from './components/symbol/logo/SymbolAvatar.vue'
+export type {
+  SymbolAvatarSize,
+  SymbolLogoDescriptor,
+  SymbolLogoDirectory,
+  SymbolLogoInput,
+} from './components/symbol/logo/types.js'
 export { useWorkspaceAppearance } from './workspace/impl/useWorkspaceAppearance.js'
 export { useWorkspaceTabs } from './workspace/impl/useWorkspaceTabs.js'
 export {

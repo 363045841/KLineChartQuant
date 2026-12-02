@@ -10,7 +10,18 @@
       :layout-storage-id="tab.id"
       :agent-context-active="tab.id === activeTabId"
       @controller-ready="charts.onControllerReady(tab.id, $event)"
-    />
+      @error="emit('error', $event, tab.id)"
+    >
+      <template v-if="$slots['toolbar-start']" #toolbar-start>
+        <slot name="toolbar-start" :tab="tab" :active="tab.id === activeTabId" />
+      </template>
+      <template v-if="$slots['source-management']" #source-management>
+        <slot name="source-management" :tab="tab" :active="tab.id === activeTabId" />
+      </template>
+      <template v-if="$slots['chart-overlay']" #chart-overlay>
+        <slot name="chart-overlay" :tab="tab" :active="tab.id === activeTabId" />
+      </template>
+    </KlineWorkbench>
   </div>
 </template>
 
@@ -34,6 +45,7 @@
     'spec-change': [tabId: string, spec: SymbolSpec | null]
     'active-controller': [controller: ChartController]
     'theme-change': [theme: 'light' | 'dark']
+    error: [error: Error, tabId: string]
   }>()
   /**
    * 新建标签时把当前明暗偏好作为图表的初始设置下传。

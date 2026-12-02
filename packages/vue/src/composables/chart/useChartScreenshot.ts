@@ -1,12 +1,8 @@
 /** 将 chart-main 与底部水印统一导出为 PNG，供下载和剪贴板共用。 */
 import { lightFoundation } from '@363045841yyt/klinechart-core'
 import type { ChartController } from '@363045841yyt/klinechart-core/controllers'
+import { BRAND_MARK_PATH, BRAND_MARK_VIEWBOX, BRAND_NAME } from '@vue-src/brandMark.js'
 import { type Ref, ref } from 'vue'
-import {
-  BRAND_MARK_PATH,
-  BRAND_MARK_STROKE_WIDTH,
-  BRAND_MARK_VIEWBOX,
-} from '@vue-src/brandMark.js'
 import { captureChartImage } from './captureChartImage.js'
 
 export const chartScreenshotLabels = {
@@ -36,11 +32,11 @@ const SCREENSHOT_PADDING = 24
 const WATERMARK_LIGHT_TEXT_TOKEN = '--klc-color-text-primary'
 const WATERMARK_DARK_TEXT_TOKEN = '--klc-color-text-white'
 const WATERMARK_BRAND_TEXT_TOKEN = '--klc-color-ui-muted'
-const WATERMARK_TEXT = 'KlineChartQuant'
-/** 品牌折线标识相对字号的视觉高度，略高于文字大写高度以保持识别度。 */
-const WATERMARK_BRAND_MARK_HEIGHT_RATIO = 0.9
+const WATERMARK_TEXT = BRAND_NAME
+/** 品牌主标相对字号的视觉高度，略高于文字大写高度以保持识别度。 */
+const WATERMARK_BRAND_MARK_HEIGHT_RATIO = 0.86
 /** 标识与品牌文字之间的间距，按字号缩放。 */
-const WATERMARK_BRAND_MARK_GAP_RATIO = 0.4
+const WATERMARK_BRAND_MARK_GAP_RATIO = 0.36
 const WATERMARK_SEPARATOR = ' · '
 const WATERMARK_HORIZONTAL_PADDING = 16
 const WATERMARK_LINE_GAP = 12
@@ -120,12 +116,7 @@ function createWatermarkTextImage(
     context.fillStyle = color
     context.textBaseline = 'alphabetic'
     context.textAlign = 'center'
-    context.fillText(
-      text,
-      width / 2,
-      baseline,
-      width - WATERMARK_HORIZONTAL_PADDING * 2 * scale,
-    )
+    context.fillText(text, width / 2, baseline, width - WATERMARK_HORIZONTAL_PADDING * 2 * scale)
   })
 }
 
@@ -175,10 +166,7 @@ function createWatermarkBrandImage(
       -(BRAND_MARK_VIEWBOX.x + BRAND_MARK_VIEWBOX.width / 2),
       -(BRAND_MARK_VIEWBOX.y + BRAND_MARK_VIEWBOX.height / 2),
     )
-    context.lineWidth = BRAND_MARK_STROKE_WIDTH
-    context.lineCap = 'round'
-    context.lineJoin = 'round'
-    context.stroke(new Path2D(BRAND_MARK_PATH))
+    context.fill(new Path2D(BRAND_MARK_PATH))
     context.restore()
     context.fillText(text, left + markWidth + gap, baseline, textWidth)
   })

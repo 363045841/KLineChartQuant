@@ -66,6 +66,26 @@ it('桌面标题显示传入的文字，而不是模板 DOM 引用', () => {
   }
 })
 
+it('支持通过 #application-menu 插槽由宿主替换左上角菜单入口', () => {
+  const wrapper = mount(TabBar, {
+    props: {
+      workspaceId: 'web',
+      tabs: [{ id: 'a', spec: null }],
+      activeTabId: 'a',
+      accent: 'currentColor',
+    },
+    slots: {
+      'application-menu': '<button type="button" class="host-account">账户</button>',
+    },
+  })
+  try {
+    expect(wrapper.find('.tab-bar__application-menu .host-account').exists()).toBe(true)
+    expect(wrapper.find('[aria-label="应用菜单"]').exists()).toBe(false)
+  } finally {
+    wrapper.unmount()
+  }
+})
+
 it('Web 支持本地排序，拖出标签栏也不请求新窗口', async () => {
   const wrapper = mountWebBar()
   let payload = ''

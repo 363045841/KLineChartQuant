@@ -67,7 +67,7 @@
         <ul v-if="!group.collapsed" class="watchlist-group__list">
           <li v-for="row in group.rows" :key="row.key" class="watchlist-row">
             <button type="button" class="watchlist-row__select" @click="onSelect(row.item)">
-              <ColorAvatar :color="row.avatarColor">{{ row.initial }}</ColorAvatar>
+              <SymbolAvatar :symbol="row.item" size="sm" />
               <span class="watchlist-row__symbol">{{ row.item.symbol }}</span>
               <span class="watchlist-row__price" :class="`is-${row.tone}`">{{ row.price }}</span>
               <span class="watchlist-row__change" :class="`is-${row.tone}`">{{ row.change }}</span>
@@ -91,10 +91,10 @@
 </template>
 
 <script setup lang="ts">
-  import ColorAvatar from '@vue-src/components/common/ColorAvatar.vue'
   import BaseEmptyState from '@vue-src/components/common/feedback/BaseEmptyState.vue'
   import SlidingHighlight from '@vue-src/components/common/SlidingHighlight.vue'
   import BaseTabs from '@vue-src/components/common/tabs/BaseTabs.vue'
+  import SymbolAvatar from '@vue-src/components/symbol/logo/SymbolAvatar.vue'
   import { useMarketDataSourceCatalog } from '@vue-src/composables/market/useMarketDataSourceCatalog.js'
   import {
     type SearchableSymbol,
@@ -107,10 +107,6 @@
   } from '@vue-src/composables/watchlist/useWatchlist.js'
   import { useWatchlistGroups } from '@vue-src/composables/watchlist/useWatchlistGroups.js'
   import { useWatchlistQuotes } from '@vue-src/composables/watchlist/useWatchlistQuotes.js'
-  import {
-    symbolInitial,
-    symbolPaletteIndex,
-  } from '@vue-src/composables/watchlist/watchlistAvatar.js'
   import type {
     QuoteDirection,
     WatchlistQuote,
@@ -145,12 +141,10 @@
     message: string
   }
 
-  /** 行视图模型：报价、方向与图标在投影阶段一次算好，模板不再重复查表。 */
+  /** 行视图模型：报价与方向在投影阶段一次算好，模板不再重复查表。 */
   interface WatchlistRow {
     key: string
     item: SearchableSymbol
-    initial: string
-    avatarColor: string
     price: string
     change: string
     percent: string
@@ -203,14 +197,12 @@
     return percentDirection(quote)
   }
 
-  /** 报价与标识一次投影；标识颜色只依赖代码，跨会话与分组稳定。 */
+  /** 报价一次投影；图标与兜底色由统一品种图标组件解析。 */
   function toRow(item: SearchableSymbol): WatchlistRow {
     const quote = quoteOf(item)
     return {
       key: symbolIdentityKey(item),
       item,
-      initial: symbolInitial(item.symbol),
-      avatarColor: `var(--klc-color-palette-i${symbolPaletteIndex(item.symbol)})`,
       price: quote ? formatQuotePrice(quote, item.tickSize) : QUOTE_PLACEHOLDER,
       change: quote ? formatQuoteChange(quote, item.tickSize) : QUOTE_PLACEHOLDER,
       percent: quote ? formatQuotePercent(quote) : QUOTE_PLACEHOLDER,

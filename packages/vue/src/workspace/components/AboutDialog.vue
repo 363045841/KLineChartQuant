@@ -10,7 +10,7 @@
   >
     <template #header><span aria-hidden="true" /></template>
     <section class="about-dialog">
-      <span class="about-dialog__logo" aria-hidden="true"><KcqLogo /></span>
+      <img class="about-dialog__logo" :src="greenMarkUrl" alt="" aria-hidden="true" draggable="false" />
       <h2 class="about-dialog__name">{{ APP_NAME }}</h2>
       <p class="about-dialog__version">版本 {{ APP_VERSION }}</p>
       <a class="about-dialog__github" :href="APP_GITHUB_URL" target="_blank" rel="noopener noreferrer">
@@ -32,9 +32,9 @@
 
 <script setup lang="ts">
   import BaseModal from '@vue-src/components/common/dialog/BaseModal.vue'
+  import greenMarkUrl from '@vue-src/workspace/assets/kcq-button-mark-green.svg'
   import IconBrandGithub from '~icons/tabler/brand-github'
   import { APP_GITHUB_URL, APP_NAME, APP_VERSION } from '../impl/appMetadata.js'
-  import KcqLogo from './KcqLogo.vue'
   import OpenSourceCredits from './OpenSourceCredits.vue'
 
   defineProps<{ open: boolean }>()
@@ -58,10 +58,8 @@
     width: 48px;
     height: 48px;
     margin-bottom: var(--klc-spacing-lg);
-    /* 与标题栏应用图标同一套品牌绿底 + 白色折线。 */
-    border-radius: var(--klc-radius-full, 9999px);
-    background: var(--klc-color-ui-brand-surface);
-    color: var(--klc-color-ui-brand-on);
+    /* 与标题栏应用标识共用规范 Leaf Green 绿标资产。 */
+    display: block;
   }
   .about-dialog__name {
     margin: 0;

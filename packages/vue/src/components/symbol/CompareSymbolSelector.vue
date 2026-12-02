@@ -102,9 +102,12 @@
             :aria-selected="isSelected(item)"
             @click="toggleSymbol(item)"
           >
-            <span class="list-text">
-              <span class="compare-list__code">{{ item.symbol }}</span>
-              <span class="compare-list__desc">{{ item.name }}</span>
+            <span class="compare-list__lead">
+              <SymbolAvatar :symbol="item" size="md" />
+              <span class="list-text">
+                <span class="compare-list__code">{{ item.symbol }}</span>
+                <span class="compare-list__desc">{{ item.name }}</span>
+              </span>
             </span>
             <span class="compare-list__right">
               <SymbolMetaBadge :symbol="item" />
@@ -151,6 +154,7 @@
   import { useSlidingHighlight } from '@vue-src/composables/ui/useSlidingHighlight.js'
   import { computed, ref } from 'vue'
   import IconTablerPlus from '~icons/tabler/plus'
+  import SymbolAvatar from './logo/SymbolAvatar.vue'
   import SymbolMetaBadge from './SymbolMetaBadge.vue'
   import SymbolSearchDialog from './SymbolSearchDialog.vue'
   import SymbolSearchEmpty from './SymbolSearchEmpty.vue'
@@ -366,6 +370,13 @@
   /* 通栏行上下紧邻，高亮块保持直角贴边。 */
   .compare-list__highlight {
     --sliding-highlight-radius: 0;
+  }
+
+  .compare-list__lead {
+    min-width: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--klc-space-10, 10px);
   }
 
   .compare-list__check {
