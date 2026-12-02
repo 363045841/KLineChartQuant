@@ -16,6 +16,9 @@ describe('createSymbolLogoDirectory', () => {
   it('coalesces concurrent lookups per market into one batch POST and persists hits/misses', async () => {
     const storage = createMemoryStorage()
     const fetchImpl = vi.fn<typeof fetch>(async (_input, init) => {
+      // 保持 CORS 简单请求契约：禁止附加非白名单 Content-Type 头以免触发浏览器 OPTIONS 预检拦截。
+      expect(init?.headers).toBeUndefined()
+      expect(init?.credentials).toBe('omit')
       const bodyText = typeof init?.body === 'string' ? init.body : '{}'
       const parsed: unknown = JSON.parse(bodyText)
       expect(parsed).toEqual({

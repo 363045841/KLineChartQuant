@@ -112,9 +112,11 @@ export function createSymbolLogoDirectory(
       let hits = new Map<string, string>()
       let succeeded = false
       try {
+        // 不附带自定义 Content-Type 头：字符串 body 默认走 CORS 安全白名单的 text/plain;charset=UTF-8，
+        // 避免触发浏览器 OPTIONS 预检（上游 Access-Control-Allow-Headers 仅放行 Referer,Accept）。
         const response = await fetchImpl(`${SCANNER_BASE}/${market}/scan`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          credentials: 'omit',
           body: JSON.stringify({
             symbols: { tickers: slice },
             columns: ['logoid'],
