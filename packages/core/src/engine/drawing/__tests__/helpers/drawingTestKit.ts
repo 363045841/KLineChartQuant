@@ -459,7 +459,7 @@ export function createAnchorDragDrawing(): DrawingObject {
  */
 export function createMagnetController(
   mode: MagnetMode,
-  tool: DrawingToolId = 'h-ray',
+  tool: DrawingToolId = 'horizontal-ray',
   drawings: DrawingObject[] = [],
 ) {
   const { adapter, createDrawing, commitDrawingDrag } = createMagnetAdapter(tool, drawings)

@@ -64,7 +64,13 @@ describe('手柄布局', () => {
     })
     expect(resolveAnchorHandles(drawing, port, { selected: false })).toEqual([])
     expect(resolveAnchorHandles(drawing, port, { selected: true })).toEqual([
-      { kind: 'anchor', anchorIndex: 0, point: { x: 260, y: 100 }, cursor: 'ns-resize' },
+      {
+        kind: 'anchor',
+        anchorIndex: 0,
+        point: { x: 260, y: 100 },
+        cursor: 'ns-resize',
+        role: 'translate-handle',
+      },
     ])
   })
 
@@ -75,7 +81,13 @@ describe('手柄布局', () => {
       anchors: [{ id: 'a', type: 'vertical', time: 500 }],
     })
     expect(resolveAnchorHandles(drawing, port, { selected: true })).toEqual([
-      { kind: 'anchor', anchorIndex: 0, point: { x: 5, y: 200 }, cursor: 'ew-resize' },
+      {
+        kind: 'anchor',
+        anchorIndex: 0,
+        point: { x: 5, y: 200 },
+        cursor: 'ew-resize',
+        role: 'translate-handle',
+      },
     ])
   })
 

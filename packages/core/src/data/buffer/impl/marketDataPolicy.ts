@@ -1,4 +1,5 @@
-/** 行情缓存取数策略：定义初始窗口大小与统一重试退避。 */
+/** 行情缓存取数策略：定义初始窗口大小、重试退避与可重试的错误范围。 */
+import { ERROR_CODES, isKLineChartError } from '@/errors.js'
 
 // ── Constants ──
 
@@ -28,4 +29,18 @@ export function resolveMarketDataCacheMaxBytes(value: unknown): number {
 
 export function retryBackoffMs(attempt: number): number {
   return 1_000 * 2 ** Math.max(0, attempt - 1)
+}
+
+/**
+ * 确定性拒绝不重试（不支持的能力、没有该品种），重试也不会改变结果；
+ * 其余错误按瞬时故障处理，避免把传输层异常变成不可恢复。
+ * @param error 取数链路抛出的错误
+ * @returns 是否应再次请求
+ */
+export function isRetryableFetchError(error: unknown): boolean {
+  if (!isKLineChartError(error)) return true
+  return (
+    error.code !== ERROR_CODES.UNSUPPORTED_CAPABILITY &&
+    error.code !== ERROR_CODES.INSTRUMENT_NOT_FOUND
+  )
 }

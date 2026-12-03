@@ -117,7 +117,7 @@ export function createMockMarketDataProvider(
   } = options
   return {
     source: { id: source, displayName, capabilities },
-    probe: probe ?? (async () => ({ status: 'online', checkedAt: 1, capabilities })),
+    probe: probe ?? (async () => ({ status: 'online', checkedAt: 1 })),
     ...(search ? { catalog: { search } } : {}),
     ...(fetchBars ? { bars: { fetch: fetchBars } } : {}),
   } satisfies MarketDataProvider

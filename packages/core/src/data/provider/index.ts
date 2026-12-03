@@ -35,6 +35,10 @@ export type {
 export { lookupInstrumentsBySymbol, searchInstruments } from './instrumentSearch.js'
 export { MarketDataProviderRegistry } from './registry.js'
 export { SourceRouter, SourceRoutingError } from './impl/router.js'
+export {
+  supportsLiveBars,
+  supportsTimeShare,
+} from './capability.js'
 export type { DataSourceRegistration } from './impl/sourceRegistry.js'
 export { dataSourceRegistry } from './impl/sourceRegistry.js'
 export type {
@@ -91,7 +95,6 @@ export type {
   BarsRequest,
   DataSourceDescriptor,
   DataSourceInstrument,
-  DepthDataSource,
   HistoryPage,
   HistoryRequest,
   InstrumentCapabilities,

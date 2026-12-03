@@ -2,14 +2,19 @@
 import type { DrawingStyle } from '@363045841yyt/klinechart-plot-contracts'
 import { DEFAULT_DRAWING_FILL_OPACITY } from '@/foundation/tokens/index.js'
 import type { InteractionDrawingAnchor } from '../../geometry/types.js'
-import { CHANNEL_KINDS } from '../../model/impl/drawingKindSpecs.js'
+import {
+  drawingAnchorAxes,
+  drawingKindDefaultLabels,
+  drawingKindDefaultParams,
+  isFilledDrawingKind,
+} from '../../model/impl/drawingKindSpecs.js'
 import { materializeDrawingAnchors } from '../../model/impl/materializeAnchors.js'
 import { PREVIEW_ID } from '../../session/impl/DrawingSessionOverlay.js'
-import type { DrawingObject, DrawingWorkspaceId } from '../../types.js'
+import type { DrawingObject, DrawingKind, DrawingWorkspaceId } from '../../types.js'
 import type { DrawingToolId } from '../types.js'
-import { DrawingTool } from '../types.js'
 import { drawingToolStyle } from './drawingToolStyle.js'
-import { getAnchorCountForTool, getDrawingKind } from './toolConfig.js'
+import { getDrawingInputAnchorCount } from '../../model/impl/materializeAnchors.js'
+import { isDrawingToolId } from './toolConfig.js'
 
 /** 预览沿用工具自身的线型；通道类额外给出填充透明度，不改变描边样式。 */
 function previewStyle(withFill: boolean): DrawingStyle {
@@ -34,13 +39,14 @@ export class PreviewRenderer {
     workspaceId: DrawingWorkspaceId,
     symbolKey?: string,
   ): DrawingObject | null {
-    const anchorCount = getAnchorCountForTool(activeTool)
-    if (anchorCount === null) return null
+    if (!isDrawingToolId(activeTool)) return null
+    const kind = activeTool
+    const anchorCount = getDrawingInputAnchorCount(kind)
     const identity = symbolKey === undefined ? {} : { symbolKey }
 
     if (anchorCount === 1) {
       return {
-        ...this.buildSingleAnchorPreview(activeTool, currentAnchor, paneId),
+        ...this.buildSingleAnchorPreview(kind, currentAnchor, paneId),
         workspaceId,
         ...identity,
       }
@@ -49,57 +55,52 @@ export class PreviewRenderer {
     if (anchorCount === 2) {
       if (pendingAnchors.length < 1) return null
       return {
-        ...this.buildDoubleAnchorPreview(activeTool, pendingAnchors[0]!, currentAnchor, paneId),
+        ...this.buildDoubleAnchorPreview(kind, pendingAnchors[0]!, currentAnchor, paneId),
         workspaceId,
         ...identity,
       }
     }
 
     // Triple anchor tools
-    const preview = this.buildTripleAnchorPreview(activeTool, pendingAnchors, currentAnchor, paneId)
+    const preview = this.buildTripleAnchorPreview(kind, pendingAnchors, currentAnchor, paneId)
     return preview ? { ...preview, workspaceId, ...identity } : null
   }
 
-  /** 单锚点工具预览：虚线样式 */
+  /** 单锚点工具预览：按种类声明决定锚点轴线与默认标签。 */
   private buildSingleAnchorPreview(
-    activeTool: DrawingToolId,
+    kind: DrawingKind,
     anchor: InteractionDrawingAnchor,
     paneId: string,
   ): DrawingObject {
+    const axes = drawingAnchorAxes(kind)
+    const anchorId = `${PREVIEW_ID}-a`
+    const labels = drawingKindDefaultLabels(kind)
     return {
       id: PREVIEW_ID,
-      kind: getDrawingKind(activeTool),
+      kind,
       paneId,
       visible: true,
       anchors: [
-        activeTool === DrawingTool.HorizontalLine
-          ? { id: `${PREVIEW_ID}-a`, type: 'horizontal', price: anchor.price }
-          : activeTool === DrawingTool.VerticalLine
-            ? {
-                id: `${PREVIEW_ID}-a`,
-                type: 'vertical',
-                time: anchor.time!,
-              }
-            : {
-                id: `${PREVIEW_ID}-a`,
-                type: 'point',
-                time: anchor.time,
-                price: anchor.price,
-              },
+        !axes.price
+          ? { id: anchorId, type: 'vertical', time: anchor.time! }
+          : !axes.time
+            ? { id: anchorId, type: 'horizontal', price: anchor.price }
+            : { id: anchorId, type: 'point', time: anchor.time, price: anchor.price },
       ],
-      params: {},
+      params: drawingKindDefaultParams(kind),
+      ...(labels === undefined ? {} : { labels }),
       style: previewStyle(false),
     }
   }
 
-  /** 双锚点工具预览：两个锚点之间的虚线，回归通道附带填充区域；矩形等物化图元在此补齐全部锚点。 */
+  /** 双锚点工具预览：两个锚点之间的虚线，填充与缺省参数由种类声明给出；矩形等物化图元在此补齐全部锚点。 */
   private buildDoubleAnchorPreview(
-    activeTool: DrawingToolId,
+    kind: DrawingKind,
     first: InteractionDrawingAnchor,
     second: InteractionDrawingAnchor,
     paneId: string,
   ): DrawingObject {
-    const kind = getDrawingKind(activeTool)
+    const labels = drawingKindDefaultLabels(kind)
     let derivedId = 0
     return {
       id: PREVIEW_ID,
@@ -122,8 +123,9 @@ export class PreviewRenderer {
         ],
         () => `${PREVIEW_ID}-d${derivedId++}`,
       ),
-      params: activeTool === DrawingTool.RegressionChannel ? { sigma: 2 } : {},
-      style: previewStyle(activeTool === DrawingTool.RegressionChannel),
+      params: drawingKindDefaultParams(kind),
+      ...(labels === undefined ? {} : { labels }),
+      style: previewStyle(isFilledDrawingKind(kind)),
     }
   }
 
@@ -134,7 +136,7 @@ export class PreviewRenderer {
    * - pending 数 ≥ 2 → 物化出全部持久化锚点后预览
    */
   private buildTripleAnchorPreview(
-    activeTool: DrawingToolId,
+    kind: DrawingKind,
     pendingAnchors: InteractionDrawingAnchor[],
     currentAnchor: InteractionDrawingAnchor,
     paneId: string,
@@ -167,8 +169,7 @@ export class PreviewRenderer {
     }
 
     // pendingAnchors.length >= 2 — materialize the full persisted anchors for preview
-    const kind = getDrawingKind(activeTool)
-    const isChannel = CHANNEL_KINDS.includes(kind)
+    const labels = drawingKindDefaultLabels(kind)
     let derivedId = 0
     const anchors = materializeDrawingAnchors(
       kind,
@@ -198,8 +199,9 @@ export class PreviewRenderer {
       paneId,
       visible: true,
       anchors,
-      params: {},
-      style: previewStyle(isChannel),
+      params: drawingKindDefaultParams(kind),
+      ...(labels === undefined ? {} : { labels }),
+      style: previewStyle(isFilledDrawingKind(kind)),
     }
   }
 }

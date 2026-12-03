@@ -12,9 +12,11 @@ import { resolveDrawingPointer } from '@/engine/drawing/geometry/impl/coordinate
 import { projectDrawingsForFrame } from '@/engine/drawing/geometry/impl/frameProjection.js'
 import { DragHandler } from '@/engine/drawing/interaction/impl/DragHandler.js'
 import { HitTester } from '@/engine/drawing/interaction/impl/HitTester.js'
-import { DrawingDefinitionRegistry } from '@/engine/drawing/render/impl/DrawingDefinitionRegistry.js'
 import { DrawingStore } from '@/engine/drawing/render/impl/DrawingStore.js'
-import { registerDefaultDrawingDefinitions } from '@/engine/drawing/render/impl/definitions/index.js'
+import {
+  DrawingTypeRegistry,
+  registerBuiltinDrawingTypes,
+} from '@/engine/drawing/shape/registry.js'
 
 const START = Date.UTC(2026, 0, 5)
 const DAY = 86400000
@@ -86,8 +88,8 @@ describe('一份绘图跨周期显示', () => {
       drawings$: state.readonly.drawings,
       selectedDrawingIds$: state.readonly.selectedDrawingIds,
     })
-    const definitions = new DrawingDefinitionRegistry()
-    registerDefaultDrawingDefinitions(definitions)
+    const definitions = new DrawingTypeRegistry()
+    registerBuiltinDrawingTypes(definitions)
     for (const minutes of [1440, 60, 5, 1440]) {
       const { coordinates, adapter, context } = frame(minutes)
       const projection = projectDrawingsForFrame(
@@ -149,8 +151,8 @@ describe('一份绘图跨周期显示', () => {
         drawings$: state.readonly.drawings,
         selectedDrawingIds$: state.readonly.selectedDrawingIds,
       })
-      const definitions = new DrawingDefinitionRegistry()
-      registerDefaultDrawingDefinitions(definitions)
+      const definitions = new DrawingTypeRegistry()
+      registerBuiltinDrawingTypes(definitions)
       const projection = projectDrawingsForFrame(
         definitionStore,
         definitions,

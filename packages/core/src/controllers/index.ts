@@ -107,15 +107,6 @@ export { createIdleInteractionSnapshot, INDICATOR_ROLE } from './types.js'
 
 // -- Engine sub-path re-exports (Phase 9: facade for Vue adapter) --
 
-export type {
-  BookSnapshot,
-  HeatmapController,
-  HeatmapControllerConfig,
-  HeatmapState,
-  OrderBookDelta,
-} from '../components/orderBookHeatmap/index.js'
-// Heatmap controller (depth pipeline rendering half)
-export { createHeatmapController } from '../components/orderBookHeatmap/index.js'
 // 选择器与公共 API 共用同一个目录信号，注册表变更即重建。
 export {
   type AlertScriptDefinition,
@@ -130,11 +121,6 @@ export type {
   BarQuery,
   BarSeries,
   DataSourceDescriptor,
-  DepthDataSource,
-  DepthDelta,
-  DepthSnapshot,
-  DepthSource,
-  DepthSourceStatus,
   InstrumentCapabilities,
   InstrumentCatalog,
   InstrumentDescriptor,
@@ -188,7 +174,6 @@ export {
   createBuiltinMarketDataContext,
   createMockDataSource,
   DataBuffer,
-  DepthConnector,
   dataSourceRegistry,
   EUROPE_TRADITIONAL_BAR_AGGREGATION,
   installBuiltinProviders,
@@ -207,8 +192,6 @@ export {
   BOX_SELECT_DRAWING_TOOL_ID,
   CURSOR_DRAWING_TOOL_ID,
   DrawingInteractionController,
-  DrawingTool,
-  getAnchorCountForTool,
   MagnetMode,
 } from '../engine/drawing/index.js'
 export { loadBuiltinIndicators } from '../engine/indicators/registerBuiltins.js'

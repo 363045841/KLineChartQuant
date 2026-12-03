@@ -53,4 +53,4 @@ interaction/
 ## 约定
 
 - 磁吸仅作用于落点与预览路径；命中、框选、标签等只读路径不得开启磁吸，否则命中范围会随吸附漂移。
-- 命中、拖拽、绘制共用 `geometry/impl/lines.ts` 的线段声明，禁止各处自行推导锚点对。
+- 命中、拖拽、绘制共用 `DrawingType.geometry` 与 `resolveDrawingHandles`，禁止各处自行推导锚点对或手柄位置。

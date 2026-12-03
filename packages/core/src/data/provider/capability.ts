@@ -1,0 +1,177 @@
+/**
+ * 能力解释层：能力声明的校验与判定的唯一实现。
+ *
+ * 输入只有两级：源级声明（Connector 的 probe 或宿主注册声明）与品种级声明（随品种返回）。
+ * 判定结果是三态 `yes / no / unknown`，调用方按自己的策略处理 `unknown`，
+ * 不再用 `undefined` 或 `false` 混着表示“没声明”。
+ */
+
+import type {
+  BarCapability,
+  KLineAdjustment,
+  KLinePeriod,
+  SourceCapabilities,
+  SourceCapabilityQuery,
+  TimeShareRangeCapability,
+} from './types.js'
+import type { InstrumentCapabilities } from './types.js'
+import { isFilterableInstrumentType } from './types.js'
+
+/** 声明判定的三态结果；`unknown` 表示没有声明，而不是“不支持”。 */
+export type CapabilityVerdict = 'yes' | 'no' | 'unknown'
+
+/** 一次判定的输入；源级与品种级声明都可缺失。 */
+export interface CapabilityView {
+  readonly source?: SourceCapabilities
+  readonly instrument?: InstrumentCapabilities
+}
+
+/** 品种级可请求的行情能力。 */
+export type InstrumentCapabilityKind = 'bars' | 'timeShare' | 'timeShareRange'
+
+// ── 声明校验 ──
+
+/** 只接受普通对象：null、数组和标量都不是能力声明。 */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/** 是否有限数；NaN 与 Infinity 进入比较或请求体后会把错误扩散到下游。 */
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value)
+}
+
+/** K 线能力：periods/adjustments 由 `.includes` 读取，单页上限参与 Math.min。 */
+function isBarCapability(value: unknown): value is BarCapability {
+  return (
+    isRecord(value) &&
+    Array.isArray(value.periods) &&
+    Array.isArray(value.adjustments) &&
+    (value.maxBarsPerRequest === undefined || isFiniteNumber(value.maxBarsPerRequest))
+  )
+}
+
+/** 多日分时能力：可查询天数参与比较。 */
+function isTimeShareRangeCapability(value: unknown): value is TimeShareRangeCapability {
+  return isRecord(value) && isFiniteNumber(value.maxTradingDays)
+}
+
+/** 参与筛选与请求的字段形状；未列出的字段不校验。 */
+function hasUsableShapes(value: Record<string, unknown>): boolean {
+  return (
+    (value.bars === undefined || isBarCapability(value.bars)) &&
+    (value.timeShareRange === undefined || isTimeShareRangeCapability(value.timeShareRange))
+  )
+}
+
+/**
+ * 校验品种级能力声明。
+ * @param value 网络响应中的能力字段，未经类型系统保证
+ * @returns 合法的能力声明；能力整体缺失或形状不合协议时返回 undefined
+ */
+export function readInstrumentCapabilities(
+  value: unknown,
+): InstrumentCapabilities | undefined {
+  return isRecord(value) && hasUsableShapes(value) ? (value as InstrumentCapabilities) : undefined
+}
+
+/**
+ * 校验源级能力声明。
+ * `instrumentTypes` 是流转筛选的必需条件，缺失或非数组时整份声明不可用。
+ * @param value 网络响应中的能力字段，未经类型系统保证
+ * @returns 合法的源级能力声明；缺失必需字段或形状不合协议时返回 undefined
+ */
+export function readSourceCapabilities(value: unknown): SourceCapabilities | undefined {
+  return isRecord(value) && Array.isArray(value.instrumentTypes) && hasUsableShapes(value)
+    ? (value as unknown as SourceCapabilities)
+    : undefined
+}
+
+// ── 判定 ──
+
+/**
+ * 源级声明能否服务一次请求。
+ *
+ * @param view 判定输入
+ * @param query 请求的能力范围
+ * @returns 已声明满足为 `yes`，已声明不满足为 `no`，没有源级声明为 `unknown`
+ */
+export function sourceServes(
+  view: CapabilityView,
+  query: SourceCapabilityQuery,
+): CapabilityVerdict {
+  const capabilities = view.source
+  if (capabilities === undefined) return 'unknown'
+  if (
+    isFilterableInstrumentType(query.instrumentType) &&
+    !capabilities.instrumentTypes.includes(query.instrumentType)
+  )
+    return 'no'
+  if (query.capability === 'timeShare') return capabilities.timeShare === true ? 'yes' : 'no'
+  if (query.capability === 'timeShareRange') {
+    const range = capabilities.timeShareRange
+    if (range === undefined) return 'no'
+    if (query.days !== undefined && range.maxTradingDays < query.days) return 'no'
+    return 'yes'
+  }
+  const bars = capabilities.bars
+  if (bars === undefined) return 'no'
+  if (query.period !== undefined && !bars.periods.includes(query.period)) return 'no'
+  if (query.adjustment !== undefined && !bars.adjustments.includes(query.adjustment)) return 'no'
+  return 'yes'
+}
+
+/**
+ * 品种级声明是否支持某项请求；品种必须自己声明，缺失按不支持处理。
+ * @param view 判定输入
+ * @param capability 请求的能力种类
+ * @returns 是否允许发起该请求
+ */
+export function instrumentServes(
+  view: CapabilityView,
+  capability: InstrumentCapabilityKind,
+): boolean {
+  const capabilities = view.instrument
+  if (capabilities === undefined) return false
+  if (capability === 'bars') return capabilities.bars !== undefined
+  if (capability === 'timeShare') return capabilities.timeShare === true
+  return capabilities.timeShareRange !== undefined
+}
+
+/** 品种声明的 K 线是否覆盖指定周期与复权。 */
+export function supportsBars(
+  view: CapabilityView,
+  period: KLinePeriod,
+  adjustment: KLineAdjustment,
+): boolean {
+  const bars = view.instrument?.bars
+  return (
+    bars !== undefined && bars.periods.includes(period) && bars.adjustments.includes(adjustment)
+  )
+}
+
+/**
+ * 单页根数上限：源级与品种级声明取更严的一侧。
+ * @param view 判定输入
+ * @returns 声明上限；两侧都未声明时为 undefined
+ */
+export function barsLimit(view: CapabilityView): number | undefined {
+  const limits = [view.source?.bars?.maxBarsPerRequest, view.instrument?.bars?.maxBarsPerRequest]
+    .filter((limit): limit is number => limit !== undefined)
+  return limits.length === 0 ? undefined : Math.min(...limits)
+}
+
+/** 交易日历是品种能力：品种未声明即视为不提供。 */
+export function supportsTradingCalendar(view: CapabilityView): boolean {
+  return view.instrument?.tradingCalendar === true
+}
+
+/** 源级实时能力：用于展示与源列表，不参与取数判定。 */
+export function supportsLiveBars(view: CapabilityView): boolean {
+  return view.source?.liveBars === true
+}
+
+/** 源级分时能力：用于展示与源列表，不参与取数判定。 */
+export function supportsTimeShare(view: CapabilityView): boolean {
+  return view.source?.timeShare === true
+}

@@ -75,7 +75,7 @@ provideBrowserAppRuntime(host, true, console.error)
 
 `olderData` 为 `available`、`exhausted` 或 `unknown`，不能用空数组替代覆盖声明。`signal` 用于取消 I/O；运行时另以订阅身份阻止迟到回调写入新会话。序列身份始终包含来源、品种 ID、周期、复权及聚合方式。
 
-`trades`、`depth`、`timeShare`、`timeShareRange`、`tradingCalendar` 直接复用现有聚合协议的可选接口。
+`trades`、`timeShare`、`timeShareRange`、`tradingCalendar` 直接复用现有聚合协议的可选接口。
 
 ## 职责与验收
 

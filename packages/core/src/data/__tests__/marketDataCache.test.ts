@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
+import { KLineChartError } from '@/errors'
 import { MarketDataCache } from '../buffer/impl/marketDataCache'
 import { MarketDataProviderRegistry } from '../provider/registry'
 
@@ -78,6 +79,18 @@ describe('MarketDataCache', () => {
     expect(fetch).toHaveBeenCalledOnce()
     expect(first.series.data.map((item) => item.timestamp)).toEqual([20, 30])
     expect(repeated.series.data.map((item) => item.timestamp)).toEqual([20, 30])
+  })
+
+  it('does not retry deterministic rejections', async () => {
+    const fetch = vi.fn(async () => {
+      throw new KLineChartError('UNSUPPORTED_CAPABILITY', 'unsupported')
+    })
+    const { cache } = createCache(fetch)
+
+    await expect(cache.queryBars(query())).rejects.toMatchObject({
+      code: 'UNSUPPORTED_CAPABILITY',
+    })
+    expect(fetch).toHaveBeenCalledOnce()
   })
 
   it('evicts the least recently used entry when the configured memory limit is exceeded', async () => {

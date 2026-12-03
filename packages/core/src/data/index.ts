@@ -3,13 +3,6 @@
 export { DataBuffer } from './buffer/impl/dataBuffer.js'
 export type { MarketDataCacheStats } from './buffer/types.js'
 export type { LoadedTimeRange } from './buffer/types.js'
-export { DepthConnector } from './depth/impl/depthConnector.js'
-export type {
-  DepthDelta,
-  DepthSnapshot,
-  DepthSource,
-  DepthSourceStatus,
-} from './depth/types.js'
 export * from './stream/index.js'
 export * from './provider/impl/sources/index.js'
 export * from './provider/index.js'

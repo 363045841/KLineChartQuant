@@ -1,24 +1,23 @@
 /**
- * 序列切换命令：准备历史，提交序列与工作区，接入实时流。
+ * 序列切换命令：先提交布局与选择，再异步补齐历史、视口与实时流。
  *
- * 只依赖显式端口，不接触宿主实例；布局应用与视图目标在提交内一次完成。
+ * 只依赖显式端口，不接触宿主实例；状态提交不等待网络，数据失败只写数据错误。
  */
 
+import { DEFAULT_KLINE_PERIOD } from '../../../data/provider/types.js'
+import type { BarsSeries } from '../../../data/service/index.js'
+import type { SymbolSpec } from '../../../data/symbolSpec.js'
+import type { MarketSessionRegistry } from '../../../foundation/config/marketSession/marketSessionRegistry.js'
+import { resolveSymbolMarketSession } from '../../../foundation/config/marketSession/resolveSymbolMarketSession.js'
+import { batch } from '../../../foundation/reactivity/signal.js'
 import type { ChartDataView } from '../../../foundation/types/chartView.js'
 import { isTimeShareDataView } from '../../../foundation/types/chartView.js'
-import { batch } from '../../../foundation/reactivity/signal.js'
-import type { MarketSessionRegistry } from '../../../foundation/config/marketSession/marketSessionRegistry.js'
-import type { SymbolSpec } from '../../../data/symbolSpec.js'
+import { resolveChartDataView } from '../../chartModel/index.js'
 import type { ChartDataManager } from '../../data/chartDataManager.js'
-import { preparePrimaryHistory } from '../../data/preparePrimaryHistory.js'
 import type { LayoutDocument } from '../../layout/index.js'
 import type { ChartStateKernel } from '../../state/chartStateKernel.js'
-import { resolveChartDataView } from '../../chartModel/index.js'
-import { symbolSpecIdentityKey } from '../../data/symbolIdentity.js'
-import { DEFAULT_KLINE_PERIOD } from '../../../data/provider/types.js'
-import { resolveSymbolMarketSession } from '../../../foundation/config/marketSession/resolveSymbolMarketSession.js'
-import { readViewportSnapshot, seriesViewportKey } from '../../viewport/viewMemory/index.js'
 import type { ChartTimeNavigation } from '../../viewport/chartTimeNavigation.js'
+import { readViewportSnapshot, seriesViewportKey } from '../../viewport/viewMemory/index.js'
 
 /** 序列切换所需的端口。 */
 export interface ChartMarketPorts {
@@ -70,6 +69,12 @@ export class ChartMarketCommands {
     this.request = null
   }
 
+  /**
+   * 切换主序列：同步提交布局与选择，随后异步补齐历史、视口和实时流。
+   *
+   * 返回的 Promise 只在数据准备结束时结算，数据失败不拒绝；等待它只是为了知道首屏数据
+   * 是否已经到位，而不是把它当作切换成功的前置条件。
+   */
   private transition(
     primary: SymbolSpec | null,
     date?: number,
@@ -80,64 +85,104 @@ export class ChartMarketCommands {
     if (isTimeShareDataView(dataView) && primary)
       resolveSymbolMarketSession(primary.instrument, this.ports.marketSessions)
     const prepared = this.ports.dataManager.preparePrimarySelection(primary, date)
+    const saved =
+      prepared.spec && !isTimeShareDataView(dataView) ? this.readSaved(prepared.spec, layout) : null
     this.request?.abort()
     const request = new AbortController()
     this.request = request
     this.ports.setSelectionError(null)
-    return this.commit(prepared, dataView, request, layout)
+    try {
+      this.commitState(prepared, dataView, layout)
+    } catch (error) {
+      prepared.bars?.dispose()
+      if (this.request === request) this.request = null
+      throw error
+    }
+    return this.hydrate(prepared, dataView, request, saved)
   }
 
-  private async commit(
+  /** 状态提交：布局、选择与序列句柄一次写入，不依赖任何取数结果。 */
+  private commitState(
     prepared: ReturnType<ChartDataManager['preparePrimarySelection']>,
     dataView: ChartDataView,
-    request: AbortController,
     layout?: LayoutDocument,
-  ): Promise<void> {
-    const { spec: primary, bars } = prepared
+  ): void {
+    const { spec: primary } = prepared
     const timeShare = isTimeShareDataView(dataView)
     const { kernel, dataManager } = this.ports
     const previous = kernel.dataManager.readonly.currentSpec.peek()
-    const saved = primary && !timeShare ? this.readSaved(primary, layout) : null
 
-    let committed = false
-    try {
-      // 命中保存区间时先把历史补到区间左端，再提交；提交后才有实时流。
-      if (bars) await preparePrimaryHistory(bars, saved, request.signal)
-      request.signal.throwIfAborted()
-      if (kernel.mode.readonly.dataView.peek() !== dataView) this.ports.clearModeFrame()
-      batch(() => {
-        const sameSeries =
-          previous && primary && seriesViewportKey(previous) === seriesViewportKey(primary)
-        if (previous && !sameSeries) this.ports.captureView(previous)
-        this.ports.cancelDrawingSession()
-        this.ports.clearRangeSelection()
-        this.ports.syncDrawingSelection(primary, previous?.period)
-        this.ports.stopMotion()
-        this.ports.unlockAxisWidth()
-        if (layout) {
-          kernel.viewMemory.importMap(layout.viewport ?? {})
-          kernel.applyLayout(layout, dataView)
-        }
-        dataManager.commitPrimarySelection(prepared)
-        committed = true
-        if (!layout) kernel.actions.setDataView(dataView)
-        if (primary && !timeShare)
-          kernel.mode.actions.setLastBarPeriod(primary.period ?? DEFAULT_KLINE_PERIOD)
-      })
-      if (primary && !timeShare) {
-        if (saved) this.ports.timeNavigation.frame(saved.fromTime, saved.toTime)
-        else this.ports.timeNavigation.reset()
+    if (kernel.mode.readonly.dataView.peek() !== dataView) this.ports.clearModeFrame()
+    batch(() => {
+      const sameSeries =
+        previous && primary && seriesViewportKey(previous) === seriesViewportKey(primary)
+      if (previous && !sameSeries) this.ports.captureView(previous)
+      this.ports.cancelDrawingSession()
+      this.ports.clearRangeSelection()
+      this.ports.syncDrawingSelection(primary, previous?.period)
+      this.ports.stopMotion()
+      this.ports.unlockAxisWidth()
+      if (layout) {
+        kernel.viewMemory.importMap(layout.viewport ?? {})
+        kernel.applyLayout(layout, dataView)
       }
-      this.ports.scheduleDraw()
-      if (!request.signal.aborted) bars?.startLive()
+      dataManager.commitPrimarySelection(prepared)
+      if (!layout) kernel.actions.setDataView(dataView)
+      if (primary && !timeShare)
+        kernel.mode.actions.setLastBarPeriod(primary.period ?? DEFAULT_KLINE_PERIOD)
+    })
+    this.ports.scheduleDraw()
+  }
+
+  /**
+   * 数据补齐：等待首批历史，尽力恢复视口，最后接入实时流。
+   *
+   * 任何失败都只写数据/选择错误，不回滚已提交的布局与选择。
+   */
+  private async hydrate(
+    prepared: ReturnType<ChartDataManager['preparePrimarySelection']>,
+    dataView: ChartDataView,
+    request: AbortController,
+    saved: SavedViewport,
+  ): Promise<void> {
+    const { spec: primary, bars } = prepared
+    const timeShare = isTimeShareDataView(dataView)
+    try {
+      if (bars) {
+        await bars.initialHistory
+        if (request.signal.aborted) return
+        const restored = saved ? await this.restoreViewport(bars, saved, request.signal) : false
+        if (request.signal.aborted) return
+        if (primary && !timeShare && !restored) this.ports.timeNavigation.reset()
+        this.ports.scheduleDraw()
+        bars.startLive()
+        return
+      }
+      if (primary && !timeShare) this.ports.timeNavigation.reset()
     } catch (error) {
       if (!request.signal.aborted)
         this.ports.setSelectionError(error instanceof Error ? error.message : String(error))
-      if (layout) throw error
     } finally {
-      if (!committed) bars?.dispose()
       if (this.request === request) this.request = null
     }
+  }
+
+  /** 覆盖到保存区间的左端；覆盖不足时保持默认视口，不把取数结果当作切换失败。 */
+  private async restoreViewport(
+    bars: BarsSeries,
+    saved: NonNullable<SavedViewport>,
+    signal: AbortSignal,
+  ): Promise<boolean> {
+    await bars.ensureCoverageFrom(saved.fromTime)
+    if (signal.aborted) return false
+    const range = bars.loadedTimeRange
+    if (range && range.earliestTs <= saved.fromTime && range.latestTs >= saved.toTime) {
+      this.ports.timeNavigation.frame(saved.fromTime, saved.toTime)
+      return true
+    }
+    // 有数据错误时由数据区展示；仅“历史范围不够”时补一条视口语义的原因。
+    if (!bars.lastError.peek()) this.ports.setSelectionError('已保存的视口超出可用历史范围')
+    return false
   }
 
   /** 读取保存区间：布局文档优先，其次是当前图表记忆。 */

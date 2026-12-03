@@ -8,9 +8,9 @@
 本目录负责：
 
 - `DrawingStore`：把 kernel 业务 SSOT 与会话 overlay 合并为渲染读取视图。
-- `DrawingDefinitionRegistry`：按图元种类查找定义并计算几何。
+- `DrawingTypeRegistry`：形状注册表，按图元种类查找 `DrawingType` 并计算几何。
 - 绘制原语渲染器：把 `DrawingPrimitive` 画到 canvas。
-- 内置图形定义工厂与注册入口。
+- 形状注册入口。
 - 渲染插件：把帧投影产出的绘制原语绘制到 Pane。
 
 本目录不负责：
@@ -26,27 +26,20 @@ render/
 ├── types.ts                          # PrimitiveRendererSet、DrawingStoreDeps
 └── impl/
     ├── DrawingStore.ts               # 渲染读取视图（SSOT ⊕ overlay）
-    ├── DrawingDefinitionRegistry.ts  # 图形定义注册表
     ├── primitiveRendererSet.ts       # createDefaultPrimitiveRendererSet（canvas 绘制）
-    ├── plugin.ts                     # 渲染插件：绘制帧原语到 Pane
-    └── definitions/                  # 内置图形定义工厂 + 注册入口
-        ├── twoPointLine.ts
-        ├── fibRetracement.ts
-        ├── rectangle.ts
-        ├── arrow.ts
-        ├── singleAnchorLine.ts
-        ├── infoLine.ts
-        ├── channels.ts
-        └── index.ts                  # registerDefaultDrawingDefinitions
+    └── plugin.ts                     # 渲染插件：绘制帧原语到 Pane
 ```
+
+形状注册与几何在 `engine/drawing/shape/`，本目录只负责渲染读取与 primitive 绘制。
 
 ## 依赖
 
 - `foundation/plugin/`：`RenderContext`、`RendererPlugin` 与渲染 primitive。
 - `foundation/tokens`：默认描边与锚点填充色。
 - `engine/drawing/types.ts`：图元领域模型契约。
+- `engine/drawing/shape/`：`DrawingType` 与 `ShapeGeometry → primitive` 适配器。
 - `session/impl/DrawingState.ts`：`DrawingStore` 合并 overlay 时的 `mergePaint` / `PREVIEW_ID`。
-- `geometry/impl/`：`labelLayout`、`lineClipping`、`fillRegions`、`coordinateUtils`、`linearRegression`。
+- `geometry/impl/`：`labelLayout`、`lineClipping`、`outline`、`coordinateUtils`、`linearRegression`。
 
 ## 约定
 

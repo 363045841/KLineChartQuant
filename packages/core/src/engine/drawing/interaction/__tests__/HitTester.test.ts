@@ -295,12 +295,29 @@ describe('HitTester', () => {
   })
 
   it.each([
-    { name: 'parallel channel', fixture: createChannelFixture, points: [[45, 185], [145, 165]] },
-    { name: 'flat line', fixture: createFlatLineFixture, points: [[45, 80], [45, 140]] },
+    {
+      name: 'parallel channel',
+      fixture: createChannelFixture,
+      points: [
+        [45, 185],
+        [145, 165],
+      ],
+    },
+    {
+      name: 'flat line',
+      fixture: createFlatLineFixture,
+      points: [
+        [45, 80],
+        [45, 140],
+      ],
+    },
     {
       name: 'disjoint channel',
       fixture: createDisjointChannelFixture,
-      points: [[45, 90], [45, 150]],
+      points: [
+        [45, 90],
+        [45, 150],
+      ],
     },
   ])('$name：指针落在线上时命中图元本体', ({ fixture, points }) => {
     const { drawing, adapter } = fixture()
@@ -431,5 +448,64 @@ describe('HitTester', () => {
       align: 'center',
       baseline: 'bottom',
     })
+  })
+})
+
+describe('shape body hit testing', () => {
+  /** 圆心 (20,100)、半径 40 的圆；内部点与圆周都应命中，远处不命中。 */
+  const circle: DrawingObject = {
+    id: 'circle',
+    kind: 'circle',
+    paneId: 'main',
+    visible: true,
+    anchors: [
+      { id: 'center', type: 'point', time: 1_000, price: 100 },
+      { id: 'edge', type: 'point', time: 1_000, price: 140 },
+    ],
+    params: {},
+    style: { stroke: '#2962ff' },
+  }
+
+  it('圆的内部与边缘命中，外部不命中', () => {
+    const tester = new HitTester()
+    expect(tester.hitTest(40, 100, [circle], createLineAdapter())?.drawing.id).toBe('circle')
+    expect(tester.hitTest(60, 100, [circle], createLineAdapter())?.drawing.id).toBe('circle')
+    expect(tester.hitTest(200, 100, [circle], createLineAdapter())).toBeNull()
+  })
+
+  it('文本图元按文字块命中，远处不命中', () => {
+    const label: DrawingObject = {
+      id: 'text',
+      kind: 'label',
+      paneId: 'main',
+      visible: true,
+      anchors: [{ id: 'anchor', type: 'point', time: 1_000, price: 100 }],
+      labels: { inside: { text: '文本', position: 'start' } },
+      params: {},
+      style: { stroke: '#2962ff' },
+    }
+    const tester = new HitTester()
+    expect(tester.hitTest(25, 100, [label], createLineAdapter())?.drawing.id).toBe('text')
+    expect(tester.hitTest(100, 100, [label], createLineAdapter())).toBeNull()
+  })
+
+  it('闭合与开放形状的内部都是 inside 文本热点', () => {
+    const arc: DrawingObject = {
+      id: 'arc',
+      kind: 'arc',
+      paneId: 'main',
+      visible: true,
+      anchors: [
+        { id: 'a', type: 'point', time: 1_000, price: 100 },
+        { id: 'b', type: 'point', time: 2_000, price: 100 },
+      ],
+      params: {},
+      style: { stroke: '#2962ff' },
+    }
+    const tester = new HitTester()
+    // 圆心 (20,100)：包围盒中心即文字热点。
+    expect(tester.findLabelTarget(25, 100, [circle], createLineAdapter())?.target).toBe('inside')
+    // 弧的包围盒中心 (120,50)。
+    expect(tester.findLabelTarget(120, 50, [arc], createLineAdapter())?.target).toBe('inside')
   })
 })

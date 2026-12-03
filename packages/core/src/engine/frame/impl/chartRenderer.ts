@@ -68,10 +68,10 @@ import {
   createDrawingOverlayLayer,
   createDrawingSessionLayer,
   createIndicatorDrawingLayer,
-  DrawingDefinitionRegistry,
   DrawingStore,
+  DrawingTypeRegistry,
   projectDrawingsForFrame,
-  registerDefaultDrawingDefinitions,
+  registerBuiltinDrawingTypes,
 } from '../../drawing/index.js'
 import type { PaneAxisSpec } from '../../pane/axisTypes.js'
 import type { PaneRenderer } from '../../pane/index.js'
@@ -334,7 +334,7 @@ export class ChartRenderer {
     readonly workspaceId: ReturnType<typeof resolveChartWorkspaceId>
     readonly drawings: readonly DrawingObject[]
   } | null = null
-  private readonly drawingDefinitions = new DrawingDefinitionRegistry()
+  private readonly drawingDefinitions = new DrawingTypeRegistry()
   private readonly drawingLayer = createDrawingOverlayLayer()
   private readonly indicatorDrawingLayer = createIndicatorDrawingLayer()
   private xAxisCtx: CanvasRenderingContext2D | null = null
@@ -454,7 +454,7 @@ export class ChartRenderer {
       getOverlay: deps.getOverlay,
       getIndicatorDrawings: () => this.getIndicatorDrawings(),
     })
-    registerDefaultDrawingDefinitions(this.drawingDefinitions)
+    registerBuiltinDrawingTypes(this.drawingDefinitions)
     this.scene = createScene()
     this.frameTx = createFrameTransaction<FrameDrawInput, FrameDrawSnapshot>({
       initialInput: { level: UpdateLevel.All },

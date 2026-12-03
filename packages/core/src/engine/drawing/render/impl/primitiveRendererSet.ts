@@ -1,6 +1,10 @@
 /** drawing 投影到公共屏幕原语；不持有 Canvas 状态或后端资源。 */
 import { type Point, pointInRect } from '@/foundation/geometry/index.js'
-import { type DrawingStyle, POINT_ROLE } from '@/foundation/plugin/index.js'
+import {
+  type DrawingStyle,
+  POINT_ROLE,
+  type PrimitiveTextAttachment,
+} from '@/foundation/plugin/index.js'
 import { paintCanvasPrimitives } from '@/rendering/primitives/impl/canvas.js'
 import type { PaintPrimitive, PrimitiveSink } from '@/rendering/primitives/types.js'
 import {
@@ -22,6 +26,11 @@ function inheritedTextColor(style: DrawingStyle): string {
   return style.textColor ?? style.stroke
 }
 
+/** 图元线型换算为 canvas 虚线；描边原语共用同一份。 */
+function strokeDash(style: DrawingStyle): number[] {
+  return style.strokeStyle === 'dashed' ? [6, 4] : style.strokeStyle === 'dotted' ? [2, 3] : []
+}
+
 /** 图元线型只作用于线身，锚点和箭头翼保持实线。 */
 function line(a: Point, b: Point, style: DrawingStyle, dpr: number): PaintPrimitive {
   const width = style.strokeWidth ?? 1
@@ -36,7 +45,7 @@ function line(a: Point, b: Point, style: DrawingStyle, dpr: number): PaintPrimit
     ],
     color: style.stroke,
     width,
-    dash: style.strokeStyle === 'dashed' ? [6, 4] : style.strokeStyle === 'dotted' ? [2, 3] : [],
+    dash: strokeDash(style),
   }
 }
 
@@ -104,6 +113,26 @@ function text(
   })
 }
 
+/** 区域与闭合路径共用文字布局：横向按包围盒 + 标签位置，纵向居中。 */
+function areaText(
+  points: readonly Point[],
+  attachment: PrimitiveTextAttachment,
+  style: DrawingStyle,
+): PaintPrimitive[] {
+  if (points.length === 0) return []
+  const xs = points.map((point) => point.x)
+  const ys = points.map((point) => point.y)
+  const layout = resolveAreaLabelLayout(Math.min(...xs), Math.max(...xs), attachment.position)
+  return text(
+    attachment.text,
+    layout.x,
+    (Math.min(...ys) + Math.max(...ys)) / 2,
+    style,
+    attachment.align ?? layout.align,
+    attachment.baseline ?? 'middle',
+  )
+}
+
 /** 沿原始锚点定位标签，裁剪或延伸不改变标签的语义位置。 */
 function lineText(
   a: Point,
@@ -168,6 +197,7 @@ export function createDefaultPrimitiveRendererSet(
     point: (ctx, primitive, dpr) => submit(ctx, builder.point(primitive, dpr), dpr),
     line: (ctx, primitive, clip, dpr) => submit(ctx, builder.line(primitive, clip, dpr), dpr),
     area: (ctx, primitive, dpr) => submit(ctx, builder.area(primitive), dpr),
+    polyline: (ctx, primitive, dpr) => submit(ctx, builder.polyline(primitive), dpr),
     text: (ctx, primitive, dpr) => submit(ctx, builder.text(primitive), dpr),
     arrow: (ctx, primitive, dpr) => submit(ctx, builder.arrow(primitive, dpr), dpr),
   }
@@ -232,23 +262,7 @@ export function createDrawingPrimitiveBuilder(handleFill: string) {
         },
       ]
       if (primitive.text) {
-        const xs = primitive.points.map((point) => point.x),
-          ys = primitive.points.map((point) => point.y)
-        const layout = resolveAreaLabelLayout(
-          Math.min(...xs),
-          Math.max(...xs),
-          primitive.text.position,
-        )
-        commands.push(
-          ...text(
-            primitive.text.text,
-            layout.x,
-            (Math.min(...ys) + Math.max(...ys)) / 2,
-            primitive.style,
-            primitive.text.align ?? layout.align,
-            primitive.text.baseline ?? 'middle',
-          ),
-        )
+        commands.push(...areaText(primitive.points, primitive.text, primitive.style))
       }
       return commands
     },
@@ -261,6 +275,25 @@ export function createDrawingPrimitiveBuilder(handleFill: string) {
         primitive.align ?? 'left',
         primitive.baseline ?? 'bottom',
       )
+    },
+    polyline(primitive: Parameters<PrimitiveRendererSet['polyline']>[1]): PaintPrimitive[] {
+      if (primitive.points.length < 2) return []
+      const commands: PaintPrimitive[] = [
+        {
+          kind: 'stroke',
+          paths: [primitive.points],
+          closed: primitive.closed,
+          color: primitive.style.stroke,
+          width: primitive.style.strokeWidth ?? 1,
+          dash: strokeDash(primitive.style),
+          cap: 'round',
+          join: 'round',
+        },
+      ]
+      if (primitive.text) {
+        commands.push(...areaText(primitive.points, primitive.text, primitive.style))
+      }
+      return commands
     },
     arrow(primitive: Parameters<PrimitiveRendererSet['arrow']>[1], dpr: number): PaintPrimitive[] {
       const head = arrowHead(

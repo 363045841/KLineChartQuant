@@ -25,6 +25,7 @@ import type {
 } from '../../types.js'
 import { CHART_TOOL_METADATA, createChartToolCatalog } from '../impl/catalog.js'
 import type { ChartToolDefinition } from '../types.js'
+import { AGENT_DRAWING_KINDS, drawingAnchorAxes, getDrawingInputAnchorCount } from '@/engine/drawing/index.js'
 
 /** 测试用指标定义：两个数值输入，覆盖部分传入与完整替换两种语义。 */
 const MA_DEFINITION: ChartAgentIndicatorDefinition = {
@@ -643,10 +644,15 @@ describe('chart tool catalog', () => {
     const text = toolOf(createChartToolCatalog(createDeps()), 'drawings_write').description
     expect(text).toContain('vertical-line: 1 anchor with time only')
     expect(text).toContain('horizontal-line: 1 anchor with price only')
-    expect(text).toContain('horizontal-ray, cross-line: 1 anchor with time and price')
-    expect(text).toContain(
-      'parallel-channel, flat-line, disjoint-channel: 3 anchors with time and price',
+    const oneAnchorTimeAndPrice = AGENT_DRAWING_KINDS.filter((kind) => {
+      const axes = drawingAnchorAxes(kind)
+      return getDrawingInputAnchorCount(kind) === 1 && axes.time && axes.price
+    })
+    expect(text).toContain(`${oneAnchorTimeAndPrice.join(', ')}: 1 anchor with time and price`)
+    const threeAnchorKinds = AGENT_DRAWING_KINDS.filter(
+      (kind) => getDrawingInputAnchorCount(kind) === 3,
     )
+    expect(text).toContain(`${threeAnchorKinds.join(', ')}: 3 anchors with time and price`)
   })
 
   it.each([

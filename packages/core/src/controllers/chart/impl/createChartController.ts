@@ -1,5 +1,7 @@
+import { sourceServes } from '@/data/provider/capability.js'
 import { lookupInstrumentsBySymbol, searchInstruments } from '@/data/provider/instrumentSearch.js'
 import type { MarketDataProviderRegistry } from '@/data/provider/registry.js'
+import type { MarketDataProvider, SourceCapabilities } from '@/data/provider/types.js'
 import type { ChartOptions, ViewportState as EngineViewportState } from '@/engine/chart/index.js'
 import { Chart } from '@/engine/chart/index.js'
 import { loadBuiltinIndicators } from '@/engine/indicators/registerBuiltins.js'
@@ -63,18 +65,39 @@ function mapViewportState(vp: EngineViewportState): ChartViewport {
  */
 function listAgentMarketSources(
   registry: MarketDataProviderRegistry,
+  observed: (source: string) => SourceCapabilities | undefined,
   capability: ChartAgentMarketCapability,
 ): ReadonlyArray<ChartAgentMarketSource> {
-  const providers =
-    capability === 'instrument'
-      ? registry.getSearchableByPriority()
-      : registry.getEnabledByCapability({ capability })
-  return providers.map((provider) => ({
+  if (capability === 'instrument') {
+    return registry.getSearchableByPriority().map(describeSource)
+  }
+  // 声明优先（Connector 的观测覆盖注册声明）；没有声明的源按已装配的取数模块判断。
+  const providers = registry.getEnabledByPriority().filter((provider) => {
+    const verdict = sourceServes(
+      { source: observed(provider.source.id) ?? provider.source.capabilities },
+      { capability },
+    )
+    return verdict === 'yes' || (verdict === 'unknown' && hasFetchModule(provider, capability))
+  })
+  return providers.map(describeSource)
+}
+
+/** 源描述只保留 Agent 可见的标识与说明。 */
+function describeSource(provider: MarketDataProvider): ChartAgentMarketSource {
+  return {
     id: provider.source.id,
     ...(provider.source.description === undefined
       ? {}
       : { description: provider.source.description }),
-  }))
+  }
+}
+
+/** 未声明能力的源是否装配了对应取数模块。 */
+function hasFetchModule(
+  provider: MarketDataProvider,
+  capability: Exclude<ChartAgentMarketCapability, 'instrument'>,
+): boolean {
+  return capability === 'bars' ? provider.bars !== undefined : provider.timeShare !== undefined
 }
 
 export async function createChartController(opts: ChartMountOptions): Promise<ChartController> {
@@ -147,7 +170,7 @@ export async function createChartController(opts: ChartMountOptions): Promise<Ch
           marketSessionRegistry: runtime.marketSessions,
           definitions: runtime.definitions,
           marketDataContext: runtime.market,
-        data: runtime.data,
+          data: runtime.data,
         },
       )
       return { mounted, chart }
@@ -185,12 +208,20 @@ export async function createChartController(opts: ChartMountOptions): Promise<Ch
       exportLayout: () => chart.exportLayout(),
       captureCurrentView: () => chart.captureCurrentView(),
       createLayout: () => chart.createLayout(),
-      loadContent: (document) => runtime.definitions.load(collectLayoutIndicatorIds(document)),
-      applyLayout: async (document) => {
+      // 布局只提交状态；指标定义异步加载，行情与视口由图表层自行补齐。
+      applyLayout: (document) => {
         if (isDisposed()) throw new Error('图表已销毁')
         const initialSymbol = mountSymbol
         mountSymbol = undefined
-        await chart.applyLayout(initialSymbol ? { ...document, currentSymbol: initialSymbol } : document)
+        void chart.applyLayout(
+          initialSymbol ? { ...document, currentSymbol: initialSymbol } : document,
+        )
+        void runtime.definitions
+          .load(collectLayoutIndicatorIds(document))
+          .catch((error: unknown) => {
+            // biome-ignore lint/suspicious/noConsole: 定义加载失败必须留下可诊断记录
+            console.error('[ChartController] layout indicator definitions failed', error)
+          })
         chart.drawingCommands.history.reset()
       },
     },
@@ -277,7 +308,12 @@ export async function createChartController(opts: ChartMountOptions): Promise<Ch
     }),
     comparisons: createChartAgentComparisonCommands(chart.comparisonCommands),
     market: createChartAgentMarketQueries({
-      listSources: (capability) => listAgentMarketSources(marketRegistry, capability),
+      listSources: (capability) =>
+        listAgentMarketSources(
+          marketRegistry,
+          (source) => marketContext.health.state.peek()[source]?.capabilities,
+          capability,
+        ),
       lookup: (input) =>
         lookupInstrumentsBySymbol(marketRegistry, {
           symbol: input.query,

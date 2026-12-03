@@ -17,12 +17,13 @@ import type { ActiveMagnetMode, MagnetSnapConfig } from '../../magnet/types.js'
 import { MagnetMode } from '../../magnet/types.js'
 import { isDrawingMovementLocked } from '../../model/impl/drawingAccess.js'
 import { filterDrawingsInScope } from '../../model/impl/drawingScope.js'
+import { getDrawingInputAnchorCount } from '../../model/impl/materializeAnchors.js'
 import {
   clearDrawingSelection,
   toggleDrawingSelection,
 } from '../../session/impl/DrawingSelection.js'
 import { DrawingSessionOverlay } from '../../session/impl/DrawingSessionOverlay.js'
-import type { DrawingObject } from '../../types.js'
+import type { DrawingKind, DrawingObject } from '../../types.js'
 import type {
   DrawingSelectionMarquee,
   DrawingSnapIndicator,
@@ -30,7 +31,7 @@ import type {
   HitResult,
   LineLabelTarget,
 } from '../types.js'
-import { BOX_SELECT_DRAWING_TOOL_ID, CURSOR_DRAWING_TOOL_ID, DrawingTool } from '../types.js'
+import { BOX_SELECT_DRAWING_TOOL_ID, CURSOR_DRAWING_TOOL_ID } from '../types.js'
 import { AnchorCollector } from './AnchorCollector.js'
 import { DragHandler } from './DragHandler.js'
 import { drawingToolStyle } from './drawingToolStyle.js'
@@ -38,7 +39,6 @@ import { HitTester } from './HitTester.js'
 import { PreviewRenderer } from './PreviewRenderer.js'
 import { drawingIntersectsSelectionMarquee, hasSelectionMarqueeArea } from './selectionMarquee.js'
 import { toSnapIndicator } from './snapIndicator.js'
-import { getAnchorCountForTool, getDrawingKind } from './toolConfig.js'
 
 /** 命中标签后供宿主渲染就地编辑器的几何快照；与 HitTester 的命中结果同一类型。 */
 export type DrawingLineLabelTarget = LineLabelTarget
@@ -238,7 +238,7 @@ export class DrawingInteractionController {
     this.pointerSnap = toSnapIndicator(pointer)
     if (!pointer) return false
 
-    const anchorCount = getAnchorCountForTool(activeTool)
+    const anchorCount = getDrawingInputAnchorCount(activeTool)
 
     if (anchorCount === 1) {
       this.completeDrawing(activeTool, pointer.paneId, [pointer])
@@ -359,7 +359,7 @@ export class DrawingInteractionController {
     const options: ResolveDrawingPointerOptions = {
       snapToSlot: true,
       ...this.resolvePlacementModifiers(e, this.resolveDraftAngleOrigin()),
-      clampDataEnd: this.getActiveTool() === DrawingTool.RegressionChannel,
+      clampDataEnd: this.getActiveTool() === 'regression-channel',
     }
     return this.pendingPaneId === null ? options : { ...options, clampPaneId: this.pendingPaneId }
   }
@@ -647,7 +647,7 @@ export class DrawingInteractionController {
 
   /** 一笔绘图的统一收尾：移除临时预览，再提交图元并决定是否保留工具。 */
   private completeDrawing(
-    activeTool: DrawingToolId,
+    kind: DrawingKind,
     paneId: string,
     anchors: ReadonlyArray<ResolvedInteractionAnchor>,
   ): void {
@@ -655,7 +655,6 @@ export class DrawingInteractionController {
     // 工具切换会清空选中，必须在创建（原子选中新图元）之前完成。
     if (!this.continuousDrawing) this.adapter.setDrawingToolId(CURSOR_DRAWING_TOOL_ID)
     // 水平图元只保存价格，其余图元保存公共坐标服务解析的绝对时间。
-    const kind = getDrawingKind(activeTool)
     this.adapter.createDrawing({
       kind,
       paneId,

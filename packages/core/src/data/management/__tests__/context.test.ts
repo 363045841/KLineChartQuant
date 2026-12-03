@@ -133,6 +133,44 @@ describe('MarketDataContext', () => {
     }
   })
 
+  it('never probes on construction, registration, or configuration restore', async () => {
+    const probe = vi.fn<MarketDataProvider['probe']>(async () => ({
+      status: 'online',
+      checkedAt: 1,
+    }))
+    const context = new MarketDataContext()
+    try {
+      context.registry.register(provider('one', probe))
+      context.registry.setConfig('one', { enabled: true, priority: 3 })
+      context.applyConnection('shared', 'http://localhost:9000')
+      context.restore({
+        connections: { shared: { baseUrl: 'http://localhost:9100' } },
+        policies: { one: { enabled: true, searchEnabled: true, priority: 1 } },
+      })
+      await Promise.resolve()
+      expect(probe).not.toHaveBeenCalled()
+    } finally {
+      context.dispose()
+    }
+  })
+
+  it('records the connector declaration on the health entry', async () => {
+    const capabilities = {
+      instrumentTypes: ['stock' as const],
+      bars: { periods: ['D' as const], adjustments: ['none' as const] },
+    }
+    const context = new MarketDataContext()
+    try {
+      context.registry.register(
+        provider('one', async () => ({ status: 'online', checkedAt: 1, capabilities })),
+      )
+      await context.health.refresh()
+      expect(context.health.state.peek().one?.capabilities).toEqual(capabilities)
+    } finally {
+      context.dispose()
+    }
+  })
+
   it('shares connection configuration within an instance and isolates hosts', () => {
     const first = createHost()
     const second = createHost()

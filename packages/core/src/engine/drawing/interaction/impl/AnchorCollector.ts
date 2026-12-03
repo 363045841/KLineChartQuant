@@ -1,6 +1,7 @@
+/** 多锚点工具的锚点累积：所需数量直接取图元种类声明。 */
 import type { ResolvedInteractionAnchor } from '../../geometry/types.js'
-import type { DrawingToolId } from '../types.js'
-import { getAnchorCountForTool } from './toolConfig.js'
+import { getDrawingInputAnchorCount } from '../../model/impl/materializeAnchors.js'
+import type { DrawingKind } from '../../types.js'
 
 /**
  * Accumulates pointer anchors until the required count is reached for a given tool.
@@ -9,9 +10,9 @@ import { getAnchorCountForTool } from './toolConfig.js'
 export class AnchorCollector {
   pendingAnchors: ResolvedInteractionAnchor[] = []
 
-  /** Returns the required anchor count for the given tool, or null for single-anchor / cursor. */
-  getRequiredCount(toolId: DrawingToolId): number | null {
-    return getAnchorCountForTool(toolId)
+  /** 该种类创建时需要点击的锚点数量。 */
+  getRequiredCount(kind: DrawingKind): 1 | 2 | 3 {
+    return getDrawingInputAnchorCount(kind)
   }
 
   /** 最近落下的锚点：后续锚点的锁角参考点。 */
@@ -24,12 +25,8 @@ export class AnchorCollector {
    * @returns the full anchor list if the required count is reached (caller should create drawing),
    *          or null if still accumulating.
    */
-  addAnchor(
-    anchor: ResolvedInteractionAnchor,
-    toolId: DrawingToolId,
-  ): ResolvedInteractionAnchor[] | null {
-    const required = this.getRequiredCount(toolId)
-    if (required === null) return null
+  addAnchor(anchor: ResolvedInteractionAnchor, kind: DrawingKind): ResolvedInteractionAnchor[] | null {
+    const required = this.getRequiredCount(kind)
 
     this.pendingAnchors.push(anchor)
 

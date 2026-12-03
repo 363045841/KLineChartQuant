@@ -2,7 +2,8 @@
  * 行情宿主的唯一持有者：注册表、实时连接与健康检查共享同一份权威快照。
  *
  * 宿主只装配数据源与管理配置；连接实现由 Provider 声明，页面恢复等宿主行为
- * 留在组合根，Core 不再探测运行环境。
+ * 留在组合根，Core 不再探测运行环境。健康探测只由宿主显式调用，注册、改址和
+ * 配置恢复都不会自动触发网络请求。
  */
 import { GENERIC_ERROR_CODES, KLineChartError } from '@/errors.js'
 import { batch, type ReadonlySignal } from '@/foundation/reactivity/signal.js'
@@ -20,7 +21,6 @@ import { participatesInSearch } from './impl/policy.js'
 export class MarketDataContext {
   private readonly registrations = new Set<() => void>()
   private disposed = false
-  private readonly unsubscribeSources: () => void
 
   /** 注册宿主数据源；返回幂等注销函数，取消该来源的在途查询和实时订阅。 */
   registerDataSource(source: MarketDataSource): () => void {
@@ -67,8 +67,6 @@ export class MarketDataContext {
         return provider.stream(request, handlers)
       },
     })
-    this.unsubscribeSources = registry.state.subscribe(() => this.probeUnresolvedSources())
-    this.probeUnresolvedSources()
     const read = (): MarketDataConfiguration => {
       const state = registry.state()
       return {
@@ -93,18 +91,6 @@ export class MarketDataContext {
       }
     }
     this.configuration = Object.assign(read, { peek: read, subscribe: registry.state.subscribe })
-  }
-
-  /** 新来源或改址后先确认健康，检测结果再单向驱动池，避免先发连接再补状态。 */
-  private probeUnresolvedSources(): void {
-    const health = this.health.state.peek()
-    const names = new Set(
-      this.registry
-        .getEnabled()
-        .filter((provider) => health[provider.source.id] === undefined)
-        .map((provider) => provider.source.id),
-    )
-    if (names.size > 0) void this.health.refresh({ names })
   }
 
   /** 提交完整连接地址；宿主管理的连接不允许从管理界面修改。 */
@@ -144,7 +130,6 @@ export class MarketDataContext {
   dispose(): void {
     if (this.disposed) return
     this.disposed = true
-    this.unsubscribeSources()
     this.stream.dispose()
     for (const unregister of this.registrations) unregister()
     this.health.dispose()

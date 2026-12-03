@@ -62,7 +62,7 @@ export type KLineChartErrorCode =
   | 'AVWAP_ANCHOR_OUT_OF_RANGE'
   // indicators (shared — every indicator validates inputs the same way)
   | 'INDICATOR_INVALID_PARAM'
-  // orderBookHeatmap (controller + logColorScale + state + snapshotRing)
+  // 已移除的 orderBookHeatmap；错误码保留以兼容已发布的码表
   | 'HEATMAP_CONFIG_INVALID'
   // mtfOverlay (alignToBaseIndex + resampleBars + createMtfController)
   | 'MTF_CONFIG_INVALID'
@@ -321,7 +321,7 @@ export const AVWAP_ERROR_CODES = {
   ANCHOR_OUT_OF_RANGE: 'AVWAP_ANCHOR_OUT_OF_RANGE',
 } as const satisfies Readonly<Record<string, KLineChartErrorCode>>
 
-// orderBookHeatmap（盘口热力图）；供 orderBookHeatmap 引用。
+// orderBookHeatmap（盘口热力图）已移除；保留错误码常量以兼容已发布的码表。
 export const HEATMAP_ERROR_CODES = {
   CONFIG_INVALID: 'HEATMAP_CONFIG_INVALID',
 } as const satisfies Readonly<Record<string, KLineChartErrorCode>>

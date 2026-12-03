@@ -17,6 +17,7 @@ import { asReadonlySignal, createSignal, type ReadonlySignal } from '@/foundatio
 import { formatDateInTimeZone } from '@/foundation/time/index.js'
 import type { MarketDataProviderRegistry } from '../../provider/registry.js'
 import { SourceRouter } from '../../provider/impl/router.js'
+import { barsLimit } from '../../provider/capability.js'
 import type {
   BarAggregation,
   BarSeries,
@@ -52,6 +53,7 @@ import {
 import {
   DEFAULT_MARKET_DATA_CACHE_MAX_BYTES,
   FETCH_TOTAL_ATTEMPTS,
+  isRetryableFetchError,
   retryBackoffMs,
 } from './marketDataPolicy.js'
 import {
@@ -524,8 +526,9 @@ export class MarketDataCache {
     this.publishStats()
     // 重查覆盖原窗口，但每页仍遵守源声明的最大根数。
     const maximum =
-      this.registry.getRequired(query.source).source.capabilities?.bars?.maxBarsPerRequest ??
-      query.limit
+      barsLimit({
+        source: this.registry.getRequired(query.source).source.capabilities,
+      }) ?? query.limit
     let result = await this.queryBars({ ...query, limit: Math.min(query.limit, maximum) }, false)
     let data = [...result.series.data]
     while (
@@ -823,7 +826,7 @@ export class MarketDataCache {
     })
   }
 
-  /** 共用可取消的有限重试；失败保持为失败，不写入任何覆盖事实。 */
+  /** 共用可取消的有限重试；只跳过确定性拒绝，其余失败按策略重试。 */
   private async requestWithRetry<T>(signal: AbortSignal, request: () => Promise<T>): Promise<T> {
     for (let attempt = 1; ; attempt++) {
       signal.throwIfAborted()
@@ -833,7 +836,7 @@ export class MarketDataCache {
         return result
       } catch (error) {
         signal.throwIfAborted()
-        if (attempt >= FETCH_TOTAL_ATTEMPTS) throw error
+        if (!isRetryableFetchError(error) || attempt >= FETCH_TOTAL_ATTEMPTS) throw error
         await waitForRetry(retryBackoffMs(attempt), signal)
       }
     }

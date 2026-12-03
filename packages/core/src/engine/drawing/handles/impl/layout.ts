@@ -7,15 +7,17 @@
 
 import { midpoint, type Point } from '@/foundation/geometry/index.js'
 import { isScreenPoint } from '../../geometry/impl/coordinateUtils.js'
-import { getLineHandles } from '../../geometry/impl/lines.js'
-import type { LineHandle } from '../../geometry/types.js'
+import type { DrawingLine } from '../../geometry/types.js'
+import { requireDrawingType } from '../../shape/registry.js'
 import type { PersistedDrawingAnchor } from '../../types.js'
 import type {
   AnchorHandle,
+  DrawingDragCursor,
   DrawingHandle,
   DrawingHandleLayoutOptions,
   DrawingHandlePort,
   DrawingHandleSource,
+  HandleSlot,
   LineMidHandle,
 } from '../types.js'
 import { placeAnchorHandle } from './placement.js'
@@ -32,6 +34,17 @@ export function resolveAnchorHandles<Anchor extends PersistedDrawingAnchor>(
   port: DrawingHandlePort<Anchor>,
   options: DrawingHandleLayoutOptions,
 ): AnchorHandle[] {
+  // 形状自定义手柄优先：回归通道把端点放在拟合线上，而不是原始锚点。
+  if (options.handles) {
+    if (!options.selected) return []
+    return options.handles.map((handle) => ({
+      kind: 'anchor',
+      anchorIndex: handle.anchorIndex,
+      point: handle.point,
+      role: 'anchor',
+      cursor: slotCursor(options.slots?.[handle.anchorIndex], null),
+    }))
+  }
   const handles: AnchorHandle[] = []
   for (const [anchorIndex, anchor] of drawing.anchors.entries()) {
     const screen = port.projectAnchor(anchor)
@@ -43,16 +56,23 @@ export function resolveAnchorHandles<Anchor extends PersistedDrawingAnchor>(
       kind: 'anchor',
       anchorIndex,
       point: placed.point,
-      // 单轴锚点按它独有的那根轴给 resize 光标；两轴锚点保持默认箭头。
-      cursor:
-        anchor.type === 'horizontal'
-          ? 'ns-resize'
-          : anchor.type === 'vertical'
-            ? 'ew-resize'
-            : 'default',
+      role: placed.selectionOnly ? 'translate-handle' : 'anchor',
+      cursor: slotCursor(options.slots?.[anchorIndex], anchor),
     })
   }
   return handles
+}
+
+/** 按自由轴给手柄光标；没有槽位时退回锚点存储语义。 */
+function slotCursor(
+  slot: HandleSlot | undefined,
+  anchor: PersistedDrawingAnchor | null,
+): DrawingDragCursor {
+  if (slot?.free === 'x') return 'ew-resize'
+  if (slot?.free === 'y') return 'ns-resize'
+  if (anchor?.type === 'horizontal') return 'ns-resize'
+  if (anchor?.type === 'vertical') return 'ew-resize'
+  return 'default'
 }
 
 /**
@@ -66,15 +86,17 @@ export function resolveLineMidHandles<Anchor extends PersistedDrawingAnchor>(
   port: DrawingHandlePort<Anchor>,
 ): LineMidHandle[] {
   const handles: LineMidHandle[] = []
-  for (const line of getLineHandles(drawing.kind)) {
+  const lines: readonly DrawingLine[] = requireDrawingType(drawing.kind).lineHandles?.() ?? []
+  for (const [index, line] of lines.entries()) {
+    if (line.handle === null) continue
     const point = resolveLineMidPoint(drawing, line, port)
     // 锚点缺失（导入的残缺图元）时不出手柄，避免把手柄画到错误的线上。
     if (point)
       handles.push({
         kind: 'line-mid',
-        lineIndex: line.index,
+        lineIndex: index,
         point,
-        cursor: line.axis === 'price' ? 'ns-resize' : 'ew-resize',
+        cursor: line.handle === 'price' ? 'ns-resize' : 'ew-resize',
       })
   }
   return handles
@@ -106,7 +128,7 @@ export function resolveDrawingHandles<Anchor extends PersistedDrawingAnchor>(
  */
 function resolveLineMidPoint<Anchor extends PersistedDrawingAnchor>(
   drawing: DrawingHandleSource<Anchor>,
-  line: LineHandle,
+  line: DrawingLine,
   port: DrawingHandlePort<Anchor>,
 ): Point | null {
   const from = drawing.anchors[line.from]

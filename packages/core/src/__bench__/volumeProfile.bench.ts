@@ -5,7 +5,7 @@
  *   typical-price mode: target < 5 ms
  *   proportional mode:  target < 25 ms (5x extra work split across overlap)
  *
- * These are CPU baselines. The WGSL compute path (computeShader.wgsl.md)
+ * These are CPU baselines. The WGSL compute path
  * will move these to GPU when WebGPU renderer lands; the bench then
  * becomes the regression alarm for the CPU fallback.
  */

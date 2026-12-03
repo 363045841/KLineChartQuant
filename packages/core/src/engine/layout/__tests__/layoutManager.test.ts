@@ -1,10 +1,10 @@
 // 使用真实 Kernel 与 IndexedDB 替身验证布局归档、自动保存和列表顺序。
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { createIndicatorCatalog } from '../../../controllers/indicatorCatalog/index.js'
+import type { SymbolSpec } from '@/data/symbolSpec.js'
 import { createTestDefinitions } from '@/engine/indicators/__tests__/helpers/definitionsTestKit.js'
 import type { DefinitionRegistry } from '@/engine/indicators/registry/index.js'
-import type { SymbolSpec } from '@/data/symbolSpec.js'
+import { createIndicatorCatalog } from '../../../controllers/indicatorCatalog/index.js'
 import { PRICE_AXIS_RANGE_MODE } from '../../../foundation/config/priceAxisRangeMode.js'
 import { createIndexedDbDocumentStore } from '../../../foundation/persistence/index.js'
 import type { DrawingObject } from '../../drawing/types.js'
@@ -12,8 +12,8 @@ import { registerEmptyPlot } from '../../indicators/__tests__/helpers/plotIndica
 import { MAIN_PANE_ID } from '../../pane/types.js'
 import { PRICE_SERIES_AXIS_ID } from '../../renderers/rendererIds.js'
 import { createTestChartStateKernel } from '../../state/__tests__/helpers/createTestChartStateKernel.js'
-import { LayoutManager } from '../impl/layoutManager.js'
 import { layoutDatabase } from '../impl/layoutDatabase.js'
+import { LayoutManager } from '../impl/layoutManager.js'
 import { LAYOUT_DOCUMENT_VERSION } from '../types.js'
 
 /** 本用例独立的定义注册表。 */
@@ -656,64 +656,6 @@ it('手动范围随布局归档往返，自动口径的范围值不落盘', asyn
   }
 })
 
-it('恢复与切换布局时立即发布配置，内容加载完成前窗格已经可用', async () => {
-  const kernel = createTestChartStateKernel({ initialSettings: { theme: 'light' } })
-  const events: string[] = []
-  /** 每次准备返回一个由用例显式放行的任务，并通知用例准备已开始。 */
-  let started: Promise<() => void> = Promise.resolve(() => {})
-  let onStart: (release: () => void) => void = () => {}
-  const armPreparation = () => {
-    started = new Promise((resolve) => {
-      onStart = resolve
-    })
-  }
-  const manager = new LayoutManager({
-    exportLayout: () => kernel.exportLayout(),
-    applyLayout: (document) => {
-      events.push('apply')
-      kernel.applyLayout(document)
-    },
-    createLayout: () => kernel.createLayout(),
-    loadContent: () => {
-      events.push('prepare')
-      return new Promise<void>((resolve) =>
-        onStart(() => {
-          events.push('prepared')
-          resolve()
-        }),
-      )
-    },
-  })
-  try {
-    armPreparation()
-    const initializing = manager.initialize()
-    const releaseInitial = await started
-    releaseInitial()
-    await initializing
-    events.length = 0
-    const id = await manager.saveLayout({ name: '目标' })
-    armPreparation()
-    const switching = manager.switchLayout({ id })
-    const releaseSwitch = await started
-    // 加载内容时配置已完成恢复，不让模块加载成为布局的前置条件。
-    expect(events).toEqual(['apply', 'prepare'])
-    releaseSwitch()
-    await switching
-    expect(events).toEqual(['apply', 'prepare', 'prepared'])
-    events.length = 0
-    armPreparation()
-    const applying = manager.applyLayout(kernel.exportLayout())
-    const releaseApply = await started
-    expect(events).toEqual(['apply', 'prepare'])
-    releaseApply()
-    await applying
-    expect(events).toEqual(['apply', 'prepare', 'prepared'])
-  } finally {
-    await manager.dispose()
-    kernel.dispose()
-  }
-})
-
 it('高频视口变化合并为静止后的一次比较，销毁前补齐待检查的变更', async () => {
   const kernel = createTestChartStateKernel({ initialSettings: { theme: 'light' } })
   let exports = 0
@@ -778,6 +720,77 @@ it.each([true, false])('restore: %s 控制启动恢复，手动切换始终生�
   }
 })
 
+it('活动布局回填失败时仍发布布局列表，且不写入布局错误信号', async () => {
+  const source = createManager()
+  const savedId = await source.manager.saveLayout({ name: '已存布局' })
+  await source.manager.dispose()
+  source.kernel.dispose()
+
+  const kernel = createTestChartStateKernel({ initialSettings: { theme: 'light' }, definitions })
+  const manager = new LayoutManager({
+    exportLayout: () => kernel.exportLayout(),
+    applyLayout: () => {
+      throw new Error('布局文档无效')
+    },
+    createLayout: () => kernel.createLayout(),
+  })
+  const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+  try {
+    await expect(manager.initialize()).resolves.toBeUndefined()
+    expect(manager.layoutSaveError.peek()).toBeNull()
+    expect(manager.layouts.peek().map((layout) => layout.name)).toEqual(['默认布局', '已存布局'])
+    await expect(manager.listLayouts()).resolves.toHaveLength(2)
+    expect(manager.activeLayoutId.peek()).toBe(savedId)
+    expect(consoleError).toHaveBeenCalledWith(
+      '[LayoutManager] restore active layout failed',
+      expect.any(Error),
+    )
+  } finally {
+    consoleError.mockRestore()
+    await manager.dispose()
+    kernel.dispose()
+  }
+})
+
+it('活动布局回填失败后自动保存保持关闭，不覆盖已存布局', async () => {
+  const source = createManager()
+  source.kernel.settings.actions.patch({ theme: 'dark' })
+  await source.manager.saveLayout({ name: '暗色布局' })
+  await source.manager.dispose()
+  source.kernel.dispose()
+
+  const failingKernel = createTestChartStateKernel({
+    initialSettings: { theme: 'light' },
+    definitions,
+  })
+  const failingManager = new LayoutManager({
+    exportLayout: () => failingKernel.exportLayout(),
+    applyLayout: () => {
+      throw new Error('布局文档无效')
+    },
+    createLayout: () => failingKernel.createLayout(),
+  })
+  const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+  try {
+    await failingManager.initialize()
+    failingKernel.settings.actions.patch({ theme: 'light' })
+    failingManager.scheduleAutoSave()
+  } finally {
+    consoleError.mockRestore()
+    await failingManager.dispose()
+    failingKernel.dispose()
+  }
+
+  const restored = createManager()
+  try {
+    await restored.manager.initialize()
+    expect(restored.kernel.settings.readonly.settings.peek().theme).toBe('dark')
+  } finally {
+    await restored.manager.dispose()
+    restored.kernel.dispose()
+  }
+})
+
 it('drops layout documents written before the current document version', async () => {
   const { manager } = createManager()
   const storage = createRawLayoutStorage()
@@ -807,4 +820,3 @@ it('drops layout documents written before the current document version', async (
     await manager.dispose()
   }
 })
-

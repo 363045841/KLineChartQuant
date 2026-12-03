@@ -42,21 +42,22 @@ engine/drawing/
 - `session/impl/DrawingSessionOverlay.ts` 只管预览/拖拽覆盖，绝不持有已确认图元列表。
 - 磁吸仅作用于落点与预览路径；命中、框选、标签等只读路径不得开启磁吸，否则命中范围会随吸附漂移。
 - 线段标签的锚点、对齐、基线与字号必须同源于 `geometry/impl/labelLayout.ts`，宿主输入框只镜像热点返回值，禁止各算一套。
-- 图元的线段构成与手柄开启只声明在 `geometry/impl/lines.ts`：绘制、命中、拖拽不得各自推导锚点对。
-- 图元几何由 `DrawingDefinition` 的 `compute` 纯函数产出，绘制侧只消费 `DrawingPrimitive`，不感知具体图形语义。
+- 每个 kind 一个 `DrawingType`（`shape/builtins.ts`）：锚点数量、几何、标签、手柄、拖拽约束都在类内声明；绘制、命中与手柄读同一份 `ShapeGeometry`。
+- 图元几何由 `DrawingType.geometry` 产出 `ShapeGeometry`，再由 `shape/paint.ts` 转成 `DrawingPrimitive`；不得再维护按 kind 的线段表、填充表或命中分支。
+- 锚点手柄由 `handles/impl/layout.ts` 统一产出，帧投影与命中共用；图形定义不再手工发锚点 primitive。
 - 子模块 `types.ts` 只放契约与依赖接口，不得依赖同子模块 `impl/`；模块外调用方只依赖 `index.ts`。
 
 ## 文件职责
 
 | 文件 | 职责 |
 |------|------|
-| `index.ts` | 唯一公开入口：重导出模块契约、`DrawingStore`、`DrawingDefinitionRegistry`、绘制原语渲染器、全部内置图形定义与交互控制器 |
-| `types.ts` | 图元领域模型契约（`DrawingObject`、`DrawingKind`、锚点、标签、`DrawingDefinition` 等） |
+| `index.ts` | 唯一公开入口：重导出模块契约、`DrawingStore`、`DrawingTypeRegistry`、形状注册表、绘制原语渲染器与交互控制器 |
+| `types.ts` | 图元领域模型契约（`DrawingObject`、`DrawingKind`、锚点、标签、`DrawingGeometry` 等） |
 | `model/types.ts` | 文档/命令的声明式输入 patch、样式键与依赖接口 |
 | `model/impl/DrawingDocument.ts` | 绘图文档：图元 CRUD、校验与错误码，用户与 Agent 的统一契约 |
 | `model/impl/DrawingCommands.ts` | 命令层：唯一写入路径，提交状态变更并触发 canvas 失效 |
 | `history/impl/DrawingHistory.ts` | 对已提交变更记录前后快照与 ID 顺序；撤回、重做和外部同步失效 |
-| `model/impl/materializeAnchors.ts` | 锚点数量表与持久化锚点物化 |
+| `model/impl/materializeAnchors.ts` | 锚点数量与持久化锚点物化，规则来自形状类 |
 | `model/impl/drawingLabels.ts` | 标签键契约与归一化 |
 | `model/impl/drawingAccess.ts` | 锁定判断与锚点一致性比较 |
 | `session/impl/DrawingSessionOverlay.ts` | 会话 overlay：预览图元与拖拽覆盖的存取 |
@@ -64,23 +65,23 @@ engine/drawing/
 | `interaction/impl/interaction.ts` | `DrawingInteractionController`：组合 AnchorCollector/PreviewRenderer/HitTester/DragHandler，处理工具切换、指针会话、选中与磁吸 |
 | `interaction/impl/AnchorCollector.ts` | 多锚点工具的分步锚点累积（单锚点工具首次点击即创建） |
 | `interaction/impl/PreviewRenderer.ts` | 依据待定锚点构造预览图元（按单/双/三锚点工具分支） |
-| `interaction/impl/HitTester.ts` | 命中测试：锚点、线段中点手柄、线段、文字标签、回归通道端点，并暴露 `getDrawingLineSegments` 供框选复用 |
-| `interaction/impl/DragHandler.ts` | 拖拽会话：单锚点、线段中点手柄与整体平移，编辑路径可应用磁吸 |
-| `interaction/impl/dragPolicy.ts` | 拖拽跟随策略：按图元种类与锚点序号推导联动锚点 |
+| `interaction/impl/HitTester.ts` | 通用命中：手柄、线段、填充、轮廓与文字；没有按 kind 的分支，几何来自 `DrawingType` |
+| `interaction/impl/DragHandler.ts` | 拖拽会话：单锚点、线段中点手柄与整体平移，约束来自形状类 |
+| `interaction/impl/dragPolicy.ts` | 拖拽跟随与线中点手柄查询：委托给形状类 |
 | `interaction/impl/selectionMarquee.ts` | 框选会话几何与临时绘制原语投影 |
-| `interaction/impl/toolConfig.ts` | 工具 ID 类型、单/双/三锚点工具表、工具→图形 kind 与 extend 模式映射 |
+| `interaction/impl/toolConfig.ts` | 工具 ID 收窄（`isDrawingToolId`）；工具即图元种类 |
 | `magnet/impl/magnetSnapper.ts` | OHLC 磁吸纯函数 `snapPointerToOhlc` 与档位（weak=高/低，strong=OHLC 极值） |
 | `geometry/impl/coordinateUtils.ts` | 锚点逻辑坐标（时间戳 + 价格）↔ 屏幕坐标换算、`resolveDrawingPointer`、点线距离几何 |
-| `geometry/impl/frameProjection.ts` | 将当前 Pane 的图元投影为帧数据（`ResolvedDrawingObject` + 绘制原语列表） |
-| `geometry/impl/lines.ts` | 线表：图元的线段由哪些锚点构成，以及该线段是否开启中点垂直手柄（绘制、命中、拖拽共用） |
-| `geometry/impl/fillRegions.ts` | 通道类图元的填充多边形装配 |
+| `geometry/impl/frameProjection.ts` | 将当前 Pane 的图元投影为帧数据（`ResolvedDrawingObject` + 绘制原语 + 锚点手柄） |
+| `geometry/impl/outline.ts` | 圆、椭圆、圆弧、贝塞尔、旋转矩形与三角形的屏幕轮廓采样 |
 | `geometry/impl/labelLayout.ts` | 线段标签绘制与热点共用的布局：语义位置 + 上侧法线偏移 + 可读旋转角 + 绘制基线 |
 | `geometry/impl/linearRegression.ts` | 回归通道使用的线性回归 |
 | `geometry/impl/lineClipping.ts` | 线段视口裁剪（Cohen–Sutherland）与延长线求交 |
 | `render/impl/DrawingStore.ts` | 绘图投影器：kernel 业务 SSOT ⊕ 会话 overlay，供渲染插件读取 |
-| `render/impl/DrawingDefinitionRegistry.ts` | 图形定义注册表（按 kind 查找并计算几何） |
 | `render/impl/primitiveRendererSet.ts` | `createDefaultPrimitiveRendererSet`：把绘制原语画到 canvas |
-| `render/impl/definitions/` | 内置图形定义工厂（trend/ray/fib/rectangle/arrow/channel/regression 等）与注册入口 |
+| `shape/registry.ts` | 内置形状清单与注册表（kind → `DrawingType`，计算几何与范围） |
+| `shape/builtins.ts` | 每个 kind 一个 `DrawingType`：锚点、几何、标签、手柄与约束 |
+| `shape/paint.ts` | `ShapeGeometry` → 公共 primitive 的唯一适配器 |
 | `render/impl/plugin.ts` | 渲染插件：把帧投影产出的绘制原语绘制到 Pane |
 
 ## 数据流

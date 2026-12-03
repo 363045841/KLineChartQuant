@@ -13,7 +13,6 @@ import {
 } from '../../__tests__/helpers/drawingTestKit'
 import type { PersistedDrawingAnchor } from '../../types'
 import { DrawingInteractionController } from '../impl/interaction'
-import { DrawingTool } from '../types'
 
 /** 锁定后的价格：距离不变，价格差等于目标角度的正弦乘以位移长度（该 adapter 中 y 即价格）。 */
 function lockedPrice(originY: number, dx: number, dy: number, angle: number): number {
@@ -42,7 +41,7 @@ describe('DrawingInteractionController angle lock', () => {
     },
   ])('绘制时把 $name 附近的落点锁定到该档位', ({ origin, pointer, angle }) => {
     const controller = new DrawingInteractionController(
-      createAngleLockAdapter(DrawingTool.TrendLine),
+      createAngleLockAdapter('trend-line'),
     )
     controller.onPointerDown(pointerDown(origin.x, origin.y), CONTAINER)
 
@@ -67,7 +66,7 @@ describe('DrawingInteractionController angle lock', () => {
       ],
     })
     const controller = new DrawingInteractionController(
-      createAngleLockAdapter(DrawingTool.Cursor, { commitDrawingDrag }, [drawing]),
+      createAngleLockAdapter('cursor', { commitDrawingDrag }, [drawing]),
     )
 
     // 按住末端锚点 (15, 80) 起拖；Shift 拖到 (60, 70)，以另一端 (5, 20) 为参考锁定到 45°。

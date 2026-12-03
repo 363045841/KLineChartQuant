@@ -4,6 +4,10 @@ import type {
   MarketDataProvider,
   MarketProviderHealth,
 } from '@363045841yyt/klinechart-core/market-data'
+import {
+  supportsLiveBars,
+  supportsTimeShare,
+} from '@363045841yyt/klinechart-core/market-data'
 import { coreSignalToVueRef } from '@vue-src/utils/signalBridge.js'
 import { computed, ref, watch } from 'vue'
 import { useMarketDataContext } from './useMarketDataContext.js'
@@ -47,12 +51,16 @@ function statusOf(entry: MarketProviderHealth | undefined): MarketProviderStatus
   return { label, tone: 'online' }
 }
 
-/** 只标注影响选择的差异，避免堆砌无关能力。 */
-function badgesOf(provider: MarketDataProvider): string[] {
+/** 只标注影响选择的差异；声明取 Connector 的观测，其次取注册声明。 */
+function badgesOf(
+  provider: MarketDataProvider,
+  observation: MarketProviderHealth | undefined,
+): string[] {
+  const view = { source: observation?.capabilities ?? provider.source.capabilities }
   const badges: string[] = []
   if (provider.catalog) badges.push('搜索')
-  if (provider.source.capabilities?.liveBars) badges.push('实时')
-  if (provider.source.capabilities?.timeShare) badges.push('分时')
+  if (supportsLiveBars(view)) badges.push('实时')
+  if (supportsTimeShare(view)) badges.push('分时')
   return badges
 }
 
@@ -85,7 +93,7 @@ export function useMarketDataManagement() {
               description: provider.source.description ?? '',
               enabled: policy?.enabled ?? true,
               status: statusOf(health.value[provider.source.id]),
-              badges: badgesOf(provider),
+              badges: badgesOf(provider, health.value[provider.source.id]),
             }
           }),
         }

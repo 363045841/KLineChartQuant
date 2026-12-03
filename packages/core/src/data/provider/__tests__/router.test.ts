@@ -1,13 +1,11 @@
 /** SourceRouter 的能力流转与跨源品种解析测试。 */
 
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { KLineChartError } from '@/errors'
 import { symbolInfoFromSpec } from '../../../engine/data/symbolInfo'
 import { MarketDataProviderRegistry } from '../registry'
 import { SourceRouter, SourceRoutingError } from '../impl/router'
-import { createHttpMarketDataTransport } from '../protocol/impl/httpTransport'
-import { createMarketDataProvider } from '../protocol/impl/provider'
 import type { InstrumentDescriptor, MarketDataProvider } from '../types'
 import { InstrumentType } from '../types'
 import { createMockMarketDataProvider } from './helpers/providerTestKit'
@@ -382,40 +380,127 @@ describe('SourceRouter', () => {
     ).rejects.toMatchObject({ code: 'FETCH_FAILED' })
   })
 
-  // 连接器只报旧能力声明时降级自身，不得把整次请求带崩：健康源照常出数。
-  it('keeps routing to a healthy source when another reports legacy capabilities', async () => {
-    const legacy = createMarketDataProvider({
-      source: { id: 'mt5', displayName: 'MT5' },
-      transport: createHttpMarketDataTransport({
-        baseUrl: 'http://127.0.0.1:8090',
-        // 旧连接器只认 assetClasses，probe 仍报 online；修复前这里会让 getEnabledByCapability 抛 TypeError。
-        fetchImpl: async () =>
-          new Response(
-            JSON.stringify({
-              data: { status: 'online', checkedAt: 1, capabilities: { assetClasses: ['stock'] } },
-              requestId: 'r',
-            }),
-            { status: 200, headers: { 'Content-Type': 'application/json' } },
-          ),
+  // 显式来源不探测：即使源没有声明能力，也直接发出取数请求。
+  it('never probes an explicit source that declares no capabilities', async () => {
+    const probe = vi.fn<MarketDataProvider['probe']>(async () => ({ status: 'online', checkedAt: 1 }))
+    const fetchBars = vi.fn<NonNullable<MarketDataProvider['bars']>['fetch']>(
+      async ({ instrument }) => ({
+        instrumentId: instrument.id,
+        period: 'D',
+        adjustment: 'none',
+        barAggregation: 'original',
+        timezone: 'Asia/Shanghai',
+        data: [],
+        olderData: 'unknown',
       }),
+    )
+    registry.register({
+      source: { id: 'gotdx', displayName: 'GOTDX' },
+      probe,
+      bars: { fetch: fetchBars },
     })
-    registry.register(legacy, { priority: 100 })
+
+    const result = await new SourceRouter(registry).bars({
+      preferredSource: 'gotdx',
+      instrument: baseInstrument,
+      symbol: baseInstrument.symbol,
+      exchange: baseInstrument.exchange,
+      period: 'D',
+      adjustment: 'none',
+      barAggregation: 'original',
+      limit: 10,
+    })
+
+    expect(result.provider.source.id).toBe('gotdx')
+    expect(fetchBars).toHaveBeenCalledOnce()
+    expect(probe).not.toHaveBeenCalled()
+  })
+
+  // auto 只消费已声明能力：未声明能力的源不参与，也不需要任何探测。
+  it('auto only considers declared capabilities and never probes', async () => {
+    const probe = vi.fn<MarketDataProvider['probe']>(async () => ({ status: 'online', checkedAt: 1 }))
+    const declaredFetch = vi.fn<NonNullable<MarketDataProvider['bars']>['fetch']>(
+      async ({ instrument }) => ({
+        instrumentId: instrument.id,
+        period: 'D',
+        adjustment: 'none',
+        barAggregation: 'original',
+        timezone: 'Asia/Shanghai',
+        data: [],
+        olderData: 'unknown',
+      }),
+    )
+    const undeclaredFetch = vi.fn<NonNullable<MarketDataProvider['bars']>['fetch']>(
+      async () => {
+        throw new Error('undeclared source must not be fetched')
+      },
+    )
     registry.register(
       createMockMarketDataProvider({
-        source: 'baostock',
-        search: async () => [
-          { ...baseInstrument, source: 'baostock', id: 'baostock:stock:600519' },
-        ],
-        fetchBars: async ({ instrument }) => ({
-          instrumentId: instrument.id,
-          period: 'D',
-          adjustment: 'none',
-          barAggregation: 'original',
-          timezone: 'Asia/Shanghai',
-          data: [],
-          olderData: 'unknown',
-        }),
+        source: 'declared',
+        probe,
+        search: async () => [{ ...baseInstrument, id: 'declared:stock:600519', source: 'declared' }],
+        fetchBars: declaredFetch,
       }),
+    )
+    registry.register({
+      source: { id: 'bare', displayName: 'bare' },
+      probe,
+      bars: { fetch: undeclaredFetch },
+    })
+
+    const result = await new SourceRouter(registry).bars({
+      symbol: baseInstrument.symbol,
+      exchange: baseInstrument.exchange,
+      instrumentType: baseInstrument.instrumentType,
+      period: 'D',
+      adjustment: 'none',
+      barAggregation: 'original',
+      limit: 10,
+    })
+
+    expect(result.provider.source.id).toBe('declared')
+    expect(undeclaredFetch).not.toHaveBeenCalled()
+    expect(probe).not.toHaveBeenCalled()
+  })
+
+  // 一个源都没声明能力时才退回未声明的源，仍然不探测。
+  it('auto falls back to sources without declared capabilities without probing', async () => {
+    const probe = vi.fn<MarketDataProvider['probe']>(async () => ({ status: 'online', checkedAt: 1 }))
+    const firstFetch = vi.fn<NonNullable<MarketDataProvider['bars']>['fetch']>(async () => {
+      throw new KLineChartError('INSTRUMENT_NOT_FOUND', 'missing')
+    })
+    const secondFetch = vi.fn<NonNullable<MarketDataProvider['bars']>['fetch']>(
+      async ({ instrument }) => ({
+        instrumentId: instrument.id,
+        period: 'D',
+        adjustment: 'none',
+        barAggregation: 'original',
+        timezone: 'Asia/Shanghai',
+        data: [],
+        olderData: 'unknown',
+      }),
+    )
+    registry.register(
+      {
+        source: { id: 'first', displayName: 'first' },
+        probe,
+        catalog: { search: async () => [] },
+        bars: { fetch: firstFetch },
+      },
+      { priority: 2 },
+    )
+    registry.register(
+      {
+        source: { id: 'second', displayName: 'second' },
+        probe,
+        catalog: {
+          search: async () => [
+            { ...baseInstrument, id: 'second:stock:600519', source: 'second' },
+          ],
+        },
+        bars: { fetch: secondFetch },
+      },
       { priority: 1 },
     )
 
@@ -426,10 +511,11 @@ describe('SourceRouter', () => {
       period: 'D',
       adjustment: 'none',
       barAggregation: 'original',
-      limit: 500,
+      limit: 10,
     })
 
-    expect(result.provider.source.id).toBe('baostock')
+    expect(result.provider.source.id).toBe('second')
+    expect(probe).not.toHaveBeenCalled()
   })
 
   // 验证 instrumentType 为 unknown 的品种不会被源级 instrumentTypes 声明误杀，仍会发出取数请求。

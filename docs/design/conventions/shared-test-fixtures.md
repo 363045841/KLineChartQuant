@@ -27,7 +27,6 @@
 | `engine/__tests__/helpers/chartDomTestKit.ts` | `createChartDom` / `createCanvasGetContextMock` / `createWebGLContextStub` / `ResizeObserverMock` / `installChartDomStubs` / `stubAnimationFrame` |
 | `engine/drawing/__tests__/helpers/drawingTestKit.ts` | 图元构造 + `DrawingDocumentPort` / `DrawingViewportPort` / `DrawingSessionPort` 工厂 + `createDrawingAdapter` + `createFourBarTimelineAdapter` / flat-line / disjoint-channel / parallel-channel 图元工厂 |
 | `engine/data/__tests__/helpers/chartDataManagerTestKit.ts` | `createMockViewport` / `createMockDataDependencies` / `createMockChartDataManager` / `createTestDocument` / `createChartDom` |
-| `data/__tests__/helpers/depthTestKit.ts` | `createFakeDepthSource` / `createFakeHeatmapController` |
 | `data/provider/__tests__/helpers/providerTestKit.ts` | `createMockMarketDataProvider` + `DEFAULT_SOURCE_CAPABILITIES` |
 | `rendering/render/__tests__/helpers/rendererTestKit.ts` | `createMockRenderer`（后端只暴露 `primitives` 后端） |
 | `vue/src/composables/commands/__tests__/chartCommandController.ts` | 命令窄端口的信号 + spy |
@@ -43,8 +42,6 @@
 | `features/alerts/__tests__/helpers/marketSnapshot.ts` | `createMarketSnapshot` |
 | `components/anchoredVwap/__tests__/helpers/createAvwapBar.ts` | `createAvwapBar` |
 | `components/mtfOverlay/__tests__/helpers/createBaseBar.ts` | `createBaseBar` |
-| `components/orderBookHeatmap/__tests__/helpers/createOrderBookDelta.ts` | `createOrderBookDelta` |
-| `components/orderBookHeatmap/__tests__/helpers/createTestHeatmapController.ts` | `createTestHeatmapController` |
 
 约束：
 

@@ -11,9 +11,8 @@ import type {
   MarketDataSourceConfigPatch,
   SourceCapabilities,
   SourceCapabilityQuery,
-  SourceProbeResult,
 } from './types.js'
-import { isFilterableInstrumentType } from './types.js'
+import { sourceServes } from './capability.js'
 
 const EMPTY_STATE = Object.freeze<MarketRegistryState>({
   providers: immutableMap(),
@@ -21,36 +20,9 @@ const EMPTY_STATE = Object.freeze<MarketRegistryState>({
   connections: immutableMap(),
 })
 
-/** 判断源级能力是否满足请求。 */
-function supportsCapability(
-  capabilities: SourceCapabilities | undefined,
-  query: SourceCapabilityQuery,
-): boolean {
-  if (!capabilities) return false
-  if (
-    isFilterableInstrumentType(query.instrumentType) &&
-    !capabilities.instrumentTypes.includes(query.instrumentType)
-  )
-    return false
-  if (query.capability === 'timeShare') return capabilities.timeShare === true
-  if (query.capability === 'timeShareRange')
-    return (
-      capabilities.timeShareRange !== undefined &&
-      (query.days === undefined || capabilities.timeShareRange.maxTradingDays >= query.days)
-    )
-  if (query.capability === 'depth') return capabilities.depth === true
-  const bars = capabilities.bars
-  return Boolean(
-    bars &&
-      (query.period === undefined || bars.periods.includes(query.period)) &&
-      (query.adjustment === undefined || bars.adjustments.includes(query.adjustment)),
-  )
-}
-
 /** 管理实例的注册与配置入口；所有读者共享同一份不可变快照。 */
 export class MarketDataProviderRegistry {
   private readonly stateSignal = createSignal(EMPTY_STATE)
-  private readonly probes = new Map<MarketDataProvider, { connection: MarketConnection; result: Promise<SourceProbeResult> }>()
   /** 唯一的观察入口；注册、注销和配置更新都发布新的不可变快照。 */
   readonly state = asReadonlySignal(this.stateSignal)
 
@@ -178,26 +150,13 @@ export class MarketDataProviderRegistry {
   }
 
   getEnabledByCapability(query: SourceCapabilityQuery): ReadonlyArray<MarketDataProvider> {
-    return this.getEnabledByPriority().filter((item) =>
-      supportsCapability(this.getCapabilities(item.source.id), query),
+    return this.getEnabledByPriority().filter(
+      (provider) =>
+        sourceServes({ source: this.getCapabilities(provider.source.id) }, query) === 'yes',
     )
   }
 
-  /** 健康检查与取数路由共用当前连接的在途探测。 */
-  probe(provider: MarketDataProvider, signal: AbortSignal): Promise<SourceProbeResult> {
-    const id = provider.source.id
-    const connection = this.getConnection(id)
-    const pending = this.probes.get(provider)
-    if (pending?.connection === connection) return pending.result
-    const result = Promise.resolve().then(() => provider.probe(signal)).then((status) => {
-      if (this.get(id) === provider && this.getConnection(id) === connection) provider.source.capabilities = status.capabilities
-      return status
-    }).finally(() => {
-      if (this.probes.get(provider)?.result === result) this.probes.delete(provider)
-    })
-    this.probes.set(provider, { connection, result })
-    return result
-  }
+  /** 源级能力只来自注册时的静态声明；探测结果不参与路由。 */
   getCapabilities(source: string): SourceCapabilities | undefined {
     return this.getRequired(source).source.capabilities
   }

@@ -22,10 +22,9 @@ import {
   createDrawingFrame,
   DRAWING_FRAME_AXIS_ID,
 } from '../../__tests__/helpers/drawingTestKit.js'
-import { DrawingDefinitionRegistry } from '../../render/impl/DrawingDefinitionRegistry'
 import { DrawingStore } from '../../render/impl/DrawingStore'
-import { registerDefaultDrawingDefinitions } from '../../render/impl/definitions/index'
 import { PREVIEW_ID } from '../../session/impl/DrawingSessionOverlay'
+import { DrawingTypeRegistry, registerBuiltinDrawingTypes } from '../../shape/registry'
 import type { DrawingKind, DrawingObject } from '../../types'
 import { resolveDrawingRenderAxis } from '../impl/drawingAxis.js'
 import { computeDrawingPriceRange, projectDrawingsForFrame } from '../impl/frameProjection'
@@ -98,8 +97,8 @@ function projectSingleDrawing(
     drawings$: createSignal<ReadonlyArray<DrawingObject>>([drawing]),
     selectedDrawingIds$: createSignal<ReadonlyArray<string>>(selected ? [drawing.id] : []),
   })
-  const definitions = new DrawingDefinitionRegistry()
-  registerDefaultDrawingDefinitions(definitions)
+  const definitions = new DrawingTypeRegistry()
+  registerBuiltinDrawingTypes(definitions)
   return projectDrawingsForFrame(store, definitions, createDrawingFrame(context, [drawing]))
 }
 
@@ -125,8 +124,8 @@ describe('绘图图元借用窗格坐标轴', () => {
       selectedDrawingIds$: createSignal<ReadonlyArray<string>>([]),
       getIndicatorDrawings: () => [drawing],
     })
-    const definitions = new DrawingDefinitionRegistry()
-    registerDefaultDrawingDefinitions(definitions)
+    const definitions = new DrawingTypeRegistry()
+    registerBuiltinDrawingTypes(definitions)
 
     expect(pane.objectAxis(drawing.id)).toBeNull()
     expect(resolveDrawingRenderAxis(pane, drawing)).toBe('indicator-axis')
@@ -154,8 +153,8 @@ describe('绘图图元借用窗格坐标轴', () => {
       drawings$: createSignal<ReadonlyArray<DrawingObject>>([drawing]),
       selectedDrawingIds$: createSignal<ReadonlyArray<string>>([]),
     })
-    const definitions = new DrawingDefinitionRegistry()
-    registerDefaultDrawingDefinitions(definitions)
+    const definitions = new DrawingTypeRegistry()
+    registerBuiltinDrawingTypes(definitions)
 
     expect(pane.objectAxis(drawing.id)).toBeNull()
     expect(resolveDrawingRenderAxis(pane, drawing)).toBe('volume-axis')
@@ -189,8 +188,8 @@ describe('会话预览的标的可见性', () => {
         selectedDrawingIds$: createSignal<ReadonlyArray<string>>([]),
         getOverlay: () => [preview],
       })
-      const definitions = new DrawingDefinitionRegistry()
-      registerDefaultDrawingDefinitions(definitions)
+      const definitions = new DrawingTypeRegistry()
+      registerBuiltinDrawingTypes(definitions)
       const projection = projectDrawingsForFrame(
         store,
         definitions,
@@ -200,7 +199,12 @@ describe('会话预览的标的可见性', () => {
       )
 
       expect(linePrimitives(projection.primitives)).toHaveLength(1)
-      expect(linePrimitives(projection.primitives)[0]?.showEndpoints).not.toBe(false)
+      // 预览不再依赖 line 端点：锚点手柄由中央布局统一产出。
+      expect(
+        projection.primitives.filter(
+          (primitive) => primitive.kind === 'point' && primitive.role === POINT_ROLE.anchor,
+        ),
+      ).toHaveLength(2)
     },
   )
 
@@ -220,8 +224,8 @@ describe('会话预览的标的可见性', () => {
 
 describe('computeDrawingPriceRange', () => {
   it('滚动后只汇总当前可见图元，隐藏和非法坐标不污染极值', () => {
-    const definitions = new DrawingDefinitionRegistry()
-    registerDefaultDrawingDefinitions(definitions)
+    const definitions = new DrawingTypeRegistry()
+    registerBuiltinDrawingTypes(definitions)
     const drawings = [0, 6].map((index) =>
       createTrendDrawing({
         id: `range-${index}`,
@@ -261,8 +265,8 @@ describe('projectDrawingsForFrame', () => {
     'uses the same time anchors and %s extension for drawing and price range',
     (extend) => {
       const context = createRangeContext({ start: 5, end: 8 })
-      const definitions = new DrawingDefinitionRegistry()
-      registerDefaultDrawingDefinitions(definitions)
+      const definitions = new DrawingTypeRegistry()
+      registerBuiltinDrawingTypes(definitions)
       const first = context.data[0]!.timestamp
       const second = context.data[1]!.timestamp
       const drawing = createTrendDrawing({
@@ -385,8 +389,8 @@ describe('projectDrawingsForFrame', () => {
       drawings$: createSignal<ReadonlyArray<DrawingObject>>([drawing]),
       selectedDrawingIds$: createSignal<ReadonlyArray<string>>(['trend']),
     })
-    const definitions = new DrawingDefinitionRegistry()
-    registerDefaultDrawingDefinitions(definitions)
+    const definitions = new DrawingTypeRegistry()
+    registerBuiltinDrawingTypes(definitions)
     const context = createContext()
 
     const projection = projectDrawingsForFrame(
@@ -427,8 +431,8 @@ describe('projectDrawingsForFrame', () => {
       selectedDrawingIds$: createSignal<ReadonlyArray<string>>([]),
       getOverlay: () => [preview],
     })
-    const definitions = new DrawingDefinitionRegistry()
-    registerDefaultDrawingDefinitions(definitions)
+    const definitions = new DrawingTypeRegistry()
+    registerBuiltinDrawingTypes(definitions)
 
     const projection = projectDrawingsForFrame(
       store,
@@ -523,8 +527,8 @@ describe('projectDrawingsForFrame', () => {
       drawings$: createSignal<ReadonlyArray<DrawingObject>>([drawing]),
       selectedDrawingIds$: createSignal<ReadonlyArray<string>>([]),
     })
-    const definitions = new DrawingDefinitionRegistry()
-    registerDefaultDrawingDefinitions(definitions)
+    const definitions = new DrawingTypeRegistry()
+    registerBuiltinDrawingTypes(definitions)
 
     const projection = projectDrawingsForFrame(
       store,
@@ -555,8 +559,8 @@ describe('projectDrawingsForFrame', () => {
       drawings$: createSignal<ReadonlyArray<DrawingObject>>([drawing]),
       selectedDrawingIds$: createSignal<ReadonlyArray<string>>([]),
     })
-    const definitions = new DrawingDefinitionRegistry()
-    registerDefaultDrawingDefinitions(definitions)
+    const definitions = new DrawingTypeRegistry()
+    registerBuiltinDrawingTypes(definitions)
 
     expect(
       projectDrawingsForFrame(store, definitions, createDrawingFrame(createContext(), [drawing]))
@@ -621,8 +625,8 @@ describe('projectDrawingsForFrame', () => {
       drawings$: createSignal<ReadonlyArray<DrawingObject>>([drawing]),
       selectedDrawingIds$: createSignal<ReadonlyArray<string>>(['trend']),
     })
-    const definitions = new DrawingDefinitionRegistry()
-    registerDefaultDrawingDefinitions(definitions)
+    const definitions = new DrawingTypeRegistry()
+    registerBuiltinDrawingTypes(definitions)
 
     const projection = projectDrawingsForFrame(
       store,
@@ -656,8 +660,8 @@ describe('projectDrawingsForFrame', () => {
       drawings$: createSignal<ReadonlyArray<DrawingObject>>([drawing]),
       selectedDrawingIds$: createSignal<ReadonlyArray<string>>(['trend']),
     })
-    const definitions = new DrawingDefinitionRegistry()
-    registerDefaultDrawingDefinitions(definitions)
+    const definitions = new DrawingTypeRegistry()
+    registerBuiltinDrawingTypes(definitions)
 
     const projection = projectDrawingsForFrame(
       store,
@@ -687,8 +691,8 @@ describe('projectDrawingsForFrame', () => {
       drawings$: createSignal<ReadonlyArray<DrawingObject>>([drawing]),
       selectedDrawingIds$: createSignal<ReadonlyArray<string>>(['trend']),
     })
-    const definitions = new DrawingDefinitionRegistry()
-    registerDefaultDrawingDefinitions(definitions)
+    const definitions = new DrawingTypeRegistry()
+    registerBuiltinDrawingTypes(definitions)
     const context = createContext({
       range: { start: 0, end: 5 },
       kLineCenters: [10, 30, 50, 70, 90],
@@ -719,8 +723,8 @@ describe('projectDrawingsForFrame', () => {
       drawings$: createSignal<ReadonlyArray<DrawingObject>>([drawing]),
       selectedDrawingIds$: createSignal<ReadonlyArray<string>>(['trend']),
     })
-    const definitions = new DrawingDefinitionRegistry()
-    registerDefaultDrawingDefinitions(definitions)
+    const definitions = new DrawingTypeRegistry()
+    registerBuiltinDrawingTypes(definitions)
     const context = createContext({
       data: Array.from({ length: 4 }, (_, index) => ({
         timestamp: start + index * 5 * 60_000,
@@ -752,8 +756,8 @@ describe('projectDrawingsForFrame', () => {
       drawings$: createSignal<ReadonlyArray<DrawingObject>>([drawing]),
       selectedDrawingIds$: createSignal<ReadonlyArray<string>>([drawing.id]),
     })
-    const definitions = new DrawingDefinitionRegistry()
-    registerDefaultDrawingDefinitions(definitions)
+    const definitions = new DrawingTypeRegistry()
+    registerBuiltinDrawingTypes(definitions)
     const context = createContext()
     const projection = projectDrawingsForFrame(
       store,
@@ -837,9 +841,9 @@ describe('projectDrawingsForFrame snap sources', () => {
     })
   }
 
-  function createRegistry(): DrawingDefinitionRegistry {
-    const definitions = new DrawingDefinitionRegistry()
-    registerDefaultDrawingDefinitions(definitions)
+  function createRegistry(): DrawingTypeRegistry {
+    const definitions = new DrawingTypeRegistry()
+    registerBuiltinDrawingTypes(definitions)
     return definitions
   }
 
@@ -1029,8 +1033,8 @@ describe('projectDrawingsForFrame range culling', () => {
       drawings$: createSignal<ReadonlyArray<DrawingObject>>([drawing]),
       selectedDrawingIds$: createSignal<ReadonlyArray<string>>([]),
     })
-    const definitions = new DrawingDefinitionRegistry()
-    registerDefaultDrawingDefinitions(definitions)
+    const definitions = new DrawingTypeRegistry()
+    registerBuiltinDrawingTypes(definitions)
     const projection = projectDrawingsForFrame(
       store,
       definitions,
@@ -1040,5 +1044,31 @@ describe('projectDrawingsForFrame range culling', () => {
     expect(linePrimitives(projection.primitives)[0]!.style.stroke).toBe(
       lightTheme.colors.scriptPalette.red,
     )
+  })
+})
+
+describe('形状锚点手柄', () => {
+  const circle = createDrawingObject({
+    id: 'circle',
+    kind: 'circle',
+    anchors: [
+      { id: 'center', type: 'point', time: 1_000, price: 100 },
+      { id: 'edge', type: 'point', time: 1_000, price: 140 },
+    ],
+  })
+
+  it('选中时按锚点数量投影手柄，未选中不投影', () => {
+    const selected = projectSingleDrawing(circle, true)
+    expect(
+      selected.primitives.filter(
+        (primitive) => primitive.kind === 'point' && primitive.role === POINT_ROLE.anchor,
+      ),
+    ).toHaveLength(2)
+    const idle = projectSingleDrawing(circle, false)
+    expect(
+      idle.primitives.some(
+        (primitive) => primitive.kind === 'point' && primitive.role === POINT_ROLE.anchor,
+      ),
+    ).toBe(false)
   })
 })
