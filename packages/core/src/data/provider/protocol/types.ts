@@ -77,6 +77,8 @@ export interface ProtocolSourceProbe {
   checkedAt: number
   latencyMs?: number
   message?: string
+  /** 源声明的缺省聚合口径；连接器按品牌给出，缺省表示未声明。 */
+  defaultBarAggregation?: string
   capabilities?: ProtocolSourceCapabilities
 }
 

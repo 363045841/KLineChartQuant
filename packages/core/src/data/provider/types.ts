@@ -160,6 +160,13 @@ export interface BarCapability {
   adjustments: ReadonlyArray<KLineAdjustment>
   /** Connector 单次请求的最大根数；批量历史目标由调用方沿游标补齐。 */
   maxBarsPerRequest?: number
+  /**
+   * 源声明的缺省聚合口径。
+   *
+   * 连接器按品牌给出（Exness 等经纪商需要用 `europe-traditional` 修正周日短棒与
+   * 4h 收线时间）；未声明表示按 `original` 取原生序列。
+   */
+  defaultBarAggregation?: BarAggregation
 }
 
 /** 多日分时接口可一次查询的交易日范围。 */

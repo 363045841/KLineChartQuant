@@ -8,7 +8,7 @@
 import type { SymbolSpec } from '@/data/symbolSpec.js'
 import { isScriptAlertFrequency, PlotKind, plotPointAt } from '@363045841yyt/klinechart-plot-contracts'
 import { isIndicatorSeries } from '@/engine/plots/impl/readPlotState.js'
-import { ORIGINAL_BAR_AGGREGATION } from '@/data/provider/types.js'
+import type { BarAggregation } from '@/data/provider/types.js'
 import { seriesSelectionKey } from '@/data/buffer/seriesSelection.js'
 import { resolveBarsSelection } from '@/data/service/index.js'
 import {
@@ -48,6 +48,8 @@ interface AlertServiceDependencies {
   readonly definitions: DefinitionRegistry
   readonly store: AlertStore
   readonly acquireBars: (symbol: SymbolSpec) => () => void
+  /** 序列口径由调用方按数据源声明解析：警报与图表必须共用同一份 K 线边界。 */
+  readonly aggregation: (symbol: SymbolSpec) => BarAggregation
   /** 时间来源；频率、冷却与过期判断共用。 */
   readonly clock: Clock
   /** 持久化与投递失败的唯一出口。 */
@@ -72,8 +74,11 @@ function ruleSymbol(rule: AlertRule): SymbolSpec {
   return { instrument: rule.instrument, period: rule.period, adjust: rule.adjust }
 }
 
-function alertSeries(symbol: SymbolSpec) {
-  return resolveBarsSelection(symbol, ORIGINAL_BAR_AGGREGATION)
+/** 解析聚合口径：警报与图表必须共用同一份 K 线边界。 */
+type AggregationResolver = (symbol: SymbolSpec) => BarAggregation
+
+function alertSeries(symbol: SymbolSpec, aggregation: AggregationResolver) {
+  return resolveBarsSelection(symbol, aggregation(symbol))
 }
 
 function readScript(definitions: DefinitionRegistry, id: string) {
@@ -81,12 +86,12 @@ function readScript(definitions: DefinitionRegistry, id: string) {
   return descriptor?.kind === 'alert' ? descriptor : undefined
 }
 
-function validateDraft(draft: AlertDraft): void {
+function validateDraft(draft: AlertDraft, aggregation: AggregationResolver): void {
   if (draft.editorKind !== 'script' &&
     (draft.editorKind !== 'price-alert' || draft.definitionId !== PRICE_ALERT_ID)) {
     throw new KLineChartError(ALERT_ERROR_CODES.INVALID_CONDITION, 'Invalid alert editor and script combination')
   }
-  alertSeries({ instrument: draft.instrument, period: draft.period, adjust: draft.adjust })
+  alertSeries({ instrument: draft.instrument, period: draft.period, adjust: draft.adjust }, aggregation)
   if (
     !draft.name.trim() ||
     !draft.message ||
@@ -301,7 +306,7 @@ export async function createAlertService(deps: AlertServiceDependencies): Promis
         continue
       }
       const symbol = ruleSymbol(rule)
-      const feed = seriesSelectionKey(alertSeries(symbol))
+      const feed = seriesSelectionKey(alertSeries(symbol, deps.aggregation))
       const request: Omit<CalculationRequest, 'key'> = {
         definitionId: script.name,
         inputs: calculationInputs(script.defaultInputs, rule.inputs),
@@ -439,7 +444,7 @@ export async function createAlertService(deps: AlertServiceDependencies): Promis
     rules.set(snapshot.id, snapshot)
     evaluatedRevisions.set(
       snapshot.id,
-      deps.hub.readDataRevision(seriesSelectionKey(alertSeries(ruleSymbol(snapshot)))) ?? 0,
+      deps.hub.readDataRevision(seriesSelectionKey(alertSeries(ruleSymbol(snapshot), deps.aggregation))) ?? 0,
     )
     enqueue(() => deps.store.rules.put(snapshot))
     batch(() => {
@@ -473,7 +478,7 @@ export async function createAlertService(deps: AlertServiceDependencies): Promis
     lines: asReadonlySignal(linesSignal),
     create(draft) {
       const definitionId = scriptDefinitionId(definitions, draft.definitionId)
-      validateDraft({ ...draft, definitionId })
+      validateDraft({ ...draft, definitionId }, deps.aggregation)
       return saveRule({
         ...draft,
         id: generateUUID(),
@@ -502,11 +507,11 @@ export async function createAlertService(deps: AlertServiceDependencies): Promis
         enabled: patch.enabled ?? rule.enabled,
         frequency: patch.frequency ?? rule.frequency,
       }
-      validateDraft(next)
+      validateDraft(next, deps.aggregation)
       // 换绑品种后旧的 bar 去重不再适用；最近触发时间仍用于冷却与 once 终态。
       const sameFeed =
-        seriesSelectionKey(alertSeries(ruleSymbol(next))) ===
-        seriesSelectionKey(alertSeries(ruleSymbol(rule)))
+        seriesSelectionKey(alertSeries(ruleSymbol(next), deps.aggregation)) ===
+        seriesSelectionKey(alertSeries(ruleSymbol(rule), deps.aggregation))
       if (!sameFeed) {
         const previous = lastTriggered.get(id)
         if (previous) lastTriggered.set(id, { at: previous.at })
@@ -538,10 +543,10 @@ export async function createAlertService(deps: AlertServiceDependencies): Promis
       return undefined
     },
     list({ symbol, status } = {}) {
-      const feed = symbol && seriesSelectionKey(alertSeries(symbol))
+      const feed = symbol && seriesSelectionKey(alertSeries(symbol, deps.aggregation))
       const timestamp = clock.now()
       return snapshotRules().filter((rule) => {
-        if (feed && seriesSelectionKey(alertSeries(ruleSymbol(rule))) !== feed) return false
+        if (feed && seriesSelectionKey(alertSeries(ruleSymbol(rule), deps.aggregation)) !== feed) return false
         if (status === undefined) return true
         return (
           alertStatus(

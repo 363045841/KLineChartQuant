@@ -135,6 +135,15 @@ export interface MarketDataService {
   subscribeBars(listener: (selection: BarsSelection, update: BarsUpdate | null) => void): () => void
   /** 订阅 K 线序列；同一序列的多个使用者共享一份数据与一条连接。 */
   bars(spec: SymbolSpec, options: BarsOptions): BarsSeries
+  /**
+   * 源声明的缺省聚合口径。
+   *
+   * 探测回报优先，其次注册声明；两者都没有时按 `original` 取原生序列。
+   * 图表、指标与警报共用这一份，避免同一品种出现两套 K 线边界。
+   *
+   * @param source 数据源标识
+   */
+  defaultAggregation(source: string): BarAggregation
   /** 订阅分时序列；分时不建立实时连接。 */
   timeShare(spec: SymbolSpec, options: TimeShareOptions): TimeShareSeries
   /** 订阅逐笔成交序列。 */

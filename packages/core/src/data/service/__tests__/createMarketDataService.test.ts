@@ -77,6 +77,26 @@ describe('market data service', () => {
     }
   })
 
+  // 缺省聚合口径来自源声明：连接器按品牌修正过 K 线边界，消费方不能固定按 original 取
+  it.each([
+    ['源未声明时保留原生周期边界', undefined, 'original'],
+    ['源声明 europe-traditional 时按声明返回', 'europe-traditional', 'europe-traditional'],
+  ] as const)('缺省聚合口径：%s', async (_label, declared, expected) => {
+    const { context, service } = startService()
+    const fixture = createDataSourceFixture([])
+    const sourceBars = fixture.source.capabilities.bars
+    if (sourceBars === undefined) throw new TypeError('fixture 必须声明 bars')
+    const bars = {
+      ...sourceBars,
+      ...(declared === undefined ? {} : { defaultBarAggregation: declared }),
+    }
+    context.registerDataSource({
+      ...fixture.source,
+      capabilities: { ...fixture.source.capabilities, bars },
+    })
+
+    expect(service.defaultAggregation(fixture.source.id)).toBe(expected)
+  })
 
   it('keeps the realtime subscription closed until a prepared chart lease starts it', async () => {
     const { context, service } = startService()

@@ -350,10 +350,18 @@ export function createTestProvider(options: {
   fetchBars?: TestBarsSource
   fetchTimeShare?: NonNullable<MarketDataProvider['timeShare']>['fetch']
   fetchTimeShareRange?: NonNullable<MarketDataProvider['timeShareRange']>['fetch']
+  /** 源声明的缺省聚合口径；缺省表示未声明（按 original）。 */
+  defaultBarAggregation?: BarAggregation
 }): MarketDataProvider {
   const capabilities = {
     instrumentTypes: ['stock'],
-    bars: { periods: options.barPeriods ?? ['D'], adjustments: ['none'] },
+    bars: {
+      periods: options.barPeriods ?? ['D'],
+      adjustments: ['none'],
+      ...(options.defaultBarAggregation === undefined
+        ? {}
+        : { defaultBarAggregation: options.defaultBarAggregation }),
+    },
     timeShare: true,
     ...(options.fetchTimeShareRange ? { timeShareRange: { maxTradingDays: 5 } } : {}),
   } as const
