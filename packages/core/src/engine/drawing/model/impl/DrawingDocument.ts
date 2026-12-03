@@ -21,6 +21,7 @@ import type {
 import { areAnchorsIdentical, isDrawingLocked, isDrawingMovementLocked } from './drawingAccess.js'
 import {
   drawingAnchorAxes,
+  drawingKindDefaultLabels,
   drawingKindDefaultParams,
   isFilledDrawingKind,
 } from './drawingKindSpecs.js'
@@ -191,7 +192,11 @@ export class DrawingDocument {
           : { timeframeVisibility: input.timeframeVisibility }),
         anchors,
         params: input.params ?? drawingKindDefaultParams(input.kind),
-        labels: normalizeDrawingLabels(input.kind, input.labels, input.params),
+        labels: normalizeDrawingLabels(
+          input.kind,
+          input.labels ?? drawingKindDefaultLabels(input.kind),
+          input.params,
+        ),
         style: {
           ...(isFilledDrawingKind(input.kind) ? { fillOpacity: DEFAULT_DRAWING_FILL_OPACITY } : {}),
           ...input.style,

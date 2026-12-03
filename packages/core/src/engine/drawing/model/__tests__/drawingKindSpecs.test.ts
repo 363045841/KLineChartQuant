@@ -33,19 +33,22 @@ describe('drawing kind specs', () => {
     }
   })
 
-  it('Agent 只开放声明里标记的种类', () => {
-    // 文本图元由用户直接输入文字创建，不进入 drawing_create。
-    expect(AGENT_DRAWING_KINDS).not.toContain('label')
-    expect(AGENT_DRAWING_KINDS).toEqual(DRAWING_KIND_VALUES.filter((kind) => kind !== 'label'))
+  it('Agent 开放全部可放置种类', () => {
+    // 用户与 Agent 等权：工具栏能放置的图元，drawing_create 同样能创建。
+    expect(AGENT_DRAWING_KINDS).toEqual([...DRAWING_KIND_VALUES])
   })
 
-  it('通道类集合由声明派生', () => {
+  it('填充类集合由声明派生', () => {
     expect(DRAWING_KIND_VALUES.filter(isFilledDrawingKind)).toEqual([
       'rectangle',
       'parallel-channel',
       'regression-channel',
       'flat-line',
       'disjoint-channel',
+      'triangle',
+      'ellipse',
+      'circle',
+      'rotatedrect',
     ])
   })
 })

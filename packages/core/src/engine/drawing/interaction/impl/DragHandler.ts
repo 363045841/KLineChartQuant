@@ -8,9 +8,9 @@ import {
   screenToAnchor,
 } from '../../geometry/impl/coordinateUtils.js'
 import type { ResolveDrawingPointerOptions } from '../../geometry/types.js'
+import { requireDrawingType } from '../../shape/registry.js'
 import type { DrawingObject, PersistedDrawingAnchor } from '../../types.js'
-import type { DrawingSnapIndicator } from '../types.js'
-import { type DragFollow, type DrawingDragTarget, DrawingTool } from '../types.js'
+import type { DragFollow, DrawingDragTarget, DrawingSnapIndicator } from '../types.js'
 import { resolveAnchorFollowers, resolveLineHandle } from './dragPolicy.js'
 import { toSnapIndicator } from './snapIndicator.js'
 
@@ -80,7 +80,6 @@ export class DragHandler {
     return this.snapIndicator
   }
 
-
   /** 拖拽中的全部图元 ID。 */
   getDraggingDrawingIds(): ReadonlyArray<string> {
     return this.dragState?.drawings.map((drawing) => drawing.id) ?? []
@@ -145,16 +144,17 @@ export class DragHandler {
     if (!this.dragState) return null
 
     const target = this.dragState.target
+    const primary = this.dragState.drawings[0]
     const pointer = resolveDrawingPointer(e, container, adapter, {
       snapToSlot: target.type === 'anchor',
       magnet: this.resolveDragMagnet(target, options),
       angleLock: options?.angleLock,
       clampDataEnd:
         target.type === 'anchor' &&
-        this.dragState.drawings[0]?.kind === DrawingTool.RegressionChannel,
+        primary !== undefined &&
+        requireDrawingType(primary.kind).clampAnchorToDataEnd,
     })
     this.snapIndicator = toSnapIndicator(pointer)
-    const primary = this.dragState.drawings[0]
     if (!pointer || !primary || pointer.paneId !== primary.paneId) return null
     return this.moveByTarget(primary, target, pointer, adapter)
   }
@@ -195,7 +195,7 @@ export class DragHandler {
     const state = this.dragState
     if (!state) return []
     const dx = state.drawings.reduce(
-      (offset, drawing) => this.clampRegressionOffset(drawing, offset, adapter),
+      (offset, drawing) => this.clampBodyOffset(drawing, offset, adapter),
       pointer.x - state.startMouse.x,
     )
     const dy = pointer.y - state.startMouse.y
@@ -247,11 +247,12 @@ export class DragHandler {
     const dx = pointer.x - originScreen.x
     const dy = pointer.y - originScreen.y
     const anchors = drawing.anchors.map((anchor) => ({ ...anchor }))
+    const free = requireDrawingType(drawing.kind).anchorSchema().slots[index]?.free ?? 'both'
     for (const moving of resolveAnchorFollowers(drawing.kind, index)) {
       const current = anchors[moving.index]
       if (!current) continue
       if (moving.index === index) {
-        // 只写锚点自己拥有的轴：垂直线没有价格，水平线没有时间。
+        // 只写锚点自己拥有的轴：存储类型与槽位自由轴共同决定。
         anchors[moving.index] =
           current.type === 'vertical'
             ? { id: current.id, type: 'vertical', time: dx === 0 ? current.time : pointer.time }
@@ -260,8 +261,8 @@ export class DragHandler {
               : {
                   id: current.id,
                   type: 'point',
-                  time: dx === 0 ? current.time : pointer.time,
-                  price: pointer.price,
+                  time: free === 'y' || dx === 0 ? current.time : pointer.time,
+                  price: free === 'x' ? current.price : pointer.price,
                 }
         continue
       }
@@ -280,6 +281,8 @@ export class DragHandler {
             ? { id: current.id, type: 'horizontal', price: price ?? current.price }
             : { id: current.id, type: 'point', time, price: price ?? current.price }
     }
+    const shape = requireDrawingType(drawing.kind)
+    shape.constrain?.(anchors)
     return { ...drawing, anchors }
   }
 
@@ -304,6 +307,7 @@ export class DragHandler {
         : { id: anchor.id, type: 'vertical', time: pointer.time }
     const anchors = drawing.anchors.map((item) => ({ ...item }))
     anchors[index] = next
+    requireDrawingType(drawing.kind).constrain?.(anchors)
     return { ...drawing, anchors }
   }
 
@@ -348,6 +352,7 @@ export class DragHandler {
         adapter,
       )
     }
+    requireDrawingType(drawing.kind).constrain?.(anchors)
     return { ...drawing, anchors }
   }
 
@@ -452,13 +457,13 @@ export class DragHandler {
     return { ...drawing, anchors }
   }
 
-  /** 限制回归通道的整体水平位移，让较新端点停在最后一根 K 线中心。 */
-  private clampRegressionOffset(
+  /** 整组位移钳制：声明了 clampBodyToDataEnd 的形状停在最后一根 K 线。 */
+  private clampBodyOffset(
     drawing: DrawingObject,
     dx: number,
     adapter: DrawingViewportPort,
   ): number {
-    if (drawing.kind !== DrawingTool.RegressionChannel) return dx
+    if (!requireDrawingType(drawing.kind).clampBodyToDataEnd) return dx
     const lastX = adapter
       .getCoordinates(drawing.paneId)
       ?.logicalToX(adapter.getDrawingData().length - 1)

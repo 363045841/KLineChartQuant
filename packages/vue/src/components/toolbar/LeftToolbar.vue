@@ -249,13 +249,11 @@
     type ActiveMagnetMode,
     BOX_SELECT_DRAWING_TOOL_ID,
     CURSOR_DRAWING_TOOL_ID,
-    DrawingTool,
     MagnetMode,
   } from '@363045841yyt/klinechart-core/controllers'
   import {
-    type DrawingToolId,
+    type DrawingKind,
     drawingKindName,
-    getDrawingKind,
   } from '@363045841yyt/klinechart-core/engine/drawing'
   import CommandTooltip from '@vue-src/components/commands/CommandTooltip.vue'
   import type { DropMenuGroup } from '@vue-src/components/common/menu/DropMenu.vue'
@@ -277,6 +275,7 @@
   import IconTablerChartDots3 from '~icons/tabler/chart-dots-3'
   import IconTablerChartLine from '~icons/tabler/chart-line'
   import IconTablerChevronRight from '~icons/tabler/chevron-right'
+  import IconTablerCircle from '~icons/tabler/circle'
   import IconTablerCode from '~icons/tabler/code'
   import IconTablerCommand from '~icons/tabler/command'
   import IconTablerEqual from '~icons/tabler/equal'
@@ -293,11 +292,17 @@
   import IconTablerMathFunction from '~icons/tabler/math-function'
   import IconTablerMinus from '~icons/tabler/minus'
   import IconTablerMinusVertical from '~icons/tabler/minus-vertical'
+  import IconTablerOval from '~icons/tabler/oval'
   import IconTablerPencil from '~icons/tabler/pencil'
   import IconTablerPlus from '~icons/tabler/plus'
   import IconTablerPointer from '~icons/tabler/pointer'
+  import IconTablerRectangleVertical from '~icons/tabler/rectangle-vertical'
   import IconTablerShape from '~icons/tabler/shape'
   import IconTablerTrash from '~icons/tabler/trash'
+  import IconTablerTriangle from '~icons/tabler/triangle'
+  import IconTablerTypography from '~icons/tabler/typography'
+  import IconTablerVectorBezier2 from '~icons/tabler/vector-bezier-2'
+  import IconTablerVectorBezierArc from '~icons/tabler/vector-bezier-arc'
   import IconTablerX from '~icons/tabler/x'
   import { RANGE_SELECT_UI_TOOL_ID } from './toolbarToolIds.js'
 
@@ -309,8 +314,13 @@
   }
 
   /** 绘图工具标题取种类声明，工具栏不再维护第二套名称。 */
-  function drawingToolTitle(toolId: DrawingToolId): string {
-    return drawingKindName(getDrawingKind(toolId))
+  function drawingToolTitle(kind: DrawingKind): string {
+    return drawingKindName(kind)
+  }
+
+  /** 工具栏项：工具 ID 即图元种类，标题只从种类声明取。 */
+  function drawingTool(kind: DrawingKind, icon: Component): ToolDef {
+    return { id: kind, title: drawingToolTitle(kind), icon }
   }
 
   const primaryTools: ToolDef[] = [
@@ -321,41 +331,15 @@
       title: '线条',
       icon: IconTablerChartLine,
       children: [
-        {
-          id: DrawingTool.TrendLine,
-          title: drawingToolTitle(DrawingTool.TrendLine),
-          icon: IconTablerChartLine,
-        },
-        {
-          id: DrawingTool.Ray,
-          title: drawingToolTitle(DrawingTool.Ray),
-          icon: IconTablerArrowUpRight,
-        },
-        {
-          id: DrawingTool.HorizontalLine,
-          title: drawingToolTitle(DrawingTool.HorizontalLine),
-          icon: IconTablerMinus,
-        },
-        {
-          id: DrawingTool.HorizontalRay,
-          title: drawingToolTitle(DrawingTool.HorizontalRay),
-          icon: IconTablerArrowRight,
-        },
-        {
-          id: DrawingTool.VerticalLine,
-          title: drawingToolTitle(DrawingTool.VerticalLine),
-          icon: IconTablerMinusVertical,
-        },
-        {
-          id: DrawingTool.CrosshairLine,
-          title: drawingToolTitle(DrawingTool.CrosshairLine),
-          icon: IconTablerPlus,
-        },
-        {
-          id: DrawingTool.InfoLine,
-          title: drawingToolTitle(DrawingTool.InfoLine),
-          icon: IconTablerInfoCircle,
-        },
+        drawingTool('trend-line', IconTablerChartLine),
+        drawingTool('ray', IconTablerArrowUpRight),
+        drawingTool('extended-line', IconTablerArrowsHorizontal),
+        drawingTool('horizontal-line', IconTablerMinus),
+        drawingTool('horizontal-ray', IconTablerArrowRight),
+        drawingTool('vertical-line', IconTablerMinusVertical),
+        drawingTool('cross-line', IconTablerPlus),
+        drawingTool('info-line', IconTablerInfoCircle),
+        drawingTool('trendangle', IconTablerAngle),
       ],
     },
     {
@@ -363,26 +347,10 @@
       title: '通道',
       icon: IconTablerEqual,
       children: [
-        {
-          id: DrawingTool.ParallelChannel,
-          title: drawingToolTitle(DrawingTool.ParallelChannel),
-          icon: IconTablerEqual,
-        },
-        {
-          id: DrawingTool.RegressionChannel,
-          title: drawingToolTitle(DrawingTool.RegressionChannel),
-          icon: IconTablerChartDots3,
-        },
-        {
-          id: DrawingTool.FlatLine,
-          title: drawingToolTitle(DrawingTool.FlatLine),
-          icon: IconTablerAngle,
-        },
-        {
-          id: DrawingTool.DisjointChannel,
-          title: drawingToolTitle(DrawingTool.DisjointChannel),
-          icon: IconTablerX,
-        },
+        drawingTool('parallel-channel', IconTablerEqual),
+        drawingTool('regression-channel', IconTablerChartDots3),
+        drawingTool('flat-line', IconTablerAngle),
+        drawingTool('disjoint-channel', IconTablerX),
       ],
     },
     {
@@ -390,21 +358,23 @@
       title: '标注',
       icon: IconTablerShape,
       children: [
-        {
-          id: DrawingTool.FibRetracement,
-          title: drawingToolTitle(DrawingTool.FibRetracement),
-          icon: IconTablerAlignJustified,
-        },
-        {
-          id: DrawingTool.Rectangle,
-          title: drawingToolTitle(DrawingTool.Rectangle),
-          icon: IconTablerShape,
-        },
-        {
-          id: DrawingTool.Arrow,
-          title: drawingToolTitle(DrawingTool.Arrow),
-          icon: IconTablerArrowUpRight,
-        },
+        drawingTool('fib-retracement', IconTablerAlignJustified),
+        drawingTool('rectangle', IconTablerShape),
+        drawingTool('arrow', IconTablerArrowUpRight),
+        drawingTool('label', IconTablerTypography),
+      ],
+    },
+    {
+      id: 'shapes',
+      title: '形状',
+      icon: IconTablerTriangle,
+      children: [
+        drawingTool('triangle', IconTablerTriangle),
+        drawingTool('ellipse', IconTablerOval),
+        drawingTool('circle', IconTablerCircle),
+        drawingTool('arc', IconTablerVectorBezierArc),
+        drawingTool('curve', IconTablerVectorBezier2),
+        drawingTool('rotatedrect', IconTablerRectangleVertical),
       ],
     },
     { id: RANGE_SELECT_UI_TOOL_ID, title: '区间选择', icon: IconTablerArrowsHorizontal },

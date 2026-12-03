@@ -20,7 +20,6 @@ import {
 } from '../../__tests__/helpers/drawingTestKit'
 import type { DrawingObject, PersistedDrawingAnchor } from '../../types'
 import { DragHandler } from '../impl/DragHandler'
-import { DrawingTool } from '../types'
 
 /** 测试坐标约定：第 i 根 K 线 x = i*10+5，价格 p 对应 y = 200 - p。 */
 const adapter = createFourBarTimelineAdapter()
@@ -92,7 +91,12 @@ describe('DragHandler flat line', () => {
     },
   ])('$name', ({ startIndex, start, pointer, prices, fixed }) => {
     const handler = new DragHandler()
-    handler.startDrag([createFlatLineDrawing()], { type: 'anchor', index: startIndex }, start.x, start.y)
+    handler.startDrag(
+      [createFlatLineDrawing()],
+      { type: 'anchor', index: startIndex },
+      start.x,
+      start.y,
+    )
 
     const updated = handler.handleDragMove(pointerMove(pointer.x, pointer.y), CONTAINER, adapter)
 
@@ -205,7 +209,7 @@ function createRegressionDrawing(reversed: boolean) {
   ]
   return createDrawingObject({
     id: 'regression',
-    kind: DrawingTool.RegressionChannel,
+    kind: 'regression-channel',
     anchors: reversed ? anchors.reverse() : anchors,
   })
 }
@@ -218,7 +222,11 @@ describe('DragHandler regression channel data boundary', () => {
     handler.startDrag([drawing], { type: 'anchor', index }, 25, 60)
 
     const updated = handler.handleDragMove(pointerMove(95, 80), CONTAINER, adapter)?.[0]
-    expect(updated?.anchors[index]).toMatchObject({ time: 2_000, price: 120 })
+    // 回归锚点只有时间轴自由：垂直位移不写入价格。
+    expect(updated?.anchors[index]).toMatchObject({
+      time: 2_000,
+      price: drawing.anchors[index]!.price,
+    })
     expect(updated?.anchors[1 - index]).toEqual(drawing.anchors[1 - index])
 
     // 越过最新数据只回到最新一根 K 线，不进入未来槽位。
@@ -239,7 +247,7 @@ describe('DragHandler regression channel data boundary', () => {
   })
 
   it('普通趋势线端点仍可落在未来槽位', () => {
-    const drawing = { ...createRegressionDrawing(false), kind: DrawingTool.TrendLine }
+    const drawing = { ...createRegressionDrawing(false), kind: 'trend-line' as const }
     const handler = new DragHandler()
     handler.startDrag([drawing], { type: 'anchor', index: 1 }, 25, 60)
 

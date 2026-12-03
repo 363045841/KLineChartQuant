@@ -10,10 +10,9 @@ import {
   pointerMove,
 } from '../../__tests__/helpers/drawingTestKit'
 import { DrawingInteractionController } from '../impl/interaction'
-import { DrawingTool } from '../types'
 
 describe('DrawingInteractionController placement', () => {
-  it.each([DrawingTool.TrendLine, DrawingTool.ParallelChannel])(
+  it.each(['trend-line', 'parallel-channel'] as const)(
     '%s 首点立即预览，移动只更新跟随点，切换工具清除草稿',
     (tool) => {
       const createDrawing = vi.fn(() => createDrawingObject({ id: 'created' }))
@@ -48,7 +47,7 @@ describe('DrawingInteractionController placement', () => {
   it('clamps regression preview and confirmed endpoints to the last candle', () => {
     const createDrawing = vi.fn(() => createDrawingObject({ id: 'regression' }))
     const adapter = createDrawingAdapter({
-      document: { getDrawingToolId: () => DrawingTool.RegressionChannel, createDrawing },
+      document: { getDrawingToolId: () => 'regression-channel', createDrawing },
     })
     const controller = new DrawingInteractionController(adapter)
     controller.onPointerDown(pointerDown(5, 100), CONTAINER)
@@ -62,7 +61,7 @@ describe('DrawingInteractionController placement', () => {
 
     controller.onPointerDown(pointerDown(95, 80), CONTAINER)
     expect(createDrawing).toHaveBeenCalledWith({
-      kind: DrawingTool.RegressionChannel,
+      kind: 'regression-channel',
       paneId: 'main',
       anchors: [
         { timestamp: 500, price: 100 },
@@ -76,7 +75,7 @@ describe('DrawingInteractionController placement', () => {
     const createdDrawing = createDrawingObject({ id: 'future-line' })
     const createDrawing = vi.fn(() => createdDrawing)
     const adapter = createDrawingAdapter({
-      document: { getDrawingToolId: () => 'v-line', createDrawing, setDrawingToolId: vi.fn() },
+      document: { getDrawingToolId: () => 'vertical-line', createDrawing, setDrawingToolId: vi.fn() },
     })
     const controller = new DrawingInteractionController(adapter)
 
@@ -93,7 +92,7 @@ describe('DrawingInteractionController placement', () => {
     const createdDrawing = createDrawingObject({ id: 'created' })
     const calls: string[] = []
     const adapter = createPlacementAdapter({
-      tool: 'v-line',
+      tool: 'vertical-line',
       pane: { paneId: 'main', top: 0, height: 100 },
       plotWidth: 100,
       plotHeight: 100,
@@ -118,7 +117,7 @@ describe('DrawingInteractionController placement', () => {
     const createDrawing = vi.fn(() => createDrawingObject({ id: 'created' }))
     const setDrawingToolId = vi.fn()
     const adapter = createPlacementAdapter({
-      tool: 'v-line',
+      tool: 'vertical-line',
       pane: { paneId: 'main', top: 0, height: 100 },
       plotWidth: 100,
       plotHeight: 100,
@@ -208,10 +207,10 @@ describe('DrawingInteractionController placement', () => {
 
 describe('DrawingInteractionController horizontal anchors', () => {
   it('水平线只保存价格', () => {
-    const createdDrawing = createDrawingObject({ id: 'h-line' })
+    const createdDrawing = createDrawingObject({ id: 'horizontal-line' })
     const createDrawing = vi.fn(() => createdDrawing)
     const adapter = createPlacementAdapter({
-      tool: 'h-line',
+      tool: 'horizontal-line',
       pane: { paneId: 'main', top: 0, height: 100 },
       plotWidth: 100,
       plotHeight: 100,

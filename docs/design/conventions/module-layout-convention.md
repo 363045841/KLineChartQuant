@@ -77,7 +77,7 @@ data/
 
 ## 绘图模块
 
-`packages/core/src/engine/drawing/` 迁移完成后，24 个源文件（约 4200 行）全部平铺在模块根目录，没有分层；`index.ts` 膨胀到 915 行，同时承担类型重导出、`DrawingStore` 投影器、`DrawingDefinitionRegistry`、canvas 绘制原语渲染器、10 个图形定义工厂以及磁吸/工具表重导出等 5 类职责。图元领域模型（`DrawingObject`、`DrawingKind`、`PersistedDrawingAnchor`、`DrawingDefinition` 等）还错误地定义在 `foundation/plugin/types.ts`。
+`packages/core/src/engine/drawing/` 迁移完成后，24 个源文件（约 4200 行）全部平铺在模块根目录，没有分层；`index.ts` 膨胀到 915 行，同时承担类型重导出、`DrawingStore` 投影器、`DrawingTypeRegistry`、canvas 绘制原语渲染器、10 个图形定义工厂以及磁吸/工具表重导出等 5 类职责。图元领域模型（`DrawingObject`、`DrawingKind`、`PersistedDrawingAnchor`、`DrawingDefinition` 等）还错误地定义在 `foundation/plugin/types.ts`。
 
 ### 1. 渲染 primitive 与领域模型分层
 
@@ -95,16 +95,17 @@ data/
 | `geometry` | 坐标换算、帧投影、线表、填充、标签布局、回归、视口裁剪 |
 | `interaction` | 落点收集、预览、拖拽、命中选择、工具表（磁吸档位分发） |
 | `magnet` | OHLC 磁吸档位契约与吸附纯函数 |
-| `render` | `DrawingStore` 投影器、`DrawingDefinitionRegistry`、绘制原语渲染器、图形定义工厂、渲染插件 |
+| `render` | `DrawingStore` 投影器、`DrawingTypeRegistry`、绘制原语渲染器、图形定义工厂、渲染插件 |
 
 磁吸吸附（`MagnetMode` / `MagnetSnapConfig` / `snapPointerToOhlc`）独立为 `magnet` 子模块：`geometry` 的落点解析与 `interaction` 的档位分发都依赖它，若留在 `interaction/impl` 会让 `geometry/impl/coordinateUtils.ts` 反向依赖 `interaction` 的磁吸实现。独立后磁吸相关依赖为 `geometry → magnet`、`interaction → magnet`；`geometry/impl/frameProjection.ts` 仍因框选投影依赖 `interaction/impl/selectionMarquee.ts`，不在磁吸模块抽离范围内。
 
-### 3. 工具 ID 与磁吸档位常量收口
+### 3. 工具 ID 与图元种类同源
 
-绘图工具 ID 与磁吸档位的字面量集中为两张常量表：`interaction/types.ts` 的 `DrawingTool`（工具 id）与 `magnet/types.ts` 的 `MagnetMode`（off/weak/strong），`DrawingToolId` / `MagnetMode` / `ActiveMagnetMode` 三个类型都由常量派生。新增工具或档位只改常量表，运行时比较点（`toolConfig`、`interaction`、`PreviewRenderer`、`magnetSnapper`、`drawingState` 与 Vue 工具栏）一律引用常量，避免重命名后各调用点静默失配。
+绘图工具 ID 直接等于 `DrawingKind`：`DrawingToolId = DrawingKind | 'cursor' | 'box-select'`，只在 `interaction/types.ts` 声明一次。`cursor` / `box-select` 是交互模式，不是图元种类。`DrawingTool` 常量表、`getDrawingKind` 映射与 `getAnchorCountForTool` 包装均已删除，只保留 `isDrawingToolId` 做类型收窄——工具名与种类名不再有两份词汇表，新增一种图元只需改 `DrawingKind` 联合与种类声明。
 
-- 常量不带 `: DrawingToolId` 标注，保留字面量类型，`switch` 才能正常收窄；需要完整联合类型的信号（`drawingState.drawingTool`、Vue 的 `drawingToolId`）显式标注。`CURSOR_DRAWING_TOOL_ID` / `BOX_SELECT_DRAWING_TOOL_ID` 保留为 `DrawingTool.Cursor` / `DrawingTool.BoxSelect` 的别名，engine、controllers、features/agent 与 Vue 的运行时比较一律引用常量，禁止散落字面量；仅测试断言与纯类型声明可保留字面量。
-- `DrawingKind`（`engine/drawing/types.ts`）是与 `DrawingToolId` 不同的词汇表（如 `h-line` → `horizontal-line`），其字符串字面量不受本约束影响，两者通过 `getDrawingKind` 单点映射。
+- `CURSOR_DRAWING_TOOL_ID` / `BOX_SELECT_DRAWING_TOOL_ID` 保留为两个非图元模式的具名常量，engine、controllers、features/agent 与 Vue 的运行时比较引用它们，不再引用 `DrawingTool`。
+- 磁吸档位继续由 `magnet/types.ts` 的 `MagnetMode`（off/weak/strong）派生，与工具 ID 无关。
+- 破坏性变更：旧的 `h-line` / `h-ray` / `v-line` / `crosshair-line` 工具 ID 与 `DrawingTool` 导出已移除；公开 API（`setDrawingToolId`、`chart.drawing.tool`）统一使用 `DrawingKind` 字符串。
 - Vue 侧 `range-select` 是纯 UI 模式 id（不写进 kernel `DrawingToolId`），统一由 `packages/vue/src/components/toolbar/toolbarToolIds.ts` 的 `RANGE_SELECT_UI_TOOL_ID` 提供。
 
 ### 4. 公开入口收口
@@ -115,4 +116,4 @@ data/
 
 ### 影响与验证
 
-纯结构搬移 + 契约换位，无行为变更；`DrawingDocument` / `DrawingCommands` / `DrawingStore` / `DrawingDefinitionRegistry` 等所有公开导出名保持不变。常量收口后新增/重命名工具 ID 只需改动 `DrawingTool` 常量表，编译器强制暴露所有消费点。门禁：`pnpm type-check`、`pnpm test:packages`（core）、`pnpm lint`，并对绘图交互做人工回归。
+纯结构搬移 + 契约换位，无行为变更；`DrawingDocument` / `DrawingCommands` / `DrawingStore` / `DrawingTypeRegistry` 等所有公开导出名保持不变。工具 ID 与种类合并后，新增/重命名工具只需改种类联合与声明表，编译器强制暴露所有消费点。门禁：`pnpm type-check`、`pnpm test:packages`（core）、`pnpm lint`，并对绘图交互做人工回归。

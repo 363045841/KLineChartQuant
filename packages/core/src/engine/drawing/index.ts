@@ -35,7 +35,7 @@ export type {
 export { drawingToolStyle } from './interaction/impl/drawingToolStyle.js'
 export type { DrawingLineLabelTarget } from './interaction/impl/interaction.js'
 export { DrawingInteractionController } from './interaction/impl/interaction.js'
-export { getAnchorCountForTool, getDrawingKind } from './interaction/impl/toolConfig.js'
+export { isDrawingToolId } from './interaction/impl/toolConfig.js'
 export type {
   DragFollow,
   DrawingDragTarget,
@@ -49,7 +49,6 @@ export type {
 export {
   BOX_SELECT_DRAWING_TOOL_ID,
   CURSOR_DRAWING_TOOL_ID,
-  DrawingTool,
 } from './interaction/types.js'
 
 export { snapPointer } from './magnet/impl/snapPointer.js'
@@ -71,6 +70,7 @@ export {
   AGENT_DRAWING_KINDS,
   DRAWING_KIND_VALUES,
   drawingAnchorAxes,
+  drawingKindDefaultLabels,
   drawingKindName,
   resolveDrawingLabel,
 } from './model/impl/drawingKindSpecs.js'
@@ -95,21 +95,7 @@ export type {
   PaneDrawingScope,
   UpdateDrawingPatch,
 } from './model/types.js'
-export { DrawingDefinitionRegistry } from './render/impl/DrawingDefinitionRegistry.js'
 export { DrawingStore } from './render/impl/DrawingStore.js'
-export { createArrowDefinition } from './render/impl/definitions/arrow.js'
-export {
-  createDisjointChannelDefinition,
-  createFlatLineDefinition,
-  createParallelChannelDefinition,
-  createRegressionChannelDefinition,
-} from './render/impl/definitions/channels.js'
-export { createFibRetracementDefinition } from './render/impl/definitions/fibRetracement.js'
-export { registerDefaultDrawingDefinitions } from './render/impl/definitions/index.js'
-export { createInfoLineDefinition } from './render/impl/definitions/infoLine.js'
-export { createRectangleDefinition } from './render/impl/definitions/rectangle.js'
-export { createSingleAnchorLineDefinition } from './render/impl/definitions/singleAnchorLine.js'
-export { createTwoPointLineDefinition } from './render/impl/definitions/twoPointLine.js'
 export {
   createDrawingObjectLayers,
   type DrawingObjectLayerDependencies,
@@ -128,8 +114,14 @@ export type {
   DrawingStoreDeps,
   PrimitiveRendererSet,
 } from './render/types.js'
-
 export { clearDrawingSelection, toggleDrawingSelection } from './session/impl/DrawingSelection.js'
+export {
+  BUILTIN_DRAWING_TYPES,
+  DrawingTypeRegistry,
+  registerBuiltinDrawingTypes,
+  requireDrawingType,
+} from './shape/registry.js'
+export type { DrawingType, ShapeContext, ShapeGeometry } from './shape/types.js'
 
 export { createDrawingTemplateStore } from './template/impl/indexedDbTemplateStore.js'
 export {
@@ -147,10 +139,8 @@ export type {
 /** 图元领域模型契约。 */
 export type {
   DrawingComputeContext,
-  DrawingDefinition,
   DrawingGeometry,
   DrawingKind,
-  DrawingKindSpec,
   DrawingLabel,
   DrawingLabels,
   DrawingLabelTarget,

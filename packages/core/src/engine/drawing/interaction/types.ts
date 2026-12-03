@@ -8,55 +8,21 @@
 import type { Point } from '@/foundation/geometry/types.js'
 import type { DrawingLabelPosition } from '@/foundation/plugin/types.js'
 import type { DrawingDragCursor } from '../handles/types.js'
-import type { DrawingLabelTarget, DrawingObject } from '../types.js'
+import type { DrawingKind, DrawingLabelTarget, DrawingObject } from '../types.js'
 
 /**
- * 绘图工具 ID 常量表：运行时切换工具、构建工具栏都必须引用这里，
- * 禁止在业务代码中散落字符串字面量。
+ * 绘图工具 ID：可放置的图元种类，外加两个交互模式。
+ *
+ * 工具 ID 直接等于 `DrawingKind`，工具栏、预览与 Agent 不再维护第二份映射；
+ * `cursor` / `box-select` 没有图元种类，也不产生锚点。
  */
-export const DrawingTool = {
-  /** 选择/交互模式。 */
-  Cursor: 'cursor',
-  /** 框选模式。 */
-  BoxSelect: 'box-select',
-  /** 趋势线段。 */
-  TrendLine: 'trend-line',
-  /** 射线。 */
-  Ray: 'ray',
-  /** 水平线。 */
-  HorizontalLine: 'h-line',
-  /** 斐波那契回撤。 */
-  FibRetracement: 'fib-retracement',
-  /** 矩形。 */
-  Rectangle: 'rectangle',
-  /** 箭头。 */
-  Arrow: 'arrow',
-  /** 水平射线。 */
-  HorizontalRay: 'h-ray',
-  /** 垂直线。 */
-  VerticalLine: 'v-line',
-  /** 十字线。 */
-  CrosshairLine: 'crosshair-line',
-  /** 信息线。 */
-  InfoLine: 'info-line',
-  /** 平行通道。 */
-  ParallelChannel: 'parallel-channel',
-  /** 回归通道。 */
-  RegressionChannel: 'regression-channel',
-  /** 平滑顶底。 */
-  FlatLine: 'flat-line',
-  /** 不相交通道。 */
-  DisjointChannel: 'disjoint-channel',
-} as const
-
-/** 所有支持的绘图工具 ID，由 DrawingTool 常量派生。 */
-export type DrawingToolId = (typeof DrawingTool)[keyof typeof DrawingTool]
+export type DrawingToolId = DrawingKind | 'cursor' | 'box-select'
 
 /** 选择/交互模式的绘图工具 ID，也是未指定工具时的默认值。 */
-export const CURSOR_DRAWING_TOOL_ID = DrawingTool.Cursor
+export const CURSOR_DRAWING_TOOL_ID = 'cursor' as const
 
 /** 框选模式的绘图工具 ID。 */
-export const BOX_SELECT_DRAWING_TOOL_ID = DrawingTool.BoxSelect
+export const BOX_SELECT_DRAWING_TOOL_ID = 'box-select' as const
 
 /** 锚点跟随位移的分量系数：1 同向、-1 反向、0 不跟随，缺省为 1。 */
 export interface DragFollow {

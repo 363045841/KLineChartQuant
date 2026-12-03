@@ -10,6 +10,7 @@ import type {
   ArrowPrimitive,
   LinePrimitive,
   PointPrimitive,
+  PolylinePrimitive,
   TextPrimitive,
 } from '@/foundation/plugin/index.js'
 import type { ReadonlySignal } from '@/foundation/reactivity/signal.js'
@@ -47,6 +48,7 @@ export type PrimitiveRendererSet = {
     dpr: number,
   ) => void
   area: (ctx: CanvasRenderingContext2D, primitive: AreaPrimitive, dpr: number) => void
+  polyline: (ctx: CanvasRenderingContext2D, primitive: PolylinePrimitive, dpr: number) => void
   text: (ctx: CanvasRenderingContext2D, primitive: TextPrimitive, dpr: number) => void
   arrow: (ctx: CanvasRenderingContext2D, primitive: ArrowPrimitive, dpr: number) => void
 }

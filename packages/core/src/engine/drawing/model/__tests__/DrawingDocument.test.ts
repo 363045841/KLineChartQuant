@@ -40,6 +40,27 @@ describe('DrawingDocument', () => {
     expect(drawing.timeframeVisibility).toEqual({ mode: 'all' })
   })
 
+  it('文本图元创建时写入缺省标签，显式标签优先', () => {
+    const { document } = createDocument()
+
+    const fallback = document.createDrawing({
+      style: CREATE_DRAWING_STYLE,
+      kind: 'label',
+      paneId: 'main',
+      anchors: [{ timestamp: 1_000, price: 9 }],
+    })
+    expect(fallback.labels).toEqual({ inside: { text: '文本', position: 'start' } })
+
+    const custom = document.createDrawing({
+      style: CREATE_DRAWING_STYLE,
+      kind: 'label',
+      paneId: 'main',
+      anchors: [{ timestamp: 2_000, price: 9 }],
+      labels: { inside: { text: '压力位', position: 'center' } },
+    })
+    expect(custom.labels).toEqual({ inside: { text: '压力位', position: 'center' } })
+  })
+
   it('persists the derived parallel-channel anchor and accepts it on drag', () => {
     const { document } = createDocument()
 

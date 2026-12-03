@@ -207,8 +207,6 @@ export {
   BOX_SELECT_DRAWING_TOOL_ID,
   CURSOR_DRAWING_TOOL_ID,
   DrawingInteractionController,
-  DrawingTool,
-  getAnchorCountForTool,
   MagnetMode,
 } from '../engine/drawing/index.js'
 export { loadBuiltinIndicators } from '../engine/indicators/registerBuiltins.js'

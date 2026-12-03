@@ -1,131 +1,29 @@
-/** 创建图元时的锚点物化：把输入锚点补齐为全部持久化锚点，之后只持久化坐标。 */
+/** 创建图元时的锚点物化：数量与补齐规则全部来自形状的 anchorSchema。 */
 
-import type { DrawingKind, PersistedDrawingAnchor, PointDrawingAnchor } from '../../types.js'
-import { drawingKindSpec } from './drawingKindSpecs.js'
+import { requireDrawingType } from '../../shape/registry.js'
+import type { DrawingKind, PersistedDrawingAnchor } from '../../types.js'
 
-/** 物化只补齐点锚点；垂直线与水平线不会走到补齐分支。 */
-function isPointAnchor(anchor: PersistedDrawingAnchor): anchor is PointDrawingAnchor {
-  return anchor.type === undefined || anchor.type === 'point'
-}
-
-/** 图元创建时用户输入的锚点数；来自种类声明。 */
+/** 图元创建时用户输入的锚点数。 */
 export function getDrawingInputAnchorCount(kind: DrawingKind): 1 | 2 | 3 {
-  return drawingKindSpec(kind).inputAnchors
+  return requireDrawingType(kind).anchorSchema().input
 }
 
-/** 图元持久化后的完整锚点数；未声明补齐时等于输入锚点数。 */
-export function getDrawingAnchorCount(kind: DrawingKind): 1 | 2 | 3 | 4 {
-  const spec = drawingKindSpec(kind)
-  return spec.persistedAnchors ?? spec.inputAnchors
+/** 图元持久化后的完整锚点数。 */
+export function getDrawingAnchorCount(kind: DrawingKind): number {
+  return requireDrawingType(kind).anchorSchema().slots.length
 }
 
 /**
- * 把创建输入的锚点补齐为全部持久化锚点。
- * 第三个输入锚点一律只提供价格：第二条线的时间坐标由首两点决定，因此其时间被忽略。
- * @param kind 图元种类
- * @param anchors 用户输入的锚点，数量等于输入锚点数时才补齐
- * @param createAnchorId 派生锚点的 id 生成器
- * @returns 全部持久化锚点；无需补点时返回输入锚点副本
+ * 把创建输入的锚点补齐为全部持久锚点。
+ *
+ * 数量不符时原样返回，交由文档层报错；形状类只负责合法输入的补齐与约束。
  */
 export function materializeDrawingAnchors(
   kind: DrawingKind,
   anchors: ReadonlyArray<PersistedDrawingAnchor>,
   createAnchorId: () => string,
 ): PersistedDrawingAnchor[] {
-  if (anchors.length !== getDrawingInputAnchorCount(kind)) return [...anchors]
-  const points = anchors.filter(isPointAnchor)
-  if (points.length !== anchors.length) return [...anchors]
-  switch (kind) {
-    case 'parallel-channel':
-      return appendParallelAnchors(points, createAnchorId)
-    case 'disjoint-channel':
-      return appendDisjointAnchors(points, createAnchorId)
-    case 'flat-line':
-      return appendFlatLineAnchors(points, createAnchorId)
-    case 'rectangle':
-      return appendRectangleAnchors(points, createAnchorId)
-    default:
-      return [...anchors]
-  }
-}
-
-/** 复制来源锚点的稳定时间，按给定价格构造点锚点。 */
-function pointAt(
-  source: PointDrawingAnchor,
-  id: string,
-  price: number,
-): PersistedDrawingAnchor {
-  return { id, type: 'point', time: source.time, price }
-}
-
-/**
- * 平行通道：第二条线与第一条线跨越同样的首两点时间、斜率相同。
- * 3 落在次点 X 上、价格取第三个输入点（即光标所在时间槽跟手）；2 落在首点 X 上，价格按第一条线的价格增量反向回推。
- */
-function appendParallelAnchors(
-  anchors: ReadonlyArray<PointDrawingAnchor>,
-  createAnchorId: () => string,
-): PersistedDrawingAnchor[] {
-  const [first, second, third] = anchors
-  if (!first || !second || !third) return [...anchors]
-  return [
-    first,
-    second,
-    pointAt(first, createAnchorId(), third.price - (second.price - first.price)),
-    pointAt(second, createAnchorId(), third.price),
-  ]
-}
-
-/** 平滑顶底：两个水平端点分别落在首两点的时间上，价格取第三个输入点。 */
-function appendFlatLineAnchors(
-  anchors: ReadonlyArray<PointDrawingAnchor>,
-  createAnchorId: () => string,
-): PersistedDrawingAnchor[] {
-  const [first, second, third] = anchors
-  if (!first || !second || !third) return [...anchors]
-  return [
-    first,
-    second,
-    pointAt(first, createAnchorId(), third.price),
-    pointAt(second, createAnchorId(), third.price),
-  ]
-}
-
-/**
- * 不相交通道：第二条线与第一条线跨越同样的首两点时间，斜率互为相反数。
- * 2 与次点同 X、价格取第三个输入点；3 与首点同 X，价格由第一条线的价格增量取反推出。
- */
-function appendDisjointAnchors(
-  anchors: ReadonlyArray<PointDrawingAnchor>,
-  createAnchorId: () => string,
-): PersistedDrawingAnchor[] {
-  const [first, second, third] = anchors
-  if (!first || !second || !third) return [...anchors]
-  return [
-    first,
-    second,
-    pointAt(second, createAnchorId(), third.price),
-    pointAt(first, createAnchorId(), third.price + (second.price - first.price)),
-  ]
-}
-
-/**
- * 矩形：两个对角输入补齐为顺时针四角（左上、右上、右下、左下）。
- * 时间与价格分别取两输入点的较小 / 较大者，因此两个对角点谁先谁后都不影响结果。
- */
-function appendRectangleAnchors(
-  anchors: ReadonlyArray<PointDrawingAnchor>,
-  createAnchorId: () => string,
-): PersistedDrawingAnchor[] {
-  const [first, second] = anchors
-  if (!first || !second) return [...anchors]
-  const [left, right] =
-    Number(first.time) <= Number(second.time) ? [first, second] : [second, first]
-  const [top, bottom] = first.price >= second.price ? [first, second] : [second, first]
-  return [
-    pointAt(left, createAnchorId(), top.price),
-    pointAt(right, createAnchorId(), top.price),
-    pointAt(right, createAnchorId(), bottom.price),
-    pointAt(left, createAnchorId(), bottom.price),
-  ]
+  const type = requireDrawingType(kind)
+  if (anchors.length !== type.anchorSchema().input) return [...anchors]
+  return type.materialize(anchors, createAnchorId)
 }

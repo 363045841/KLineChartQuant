@@ -27,8 +27,7 @@ geometry/
     ├── coordinateUtils.ts    # 坐标换算、指针解析
     ├── frameProjection.ts    # 图元 → 帧数据投影
     ├── linearRegression.ts   # 回归通道线性回归
-    ├── lines.ts              # 线段构成与中点手柄声明
-    ├── fillRegions.ts        # 填充多边形装配
+    ├── outline.ts            # 圆/椭圆/圆弧/贝塞尔/旋转矩形/三角形轮廓
     ├── labelLayout.ts        # 线段标签布局
     └── lineClipping.ts       # 线段视口裁剪（Cohen–Sutherland）与延长线求交
 ```
@@ -37,11 +36,12 @@ geometry/
 
 - `foundation/plugin/types.ts`：`DrawingPrimitive` 等渲染 primitive；`Point` 来自 `foundation/geometry`；`foundation/tokens`。
 - `engine/drawing/types.ts`：图元领域模型契约。
-- `render/impl/`：`frameProjection` 消费 `DrawingStore` / `DrawingDefinitionRegistry`。
+- `shape/`：`DrawingType.geometry` 是形状几何的唯一来源，`frameProjection` 只做投影与公共 primitive 适配。
+- `render/impl/`：`frameProjection` 消费 `DrawingStore` / `DrawingTypeRegistry`。
 - `magnet/`：`coordinateUtils` 在落点解析时按 `magnet/types.ts` 的配置调用 `snapPointerToOhlc`。
 
 ## 约定
 
 - 几何计算保持纯函数、无状态，便于单测。
-- 图元的线段构成与手柄开启只声明在 `lines.ts`，绘制、命中、拖拽不得各自推导锚点对。
+- 线段、填充与轮廓都由 `DrawingType.geometry` 产出；绘制、命中、手柄不得各自推导锚点对。
 - 磁吸相关依赖为 `geometry → magnet`（契约与吸附函数）、`interaction → magnet`；`frameProjection` 仍因框选投影依赖 `interaction/impl/selectionMarquee.ts`。

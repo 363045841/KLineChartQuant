@@ -52,6 +52,21 @@ export interface DrawingHandlePort<Anchor extends PersistedDrawingAnchor = Persi
 export interface DrawingHandleLayoutOptions {
   /** 图元是否处于选中态：线中点手柄只在选中态出现。 */
   readonly selected: boolean
+  /** 形状自定义手柄（例如回归通道的拟合端点）；提供时替代锚点投影。 */
+  readonly handles?: readonly ScreenHandle[]
+  /** 每个持久锚点的自由轴；缺省按锚点存储语义。 */
+  readonly slots?: readonly HandleSlot[]
+}
+
+/** 形状自定义手柄的最小形状。 */
+export interface ScreenHandle {
+  readonly point: Point
+  readonly anchorIndex: number
+}
+
+/** 锚点自由轴的最小形状。 */
+export interface HandleSlot {
+  readonly free: 'both' | 'x' | 'y'
 }
 
 /** 绘图拖拽光标：手柄行与命中结果在产出处声明，宿主只透传，不在中间层二次映射。 */
@@ -66,6 +81,8 @@ export interface AnchorHandle {
   readonly point: Point
   /** 拖动该手柄时的光标。 */
   readonly cursor: DrawingDragCursor
+  /** 靠边手柄用方块表示平移，普通锚点用圆点。 */
+  readonly role?: 'anchor' | 'translate-handle'
 }
 
 /** 线中点手柄：位置是两个锚点的中点，拖动只沿价格轴平移这条线。 */

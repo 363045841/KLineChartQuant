@@ -60,3 +60,17 @@ it('reads and edits each named rectangle label independently', async () => {
     wrapper.unmount()
   }
 })
+
+it('shows the text tab for an open contour shape', async () => {
+  const drawing: DrawingObject = {
+    ...createDrawingObject('arc'),
+    kind: 'arc',
+    labels: { inside: { text: 'Measured move', position: 'center' } },
+  }
+  const wrapper = await openTextSettings(drawing)
+  try {
+    expect(wrapper.get('textarea').element.value).toBe('Measured move')
+  } finally {
+    wrapper.unmount()
+  }
+})

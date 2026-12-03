@@ -65,21 +65,21 @@ X 轴标签注册 `timestamp` 和当前帧派生的世界 X 坐标；Y 轴标签
   - `parallel-channel`：两条线跨越同样的首两点时间，斜率相同。第 3 点取次点时间 + 第三个输入价格（光标落在次点时间槽上跟手）；第 2 点取首点时间，价格 = `third.price − (second.price − first.price)`。
   - `disjoint-channel`：两条线跨越同样的首两点时间，斜率互为相反数。第 2 点取次点时间 + 第三个输入价格；第 3 点取首点时间，价格 = `third.price + (second.price − first.price)`。
   - `flat-line`：两个水平端点分别落在首两点的时间上，价格同取第三个输入价格。
-  - `rectangle`：两个对角输入补齐为顺时针四角（左上、右上、右下、左下）。时间取两输入点的较小 / 较大者，价格取较大 / 较小者，因此两个对角点谁先谁后都不影响结果；四角顺序与 `LINES` 的四条边、`FILL_ANCHOR_ORDERS` 的环绕顺序一致。输入仍是两次点击，脚本 `box` 在创建时也直接产出四角，模型里不存在「两锚点矩形」。
+  - `rectangle`：两个对角输入补齐为顺时针四角（左上、右上、右下、左下）。时间取两输入点的较小 / 较大者，价格取较大 / 较小者，因此两个对角点谁先谁后都不影响结果；四角顺序由 `RectangleType` 的物化与几何共同声明。输入仍是两次点击，脚本 `box` 在创建时也直接产出四角，模型里不存在「两锚点矩形」。
 - 同 X 配对：`parallel-channel` / `flat-line` 为 `0↔2`、`1↔3`；`disjoint-channel` 为 `0↔3`、`1↔2`——它的第 2 点是第二条线的右端、第 3 点是左端，由「第二条线端点 = 首两点时间 + 负斜率」唯一确定，不是 `flat-line` 的左右同价平移。
 - 导入的旧 3 锚点快照在 `replaceDrawings` 时走同一函数补齐；旧的两锚点矩形同样在此补齐为四角。
 
 ### 帧内消费
 
-绘图定义直接读 4 个持久化锚点，线段由线表（`geometry/impl/lines.ts`）声明的锚点对构成，不再按 kind 推导。`rectangle` 的四条边同样来自线表，`extend` 只延长上下两边、不封口竖边。只有 `regression-channel` 保留 `computedAnchors`：端点是数据拟合结果，无固定坐标可持久化，命中时映射回两个范围锚点。
+每个 `DrawingType` 直接读持久化锚点，几何、填充与线中点手柄都在类内声明；`frameProjection` 不再按 kind 推导线段。`rectangle` 的四条边由 `RectangleType.geometry` 产出，`extend` 只延长上下两边、不封口竖边。`regression-channel` 用 `computedAnchors` 与 `geometry.handles` 暴露拟合端点：锚点只框时间范围，手柄落在中线端点，自动价格范围取 `mid ± 2σ`。
 
-`parallel-channel` 额外在同 X 端点的中点连线上画一条虚线中线（`showEndpoints: false`），观感对齐 `regression-channel` 的中间回归线；中线纯装饰，不参与锚点、命中与拖拽。
+`parallel-channel` 额外在同 X 端点的中点连线上画一条虚线中线，观感对齐 `regression-channel` 的中间回归线；中线纯装饰，不参与锚点、命中与拖拽。
 
 ### 命中
 
 命中目标有三种：`{ type: 'anchor', index }`（锚点）、`{ type: 'line-handle', lineIndex }`（线中点手柄）、`{ type: 'all' }`（图元主体）。锚点命中覆盖全部持久化锚点；线段与填充都属于「图元主体」。
 
-填充命中覆盖四个四锚点图元：填充多边形顶点顺序由 `fillRegions.ts` 的唯一一张表声明，绘制（`createXxxDefinition` 的 `area`）与命中（点在多边形内判定）共用同一份顺序，不会各自漂移。不相交通道第二条线方向相反，环绕顺序与另两者不同，单独登记。命中优先级为锚点 > 中点手柄 > 线段 > 填充；回归通道的填充仍由线段构成，不登记环绕顺序。
+填充与轮廓命中直接消费 `ShapeGeometry`：填充多边形、轮廓点集与线段由同一个 `DrawingType.geometry` 产出，绘制与命中不会各自漂移。命中优先级为锚点 > 中点手柄 > 线段/轮廓/填充 > 文字。
 
 ### 中点手柄
 
@@ -102,7 +102,7 @@ X 轴标签注册 `timestamp` 和当前帧派生的世界 X 坐标；Y 轴标签
   - `flat-line`：`0/1` 斜线、`2/3` 水平线。同侧共享 X、水平线两端共享价格。拖斜线端点时水平线同侧端点只跟时间；拖水平线端点时斜线同侧端点只跟时间（`follow: { time: 1, price: 0 }`）、水平线另一端只跟价格（`follow: { time: 0, price: 1 }`）。
   - `disjoint-channel`：同 X 伙伴时间同向、价格反向（`follow: { time: 1, price: -1 }`），剩下两点固定；创建期不变量（`x(0) = x(3)`、`x(1) = x(2)`、`p(2) − p(3) = −(p(1) − p(0))`）在点拖与整体拖拽后都成立。
   - `rectangle`：拖一个角时，同横边的对角保持 X、跟随价格（`follow: { time: 0, price: 1 }`），同竖边的对角保持价格、跟随 X（`follow: { time: 1, price: 0 }`），对角点固定，矩形始终保持轴对齐。
-  - `regression-channel`：不做拖拽策略，命中映射回范围锚点后走缺省行为。
+  - `regression-channel`：不做跨锚点跟随；两个槽位只放开时间轴，手柄位置取拟合中线端点，拖动只改时间范围。
 
 ## 交易日解析
 

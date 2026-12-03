@@ -1,24 +1,21 @@
-/** 验证工具锚点数与种类声明一致：绘图工具都有数量，非绘图工具返回 null。 */
+/** 验证工具 ID 与图元种类同源：只有 cursor/box-select 是交互模式。 */
 import { describe, expect, it } from 'vitest'
-import { getDrawingInputAnchorCount } from '../../model/impl/materializeAnchors'
-import { getAnchorCountForTool, getDrawingKind } from '../impl/toolConfig'
+import { DRAWING_KIND_VALUES } from '../../model/impl/drawingKindSpecs'
+import { isDrawingToolId } from '../impl/toolConfig'
+import { BOX_SELECT_DRAWING_TOOL_ID, CURSOR_DRAWING_TOOL_ID } from '../types'
 import type { DrawingToolId } from '../types'
-import { BOX_SELECT_DRAWING_TOOL_ID, CURSOR_DRAWING_TOOL_ID, DrawingTool } from '../types'
 
-describe('toolConfig anchor counts', () => {
-  it('绘图工具的锚点数等于所属种类声明的输入锚点数', () => {
-    const tools: DrawingToolId[] = Object.values(DrawingTool)
-    const drawingTools = tools.filter(
-      (tool) => tool !== CURSOR_DRAWING_TOOL_ID && tool !== BOX_SELECT_DRAWING_TOOL_ID,
-    )
-    expect(drawingTools.length).toBeGreaterThan(0)
-    for (const tool of drawingTools) {
-      expect(getAnchorCountForTool(tool)).toBe(getDrawingInputAnchorCount(getDrawingKind(tool)))
+describe('toolConfig', () => {
+  it('每个图元种类都是可放置工具', () => {
+    for (const kind of DRAWING_KIND_VALUES) {
+      expect(isDrawingToolId(kind)).toBe(true)
     }
   })
 
-  it('非绘图工具没有锚点数', () => {
-    expect(getAnchorCountForTool(CURSOR_DRAWING_TOOL_ID)).toBeNull()
-    expect(getAnchorCountForTool(BOX_SELECT_DRAWING_TOOL_ID)).toBeNull()
+  it('交互模式不是可放置工具', () => {
+    const modes: DrawingToolId[] = [CURSOR_DRAWING_TOOL_ID, BOX_SELECT_DRAWING_TOOL_ID]
+    for (const mode of modes) {
+      expect(isDrawingToolId(mode)).toBe(false)
+    }
   })
 })

@@ -11,6 +11,12 @@ describe('drawing label targets', () => {
     expect(drawingLabelTargets('rectangle')).toEqual(['top', 'right', 'bottom', 'left', 'inside'])
   })
 
+  it('every contour shape exposes an inside text target', () => {
+    for (const kind of ['triangle', 'ellipse', 'circle', 'arc', 'curve', 'rotatedrect'] as const) {
+      expect(drawingLabelTargets(kind)).toEqual(['inside'])
+    }
+  })
+
   it('keys Fibonacci labels to configured ratios across reordering', () => {
     const labels = { 'level:0.5': { text: 'Midpoint', position: 'end' } } as const
     expect(normalizeDrawingLabels('fib-retracement', labels, { levels: [0, 0.5] })).toEqual(labels)
@@ -31,6 +37,6 @@ describe('drawing label targets', () => {
     expect(defaultLabelTarget('rectangle')).toBe('inside')
     expect(defaultLabelTarget('vertical-line')).toBe('line')
     expect(defaultLabelTarget('fib-retracement', { levels: [0, 0.5] })).toBe('level:0')
-    expect(defaultLabelTarget('label')).toBeUndefined()
+    expect(defaultLabelTarget('label')).toBe('inside')
   })
 })

@@ -29,6 +29,7 @@ function renderPrimitives(
     if (primitive.kind === 'point') renderers.point(ctx, primitive, dpr)
     else if (primitive.kind === 'line') renderers.line(ctx, primitive, viewportClip, dpr)
     else if (primitive.kind === 'area') renderers.area(ctx, primitive, dpr)
+    else if (primitive.kind === 'polyline') renderers.polyline(ctx, primitive, dpr)
     else if (primitive.kind === 'arrow') renderers.arrow(ctx, primitive, dpr)
     else renderers.text(ctx, primitive, dpr)
   }
@@ -64,6 +65,7 @@ function submitProjection(
     if (primitive.kind === 'point') commands.push(...builder.point(primitive, context.dpr))
     else if (primitive.kind === 'line') commands.push(...builder.line(primitive, clip, context.dpr))
     else if (primitive.kind === 'area') commands.push(...builder.area(primitive))
+    else if (primitive.kind === 'polyline') commands.push(...builder.polyline(primitive))
     else if (primitive.kind === 'arrow') commands.push(...builder.arrow(primitive, context.dpr))
     else commands.push(...builder.text(primitive))
   }

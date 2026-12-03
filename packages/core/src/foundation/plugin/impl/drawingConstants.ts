@@ -9,6 +9,7 @@ export const PRIMITIVE_KIND = {
   point: 'point',
   line: 'line',
   area: 'area',
+  polyline: 'polyline',
   text: 'text',
   arrow: 'arrow',
 } as const satisfies Record<DrawingPrimitiveKind, DrawingPrimitiveKind>

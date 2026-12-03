@@ -1,8 +1,12 @@
 import type { DrawingObject, DrawingStyle } from '@363045841yyt/klinechart-core/controllers'
 
 import arrow from './arrow.json'
+import arc from './arc.json'
+import circle from './circle.json'
 import crossLine from './cross-line.json'
+import curve from './curve.json'
 import disjointChannel from './disjoint-channel.json'
+import ellipse from './ellipse.json'
 import extendedLine from './extended-line.json'
 import fibRetracement from './fib-retracement.json'
 import flatLine from './flat-line.json'
@@ -14,7 +18,10 @@ import parallelChannel from './parallel-channel.json'
 import ray from './ray.json'
 import rectangle from './rectangle.json'
 import regressionChannel from './regression-channel.json'
+import rotatedRect from './rotatedrect.json'
+import trendAngle from './trendangle.json'
 import trendLine from './trend-line.json'
+import triangle from './triangle.json'
 import verticalLine from './vertical-line.json'
 
 /** 弹窗和模板共用的可编辑颜色字段，UI 控件与名称只在这里定义。 */
@@ -66,4 +73,11 @@ export const drawingSettingsConfigs: Record<DrawingObject['kind'], DrawingSettin
   'regression-channel': parseDrawingSettingsConfig('regression-channel', regressionChannel),
   'flat-line': parseDrawingSettingsConfig('flat-line', flatLine),
   'disjoint-channel': parseDrawingSettingsConfig('disjoint-channel', disjointChannel),
+  trendangle: parseDrawingSettingsConfig('trendangle', trendAngle),
+  triangle: parseDrawingSettingsConfig('triangle', triangle),
+  ellipse: parseDrawingSettingsConfig('ellipse', ellipse),
+  circle: parseDrawingSettingsConfig('circle', circle),
+  arc: parseDrawingSettingsConfig('arc', arc),
+  curve: parseDrawingSettingsConfig('curve', curve),
+  rotatedrect: parseDrawingSettingsConfig('rotatedrect', rotatedRect),
 }

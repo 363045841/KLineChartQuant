@@ -492,7 +492,7 @@ export type ScreenDrawingAnchor =
   | ScreenVerticalAnchor
 
 /** 绘图图元种类。 */
-export type DrawingPrimitiveKind = 'point' | 'line' | 'area' | 'text' | 'arrow'
+export type DrawingPrimitiveKind = 'point' | 'line' | 'area' | 'polyline' | 'text' | 'arrow'
 
 /** 点图元角色：锚点、平移手柄。 */
 export type PointRole = 'anchor' | 'translate-handle'
@@ -526,6 +526,21 @@ export type AreaPrimitive = {
   style: DrawingStyle
 }
 
+/**
+ * 折线路径图元：一条连续的描边路径，可为闭合轮廓。
+ *
+ * `line` 只表达两点线段，`area` 只负责填充；圆、椭圆、圆弧与贝塞尔的轮廓
+ * 需要一条开放或闭合的路径，避免拆成几十条独立线段。
+ */
+export type PolylinePrimitive = {
+  kind: 'polyline'
+  labelTarget?: DrawingLabelTarget
+  points: Point[]
+  closed: boolean
+  text?: PrimitiveTextAttachment
+  style: DrawingStyle
+}
+
 export type TextPrimitive = {
   kind: 'text'
   point: Point
@@ -551,6 +566,7 @@ export type DrawingPrimitive =
   | PointPrimitive
   | LinePrimitive
   | AreaPrimitive
+  | PolylinePrimitive
   | TextPrimitive
   | ArrowPrimitive
 

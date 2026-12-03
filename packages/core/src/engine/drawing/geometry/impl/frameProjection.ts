@@ -24,15 +24,16 @@ import {
 } from '@/foundation/tokens/index.js'
 import { isIntradayPeriod } from '@/foundation/types/chartPeriod.js'
 import type { KLineData } from '@/foundation/types/price.js'
-import { resolveLineMidHandles } from '../../handles/impl/layout.js'
+import { resolveAnchorHandles, resolveLineMidHandles } from '../../handles/impl/layout.js'
 import type { DrawingHandlePort } from '../../handles/types.js'
 import { createSelectionMarqueePrimitives } from '../../interaction/impl/selectionMarquee.js'
 import type { DrawingSelectionMarquee, DrawingSnapIndicator } from '../../interaction/types.js'
 import { drawingKindAxisLabels } from '../../model/impl/drawingKindSpecs.js'
-import type { DrawingDefinitionRegistry } from '../../render/impl/DrawingDefinitionRegistry.js'
 import type { DrawingStore } from '../../render/impl/DrawingStore.js'
 import type { DrawingPaintScope, DrawingSource } from '../../render/types.js'
 import { PREVIEW_ID } from '../../session/impl/DrawingSessionOverlay.js'
+import type { DrawingTypeRegistry } from '../../shape/registry.js'
+import { requireDrawingType } from '../../shape/registry.js'
 import type {
   DrawingGeometry,
   DrawingKind,
@@ -184,6 +185,28 @@ function projectLineMidHandlePrimitives(
   )
 }
 
+/** 锚点手柄：与命中共用 resolveAnchorHandles，选中/预览时统一绘制。 */
+function projectAnchorHandlePrimitives(
+  drawing: ResolvedDrawingObject,
+  port: DrawingHandlePort<ResolvedDrawingAnchor>,
+  geometry: DrawingGeometry,
+): DrawingPrimitive[] {
+  const type = requireDrawingType(drawing.kind)
+  const schema = type.anchorSchema()
+  return resolveAnchorHandles(drawing, port, {
+    selected: true,
+    ...(geometry.handles === undefined ? {} : { handles: geometry.handles }),
+    slots: schema.slots,
+  }).map(
+    (handle): DrawingPrimitive => ({
+      kind: PRIMITIVE_KIND.point,
+      role: handle.role === 'translate-handle' ? POINT_ROLE['translate-handle'] : POINT_ROLE.anchor,
+      point: handle.point,
+      style: { stroke: drawing.style.stroke },
+    }),
+  )
+}
+
 /** 将持久化文本附加到对应线段；锚点、旋转、对齐与基线由渲染器和热点共用同一约定。 */
 function attachDrawingLabels(
   drawing: ResolvedDrawingObject,
@@ -197,7 +220,9 @@ function attachDrawingLabels(
       ...primitive,
       text: {
         ...label,
-        ...(primitive.kind === PRIMITIVE_KIND.area ? {} : { baseline: LINE_LABEL_BASELINE }),
+        ...(primitive.kind === PRIMITIVE_KIND.area || primitive.kind === PRIMITIVE_KIND.polyline
+          ? {}
+          : { baseline: LINE_LABEL_BASELINE }),
       },
     }
   })
@@ -340,7 +365,7 @@ function projectAxisDecorations(
 
 /** 单帧投影的共享状态；把长参数表收敛成一份，避免辅助函数逐个透传。 */
 interface FrameProjectionState {
-  readonly definitions: DrawingDefinitionRegistry
+  readonly definitions: DrawingTypeRegistry
   readonly context: RenderContext
   readonly selectedIds: ReadonlySet<string>
   readonly toScreen: (anchor: ResolvedDrawingAnchor) => Point
@@ -413,7 +438,7 @@ function resolveStoredDrawing(
 /** 绘制与轴范围共用的唯一图元入口：解析锚点、验证坐标并按定义裁剪。 */
 function resolveVisibleDrawing(
   storedDrawing: DrawingObject,
-  definitions: DrawingDefinitionRegistry,
+  definitions: DrawingTypeRegistry,
   context: RenderContext,
 ): ResolvedDrawingObject | null {
   if (context.range.end <= context.range.start) return null
@@ -426,7 +451,7 @@ function resolveVisibleDrawing(
 /** 仅汇总公共可见性入口接受的图元，供各 Pane 自动价格范围使用。 */
 export function computeDrawingPriceRange(
   drawings: readonly DrawingObject[],
-  definitions: DrawingDefinitionRegistry,
+  definitions: DrawingTypeRegistry,
   context: RenderContext,
 ): { min: number; max: number } | null {
   let min = Infinity
@@ -434,6 +459,20 @@ export function computeDrawingPriceRange(
   for (const storedDrawing of drawings) {
     const drawing = resolveVisibleDrawing(storedDrawing, definitions, context)
     if (!drawing) continue
+    // 形状可以声明实际参与自动范围的价格带（回归通道用拟合带而不是锚点价格）。
+    const geometry = definitions.compute(drawing, {
+      pane: context.pane,
+      viewport: context.viewport,
+      seriesData: context.data.filter(
+        (item): item is KLineData => 'close' in item && typeof item.close === 'number',
+      ),
+      toScreen: createToScreen(context),
+    })
+    if (geometry?.priceRange) {
+      min = Math.min(min, geometry.priceRange.min)
+      max = Math.max(max, geometry.priceRange.max)
+      continue
+    }
     for (const anchor of drawing.anchors) {
       // 垂直线没有价格轴，不参与图元价格范围。
       if (anchor.type === 'vertical') continue
@@ -473,15 +512,7 @@ function projectStoredDrawing(
   if (!drawing) return
   const geometry = definitions.compute(drawing, {
     pane: context.pane,
-    visibleData: state.visibleData,
     seriesData: state.seriesData,
-    range: context.range,
-    kLinePositions: context.kLinePositions,
-    kLineCenters: context.kLineCenters,
-    kWidth: context.kWidth,
-    kGap: context.kGap,
-    dpr: context.dpr,
-    paneWidth: context.paneWidth,
     viewport: context.viewport,
     toScreen: state.toScreen,
   })
@@ -490,8 +521,16 @@ function projectStoredDrawing(
   const isSelected = isDrawingInteractive(drawing) && state.selectedIds.has(drawing.id)
   const primitives = attachDrawingLabels(drawing, geometry.primitives)
   state.output.primitives.push(...resolveStyledPrimitives(primitives, drawing, isSelected))
+  const showHandles = isSelected || drawing.id === PREVIEW_ID
+  if (showHandles) {
+    state.handlePrimitives.push(
+      ...projectAnchorHandlePrimitives(drawing, state.handlePort, geometry),
+    )
+    if (isSelected) {
+      state.handlePrimitives.push(...projectLineMidHandlePrimitives(drawing, state.handlePort))
+    }
+  }
   if (!isSelected) return
-  state.handlePrimitives.push(...projectLineMidHandlePrimitives(drawing, state.handlePort))
   projectAxisDecorations(
     drawing.kind,
     [...drawing.anchors, ...(geometry.computedAnchors ?? [])],
@@ -505,7 +544,7 @@ function projectStoredDrawing(
 /** 按 scope 投影当前 Pane 图元并收集轴标签；先按可见索引区间裁掉视口外图元。 */
 export function projectDrawingsForFrame(
   store: DrawingStore,
-  definitions: DrawingDefinitionRegistry,
+  definitions: DrawingTypeRegistry,
   context: RenderContext,
   selectionMarquee: DrawingSelectionMarquee | null = null,
   scope: DrawingPaintScope = 'all',
