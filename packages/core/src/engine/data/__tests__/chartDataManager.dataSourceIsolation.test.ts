@@ -52,6 +52,8 @@ describe('ChartDataManager data source isolation', () => {
       }),
     )
     await vi.waitFor(() => expect(manager!.dataBuffer.loading.peek()).toBe(false))
+    // 首屏按单页上限分页装填，首个市场本身可能不止一次请求；换市场后请求数按同一倍数增长。
+    const firstMarketCalls = fetchCount
 
     await manager.setPrimaryMarket(
       makeTestSymbolSpec('000001', {
@@ -61,6 +63,6 @@ describe('ChartDataManager data source isolation', () => {
     )
     await vi.waitFor(() => expect(manager!.dataBuffer.loading.peek()).toBe(false))
 
-    expect(fetchCount).toBe(2)
+    expect(fetchCount).toBe(firstMarketCalls * 2)
   })
 })
