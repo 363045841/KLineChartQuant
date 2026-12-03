@@ -1,14 +1,16 @@
 /** 序列视图恢复：布局重开与序列切换都必须回到保存的中心与缩放。 */
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { Chart, type ChartOptions } from '../chart/index'
 import { MarketDataContext } from '@/data/management/context.js'
 import { MarketDataProviderRegistry } from '@/data/provider/registry.js'
+import { ERROR_CODES, KLineChartError } from '@/errors.js'
+import { Chart, type ChartOptions } from '../chart/index'
+import type { LayoutDocument } from '../layout/index.js'
 import { MAIN_PANE_ID } from '../pane/types'
+import { seriesViewportKey } from '../viewport/viewMemory/index.js'
 import { createChartDom, installChartDomStubs, ResizeObserverMock } from './helpers/chartDomTestKit'
 import { createTestChartRuntime } from './helpers/chartLifecycleTestKit'
 import { dailySpec, installDailySource } from './helpers/dailyBarsTestKit'
-import { seriesViewportKey } from '../viewport/viewMemory/index.js'
 
 const options: ChartOptions = {
   yPaddingPx: 0,
@@ -31,7 +33,11 @@ describe('Chart viewport restore', () => {
     const registry = new MarketDataProviderRegistry()
     const history = installDailySource(dayCount, registry)
     market = new MarketDataContext(registry)
-    chart = new Chart(createChartDom(width, 600), options, createTestChartRuntime({ marketDataContext: market }))
+    chart = new Chart(
+      createChartDom(width, 600),
+      options,
+      createTestChartRuntime({ marketDataContext: market }),
+    )
     return history
   }
 
@@ -92,7 +98,9 @@ describe('Chart viewport restore', () => {
     }
 
     const committed = chart.applyLayout({ ...chart.kernel.createLayout(), currentSymbol, viewport })
-    expect(chart.kernel.dataManager.readonly.currentSpec.peek()).toBeNull()
+    // 布局与选择先提交，历史仍在加载。
+    expect(chart.kernel.dataManager.readonly.currentSpec.peek()).toEqual(currentSymbol)
+    expect(chart.getData()).toHaveLength(0)
     await committed
 
     const bars = chart.getData()
@@ -127,16 +135,50 @@ describe('Chart viewport restore', () => {
     expect(Math.abs(chart.viewport.peek().visibleFrom - 30)).toBeLessThanOrEqual(2)
   })
 
-  it('keeps the committed chart when historical coverage cannot reach the saved window', async () => {
+  it('applies the layout even when historical coverage cannot reach the saved window', async () => {
     const { dataset } = mount(DAY_COUNT)
     const currentSymbol = dailySpec()
     await chart.setPrimaryMarket(currentSymbol)
     chart.frameTimeRange(dataset[30]!, dataset[50]!)
     const before = chart.kernel.exportLayout()
-    const viewport = { [seriesViewportKey(currentSymbol)]: { fromTime: dataset[0]! - 1, toTime: dataset[50]! } }
+    const viewport = {
+      [seriesViewportKey(currentSymbol)]: { fromTime: dataset[0]! - 1, toTime: dataset[50]! },
+    }
+    const layout: LayoutDocument = {
+      ...before,
+      viewport,
+      settings: { ...before.settings, theme: 'dark' },
+    }
 
-    await expect(chart.applyLayout({ ...before, viewport })).rejects.toThrow('已保存的视口超出可用历史范围')
-    expect(chart.kernel.exportLayout()).toEqual(before)
-    expect(Math.abs(chart.viewport.peek().visibleFrom - 30)).toBeLessThanOrEqual(2)
+    await expect(chart.applyLayout(layout)).resolves.toBeUndefined()
+    expect(chart.kernel.settings.readonly.settings.peek().theme).toBe('dark')
+    expect(chart.symbols.peek()[0]?.instrument.symbol).toBe(currentSymbol.instrument.symbol)
+    expect(chart.dataError.peek()).toBe('已保存的视口超出可用历史范围')
+  })
+
+  it('applies the layout even when the data source fails', async () => {
+    const { dataset, fetch } = mount(DAY_COUNT)
+    // 用确定性拒绝跳过缓存重试，避免用例等待退避。
+    fetch.mockRejectedValue(
+      new KLineChartError(
+        ERROR_CODES.INSTRUMENT_NOT_FOUND,
+        '[baostock] network error: Failed to fetch',
+      ),
+    )
+    const currentSymbol = dailySpec('sh.600001')
+    const viewport = {
+      [seriesViewportKey(currentSymbol)]: { fromTime: dataset[0]!, toTime: dataset[20]! },
+    }
+    const layout: LayoutDocument = {
+      ...chart.kernel.createLayout(),
+      currentSymbol,
+      viewport,
+      settings: { ...chart.kernel.settings.readonly.settings.peek(), theme: 'dark' },
+    }
+
+    await expect(chart.applyLayout(layout)).resolves.toBeUndefined()
+    expect(chart.kernel.settings.readonly.settings.peek().theme).toBe('dark')
+    expect(chart.symbols.peek()[0]?.instrument.symbol).toBe('sh.600001')
+    expect(chart.dataError.peek()).toContain('rejected by every candidate source')
   })
 })

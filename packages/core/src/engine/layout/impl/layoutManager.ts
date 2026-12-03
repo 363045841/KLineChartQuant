@@ -12,9 +12,9 @@ import {
   type LayoutSummary,
   type NamedLayoutDocument,
 } from '../types.js'
+import { layoutDatabase } from './layoutDatabase.js'
 import { migrateLayoutDrawingLabels } from './migrateDrawingLabels.js'
 import { migrateLayoutPeriods } from './migratePeriods.js'
-import { layoutDatabase } from './layoutDatabase.js'
 
 const DEFAULT_LAYOUT_ID = 'default'
 const DEFAULT_LAYOUT_NAME = '默认布局'
@@ -50,7 +50,8 @@ function decodeArchive(value: unknown): LayoutArchive | null {
     return null
   const documents: Record<string, NamedLayoutDocument> = {}
   for (const [id, document] of Object.entries(value.documents)) {
-    if (isNamedLayoutDocument(document)) documents[id] = migrateLayoutPeriods(migrateLayoutDrawingLabels(document))
+    if (isNamedLayoutDocument(document))
+      documents[id] = migrateLayoutPeriods(migrateLayoutDrawingLabels(document))
   }
   return { documents, activeId: value.activeId, autoSave: value.autoSave }
 }
@@ -81,6 +82,9 @@ export class LayoutManager implements LayoutApi {
   private applying = false
   private disposed = false
   private lastConfiguration = ''
+  /** 归档已读取并发布布局列表；与图表是否完成回填无关。 */
+  private archiveReady = false
+  /** 图表已与活动布局对齐；未对齐时禁止自动保存，避免覆盖已存布局。 */
   private loaded = false
   private queue: Promise<unknown> = Promise.resolve()
   readonly layouts = asReadonlySignal(this.layoutSignal)
@@ -93,11 +97,10 @@ export class LayoutManager implements LayoutApi {
   constructor(
     private readonly dependencies: {
       exportLayout(): LayoutDocument
-      applyLayout(document: LayoutDocument): void | Promise<void>
+      /** 只提交图表状态；数据、视口与实时流由图表层异步补齐。 */
+      applyLayout(document: LayoutDocument): void
       captureCurrentView?(): void
       createLayout(): LayoutDocument
-      /** 布局或分区的异步恢复内容；例如图表区间恢复。 */
-      loadContent?(document: LayoutDocument): Promise<void>
     },
     /**
      * `restore: false` 时归档只作为手动保存/切换的仓库：
@@ -227,23 +230,27 @@ export class LayoutManager implements LayoutApi {
   /** 把文档恢复到图表；用于恢复或重载，文档由调用方或索引提供。 */
   async applyLayout(input: LayoutDocument): Promise<void> {
     const document = migrateLayoutPeriods(migrateLayoutDrawingLabels(input))
-    await this.applySnapshot(document)
-    await this.dependencies.loadContent?.(document)
+    this.applySnapshot(document)
+    this.loaded = true
   }
 
-  /** 同步恢复配置；恢复期间屏蔽状态通知，避免触发自动保存。 */
-  private async applySnapshot(document: LayoutDocument): Promise<void> {
+  /** 只提交图表状态；数据准备不属于布局切换，不能阻塞这里。 */
+  private applySnapshot(document: LayoutDocument): void {
     this.applying = true
     try {
-      await this.dependencies.applyLayout(structuredClone(document))
+      this.dependencies.applyLayout(structuredClone(document))
     } finally {
       this.applying = false
     }
   }
 
-  /** 首次加载回归档；默认布局取图表首次使用或创建时的快照。 */
-  private async load(): Promise<void> {
-    if (this.loaded) return
+  /**
+   * 首次加载归档：补齐默认文档并发布布局列表，不负责回填图表。
+   *
+   * @returns 需要回填图表的活动布局；新建归档、关闭恢复或已就绪时为 null。
+   */
+  private async load(): Promise<NamedLayoutDocument | null> {
+    if (this.archiveReady) return null
     const stored = await this.archiveStore.read()
     if (stored) this.archive = stored
     const fallback = this.archive.documents[DEFAULT_LAYOUT_ID]
@@ -268,23 +275,45 @@ export class LayoutManager implements LayoutApi {
         await this.archiveStore.write(initial)
         this.archive = initial
       }
-    } else if (stored) {
-      const active = this.archive.documents[this.archive.activeId] ?? fallback
-      // 关闭恢复时，只把归档载入但不回填图表，否则用户手动切换前会被覆盖。
-      if (this.options.restore !== false) await this.applySnapshot(active)
-      this.archive = { ...this.archive, activeId: active.id }
+      this.archiveReady = true
+      this.markClean()
+      this.publish()
+      return null
     }
-    this.loaded = true
-    this.markClean()
+    const active = this.archive.documents[this.archive.activeId] ?? fallback
+    this.archive = { ...this.archive, activeId: active.id }
+    this.archiveReady = true
     this.publish()
-    await this.dependencies.loadContent?.(this.requireDocument(this.archive.activeId))
+    // 没有已存归档或关闭恢复时，只发布列表，图表保持挂载时的状态。
+    if (!stored || this.options.restore === false) {
+      this.markClean()
+      return null
+    }
+    return active
   }
 
-  /** 启动时恢复上次使用的归档；失败只发布错误信号展示。 */
+  /**
+   * 启动时恢复上次使用的归档。
+   *
+   * 列表先发布；状态回填失败只记录日志并保持自动保存关闭，避免未恢复的图表覆盖已存布局。
+   */
   initialize(): Promise<void> {
-    return this.run(() => this.load()).catch((error: unknown) =>
-      this.reportError(error, '布局读取失败'),
-    )
+    return this.run(async () => {
+      const active = await this.load()
+      if (!active) {
+        this.loaded = true
+        return
+      }
+      try {
+        this.applySnapshot(active)
+      } catch (error) {
+        // biome-ignore lint/suspicious/noConsole: 状态恢复失败只记录，不进入布局错误信号
+        console.error('[LayoutManager] restore active layout failed', error)
+        return
+      }
+      this.loaded = true
+      this.markClean()
+    }).catch((error: unknown) => this.reportError(error, '布局读取失败'))
   }
 
   /** 监听配置变化并恢复自动保存通知，按防抖写回。 */
@@ -388,6 +417,7 @@ export class LayoutManager implements LayoutApi {
         }
       })
       this.markClean()
+      this.loaded = true
       return id
     })
   }
@@ -400,18 +430,18 @@ export class LayoutManager implements LayoutApi {
       clearTimeout(this.timer)
       const previous = this.exportLayout()
       const next = this.requireDocument(input.id)
-      await this.applySnapshot(next)
+      this.applySnapshot(next)
       try {
         await this.updateArchive((current) => {
           if (!current.documents[input.id]) throw new Error('布局不存在')
           return { ...current, activeId: input.id }
         })
       } catch (error) {
-        await this.applySnapshot(previous)
+        this.applySnapshot(previous)
         throw error
       }
       this.markClean()
-      await this.dependencies.loadContent?.(next)
+      this.loaded = true
     })
   }
 
@@ -477,9 +507,9 @@ export class LayoutManager implements LayoutApi {
         documents: { ...current.documents, [id]: document },
         activeId: id,
       }))
-      await this.applySnapshot(document)
+      this.applySnapshot(document)
       this.markClean()
-      await this.dependencies.loadContent?.(document)
+      this.loaded = true
       return id
     })
   }

@@ -1,7 +1,7 @@
+import { sourceServes } from '@/data/provider/capability.js'
 import { lookupInstrumentsBySymbol, searchInstruments } from '@/data/provider/instrumentSearch.js'
 import type { MarketDataProviderRegistry } from '@/data/provider/registry.js'
 import type { MarketDataProvider, SourceCapabilities } from '@/data/provider/types.js'
-import { sourceServes } from '@/data/provider/capability.js'
 import type { ChartOptions, ViewportState as EngineViewportState } from '@/engine/chart/index.js'
 import { Chart } from '@/engine/chart/index.js'
 import { loadBuiltinIndicators } from '@/engine/indicators/registerBuiltins.js'
@@ -170,7 +170,7 @@ export async function createChartController(opts: ChartMountOptions): Promise<Ch
           marketSessionRegistry: runtime.marketSessions,
           definitions: runtime.definitions,
           marketDataContext: runtime.market,
-        data: runtime.data,
+          data: runtime.data,
         },
       )
       return { mounted, chart }
@@ -208,12 +208,20 @@ export async function createChartController(opts: ChartMountOptions): Promise<Ch
       exportLayout: () => chart.exportLayout(),
       captureCurrentView: () => chart.captureCurrentView(),
       createLayout: () => chart.createLayout(),
-      loadContent: (document) => runtime.definitions.load(collectLayoutIndicatorIds(document)),
-      applyLayout: async (document) => {
+      // 布局只提交状态；指标定义异步加载，行情与视口由图表层自行补齐。
+      applyLayout: (document) => {
         if (isDisposed()) throw new Error('图表已销毁')
         const initialSymbol = mountSymbol
         mountSymbol = undefined
-        await chart.applyLayout(initialSymbol ? { ...document, currentSymbol: initialSymbol } : document)
+        void chart.applyLayout(
+          initialSymbol ? { ...document, currentSymbol: initialSymbol } : document,
+        )
+        void runtime.definitions
+          .load(collectLayoutIndicatorIds(document))
+          .catch((error: unknown) => {
+            // biome-ignore lint/suspicious/noConsole: 定义加载失败必须留下可诊断记录
+            console.error('[ChartController] layout indicator definitions failed', error)
+          })
         chart.drawingCommands.history.reset()
       },
     },
