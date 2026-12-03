@@ -448,6 +448,40 @@ export function createMarketDataService(options: MarketDataServiceOptions): Mark
     for (const listener of barListeners) listener(entry.selection, null)
   }
 
+  /**
+   * 按页装填首屏，直到达到 initialBars 或数据耗尽。
+   *
+   * 单页不能超过连接器的 limit 上限（MT5 是 1000）：首屏要 3 页时一次性请求会被整页拒绝，
+   * 图表首屏直接空着。这里固定按 DEFAULT_BAR_PAGE_LIMIT 逐页装填，页数由缺口决定。
+   */
+  async function fillInitialPages(entry: BarsEntry): Promise<void> {
+    const { buffer, controller } = entry
+    let loaded = 0
+    while (!controller.signal.aborted) {
+      const missing = entry.initialBars - buffer.getRawData().length
+      // 首轮必须发请求（缓冲为空时 missing 就是 initialBars），之后缺口为 0 即止。
+      if (loaded > 0 && missing <= 0) return
+      if (buffer.olderData === OLDER_DATA_STATUS.EXHAUSTED) return
+      const earliest = buffer.loadedTimeRange?.earliestTs
+      const page = await readPage({
+        spec: entry.spec,
+        aggregation: entry.selection.barAggregation,
+        limit: Math.min(Math.max(missing, 1), DEFAULT_BAR_PAGE_LIMIT),
+        ...(earliest === undefined ? {} : { beforeTimestamp: earliest }),
+        signal: controller.signal,
+      })
+      if (controller.signal.aborted) return
+      entry.instrument = page.instrument
+      const before = buffer.data.peek()
+      const received = page.data.length
+      buffer.mergePage(page.data, page.older, page.timezone)
+      publishBars(entry, before)
+      // 空页或全部重复说明已到尽头，继续请求只会空转。
+      if (received === 0 || buffer.getRawData().length === before.data.length) return
+      loaded += received
+    }
+  }
+
   /** 创建 K 线序列；同一选择在服务内只存在一份缓冲与一条连接。 */
   function createBarsEntry(
     spec: SymbolSpec,
@@ -475,17 +509,7 @@ export function createMarketDataService(options: MarketDataServiceOptions): Mark
     entry.ready = (async () => {
       buffer.setLoading(true)
       try {
-        const page = await readPage({
-          spec,
-          aggregation: selection.barAggregation,
-          limit: opts.initialBars,
-          signal: controller.signal,
-        })
-        if (controller.signal.aborted) return
-        entry.instrument = page.instrument
-        const before = buffer.data.peek()
-        buffer.mergePage(page.data, page.older, page.timezone)
-        publishBars(entry, before)
+        await fillInitialPages(entry)
       } catch (error) {
         if (!controller.signal.aborted) {
           buffer.setError(error instanceof Error ? error.message : String(error))

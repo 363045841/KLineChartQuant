@@ -7,6 +7,7 @@ import {
 } from '../../provider/impl/sources/index.js'
 import { createMarketDataHost, type MarketDataContext } from '../../management/context.js'
 import { KLineAdjustment, KLinePeriod, ORIGINAL_BAR_AGGREGATION } from '../../provider/types.js'
+import { DEFAULT_BAR_PAGE_LIMIT } from '../../buffer/impl/marketDataPolicy.js'
 import { createMarketDataService, type BarsOptions, type MarketDataService } from '../index.js'
 import { createDataSourceFixture } from '../../provider/__tests__/helpers/providerTestKit.js'
 
@@ -45,6 +46,38 @@ async function setup(): Promise<{
 }
 
 describe('market data service', () => {
+  it('首屏首请求不超过单页上限，缺额由后续分页补足', async () => {
+    const { context, service } = startService()
+    // 图表首屏要 3 页；连接器单页上限更小时一次性请求会被整页拒绝，首屏直接空着。
+    const bars = Array.from({ length: 3000 }, (_value, index) => ({
+      timestamp: index + 1,
+      open: 1,
+      high: 1,
+      low: 1,
+      close: 1,
+    }))
+    const fixture = createDataSourceFixture(bars)
+    context.registerDataSource(fixture.source)
+    const instrument = await context.resolveInstrument('test', 'A')
+    const series = service.bars(
+      { instrument, period: KLinePeriod.Daily, adjust: KLineAdjustment.None },
+      { aggregation: 'original', initialBars: DEFAULT_BAR_PAGE_LIMIT * 3 },
+    )
+    try {
+      await vi.waitFor(
+        () => expect(series.getRawData().length).toBeGreaterThanOrEqual(DEFAULT_BAR_PAGE_LIMIT * 3),
+        { timeout: 5000 },
+      )
+      expect(fixture.requests[0]?.limit).toBe(DEFAULT_BAR_PAGE_LIMIT)
+      expect(Math.max(...fixture.requests.map((request) => request.limit))).toBe(
+        DEFAULT_BAR_PAGE_LIMIT,
+      )
+    } finally {
+      series.dispose()
+    }
+  })
+
+
   it('keeps the realtime subscription closed until a prepared chart lease starts it', async () => {
     const { context, service } = startService()
     const bar = { timestamp: 1, open: 1, high: 2, low: 1, close: 1 }

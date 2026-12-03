@@ -93,9 +93,11 @@ describe('ChartDataManager coverage', () => {
     manager = createTestChartDataManager(document).manager
     manager.setPrimaryMarket(makeTestSymbolSpec('sh.600000'))
     await vi.waitFor(() => expect(manager!.dataBuffer.loading.peek()).toBe(false))
+    // 首屏按单页上限分页装填，起跑时已经有过若干次请求；这里只关心补齐历史再多一次。
+    const initialCalls = samePage.mock.calls.length
 
     await expect(manager.ensureCoverageFrom(start - 10 * MS_PER_DAY)).resolves.toBe('exhausted')
-    expect(samePage.mock.calls.length).toBe(2)
+    expect(samePage.mock.calls.length).toBe(initialCalls + 1)
   })
 
   it('shares one loop between concurrent requests of the same series', async () => {
@@ -120,7 +122,12 @@ describe('ChartDataManager coverage', () => {
     let page = 0
     const fetch = vi.fn(async () => {
       page += 1
-      if (page === 1) return makeBarsPage([makeKLine(start)], { olderData: 'available' })
+      // 首屏一次装满一页，之后才挂起：分页装填不会再有第二页的悬念。
+      if (page === 1)
+        return makeBarsPage(
+          Array.from({ length: 500 }, (_value, index) => makeKLine(start + index * 60_000)),
+          { olderData: 'available' },
+        )
       return new Promise<TestBarSeries>((resolve) => {
         release = resolve
       })
