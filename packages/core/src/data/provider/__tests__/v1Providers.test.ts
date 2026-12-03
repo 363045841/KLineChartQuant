@@ -165,6 +165,16 @@ describe('V1 provider 契约', () => {
     expect(registry.get(id)).toBe(provider)
   })
 
+  // 实时 K 线是注册声明，不从探测结果推导；历史源不声明。
+  it.each([
+    { id: DataSource.gotdx, liveBars: true },
+    { id: DataSource.binance, liveBars: true },
+    { id: DataSource.mt5, liveBars: true },
+    { id: DataSource.ths, liveBars: undefined },
+  ])('$id 的实时 K 线声明来自注册表', ({ id, liveBars }) => {
+    expect(registry.getRequired(id).source.liveBars).toBe(liveBars)
+  })
+
   it.each(sources)('$id 通过 V1 probe 端点探测', async ({ id, provider, baseUrl }) => {
     fetchMock.mockResolvedValue(
       jsonResponse({ data: { status: 'online', checkedAt: 1 }, requestId: 'r1' }),

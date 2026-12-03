@@ -52,6 +52,10 @@ Connection 以明确的 `connectionId` 关联 Provider。BaoStock 与 TradingVie
   Provider + 连接版本单飞、带超时、失败记为 `offline` 事实；Connector 在响应里
   声明的能力只存进观测（`MarketProviderHealth.capabilities`），供徽标与 Agent
   源列表使用，不写回路由状态。
+- **实时流是注册声明**：内置 HTTP 源在 `dataSourceRegistry` 用 `liveBars` 声明是否
+  提供实时 K 线，装配时写入 Provider 描述，运行时只看这个声明；探测结果不再决定
+  实时流。SSE 传输始终挂载，报价等其它通道沿用同一连接入口，品种级
+  `liveBars: false` 仍优先禁用单个品种。
 - **单页上限取更严的一侧**：源级与品种级 `maxBarsPerRequest` 都生效；交易日历只认
   品种级 `tradingCalendar` 声明。
 - **重试只覆盖取数**：只跳过确定性拒绝（不支持的能力、没有该品种），其余失败按

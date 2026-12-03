@@ -1,7 +1,7 @@
 /**
  * 用宿主实例的注册表装配 HTTP Provider。
  *
- * 传输、事件流与 fetch 都由组合根注入；Provider 自己声明实时流能力，
+ * 传输、事件流与 fetch 都由组合根注入；源注册声明是否提供实时流，
  * 行情宿主不再替数据源选择连接实现。
  */
 import { createSseTransport } from '@/data/stream/impl/sseTransport.js'
@@ -31,7 +31,7 @@ export interface HttpSourceOptions {
  * @param source - 数据源注册信息
  * @param registry - 宿主实例的注册表，用于读取生效地址
  * @param options - 宿主 fetch、事件流与能力配置
- * @returns 声明了实时流的 Provider
+ * @returns 装配好的 Provider；实时 K 线由源声明的 liveBars 决定是否启用
  */
 export function createHttpSource(
   source: DataSourceRegistration,
@@ -59,6 +59,6 @@ export function createHttpSource(
         }
       : {}),
   })
-  // 实时流由 Provider 自己声明，行情宿主只做转发，不替数据源选择实现。
+  // SSE 传输始终挂载，报价等通道复用同一连接入口；K 线流是否启用由源声明的 liveBars 决定。
   return { ...provider, stream: createSseTransport(options.openEventStream, baseUrl) }
 }

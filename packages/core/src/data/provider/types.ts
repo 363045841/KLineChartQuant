@@ -226,6 +226,13 @@ export interface DataSourceDescriptor {
   marketSessions?: Readonly<Record<string, MarketSessionConfig>>
   /** 后端或本地 Provider 声明的源级能力。 */
   capabilities?: SourceCapabilities
+  /**
+   * 该源是否启用实时 K 线流。
+   *
+   * 由注册声明（HTTP 源）或 stream 实现（宿主注册源）派生，探测结果不参与；
+   * 缺失视为不提供。报价等其它通道不读这个字段。
+   */
+  liveBars?: boolean
 }
 
 /** 数据源探测状态。 */

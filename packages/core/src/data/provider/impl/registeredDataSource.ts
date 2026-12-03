@@ -72,6 +72,7 @@ export function createRegisteredDataSource(source: MarketDataSource) {
       id: source.id,
       displayName: source.name,
       endpointEditable: false,
+      liveBars: source.stream !== undefined,
       capabilities: { ...source.capabilities, liveBars: source.stream !== undefined },
     },
     async probe(signal) {

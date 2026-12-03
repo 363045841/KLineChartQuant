@@ -265,11 +265,11 @@ export function createMarketDataService(options: MarketDataServiceOptions): Mark
     }
   }
 
-  /** 序列是否声明了实时 K 线；源与品种都必须是明确支持。 */
+  /** 序列是否具备实时 K 线：源声明了 liveBars，源已启用且品种未禁用。 */
   function supportsLiveBars(spec: SymbolSpec): boolean {
     const provider = options.registry.get(spec.instrument.source)
     return (
-      provider?.source.capabilities?.liveBars === true &&
+      provider?.source.liveBars === true &&
       options.registry.getConfig(spec.instrument.source).enabled &&
       spec.instrument.capabilities.liveBars !== false
     )

@@ -3,7 +3,7 @@ import type { MarketDataProviderRegistry } from '../../registry.js'
 import { dataSourceRegistry } from '../sourceRegistry.js'
 import { createHttpSource, type HttpSourceOptions } from './createHttpSource.js'
 
-/** Connector 通过 probe 上报 `liveBars`，与 `data/stream` 的 SSE 通道一一对应。 */
+/** 主市场 A 股/指数提供 SSE 实时 K 线；源注册在 sourceRegistry 中声明 liveBars。 */
 export function createGotdxMarketDataProvider(
   registry: MarketDataProviderRegistry,
   options: HttpSourceOptions,

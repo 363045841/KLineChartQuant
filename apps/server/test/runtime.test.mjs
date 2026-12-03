@@ -92,7 +92,6 @@ test('reads directory scripts, serves bars and computes indicators through HTTP'
     message: '{{message}}',
     createdAt: 0,
   }
-  const gate = Promise.withResolvers()
   const streamed = Promise.withResolvers()
   const bar = { timestamp: 1767605400000, open: 1, high: 2, low: 1, close: 1 }
 
@@ -108,13 +107,13 @@ test('reads directory scripts, serves bars and computes indicators through HTTP'
     "defineIndicator({version:2,name:'TestIndicator',position:Position.sub,onBar(){plot.Line(close,'close')}})",
   )
 
+  // 健康探测只由宿主显式调用：装配与取数都不应触发 /probe，这里记录以便断言。
   const probes = []
   const errors = []
   const fetchImpl = async (input) => {
     const path = new URL(input).pathname
     if (path.endsWith('/probe')) {
       probes.push(path.split('/').at(-2))
-      await gate.promise
       return Response.json({
         data: { status: 'online', checkedAt: Date.now(), capabilities: sourceCapabilities },
       })
@@ -147,8 +146,7 @@ test('reads directory scripts, serves bars and computes indicators through HTTP'
     root = await composeRoot(config, fetchImpl, open, (error) => errors.push(error))
     assert.equal(root.alerts.rules.peek().length, 1)
     assert.equal(root.alerts.rules.peek()[0].editorKind, 'script')
-    assert.deepEqual(probes, ['gotdx'])
-    gate.resolve()
+    assert.deepEqual(probes, [])
 
     http = createHttpServer(
       createHttpHandlers({
@@ -252,7 +250,6 @@ test('reads directory scripts, serves bars and computes indicators through HTTP'
     assert.equal(root.alerts.triggers.peek().length, 1)
     assert.deepEqual(errors, [])
   } finally {
-    gate.resolve()
     if (http) await closeServer(http)
     await root?.dispose()
     await rm(directory, { recursive: true, force: true })

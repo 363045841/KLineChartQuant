@@ -18,6 +18,13 @@ export interface DataSourceRegistration {
   defaultBaseUrl?: string
   /** 仅声明内置表没有的私有会话；共享时段不得在此重复定义。 */
   marketSessions?: Readonly<Record<string, MarketSessionConfig>>
+  /**
+   * 该 Connector 是否提供 `/stream` 实时 K 线。
+   *
+   * 声明会写入 Provider 描述，运行时据此决定是否建立 K 线订阅，不依赖探测结果；
+   * THS / BaoStock / TradingView 等历史源没有实时流，保持未声明。
+   */
+  liveBars?: boolean
 }
 
 /** 内置数据源注册表 */
@@ -27,12 +34,14 @@ export const dataSourceRegistry = {
     displayName: 'Binance Spot / Perp',
     description: 'Binance 现货与 USDT-M 永续 K 线、真实逐笔成交',
     defaultBaseUrl: 'http://127.0.0.1:8091',
+    liveBars: true,
   },
   gotdx: {
     id: DataSource.gotdx,
     displayName: 'GOTDX',
     description: 'TDX data connector, source: https://github.com/363045841/GoTDX-Connector',
     defaultBaseUrl: DEFAULT_V1_BASE_URL,
+    liveBars: true,
   },
   mock: {
     id: DataSource.mock,
@@ -61,6 +70,7 @@ export const dataSourceRegistry = {
     description:
       'MT5 local terminal connector (Exness), source: https://github.com/EliteOtaku/KCQ-MT5-connector',
     defaultBaseUrl: 'http://127.0.0.1:8090',
+    liveBars: true,
     // MT5 品种（外汇/加密/金属 CFD）近似 7x24，会话定义见内置表 MT5（UTC）
   },
   ths: {
