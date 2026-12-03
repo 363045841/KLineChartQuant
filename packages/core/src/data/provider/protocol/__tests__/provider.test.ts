@@ -166,24 +166,62 @@ describe('createMarketDataProvider', () => {
     })
   })
 
-  // 探测响应里的能力字段不参与声明：静态声明是唯一事实，探测不会覆盖它。
-  it('keeps declared capabilities when the probe reports others', async () => {
+  // 探测返回 Connector 的声明，但不覆盖注册时的声明。
+  it('reports the connector declaration without overwriting the registered one', async () => {
     const declared = {
       instrumentTypes: ['stock' as const],
       bars: { periods: ['D' as const], adjustments: ['none' as const] },
     }
+    const reported = {
+      instrumentTypes: ['crypto' as const],
+      bars: { periods: ['1' as const], adjustments: ['none' as const] },
+    }
+    const provider = createProvider(
+      createHttpMarketDataTransport({
+        baseUrl: 'http://127.0.0.1:8090',
+        fetchImpl: async () => respond({ status: 'online', checkedAt: 1, capabilities: reported }),
+      }),
+      declared,
+    )
+    await expect(provider.probe()).resolves.toMatchObject({
+      status: 'online',
+      checkedAt: 1,
+      capabilities: reported,
+    })
+    expect(provider.source.capabilities).toBe(declared)
+  })
+
+  // 形状不合协议的声明不能进入观测，避免 UI 读到半份契约。
+  it('drops a connector declaration that does not match the protocol', async () => {
     const provider = createProvider(
       createHttpMarketDataTransport({
         baseUrl: 'http://127.0.0.1:8090',
         fetchImpl: async () =>
           respond({ status: 'online', checkedAt: 1, capabilities: { assetClasses: ['crypto'] } }),
       }),
-      declared,
     )
-    const result = await provider.probe()
-    expect(result).toMatchObject({ status: 'online', checkedAt: 1 })
-    expect(result).not.toHaveProperty('capabilities')
-    expect(provider.source.capabilities).toBe(declared)
+    await expect(provider.probe()).resolves.not.toHaveProperty('capabilities')
+  })
+
+  // 交易日历是品种能力：品种声明了就能用，不再要求源级声明。
+  it('serves the trading calendar when the instrument declares it', async () => {
+    const fetchTradingCalendar = vi.fn(async () => ({
+      anchorTimestamp: 1,
+      futureTimestamps: [2],
+    }))
+    const provider = createProvider(fakeTransport({ fetchTradingCalendar }))
+    await provider.tradingCalendar!.fetch({
+      instrument: {
+        ...instrument,
+        capabilities: { ...instrument.capabilities, tradingCalendar: true },
+      },
+      period: 'D',
+      adjustment: 'none',
+      barAggregation: 'original',
+      anchorTimestamp: 1,
+      count: 1,
+    })
+    expect(fetchTradingCalendar).toHaveBeenCalledOnce()
   })
 
   // 验证品种目录映射到领域模型，并按要求过滤 instrumentTypes

@@ -15,8 +15,7 @@
  *
  * Non-goals:
  *   - Incremental ingest. `ingest` always recomputes from scratch. The
- *     incremental path comes with the WebGPU compute shader (see
- *     `computeShader.wgsl.md`).
+ *     incremental path comes with the WebGPU compute shader.
  *   - Auto-binning by tick size. The current heuristic (range / binCount) is
  *     adequate for visual profiles; tick-snapped binning is a future option.
  */

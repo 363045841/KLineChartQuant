@@ -223,8 +223,6 @@ flowchart TB
   通过 `VITE_GOTDX_API_BASE_URL` 等配置连接外部后端。
 - `trades/`：逐笔成交领域：`TradeBuffer`（去重 + 已验证覆盖）与 `TradeDataSource`（历史 / 实时），
   价格与数量走定点 `decimal`，供足迹图按 K 线边界聚合。
-- `depth/`：`DepthSource` → `DepthConnector` → `HeatmapController` 管线；Binance 实时盘口
-  适配器待接入 `Binance-Connector` 的深度接口（旧的 GoTDX `:8081` SSE 适配器已移除）。
 
 ### 3.5 渲染管线
 

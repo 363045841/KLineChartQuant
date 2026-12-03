@@ -9,8 +9,7 @@
  * This standalone component owns its data model and math only; consumers own
  * rendering. It is independent of the chart VP indicator in the Script package.
  *
- * See `computeShader.wgsl.md` for the planned WebGPU compute path of the
- * heavy `binBarToBuckets` work.
+ * The heavy `binBarToBuckets` work has a planned WebGPU compute path.
  */
 
 import type { ReadonlySignal } from '../../foundation/reactivity/index.js'
@@ -55,7 +54,7 @@ export interface VolumeProfileConfig {
  * the same Y axis as candles. `buckets` is a `Float64Array` rather than
  * `number[]` for two reasons: (1) contiguous memory layout for cache-friendly
  * argmax / VA scans, and (2) it is the same format we'll upload to a GPU
- * storage buffer once the WebGPU compute path lands (see `computeShader.wgsl.md`).
+ * storage buffer once the WebGPU compute path lands.
  */
 export interface VolumeProfileState {
   /** Histogram. `buckets[i]` is the total volume in bucket i. */
@@ -103,7 +102,7 @@ export interface VolumeProfileController {
    * Recompute the profile from a fresh bar slice. Idempotent: calling this
    * twice with the same bars yields the same state (it is NOT cumulative —
    * the prior buckets are discarded). Incremental ingestion will land with
-   * the GPU compute path; see `computeShader.wgsl.md`.
+   * the GPU compute path.
    */
   ingest(bars: ReadonlyArray<VolumeProfileBar>): void
 

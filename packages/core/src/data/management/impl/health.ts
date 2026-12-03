@@ -103,6 +103,7 @@ export class MarketDataHealth {
             connectionVersion: version,
             ...(result.latencyMs === undefined ? {} : { latencyMs: result.latencyMs }),
             ...(result.message ? { message: result.message } : {}),
+            ...(result.capabilities === undefined ? {} : { capabilities: result.capabilities }),
           },
         })
       })

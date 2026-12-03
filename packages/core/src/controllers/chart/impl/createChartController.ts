@@ -1,6 +1,7 @@
 import { lookupInstrumentsBySymbol, searchInstruments } from '@/data/provider/instrumentSearch.js'
 import type { MarketDataProviderRegistry } from '@/data/provider/registry.js'
-import type { MarketDataProvider } from '@/data/provider/types.js'
+import type { MarketDataProvider, SourceCapabilities } from '@/data/provider/types.js'
+import { sourceServes } from '@/data/provider/capability.js'
 import type { ChartOptions, ViewportState as EngineViewportState } from '@/engine/chart/index.js'
 import { Chart } from '@/engine/chart/index.js'
 import { loadBuiltinIndicators } from '@/engine/indicators/registerBuiltins.js'
@@ -64,23 +65,20 @@ function mapViewportState(vp: EngineViewportState): ChartViewport {
  */
 function listAgentMarketSources(
   registry: MarketDataProviderRegistry,
+  observed: (source: string) => SourceCapabilities | undefined,
   capability: ChartAgentMarketCapability,
 ): ReadonlyArray<ChartAgentMarketSource> {
   if (capability === 'instrument') {
     return registry.getSearchableByPriority().map(describeSource)
   }
-  // 声明了能力的源只按声明判断；未声明的源按已装配的取数模块判断，避免列表为空。
-  const declared = new Set(
-    registry.getEnabledByCapability({ capability }).map((provider) => provider.source.id),
-  )
-  const providers = registry
-    .getEnabledByPriority()
-    .filter(
-      (provider) =>
-        declared.has(provider.source.id) ||
-        (registry.getCapabilities(provider.source.id) === undefined &&
-          hasFetchModule(provider, capability)),
+  // 声明优先（Connector 的观测覆盖注册声明）；没有声明的源按已装配的取数模块判断。
+  const providers = registry.getEnabledByPriority().filter((provider) => {
+    const verdict = sourceServes(
+      { source: observed(provider.source.id) ?? provider.source.capabilities },
+      { capability },
     )
+    return verdict === 'yes' || (verdict === 'unknown' && hasFetchModule(provider, capability))
+  })
   return providers.map(describeSource)
 }
 
@@ -302,7 +300,12 @@ export async function createChartController(opts: ChartMountOptions): Promise<Ch
     }),
     comparisons: createChartAgentComparisonCommands(chart.comparisonCommands),
     market: createChartAgentMarketQueries({
-      listSources: (capability) => listAgentMarketSources(marketRegistry, capability),
+      listSources: (capability) =>
+        listAgentMarketSources(
+          marketRegistry,
+          (source) => marketContext.health.state.peek()[source]?.capabilities,
+          capability,
+        ),
       lookup: (input) =>
         lookupInstrumentsBySymbol(marketRegistry, {
           symbol: input.query,

@@ -1,5 +1,9 @@
 /** 行情管理实例的连接、策略、配置持久化与探测契约。 */
-import type { MarketDataProvider, MarketDataSourceConfig } from '../provider/types.js'
+import type {
+  MarketDataProvider,
+  MarketDataSourceConfig,
+  SourceCapabilities,
+} from '../provider/types.js'
 
 /** 一个 Connector 实例；版本随生效地址变化，供请求与缓存判定身份。 */
 export interface MarketConnection {
@@ -39,6 +43,8 @@ export interface MarketProviderHealth {
   readonly connectionVersion: number
   readonly latencyMs?: number
   readonly message?: string
+  /** 最近一次探测得到的 Connector 能力声明；只做展示与源列表，不参与路由。 */
+  readonly capabilities?: SourceCapabilities
 }
 
 export interface MarketHealthOptions {

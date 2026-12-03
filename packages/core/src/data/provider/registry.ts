@@ -12,39 +12,13 @@ import type {
   SourceCapabilities,
   SourceCapabilityQuery,
 } from './types.js'
-import { isFilterableInstrumentType } from './types.js'
+import { sourceServes } from './capability.js'
 
 const EMPTY_STATE = Object.freeze<MarketRegistryState>({
   providers: immutableMap(),
   policies: immutableMap(),
   connections: immutableMap(),
 })
-
-/** 判断源级能力是否满足请求。 */
-function supportsCapability(
-  capabilities: SourceCapabilities | undefined,
-  query: SourceCapabilityQuery,
-): boolean {
-  if (!capabilities) return false
-  if (
-    isFilterableInstrumentType(query.instrumentType) &&
-    !capabilities.instrumentTypes.includes(query.instrumentType)
-  )
-    return false
-  if (query.capability === 'timeShare') return capabilities.timeShare === true
-  if (query.capability === 'timeShareRange')
-    return (
-      capabilities.timeShareRange !== undefined &&
-      (query.days === undefined || capabilities.timeShareRange.maxTradingDays >= query.days)
-    )
-  if (query.capability === 'depth') return capabilities.depth === true
-  const bars = capabilities.bars
-  return Boolean(
-    bars &&
-      (query.period === undefined || bars.periods.includes(query.period)) &&
-      (query.adjustment === undefined || bars.adjustments.includes(query.adjustment)),
-  )
-}
 
 /** 管理实例的注册与配置入口；所有读者共享同一份不可变快照。 */
 export class MarketDataProviderRegistry {
@@ -176,8 +150,9 @@ export class MarketDataProviderRegistry {
   }
 
   getEnabledByCapability(query: SourceCapabilityQuery): ReadonlyArray<MarketDataProvider> {
-    return this.getEnabledByPriority().filter((item) =>
-      supportsCapability(this.getCapabilities(item.source.id), query),
+    return this.getEnabledByPriority().filter(
+      (provider) =>
+        sourceServes({ source: this.getCapabilities(provider.source.id) }, query) === 'yes',
     )
   }
 

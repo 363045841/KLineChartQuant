@@ -64,7 +64,6 @@ export function createRegisteredDataSource(source: MarketDataSource) {
 
   const provider: MarketDataProvider = {
     trades: source.trades,
-    depth: source.depth,
     timeShare: source.timeShare,
     timeShareRange: source.timeShareRange,
     tradingCalendar: source.tradingCalendar,
@@ -77,7 +76,11 @@ export function createRegisteredDataSource(source: MarketDataSource) {
     },
     async probe(signal) {
       signalFor(signal)
-      return { status: 'online', checkedAt: Date.now() }
+      return {
+        status: 'online',
+        checkedAt: Date.now(),
+        capabilities: provider.source.capabilities,
+      }
     },
     catalog: {
       resolve,

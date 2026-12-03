@@ -10,7 +10,6 @@ import {
 } from '@/errors.js'
 import type {
   BarSeries,
-  InstrumentCapabilities,
   InstrumentDescriptor,
   MarketDataErrorCode,
   MarketDataProvider,
@@ -25,6 +24,7 @@ import type {
   ProviderTimeShareSeries,
 } from '../types.js'
 import { AUTO_SOURCE, isFilterableInstrumentType } from '../types.js'
+import { instrumentServes, supportsBars } from '../capability.js'
 import { INSTRUMENT_LOOKUP_CANDIDATE_LIMIT, pickExactInstrument } from '../instrumentSearch.js'
 import type { MarketDataProviderRegistry } from '../registry.js'
 
@@ -106,16 +106,6 @@ function isRoutableRejection(code: MarketDataErrorCode): boolean {
 /** Router 单次请求可流转的行情能力。 */
 type RoutableCapability = 'bars' | 'timeShare' | 'timeShareRange'
 
-/** 判断单个品种的能力声明是否覆盖指定请求能力。 */
-function instrumentSupportsCapability(
-  capabilities: InstrumentCapabilities,
-  capability: RoutableCapability,
-): boolean {
-  if (capability === 'bars') return capabilities.bars !== undefined
-  if (capability === 'timeShare') return capabilities.timeShare === true
-  return capabilities.timeShareRange !== undefined
-}
-
 /** 判断 tickSize 是否为可用于价格精度计算的有效值。 */
 function isValidTickSize(tickSize: number | undefined): boolean {
   return typeof tickSize === 'number' && Number.isFinite(tickSize) && tickSize > 0
@@ -145,7 +135,7 @@ async function resolveInstrument(
     (identity.exchange === undefined || attached.exchange === identity.exchange) &&
     (identity.instrumentType === undefined || attached.instrumentType === identity.instrumentType)
   ) {
-    if (!instrumentSupportsCapability(attached.capabilities, capability)) {
+    if (!instrumentServes({ instrument: attached.capabilities }, capability)) {
       throw new KLineChartError(
         ERROR_CODES.UNSUPPORTED_CAPABILITY,
         `[${provider.source.id}] instrument "${attached.id}" does not support ${capability}`,
@@ -180,7 +170,7 @@ async function resolveInstrument(
     )
   }
 
-  if (!instrumentSupportsCapability(instrument.capabilities, capability)) {
+  if (!instrumentServes({ instrument: instrument.capabilities }, capability)) {
     throw new KLineChartError(
       ERROR_CODES.UNSUPPORTED_CAPABILITY,
       `[${provider.source.id}] instrument "${instrument.id}" does not support ${capability}`,
@@ -278,10 +268,8 @@ export class SourceRouter {
             `[${provider.source.id}] has no bars source`,
           )
         }
-        const capability = instrument.capabilities.bars
         if (
-          !capability?.periods.includes(request.period) ||
-          !capability.adjustments.includes(request.adjustment)
+          !supportsBars({ instrument: instrument.capabilities }, request.period, request.adjustment)
         ) {
           throw new KLineChartError(
             ERROR_CODES.UNSUPPORTED_CAPABILITY,

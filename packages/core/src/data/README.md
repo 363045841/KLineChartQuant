@@ -18,11 +18,11 @@ data/
 ├── index.ts          # 数据层公共出口：re-export 各子模块，副作用注册内置数据源
 ├── buffer/           # 行情缓存：契约 types.ts + 实现 impl/
 ├── management/       # 宿主持有的行情实例：连接、策略和健康状态
-├── depth/            # 深度数据：契约 types.ts + 实现 impl/（DepthSource 连接器；Binance 适配器待接入）
 ├── stream/           # 实时流：契约 types.ts + 实现 impl/（协议、状态机、SSE 传输、连接注册表）
 └── provider/         # 统一行情 Provider 体系：契约 types.ts + 实现 impl/
     ├── types.ts          # 领域模型 + 注册表 / Router 契约：InstrumentDescriptor / BarSeries / MarketDataProvider / SourceCapabilityQuery 等
     ├── impl/             # 实现：registry / router / instrumentSearch / sourceRegistry
+    ├── capability.ts     # 能力声明的唯一解释层：校验、三态判定、单页上限
     ├── impl/sources/     # 各数据源装配：gotdx / binance / baostock / tradingview / mock 的 Provider 实例 + 注册
     └── protocol/         # wire 契约：types.ts + 实现 impl/（envelope、HTTP transport、通用 Provider 装配器）
 ```
@@ -39,14 +39,6 @@ data/
 - `impl/kLineDataStore.ts` / `impl/uniqueTimestampIndex.ts`：K 线快照合并与时间轴索引。
 
 UI、Agent 与图表都通过同一 `MarketDataService` 取数；缓存与在途请求由服务持有，缓冲对象不接收 fetcher。
-
-### depth/ — 深度数据
-
-盘口订单簿数据，与 K 线/分时无关的独立领域。
-
-- `types.ts`：深度领域类型（`DepthSource` / `DepthSnapshot` / `DepthDelta`）。
-- `impl/depthConnector.ts`：连接 `DepthSource` 与热力图渲染的控制器。
-- Binance 实时盘口适配器待接入 `Binance-Connector` 的深度接口；旧的 GoTDX `:8081` SSE 适配器已移除。
 
 ### stream/ — 实时流
 
@@ -67,7 +59,8 @@ UI、Agent 与图表都通过同一 `MarketDataService` 取数；缓存与在途
 
 前端主导的统一行情模型。数据源适配器把私有协议转换为标准类型，图表与 UI 不解析上游字段（`providerRef` 只由创建它的 Provider 消费）。
 
-- `impl/registry.ts`：Provider、连接和策略的权威快照；`enabled` 控制行情路由，`searchEnabled` 独立控制搜索。源级能力只来自注册时的静态声明，探测不写回路由状态。
+- `impl/registry.ts`：Provider、连接和策略的权威快照；`enabled` 控制行情路由，`searchEnabled` 独立控制搜索。源级能力只来自宿主注册声明；Connector 的探测声明仅作为观测，不写回路由状态。
+- `capability.ts`：能力声明的唯一解释层——声明校验、三态判定（`yes/no/unknown`）、单页上限与展示用能力，所有消费者都调这里，不各自解析 `capabilities` 字段。
 - `impl/sourceRegistry.ts`：数据源静态元数据，作为注册表与 UI 展示的单一事实来源。
 - `protocol/`：V1 wire 契约 —— `types.ts`（请求/响应类型）、`impl/httpTransport.ts`（HTTP 实现）、`impl/provider.ts`（`createMarketDataProvider` 通用装配器）。
 - `impl/sources/`：各数据源 Provider 装配与注册（gotdx / binance / baostock / tradingview / mock）。mock 为本地生成、不依赖后端。
@@ -82,14 +75,14 @@ UI、Agent 与图表都通过同一 `MarketDataService` 取数；缓存与在途
 
 | Transport 方法 | HTTP 端点 | 方法 | 请求 | 响应 | 作用 |
 |---|---|---|---|---|---|
-| `probe` | `/api/v1/market-data/sources/{source}/probe` | GET | — | `ProtocolSourceProbe` | 探测数据源可用性（在线/离线/降级）；只服务健康展示，不参与路由 |
+| `probe` | `/api/v1/market-data/sources/{source}/probe` | GET | — | `ProtocolSourceProbe` | 探测数据源可用性（在线/离线/降级）与 Connector 的源级能力声明；只服务展示与源列表，不参与路由 |
 | `searchInstruments` | `/api/v1/market-data/instruments/search` | POST | `ProtocolInstrumentSearchRequest` | `ProtocolInstrumentSearchResult` | 按关键词搜索品种目录 |
 | `fetchBars` | `/api/v1/market-data/bars` | POST | `ProtocolBarRequest` | `ProtocolBarSeries` | 游标分页拉取指定品种/周期的 K 线 |
 | `fetchTimeShare` | `/api/v1/market-data/timeshare` | POST | `ProtocolTimeShareRequest` | `ProtocolTimeShareSeries` | 拉取单个交易日内的分时序列 |
 
 核心载荷类型：
 
-- `ProtocolInstrumentDescriptor`：品种目录描述（含 `capabilities`，声明 bars / timeShare / depth 能力）。
+- `ProtocolInstrumentDescriptor`：品种目录描述（含 `capabilities`，声明 bars / timeShare 能力）。
 - `ProtocolInstrumentReference`：请求体中的品种身份引用，仅 `id` / `symbol` / `exchange` / `providerRef` 最小字段集。
 - `ProtocolBarRequest` / `ProtocolBarSeries`：K 线拉取，`limit` 控制页大小，`before` 为可选的 UTC 毫秒排他游标；不传游标返回最新一页。
 - `ProtocolTimeShareRequest` / `ProtocolTimeShareSeries`：分时拉取，按品种时区 `YYYY-MM-DD` 交易日，响应含 `preClose`。

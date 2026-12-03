@@ -6,7 +6,6 @@
 import { Timeframe } from '@363045841yyt/klinechart-plot-contracts'
 import type { KLineData, TimeShareData } from '../../foundation/types/bar.js'
 import type { MarketSessionConfig } from '../../foundation/utils/sessionTimeLabels.js'
-import type { DepthSource } from '../depth/types.js'
 import type { StreamTransportFactory } from '../stream/types.js'
 import type { TradeDataSource } from '../trades/types.js'
 
@@ -178,9 +177,6 @@ export interface InstrumentCapabilities {
   liveBars?: boolean
   timeShare?: boolean
   timeShareRange?: TimeShareRangeCapability
-  depth?: boolean
-  /** 是否支持实时逐笔行情流。 */
-  marketTicks?: boolean
 }
 
 /** 数据源级能力声明，用于在请求前筛选流转候选源。 */
@@ -193,13 +189,6 @@ export interface SourceCapabilities {
   liveBars?: boolean
   timeShare?: boolean
   timeShareRange?: TimeShareRangeCapability
-  depth?: boolean
-  /** 是否支持实时逐笔行情流。 */
-  marketTicks?: boolean
-  historyCoverage?: {
-    from?: number
-    to?: number
-  }
 }
 
 /** 搜索、选择、加载和比较流程共用的稳定品种描述。 */
@@ -242,12 +231,14 @@ export interface DataSourceDescriptor {
 /** 数据源探测状态。 */
 export type MarketDataSourceStatus = 'online' | 'offline' | 'degraded'
 
-/** 数据源探测结果；只描述可用性，能力由数据源的静态声明提供。 */
+/** 数据源探测结果；`capabilities` 是 Connector 的声明，只做展示与源列表。 */
 export interface SourceProbeResult {
   status: MarketDataSourceStatus
   checkedAt: number
   latencyMs?: number
   message?: string
+  /** Connector 上报的源级能力声明；不写回路由状态，取数也不依赖它。 */
+  capabilities?: SourceCapabilities
 }
 
 /** 品种目录搜索条件。 */
@@ -385,12 +376,6 @@ export interface TimeShareRangeDataSource {
   fetch(query: TimeShareRangeQuery): Promise<TimeShareRange>
 }
 
-/** 实时深度连接工厂。 */
-export interface DepthDataSource {
-  /** 为指定品种创建尚未连接的实时深度数据源。 */
-  connect(instrument: InstrumentDescriptor): DepthSource
-}
-
 /** 按能力组合的数据源接口，缺失模块表示数据源不支持该能力。 */
 export interface MarketDataProvider {
   readonly trades?: TradeDataSource
@@ -404,7 +389,6 @@ export interface MarketDataProvider {
   readonly stream?: StreamTransportFactory
   readonly timeShare?: TimeShareDataSource
   readonly timeShareRange?: TimeShareRangeDataSource
-  readonly depth?: DepthDataSource
 }
 
 /** 宿主数据源品种，身份与能力复用聚合协议；来源由注册宿主补齐。 */
@@ -438,7 +422,7 @@ export interface HistoryPage {
 export interface MarketDataSource
   extends Pick<
     MarketDataProvider,
-    'trades' | 'depth' | 'timeShare' | 'timeShareRange' | 'tradingCalendar'
+    'trades' | 'timeShare' | 'timeShareRange' | 'tradingCalendar'
   > {
   id: string
   name: string
@@ -495,7 +479,7 @@ export type MarketDataSourceConfigPatch = Partial<MarketDataSourceConfig>
 
 /** 源级能力筛选条件。 */
 export interface SourceCapabilityQuery {
-  capability: 'bars' | 'timeShare' | 'timeShareRange' | 'depth'
+  capability: 'bars' | 'timeShare' | 'timeShareRange'
   instrumentType?: InstrumentType
   period?: KLinePeriod
   adjustment?: KLineAdjustment

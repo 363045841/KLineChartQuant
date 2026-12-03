@@ -551,7 +551,7 @@ const instrument = { source: 'binance', id: 'BTCUSDT' }
 
 </details>
 
-包含逐笔、盘口、分时与交易日历接口的完整契约见[数据源 API](docs/market-data/data-source-api.md)。
+包含逐笔、分时与交易日历接口的完整契约见[数据源 API](docs/market-data/data-source-api.md)。
 
 ### 许可证
 

@@ -17,6 +17,7 @@ import { asReadonlySignal, createSignal, type ReadonlySignal } from '@/foundatio
 import { formatDateInTimeZone } from '@/foundation/time/index.js'
 import type { MarketDataProviderRegistry } from '../../provider/registry.js'
 import { SourceRouter } from '../../provider/impl/router.js'
+import { barsLimit } from '../../provider/capability.js'
 import type {
   BarAggregation,
   BarSeries,
@@ -525,8 +526,9 @@ export class MarketDataCache {
     this.publishStats()
     // 重查覆盖原窗口，但每页仍遵守源声明的最大根数。
     const maximum =
-      this.registry.getRequired(query.source).source.capabilities?.bars?.maxBarsPerRequest ??
-      query.limit
+      barsLimit({
+        source: this.registry.getRequired(query.source).source.capabilities,
+      }) ?? query.limit
     let result = await this.queryBars({ ...query, limit: Math.min(query.limit, maximum) }, false)
     let data = [...result.series.data]
     while (

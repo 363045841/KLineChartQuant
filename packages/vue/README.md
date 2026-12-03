@@ -441,7 +441,7 @@ const instrument = { source: 'binance', id: 'BTCUSDT' }
 
 </details>
 
-The complete contract, including trades, depth, time-share, and trading-calendar interfaces, is documented in the [data source API](../../docs/market-data/data-source-api.md).
+The complete contract, including trades, time-share, and trading-calendar interfaces, is documented in the [data source API](../../docs/market-data/data-source-api.md).
 
 ### License
 

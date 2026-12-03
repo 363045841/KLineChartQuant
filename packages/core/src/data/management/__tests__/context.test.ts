@@ -154,6 +154,23 @@ describe('MarketDataContext', () => {
     }
   })
 
+  it('records the connector declaration on the health entry', async () => {
+    const capabilities = {
+      instrumentTypes: ['stock' as const],
+      bars: { periods: ['D' as const], adjustments: ['none' as const] },
+    }
+    const context = new MarketDataContext()
+    try {
+      context.registry.register(
+        provider('one', async () => ({ status: 'online', checkedAt: 1, capabilities })),
+      )
+      await context.health.refresh()
+      expect(context.health.state.peek().one?.capabilities).toEqual(capabilities)
+    } finally {
+      context.dispose()
+    }
+  })
+
   it('shares connection configuration within an instance and isolates hosts', () => {
     const first = createHost()
     const second = createHost()

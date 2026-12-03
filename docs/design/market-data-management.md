@@ -39,12 +39,20 @@ Connection 以明确的 `connectionId` 关联 Provider。BaoStock 与 TradingVie
 
 ## 取数与探测的边界
 
-- **能力是声明，不是发现**：源级能力由 `DataSourceDescriptor.capabilities` 静态声明，
-  品种级能力随 `InstrumentDescriptor` 返回；路由只消费声明。
+- **能力是声明，不是发现**：源级能力由 Connector 的 `probe` 响应或注册声明提供，
+  品种级能力随 `InstrumentDescriptor` 返回；`provider/capability.ts` 是唯一解释层，
+  其他模块不再直接解析 `capabilities` 字段。
+- **声明可以是 `unknown`**：判定是三态 `yes / no / unknown`，路由决定用它（显式→试、
+  auto→回退），UI 用它（显示“未声明”），不再用 `undefined` 或 `false` 混着表示。
 - **显式源直达**：请求已经指明 source 时只有一个候选，不探测、不按源级能力过滤、
   不跨源回退；能力不足由这次请求返回的可纠正错误说明。
 - **auto 不阻塞**：候选从已声明能力中按优先级选取；没有源声明能力时才退回未声明
   能力的源，全程同步，不等待任何探测。
 - **探测只服务诊断**：`MarketDataHealth.refresh()` 由管理界面显式调用，按
-  Provider + 连接版本单飞、带超时、失败记为 `offline` 事实，不写回路由状态。
-- **重试只覆盖取数**：只重试传输失败（`FETCH_FAILED`），确定性拒绝直接返回。
+  Provider + 连接版本单飞、带超时、失败记为 `offline` 事实；Connector 在响应里
+  声明的能力只存进观测（`MarketProviderHealth.capabilities`），供徽标与 Agent
+  源列表使用，不写回路由状态。
+- **单页上限取更严的一侧**：源级与品种级 `maxBarsPerRequest` 都生效；交易日历只认
+  品种级 `tradingCalendar` 声明。
+- **重试只覆盖取数**：只跳过确定性拒绝（不支持的能力、没有该品种），其余失败按
+  策略重试。

@@ -19,13 +19,19 @@ import type {
   VolumeUnit,
 } from '../../types.js'
 import { InstrumentType, isFilterableInstrumentType } from '../../types.js'
+import {
+  barsLimit,
+  instrumentServes,
+  readInstrumentCapabilities,
+  readSourceCapabilities,
+  supportsTradingCalendar,
+} from '../../capability.js'
 import type {
   MarketDataTransport,
   ProtocolInstrumentDescriptor,
   ProtocolKLineItem,
   ProtocolTimeShareItem,
 } from '../types.js'
-import { readInstrumentCapabilities } from './capabilityGuard.js'
 
 export interface MarketDataProviderOptions {
   trades?: import('../../../trades/types.js').TradeDataSource
@@ -123,35 +129,33 @@ export function createMarketDataProvider(options: MarketDataProviderOptions): Ma
     instrument: InstrumentDescriptor,
     capability: 'bars' | 'timeShare' | 'timeShareRange',
   ): void {
-    const supported =
+    if (
       instrument.source === source.id &&
-      (capability === 'bars'
-        ? instrument.capabilities.bars !== undefined
-        : capability === 'timeShare'
-          ? instrument.capabilities.timeShare === true
-          : instrument.capabilities.timeShareRange !== undefined)
-    if (!supported) {
-      throw new KLineChartError(
-        ERROR_CODES.UNSUPPORTED_CAPABILITY,
-        `[${source.id}] instrument ${instrument.id} does not support ${capability}`,
-      )
-    }
+      instrumentServes({ instrument: instrument.capabilities }, capability)
+    )
+      return
+    throw new KLineChartError(
+      ERROR_CODES.UNSUPPORTED_CAPABILITY,
+      `[${source.id}] instrument ${instrument.id} does not support ${capability}`,
+    )
   }
 
   return {
     source,
     trades: options.trades,
 
-    // 探测只回答源是否可用；能力来自静态声明，不在这里改写。
+    // 探测只回答源是否可用；回报的声明只供展示与源列表，不写回路由状态。
     async probe(signal) {
       const startedAt = Date.now()
       try {
         const result = await transport.probe(source.id, signal)
+        const capabilities = readSourceCapabilities(result.capabilities)
         return {
           status: result.status,
           checkedAt: result.checkedAt,
           latencyMs: Date.now() - startedAt,
           ...(result.message === undefined ? {} : { message: result.message }),
+          ...(capabilities === undefined ? {} : { capabilities }),
         }
       } catch (error) {
         return {
@@ -193,13 +197,13 @@ export function createMarketDataProvider(options: MarketDataProviderOptions): Ma
       async fetch(query: BarQuery) {
         assertCapability(query.instrument, 'bars')
         const timeZone = getInstrumentTimeZone(query.instrument)
-        let limit = query.limit
-        // 源级声明与品种级声明都可进一步收紧单页上限。
-        for (const capability of [source.capabilities?.bars, query.instrument.capabilities.bars]) {
-          if (capability?.maxBarsPerRequest !== undefined) {
-            limit = Math.min(limit, capability.maxBarsPerRequest)
-          }
-        }
+        // 源级与品种级声明取更严的单页上限；都没有声明时按调用方请求。
+        const declaredLimit = barsLimit({
+          source: source.capabilities,
+          instrument: query.instrument.capabilities,
+        })
+        const limit =
+          declaredLimit === undefined ? query.limit : Math.min(query.limit, declaredLimit)
         const result = await transport.fetchBars(
           {
             sourceId: source.id,
@@ -238,8 +242,8 @@ export function createMarketDataProvider(options: MarketDataProviderOptions): Ma
             async fetch(query) {
               assertCapability(query.instrument, 'bars')
               if (
-                !query.instrument.capabilities.tradingCalendar ||
-                !source.capabilities?.tradingCalendar
+                !query.instrument.capabilities.bars ||
+                !supportsTradingCalendar({ instrument: query.instrument.capabilities })
               ) {
                 throw new KLineChartError(
                   ERROR_CODES.UNSUPPORTED_CAPABILITY,

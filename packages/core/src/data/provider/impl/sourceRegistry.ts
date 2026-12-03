@@ -5,7 +5,6 @@
 
 import { DataSource } from '@363045841yyt/klinechart-plot-contracts'
 import type { MarketSessionConfig } from '@/foundation/utils/sessionTimeLabels.js'
-import type { SourceCapabilities } from '../types.js'
 
 /** 本地默认行情服务地址，可通过数据源运行时配置覆盖 */
 export const DEFAULT_V1_BASE_URL = 'http://127.0.0.1:8080'
@@ -19,11 +18,6 @@ export interface DataSourceRegistration {
   defaultBaseUrl?: string
   /** 仅声明内置表没有的私有会话；共享时段不得在此重复定义。 */
   marketSessions?: Readonly<Record<string, MarketSessionConfig>>
-  /**
-   * 源级能力声明，是 auto 路由筛选的唯一依据。
-   * 省略表示该源不参与 auto 的能力筛选（仍可被显式请求，也可作为无声明时的回退候选）。
-   */
-  capabilities?: SourceCapabilities
 }
 
 /** 内置数据源注册表 */
