@@ -28,12 +28,14 @@ import type { BarsCacheQuery, BarsCacheResult, CoverageResult, KLineBuffer } fro
 import { DEFAULT_BAR_PAGE_LIMIT } from '../../buffer/impl/marketDataPolicy.js'
 import { ERROR_CODES, KLineChartError } from '@/errors.js'
 import type { MarketDataHealth } from '../../management/impl/health.js'
+import { readBarAggregation } from '../../provider/capability.js'
 import type { MarketDataProviderRegistry } from '../../provider/registry.js'
 import {
   type BarAggregation,
   isKLineAdjustment,
   isKLinePeriod,
   OLDER_DATA_STATUS,
+  ORIGINAL_BAR_AGGREGATION,
   type TradingDate,
 } from '../../provider/types.js'
 import type { StreamHub, StreamSubscription } from '../../stream/types.js'
@@ -756,6 +758,15 @@ export function createMarketDataService(options: MarketDataServiceOptions): Mark
     subscribeBars(listener) {
       barListeners.add(listener)
       return () => barListeners.delete(listener)
+    },
+    defaultAggregation(source) {
+      // 探测回报优先（连接器按品牌声明），其次注册声明，都没有时保持原生序列。
+      const probed = options.health.state.peek()[source]?.capabilities?.bars
+      const registered = options.registry.get(source)?.source.capabilities?.bars
+      return (
+        readBarAggregation(probed?.defaultBarAggregation ?? registered?.defaultBarAggregation) ??
+        ORIGINAL_BAR_AGGREGATION
+      )
     },
     bars: acquireBars,
     timeShare: acquireTimeShare,

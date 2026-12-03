@@ -5,7 +5,6 @@
  * 计算来自共享 `CalculationHub`，与图表和警报使用同一份结果。
  */
 import { seriesSelectionKey } from '@/data/buffer/seriesSelection.js'
-import { ORIGINAL_BAR_AGGREGATION } from '@/data/provider/types.js'
 import { resolveBarsSelection } from '@/data/service/index.js'
 import type { MarketRuntime } from '@/engine/runtime/index.js'
 import {
@@ -51,8 +50,10 @@ export function createIndicatorSeriesReader(
       throw new TypeError('limit must be a positive integer')
     }
 
+    // 聚合口径取源声明：与图表、警报看到同一套 K 线边界。
+    const aggregation = runtime.data.defaultAggregation(request.spec.instrument.source)
     // resolveBarsSelection 同时校验周期与复权，并给出与计算中枢一致的行情身份。
-    const selection = resolveBarsSelection(request.spec, ORIGINAL_BAR_AGGREGATION)
+    const selection = resolveBarsSelection(request.spec, aggregation)
     const feed = seriesSelectionKey(selection)
 
     await runtime.definitions.load([request.definitionId])
@@ -65,7 +66,7 @@ export function createIndicatorSeriesReader(
     }
 
     const lease = runtime.data.bars(request.spec, {
-      aggregation: ORIGINAL_BAR_AGGREGATION,
+      aggregation,
       initialBars: bars,
       // 一次性读取不建立实时连接；历史页仍由共享缓存提供。
       deferLive: true,
