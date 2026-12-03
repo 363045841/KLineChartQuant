@@ -1,5 +1,6 @@
 import { lookupInstrumentsBySymbol, searchInstruments } from '@/data/provider/instrumentSearch.js'
 import type { MarketDataProviderRegistry } from '@/data/provider/registry.js'
+import type { MarketDataProvider } from '@/data/provider/types.js'
 import type { ChartOptions, ViewportState as EngineViewportState } from '@/engine/chart/index.js'
 import { Chart } from '@/engine/chart/index.js'
 import { loadBuiltinIndicators } from '@/engine/indicators/registerBuiltins.js'
@@ -65,16 +66,40 @@ function listAgentMarketSources(
   registry: MarketDataProviderRegistry,
   capability: ChartAgentMarketCapability,
 ): ReadonlyArray<ChartAgentMarketSource> {
-  const providers =
-    capability === 'instrument'
-      ? registry.getSearchableByPriority()
-      : registry.getEnabledByCapability({ capability })
-  return providers.map((provider) => ({
+  if (capability === 'instrument') {
+    return registry.getSearchableByPriority().map(describeSource)
+  }
+  // 声明了能力的源只按声明判断；未声明的源按已装配的取数模块判断，避免列表为空。
+  const declared = new Set(
+    registry.getEnabledByCapability({ capability }).map((provider) => provider.source.id),
+  )
+  const providers = registry
+    .getEnabledByPriority()
+    .filter(
+      (provider) =>
+        declared.has(provider.source.id) ||
+        (registry.getCapabilities(provider.source.id) === undefined &&
+          hasFetchModule(provider, capability)),
+    )
+  return providers.map(describeSource)
+}
+
+/** 源描述只保留 Agent 可见的标识与说明。 */
+function describeSource(provider: MarketDataProvider): ChartAgentMarketSource {
+  return {
     id: provider.source.id,
     ...(provider.source.description === undefined
       ? {}
       : { description: provider.source.description }),
-  }))
+  }
+}
+
+/** 未声明能力的源是否装配了对应取数模块。 */
+function hasFetchModule(
+  provider: MarketDataProvider,
+  capability: Exclude<ChartAgentMarketCapability, 'instrument'>,
+): boolean {
+  return capability === 'bars' ? provider.bars !== undefined : provider.timeShare !== undefined
 }
 
 export async function createChartController(opts: ChartMountOptions): Promise<ChartController> {

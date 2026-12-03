@@ -242,14 +242,12 @@ export interface DataSourceDescriptor {
 /** 数据源探测状态。 */
 export type MarketDataSourceStatus = 'online' | 'offline' | 'degraded'
 
-/** 数据源探测结果。 */
+/** 数据源探测结果；只描述可用性，能力由数据源的静态声明提供。 */
 export interface SourceProbeResult {
   status: MarketDataSourceStatus
   checkedAt: number
   latencyMs?: number
   message?: string
-  /** 最近一次探测得到的源级能力。 */
-  capabilities?: SourceCapabilities
 }
 
 /** 品种目录搜索条件。 */

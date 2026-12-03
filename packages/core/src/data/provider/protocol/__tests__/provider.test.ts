@@ -1,9 +1,8 @@
 // 验证 Provider 装配器的领域映射、能力断言、时区解析与 probe 容错
 import { describe, expect, it, vi } from 'vitest'
 import { dataSourceRegistry } from '../../impl/sourceRegistry'
-import type { InstrumentDescriptor } from '../../types'
+import type { InstrumentDescriptor, SourceCapabilities } from '../../types'
 import { InstrumentType } from '../../types'
-import { UNUSABLE_CAPABILITIES_MESSAGE } from '../impl/capabilityGuard'
 import { createHttpMarketDataTransport } from '../impl/httpTransport'
 import { createMarketDataProvider } from '../impl/provider'
 import type {
@@ -65,41 +64,35 @@ function respond(data: unknown): Response {
 }
 
 // 以 GOTDX 元信息构造装配器，便于断言错误消息前缀
-function createProvider(transport: MarketDataTransport) {
+function createProvider(transport: MarketDataTransport, capabilities?: SourceCapabilities) {
   return createMarketDataProvider({
-    source: { id: 'gotdx', displayName: 'GOTDX', defaultBaseUrl: 'http://127.0.0.1:8080' },
+    source: {
+      id: 'gotdx',
+      displayName: 'GOTDX',
+      defaultBaseUrl: 'http://127.0.0.1:8080',
+      ...(capabilities === undefined ? {} : { capabilities }),
+    },
     transport,
   })
 }
 
 describe('createMarketDataProvider', () => {
-  // 探测更新后直接消费当前能力，不把首个响应的数字冻结为前端常量。
-  it('uses a changed runtime source limit on the next request', async () => {
-    let maxBarsPerRequest = 798
-    const transport = fakeTransport({
-      probe: async () => ({
-        status: 'online',
-        checkedAt: 1,
-        capabilities: {
-          instrumentTypes: ['stock'],
-          bars: { periods: ['D'], adjustments: ['none'], maxBarsPerRequest },
-        },
-      }),
-    })
+  // 源级单页上限来自静态声明：每次请求都按当前声明收紧，不依赖探测结果。
+  it('applies the declared source page limit on every request', async () => {
+    const transport = fakeTransport()
     const fetchBars = vi.spyOn(transport, 'fetchBars')
-    const provider = createProvider(transport)
-    for (const limit of [798, 100, 1500]) {
-      maxBarsPerRequest = limit
-      await provider.probe()
-      await provider.bars!.fetch({
-        instrument,
-        period: 'D',
-        adjustment: 'none',
-        barAggregation: 'original',
-        limit: 3099,
-      })
-      expect(fetchBars).toHaveBeenLastCalledWith(expect.objectContaining({ limit }), undefined)
-    }
+    const provider = createProvider(transport, {
+      instrumentTypes: ['stock'],
+      bars: { periods: ['D'], adjustments: ['none'], maxBarsPerRequest: 798 },
+    })
+    await provider.bars!.fetch({
+      instrument,
+      period: 'D',
+      adjustment: 'none',
+      barAggregation: 'original',
+      limit: 3099,
+    })
+    expect(fetchBars).toHaveBeenLastCalledWith(expect.objectContaining({ limit: 798 }), undefined)
   })
 
   // 大视口、缩放与旧布局均须遵守当前源声明的单页上限，不限制整批历史目标。
@@ -113,19 +106,17 @@ describe('createMarketDataProvider', () => {
   ])(
     'requests $expected bars for $requested with source $sourceLimit / instrument $instrumentLimit',
     async ({ requested, sourceLimit, instrumentLimit, expected }) => {
-      const transport = fakeTransport({
-        probe: async () => ({
-          status: 'online',
-          checkedAt: 1,
-          capabilities: {
-            instrumentTypes: ['stock'],
-            bars: { periods: ['D'], adjustments: ['none'], maxBarsPerRequest: sourceLimit },
-          },
-        }),
-      })
+      const transport = fakeTransport()
       const fetchBars = vi.spyOn(transport, 'fetchBars')
-      const provider = createProvider(transport)
-      await provider.probe()
+      const provider = createProvider(
+        transport,
+        sourceLimit === undefined
+          ? undefined
+          : {
+              instrumentTypes: ['stock'],
+              bars: { periods: ['D'], adjustments: ['none'], maxBarsPerRequest: sourceLimit },
+            },
+      )
       const signal = new AbortController().signal
       const beforeTimestamp = 1709794800000
       await provider.bars!.fetch({
@@ -175,45 +166,24 @@ describe('createMarketDataProvider', () => {
     })
   })
 
-  // 能力声明来自网络：形状不合协议时必须降级并清空能力，而不是让流转筛选抛 TypeError
-  it.each([
-    {
-      shape: '旧方言 assetClasses',
-      capabilities: { assetClasses: ['stock'] },
-      status: 'degraded',
-    },
-    { shape: '缺 instrumentTypes', capabilities: {}, status: 'degraded' },
-    {
-      shape: 'instrumentTypes 不是数组',
-      capabilities: { instrumentTypes: 'stock' },
-      status: 'degraded',
-    },
-    {
-      shape: 'bars 缺 periods',
-      capabilities: { instrumentTypes: ['stock'], bars: { adjustments: ['none'] } },
-      status: 'degraded',
-    },
-    {
-      shape: '合法声明',
-      capabilities: {
-        instrumentTypes: ['stock'],
-        bars: { periods: ['D'], adjustments: ['none'], maxBarsPerRequest: 798 },
-        timeShareRange: { maxTradingDays: 5 },
-        depth: true,
-      },
-      status: 'online',
-    },
-  ])('resolves a probe with $shape as $status', async ({ capabilities, status }) => {
-    const transport = createHttpMarketDataTransport({
-      baseUrl: 'http://127.0.0.1:8090',
-      fetchImpl: async () => respond({ status: 'online', checkedAt: 1, capabilities }),
-    })
-    const provider = createProvider(transport)
-    await expect(provider.probe()).resolves.toMatchObject({
-      status,
-      ...(status === 'degraded' ? { message: UNUSABLE_CAPABILITIES_MESSAGE } : {}),
-    })
-    expect(provider.source.capabilities).toEqual(status === 'degraded' ? undefined : capabilities)
+  // 探测响应里的能力字段不参与声明：静态声明是唯一事实，探测不会覆盖它。
+  it('keeps declared capabilities when the probe reports others', async () => {
+    const declared = {
+      instrumentTypes: ['stock' as const],
+      bars: { periods: ['D' as const], adjustments: ['none' as const] },
+    }
+    const provider = createProvider(
+      createHttpMarketDataTransport({
+        baseUrl: 'http://127.0.0.1:8090',
+        fetchImpl: async () =>
+          respond({ status: 'online', checkedAt: 1, capabilities: { assetClasses: ['crypto'] } }),
+      }),
+      declared,
+    )
+    const result = await provider.probe()
+    expect(result).toMatchObject({ status: 'online', checkedAt: 1 })
+    expect(result).not.toHaveProperty('capabilities')
+    expect(provider.source.capabilities).toBe(declared)
   })
 
   // 验证品种目录映射到领域模型，并按要求过滤 instrumentTypes

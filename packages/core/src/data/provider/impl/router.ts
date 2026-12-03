@@ -189,54 +189,35 @@ async function resolveInstrument(
   return instrument
 }
 
-/** 维护可声明能力未知的数据源的探测快照。 */
-async function discoverCapabilities(
-  registry: MarketDataProviderRegistry,
-  provider: MarketDataProvider,
-  signal?: AbortSignal,
-): Promise<void> {
-  if (registry.getCapabilities(provider.source.id) !== undefined) return
-  await registry.probe(provider, signal ?? AbortSignal.timeout(5_000))
-  signal?.throwIfAborted()
-}
-
 /** 行情 Provider Router。 */
 export class SourceRouter {
   constructor(private readonly registry: MarketDataProviderRegistry) {}
 
-  /** 获取请求候选源；显式来源只返回自身，auto 才允许按优先级流转。 */
-  private async getCandidates(
+  /**
+   * 获取请求候选源；显式来源只返回自身，auto 才允许按优先级流转。
+   *
+   * 纯同步：候选只由当前快照决定，取数路径不等待任何探测。
+   * 显式来源即使能力未声明也直接尝试，行不行由这次请求自己回答。
+   *
+   * @param query 本次请求的能力范围
+   * @param preferredSource 显式来源或 auto
+   * @returns 按优先级排序的候选源
+   */
+  private getCandidates(
     query: SourceCapabilityQuery,
     preferredSource: string | undefined,
-    signal?: AbortSignal,
-    attempts?: SourceRouteAttempt[],
-  ): Promise<ReadonlyArray<MarketDataProvider>> {
+  ): ReadonlyArray<MarketDataProvider> {
     const enabled = this.registry.getEnabledByPriority()
-    const explicitSource =
-      preferredSource !== undefined && preferredSource !== AUTO_SOURCE
-        ? preferredSource
-        : undefined
-    if (explicitSource) {
-      const provider = enabled.find((candidate) => candidate.source.id === explicitSource)
-      if (!provider) return []
-      if (this.registry.getCapabilities(provider.source.id) === undefined) {
-        await discoverCapabilities(this.registry, provider, signal)
-      }
-      return this.registry.getEnabledByCapability(query).includes(provider) ? [provider] : []
+    if (preferredSource !== undefined && preferredSource !== AUTO_SOURCE) {
+      const provider = enabled.find((candidate) => candidate.source.id === preferredSource)
+      return provider === undefined ? [] : [provider]
     }
-
-    const probes = enabled.filter((provider) => this.registry.getCapabilities(provider.source.id) === undefined)
-    const outcomes = await Promise.allSettled(probes.map((provider) =>
-      discoverCapabilities(this.registry, provider, signal),
-    ))
-    signal?.throwIfAborted()
-    for (const [index, outcome] of outcomes.entries()) {
-      if (outcome.status === 'fulfilled') continue
-      const source = probes[index].source.id
-      const error = asProviderError(outcome.reason, source)
-      attempts?.push({ source, code: errorCode(error), message: error.message })
-    }
-    return this.registry.getEnabledByCapability(query)
+    // auto：已声明且满足能力的源优先；一个都没有声明时才退到未声明能力的源。
+    const capable = this.registry.getEnabledByCapability(query)
+    if (capable.length > 0) return capable
+    return enabled.filter(
+      (provider) => this.registry.getCapabilities(provider.source.id) === undefined,
+    )
   }
 
   /** 执行通用流转循环，只对确定性拒绝尝试下一个源。 */
@@ -251,7 +232,7 @@ export class SourceRouter {
   ): Promise<RoutedMarketData<T>> {
     const attempts: SourceRouteAttempt[] = []
     signal?.throwIfAborted()
-    const candidates = await this.getCandidates(query, preferredSource, signal, attempts)
+    const candidates = this.getCandidates(query, preferredSource)
     const label = [capability, identity.symbol, query.period, query.adjustment]
       .filter((part): part is string => typeof part === 'string')
       .join(' ')

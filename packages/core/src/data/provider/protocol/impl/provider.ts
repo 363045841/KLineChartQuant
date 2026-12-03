@@ -25,11 +25,7 @@ import type {
   ProtocolKLineItem,
   ProtocolTimeShareItem,
 } from '../types.js'
-import {
-  readInstrumentCapabilities,
-  readSourceCapabilities,
-  UNUSABLE_CAPABILITIES_MESSAGE,
-} from './capabilityGuard.js'
+import { readInstrumentCapabilities } from './capabilityGuard.js'
 
 export interface MarketDataProviderOptions {
   trades?: import('../../../trades/types.js').TradeDataSource
@@ -111,7 +107,6 @@ function mapTimeShare(item: ProtocolTimeShareItem): TimeShareData {
 // 创建基于该协议的标准 MarketDataProvider
 export function createMarketDataProvider(options: MarketDataProviderOptions): MarketDataProvider {
   const { source, transport } = options
-  const runtimeSource = { ...source }
   const sessions = new MarketSessionRegistry(source.marketSessions)
   const resolveVolumeUnit = options.resolveVolumeUnit ?? defaultResolveVolumeUnit
 
@@ -144,27 +139,19 @@ export function createMarketDataProvider(options: MarketDataProviderOptions): Ma
   }
 
   return {
-    source: runtimeSource,
+    source,
     trades: options.trades,
 
-    // 通过 probe endpoint 探测数据源可用性，失败时返回 offline 而非抛错
+    // 探测只回答源是否可用；能力来自静态声明，不在这里改写。
     async probe(signal) {
       const startedAt = Date.now()
       try {
         const result = await transport.probe(source.id, signal)
-        const capabilities = readSourceCapabilities(result.capabilities)
-        runtimeSource.capabilities = capabilities
-        // 声明了能力却不合协议才降级：完全不上报能力的源保持原状态，只是不参与流转。
-        const degraded =
-          result.capabilities !== undefined &&
-          capabilities === undefined &&
-          result.status !== 'offline'
         return {
-          status: degraded ? 'degraded' : result.status,
+          status: result.status,
           checkedAt: result.checkedAt,
           latencyMs: Date.now() - startedAt,
-          ...(degraded ? { message: UNUSABLE_CAPABILITIES_MESSAGE } : {}),
-          capabilities,
+          ...(result.message === undefined ? {} : { message: result.message }),
         }
       } catch (error) {
         return {
@@ -207,11 +194,8 @@ export function createMarketDataProvider(options: MarketDataProviderOptions): Ma
         assertCapability(query.instrument, 'bars')
         const timeZone = getInstrumentTimeZone(query.instrument)
         let limit = query.limit
-        // 源探测约束也覆盖旧布局中的品种快照；品种可进一步收紧单页上限。
-        for (const capability of [
-          runtimeSource.capabilities?.bars,
-          query.instrument.capabilities.bars,
-        ]) {
+        // 源级声明与品种级声明都可进一步收紧单页上限。
+        for (const capability of [source.capabilities?.bars, query.instrument.capabilities.bars]) {
           if (capability?.maxBarsPerRequest !== undefined) {
             limit = Math.min(limit, capability.maxBarsPerRequest)
           }
@@ -255,7 +239,7 @@ export function createMarketDataProvider(options: MarketDataProviderOptions): Ma
               assertCapability(query.instrument, 'bars')
               if (
                 !query.instrument.capabilities.tradingCalendar ||
-                !runtimeSource.capabilities?.tradingCalendar
+                !source.capabilities?.tradingCalendar
               ) {
                 throw new KLineChartError(
                   ERROR_CODES.UNSUPPORTED_CAPABILITY,

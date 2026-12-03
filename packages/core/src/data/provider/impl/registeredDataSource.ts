@@ -77,7 +77,7 @@ export function createRegisteredDataSource(source: MarketDataSource) {
     },
     async probe(signal) {
       signalFor(signal)
-      return { status: 'online', checkedAt: Date.now(), capabilities: provider.source.capabilities }
+      return { status: 'online', checkedAt: Date.now() }
     },
     catalog: {
       resolve,

@@ -38,6 +38,7 @@ export class MarketDataHealth {
     ).then(() => undefined)
   }
 
+  /** 单次探测：进行中的同身份请求直接复用，TTL 内的既有结果不重探。 */
   private probe(provider: MarketDataProvider, force: boolean): Promise<void> {
     const id = provider.source.id
     const version = this.registry.getConnection(id).version
@@ -78,10 +79,7 @@ export class MarketDataHealth {
       )
       timer = setTimeout(() => controller.abort(), this.timeoutMs)
     })
-    const promise = Promise.race([
-      this.registry.probe(provider, controller.signal),
-      aborted,
-    ])
+    const promise = Promise.race([provider.probe(controller.signal), aborted])
       .catch(
         (error: unknown): SourceProbeResult => ({
           status: 'offline',

@@ -364,7 +364,7 @@ export function createTestProvider(options: {
       capabilities,
     },
     async probe() {
-      return { status: 'online', checkedAt: 1, capabilities }
+      return { status: 'online', checkedAt: 1 }
     },
     catalog: {
       async search(query) {
