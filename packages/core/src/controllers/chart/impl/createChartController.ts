@@ -9,6 +9,7 @@ import { extractTemplate } from '@/engine/indicatorTemplate/impl/templateExtract
 import { IndicatorTemplateManager } from '@/engine/indicatorTemplate/impl/templateManager.js'
 import { collectLayoutIndicatorIds } from '@/engine/layout/impl/layoutIndicators.js'
 import { LayoutManager } from '@/engine/layout/impl/layoutManager.js'
+import { layoutSymbolFromSpec } from '@/engine/layout/impl/layoutSymbol.js'
 import { MAIN_PANE_ID } from '@/engine/pane/types.js'
 import { CONTROLLER_ERROR_CODES, KLineChartError } from '@/errors.js'
 import { formatDrawingAnchorTime } from '@/features/agent/impl/drawingAnchorTime.js'
@@ -214,7 +215,10 @@ export async function createChartController(opts: ChartMountOptions): Promise<Ch
         const initialSymbol = mountSymbol
         mountSymbol = undefined
         void chart.applyLayout(
-          initialSymbol ? { ...document, currentSymbol: initialSymbol } : document,
+          initialSymbol
+            ? { ...document, currentSymbol: layoutSymbolFromSpec(initialSymbol), unreadableSymbol: undefined }
+            : document,
+          initialSymbol,
         )
         void runtime.definitions
           .load(collectLayoutIndicatorIds(document))
@@ -225,7 +229,11 @@ export async function createChartController(opts: ChartMountOptions): Promise<Ch
         chart.drawingCommands.history.reset()
       },
     },
-    { restore: opts.layoutRestore !== false, storageId: opts.layoutStorageId },
+    {
+      restore: opts.layoutRestore !== false,
+      storageId: opts.layoutStorageId,
+      legacyLayoutSymbol: opts.legacyLayoutSymbol,
+    },
   )
   await layoutManager.initialize()
   if (mountSymbol) {
@@ -250,8 +258,8 @@ export async function createChartController(opts: ChartMountOptions): Promise<Ch
     console.error('[ChartController] Indicator template initialization failed', error)
   })
   const layoutSubscriptions = [
+    chart.selection.spec.subscribe(() => layoutManager.scheduleAutoSave(true)),
     ...[
-      chart.selection.spec,
       chart.layoutInputs.indicatorWorkspaces,
       chart.layoutInputs.favoriteIndicatorIds,
       chart.layoutInputs.paneWorkspaces,
@@ -382,6 +390,7 @@ export async function createChartController(opts: ChartMountOptions): Promise<Ch
     setLayoutAutoSave: (input) => layoutManager.setLayoutAutoSave(input),
     exportLayout: () => layoutManager.exportLayout(),
     applyLayout: (document) => layoutManager.applyLayout(document),
+    retryLayoutSymbol: () => chart.retryLayoutSymbol(),
     loadIndicators: (definitionIds) => runtime.definitions.load(definitionIds),
     listLayouts: () => layoutManager.listLayouts(),
     saveLayout: (input) => layoutManager.saveLayout(input),

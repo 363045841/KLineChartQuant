@@ -8,12 +8,14 @@
       :active-tab-id="tabs.activeTabId.value"
       :theme-mode="appearance.mode.value"
       accent="var(--klc-color-ui-accent)"
-      @activate="tabs.activate"
-      @create="tabs.createTab"
-      @close="tabs.removeTab"
-      @reorder="tabs.moveTab"
+      @activate="id => void tabs.activate(id)"
+      @create="() => void tabs.createTab()"
+      @close="id => void tabs.removeTab(id)"
+      @reorder="(id, target, placement) => void tabs.moveTab(id, target, placement)"
       @theme-change="appearance.setMode"
     />
+    <div v-if="tabs.error.value" role="alert">{{ tabs.error.value }}</div>
+    <div v-else-if="tabs.needsTabSelection.value" role="status">上次打开的标签已不可用，请选择标签。</div>
     <div class="embed-container">
       <WorkspaceContent
         v-if="tabs.ready.value"
@@ -21,7 +23,7 @@
         :active-tab-id="tabs.activeTabId.value"
         :theme-mode="appearance.mode.value"
         :workbench="{ chart: { leftAxisWidth: 60 } }"
-        @spec-change="tabs.setSpec"
+        @presentation-change="tabs.present"
         @theme-change="currentTheme = $event"
         @active-controller="bindDocumentTitle"
       />
@@ -45,7 +47,7 @@
       ? 'dark' : 'light',
   )
   const { bind: bindDocumentTitle } = useChartDocumentTitle()
-  onMounted(() => tabs.restore(null))
+  onMounted(() => { void tabs.restore(null) })
   onBeforeUnmount(() => { void tabs.dispose() })
 </script>
 

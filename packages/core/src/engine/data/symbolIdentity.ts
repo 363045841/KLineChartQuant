@@ -9,7 +9,12 @@ import type { SymbolSpec } from '@/data/symbolSpec.js'
  * @returns `instrument:<source>:<id>`；同一品种在任何周期下身份不变
  */
 export function symbolSpecIdentityKey(spec: SymbolSpec): string {
-  return `instrument:${spec.instrument.source}:${spec.instrument.id}`
+  return symbolInstrumentIdentityKey(spec.instrument.source, spec.instrument.id)
+}
+
+/** 布局引用和已解析品种使用相同的绘图身份。 */
+export function symbolInstrumentIdentityKey(source: string, id: string): string {
+  return `instrument:${source}:${id}`
 }
 
 /**

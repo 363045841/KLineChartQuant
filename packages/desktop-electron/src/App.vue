@@ -4,29 +4,32 @@
 -->
 <template>
   <div class="desktop-shell" :style="shellStyle">
+    <TabBar
+      desktop
+      title="KCQ Desktop"
+      :platform="windowShell.platform"
+      :workspace-id="workspaceId"
+      :tabs="tabs.tabs.value"
+      :active-tab-id="tabs.activeTabId.value"
+      :theme-mode="appearance.mode.value"
+      :accent="accent"
+      :can-detach="tabs.tabs.value.length > 1"
+      :can-create="tabs.ready.value"
+      :maximized="maximized"
+      @activate="id => void tabs.activate(id)"
+      @create="() => void tabs.createTab()"
+      @close="id => void tabs.removeTab(id)"
+      @detach="id => detachTab(id).catch(tabs.reportError)"
+      @adopt="request => adoptTab(request).catch(tabs.reportError)"
+      @reorder="(id, target, placement) => void tabs.moveTab(id, target, placement)"
+      @theme-change="appearance.setMode"
+      @minimize="windowShell.minimize"
+      @toggle-maximize="windowShell.toggleMaximize"
+      @close-window="windowShell.close"
+    />
+    <div v-if="tabs.error.value" role="alert">{{ tabs.error.value }}</div>
+    <div v-else-if="tabs.needsTabSelection.value" role="status">上次打开的标签已不可用，请选择标签。</div>
     <template v-if="tabs.ready.value">
-      <TabBar
-        desktop
-        title="KCQ Desktop"
-        :platform="windowShell.platform"
-        :workspace-id="workspaceId"
-        :tabs="tabs.tabs.value"
-        :active-tab-id="tabs.activeTabId.value"
-        :theme-mode="appearance.mode.value"
-        :accent="accent"
-        :can-detach="tabs.tabs.value.length > 1"
-        :maximized="maximized"
-        @activate="tabs.activate"
-        @create="tabs.createTab"
-        @close="tabs.removeTab"
-        @detach="detachTab"
-        @adopt="adoptTab"
-        @reorder="tabs.moveTab"
-        @theme-change="appearance.setMode"
-        @minimize="windowShell.minimize"
-        @toggle-maximize="windowShell.toggleMaximize"
-        @close-window="windowShell.close"
-      />
       <div class="desktop-shell__content">
         <!--
           每个标签页是一份完整、自洽的工作台（含自己的 Agent 面板）。
@@ -38,7 +41,7 @@
           :active-tab-id="tabs.activeTabId.value"
           :theme-mode="appearance.mode.value"
           :workbench="{ instrument: market.instrument, period, chart: { leftAxisWidth: 60 } }"
-          @spec-change="tabs.setSpec"
+          @presentation-change="tabs.present"
         />
       </div>
     </template>
@@ -103,7 +106,7 @@
   watchEffect(() => {
     const activeTab = tabs.tabs.value.find((tab) => tab.id === tabs.activeTabId.value)
     if (!activeTab) return
-    document.title = tabLabelForSpec(activeTab.spec)
+    document.title = activeTab.title ?? tabLabelForSpec(null)
   })
 
   /** 窗口事件归宿主所有，退出时统一解绑。 */
@@ -114,7 +117,8 @@
   async function detachTab(tabId: string): Promise<void> {
     const tab = tabs.tabs.value.find((candidate) => candidate.id === tabId)
     if (!tab) return
-    await windowShell.openWindow([tab])
+    const { id, spec } = tab
+    await windowShell.openWindow([spec === undefined ? { id } : { id, spec }])
     await tabs.removeTab(tabId)
   }
 
@@ -142,10 +146,12 @@
     unsubscribeMaximized = windowShell.onMaximizedChanged((value) => {
       maximized.value = value
     })
-    await tabs.restore(await windowShell.consumeInitialTabs())
-    unsubscribeWorkspace = windowShell.onWorkspaceChanged(() => {
-      void tabs.reload().catch((error: unknown) => console.error('Workspace reload failed', error))
-    })
+    try {
+      await tabs.restore(await windowShell.consumeInitialTabs())
+      unsubscribeWorkspace = windowShell.onWorkspaceChanged(() => { void tabs.reload() })
+    } catch (error) {
+      tabs.reportError(error)
+    }
   })
 
   // 行情实例归宿主所有，工作台卸载不销毁它。

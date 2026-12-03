@@ -1,7 +1,7 @@
 /** Chart 业务状态的 composition root：组合全部子状态并暴露派生信号。 */
 
 import type { SymbolSpec } from '@/data/symbolSpec.js'
-import { isSymbolSpec } from '@/data/symbolSpecGuard.js'
+import { layoutSymbolFromSpec } from '@/engine/layout/impl/layoutSymbol.js'
 import type { SymbolInfo } from '../../controllers/types.js'
 import {
   type ChartSettings,
@@ -30,7 +30,7 @@ import {
   isTimeShareDataView,
   resolveChartWorkspaceId,
 } from '../chartModel/index.js'
-import { symbolSpecIdentityKey } from '../data/symbolIdentity.js'
+import { symbolInstrumentIdentityKey, symbolSpecIdentityKey } from '../data/symbolIdentity.js'
 import type { DrawingToolId } from '../drawing/index.js'
 import { belongsToDrawingSymbol, bindDrawingSymbol } from '../drawing/model/impl/drawingScope.js'
 import { createIndicatorLayerId } from '../indicators/indicatorLayerNaming.js'
@@ -571,9 +571,10 @@ export class ChartStateKernel extends StateKernel {
 
   /** 聚合图表配置、已确认绘图与可恢复视口位置，生成独立的持久化快照。 */
   exportLayout(): LayoutDocument {
+    const spec = this.dataManager.readonly.currentSpec.peek()
     return structuredClone({
       version: LAYOUT_DOCUMENT_VERSION,
-      currentSymbol: this.dataManager.readonly.currentSpec.peek(),
+      currentSymbol: spec ? layoutSymbolFromSpec(spec) : null,
       workspaces: this.snapshotViewWorkspaces(),
       panePriceAxisModes: Object.fromEntries(
         Object.entries(this.axesState.readonly.paneRanges.peek()).map(([id, state]) => [
@@ -606,9 +607,10 @@ export class ChartStateKernel extends StateKernel {
       paneSpecs: [{ id: MAIN_PANE_ID, ratio: 1 }],
       paneScaleTypes: {},
     })
+    const spec = this.dataManager.readonly.currentSpec.peek()
     return {
       version: LAYOUT_DOCUMENT_VERSION,
-      currentSymbol: structuredClone(this.dataManager.readonly.currentSpec.peek()),
+      currentSymbol: spec ? layoutSymbolFromSpec(spec) : null,
       workspaces: { kline: workspace(), timeshare: workspace() },
       panePriceAxisModes: { [PRICE_SERIES_AXIS_ID]: PRICE_AXIS_RANGE_MODE.All },
       drawings: [],
@@ -619,14 +621,13 @@ export class ChartStateKernel extends StateKernel {
 
   /** 布局和用户指标在一次 batch 中恢复，再重建当前视图的系统实例。 */
   applyLayout(document: LayoutDocument, dataView = this.mode.readonly.dataView.peek()): void {
-    const stored = document.currentSymbol
-    const symbol =
-      stored === undefined
-        ? this.dataManager.readonly.currentSpec.peek()
-        : isSymbolSpec(stored)
-          ? stored
-          : null
-    const drawingSymbol = symbol === null ? undefined : symbolSpecIdentityKey(symbol)
+    const selection = document.currentSymbol
+    const current = this.dataManager.readonly.currentSpec.peek()
+    const drawingSymbol = selection?.source && selection.instrumentId
+      ? symbolInstrumentIdentityKey(selection.source, selection.instrumentId)
+      : selection === undefined && document.unreadableSymbol === undefined && current
+        ? symbolSpecIdentityKey(current)
+        : undefined
     batch(() => {
       this.indicator.actions.restoreWorkspaces(document.workspaces)
       this.indicator.actions.restoreFavorites(document.favoriteIndicatorIds ?? [])

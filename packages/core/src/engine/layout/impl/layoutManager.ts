@@ -6,6 +6,7 @@ import {
 import { asReadonlySignal, batch, createSignal } from '../../../foundation/reactivity/signal.js'
 import {
   LAYOUT_DOCUMENT_VERSION,
+  LEGACY_LAYOUT_DOCUMENT_VERSION,
   type LayoutApi,
   type LayoutArchive,
   type LayoutDocument,
@@ -13,6 +14,7 @@ import {
   type NamedLayoutDocument,
 } from '../types.js'
 import { layoutDatabase } from './layoutDatabase.js'
+import { withLegacyLayoutSymbol } from './layoutSymbol.js'
 import { migrateLayoutDrawingLabels } from './migrateDrawingLabels.js'
 import { migrateLayoutPeriods } from './migratePeriods.js'
 
@@ -40,7 +42,7 @@ function isNamedLayoutDocument(value: unknown): value is NamedLayoutDocument {
 }
 
 /** 归档存储校验：只接受结构完整的文档，其余内容留给内存状态重建。 */
-function decodeArchive(value: unknown): LayoutArchive | null {
+function decodeArchive(value: unknown, legacySymbol: unknown): LayoutArchive | null {
   if (
     !isRecord(value) ||
     typeof value.activeId !== 'string' ||
@@ -49,10 +51,21 @@ function decodeArchive(value: unknown): LayoutArchive | null {
   )
     return null
   const documents: Record<string, NamedLayoutDocument> = {}
-  for (const [id, document] of Object.entries(value.documents)) {
-    if (isNamedLayoutDocument(document))
-      documents[id] = migrateLayoutPeriods(migrateLayoutDrawingLabels(document))
+  for (const [id, raw] of Object.entries(value.documents)) {
+    if (!isRecord(raw)) return null
+    const legacy = raw.version === LEGACY_LAYOUT_DOCUMENT_VERSION
+    const document = legacy
+      ? { ...raw, version: LAYOUT_DOCUMENT_VERSION, currentSymbol: undefined }
+      : raw
+    if (!isNamedLayoutDocument(document) || document.id !== id) return null
+    // 旧版可能先创建空布局、再把用户选择写到标签。只在迁移该活动文档时使用它。
+    const fromLegacyTab = id === value.activeId && raw.currentSymbol == null && legacySymbol != null
+    const current = legacy
+      ? withLegacyLayoutSymbol(document, fromLegacyTab ? legacySymbol : raw.currentSymbol)
+      : document
+    documents[id] = migrateLayoutPeriods(migrateLayoutDrawingLabels(current))
   }
+  if (!Object.hasOwn(documents, DEFAULT_LAYOUT_ID) || !Object.hasOwn(documents, value.activeId)) return null
   return { documents, activeId: value.activeId, autoSave: value.autoSave }
 }
 
@@ -106,14 +119,14 @@ export class LayoutManager implements LayoutApi {
      * `restore: false` 时归档只作为手动保存/切换的仓库：
      * 读取但不把活动布局应用到图表，避免每次启动或标签切换产生意外覆盖。
      */
-    private readonly options: { restore?: boolean; storageId?: string } = {},
+    private readonly options: { restore?: boolean; storageId?: string; legacyLayoutSymbol?: unknown } = {},
   ) {
     this.archiveStore = createIndexedDbDocumentStore<LayoutArchive>({
       database: layoutDatabase,
       storeName: 'layouts',
       // 每个工作区独立占用自己的归档键，避免跨工作区写入覆盖。
       key: options.storageId === undefined ? 'documents' : ['documents', options.storageId],
-      codec: { decode: decodeArchive, encode: (value) => value },
+      codec: { decode: (value) => decodeArchive(value, options.legacyLayoutSymbol), encode: (value) => value },
     })
     globalThis.addEventListener?.('pagehide', this.onPageHide)
   }
@@ -252,50 +265,35 @@ export class LayoutManager implements LayoutApi {
   private async load(): Promise<NamedLayoutDocument | null> {
     if (this.archiveReady) return null
     const stored = await this.archiveStore.read()
+    const legacy = this.options.legacyLayoutSymbol
     if (stored) this.archive = stored
-    const fallback = this.archive.documents[DEFAULT_LAYOUT_ID]
-    if (!fallback) {
-      const defaultDocument: NamedLayoutDocument = {
-        ...this.exportLayout(),
-        id: DEFAULT_LAYOUT_ID,
-        name: DEFAULT_LAYOUT_NAME,
-      }
-      if (stored) {
-        await this.updateArchive((current) => ({
-          ...current,
-          documents: { ...current.documents, [DEFAULT_LAYOUT_ID]: defaultDocument },
-          activeId: DEFAULT_LAYOUT_ID,
-        }))
-      } else {
-        const initial: LayoutArchive = {
-          documents: { [DEFAULT_LAYOUT_ID]: defaultDocument },
+    else {
+      this.archive = await this.archiveStore.update((current) => {
+        if (current) return current
+        const snapshot = this.exportLayout()
+        const document = legacy == null ? snapshot : withLegacyLayoutSymbol(snapshot, legacy)
+        return {
+          documents: {
+            [DEFAULT_LAYOUT_ID]: { ...document, id: DEFAULT_LAYOUT_ID, name: DEFAULT_LAYOUT_NAME },
+          },
           activeId: DEFAULT_LAYOUT_ID,
           autoSave: true,
         }
-        await this.archiveStore.write(initial)
-        this.archive = initial
-      }
-      this.archiveReady = true
-      this.markClean()
-      this.publish()
-      return null
+      })
     }
-    const active = this.archive.documents[this.archive.activeId] ?? fallback
-    this.archive = { ...this.archive, activeId: active.id }
     this.archiveReady = true
     this.publish()
-    // 没有已存归档或关闭恢复时，只发布列表，图表保持挂载时的状态。
-    if (!stored || this.options.restore === false) {
+    if (this.options.restore === false || (!stored && legacy == null)) {
       this.markClean()
       return null
     }
-    return active
+    return this.requireDocument(this.archive.activeId)
   }
 
   /**
    * 启动时恢复上次使用的归档。
    *
-   * 列表先发布；状态回填失败只记录日志并保持自动保存关闭，避免未恢复的图表覆盖已存布局。
+   * 状态回填失败保持自动保存关闭，并向界面报告。
    */
   initialize(): Promise<void> {
     return this.run(async () => {
@@ -304,20 +302,14 @@ export class LayoutManager implements LayoutApi {
         this.loaded = true
         return
       }
-      try {
-        this.applySnapshot(active)
-      } catch (error) {
-        // biome-ignore lint/suspicious/noConsole: 状态恢复失败只记录，不进入布局错误信号
-        console.error('[LayoutManager] restore active layout failed', error)
-        return
-      }
+      this.applySnapshot(active)
       this.loaded = true
       this.markClean()
     }).catch((error: unknown) => this.reportError(error, '布局读取失败'))
   }
 
-  /** 监听配置变化并恢复自动保存通知，按防抖写回。 */
-  scheduleAutoSave(): void {
+  /** 配置按防抖写回，品种切换立即入队，缩短窗口移交前的保存间隔。 */
+  scheduleAutoSave(immediate = false): void {
     if (this.applying || this.disposed) return
     const configuration = this.currentConfiguration()
     if (configuration === this.lastConfiguration) return
@@ -325,12 +317,14 @@ export class LayoutManager implements LayoutApi {
     this.dirtySignal.set(true)
     if (!this.shouldAutoSave()) return
     clearTimeout(this.timer)
-    this.timer = setTimeout(() => {
+    const save = () => {
       this.timer = undefined
       void this.run(() => this.saveActive()).catch((error: unknown) =>
         this.reportError(error, '自动保存失败'),
       )
-    }, AUTO_SAVE_DEBOUNCE_MS)
+    }
+    if (immediate) save()
+    else this.timer = setTimeout(save, AUTO_SAVE_DEBOUNCE_MS)
   }
 
   /**

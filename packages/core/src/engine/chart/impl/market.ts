@@ -4,7 +4,12 @@
  * 只依赖显式端口，不接触宿主实例；状态提交不等待网络，数据失败只写数据错误。
  */
 
-import { DEFAULT_KLINE_PERIOD } from '../../../data/provider/types.js'
+import {
+  DEFAULT_KLINE_PERIOD,
+  isKLineAdjustment,
+  isKLinePeriod,
+  type InstrumentDescriptor,
+} from '../../../data/provider/types.js'
 import type { BarsSeries } from '../../../data/service/index.js'
 import type { SymbolSpec } from '../../../data/symbolSpec.js'
 import type { MarketSessionRegistry } from '../../../foundation/config/marketSession/marketSessionRegistry.js'
@@ -12,6 +17,7 @@ import { resolveSymbolMarketSession } from '../../../foundation/config/marketSes
 import { batch } from '../../../foundation/reactivity/signal.js'
 import type { ChartDataView } from '../../../foundation/types/chartView.js'
 import { isTimeShareDataView } from '../../../foundation/types/chartView.js'
+import { isTimeSharePeriod } from '../../../foundation/types/chartPeriod.js'
 import { resolveChartDataView } from '../../chartModel/index.js'
 import type { ChartDataManager } from '../../data/chartDataManager.js'
 import type { LayoutDocument } from '../../layout/index.js'
@@ -25,6 +31,9 @@ export interface ChartMarketPorts {
   readonly dataManager: ChartDataManager
   readonly marketSessions: MarketSessionRegistry
   readonly timeNavigation: ChartTimeNavigation
+  resolveInstrument(
+    source: string, id: string, signal: AbortSignal, symbol: string,
+  ): Promise<InstrumentDescriptor>
   /** 进入精确坐标前的视图记录。 */
   captureView(spec: SymbolSpec): void
   /** 清空旧模式的画布与图例。 */
@@ -46,6 +55,7 @@ export type SavedViewport = { readonly fromTime: number; readonly toTime: number
 /** 序列切换与原子的唯一实现。 */
 export class ChartMarketCommands {
   private request: AbortController | null = null
+  private unresolved: Pick<LayoutDocument, 'currentSymbol' | 'unreadableSymbol'> | undefined
 
   constructor(private readonly ports: ChartMarketPorts) {}
 
@@ -55,12 +65,64 @@ export class ChartMarketCommands {
   }
 
   /** 应用布局文档：导入视图记忆后按同一路径切换。 */
-  applyLayout(document: LayoutDocument): Promise<void> {
-    const spec =
-      document.currentSymbol === undefined
-        ? this.ports.kernel.dataManager.readonly.currentSpec.peek()
-        : document.currentSymbol
-    return this.transition(spec, undefined, document)
+  applyLayout(document: LayoutDocument, explicit?: SymbolSpec): Promise<void> {
+    const { currentSymbol, unreadableSymbol } = document
+    const current = this.ports.kernel.dataManager.readonly.currentSpec.peek()
+    if (explicit) return this.transition(explicit, undefined, document)
+    if (unreadableSymbol !== undefined) {
+      const done = this.transition(null, undefined, document, { unreadableSymbol })
+      this.ports.setSelectionError('保存的品种选择格式无效，请重新选择品种')
+      return done
+    }
+    if (currentSymbol === undefined) return this.transition(current, undefined, document, this.unresolved)
+    if (currentSymbol === null) return this.transition(null, undefined, document)
+    // 先恢复界面和绘图，以保存的身份重新解析目录。网络失败时继续保留原选择。
+    void this.transition(null, undefined, document, { currentSymbol })
+    return this.resolveLayoutSymbol(currentSymbol, current?.instrument)
+  }
+
+  /** 导出尚未解析的选择，避免离线编辑布局时把它写成空品种。 */
+  withUnresolvedSymbol(document: LayoutDocument): LayoutDocument {
+    return this.unresolved
+      ? { ...document, currentSymbol: undefined, ...structuredClone(this.unresolved) }
+      : document
+  }
+
+  /** 重试品种解析，保留图表与交互状态。 */
+  retryLayoutSymbol(): Promise<void> {
+    const selection = this.unresolved?.currentSymbol
+    return selection ? this.resolveLayoutSymbol(selection) : Promise.resolve()
+  }
+
+  /** 按已保存身份请求目录；过期应答不能覆盖更新的品种或布局。 */
+  private async resolveLayoutSymbol(
+    selection: NonNullable<LayoutDocument['currentSymbol']>,
+    current?: InstrumentDescriptor,
+  ): Promise<void> {
+    const request = new AbortController()
+    this.request?.abort()
+    this.request = request
+    try {
+      const { source, instrumentId, symbol, ...options } = selection
+      if (
+        typeof source !== 'string' || !source.trim() ||
+        typeof instrumentId !== 'string' || !instrumentId.trim()
+      )
+        throw new Error('保存的品种缺少数据源或品种 ID')
+      const { period, adjust } = options
+      if (period !== undefined && !isKLinePeriod(period) && !isTimeSharePeriod(period))
+        throw new Error(`保存的周期无效：${period}`)
+      if (adjust !== undefined && !isKLineAdjustment(adjust))
+        throw new Error(`保存的复权方式无效：${adjust}`)
+      const instrument = current?.source === source && current.id === instrumentId
+        ? current
+        : await this.ports.resolveInstrument(source, instrumentId, request.signal, symbol)
+      if (!request.signal.aborted) await this.transition({ ...options, instrument })
+    } catch (error) {
+      if (!request.signal.aborted) this.ports.setSelectionError(error instanceof Error ? error.message : String(error))
+    } finally {
+      if (this.request === request) this.request = null
+    }
   }
 
   /** 释放进行中的切换；之后的提交会被取消。 */
@@ -79,6 +141,7 @@ export class ChartMarketCommands {
     primary: SymbolSpec | null,
     date?: number,
     layout?: LayoutDocument,
+    unresolved?: ChartMarketCommands['unresolved'],
   ): Promise<void> {
     const dataView = resolveChartDataView(primary?.period)
     // 未知 session 必须在任何状态写入之前抛错。
@@ -91,9 +154,12 @@ export class ChartMarketCommands {
     const request = new AbortController()
     this.request = request
     this.ports.setSelectionError(null)
+    const previous = this.unresolved
+    this.unresolved = unresolved
     try {
       this.commitState(prepared, dataView, layout)
     } catch (error) {
+      this.unresolved = previous
       prepared.bars?.dispose()
       if (this.request === request) this.request = null
       throw error

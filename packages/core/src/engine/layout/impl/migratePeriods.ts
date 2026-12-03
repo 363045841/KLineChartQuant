@@ -4,7 +4,7 @@
  * 旧值只在这里出现一次；迁移后的文档按新值恢复并写回，运行时不再接受旧值。
  */
 import type { TimeframeVisibility } from '@363045841yyt/klinechart-plot-contracts'
-import { migrateLegacyPeriod, migrateLegacySymbolSpec } from '@/data/provider/legacyPeriods.js'
+import { migrateLegacyPeriod } from '@/data/provider/legacyPeriods.js'
 import type { IndicatorInstanceConfig } from '../../state/indicatorState.js'
 import type { LayoutDocument } from '../types.js'
 
@@ -50,10 +50,6 @@ function migrateViewport<T extends NonNullable<LayoutDocument['viewport']>>(view
  * @returns 没有旧值时返回入参本身
  */
 export function migrateLayoutPeriods<T extends LayoutDocument>(document: T): T {
-  const currentSymbol =
-    document.currentSymbol === undefined || document.currentSymbol === null
-      ? document.currentSymbol
-      : migrateLegacySymbolSpec(document.currentSymbol)
   const viewport =
     document.viewport === undefined ? undefined : migrateViewport(document.viewport)
 
@@ -84,7 +80,6 @@ export function migrateLayoutPeriods<T extends LayoutDocument>(document: T): T {
     : Object.fromEntries(migratedWorkspaces)) as T['workspaces']
 
   if (
-    currentSymbol === document.currentSymbol &&
     viewport === document.viewport &&
     drawings === document.drawings &&
     sameWorkspaces
@@ -93,7 +88,6 @@ export function migrateLayoutPeriods<T extends LayoutDocument>(document: T): T {
   }
   return {
     ...document,
-    ...(currentSymbol === document.currentSymbol ? {} : { currentSymbol }),
     ...(viewport === document.viewport ? {} : { viewport }),
     ...(drawings === document.drawings ? {} : { drawings }),
     workspaces,

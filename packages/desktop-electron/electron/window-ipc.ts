@@ -5,7 +5,7 @@
  * 窗口实例按事件来源反查，不再绑定某一个“主窗口”。
  */
 import { createMainFrameGuard, type TrustedIpcEvent } from './ipc-guard'
-import { isSymbolSpec, WINDOW_CHANNELS, type WorkspaceTab } from './window-bridge'
+import { readWorkspaceTab, WINDOW_CHANNELS, type WorkspaceTab } from './window-bridge'
 
 /** 窗口 IPC 的事件形状，与其它主进程通道共用同一套来源门禁。 */
 export type WindowIpcEvent = TrustedIpcEvent
@@ -29,20 +29,11 @@ function readWorkspaceTabs(value: unknown): ReadonlyArray<WorkspaceTab> {
   if (!Array.isArray(value) || value.length === 0) {
     throw new TypeError('The new window must receive at least one tab.')
   }
-  return value.map((item: unknown) => {
-    if (typeof item !== 'object' || item === null) {
-      throw new TypeError('A transferred tab must be an object.')
-    }
-    const { id, spec } = item as Record<string, unknown>
-    if (typeof id !== 'string' || id.length === 0) {
-      throw new TypeError('A transferred tab needs an id.')
-    }
-    if (spec === null) return { id, spec: null }
-    if (!isSymbolSpec(spec)) {
-      throw new TypeError('A transferred tab spec must be a chart symbol spec or null.')
-    }
-    return { id, spec }
-  })
+  const tabs = value.map(readWorkspaceTab)
+  if (!tabs.every((tab) => tab !== null) || new Set(tabs.map((tab) => tab.id)).size !== tabs.length) {
+    throw new TypeError('Transferred tabs need unique ids.')
+  }
+  return tabs
 }
 
 /**

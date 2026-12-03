@@ -1,13 +1,13 @@
 /**
  * 窗口工作区的纯领域模型：标签页集合、顺序、身份与标题。
  *
- * 这里只记录标签身份与标题品种；稳定标签 ID 同时用作布局归档的持有者身份。
+ * 这里只记录标签身份；稳定标签 ID 同时用作布局归档的持有者身份。
  * 指标、窗格、绘图与视口只由 Core Layout 保存，不在标签存储中重复持有。
  */
 import { generateUUID } from '@363045841yyt/klinechart-core'
 import type { SymbolSpec } from '@363045841yyt/klinechart-core'
 
-import { isSymbolSpec, type WorkspaceTab } from '../types.js'
+import { readWorkspaceTab, type WorkspaceTab } from '../types.js'
 
 /** 空标签页的标题；由 `tabLabelForSpec` 统一输出。 */
 const DEFAULT_TAB_LABEL = '新图表'
@@ -68,22 +68,9 @@ export interface WorkspaceTabs {
   readonly activeTabId: string
 }
 
-/**
- * 把一条落盘记录归一成标签；身份不成立时返回 null。
- *
- * 品种规格不成立时只把 spec 归零、保留标签身份：标签 ID 同时是布局归档的持有者，
- * 丢掉整条记录会连带丢用户的图表与指标。
- */
-function toWorkspaceTab(value: unknown): WorkspaceTab | null {
-  if (typeof value !== 'object' || value === null) return null
-  const tab = value as Record<string, unknown>
-  if (typeof tab.id !== 'string' || tab.id.length === 0) return null
-  return { id: tab.id, spec: isSymbolSpec(tab.spec) ? tab.spec : null }
-}
-
 /** 生成一个空标签页（新建图表）；ID 走 core 的 UUID 生成器，非安全上下文同样可用。 */
 export function createBlankTab(): WorkspaceTab {
-  return { id: generateUUID(), spec: null }
+  return { id: generateUUID() }
 }
 
 /**
@@ -94,20 +81,17 @@ export function createBlankTab(): WorkspaceTab {
  */
 export function readWorkspaceTabs(value: unknown): WorkspaceTabs | null {
   if (typeof value !== 'object' || value === null) return null
-  const record = value as Record<string, unknown>
-  if (!Array.isArray(record.tabs)) return null
+  if (!('tabs' in value) || !Array.isArray(value.tabs)) return null
+  if (!('activeTabId' in value) || typeof value.activeTabId !== 'string') return null
   const tabs: WorkspaceTab[] = []
-  for (const item of record.tabs) {
-    const tab = toWorkspaceTab(item)
-    if (!tab) return null
+  const ids = new Set<string>()
+  for (const item of value.tabs) {
+    const tab = readWorkspaceTab(item)
+    if (!tab || ids.has(tab.id)) return null
+    ids.add(tab.id)
     tabs.push(tab)
   }
-  if (tabs.length === 0) return { tabs, activeTabId: '' }
-  const activeTabId =
-    typeof record.activeTabId === 'string' && tabs.some((tab) => tab.id === record.activeTabId)
-      ? record.activeTabId
-      : tabs[0]!.id
-  return { tabs, activeTabId }
+  return { tabs, activeTabId: value.activeTabId }
 }
 
 export type { WorkspaceTab }

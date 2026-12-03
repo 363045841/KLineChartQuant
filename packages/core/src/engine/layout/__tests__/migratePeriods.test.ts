@@ -4,11 +4,12 @@
 import { describe, expect, it } from 'vitest'
 import type { LayoutDocument } from '../types.js'
 import { LAYOUT_DOCUMENT_VERSION } from '../types.js'
+import { withLegacyLayoutSymbol } from '../impl/layoutSymbol.js'
 import { migrateLayoutPeriods } from '../impl/migratePeriods.js'
 
 /** 旧版本布局文档：所有周期位置都写描述性周期名。 */
 function legacyDocument(): LayoutDocument {
-  return JSON.parse(`{
+  const document: LayoutDocument = JSON.parse(`{
     "version": ${LAYOUT_DOCUMENT_VERSION},
     "currentSymbol": {
       "instrument": {
@@ -16,7 +17,6 @@ function legacyDocument(): LayoutDocument {
         "source": "binance",
         "symbol": "BTCUSDT",
         "name": "BTC / USDT",
-        "instrumentType": "crypto",
         "exchange": "BINANCE",
         "capabilities": {
           "bars": { "periods": ["1min", "daily"], "adjustments": ["none"] }
@@ -53,13 +53,16 @@ function legacyDocument(): LayoutDocument {
       }
     ]
   }`)
+  return withLegacyLayoutSymbol(document, document.currentSymbol)
 }
 
 describe('layout period migration', () => {
   it('迁移主品种、能力、可见性与视口键', () => {
     const migrated = migrateLayoutPeriods(legacyDocument())
-    expect(migrated.currentSymbol?.period).toBe('D')
-    expect(migrated.currentSymbol?.instrument.capabilities.bars?.periods).toEqual(['1', 'D'])
+    expect(migrated.version).toBe(LAYOUT_DOCUMENT_VERSION)
+    expect(migrated.currentSymbol).toEqual({
+      source: 'binance', instrumentId: 'binance:spot:BTCUSDT', symbol: 'BTCUSDT', period: 'D', adjust: 'none',
+    })
     expect(migrated.workspaces.kline.instances[0]?.timeframeVisibility).toEqual({
       mode: 'above',
       period: 'D',

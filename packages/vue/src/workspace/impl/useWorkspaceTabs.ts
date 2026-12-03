@@ -1,6 +1,6 @@
 /** 标签状态只发布成功提交的快照；本地操作有序，跨窗口操作由 IndexedDB 事务串行化。 */
-import type { SymbolSpec } from '@363045841yyt/klinechart-core'
-import { computed, ref, shallowRef } from 'vue'
+import { computed, reactive, ref, shallowRef } from 'vue'
+import type { WorkspaceTabPresentation } from '../types.js'
 import {
   createBlankTab,
   reorderTabs,
@@ -11,39 +11,50 @@ import {
 } from './workspace-tabs.js'
 import { openWorkspaceTabsStore } from './workspace-tabs-store.js'
 
-/** 品种身份：只有这些字段变化才需要改写标签。 */
-function specKey(spec: SymbolSpec | null): string {
-  if (!spec) return ''
-  return [spec.instrument.id, spec.instrument.source, spec.period ?? '', spec.adjust ?? ''].join(
-    '|',
-  )
-}
-
 /** 组装某个工作区的标签操作；所有操作均返回提交完成的 Promise。 */
 export function useWorkspaceTabs(workspaceId: string) {
   const store = openWorkspaceTabsStore(workspaceId)
   const state = shallowRef<WorkspaceTabs>({ tabs: [], activeTabId: '' })
   const ready = ref(false)
+  const error = ref('')
+  const presentation = reactive(new Map<string, WorkspaceTabPresentation>())
   let queue: Promise<unknown> = Promise.resolve()
+
+  /** 显示失败原因，调用方仍可通过原 Promise 判断提交结果。 */
+  function reportError(cause: unknown): void {
+    error.value = cause instanceof Error ? cause.message : String(cause)
+  }
 
   /** 按调用顺序执行，包括初始化、重读和移交；失败不会卡住后续操作。 */
   function run<T>(operation: () => Promise<T>): Promise<T> {
-    const result = queue.then(operation)
-    queue = result.catch(() => {})
+    const result = queue.then(async () => {
+      const value = await operation()
+      error.value = ''
+      return value
+    })
+    queue = result.catch(reportError)
     return result
+  }
+
+  /** 发布新快照，释放已离开本窗口的标题。 */
+  function publish(next: WorkspaceTabs): void {
+    for (const id of presentation.keys()) {
+      if (!next.tabs.some((tab) => tab.id === id)) presentation.delete(id)
+    }
+    state.value = next
   }
 
   /** 在最新持久化集合上修改，成功后才刷新本窗口。 */
   function commit(change: (current: WorkspaceTabs) => WorkspaceTabs): Promise<void> {
     return run(async () => {
-      state.value = await store.update(change)
+      publish(await store.update(change))
     })
   }
 
   /** 初始化落盘完成后才挂载图表，刚创建的标签可以立即被其他窗口接管。 */
   function restore(initialTabs: readonly WorkspaceTab[] | null): Promise<void> {
     return run(async () => {
-      state.value = await store.initialize(initialTabs)
+      publish(await store.initialize(initialTabs))
       ready.value = true
     })
   }
@@ -63,16 +74,9 @@ export function useWorkspaceTabs(workspaceId: string) {
     )
   }
 
-  /** 品种通知可能晚于标签移交；查找事务内记录，已移交标签不再写回。 */
-  function setSpec(tabId: string, spec: SymbolSpec | null): Promise<void> {
-    return commit((current) => {
-      const tab = current.tabs.find((candidate) => candidate.id === tabId)
-      if (!tab || specKey(tab.spec) === specKey(spec)) return current
-      return {
-        ...current,
-        tabs: current.tabs.map((entry) => (entry.id === tabId ? { ...entry, spec } : entry)),
-      }
-    })
+  /** 标签标题和图标由图表提供，不写入标签存档。 */
+  function present(tabId: string, value: WorkspaceTabPresentation): void {
+    if (state.value.tabs.some((tab) => tab.id === tabId)) presentation.set(tabId, value)
   }
 
   /** 用户不能关闭最后一个标签；不存在的标签不触发写入。 */
@@ -104,7 +108,7 @@ export function useWorkspaceTabs(workspaceId: string) {
     return run(async () => {
       if (fromWorkspaceId === workspaceId) return { adopted: false, sourceEmptied: false }
       const result = await store.adopt(fromWorkspaceId, tabId, target)
-      if (result.destination) state.value = result.destination
+      if (result.destination) publish(result.destination)
       return { adopted: result.adopted, sourceEmptied: result.sourceEmptied }
     })
   }
@@ -113,18 +117,25 @@ export function useWorkspaceTabs(workspaceId: string) {
   function reload(): Promise<void> {
     return run(async () => {
       const restored = await store.load()
-      if (restored) state.value = restored
+      if (!restored) throw new Error('工作区存档不存在')
+      publish(restored)
     })
   }
 
   return {
-    tabs: computed(() => state.value.tabs),
+    tabs: computed(() => state.value.tabs.map((tab) => ({ ...tab, ...presentation.get(tab.id) }))),
     activeTabId: computed(() => state.value.activeTabId),
+    needsTabSelection: computed(
+      () => state.value.tabs.length > 0 &&
+        !state.value.tabs.some((tab) => tab.id === state.value.activeTabId),
+    ),
     ready,
+    error,
+    reportError,
     restore,
     createTab,
     activate,
-    setSpec,
+    present,
     removeTab,
     moveTab,
     adopt,

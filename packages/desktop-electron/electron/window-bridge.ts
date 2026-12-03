@@ -6,7 +6,7 @@
  */
 import type { WorkspaceTab } from '@363045841yyt/klinechart/workspace-tabs'
 
-export { isSymbolSpec, type WorkspaceTab } from '@363045841yyt/klinechart/workspace-tabs'
+export { readWorkspaceTab, type WorkspaceTab } from '@363045841yyt/klinechart/workspace-tabs'
 
 /** 挂在 `window` 上的窗口桥名称。 */
 export const WINDOW_BRIDGE_KEY = 'klinechartWindow'

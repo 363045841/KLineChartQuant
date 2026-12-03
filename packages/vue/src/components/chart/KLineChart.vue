@@ -58,6 +58,11 @@
           <slot name="toolbar-end" />
         </template>
       </TopToolbar>
+      <div v-if="layoutSaveError" role="alert">{{ layoutSaveError }}</div>
+      <div v-else-if="dataError && !hasPrimarySymbol" role="alert">
+        {{ dataError }}
+        <button v-if="controller?.exportLayout().currentSymbol" type="button" @click="retryLayoutSymbol">重试</button>
+      </div>
       <div ref="chartStageRef" class="chart-stage">
         <LeftToolbar
           :scripts-enabled="props.scriptsEnabled"
@@ -593,6 +598,7 @@
       restoreLayout?: boolean
       /** 布局持久化身份；标签页传自身稳定 ID。 */
       layoutStorageId?: string
+      legacyLayoutSymbol?: unknown
       /** 受控指标实例列表；传入时完整替换当前指标实例。 */
       indicators?: ReadonlyArray<ChartIndicatorConfig>
 
@@ -709,6 +715,12 @@
   )
   /** 主品种是否已选定；没有品种时导航按钮没有可操作对象。 */
   const hasPrimarySymbol = computed(() => controllerSymbols.value.length > 0)
+  const layoutSaveError = useControllerSignal(controller, (ctrl) => ctrl.layoutSaveError, () => null)
+
+  /** 显式重试尚未加载的布局品种。 */
+  function retryLayoutSymbol(): void {
+    void controller.value?.retryLayoutSymbol?.()
+  }
   const symbolCatalog = useControllerSignal(
     controller,
     (ctrl) => ctrl.symbolCatalog,
@@ -1775,6 +1787,7 @@
       settings: props.settings,
       layoutRestore: props.restoreLayout,
       layoutStorageId: props.layoutStorageId,
+      legacyLayoutSymbol: props.legacyLayoutSymbol,
       scripts: appRuntime?.scriptTools,
     })
     return ctrl
@@ -1832,6 +1845,10 @@
     }
 
     if (props.symbols !== undefined && (!initial || ctrl.symbols.peek().length === 0)) {
+      if (initial) {
+        const { currentSymbol, unreadableSymbol } = ctrl.exportLayout()
+        if (currentSymbol || unreadableSymbol !== undefined) return
+      }
       // 受控 symbols = [主品种, ...对比品种]；对比集合独立写入，首项作为普通序列推入保证可比对。
       ctrl.setPrimaryMarket(props.symbols[0] ?? null)
       ctrl.setComparisonSpecs(props.symbols.length > 1 ? props.symbols : [])

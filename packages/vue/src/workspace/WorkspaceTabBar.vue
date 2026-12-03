@@ -61,18 +61,18 @@
           @dragend="onDragEnd($event, tab.id)"
         >
           <SymbolAvatar
-            v-if="tab.spec"
-            :symbol="tab.spec.instrument"
+            v-if="tab.instrument"
+            :symbol="tab.instrument"
             size="xs"
             class="tab-bar__icon"
           />
-          <span class="tab-bar__label">{{ tabLabelForSpec(tab.spec) }}</span>
+          <span class="tab-bar__label">{{ tab.title ?? blankTabTitle }}</span>
           <IconX
             v-if="tabs.length > 1"
             class="tab-bar__close"
             role="button"
             tabindex="0"
-            :aria-label="`关闭 ${tabLabelForSpec(tab.spec)}`"
+            :aria-label="`关闭 ${tab.title ?? blankTabTitle}`"
             draggable="false"
             @pointerdown.stop
             @click.stop="emit('close', tab.id)"
@@ -80,7 +80,7 @@
             @keydown.space.prevent.stop="emit('close', tab.id)"
           />
         </div>
-        <button type="button" class="tab-bar__create" aria-label="新建标签页" @click="emit('create')">
+        <button type="button" class="tab-bar__create" aria-label="新建标签页" :disabled="!canCreate" @click="emit('create')">
           <IconPlus class="tab-bar__create-icon" aria-hidden="true" />
         </button>
       </div>
@@ -162,6 +162,8 @@
   import { tabLabelForSpec } from './impl/workspace-tabs.js'
   import type { WorkspaceTab } from './types.js'
 
+  const blankTabTitle = tabLabelForSpec(null)
+
   const props = withDefaults(
     defineProps<{
       /** Web 仅支持页面内标签；桌面宿主额外提供窗口操作。 */
@@ -178,10 +180,11 @@
       accent: string
       /** 只有一个标签时不允许拖出成新窗口；拖到其它窗口合并仍然允许。 */
       canDetach?: boolean
+      canCreate?: boolean
       /** 当前窗口是否最大化，决定最大化按钮显示还原还是最大化图标。 */
       maximized?: boolean
     }>(),
-    { desktop: false, platform: '', title: '', canDetach: false, maximized: false },
+    { desktop: false, platform: '', title: '', canDetach: false, canCreate: true, maximized: false },
   )
   const emit = defineEmits<{
     'theme-change': [mode: ChartSettings['theme']]

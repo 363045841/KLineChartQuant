@@ -338,6 +338,8 @@ export class Chart {
       dataManager: this.dataManager,
       marketSessions: this.marketSessions,
       timeNavigation: this.timeNavigation,
+      resolveInstrument: (source, id, signal, symbol) =>
+        runtime.marketDataContext.resolveInstrument(source, id, signal, symbol),
       captureView: (spec) => this.captureViewFor(spec),
       clearModeFrame: () => this.clearModeFrame(),
       cancelDrawingSession: () => this.cancelDrawingSession(),
@@ -671,16 +673,21 @@ export class Chart {
   }
 
   /** 应用布局文档：先导入序列视图，再恢复布局状态，最后切序列并定位。 */
-  applyLayout(document: LayoutDocument): Promise<void> {
-    return this.market.applyLayout(document)
+  applyLayout(document: LayoutDocument, explicit?: SymbolSpec): Promise<void> {
+    return this.market.applyLayout(document, explicit)
+  }
+
+  /** 重试尚未解析的布局品种。 */
+  retryLayoutSymbol(): Promise<void> {
+    return this.market.retryLayoutSymbol()
   }
 
   exportLayout(): LayoutDocument {
-    return this.kernel.exportLayout()
+    return this.market.withUnresolvedSymbol(this.kernel.exportLayout())
   }
 
   createLayout(): LayoutDocument {
-    return this.kernel.createLayout()
+    return this.market.withUnresolvedSymbol(this.kernel.createLayout())
   }
 
   applyIndicatorTemplate(workspaces: TemplateWorkspaces): void {

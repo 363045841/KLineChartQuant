@@ -39,11 +39,16 @@ export function openWorkspaceTabsStore(workspaceId: string) {
     return await driver.transaction([STORE_NAME], 'readwrite', async (transaction) => {
       const records = new Map<string, WorkspaceTabs | null>()
       for (const id of ids) {
-        records.set(id, readWorkspaceTabs(await transaction.get(STORE_NAME, workspaceKey(id))))
+        const raw = await transaction.get(STORE_NAME, workspaceKey(id))
+        const record = readWorkspaceTabs(raw)
+        if (raw !== undefined && !record) throw new Error('工作区存档格式无效，已保留原记录')
+        records.set(id, record)
       }
       const changed = change(records)
       for (const [id, value] of changed.writes) {
-        await transaction.put(STORE_NAME, value, workspaceKey(id))
+        const record = readWorkspaceTabs(value)
+        if (!record) throw new Error('无法保存：工作区标签身份无效')
+        await transaction.put(STORE_NAME, record, workspaceKey(id))
       }
       return changed.result
     })
@@ -101,9 +106,9 @@ export function openWorkspaceTabsStore(workspaceId: string) {
         const remaining = source.tabs.filter((tab) => tab.id !== tabId)
         const sourceNext: WorkspaceTabs = {
           tabs: remaining,
-          activeTabId: remaining.some((tab) => tab.id === source.activeTabId)
-            ? source.activeTabId
-            : (remaining[0]?.id ?? ''),
+          activeTabId: source.activeTabId === tabId || remaining.length === 0
+            ? (remaining[0]?.id ?? '')
+            : source.activeTabId,
         }
         const appended = [...destination.tabs, moved]
         const destinationNext: WorkspaceTabs = {

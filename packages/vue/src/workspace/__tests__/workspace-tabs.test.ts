@@ -34,23 +34,24 @@ function ids(value: ReadonlyArray<WorkspaceTab>): string[] {
 }
 
 describe('readWorkspaceTabs', () => {
-  // 品种规格过不了守卫时只归零 spec：标签 ID 是布局归档的持有者，不能整条记录作废
-  it('保留标签身份并把不成立的品种规格归零', () => {
+  it('保留旧品种记录和无效的活动 ID，等待用户明确选择', () => {
+    const oldSpec = { instrument: { id: 'x' } }
     const result = readWorkspaceTabs({
-      tabs: [{ id: 'a', spec: { instrument: { id: 'x' } } }, { id: 'b', spec: null }],
-      activeTabId: 'b',
+      tabs: [{ id: 'a', spec: oldSpec }, { id: 'b' }],
+      activeTabId: 'missing',
     })
 
     expect(result?.tabs).toEqual([
-      { id: 'a', spec: null },
-      { id: 'b', spec: null },
+      { id: 'a', spec: oldSpec },
+      { id: 'b' },
     ])
-    expect(result?.activeTabId).toBe('b')
+    expect(result?.activeTabId).toBe('missing')
   })
 
   it('身份不成立时整条记录判为无效', () => {
     expect(readWorkspaceTabs({ tabs: [{ spec: null }], activeTabId: '' })).toBeNull()
     expect(readWorkspaceTabs({ tabs: 'nope' })).toBeNull()
+    expect(readWorkspaceTabs({ tabs: [{ id: 'a' }, { id: 'a' }], activeTabId: 'a' })).toBeNull()
   })
 })
 

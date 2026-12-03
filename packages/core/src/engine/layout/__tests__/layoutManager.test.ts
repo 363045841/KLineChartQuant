@@ -14,7 +14,7 @@ import { PRICE_SERIES_AXIS_ID } from '../../renderers/rendererIds.js'
 import { createTestChartStateKernel } from '../../state/__tests__/helpers/createTestChartStateKernel.js'
 import { layoutDatabase } from '../impl/layoutDatabase.js'
 import { LayoutManager } from '../impl/layoutManager.js'
-import { LAYOUT_DOCUMENT_VERSION } from '../types.js'
+import { LEGACY_LAYOUT_DOCUMENT_VERSION, LAYOUT_DOCUMENT_VERSION, type LayoutSymbolSelection } from '../types.js'
 
 /** 本用例独立的定义注册表。 */
 let definitions: DefinitionRegistry
@@ -123,24 +123,9 @@ it('独立标签归档并发自动保存，重新挂载恢复各自指标、参�
   }
 })
 
-it('Alpha 旧版布局直接丢弃，新结构只保存一份高度并支持未注册指标重载', async () => {
+it('布局保存一份高度，并支持未注册指标重载', async () => {
   const source = createManager()
-  const oldStorage = createRawLayoutStorage()
-  await oldStorage.write({
-    activeId: 'old-layout',
-    autoSave: true,
-    documents: {
-      'old-layout': {
-        ...source.kernel.createLayout(),
-        version: 2,
-        id: 'old-layout',
-        name: 'Old layout',
-      },
-    },
-  })
-  await oldStorage.dispose()
   await source.manager.initialize()
-  expect(source.manager.layouts.peek().map((layout) => layout.id)).not.toContain('old-layout')
   const document = source.kernel.createLayout()
   source.kernel.applyLayout({
     ...document,
@@ -550,7 +535,7 @@ it('自动保存补写最后一次变更，重新打开恢复活动布局和列�
   }
 })
 
-it('当前品种的完整路由、周期和复权随布局落盘，重新打开交给恢复入口', async () => {
+it('布局只持久化稳定品种身份和序列选择，重新打开交给恢复入口', async () => {
   const symbol: SymbolSpec = {
     period: 'D',
     adjust: 'splits',
@@ -570,8 +555,8 @@ it('当前品种的完整路由、周期和复权随布局落盘，重新打开�
   await first.manager.initialize()
   first.kernel.actions.setSymbols([symbol])
   const snapshot = first.kernel.exportLayout()
-  expect(snapshot.currentSymbol).toEqual(symbol)
-  expect(snapshot.currentSymbol).not.toBe(symbol)
+  const selection = { source: 'fixture', instrumentId: 'NASDAQ:AAPL', symbol: 'AAPL', period: 'D', adjust: 'splits' }
+  expect(snapshot.currentSymbol).toEqual(selection)
   const id = await first.manager.saveLayout({ name: 'Apple 日线' })
   // 品种切换也会触发自动保存；这里直接调用调度入口以隔离行情网络请求。
   first.kernel.actions.setSymbols([{ ...symbol, period: '60', adjust: 'none' }])
@@ -581,7 +566,7 @@ it('当前品种的完整路由、周期和复权随布局落盘，重新打开�
   first.kernel.dispose()
 
   const restoredKernel = createTestChartStateKernel()
-  let restoredSymbol: SymbolSpec | null | undefined
+  let restoredSymbol: LayoutSymbolSelection | null | undefined
   const restored = new LayoutManager({
     exportLayout: () => restoredKernel.exportLayout(),
     createLayout: () => restoredKernel.createLayout(),
@@ -593,7 +578,7 @@ it('当前品种的完整路由、周期和复权随布局落盘，重新打开�
   try {
     await restored.initialize()
     expect(restored.activeLayoutId.peek()).toBe(id)
-    expect(restoredSymbol).toEqual({ ...symbol, period: '60', adjust: 'none' })
+    expect(restoredSymbol).toEqual({ ...selection, period: '60', adjust: 'none' })
   } finally {
     await restored.dispose()
     restoredKernel.dispose()
@@ -720,7 +705,7 @@ it.each([true, false])('restore: %s 控制启动恢复，手动切换始终生�
   }
 })
 
-it('活动布局回填失败时仍发布布局列表，且不写入布局错误信号', async () => {
+it('活动布局回填失败时仍发布布局列表并显示错误', async () => {
   const source = createManager()
   const savedId = await source.manager.saveLayout({ name: '已存布局' })
   await source.manager.dispose()
@@ -734,19 +719,13 @@ it('活动布局回填失败时仍发布布局列表，且不写入布局错误�
     },
     createLayout: () => kernel.createLayout(),
   })
-  const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
   try {
     await expect(manager.initialize()).resolves.toBeUndefined()
-    expect(manager.layoutSaveError.peek()).toBeNull()
+    expect(manager.layoutSaveError.peek()).toBe('布局文档无效')
     expect(manager.layouts.peek().map((layout) => layout.name)).toEqual(['默认布局', '已存布局'])
     await expect(manager.listLayouts()).resolves.toHaveLength(2)
     expect(manager.activeLayoutId.peek()).toBe(savedId)
-    expect(consoleError).toHaveBeenCalledWith(
-      '[LayoutManager] restore active layout failed',
-      expect.any(Error),
-    )
   } finally {
-    consoleError.mockRestore()
     await manager.dispose()
     kernel.dispose()
   }
@@ -770,13 +749,11 @@ it('活动布局回填失败后自动保存保持关闭，不覆盖已存布局'
     },
     createLayout: () => failingKernel.createLayout(),
   })
-  const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
   try {
     await failingManager.initialize()
     failingKernel.settings.actions.patch({ theme: 'light' })
     failingManager.scheduleAutoSave()
   } finally {
-    consoleError.mockRestore()
     await failingManager.dispose()
     failingKernel.dispose()
   }
@@ -791,32 +768,54 @@ it('活动布局回填失败后自动保存保持关闭，不覆盖已存布局'
   }
 })
 
-it('drops layout documents written before the current document version', async () => {
+it('归档无法恢复时保留原始记录，不创建默认布局', async () => {
   const { manager } = createManager()
   const storage = createRawLayoutStorage()
-  try {
-    await storage.write({
-      activeId: 'legacy',
-      autoSave: true,
-      documents: {
-        legacy: {
-          version: LAYOUT_DOCUMENT_VERSION - 1,
-          id: 'legacy',
-          name: 'Old chart',
-          workspaces: {},
-          panePriceAxisModes: {},
-        },
-      },
-    })
-  } finally {
-    await storage.dispose()
+  const record = {
+    activeId: 'legacy',
+    autoSave: true,
+    documents: { legacy: { version: 0, id: 'legacy', name: 'Old chart' } },
   }
-
   try {
+    await storage.write(record)
     await manager.initialize()
-    expect(manager.layouts.peek().map((layout) => layout.id)).toEqual(['default'])
-    expect(manager.activeLayoutId.peek()).toBe('default')
+    expect(manager.layoutSaveError.peek()).toBeTruthy()
+    expect(await storage.read()).toEqual(record)
   } finally {
     await manager.dispose()
+    await storage.dispose()
+  }
+})
+
+it('迁移尚未保存品种的旧布局，保留其设置并采用旧标签上的选择', async () => {
+  const kernel = createTestChartStateKernel()
+  const storage = createRawLayoutStorage()
+  const spec = { instrument: { id: 'OANDA:XAUUSD', source: 'tradingview', symbol: 'XAUUSD' }, period: 'daily' }
+  const record = {
+    activeId: 'default',
+    autoSave: true,
+    documents: {
+      default: {
+        ...kernel.createLayout(), version: LEGACY_LAYOUT_DOCUMENT_VERSION,
+        id: 'default', name: '黄金', settings: { theme: 'dark' },
+      },
+    },
+  }
+  const applyLayout = vi.fn((document: ReturnType<typeof kernel.exportLayout>) => kernel.applyLayout(document))
+  const manager = new LayoutManager({
+    exportLayout: () => kernel.exportLayout(), createLayout: () => kernel.createLayout(), applyLayout,
+  }, { legacyLayoutSymbol: spec })
+  try {
+    await storage.write(record)
+    await manager.initialize()
+    expect(kernel.settings.readonly.settings.peek().theme).toBe('dark')
+    expect(applyLayout).toHaveBeenCalledWith(expect.objectContaining({ currentSymbol: {
+      source: 'tradingview', instrumentId: 'OANDA:XAUUSD', symbol: 'XAUUSD', period: 'D',
+    } }))
+    expect(await storage.read()).toEqual(record)
+  } finally {
+    await manager.dispose()
+    await storage.dispose()
+    kernel.dispose()
   }
 })

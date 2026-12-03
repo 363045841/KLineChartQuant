@@ -2,14 +2,12 @@
 import 'fake-indexeddb/auto'
 import { IDBFactory, IDBObjectStore } from 'fake-indexeddb'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { makeSymbolSpec } from '../../../../core/src/engine/data/__tests__/helpers/symbolSpecFixture.js'
 import { useWorkspaceTabs } from '../impl/useWorkspaceTabs.js'
 import { openWorkspaceTabsStore } from '../impl/workspace-tabs-store.js'
 import { workspaceTabsDatabase } from '../impl/workspaceTabsDatabase.js'
 
-/** 以旧库版本 1 写入一条带旧周期的工作区记录，模拟升级前的标签数据。 */
-function seedLegacyTabs(): Promise<void> {
-  const spec = { ...makeSymbolSpec({ symbol: 'BTCUSDT', market: 'binance' }), period: 'daily' }
+/** 以旧库版本写入原始存档。 */
+function seedLegacyTabs(record: unknown): Promise<void> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(workspaceTabsDatabase.name, 1)
     request.onupgradeneeded = () => {
@@ -19,10 +17,7 @@ function seedLegacyTabs(): Promise<void> {
     request.onsuccess = () => {
       const database = request.result
       const transaction = database.transaction('workspaces', 'readwrite')
-      transaction.objectStore('workspaces').put(
-        { tabs: [{ id: 'legacy-tab', spec }], activeTabId: 'legacy-tab' },
-        'workspace:legacy',
-      )
+      transaction.objectStore('workspaces').put(record, 'workspace:legacy')
       transaction.oncomplete = () => {
         database.close()
         resolve()
@@ -38,11 +33,12 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-it('页面重新挂载后恢复标签品种、排序与活动项，并始终保留最后一个标签', async () => {
+it('页面重新挂载后恢复排序与活动项，标签标题不会写入存档', async () => {
   const tabs = useWorkspaceTabs('web')
   await tabs.restore(null)
   const first = tabs.activeTabId.value
-  await tabs.setSpec(first, makeSymbolSpec({ symbol: 'BTCUSDT', market: 'binance' }))
+  tabs.present(first, { title: 'BTCUSDT' })
+  expect(tabs.tabs.value[0]?.title).toBe('BTCUSDT')
   await tabs.createTab()
   const second = tabs.activeTabId.value
   await tabs.moveTab(second, first, 'before')
@@ -51,21 +47,44 @@ it('页面重新挂载后恢复标签品种、排序与活动项，并始终保�
   await restored.restore(null)
   expect(restored.tabs.value.map((tab) => tab.id)).toEqual([second, first])
   expect(restored.activeTabId.value).toBe(second)
-  expect(restored.tabs.value[1]?.spec?.instrument.symbol).toBe('BTCUSDT')
+  expect(restored.tabs.value[1]).toEqual({ id: first })
   await restored.removeTab(second)
   await restored.removeTab(first)
   expect(restored.tabs.value.map((tab) => tab.id)).toEqual([first])
   expect(restored.activeTabId.value).toBe(first)
 })
 
-it('升级时把标签里的旧周期值迁移成新写法', async () => {
-  await seedLegacyTabs()
+it('缺少品种分类的旧标签可创建和切换，失效的活动项等待用户选择', async () => {
+  const spec = { instrument: { id: 'OANDA:XAUUSD', source: 'tradingview', symbol: 'XAUUSD' }, period: 'daily' }
+  const record = { tabs: [{ id: 'legacy-tab', spec }], activeTabId: 'missing' }
+  await seedLegacyTabs(record)
   const store = openWorkspaceTabsStore('legacy')
+  const tabs = useWorkspaceTabs('legacy')
   try {
-    const record = await store.load()
-    expect(record?.tabs[0]?.spec?.period).toBe('D')
+    await tabs.restore(null)
+    expect(tabs.needsTabSelection.value).toBe(true)
+    expect(await store.load()).toEqual(record)
+    await tabs.createTab()
+    await tabs.activate('legacy-tab')
+    expect(tabs.activeTabId.value).toBe('legacy-tab')
+    expect(tabs.tabs.value[0]?.spec).toEqual(spec)
   } finally {
+    await tabs.dispose()
     await store.dispose()
+  }
+})
+
+it('存档损坏时显示错误且不写入默认标签', async () => {
+  await seedLegacyTabs({ tabs: [{ id: 'dup' }, { id: 'dup' }], activeTabId: 'dup' })
+  const put = vi.spyOn(IDBObjectStore.prototype, 'put')
+  const tabs = useWorkspaceTabs('legacy')
+  try {
+    await expect(tabs.restore(null)).rejects.toThrow('工作区存档格式无效')
+    expect(tabs.error.value).toContain('已保留原记录')
+    expect(tabs.ready.value).toBe(false)
+    expect(put).not.toHaveBeenCalled()
+  } finally {
+    await tabs.dispose()
   }
 })
 
@@ -78,21 +97,19 @@ async function setup() {
   return { source, target }
 }
 
-it('初始化后即可接管，源端迟到的品种通知不复活标签，目标新建也不覆盖接管结果', async () => {
+it('初始化后即可接管，迟到的标题不会写回存档，目标新建不会覆盖接管结果', async () => {
   const { source, target } = await setup()
-  const changed = source.setSpec('moved', makeSymbolSpec({ symbol: 'SOLUSDT', market: 'binance' }))
+  source.present('moved', { title: 'SOLUSDT' })
   const adopted = target.adopt('source', 'moved')
   const created = target.createTab()
-  await changed
   expect(await adopted).toEqual({ adopted: true, sourceEmptied: true })
   await created
-  await source.setSpec('moved', makeSymbolSpec({ symbol: 'BTCUSDT', market: 'binance' }))
+  await source.reload()
+  source.present('moved', { title: 'BTCUSDT' })
   expect(source.tabs.value).toEqual([])
   await target.reload()
   expect(target.tabs.value).toHaveLength(3)
-  expect(target.tabs.value.find((tab) => tab.id === 'moved')?.spec?.instrument.symbol).toBe(
-    'SOLUSDT',
-  )
+  expect(target.tabs.value.find((tab) => tab.id === 'moved')?.title).toBeUndefined()
   expect(await openWorkspaceTabsStore('source').load()).toEqual({ tabs: [], activeTabId: '' })
   const reopened = useWorkspaceTabs('source')
   await reopened.restore(null)
@@ -112,6 +129,7 @@ it('目标写入失败会回滚已经写入的源端，内存保持原样，后�
     return original.call(this, value, key)
   })
   await expect(target.adopt('source', 'moved')).rejects.toBe(failure)
+  expect(target.error.value).toBe('Disk full')
   expect(source.tabs.value.map((tab) => tab.id)).toEqual(['moved'])
   expect(target.tabs.value.map((tab) => tab.id)).toEqual(['target-tab'])
   expect((await openWorkspaceTabsStore('source').load())?.tabs.map((tab) => tab.id)).toEqual([
@@ -119,6 +137,7 @@ it('目标写入失败会回滚已经写入的源端，内存保持原样，后�
   ])
   put.mockRestore()
   expect(await target.adopt('source', 'moved')).toEqual({ adopted: true, sourceEmptied: true })
+  expect(target.error.value).toBe('')
 })
 
 it('两个目标竞争同一标签只能有一个成功，持久化中只存在一份标签', async () => {

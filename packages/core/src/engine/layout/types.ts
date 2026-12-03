@@ -18,8 +18,16 @@ import type { IndicatorInstanceConfig } from '../state/indicatorState.js'
 import type { SystemObjectSnapshot } from '../state/systemObjectState.js'
 import type { SeriesViewportSnapshot } from '../viewport/viewMemory/index.js'
 
-/** Alpha 布局只接受当前版本，不迁移旧文档。 */
-export const LAYOUT_DOCUMENT_VERSION = 5
+/** 第 6 版用稳定品种身份保存选择。 */
+export const LAYOUT_DOCUMENT_VERSION = 6
+export const LEGACY_LAYOUT_DOCUMENT_VERSION = 5
+
+/** 行情目录元数据不进入布局，代码仅供旧目录接口查询和离线显示。 */
+export interface LayoutSymbolSelection extends Omit<SymbolSpec, 'instrument'> {
+  readonly source: string
+  readonly instrumentId: string
+  readonly symbol: string
+}
 
 /** 单个数据视图可恢复的横向位置：锚点时间 + 相对偏移 + 缩放等级。 */
 /** 单个视图可恢复的横向位置：锚点时间 + 锚点槽位偏移（以槽位计）+ 缩放等级。 */
@@ -54,8 +62,10 @@ export type LayoutPanePriceAxisModes = Readonly<Record<string, PriceAxisRangeMod
  */
 export interface LayoutDocument {
   readonly version: typeof LAYOUT_DOCUMENT_VERSION
-  /** 主品种及其数据源、周期、复权与路由描述；旧文档省略时保留当前选择。 */
-  readonly currentSymbol?: SymbolSpec | null
+  /** 布局的主品种选择，省略时沿用当前选择。 */
+  readonly currentSymbol?: LayoutSymbolSelection | null
+  /** 无法转换的旧选择，保留到用户明确选择另一个品种。 */
+  readonly unreadableSymbol?: unknown
   /** 各视图工作区的用户指标与 pane 布局。 */
   readonly workspaces: LayoutWorkspaces
   /** 各轴的自动口径 / 手动模式。 */

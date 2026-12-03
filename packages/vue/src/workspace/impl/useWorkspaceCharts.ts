@@ -2,9 +2,9 @@
 
 import type { ChartSettings } from '@363045841yyt/klinechart-core/config'
 import type { ChartController } from '@363045841yyt/klinechart-core/controllers'
-import type { SymbolSpec } from '@363045841yyt/klinechart-core'
 import { onBeforeUnmount, watch } from 'vue'
-import type { WorkspaceTab } from '../types.js'
+import type { WorkspaceTab, WorkspaceTabPresentation } from '../types.js'
+import { tabLabelForSpec } from './workspace-tabs.js'
 
 interface WorkspaceChartsOptions {
   readonly tabs: readonly WorkspaceTab[]
@@ -13,7 +13,7 @@ interface WorkspaceChartsOptions {
 }
 
 interface WorkspaceChartEvents {
-  spec(tabId: string, spec: SymbolSpec | null): void
+  presentation(tabId: string, value: WorkspaceTabPresentation): void
   active(controller: ChartController): void
   theme(theme: 'light' | 'dark'): void
 }
@@ -38,10 +38,9 @@ export function useWorkspaceCharts(options: WorkspaceChartsOptions, events: Work
     events.theme(controller.theme.peek())
   }
 
-  /** 恢复已保存品种，然后接管后续更新，避免初始品种覆盖存档。 */
+  /** 图表拥有品种选择，标签只订阅用于显示的标题。 */
   function onControllerReady(tabId: string, controller: ChartController): void {
-    const tab = options.tabs.find((candidate) => candidate.id === tabId)
-    if (!tab) return
+    if (!options.tabs.some((tab) => tab.id === tabId)) return
     release(tabId)
     const syncAppearance = () => {
       if (
@@ -52,19 +51,23 @@ export function useWorkspaceCharts(options: WorkspaceChartsOptions, events: Work
       }
     }
     syncAppearance()
-    // Layout 已在控制器就绪前恢复。标签品种仅用于尚未保存布局的首次挂载，
-    // 不能覆盖布局里已经恢复的品种、周期及对应工作区。
-    if (tab.spec && controller.symbols.peek().length === 0) controller.setPrimaryMarket(tab.spec)
     controllers.set(tabId, controller)
-    const syncSpec = () => events.spec(tabId, controller.symbols.peek()[0] ?? null)
+    const syncPresentation = () => {
+      const spec = controller.symbols.peek()[0]
+      const saved = spec ? null : controller.exportLayout().currentSymbol
+      events.presentation(tabId, {
+        title: saved?.symbol || tabLabelForSpec(spec ?? null),
+        instrument: spec?.instrument,
+      })
+    }
     subscriptions.set(tabId, [
       controller.settings.subscribe(syncAppearance),
-      controller.symbols.subscribe(syncSpec),
+      controller.symbols.subscribe(syncPresentation),
       controller.theme.subscribe(() => {
         if (tabId === options.activeTabId) events.theme(controller.theme.peek())
       }),
     ])
-    syncSpec()
+    syncPresentation()
     if (tabId === options.activeTabId) publishActive()
   }
 

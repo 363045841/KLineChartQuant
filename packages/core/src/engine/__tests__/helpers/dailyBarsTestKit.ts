@@ -27,10 +27,11 @@ export function installDailySource(dayCount = 400, registry?: MarketDataProvider
       olderData: eligible.length > query.limit ? 'available' : 'exhausted',
     })
   })
-  const provider = createTestProvider({ fetchBars: { fetch } })
+  const catalog = { search: vi.fn(async ({ keyword }: { keyword: string }) => [instrumentFor(keyword)]) }
+  const provider = { ...createTestProvider({ fetchBars: { fetch } }), catalog }
   if (registry) registry.register(provider)
   else registerTestProvider(provider)
-  return { dataset, fetch }
+  return { dataset, fetch, catalog }
 }
 
 /** 日线主品种；换 symbol 可模拟序列切换。 */

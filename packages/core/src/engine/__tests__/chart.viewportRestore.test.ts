@@ -11,6 +11,7 @@ import { seriesViewportKey } from '../viewport/viewMemory/index.js'
 import { createChartDom, installChartDomStubs, ResizeObserverMock } from './helpers/chartDomTestKit'
 import { createTestChartRuntime } from './helpers/chartLifecycleTestKit'
 import { dailySpec, installDailySource } from './helpers/dailyBarsTestKit'
+import { layoutSymbolFromSpec } from '../layout/impl/layoutSymbol'
 
 const options: ChartOptions = {
   yPaddingPx: 0,
@@ -97,9 +98,9 @@ describe('Chart viewport restore', () => {
       [seriesViewportKey(currentSymbol)]: { fromTime: dataset[199]!, toTime: dataset[220]! },
     }
 
-    const committed = chart.applyLayout({ ...chart.kernel.createLayout(), currentSymbol, viewport })
-    // 布局与选择先提交，历史仍在加载。
-    expect(chart.kernel.dataManager.readonly.currentSpec.peek()).toEqual(currentSymbol)
+    const selection = layoutSymbolFromSpec(currentSymbol)
+    const committed = chart.applyLayout({ ...chart.kernel.createLayout(), currentSymbol: selection, viewport })
+    expect(chart.exportLayout().currentSymbol).toEqual(selection)
     expect(chart.getData()).toHaveLength(0)
     await committed
 
@@ -122,7 +123,7 @@ describe('Chart viewport restore', () => {
       [seriesViewportKey(currentSymbol)]: { fromTime: dataset[30]!, toTime: dataset[50]! },
     }
 
-    const committed = chart.applyLayout({ ...chart.kernel.createLayout(), currentSymbol, viewport })
+    const committed = chart.applyLayout({ ...chart.kernel.createLayout(), currentSymbol: layoutSymbolFromSpec(currentSymbol), viewport })
     expect(chart.getData()).toHaveLength(0)
     expect(chart.viewport.peek().plotWidth).toBe(0)
 
@@ -171,7 +172,7 @@ describe('Chart viewport restore', () => {
     }
     const layout: LayoutDocument = {
       ...chart.kernel.createLayout(),
-      currentSymbol,
+      currentSymbol: layoutSymbolFromSpec(currentSymbol),
       viewport,
       settings: { ...chart.kernel.settings.readonly.settings.peek(), theme: 'dark' },
     }
@@ -180,5 +181,19 @@ describe('Chart viewport restore', () => {
     expect(chart.kernel.settings.readonly.settings.peek().theme).toBe('dark')
     expect(chart.symbols.peek()[0]?.instrument.symbol).toBe('sh.600001')
     expect(chart.dataError.peek()).toContain('rejected by every candidate source')
+  })
+
+  it('目录离线时立刻恢复布局，并在重新解析后恢复相同品种', async () => {
+    const { catalog } = mount(DAY_COUNT)
+    const currentSymbol = layoutSymbolFromSpec(dailySpec())
+    catalog.search.mockRejectedValueOnce(new Error('目录离线'))
+    const pending = chart.applyLayout({ ...chart.createLayout(), currentSymbol, settings: { theme: 'dark' } })
+    expect(chart.kernel.settings.readonly.settings.peek().theme).toBe('dark')
+    expect(chart.symbols.peek()).toEqual([])
+    await pending
+    expect(chart.dataError.peek()).toBe('目录离线')
+    expect(chart.exportLayout().currentSymbol).toEqual(currentSymbol)
+    await chart.retryLayoutSymbol()
+    expect(chart.symbols.peek()[0]?.instrument.id).toBe(currentSymbol.instrumentId)
   })
 })

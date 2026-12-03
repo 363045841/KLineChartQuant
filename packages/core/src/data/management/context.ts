@@ -5,9 +5,10 @@
  * 留在组合根，Core 不再探测运行环境。健康探测只由宿主显式调用，注册、改址和
  * 配置恢复都不会自动触发网络请求。
  */
-import { GENERIC_ERROR_CODES, KLineChartError } from '@/errors.js'
+import { ERROR_CODES, GENERIC_ERROR_CODES, KLineChartError } from '@/errors.js'
 import { batch, type ReadonlySignal } from '@/foundation/reactivity/signal.js'
 import { createRegisteredDataSource } from '../provider/impl/registeredDataSource.js'
+import { INSTRUMENT_LOOKUP_CANDIDATE_LIMIT } from '../provider/instrumentSearch.js'
 import { MarketDataProviderRegistry } from '../provider/registry.js'
 import type { MarketDataSource } from '../provider/types.js'
 import { createStreamHub } from '../stream/impl/hub.js'
@@ -38,14 +39,20 @@ export class MarketDataContext {
   }
 
   /** 按来源及稳定 ID 解析品种，不使用全局默认源猜测。 */
-  async resolveInstrument(source: string, id: string, signal?: AbortSignal) {
+  async resolveInstrument(source: string, id: string, signal?: AbortSignal, symbol?: string) {
     const provider = this.registry.getRequired(source)
-    if (!provider.catalog?.resolve)
-      throw new KLineChartError(
-        GENERIC_ERROR_CODES.INVALID_STATE,
-        `Source does not implement instrument resolution: ${source}`,
-      )
-    return provider.catalog.resolve(id, signal)
+    if (provider.catalog?.resolve) return provider.catalog.resolve(id, signal)
+    // 旧协议按代码检索，只采用与存档身份完全相同的结果。
+    if (provider.catalog && symbol) {
+      const instruments = await provider.catalog.search({
+        keyword: symbol,
+        limit: INSTRUMENT_LOOKUP_CANDIDATE_LIMIT,
+        signal,
+      })
+      const instrument = instruments.find((item) => item.id === id && item.source === source)
+      if (instrument) return instrument
+    }
+    throw new KLineChartError(ERROR_CODES.INSTRUMENT_NOT_FOUND, `找不到品种 ${source} / ${id}`)
   }
   readonly health: MarketDataHealth
   readonly configuration: ReadonlySignal<MarketDataConfiguration>

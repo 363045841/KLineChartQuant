@@ -8,6 +8,7 @@
       v-bind="workbenchWithTheme"
       :restore-layout="true"
       :layout-storage-id="tab.id"
+      :legacy-layout-symbol="tab.spec"
       :agent-context-active="tab.id === activeTabId"
       @controller-ready="charts.onControllerReady(tab.id, $event)"
       @error="emit('error', $event, tab.id)"
@@ -28,12 +29,11 @@
 <script setup lang="ts">
   import type { ChartSettings } from '@363045841yyt/klinechart-core/config'
   import type { ChartController } from '@363045841yyt/klinechart-core/controllers'
-  import type { SymbolSpec } from '@363045841yyt/klinechart-core'
   import { computed } from 'vue'
   import KlineWorkbench from '../workbench/KlineWorkbench.vue'
   import type { KlineWorkbenchProps } from '../workbench/types.js'
   import { useWorkspaceCharts } from './impl/useWorkspaceCharts.js'
-  import type { WorkspaceTab } from './types.js'
+  import type { WorkspaceTab, WorkspaceTabPresentation } from './types.js'
 
   const props = defineProps<{
     tabs: readonly WorkspaceTab[]
@@ -42,7 +42,7 @@
     themeMode?: ChartSettings['theme']
   }>()
   const emit = defineEmits<{
-    'spec-change': [tabId: string, spec: SymbolSpec | null]
+    'presentation-change': [tabId: string, presentation: WorkspaceTabPresentation]
     'active-controller': [controller: ChartController]
     'theme-change': [theme: 'light' | 'dark']
     error: [error: Error, tabId: string]
@@ -62,7 +62,7 @@
     }
   })
   const charts = useWorkspaceCharts(props, {
-    spec: (tabId, spec) => emit('spec-change', tabId, spec),
+    presentation: (tabId, presentation) => emit('presentation-change', tabId, presentation),
     active: (controller) => emit('active-controller', controller),
     theme: (theme) => emit('theme-change', theme),
   })

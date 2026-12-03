@@ -356,6 +356,8 @@ export interface ChartMountOptions {
   layoutRestore?: boolean
   /** 布局归档的稳定持有者身份；多标签使用标签 ID，省略时使用默认共享归档。 */
   layoutStorageId?: string
+  /** 仅在没有布局归档时导入旧标签的品种选择。 */
+  legacyLayoutSymbol?: unknown
 
   /**
    * 指标实现的加载策略。
@@ -517,6 +519,8 @@ export interface ChartController
   // ---- Data ----
   /** 整体替换 K 线主品种（含周期、复权与来源）；对比集合由 setComparisonSpecs 管理。 */
   setPrimaryMarket(spec: SymbolSpec | null, options?: { date?: number }): Promise<void>
+  /** 重试布局里的品种选择，保留布局和交互状态。 */
+  retryLayoutSymbol?(): Promise<void>
   /** Register symbols into the available symbol catalog for UI pickers */
   registerSymbols(symbols: ReadonlyArray<SymbolInfo>): void
   /** 设置 K 线主图的原生比较折线集合，不改变 chartMode 或主品种。 */

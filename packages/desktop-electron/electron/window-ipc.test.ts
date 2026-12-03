@@ -124,6 +124,7 @@ describe('registerWindowIpc — 新建窗口', () => {
   it.each([
     ['空白窗口', undefined],
     ['移交的标签', [transferredTab]],
+    ['旧品种描述不完整的标签', [{ id: 't', spec: { symbol: 'X' } }]],
   ] as const)('新建窗口接收%s', async (_label, tabs) => {
     const { call, createWindow } = setup()
 
@@ -135,7 +136,7 @@ describe('registerWindowIpc — 新建窗口', () => {
   const malformed: ReadonlyArray<readonly [string, unknown]> = [
     ['空数组', []],
     ['标签缺少 id', [{ spec: null }]],
-    ['品种描述不完整', [{ id: 't', spec: { symbol: 'X' } }]],
+    ['标签 ID 重复', [{ id: 't' }, { id: 't' }]],
   ]
 
   it.each(malformed)('拒绝%s的标签载荷', async (_label, tabs) => {
