@@ -324,6 +324,8 @@ export interface RenderGeometryContext {
   scrollLeft: number
   /** 横轴的连续时间槽位网格；柱形图消费槽界，不消费蜡烛实体尺寸。 */
   slotGrid: Readonly<import('../geometry/slotGrid.js').SlotGrid>
+  /** 数据索引 ↔ 槽位映射；缺口按封顶槽位占位，无缺口时恒等。 */
+  barSlots: Readonly<import('../geometry/barSlots.js').BarSlots>
   /** 数据空间原语（世界 x、价格 y）的每帧变换；非线性轴不提供。 */
   dataTransform?: DataTransform
   kWidth: number

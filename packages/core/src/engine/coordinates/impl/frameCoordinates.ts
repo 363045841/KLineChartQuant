@@ -8,6 +8,7 @@
 import { logicalIndexToScreenX } from '@/engine/viewport/logicalIndexToScreenX.js'
 import { createKLineSlotGrid, slotWorldX } from '@/engine/viewport/slotGrid.js'
 import type { FrameCoordinates } from '@/foundation/geometry/frameCoordinates.js'
+import { resolveBarSlots } from '@/foundation/geometry/barSlots.js'
 import { createSeriesTimeProjection, resolveSeriesInterval } from '@/foundation/time/index.js'
 import { type ChartDataView, ChartDataViewId } from '@/foundation/types/chartView.js'
 import { worldXToScreenX } from '@/foundation/utils/pixelAlign.js'
@@ -47,6 +48,7 @@ function nearestSlot(value: number | null): number | null {
 export function createFrameCoordinates(input: FrameCoordinateInput): FrameCoordinates {
   const { data, range, kLineCenters, scrollLeft, dpr, kWidth, kGap, dataView, priceAxis } = input
   const time = createSeriesTimeProjection(data)
+  const slots = resolveBarSlots(data)
   const grid =
     dataView === ChartDataViewId.KLine ? createKLineSlotGrid(kWidth, kGap, dpr) : undefined
 
@@ -72,7 +74,7 @@ export function createFrameCoordinates(input: FrameCoordinateInput): FrameCoordi
     if (kLineCenters.length === 0)
       return grid === undefined
         ? null
-        : finite(worldXToScreenX(slotWorldX(grid, index), scrollLeft, dpr))
+        : finite(worldXToScreenX(slotWorldX(grid, slots.slotOfIndex(index)), scrollLeft, dpr))
     return logicalIndexToScreenX({
       index,
       visibleRange: range,
@@ -81,6 +83,7 @@ export function createFrameCoordinates(input: FrameCoordinateInput): FrameCoordi
       dpr,
       fallbackStep: kWidth + kGap,
       grid,
+      slots,
     })
   }
 
