@@ -6,16 +6,18 @@
 
 import type { TimeShareRange } from '@/data/provider/types'
 import { KLINE_GAP_RATIOS } from '@/foundation/config/chartSettings'
+import { MAX_GAP_SLOTS } from '@/foundation/geometry/barSlots'
 import { computed, createSignal } from '@/foundation/reactivity/signal'
 import { type ChartDataView, ChartDataViewId } from '@/foundation/types/chartView'
 import type { ChartSeriesDatum } from '@/foundation/types/price'
 import type { MarketSessionConfig } from '@/foundation/utils/sessionTimeLabels'
 import { ASHARE_MARKET_SESSION } from '@/foundation/utils/timeShareAxisLabels'
 
-/** 视口几何输入：只有轴高与密度系数。 */
+/** 视口几何输入：轴高、密度系数与缺口槽位上限。 */
 export interface TestViewportGeometry {
   bottomAxisHeight: number
   gapRatio: number
+  maxGapSlots: number
 }
 
 /** `createViewportStateDeps` 的覆盖项。 */
@@ -39,6 +41,7 @@ export function createViewportStateDeps(overrides: ViewportStateDepsOverrides = 
   const geometry$ = createSignal<TestViewportGeometry>({
     bottomAxisHeight: 30,
     gapRatio: KLINE_GAP_RATIOS.standard,
+    maxGapSlots: MAX_GAP_SLOTS,
     ...overrides.geometry,
   })
   const dataLength$ = createSignal(overrides.dataLength ?? 100)

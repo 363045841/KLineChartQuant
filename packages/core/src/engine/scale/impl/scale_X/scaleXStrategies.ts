@@ -50,7 +50,7 @@ function projectBars(input: ScaleXInput): ScaleXSnapshot {
   const half = (kWidthPx - 1) / (2 * input.dpr)
   const count = Math.min(2, input.dataLength)
   // 缺口只占封顶槽位：边界先在槽位空间求解，再由映射换算成数据索引。
-  const slots = resolveBarSlots(input.data)
+  const slots = resolveBarSlots(input.data, input.maxGapSlots)
   // 边界先在连续世界空间求解，右端只使用视口中完整的物理像素列。
   const firstCenter = slotWorldX(grid, slots.slotOfIndex(count - 1))
   const lastCenter = slotWorldX(grid, slots.slotOfIndex(input.dataLength - count))

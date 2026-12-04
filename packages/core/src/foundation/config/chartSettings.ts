@@ -11,6 +11,7 @@ import {
   FOOTPRINT_TEXT_MODES,
   FOOTPRINT_TEXT_OPTIONS,
 } from '../../components/footprint/types.js'
+import { MAX_GAP_SLOTS, VISIBLE_GAP_SLOTS } from '../geometry/barSlots.js'
 import { AXIS_TYPE_NONE, ScaleType } from '../types/scaleType.js'
 
 export { ScaleType } from '../types/scaleType.js'
@@ -109,6 +110,19 @@ export function resolveKLineGapRatio(density: KLineDensity | undefined): number 
 
 /** 默认设置配置 */
 const FOOTPRINT_VISIBLE_WHEN = [{ key: 'klineShape', values: [FOOTPRINT_SHAPE] }]
+
+/**
+ * 「显示空档」开关映射到缺口槽位上限。
+ *
+ * 关闭时沿用隐藏空档，开启时缺口占两槽；槽位上限是横向投影的输入，
+ * 切换后由视口重新投影，不需要重建数据。
+ *
+ * @param showGapSlots 设置值；未归一化时按关闭处理
+ * @returns 单次缺口最多占用的槽位数
+ */
+export function resolveGapSlotLimit(showGapSlots: boolean | undefined): number {
+  return showGapSlots === true ? VISIBLE_GAP_SLOTS : MAX_GAP_SLOTS
+}
 
 /** 默认设置配置；工具栏、设置面板与持久化共用。 */
 export const DEFAULT_SETTINGS = [
@@ -285,6 +299,14 @@ export const DEFAULT_SETTINGS = [
     label: '交易日间隔',
     type: 'boolean',
     default: true,
+    group: 'style',
+  },
+  {
+    // 只在日线以下周期生效：日线及以上本来就按一槽一根绘制，不产生缺口留白。
+    key: 'showGapSlots',
+    label: '显示空档',
+    type: 'boolean',
+    default: false,
     group: 'style',
   },
   {

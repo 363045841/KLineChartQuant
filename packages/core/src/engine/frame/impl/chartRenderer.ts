@@ -925,6 +925,7 @@ export class ChartRenderer {
           plotWidth: vp.plotWidth,
           period: dataManager.currentPeriod,
           timeZone: this.getDisplayTimeFormatter().timeZone,
+          maxGapSlots: projection.slots.maxGapSlots,
         })
 
     return {

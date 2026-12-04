@@ -1,7 +1,7 @@
 /** 帧时间轴刻度：窗口按槽位网格反算，缺口不会让刻度落到空白槽位。 */
 import { describe, expect, it } from 'vitest'
 
-import { resolveBarSlots } from '@/foundation/geometry/barSlots.js'
+import { MAX_GAP_SLOTS, resolveBarSlots } from '@/foundation/geometry/barSlots.js'
 import {
   FIVE_DAY_TIME_SHARE_PERIOD,
   TIME_SHARE_PERIOD,
@@ -24,7 +24,15 @@ function ticksOf(
   plotWidth = 800,
   period = 'daily',
 ) {
-  return projectFrameTimeTicks({ data, grid, scrollLeft, plotWidth, period, timeZone: 'UTC' })
+  return projectFrameTimeTicks({
+    data,
+    grid,
+    scrollLeft,
+    plotWidth,
+    period,
+    timeZone: 'UTC',
+    maxGapSlots: MAX_GAP_SLOTS,
+  })
 }
 
 describe('projectFrameTimeTicks', () => {

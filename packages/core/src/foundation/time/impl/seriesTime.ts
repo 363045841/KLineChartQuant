@@ -6,7 +6,7 @@
  * 换算，因此留白槽位与真实行情不会出现两套坐标。
  */
 
-import { resolveBarSlotPrefix } from '../../geometry/barSlots.js'
+import { MAX_GAP_SLOTS, resolveBarSlotPrefix } from '../../geometry/barSlots.js'
 import type { TimeProjection } from '../types.js'
 
 export { resolveSeriesInterval } from './cadence.js'
@@ -20,12 +20,14 @@ function finite(value: number): number | null {
  * 用一份序列快照构造时间投影。
  *
  * @param data 行情序列；槽位前缀和按首尾时间与长度缓存
+ * @param maxGapSlots 单次缺口最多占用的槽位；必须与横向槽位映射使用同一上限
  * @returns 只读投影；刻度枚举与坐标服务共享同一份外推规则
  */
 export function createSeriesTimeProjection(
   data: ReadonlyArray<{ timestamp: number }>,
+  maxGapSlots: number = MAX_GAP_SLOTS,
 ): TimeProjection {
-  const { prefix, interval } = resolveBarSlotPrefix(data)
+  const { prefix, interval } = resolveBarSlotPrefix(data, maxGapSlots)
   const count = data.length
   const lastIndex = count - 1
   const lastSlot = count === 0 ? -1 : prefix[count - 1]!

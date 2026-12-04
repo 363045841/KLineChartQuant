@@ -7,6 +7,7 @@ import {
   createTimeShareRange,
 } from '@/engine/__tests__/helpers/timeShareTestKit'
 import { KLINE_GAP_RATIOS } from '@/foundation/config/chartSettings'
+import { MAX_GAP_SLOTS, VISIBLE_GAP_SLOTS } from '@/foundation/geometry/barSlots'
 import { ChartDataViewId } from '@/foundation/types/chartView'
 import type { ChartSeriesDatum } from '@/foundation/types/price'
 import { ASHARE_MARKET_SESSION } from '@/foundation/utils/timeShareAxisLabels'
@@ -58,6 +59,7 @@ function input(overrides: Partial<ScaleXInput> & Pick<ScaleXInput, 'view'>): Sca
     dpr: 1,
     kWidth: 8,
     kGapRatio: KLINE_GAP_RATIOS.standard,
+    maxGapSlots: MAX_GAP_SLOTS,
     sessionSlotWidth: null,
     data: bars(20),
     dataLength: 20,
@@ -214,9 +216,14 @@ describe('缺口留白', () => {
     }))
   }
 
-  function gappedSnapshot() {
+  function gappedSnapshot(maxGapSlots = MAX_GAP_SLOTS) {
     return SCALE_X_STRATEGIES[ChartDataViewId.KLine].project(
-      input({ view: ChartDataViewId.KLine, data: gappedBars(), dataLength: GAPPED_DAYS.length }),
+      input({
+        view: ChartDataViewId.KLine,
+        data: gappedBars(),
+        dataLength: GAPPED_DAYS.length,
+        maxGapSlots,
+      }),
     )
   }
 
@@ -229,6 +236,35 @@ describe('缺口留白', () => {
     const normal = snapshot.centers[4]! - snapshot.centers[3]!
     expect(Math.abs(acrossGap - snapshot.grid.step)).toBeLessThanOrEqual(1)
     expect(Math.abs(normal - snapshot.grid.step)).toBeLessThanOrEqual(1)
+  })
+
+  it('显示空档：缺口占两槽，后续 bar 顺延一槽', () => {
+    const snapshot = gappedSnapshot(VISIBLE_GAP_SLOTS)
+    expect(snapshot.slots.maxGapSlots).toBe(VISIBLE_GAP_SLOTS)
+    expect(snapshot.slots.slotOfIndex(4)).toBe(4)
+    expect(snapshot.slots.slotOfIndex(5)).toBe(6)
+    expect(snapshot.slots.lastSlot).toBe(GAPPED_DAYS.length)
+    // 缺口两侧中心相差两槽，缺口中间留出一根空白槽位。
+    const acrossGap = snapshot.centers[5]! - snapshot.centers[4]!
+    expect(Math.abs(acrossGap - 2 * snapshot.grid.step)).toBeLessThanOrEqual(1)
+  })
+
+  it('显示空档：缺口空白槽位的指针吸附到两侧真实 bar', () => {
+    const snapshot = gappedSnapshot(VISIBLE_GAP_SLOTS)
+    const step = snapshot.grid.step
+    const blank = snapshot.grid.origin + 5 * step
+    // 指针先吸附到最近的整数槽位：空白槽位左侧归 4、右侧归 6。
+    expect(snapshot.indexAtWorld(blank - step * 0.6)).toBe(4)
+    expect(snapshot.indexAtWorld(blank + step * 0.6)).toBe(5)
+    // 吸附后的索引必须落在真实 bar 的中心上，而不是空白槽位。
+    for (const world of [blank - step * 0.6, blank + step * 0.6]) {
+      const snapped = snapshot.indexAtWorld(world)!
+      expect(snapshot.slots.slotOfIndex(snapped)).not.toBe(5)
+      expect(snapshot.worldAtIndex(snapped)).toBeCloseTo(
+        snapshot.centers[snapped - snapshot.range.start]!,
+        6,
+      )
+    }
   })
 
   it('内容宽度按槽位累计，缺口计入滚动范围', () => {

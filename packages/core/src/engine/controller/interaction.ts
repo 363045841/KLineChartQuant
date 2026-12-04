@@ -1086,8 +1086,10 @@ export class InteractionController {
   lockCrosshairAt(index: number): boolean {
     if (index < 0) return false
     const data = this.chart.getInternalData()
+    const view = this.chart.kernel.viewport.readonly.viewSnapshot.peek()
     const timestamp =
-      data[index]?.timestamp ?? createSeriesTimeProjection(data).logicalToTime(index)
+      data[index]?.timestamp ??
+      createSeriesTimeProjection(data, view.slots.maxGapSlots).logicalToTime(index)
     if (timestamp === null) return false
     const lock: CrosshairLock = Object.freeze({
       timestamp,

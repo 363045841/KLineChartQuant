@@ -50,7 +50,8 @@ function nearestSlot(value: number | null): number | null {
 export function createFrameCoordinates(input: FrameCoordinateInput): FrameCoordinates {
   const { data, range, kLineCenters, slots, scrollLeft, dpr, kWidth, kGap, dataView, priceAxis } =
     input
-  const time = createSeriesTimeProjection(data)
+  // 时间投影必须与横向槽位映射共用同一缺口上限，否则刻度与中心点会分属两套坐标。
+  const time = createSeriesTimeProjection(data, slots.maxGapSlots)
   const grid =
     dataView === ChartDataViewId.KLine ? createKLineSlotGrid(kWidth, kGap, dpr) : undefined
 

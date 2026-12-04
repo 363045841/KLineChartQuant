@@ -17,6 +17,8 @@ export interface ScaleXInput {
   kWidth: number
   /** 实体间距系数；只参与 K 线与对比视图的槽距，分时视图忽略。 */
   kGapRatio: number
+  /** 单次缺口最多占用的槽位；1 隐藏空档，2 显示空档。 */
+  maxGapSlots: number
   sessionSlotWidth: number | null
   data: ReadonlyArray<ChartSeriesDatum>
   dataLength: number

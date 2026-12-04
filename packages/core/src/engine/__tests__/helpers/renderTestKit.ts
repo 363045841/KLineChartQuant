@@ -272,6 +272,7 @@ export function createMockRenderContext(overrides: MockRenderContextOverrides = 
       plotWidth: paneWidth,
       period,
       timeZone: formatter.timeZone,
+      maxGapSlots: barSlots.maxGapSlots,
     }),
     theme: 'light',
   } satisfies Omit<RenderContext, 'coordinates'>

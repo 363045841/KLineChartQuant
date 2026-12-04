@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { SCALE_X_STRATEGIES } from '../../../core/src/engine/scale/impl/scale_X/scaleXStrategies.js'
 import type { ScaleXInput } from '../../../core/src/engine/scale/impl/scale_X/types.js'
+import { MAX_GAP_SLOTS } from '../../../core/src/foundation/geometry/barSlots.js'
 import { calcRangeOverlayPixel } from './calcRangeOverlayPixel.js'
 
 const data = Array.from({ length: 200 }, (_, index) => ({
@@ -17,6 +18,7 @@ const selection = { startTimestamp: 60_000 * 40, endTimestamp: 60_000 * 60, isDr
 function projectFrame(kWidth: number, dpr: number, items = data) {
   const input: ScaleXInput = {
     view: 'kline', width: 800, dpr, kWidth, kGapRatio: 0.25,
+    maxGapSlots: MAX_GAP_SLOTS,
     sessionSlotWidth: null, data: items, dataLength: items.length,
     marketSession: null, timeShareRange: null, scroll: 100.3,
   }

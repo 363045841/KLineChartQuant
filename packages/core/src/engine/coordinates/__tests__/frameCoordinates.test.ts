@@ -1,7 +1,7 @@
 /** 公共坐标 API：真实行情插值、两端外推、槽位取整、缺口留白与价格轴双向一致。 */
 import { describe, expect, it } from 'vitest'
 import { createMockRenderContext } from '@/engine/__tests__/helpers/renderTestKit.js'
-import { resolveBarSlots } from '@/engine/viewport/barSlots.js'
+import { resolveBarSlots, VISIBLE_GAP_SLOTS } from '@/engine/viewport/barSlots.js'
 import { createKLineSlotGrid } from '@/engine/viewport/slotGrid.js'
 
 /** 三根等距 K 线，常规槽距 1000ms。 */
@@ -108,6 +108,41 @@ describe('公开图表坐标 API', () => {
     // 可见区外按一槽一根延续。
     expect(api.xToLogical(grid.origin + 9 * grid.step)).toBeCloseTo(9, 6)
     expect(api.logicalToX(9)).toBeCloseTo(grid.origin + 9 * grid.step, 6)
+  })
+
+  it('显示空档：时间投影与槽位网格共用同一缺口上限', () => {
+    const HOUR = 3_600_000
+    const start = Date.UTC(2026, 0, 1)
+    // 第 4 根与第 5 根之间空两小时，显示空档后占两槽。
+    const data = [0, 1, 2, 3, 4, 6].map((hour) => ({
+      timestamp: start + hour * HOUR,
+      open: 1,
+      high: 1,
+      low: 1,
+      close: 1,
+    }))
+    const slots = resolveBarSlots(data, VISIBLE_GAP_SLOTS)
+    const grid = createKLineSlotGrid(6, 2, 1)
+    const api = createMockRenderContext({
+      data,
+      barSlots: slots,
+      kLineCenters: data.map((_, index) => grid.origin + slots.slotOfIndex(index) * grid.step),
+      range: { start: 0, end: data.length },
+      kWidth: 6,
+      kGap: 2,
+      dpr: 1,
+    }).coordinates
+
+    // 第 5 根落在槽位 6，缺口中间留出一根空白槽位。
+    expect(slots.slotOfIndex(5)).toBe(6)
+    expect(api.logicalToX(5)).toBeCloseTo(grid.origin + 6 * grid.step, 6)
+    expect(api.logicalToX(4.5)).toBeCloseTo(grid.origin + 5 * grid.step, 6)
+
+    // 时间投影按同一上限插值：缺口正中间的时间落在空白槽位，而不是被压缩。
+    const gapMid = start + 5 * HOUR
+    expect(api.timeToLogical(gapMid)).toBe(5)
+    expect(api.slotToTime(5)).toBe(gapMid)
+    expect(api.xToLogical(grid.origin + 5 * grid.step)).toBeCloseTo(4.5, 6)
   })
 
   it('同一绝对时间在不同周期下都保持连续位置的双向一致', () => {

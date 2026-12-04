@@ -2,6 +2,7 @@
 
 export {
   MAX_GAP_SLOTS,
+  VISIBLE_GAP_SLOTS,
   createIdentityBarSlots,
   resolveBarSlotPrefix,
   resolveBarSlots,

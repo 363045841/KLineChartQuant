@@ -3,7 +3,7 @@
  *
  * 槽位是横轴的唯一坐标；数据索引只在读取真实行情时使用。休市、丢页产生的长间隔
  * 只留白封顶槽位，日内节奏不受影响；无缺口序列的槽位与数据索引恒等，因此既有
- * 投影逐像素不变。映射按数据快照缓存在 WeakMap 上。
+ * 投影逐像素不变。映射按数据快照与槽位上限缓存在 WeakMap 上。
  */
 
 import { resolveSeriesInterval } from '../time/impl/cadence.js'
@@ -14,8 +14,13 @@ const DAILY_INTERVAL_MS = 86_400_000
 /** 单次缺口最多占用的槽位数；1 表示隐藏空档，与 TradingView 默认行为一致。 */
 export const MAX_GAP_SLOTS = 1
 
+/** 显示空档时单次缺口占用的槽位数：缺口两侧各占一槽，中间留出一根空槽。 */
+export const VISIBLE_GAP_SLOTS = 2
+
 /** 数据索引 ↔ 逻辑槽位契约。 */
 export interface BarSlots {
+  /** 本映射使用的单次缺口槽位上限；1 表示隐藏空档。 */
+  readonly maxGapSlots: number
   /** 最后一根真实行情所在的槽位；没有数据时为 -1，对应一槽一根。 */
   readonly lastSlot: number
   /** 数据索引 → 槽位；越界索引按一槽一根向两端延续。 */
@@ -36,20 +41,56 @@ export interface BarSlotPrefix {
   readonly interval: number
 }
 
-/** 前缀和缓存；按首尾时间与长度失效。 */
-interface CachedBarSlots {
+/** 前缀和缓存；按首尾时间与长度失效，同一数据修订按槽位上限分别缓存。 */
+interface CachedBarSlotPrefixes {
   readonly first: number | undefined
   readonly last: number | undefined
   readonly length: number
-  readonly value: BarSlotPrefix
+  readonly byLimit: Map<number, BarSlotPrefix>
 }
 
-const prefixBySeries = new WeakMap<ReadonlyArray<{ timestamp: number }>, CachedBarSlots>()
+/** 单次缺口槽位上限至少为一槽；非有限输入回落到隐藏空档。 */
+function normalizeGapLimit(maxGapSlots: number): number {
+  return Number.isFinite(maxGapSlots)
+    ? Math.max(MAX_GAP_SLOTS, Math.floor(maxGapSlots))
+    : MAX_GAP_SLOTS
+}
+
+/** 前缀和缓存入口；键为行情序列，同一数据修订内按槽位上限分别存放。 */
+const prefixBySeries = new WeakMap<
+  ReadonlyArray<{ timestamp: number }>,
+  CachedBarSlotPrefixes
+>()
+
+/** 读取当前数据修订的缓存条目；首尾时间或长度变化时整体重建。 */
+function readPrefixCache(
+  data: ReadonlyArray<{ timestamp: number }>,
+): CachedBarSlotPrefixes {
+  const first = data[0]?.timestamp
+  const last = data[data.length - 1]?.timestamp
+  const cached = prefixBySeries.get(data)
+  if (
+    cached !== undefined &&
+    cached.first === first &&
+    cached.last === last &&
+    cached.length === data.length
+  )
+    return cached
+  const created: CachedBarSlotPrefixes = {
+    first,
+    last,
+    length: data.length,
+    byLimit: new Map<number, BarSlotPrefix>(),
+  }
+  prefixBySeries.set(data, created)
+  return created
+}
 
 /** 累计槽位前缀和；间隔不超过一个周期的相邻 bar 只占一槽。 */
 function buildPrefix(
   data: ReadonlyArray<{ timestamp: number }>,
   interval: number,
+  maxGapSlots: number,
 ): ReadonlyArray<number> {
   const prefix: number[] = new Array<number>(data.length)
   if (data.length === 0) return prefix
@@ -59,7 +100,7 @@ function buildPrefix(
     // 日线及以上的周期不按缺口留白：周末与节假日缺口是序列常态，留白只会让图变空。
     const occupied =
       interval > 0 && diff > 0 && interval < DAILY_INTERVAL_MS
-        ? Math.min(MAX_GAP_SLOTS, Math.max(1, Math.round(diff / interval)))
+        ? Math.min(maxGapSlots, Math.max(1, Math.round(diff / interval)))
         : 1
     prefix[index] = prefix[index - 1]! + occupied
   }
@@ -70,24 +111,20 @@ function buildPrefix(
  * 读取序列的槽位前缀和与常规槽距。
  *
  * @param data 行情序列（按时间升序）
- * @returns 前缀和与槽距；同一数据修订的多帧查询共享同一个实例
+ * @param maxGapSlots 单次缺口最多占用的槽位；默认隐藏空档，同一数据可分别缓存多个上限
+ * @returns 前缀和与槽距；同一数据修订、同一上限的多帧查询共享同一个实例
  */
 export function resolveBarSlotPrefix(
   data: ReadonlyArray<{ timestamp: number }>,
+  maxGapSlots: number = MAX_GAP_SLOTS,
 ): BarSlotPrefix {
-  const first = data[0]?.timestamp
-  const last = data[data.length - 1]?.timestamp
-  const cached = prefixBySeries.get(data)
-  if (
-    cached !== undefined &&
-    cached.first === first &&
-    cached.last === last &&
-    cached.length === data.length
-  )
-    return cached.value
+  const limit = normalizeGapLimit(maxGapSlots)
+  const cache = readPrefixCache(data)
+  const cached = cache.byLimit.get(limit)
+  if (cached !== undefined) return cached
   const interval = resolveSeriesInterval(data)
-  const value = Object.freeze({ prefix: buildPrefix(data, interval), interval })
-  prefixBySeries.set(data, { first, last, length: data.length, value })
+  const value = Object.freeze({ prefix: buildPrefix(data, interval, limit), interval })
+  cache.byLimit.set(limit, value)
   return value
 }
 
@@ -100,6 +137,7 @@ export function resolveBarSlotPrefix(
 export function createIdentityBarSlots(length: number): BarSlots {
   const identity = (value: number): number => (Number.isFinite(value) ? value : Number.NaN)
   return Object.freeze({
+    maxGapSlots: MAX_GAP_SLOTS,
     lastSlot: length - 1,
     slotOfIndex: identity,
     indexAtSlot: identity,
@@ -110,7 +148,7 @@ export function createIdentityBarSlots(length: number): BarSlots {
 }
 
 /** 由每根 bar 的累计槽位构造映射；越界索引按一槽一根延续。 */
-function createBarSlots(prefix: ReadonlyArray<number>): BarSlots {
+function createBarSlots(prefix: ReadonlyArray<number>, maxGapSlots: number): BarSlots {
   const count = prefix.length
   const lastSlot = count === 0 ? -1 : prefix[count - 1]!
 
@@ -144,6 +182,7 @@ function createBarSlots(prefix: ReadonlyArray<number>): BarSlots {
   }
 
   return Object.freeze({
+    maxGapSlots,
     lastSlot,
     slotOfIndex,
     indexAtSlot,
@@ -159,23 +198,23 @@ function createBarSlots(prefix: ReadonlyArray<number>): BarSlots {
   })
 }
 
-/** 映射实例缓存；按首尾时间与长度失效，同一数据快照共享同一个对象。 */
-interface CachedSlots {
+/** 映射实例缓存；按首尾时间与长度失效，同一数据修订按槽位上限分别缓存。 */
+interface CachedBarSlots {
   readonly first: number | undefined
   readonly last: number | undefined
   readonly length: number
-  readonly slots: BarSlots
+  readonly byLimit: Map<number, BarSlots>
 }
 
-const slotsBySeries = new WeakMap<ReadonlyArray<{ timestamp: number }>, CachedSlots>()
+const slotsBySeries = new WeakMap<
+  ReadonlyArray<{ timestamp: number }>,
+  CachedBarSlots
+>()
 
-/**
- * 读取序列的索引 ↔ 槽位映射。
- *
- * @param data 行情序列（按时间升序）；槽距按首尾时间与长度缓存
- * @returns 只读映射；同一数据修订的多帧查询共享同一个实例
- */
-export function resolveBarSlots(data: ReadonlyArray<{ timestamp: number }>): BarSlots {
+/** 读取当前数据修订的槽位缓存条目；首尾时间或长度变化时整体重建。 */
+function readSlotsCache(
+  data: ReadonlyArray<{ timestamp: number }>,
+): CachedBarSlots {
   const first = data[0]?.timestamp
   const last = data[data.length - 1]?.timestamp
   const cached = slotsBySeries.get(data)
@@ -185,8 +224,33 @@ export function resolveBarSlots(data: ReadonlyArray<{ timestamp: number }>): Bar
     cached.last === last &&
     cached.length === data.length
   )
-    return cached.slots
-  const slots = createBarSlots(resolveBarSlotPrefix(data).prefix)
-  slotsBySeries.set(data, { first, last, length: data.length, slots })
+    return cached
+  const created: CachedBarSlots = {
+    first,
+    last,
+    length: data.length,
+    byLimit: new Map<number, BarSlots>(),
+  }
+  slotsBySeries.set(data, created)
+  return created
+}
+
+/**
+ * 读取序列的索引 ↔ 槽位映射。
+ *
+ * @param data 行情序列（按时间升序）
+ * @param maxGapSlots 单次缺口最多占用的槽位；默认隐藏空档
+ * @returns 只读映射；同一数据修订、同一上限的多帧查询共享同一个实例
+ */
+export function resolveBarSlots(
+  data: ReadonlyArray<{ timestamp: number }>,
+  maxGapSlots: number = MAX_GAP_SLOTS,
+): BarSlots {
+  const limit = normalizeGapLimit(maxGapSlots)
+  const cache = readSlotsCache(data)
+  const cached = cache.byLimit.get(limit)
+  if (cached !== undefined) return cached
+  const slots = createBarSlots(resolveBarSlotPrefix(data, limit).prefix, limit)
+  cache.byLimit.set(limit, slots)
   return slots
 }

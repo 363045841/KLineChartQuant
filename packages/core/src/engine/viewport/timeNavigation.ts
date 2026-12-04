@@ -45,14 +45,16 @@ export function projectTimeRange(
   bars: readonly Timestamped[],
   fromTime: number,
   toTime: number,
-  geometry: Omit<WindowFrameInput, 'startSlot' | 'slotCount'>,
+  geometry: Omit<WindowFrameInput, 'startSlot' | 'slotCount'> & {
+    readonly maxGapSlots: number
+  },
 ) {
   if (!Number.isFinite(fromTime) || !Number.isFinite(toTime) || toTime < fromTime) return null
   const start = indexAtOrAfter(bars, fromTime)
   const end = indexAtOrBefore(bars, toTime)
   if (start === null || end === null || end < start) return null
   // 窗口根数按槽位计算：窗口内的休市缺口会占掉留白宽度。
-  const slots = resolveBarSlots(bars)
+  const slots = resolveBarSlots(bars, geometry.maxGapSlots)
   const startSlot = slots.slotOfIndex(start)
   return resolveWindowFrame({
     ...geometry,
