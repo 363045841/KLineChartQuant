@@ -63,7 +63,7 @@ export function createRegisteredDataSource(source: MarketDataSource) {
   }
 
   const provider: MarketDataProvider = {
-    trades: source.trades,
+    footprint: source.footprint,
     timeShare: source.timeShare,
     timeShareRange: source.timeShareRange,
     tradingCalendar: source.tradingCalendar,

@@ -1,11 +1,15 @@
 /** 从已收盘 K 线振幅推导足迹图统一行高，输出最小价格跳动的整数倍。 */
+import {
+  FOOTPRINT_DEFAULT_PARAMS,
+  FOOTPRINT_ROW_MODES,
+  type FootprintParams,
+} from '../types.js'
 import { GENERIC_ERROR_CODES, KLineChartError } from '@/errors.js'
 import type { KLineData } from '@/foundation/types/price.js'
-import { FOOTPRINT_DEFAULT_PARAMS, FOOTPRINT_ROW_MODES, type FootprintParams } from '../types.js'
 
 /** 固定模式使用指定跳数；自动模式排除最后一根未收盘柱，并按目标行数取整。 */
 export function resolveRowTicks(
-  data: KLineData[],
+  data: readonly KLineData[],
   params: FootprintParams,
   tickSize: number,
 ): number {
@@ -23,6 +27,7 @@ export function resolveRowTicks(
   if (!Number.isSafeInteger(targetRows) || targetRows <= 0) {
     throw new KLineChartError(GENERIC_ERROR_CODES.INVALID_PARAM, '目标行数必须是正整数')
   }
+  // 自动行高只使用已收盘柱：最后一根仍在变化，纳入统计会让网格随实时更新抖动。
   const closed = data.slice(0, -1)
   if (closed.length === 0) return 1
   const samplePeriod = Math.min(period, closed.length)

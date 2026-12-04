@@ -29,7 +29,7 @@ const V1_API_BASE = '/api/v1/market-data'
 
 /** V1 协议端点路径；wire 契约的单一来源。 */
 export const V1_ENDPOINTS = {
-  tradesRange: `${V1_API_BASE}/trades/range`,
+  footprintRange: `${V1_API_BASE}/footprint/range`,
   /** 数据源相关端点基路径（probe / stream 在其下拼接 sourceId）。 */
   sources: `${V1_API_BASE}/sources`,
   instrumentsSearch: `${V1_API_BASE}/instruments/search`,
@@ -130,6 +130,40 @@ export interface ProtocolInstrumentSearchRequest {
 // 品种目录搜索结果
 export interface ProtocolInstrumentSearchResult {
   items: ReadonlyArray<ProtocolInstrumentDescriptor>
+}
+
+/** 足迹价格档位：tier 是档位索引，price = tier × rowSize；成交量与成交额同时返回。 */
+export interface ProtocolFootprintCell {
+  tier: string
+  price: string
+  bid: string
+  ask: string
+  bidTurnover: string
+  askTurnover: string
+}
+
+/** 单根 bar 的足迹聚合；cells 按价格档位升序。 */
+export interface ProtocolFootprintBar {
+  timestamp: number
+  from: number
+  to: number
+  cells: ReadonlyArray<ProtocolFootprintCell>
+}
+
+/** 足迹区间查询结果；applied 是后端实际扫描的闭开区间。 */
+export interface ProtocolFootprintSeries {
+  rowSize: string
+  volumeUnit: string
+  applied: { from: number; to: number }
+  bars: ReadonlyArray<ProtocolFootprintBar>
+}
+
+// 足迹请求：ranges 由图表按自己的 bar 边界切好，后端只负责按档位聚合
+export interface ProtocolFootprintRequest {
+  sourceId: string
+  instrument: ProtocolInstrumentReference
+  rowSize: string
+  ranges: ReadonlyArray<{ from: number; to: number }>
 }
 
 // K 线请求：beforeTimestamp 为可选的 UTC Unix 毫秒排他游标，不传时返回最新一页
@@ -244,15 +278,10 @@ export interface ProtocolTimeShareRangeSeries {
  * 返回统一解包后的 data 载荷，不掺领域映射逻辑
  */
 export interface MarketDataTransport {
-  fetchTradeRange?(
-    request: {
-      readonly sourceId: string
-      readonly instrument: ProtocolInstrumentReference
-      readonly from: number
-      readonly to: number
-    },
+  fetchFootprintRange?(
+    request: ProtocolFootprintRequest,
     signal?: AbortSignal,
-  ): Promise<import('../../trades/types.js').TradeBatch>
+  ): Promise<ProtocolFootprintSeries>
   // 探测指定数据源可用性
   probe(sourceId: string, signal?: AbortSignal): Promise<ProtocolSourceProbe>
   // 搜索数据源内的标准品种目录

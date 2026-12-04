@@ -19,6 +19,7 @@ import type {
   VolumeUnit,
 } from '../../types.js'
 import { InstrumentType, isFilterableInstrumentType } from '../../types.js'
+import type { FootprintSeries } from '../../../footprint/types.js'
 import {
   barsLimit,
   instrumentServes,
@@ -28,19 +29,81 @@ import {
 } from '../../capability.js'
 import type {
   MarketDataTransport,
+  ProtocolFootprintBar,
+  ProtocolFootprintCell,
+  ProtocolFootprintSeries,
   ProtocolInstrumentDescriptor,
   ProtocolKLineItem,
   ProtocolTimeShareItem,
 } from '../types.js'
 
 export interface MarketDataProviderOptions {
-  trades?: import('../../../trades/types.js').TradeDataSource
   // 数据源元信息；marketSessions 中声明的会话会注册进本地会话表
   source: DataSourceDescriptor
   // 传输实现，负责 wire 语义
   transport: MarketDataTransport
   // 成交量单位兜底推断；后端未返回 volumeUnit 时使用
   resolveVolumeUnit?: (instrument: InstrumentDescriptor) => VolumeUnit | undefined
+}
+
+/** 协议数组守卫；返回带元素类型的谓词，避免 Array.isArray 把元素退化成 any。 */
+function isProtocolFootprintBars(value: unknown): value is ReadonlyArray<ProtocolFootprintBar> {
+  return Array.isArray(value)
+}
+
+function isProtocolFootprintCells(value: unknown): value is ReadonlyArray<ProtocolFootprintCell> {
+  return Array.isArray(value)
+}
+
+/** 把协议足迹投影为领域模型；形状不合法视为协议错误，不做静默修补。 */
+function mapFootprintSeries(series: ProtocolFootprintSeries): FootprintSeries {
+  if (
+    typeof series.rowSize !== 'string' ||
+    series.rowSize === '' ||
+    !Number.isFinite(series.applied.from) ||
+    !Number.isFinite(series.applied.to) ||
+    !isProtocolFootprintBars(series.bars)
+  ) {
+    throw new KLineChartError(ERROR_CODES.FETCH_FAILED, '足迹响应头不符合协议')
+  }
+  const bars = series.bars.map((bar) => {
+    if (
+      !Number.isSafeInteger(bar.timestamp) ||
+      !Number.isFinite(bar.from) ||
+      !Number.isFinite(bar.to) ||
+      !isProtocolFootprintCells(bar.cells)
+    ) {
+      throw new KLineChartError(ERROR_CODES.FETCH_FAILED, '足迹 bar 不符合协议')
+    }
+    const cells = bar.cells.map((cell) => {
+      const tier = Number(cell.tier)
+      if (
+        !Number.isSafeInteger(tier) ||
+        typeof cell.price !== 'string' ||
+        typeof cell.bid !== 'string' ||
+        typeof cell.ask !== 'string' ||
+        typeof cell.bidTurnover !== 'string' ||
+        typeof cell.askTurnover !== 'string'
+      ) {
+        throw new KLineChartError(ERROR_CODES.FETCH_FAILED, '足迹档位不符合协议')
+      }
+      return {
+        tier,
+        price: cell.price,
+        bid: cell.bid,
+        ask: cell.ask,
+        bidTurnover: cell.bidTurnover,
+        askTurnover: cell.askTurnover,
+      }
+    })
+    return { timestamp: bar.timestamp, from: bar.from, to: bar.to, cells }
+  })
+  return {
+    rowSize: series.rowSize,
+    volumeUnit: series.volumeUnit,
+    applied: { from: series.applied.from, to: series.applied.to },
+    bars,
+  }
 }
 
 // 命中 A 股会话的品种按手（lot）计量的兜底规则。
@@ -142,7 +205,29 @@ export function createMarketDataProvider(options: MarketDataProviderOptions): Ma
 
   return {
     source,
-    trades: options.trades,
+    ...(transport.fetchFootprintRange
+      ? {
+          footprint: {
+            async fetch(query) {
+              const result = await transport.fetchFootprintRange!(
+                {
+                  sourceId: source.id,
+                  instrument: {
+                    id: query.instrument.id,
+                    symbol: query.instrument.symbol,
+                    exchange: query.instrument.exchange,
+                    providerRef: query.instrument.providerRef,
+                  },
+                  rowSize: query.rowSize,
+                  ranges: query.ranges,
+                },
+                query.signal,
+              )
+              return mapFootprintSeries(result)
+            },
+          },
+        }
+      : {}),
 
     // 探测只回答源是否可用；回报的声明只供展示与源列表，不写回路由状态。
     async probe(signal) {

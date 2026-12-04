@@ -30,7 +30,7 @@ import { LegendManager } from '../../legend/impl/LegendManager.js'
 import { RuntimeProjectionCoordinator } from '../../runtimeProjection/impl/runtimeProjectionCoordinator.js'
 import { PaneProjection } from '../../runtimeProjection/paneProjection.js'
 import { createPluginHost } from '../../../foundation/plugin/index.js'
-import { createFootprintRuntime } from '@/components/footprint/runtime/impl/createFootprintRuntime.js'
+import { createFootprintController } from '@/engine/footprint/index.js'
 import { CHART_RENDERERS_SERVICE, type ChartRendererAccess } from '../../../controllers/renderers/index.js'
 import { computed, type ReadonlySignal } from '../../../foundation/reactivity/signal.js'
 import { symbolInfoFromSpec } from '../../data/symbolInfo.js'
@@ -155,8 +155,6 @@ export function createChartServices(input: ChartGraphInput) {
           host.scheduleDraw()
         },
         showHistoryPrepend: (count) => historyHint.show(count, host.getLeftLoadBufferWidth()),
-        needsTrades: () => kernel.footprint.readonly.enabled.peek(),
-        updateTradeInput: (input) => kernel.data.actions.setTrades(input),
         scheduleDraw: (level) => host.scheduleDraw(level),
         resetInteraction: () => {
           host.getInteraction().reset()
@@ -179,16 +177,12 @@ export function createChartServices(input: ChartGraphInput) {
         kernel.settings.readonly.settings.peek().marketDataCacheMaxMiB,
       ),
     )
-    const disposeTradeDemand = kernel.footprint.readonly.enabled.subscribe(() =>
-      dataManager.reconcileTradeInput(),
-    )
-    const footprintRuntime: ReturnType<typeof createFootprintRuntime> = createFootprintRuntime({
-      input$: kernel.footprint.readonly.input,
-      commit: kernel.footprint.actions.commit,
+    const footprintController = createFootprintController({
+      data: runtime.data,
+      demand$: kernel.footprint.readonly.demand,
+      setSnapshot: (snapshot) => kernel.footprint.actions.setSnapshot(snapshot),
+      scheduleDraw: () => host.scheduleDraw(),
     })
-    const disposeFootprintDraw = kernel.footprint.readonly.renderState.subscribe(() =>
-      host.scheduleDraw(),
-    )
 
     // 对比品种唯一写原语；UI 与 Agent 共用同一实例。
     const comparisonCommands: ComparisonCommands = new ComparisonCommands({
@@ -538,11 +532,9 @@ export function createChartServices(input: ChartGraphInput) {
     axes,
     indicators,
     legend,
+    footprintController,
     runtimeProjection,
     objects,
-    footprintRuntime,
-    disposeTradeDemand,
-    disposeFootprintDraw,
     disposeSettingsProjection,
     activeDataError,
   }

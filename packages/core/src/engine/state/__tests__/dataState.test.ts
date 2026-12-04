@@ -9,6 +9,17 @@ import {
 } from '@/data/buffer/seriesSelection'
 import { ACTIVE_BUFFER_KIND, createDataState } from '../dataState'
 
+const testInstrument = {
+  id: 'gotdx:stock:600000',
+  source: 'gotdx',
+  symbol: '600000',
+  name: '600000',
+  instrumentType: 'stock',
+  exchange: 'SH',
+  providerRef: {},
+  capabilities: {},
+} as const
+
 const barsSelection: BarsSelection = {
   kind: SERIES_SELECTION_KIND.bars,
   instrumentKey: '["CN","SH","600000"]',
@@ -40,6 +51,7 @@ describe('dataState', () => {
     state.actions.applyActiveBufferSnapshot({
       kind: ACTIVE_BUFFER_KIND.bars,
       selection: barsSelection,
+      instrument: testInstrument,
       data: [{ timestamp: 1, open: 1, high: 1, low: 1, close: 1 }],
       loading: true,
       error: null,
@@ -63,6 +75,7 @@ describe('dataState', () => {
     state.actions.applyActiveBufferSnapshot({
       kind: ACTIVE_BUFFER_KIND.bars,
       selection: barsSelection,
+      instrument: testInstrument,
       data,
       loading: true,
       error: null,
@@ -73,6 +86,7 @@ describe('dataState', () => {
     state.actions.applyActiveBufferSnapshot({
       kind: ACTIVE_BUFFER_KIND.bars,
       selection: barsSelection,
+      instrument: testInstrument,
       data,
       loading: false,
       error: null,
@@ -85,6 +99,7 @@ describe('dataState', () => {
     state.actions.applyActiveBufferSnapshot({
       kind: ACTIVE_BUFFER_KIND.bars,
       selection: barsSelection,
+      instrument: testInstrument,
       data: [...data],
       loading: false,
       error: null,
@@ -100,6 +115,7 @@ describe('dataState', () => {
     state.actions.applyActiveBufferSnapshot({
       kind: ACTIVE_BUFFER_KIND.bars,
       selection: barsSelection,
+      instrument: testInstrument,
       data: [],
       loading: true,
       error: 'failed',
@@ -135,6 +151,7 @@ describe('dataState', () => {
     state.actions.applyActiveBufferSnapshot({
       kind: ACTIVE_BUFFER_KIND.timeShare,
       selection,
+      instrument: null,
       data: [{ timestamp: 1, price: 10, average: 10 }],
       loading: false,
       error: null,

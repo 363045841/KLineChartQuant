@@ -221,8 +221,8 @@ flowchart TB
 - `buffer/fetchScheduler.ts`：拉取调度，合并可见区缺口检查。
 - `provider/`：数据源注册表与路由（gotdx、binance、baostock、tradingview、mock），
   通过 `VITE_GOTDX_API_BASE_URL` 等配置连接外部后端。
-- `trades/`：逐笔成交领域：`TradeBuffer`（去重 + 已验证覆盖）与 `TradeDataSource`（历史 / 实时），
-  价格与数量走定点 `decimal`，供足迹图按 K 线边界聚合。
+- footprint/：足迹数据面：按 bar × 价格档位聚合的桶缓存与能力/查询契约；
+  成交聚合在 Connector 完成，前端不再保存逐笔成交。
 
 ### 3.5 渲染管线
 
@@ -301,7 +301,7 @@ flowchart TB
 前端对接代码：`packages/core/src/data/provider/impl/sources/gotdx.ts`、
 `packages/core/src/data/provider/impl/sources/binance.ts`、`packages/core/src/data/provider/impl/sources/mt5.ts`、
 `packages/core/src/data/provider/impl/sources/ths.ts`、
-`packages/core/src/data/stream/impl/sseTransport.ts`、`packages/core/src/data/trades/impl/tradeSource.ts`。
+`packages/core/src/data/stream/impl/sseTransport.ts`、`packages/core/src/data/footprint/impl/footprintBucketStore.ts`。
 Vite 开发代理 `/api/public` → `:8080`、
 `/api/stock` → `:8000`；Binance 前端直连 `Binance-Connector` 的 `:8091`（不经 Vite 代理）。
 `pnpm setup:backends` 可幂等克隆上述后端，`pnpm dev -c all` 一键启动

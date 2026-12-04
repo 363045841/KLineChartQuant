@@ -1,7 +1,10 @@
 /** 验证足迹图覆盖画布目标、价格行裁切和文字布局。 */
 import { describe, expect, it, vi } from 'vitest'
-import { createFootprintRenderState } from '@/components/footprint/__tests__/helpers/footprintTestKit.js'
-import type { FootprintBar, FootprintRenderState } from '@/components/footprint/types.js'
+import {
+  FOOTPRINT_TEXT_MODES,
+  type FootprintBar,
+  type FootprintRenderState,
+} from '@/components/footprint/types.js'
 import {
   createMockCanvasContext,
   createMockRenderContext,
@@ -9,13 +12,19 @@ import {
 } from '@/engine/__tests__/helpers/renderTestKit.js'
 import { computeFootprintPriceRange, createFootprintLayer } from '../footprint.js'
 
+/** 构造渲染状态；rowSize 是档位宽度，bars 与 K 线索引对齐。 */
+function renderState(rowSize: number, bars: ReadonlyArray<FootprintBar>): FootprintRenderState {
+  return {
+    textMode: FOOTPRINT_TEXT_MODES.BidAsk,
+    series: { rowSize: String(rowSize), bars },
+  }
+}
+
 /** 构造按固定价差排列的 Footprint 柱子，用于文本布局断言。 */
 function createRowBar(rowSize: number, cellCount: number, startPrice = 100): FootprintBar {
   return {
     timestamp: 1,
-    complete: true,
     delta: '0',
-    total: '0',
     cells: Array.from({ length: cellCount }, (_, index) => ({
       price: String(startPrice + index * rowSize),
       bid: '1',
@@ -30,7 +39,7 @@ describe('Footprint Layer', () => {
   it('paints both rows and labels on the canvas above GPU candles', () => {
     const mainCtx = createMockCanvasContext()
     const overlayCtx = createMockCanvasContext()
-    let state: FootprintRenderState | null = createFootprintRenderState(15, [createRowBar(15, 2)])
+    let state: FootprintRenderState | null = renderState(15, [createRowBar(15, 2)])
     expect(computeFootprintPriceRange(state, { start: 0, end: 1 })).toEqual({
       minPrice: 100,
       maxPrice: 130,
@@ -60,12 +69,10 @@ describe('Footprint Layer', () => {
   })
 
   it('clips a price row crossing the pane boundary instead of discarding it', () => {
-    const state = createFootprintRenderState(2, [
+    const state = renderState(2, [
       {
         timestamp: 1,
-        complete: false,
         delta: '1',
-        total: '1',
         cells: [{ price: '89', bid: '0', ask: '1', bidImbalance: false, askImbalance: false }],
       },
     ])
@@ -88,12 +95,10 @@ describe('Footprint Layer', () => {
   it.each([1, 1.25, 1.5, 2, 3])(
     'aligns all histogram edges after fractional scrolling at DPR=%s',
     (dpr) => {
-      const state = createFootprintRenderState(1.37, [
+      const state = renderState(1.37, [
         {
           timestamp: 1,
-          complete: true,
           delta: '0',
-          total: '0',
           cells: [
             {
               price: '100.23',
@@ -143,7 +148,7 @@ describe('Footprint Layer', () => {
     { rowSize: 9.7, expected: 0 },
   ])('renders $expected of 12 price-row labels at rowSize $rowSize', ({ rowSize, expected }) => {
     const cellCount = 12
-    const state = createFootprintRenderState(rowSize, [createRowBar(rowSize, cellCount)])
+    const state = renderState(rowSize, [createRowBar(rowSize, cellCount)])
     const ctx = createMockCanvasContext()
     vi.mocked(ctx.measureText).mockReturnValue({ ...ctx.measureText(''), width: 8 })
     paintTestLayer(

@@ -6,13 +6,4 @@ export type { LoadedTimeRange } from './buffer/types.js'
 export * from './stream/index.js'
 export * from './provider/impl/sources/index.js'
 export * from './provider/index.js'
-export type {
-  MarketTrade,
-  TradeBatch,
-  TradeDataSource,
-  TradeFrame,
-  TradeRange,
-  TradeSnapshot,
-  TradeStatus,
-  TradeStream,
-} from './trades/types.js'
+export * from './footprint/index.js'

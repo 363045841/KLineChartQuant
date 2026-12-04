@@ -15,9 +15,7 @@ import type {
   ProviderTimeShareSeries,
   TradingDate,
 } from '../provider/types.js'
-import type { TradeRange } from '../trades/types.js'
 
-import type { TradesSelection } from './seriesSelection.js'
 
 /** 已加载行情数据覆盖的时间范围。 */
 export interface LoadedTimeRange {
@@ -131,14 +129,6 @@ export interface UpdateBarsResult {
   readonly appendedCount: number
   readonly replacedCount: number
   readonly rejected: ReadonlyArray<KLineData>
-}
-
-/** 成交查询沿用公共请求生命周期，范围由成交完整性记录决定。 */
-export interface TradesCacheQuery {
-  readonly selection: TradesSelection
-  readonly instrument: InstrumentDescriptor
-  readonly range: TradeRange
-  readonly signal?: AbortSignal
 }
 
 /** K 线分页查询：按根数与排他上界读取。 */

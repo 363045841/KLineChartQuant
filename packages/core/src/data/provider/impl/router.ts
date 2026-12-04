@@ -117,7 +117,8 @@ function isValidTickSize(tickSize: number | undefined): boolean {
  * 描述不完整意味着可能来自过期或残缺的目录快照，不能直接沿用。
  */
 function isInstrumentDescriptorComplete(instrument: InstrumentDescriptor): boolean {
-  if (instrument.capabilities.trades?.raw) return isValidTickSize(instrument.tickSize)
+  /** 声明了足迹能力的品种必须带有效 tickSize，否则档位宽度无法计算。 */
+  if (instrument.capabilities.footprint?.history) return isValidTickSize(instrument.tickSize)
   return true
 }
 

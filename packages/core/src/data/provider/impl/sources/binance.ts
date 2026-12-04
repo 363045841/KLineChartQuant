@@ -8,5 +8,5 @@ export function createBinanceMarketDataProvider(
   registry: MarketDataProviderRegistry,
   options: HttpSourceOptions,
 ) {
-  return createHttpSource(dataSourceRegistry.binance, registry, { ...options, trades: true })
+  return createHttpSource(dataSourceRegistry.binance, registry, { ...options })
 }

@@ -1,4 +1,4 @@
-/** 十进制定点运算；只在绘制边界转换浮点数，不用浮点除法决定价格档位。 */
+/** 十进制定点运算；足迹档位宽度与价格格式化都在整数域完成，不用浮点除法。 */
 export interface Decimal {
   readonly units: bigint
   readonly scale: number

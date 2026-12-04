@@ -136,11 +136,11 @@ export function createHttpMarketDataTransport(options: HttpTransportOptions): Ma
   }
 
   return {
-    /** 成交时间范围；K 线共享同一份 envelope 与错误处理。 */
-    async fetchTradeRange(req, signal) {
-      return request<import('../../../trades/types.js').TradeBatch>(
+    /** 足迹区间查询；与 K 线共享同一份 envelope 与错误处理。 */
+    async fetchFootprintRange(req, signal) {
+      return request<import('../types.js').ProtocolFootprintSeries>(
         baseUrl(),
-        V1_ENDPOINTS.tradesRange,
+        V1_ENDPOINTS.footprintRange,
         { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(req), signal },
         fetchImpl,
         label,

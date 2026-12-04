@@ -39,7 +39,7 @@ describe('SourceRouter', () => {
       tickSize: 0.01,
       lotSize: 0.00001,
       currency: 'USDT',
-      capabilities: { ...baseInstrument.capabilities, trades: { raw: true, live: true } },
+      capabilities: { ...baseInstrument.capabilities, footprint: { history: true, live: true } },
     }
     let catalogCalls = 0
     registry.register(
@@ -85,7 +85,7 @@ describe('SourceRouter', () => {
       tickSize: 0.01,
       lotSize: 0.00001,
       currency: 'USDT',
-      capabilities: { ...baseInstrument.capabilities, trades: { raw: true, live: true } },
+      capabilities: { ...baseInstrument.capabilities, footprint: { history: true, live: true } },
     }
     let catalogCalls = 0
     registry.register(

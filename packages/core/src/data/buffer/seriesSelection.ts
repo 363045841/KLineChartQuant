@@ -21,7 +21,6 @@ export const LATEST_TRADING_DATE = 'latest'
 export const SERIES_SELECTION_KIND = {
   bars: 'bars',
   timeShare: 'timeShare',
-  trades: 'trades',
 } as const
 
 /** 当前图表消费的强类型序列选择。 */
@@ -40,13 +39,6 @@ export type SeriesSelection =
       readonly source: Source
       readonly tradingDate: TradingDateKey
     }
-
-/** 原始成交按品种和来源复用，不绑定 K 线周期或足迹参数。 */
-export interface TradesSelection {
-  readonly kind: typeof SERIES_SELECTION_KIND.trades
-  readonly instrumentKey: InstrumentKey
-  readonly source: Source
-}
 
 /** 按判别字段收窄后的 K 线选择。 */
 export type BarsSelection = Extract<SeriesSelection, { kind: typeof SERIES_SELECTION_KIND.bars }>
@@ -78,9 +70,7 @@ export function sourceFromSpec(spec: SymbolSpec): Source {
 }
 
 /** 生成可用于订阅表和兼容诊断字段的稳定选择键。 */
-export function seriesSelectionKey(selection: SeriesSelection | TradesSelection): string {
-  if (selection.kind === SERIES_SELECTION_KIND.trades)
-    return JSON.stringify([selection.kind, selection.instrumentKey, selection.source])
+export function seriesSelectionKey(selection: SeriesSelection): string {
   return selection.kind === SERIES_SELECTION_KIND.bars
     ? JSON.stringify([
         selection.kind,

@@ -14,6 +14,17 @@ import type { KLineData } from '@/foundation/types/price'
 import { createChartAgentController } from '../impl/chartAgentController'
 import type { ChartAgentToolDeps } from '../types'
 
+const TEST_INSTRUMENT = {
+  id: 'fixture:spot:TEST',
+  source: 'fixture',
+  symbol: 'TEST',
+  name: 'TEST',
+  instrumentType: 'crypto',
+  exchange: 'TEST',
+  providerRef: {},
+  capabilities: {},
+} as const
+
 const BAR_SELECTION = {
   kind: SERIES_SELECTION_KIND.bars,
   instrumentKey: 'TEST',
@@ -119,6 +130,7 @@ function publishBars(dataState: ReturnType<typeof createDataState>, bars = creat
   dataState.actions.applyActiveBufferSnapshot({
     kind: ACTIVE_BUFFER_KIND.bars,
     selection: BAR_SELECTION,
+    instrument: TEST_INSTRUMENT,
     data: bars,
     loading: false,
     error: null,

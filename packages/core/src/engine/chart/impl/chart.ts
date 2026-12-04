@@ -1,6 +1,6 @@
 import type { Bar, IndicatorMarketContext } from '@363045841yyt/klinechart-plot-contracts'
-import { createFootprintRuntime } from '@/components/footprint/runtime/impl/createFootprintRuntime.js'
 import type { SymbolSpec } from '@/data/symbolSpec.js'
+import type { FootprintController } from '@/engine/footprint/index.js'
 import { symbolSpecIdentityKey } from '@/engine/data/symbolIdentity.js'
 import type { ObjectAxesApi } from '@/engine/pane/axisTypes.js'
 import { PRICE_SERIES_AXIS_ID } from '@/engine/renderers/rendererIds.js'
@@ -168,7 +168,6 @@ export class Chart {
   private runtimeProjection: RuntimeProjectionCoordinator
   /** activeRenderers 到 Scene 可见性的唯一投影。 */
   private disposeActiveRendererProjection: (() => void) | null = null
-  private disposeTradeDemand: (() => void) | null = null
   private readonly selectionError = createSignal<string | null>(null)
   private readonly activeDataError: ReadonlySignal<string | null>
   private readonly timeNavigation: ChartTimeNavigation
@@ -179,8 +178,7 @@ export class Chart {
   get navigation(): ReadonlySignal<PlotNavigation> {
     return this.kernel.viewport.readonly.navigation
   }
-  private footprintRuntime: ReturnType<typeof createFootprintRuntime>
-  private disposeFootprintDraw: (() => void) | null = null
+  private readonly footprintController: FootprintController
   private disposeSettingsProjection: (() => void) | null = null
   /** 图例领域操作与展示投影的唯一入口。 */
   readonly legend: LegendManager
@@ -266,9 +264,7 @@ export class Chart {
     this.historyHint = services.historyHint
     this.dataManager = services.dataManager
     this.activeDataError = services.activeDataError
-    this.footprintRuntime = services.footprintRuntime
-    this.disposeTradeDemand = services.disposeTradeDemand
-    this.disposeFootprintDraw = services.disposeFootprintDraw
+    this.footprintController = services.footprintController
     this.comparisonCommands = services.comparisonCommands
     this.zoomController = services.zoomController
     this.theme = services.theme
@@ -915,11 +911,7 @@ export class Chart {
     this.disposeActiveRendererProjection?.()
     this.disposeActiveRendererProjection = null
     this.runtimeProjection.dispose()
-    this.disposeTradeDemand?.()
-    this.disposeTradeDemand = null
-    this.disposeFootprintDraw?.()
-    this.disposeFootprintDraw = null
-    this.footprintRuntime.dispose()
+    this.footprintController.dispose()
     this.disposeSettingsProjection?.()
     this.disposeSettingsProjection = null
     for (const dispose of this.disposeDrawingObjects) dispose()
