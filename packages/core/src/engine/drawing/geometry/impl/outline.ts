@@ -145,6 +145,32 @@ export function curveOutline(start: Point, end: Point, control: Point): Point[] 
 }
 
 /**
+ * 四分之一椭圆：以 origin 为中心，沿 +X/+Y 方向采样到 (rx, ry) 端点。
+ *
+ * 江恩方用它绘制从起点角出发的同心弧；负半径表示方向相反，与两个锚点的
+ * 对角方向保持一致。采样密度按弧长决定，缩放时保持平滑。
+ *
+ * @param origin 弧心（屏幕坐标）
+ * @param rx X 方向半径（可为负）
+ * @param ry Y 方向半径（可为负）
+ * @returns 从 (origin.x + rx, origin.y) 到 (origin.x, origin.y + ry) 的开放轮廓
+ */
+export function quarterEllipseOutline(origin: Point, rx: number, ry: number): Point[] {
+  if (!Number.isFinite(rx) || !Number.isFinite(ry) || (rx === 0 && ry === 0)) return []
+  const length = (Math.PI / 2) * (Math.abs(rx) + Math.abs(ry)) * 0.5
+  const count = segmentCount(length)
+  const points: Point[] = []
+  for (let index = 0; index <= count; index += 1) {
+    const angle = (Math.PI / 2) * (index / count)
+    points.push({
+      x: origin.x + rx * Math.cos(angle),
+      y: origin.y + ry * Math.sin(angle),
+    })
+  }
+  return points
+}
+
+/**
  * 旋转矩形：两个锚点确定基线，第三个锚点到基线的有符号距离确定宽度。
  *
  * @param a 基线起点

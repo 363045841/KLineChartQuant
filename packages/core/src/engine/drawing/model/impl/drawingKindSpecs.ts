@@ -4,7 +4,9 @@
  * 对象树、图例、工具栏、Agent schema、锚点物化、命中与轴标签都读这里的同一份形状。
  */
 
+import type { DrawingStyle } from '@/foundation/plugin/index.js'
 import { BUILTIN_DRAWING_TYPES, requireDrawingType } from '../../shape/registry.js'
+import type { DrawingStyleKey, ParamField } from '../../shape/types.js'
 import type { DrawingKind, DrawingObject } from '../../types.js'
 
 /** 全部种类，顺序即内置形状注册顺序。 */
@@ -24,9 +26,9 @@ export function resolveDrawingLabel(drawing: DrawingObject): string {
   return drawingKindName(drawing.kind)
 }
 
-/** 是否填充类：需要默认填充并参与内部命中。 */
-export function isFilledDrawingKind(kind: DrawingKind): boolean {
-  return requireDrawingType(kind).filled
+/** 是否支持填充：由样式声明决定，不再单独维护 filled 布尔。 */
+export function drawingSupportsFill(kind: DrawingKind): boolean {
+  return requireDrawingType(kind).styleSpec().editable().includes('fill')
 }
 
 /** 锚点投影到哪些轴。 */
@@ -34,9 +36,24 @@ export function drawingKindAxisLabels(kind: DrawingKind): 'both' | 'price' | 'ti
   return requireDrawingType(kind).axisLabels
 }
 
+/** 创建时使用的缺省样式。 */
+export function drawingKindDefaultStyle(kind: DrawingKind): DrawingStyle {
+  return requireDrawingType(kind).styleSpec().defaults()
+}
+
+/** 设置面板可编辑的样式字段。 */
+export function drawingKindStyleFields(kind: DrawingKind): readonly DrawingStyleKey[] {
+  return requireDrawingType(kind).styleSpec().editable()
+}
+
+/** 设置面板可编辑的参数声明。 */
+export function drawingKindParamFields(kind: DrawingKind): readonly ParamField[] {
+  return requireDrawingType(kind).params.fields()
+}
+
 /** 创建时写入的缺省参数。 */
 export function drawingKindDefaultParams(kind: DrawingKind): Readonly<Record<string, unknown>> {
-  return requireDrawingType(kind).defaultParams()
+  return requireDrawingType(kind).params.defaults()
 }
 
 /** 返回种类创建时自带的缺省标签；没有时返回 undefined。 */
@@ -57,9 +74,9 @@ export interface DrawingAnchorAxes {
   readonly price: boolean
 }
 
-/** 返回该 kind 的输入锚点轴；由第一个槽位的存储语义决定。 */
+/** 返回该 kind 的输入锚点轴；由第一个输入槽位的存储语义决定。 */
 export function drawingAnchorAxes(kind: DrawingKind): DrawingAnchorAxes {
-  const slot = requireDrawingType(kind).anchorSchema().slots[0]
+  const slot = requireDrawingType(kind).anchorSpec().inputs[0]
   if (slot?.storage === 'horizontal') return { time: false, price: true }
   if (slot?.storage === 'vertical') return { time: true, price: false }
   return { time: true, price: true }

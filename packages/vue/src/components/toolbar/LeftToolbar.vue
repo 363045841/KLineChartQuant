@@ -252,9 +252,10 @@
     MagnetMode,
   } from '@363045841yyt/klinechart-core/controllers'
   import {
-    type DrawingKind,
-    drawingKindName,
+    BUILTIN_DRAWING_TYPES,
+    type DrawingGroupId,
   } from '@363045841yyt/klinechart-core/engine/drawing'
+  import { DRAWING_GROUP_ICONS, DRAWING_TOOL_ICONS } from '@vue-src/components/toolbar/icons/drawingToolIcons.js'
   import CommandTooltip from '@vue-src/components/commands/CommandTooltip.vue'
   import type { DropMenuGroup } from '@vue-src/components/common/menu/DropMenu.vue'
   import MenuSurface from '@vue-src/components/common/menu/MenuSurface.vue'
@@ -266,23 +267,14 @@
   import { PROJECT_REPOSITORY_URL } from '@vue-src/productLinks.js'
   import { COMMIT_HASH, COMMIT_TIME, CORE_VERSION, VERSION } from '@vue-src/version.js'
   import { type Component, computed, ref, shallowRef, watch } from 'vue'
-  import IconTablerAlignJustified from '~icons/tabler/align-justified'
-  import IconTablerAngle from '~icons/tabler/angle'
-  import IconTablerArrowRight from '~icons/tabler/arrow-right'
-  import IconTablerArrowUpRight from '~icons/tabler/arrow-up-right'
   import IconTablerArrowsHorizontal from '~icons/tabler/arrows-horizontal'
   import IconTablerBrandGithub from '~icons/tabler/brand-github'
-  import IconTablerChartDots3 from '~icons/tabler/chart-dots-3'
-  import IconTablerChartLine from '~icons/tabler/chart-line'
   import IconTablerChevronRight from '~icons/tabler/chevron-right'
-  import IconTablerCircle from '~icons/tabler/circle'
   import IconTablerCode from '~icons/tabler/code'
   import IconTablerCommand from '~icons/tabler/command'
-  import IconTablerEqual from '~icons/tabler/equal'
   import IconTablerEraser from '~icons/tabler/eraser'
   import IconTablerEye from '~icons/tabler/eye'
   import IconTablerEyeOff from '~icons/tabler/eye-off'
-  import IconTablerInfoCircle from '~icons/tabler/info-circle'
   import IconTablerLock from '~icons/tabler/lock'
   import IconTablerLockOpen from '~icons/tabler/lock-open'
   import IconTablerMagnet from '~icons/tabler/magnet'
@@ -290,20 +282,9 @@
   import IconTablerMagnetOff from '~icons/tabler/magnet-off'
   import IconTablerMarquee2 from '~icons/tabler/marquee-2'
   import IconTablerMathFunction from '~icons/tabler/math-function'
-  import IconTablerMinus from '~icons/tabler/minus'
-  import IconTablerMinusVertical from '~icons/tabler/minus-vertical'
-  import IconTablerOvalVertical from '~icons/tabler/oval-vertical'
   import IconTablerPencil from '~icons/tabler/pencil'
-  import IconTablerPlus from '~icons/tabler/plus'
   import IconTablerPointer from '~icons/tabler/pointer'
-  import IconTablerRectangleVertical from '~icons/tabler/rectangle-vertical'
-  import IconTablerShape from '~icons/tabler/shape'
   import IconTablerTrash from '~icons/tabler/trash'
-  import IconTablerTriangle from '~icons/tabler/triangle'
-  import IconTablerTypography from '~icons/tabler/typography'
-  import IconTablerVectorBezier2 from '~icons/tabler/vector-bezier-2'
-  import IconTablerVectorBezierArc from '~icons/tabler/vector-bezier-arc'
-  import IconTablerX from '~icons/tabler/x'
   import { RANGE_SELECT_UI_TOOL_ID } from './toolbarToolIds.js'
 
   interface ToolDef {
@@ -313,70 +294,42 @@
     children?: ToolDef[]
   }
 
-  /** 绘图工具标题取种类声明，工具栏不再维护第二套名称。 */
-  function drawingToolTitle(kind: DrawingKind): string {
-    return drawingKindName(kind)
+  /** 分组标题属于展示层；图标与工具图标统一来自图标表。 */
+  const DRAWING_GROUP_META: Record<DrawingGroupId, { title: string; icon: Component }> = {
+    lines: { title: '线条', icon: DRAWING_GROUP_ICONS.lines },
+    channels: { title: '通道', icon: DRAWING_GROUP_ICONS.channels },
+    annotations: { title: '标注', icon: DRAWING_GROUP_ICONS.annotations },
+    shapes: { title: '形状', icon: DRAWING_GROUP_ICONS.shapes },
+    gann: { title: '江恩', icon: DRAWING_GROUP_ICONS.gann },
+    patterns: { title: '形态', icon: DRAWING_GROUP_ICONS.patterns },
   }
+  const DRAWING_GROUP_ORDER: readonly DrawingGroupId[] = [
+    'lines',
+    'channels',
+    'annotations',
+    'shapes',
+    'gann',
+    'patterns',
+  ]
 
-  /** 工具栏项：工具 ID 即图元种类，标题只从种类声明取。 */
-  function drawingTool(kind: DrawingKind, icon: Component): ToolDef {
-    return { id: kind, title: drawingToolTitle(kind), icon }
+  /** 按注册表分组生成工具栏项；新增 kind 只需要补图标。 */
+  function buildDrawingGroups(): ToolDef[] {
+    const groups: ToolDef[] = []
+    for (const group of DRAWING_GROUP_ORDER) {
+      const meta = DRAWING_GROUP_META[group]
+      const children = BUILTIN_DRAWING_TYPES.filter((type) => type.group === group).map(
+        (type) => ({ id: type.kind, title: type.label, icon: DRAWING_TOOL_ICONS[type.kind] }),
+      )
+      if (children.length === 0) continue
+      groups.push({ id: group, title: meta.title, icon: meta.icon, children })
+    }
+    return groups
   }
 
   const primaryTools: ToolDef[] = [
     { id: CURSOR_DRAWING_TOOL_ID, title: '光标', icon: IconTablerPointer },
     { id: BOX_SELECT_DRAWING_TOOL_ID, title: '框选', icon: IconTablerMarquee2 },
-    {
-      id: 'lines',
-      title: '线条',
-      icon: IconTablerChartLine,
-      children: [
-        drawingTool('trend-line', IconTablerChartLine),
-        drawingTool('ray', IconTablerArrowUpRight),
-        drawingTool('extended-line', IconTablerArrowsHorizontal),
-        drawingTool('horizontal-line', IconTablerMinus),
-        drawingTool('horizontal-ray', IconTablerArrowRight),
-        drawingTool('vertical-line', IconTablerMinusVertical),
-        drawingTool('cross-line', IconTablerPlus),
-        drawingTool('info-line', IconTablerInfoCircle),
-        drawingTool('trendangle', IconTablerAngle),
-      ],
-    },
-    {
-      id: 'channels',
-      title: '通道',
-      icon: IconTablerEqual,
-      children: [
-        drawingTool('parallel-channel', IconTablerEqual),
-        drawingTool('regression-channel', IconTablerChartDots3),
-        drawingTool('flat-line', IconTablerAngle),
-        drawingTool('disjoint-channel', IconTablerX),
-      ],
-    },
-    {
-      id: 'annotations',
-      title: '标注',
-      icon: IconTablerShape,
-      children: [
-        drawingTool('fib-retracement', IconTablerAlignJustified),
-        drawingTool('rectangle', IconTablerShape),
-        drawingTool('arrow', IconTablerArrowUpRight),
-        drawingTool('label', IconTablerTypography),
-      ],
-    },
-    {
-      id: 'shapes',
-      title: '形状',
-      icon: IconTablerTriangle,
-      children: [
-        drawingTool('triangle', IconTablerTriangle),
-        drawingTool('ellipse', IconTablerOvalVertical),
-        drawingTool('circle', IconTablerCircle),
-        drawingTool('arc', IconTablerVectorBezierArc),
-        drawingTool('curve', IconTablerVectorBezier2),
-        drawingTool('rotatedrect', IconTablerRectangleVertical),
-      ],
-    },
+    ...buildDrawingGroups(),
     { id: RANGE_SELECT_UI_TOOL_ID, title: '区间选择', icon: IconTablerArrowsHorizontal },
   ]
   const deleteGroup: ToolDef = {

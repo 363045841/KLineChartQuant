@@ -19,6 +19,40 @@
           />
         </div>
       </template>
+      <template v-else-if="activeTab === 'params'">
+        <div
+          v-for="(level, index) in levels"
+          :key="index"
+          class="level-row"
+        >
+          <input
+            type="checkbox"
+            class="level-row__enabled"
+            :checked="level.enabled"
+            aria-label="启用档位"
+            @change="updateLevel(index, { enabled: checkedValue($event) })"
+          />
+          <input
+            class="level-row__label"
+            :value="level.label"
+            aria-label="档位标签"
+            @change="updateLevel(index, { label: stringValue($event) })"
+          />
+          <input
+            class="level-row__ratio"
+            type="number"
+            step="0.001"
+            :value="level.ratio"
+            aria-label="档位比例"
+            @change="updateLevel(index, { ratio: numberValue($event) })"
+          />
+          <ColorPicker
+            :model-value="level.color"
+            label="档位颜色"
+            @update:model-value="updateLevel(index, { color: $event })"
+          />
+        </div>
+      </template>
       <div v-else-if="textTarget" class="text-settings">
         <label v-if="textTargets.length > 1" class="text-row">
           <span>标注目标</span>
@@ -101,6 +135,8 @@
   } from '@363045841yyt/klinechart-core/controllers'
   import {
     captureDrawingTemplate,
+    drawingKindParamFields,
+    drawingKindStyleFields,
     resolveTemplateLabel,
     resolveTemplateStyle,
     templateStyleFields,
@@ -115,7 +151,6 @@
   import {
     type DrawingColorField,
     drawingColorFields,
-    drawingSettingsConfigs,
   } from '@vue-src/components/drawing/settings/config.js'
   import DrawingTemplateSaveDialog from '@vue-src/components/drawing/settings/DrawingTemplateSaveDialog.vue'
   import { useDrawingTemplates } from '@vue-src/composables/chart/useDrawingTemplates.js'
@@ -135,13 +170,62 @@
     close: []
     updateStyle: [style: Partial<DrawingStyle>]
     updateText: [target: DrawingLabelTarget, text: string, position: DrawingLabelPosition]
+    updateParams: [params: Record<string, unknown>]
   }>()
-  const activeTab = ref<'style' | 'text'>('style')
+  const activeTab = ref<'style' | 'params' | 'text'>('style')
   const { panelId, panelAttrs } = useTabPanel(() => activeTab.value)
-  const config = computed(() => drawingSettingsConfigs[props.drawing.kind])
   const visibleStyleFields = computed(() =>
-    config.value.style.filter((field) => props.editableStyleKeys.includes(field)),
+    drawingKindStyleFields(props.drawing.kind)
+      .filter((field): field is DrawingColorField => field === 'fill' || field === 'stroke')
+      .filter((field) => props.editableStyleKeys.includes(field)),
   )
+
+  /** 可编辑档位的最小形状；参数已在文档写入时校验，这里只做 UI 边界的收窄。 */
+  type DrawingLevel = {
+    ratio: number
+    color: string
+    enabled: boolean
+    label: string
+  }
+  function isDrawingLevel(value: unknown): value is DrawingLevel {
+    if (typeof value !== 'object' || value === null) return false
+    const level = value as Record<string, unknown>
+    return (
+      typeof level.ratio === 'number' &&
+      typeof level.color === 'string' &&
+      typeof level.enabled === 'boolean' &&
+      typeof level.label === 'string'
+    )
+  }
+  const paramFields = computed(() => drawingKindParamFields(props.drawing.kind))
+  const levelField = computed(() =>
+    paramFields.value.find((field) => field.kind === 'levelList'),
+  )
+  const levels = computed<DrawingLevel[]>(() => {
+    const key = levelField.value?.key
+    if (!key) return []
+    const raw = props.drawing.params[key]
+    return Array.isArray(raw) ? raw.filter(isDrawingLevel) : []
+  })
+  function updateLevel(index: number, patch: Partial<DrawingLevel>): void {
+    const key = levelField.value?.key
+    if (!key) return
+    emit('updateParams', {
+      ...props.drawing.params,
+      [key]: levels.value.map((level, current) =>
+        current === index ? { ...level, ...patch } : level,
+      ),
+    })
+  }
+  function stringValue(event: Event): string {
+    return (event.target as HTMLInputElement).value
+  }
+  function numberValue(event: Event): number {
+    return Number((event.target as HTMLInputElement).value)
+  }
+  function checkedValue(event: Event): boolean {
+    return (event.target as HTMLInputElement).checked
+  }
   const templateFields = computed(() => templateStyleFields(props.editableStyleKeys))
   const { textTargets, textTarget, textDraft, textPosition, updateText, setTextPosition } =
     useDrawingSettingsText(
@@ -154,6 +238,7 @@
   }
   const tabs = computed(() => [
     { id: 'style' as const, label: '样式' },
+    ...(levelField.value ? [{ id: 'params' as const, label: '档位' }] : []),
     ...(textTarget.value ? [{ id: 'text' as const, label: '文本' }] : []),
   ])
   const alignmentOptions = [
@@ -248,6 +333,41 @@
     padding-inline: var(--base-modal-content-inset);
     font-size: 13px;
     cursor: pointer;
+  }
+
+  .level-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) 96px auto;
+    align-items: center;
+    gap: 8px;
+    padding-block: 6px;
+    padding-inline: var(--base-modal-content-inset);
+    font-size: 13px;
+  }
+
+  .level-row input[type='text'],
+  .level-row input:not([type]) {
+    min-width: 0;
+    padding: 4px 6px;
+    border: 1px solid var(--klc-color-ui-border);
+    border-radius: 4px;
+    background: var(--klc-color-ui-surface);
+    color: var(--klc-color-ui-text);
+    font: inherit;
+  }
+
+  .level-row__ratio {
+    min-width: 0;
+    padding: 4px 6px;
+    border: 1px solid var(--klc-color-ui-border);
+    border-radius: 4px;
+    background: var(--klc-color-ui-surface);
+    color: var(--klc-color-ui-text);
+    font: inherit;
+  }
+
+  .level-row__enabled {
+    accent-color: var(--klc-color-ui-accent);
   }
 
   .text-row {

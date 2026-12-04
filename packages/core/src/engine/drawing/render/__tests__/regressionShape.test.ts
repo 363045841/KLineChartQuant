@@ -2,8 +2,10 @@
 
 import { drawingAnchorPrice } from '@363045841yyt/klinechart-plot-contracts'
 import { describe, expect, it } from 'vitest'
+import { createDrawingComputeContext } from '../../__tests__/helpers/drawingTestKit'
 import { DrawingTypeRegistry, registerBuiltinDrawingTypes } from '../../shape/registry'
-import type { DrawingComputeContext, ResolvedDrawingObject } from '../../types'
+import type { ResolvedDrawingObject } from '../../types'
+import type { DrawingProjection } from '../../shape/types'
 
 const registry = new DrawingTypeRegistry()
 registerBuiltinDrawingTypes(registry)
@@ -18,20 +20,13 @@ const DATA = Array.from({ length: 10 }, (_, index) => ({
   volume: 1,
 }))
 
-function context(): DrawingComputeContext {
+function context(): DrawingProjection {
   return {
-    pane: { id: 'main', top: 0, height: 400 } as DrawingComputeContext['pane'],
-    visibleData: DATA,
+    ...createDrawingComputeContext((anchor) => ({
+      x: anchor.index * 20,
+      y: 400 - drawingAnchorPrice(anchor),
+    })),
     seriesData: DATA,
-    range: { start: 0, end: DATA.length },
-    kLinePositions: [],
-    kLineCenters: [],
-    kWidth: 8,
-    kGap: 2,
-    dpr: 1,
-    paneWidth: 800,
-    viewport: { scrollLeft: 0, plotWidth: 800, plotHeight: 400 },
-    toScreen: (anchor) => ({ x: anchor.index * 20, y: 400 - drawingAnchorPrice(anchor) }),
   }
 }
 
@@ -69,7 +64,7 @@ describe('regression channel shape', () => {
   })
 
   it('锚点槽位只放开时间轴', () => {
-    const schema = registry.get('regression-channel')!.anchorSchema()
-    expect(schema.slots.map((slot) => slot.free)).toEqual(['x', 'x'])
+    const spec = registry.get('regression-channel')!.anchorSpec()
+    expect(spec.slots.map((slot) => slot.free)).toEqual(['x', 'x'])
   })
 })

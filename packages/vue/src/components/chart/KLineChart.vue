@@ -351,6 +351,7 @@
       :editable-style-keys="editingDrawingStyleKeys"
       @update-style="onUpdateEditingDrawingStyle"
       @update-text="onUpdateEditingDrawingText"
+      @update-params="onUpdateEditingDrawingParams"
       @close="showDrawingSettingsDialog = false"
     />
     <DrawingTemplateSaveDialog
@@ -1279,6 +1280,11 @@
 
   function onUpdateEditingDrawingStyle(style: Partial<DrawingStyle>) {
     if (editingDrawing.value) controller.value?.updateBatch([editingDrawing.value.id], { style })
+  }
+  function onUpdateEditingDrawingParams(params: Record<string, unknown>) {
+    const drawing = editingDrawing.value
+    if (!drawing) return
+    controller.value?.updateDrawing({ ...drawing, params })
   }
   function openDrawingSettings(drawingId: string) {
     editingDrawingId.value = drawingId

@@ -20,18 +20,14 @@ import type {
 } from '../types.js'
 import { areAnchorsIdentical, isDrawingLocked, isDrawingMovementLocked } from './drawingAccess.js'
 import {
-  drawingAnchorAxes,
   drawingKindDefaultLabels,
-  drawingKindDefaultParams,
-  isFilledDrawingKind,
+  drawingSupportsFill,
 } from './drawingKindSpecs.js'
+import { requireDrawingType } from '../../shape/registry.js'
+import type { AnchorStorage } from '../../shape/types.js'
 import { normalizeDrawingLabels } from './drawingLabels.js'
 import { belongsToDrawingSymbol, bindDrawingSymbol } from './drawingScope.js'
-import {
-  getDrawingAnchorCount,
-  getDrawingInputAnchorCount,
-  materializeDrawingAnchors,
-} from './materializeAnchors.js'
+import { materializeDrawingAnchors } from './materializeAnchors.js'
 
 /** 可批量修改的样式字段全集 */
 const DRAWING_STYLE_KEYS: ReadonlyArray<DrawingStyleKey> = [
@@ -54,31 +50,20 @@ function resolveHorizontalAnchor(input: DrawingAnchorCommandInput): PersistedDra
   }
 }
 
-/** 水平线锚点只要求类型正确且价格有限。 */
-function isHorizontalAnchorValid(anchor: PersistedDrawingAnchor): boolean {
-  return anchor.type === 'horizontal' && Number.isFinite(anchor.price)
-}
-
-/** 垂直线锚点必须有可解析时间。 */
-function isVerticalAnchorValid(anchor: PersistedDrawingAnchor): boolean {
-  return anchor.type === 'vertical' && Number.isFinite(Number(anchor.time))
-}
-
-/** 普通点锚点同时需要时间与价格。 */
-function isPointAnchorValid(anchor: PersistedDrawingAnchor): boolean {
+/** 按锚点槽位的存储语义校验坐标，不在文档层按 kind 分派。 */
+function isAnchorStorageValid(anchor: PersistedDrawingAnchor, storage: AnchorStorage): boolean {
+  if (storage === 'horizontal') {
+    return anchor.type === 'horizontal' && Number.isFinite(anchor.price)
+  }
+  if (storage === 'vertical') {
+    return anchor.type === 'vertical' && Number.isFinite(Number(anchor.time))
+  }
   return (
     anchor.type !== 'horizontal' &&
     anchor.type !== 'vertical' &&
     Number.isFinite(anchor.price) &&
     Number.isFinite(Number(anchor.time))
   )
-}
-
-/** 按图元种类校验锚点的类型、时间与价格语义。 */
-function isAnchorValid(drawing: DrawingObject, anchor: PersistedDrawingAnchor): boolean {
-  if (drawing.kind === 'horizontal-line') return isHorizontalAnchorValid(anchor)
-  if (drawing.kind === 'vertical-line') return isVerticalAnchorValid(anchor)
-  return isPointAnchorValid(anchor)
 }
 
 /** 校验锚点价格为有限数；缺失与非有限值都按同一种领域错误处理。 */
@@ -177,6 +162,8 @@ export class DrawingDocument {
       )
     }
     const anchors = this.resolveAnchors(input.kind, input.anchors)
+    const type = requireDrawingType(input.kind)
+    const params = type.params.parse(input.params ?? {})
     return this.createAndSelect([
       {
         id: `drawing-${generateUUID()}`,
@@ -191,14 +178,16 @@ export class DrawingDocument {
           ? {}
           : { timeframeVisibility: input.timeframeVisibility }),
         anchors,
-        params: input.params ?? drawingKindDefaultParams(input.kind),
+        params,
         labels: normalizeDrawingLabels(
           input.kind,
           input.labels ?? drawingKindDefaultLabels(input.kind),
-          input.params,
+          params,
         ),
         style: {
-          ...(isFilledDrawingKind(input.kind) ? { fillOpacity: DEFAULT_DRAWING_FILL_OPACITY } : {}),
+          ...(drawingSupportsFill(input.kind)
+            ? { fillOpacity: DEFAULT_DRAWING_FILL_OPACITY }
+            : {}),
           ...input.style,
         },
       },
@@ -256,10 +245,11 @@ export class DrawingDocument {
     return this.writeDrawing(applyDrawingPatch(current, { ...patch, anchors }))
   }
 
-  /** 无策略的原子快照写入，仅校验 id/kind/pane 匹配。 */
+  /** 无策略的原子快照写入，仅校验 id/kind/pane 匹配；参数在这里统一解析。 */
   private writeDrawing(drawing: DrawingObject): DrawingObject | null {
     return this.objects.update({
       ...drawing,
+      params: requireDrawingType(drawing.kind).params.parse(drawing.params),
       labels: normalizeDrawingLabels(drawing.kind, drawing.labels, drawing.params),
     })
   }
@@ -300,8 +290,9 @@ export class DrawingDocument {
     drawing: DrawingObject,
     anchors: ReadonlyArray<PersistedDrawingAnchor>,
   ): boolean {
-    if (anchors.length !== getDrawingAnchorCount(drawing.kind)) return false
-    return anchors.every((anchor) => isAnchorValid(drawing, anchor))
+    const slots = requireDrawingType(drawing.kind).anchorSpec().slots
+    if (anchors.length !== slots.length) return false
+    return anchors.every((anchor, index) => isAnchorStorageValid(anchor, slots[index]!.storage))
   }
 
   /** 返回一批图元共同拥有的样式字段。 */
@@ -310,7 +301,7 @@ export class DrawingDocument {
     if (drawings.length === 0) return Object.freeze([])
     // 通道类的填充能力由 kind 固有（渲染端必有 area 图元，fill 缺省时从 stroke 派生），
     // 因此全通道类集合的 fill 总是可批量修改，不依赖 style 上是否显式存在该键。
-    const fillSupported = drawings.every((drawing) => isFilledDrawingKind(drawing.kind))
+    const fillSupported = drawings.every((drawing) => drawingSupportsFill(drawing.kind))
     return Object.freeze(
       DRAWING_STYLE_KEYS.filter(
         (key) =>
@@ -394,6 +385,7 @@ export class DrawingDocument {
     this.objects.replaceAll(
       committed.map((drawing) => ({
         ...bindDrawingSymbol(drawing, this.dependencies.getSymbolKey()),
+        params: requireDrawingType(drawing.kind).params.parse(drawing.params),
         anchors: materializeDrawingAnchors(
           drawing.kind,
           drawing.anchors,
@@ -409,7 +401,8 @@ export class DrawingDocument {
     kind: DrawingKind,
     inputs: ReadonlyArray<DrawingAnchorCommandInput>,
   ): PersistedDrawingAnchor[] {
-    const required = getDrawingInputAnchorCount(kind)
+    const spec = requireDrawingType(kind).anchorSpec()
+    const required = spec.inputs.length
     if (inputs.length !== required) {
       throw new KLineChartError(
         DRAWING_ERROR_CODES.INVALID_ANCHOR_COUNT,
@@ -417,21 +410,19 @@ export class DrawingDocument {
         { details: { kind, expected: required, actual: inputs.length } },
       )
     }
-    return materializeDrawingAnchors(
-      kind,
-      inputs.map((input) => this.resolveAnchor(kind, input)),
+    return spec.materialize(
+      inputs.map((input, index) => this.resolveAnchor(spec.inputs[index]!.storage, input)),
       () => `anchor-${generateUUID()}`,
     )
   }
 
-  /** 解析单个声明式锚点，按图元种类声明的坐标轴持久化。 */
+  /** 解析单个声明式锚点，按输入槽位的存储语义持久化。 */
   private resolveAnchor(
-    kind: DrawingKind,
+    storage: AnchorStorage,
     input: DrawingAnchorCommandInput,
   ): PersistedDrawingAnchor {
-    const axes = drawingAnchorAxes(kind)
-    if (!axes.price) return this.resolveVerticalAnchor(input)
-    if (!axes.time) return resolveHorizontalAnchor(input)
+    if (storage === 'vertical') return this.resolveVerticalAnchor(input)
+    if (storage === 'horizontal') return resolveHorizontalAnchor(input)
     return this.resolvePointAnchor(input)
   }
 

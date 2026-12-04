@@ -16,8 +16,10 @@ import type {
 import type { ActiveMagnetMode, MagnetSnapConfig } from '../../magnet/types.js'
 import { MagnetMode } from '../../magnet/types.js'
 import { isDrawingMovementLocked } from '../../model/impl/drawingAccess.js'
+import { drawingKindDefaultStyle } from '../../model/impl/drawingKindSpecs.js'
 import { filterDrawingsInScope } from '../../model/impl/drawingScope.js'
 import { getDrawingInputAnchorCount } from '../../model/impl/materializeAnchors.js'
+import { requireDrawingType } from '../../shape/registry.js'
 import {
   clearDrawingSelection,
   toggleDrawingSelection,
@@ -34,11 +36,11 @@ import type {
 import { BOX_SELECT_DRAWING_TOOL_ID, CURSOR_DRAWING_TOOL_ID } from '../types.js'
 import { AnchorCollector } from './AnchorCollector.js'
 import { DragHandler } from './DragHandler.js'
-import { drawingToolStyle } from './drawingToolStyle.js'
 import { HitTester } from './HitTester.js'
 import { PreviewRenderer } from './PreviewRenderer.js'
 import { drawingIntersectsSelectionMarquee, hasSelectionMarqueeArea } from './selectionMarquee.js'
 import { toSnapIndicator } from './snapIndicator.js'
+import { isDrawingToolId } from './toolConfig.js'
 
 /** 命中标签后供宿主渲染就地编辑器的几何快照；与 HitTester 的命中结果同一类型。 */
 export type DrawingLineLabelTarget = LineLabelTarget
@@ -245,7 +247,7 @@ export class DrawingInteractionController {
       return true
     }
 
-    if (anchorCount === 2 || anchorCount === 3) {
+    if (anchorCount > 1) {
       if (this.pendingPaneId === null) this.pendingPaneId = pointer.paneId
       const result = this.anchorCollector.addAnchor(pointer, activeTool)
       if (result) {
@@ -356,10 +358,12 @@ export class DrawingInteractionController {
    * 不再因落点解析失败而抹掉预览。首个锚点仍要求落在有效 Pane 内。
    */
   private resolvePlacementOptions(e: PointerEvent): ResolveDrawingPointerOptions {
+    const activeTool = this.getActiveTool()
     const options: ResolveDrawingPointerOptions = {
       snapToSlot: true,
       ...this.resolvePlacementModifiers(e, this.resolveDraftAngleOrigin()),
-      clampDataEnd: this.getActiveTool() === 'regression-channel',
+      clampDataEnd:
+        isDrawingToolId(activeTool) && requireDrawingType(activeTool).clampAnchorToDataEnd,
     }
     return this.pendingPaneId === null ? options : { ...options, clampPaneId: this.pendingPaneId }
   }
@@ -666,7 +670,7 @@ export class DrawingInteractionController {
               price: anchor.price,
             },
       ),
-      style: drawingToolStyle(),
+      style: drawingKindDefaultStyle(kind),
     })
   }
 }

@@ -1,35 +1,59 @@
-/** 预览只构造统一图形模型，锚点使用公开坐标服务已经解析的绝对时间。 */
+/** 预览只构造统一图形模型；锚点使用公开坐标服务已经解析的绝对时间。 */
+
 import type { DrawingStyle } from '@363045841yyt/klinechart-plot-contracts'
 import { DEFAULT_DRAWING_FILL_OPACITY } from '@/foundation/tokens/index.js'
 import type { InteractionDrawingAnchor } from '../../geometry/types.js'
-import {
-  drawingAnchorAxes,
-  drawingKindDefaultLabels,
-  drawingKindDefaultParams,
-  isFilledDrawingKind,
-} from '../../model/impl/drawingKindSpecs.js'
-import { materializeDrawingAnchors } from '../../model/impl/materializeAnchors.js'
+import { drawingSupportsFill } from '../../model/impl/drawingKindSpecs.js'
+import { requireDrawingType } from '../../shape/registry.js'
+import type { AnchorSlot } from '../../shape/types.js'
 import { PREVIEW_ID } from '../../session/impl/DrawingSessionOverlay.js'
-import type { DrawingObject, DrawingKind, DrawingWorkspaceId } from '../../types.js'
+import type {
+  DrawingKind,
+  DrawingObject,
+  DrawingWorkspaceId,
+  PersistedDrawingAnchor,
+} from '../../types.js'
 import type { DrawingToolId } from '../types.js'
-import { drawingToolStyle } from './drawingToolStyle.js'
-import { getDrawingInputAnchorCount } from '../../model/impl/materializeAnchors.js'
 import { isDrawingToolId } from './toolConfig.js'
 
-/** 预览沿用工具自身的线型；通道类额外给出填充透明度，不改变描边样式。 */
-function previewStyle(withFill: boolean): DrawingStyle {
-  const style = drawingToolStyle()
-  return withFill ? { ...style, fillOpacity: DEFAULT_DRAWING_FILL_OPACITY } : style
+/** 把一次落点按输入槽位转换为持久锚点；预览沿用同一坐标语义。 */
+function toPersistedAnchor(
+  anchor: InteractionDrawingAnchor,
+  slot: AnchorSlot,
+  index: number,
+): PersistedDrawingAnchor {
+  const id = `${PREVIEW_ID}-a${index}`
+  if (slot.storage === 'horizontal') {
+    return { id, type: 'horizontal', price: anchor.price }
+  }
+  if (slot.storage === 'vertical') {
+    return { id, type: 'vertical', time: anchor.time }
+  }
+  return { id, type: 'point', time: anchor.time, price: anchor.price }
+}
+
+/** 预览样式取形状自身的默认样式；支持填充的种类补上缺省透明度。 */
+function previewStyle(kind: DrawingKind): DrawingStyle {
+  const style = requireDrawingType(kind).styleSpec().defaults()
+  return drawingSupportsFill(kind)
+    ? { ...style, fillOpacity: DEFAULT_DRAWING_FILL_OPACITY }
+    : style
 }
 
 /**
- * Constructs preview DrawingObject instances for various tool types.
- * Pure construction — no side effects, no adapter calls.
+ * 构造预览图元。
+ *
+ * 交互层只负责收集输入；预览把「已落锚点 + 当前指针」按输入槽位截断后交给形状，
+ * 形状能画多少就画多少。没有数量分支，也没有借用其他 kind 的假预览。
  */
 export class PreviewRenderer {
   /**
-   * Build a preview drawing from the current tool state and pointer anchor.
-   * @returns a preview DrawingObject, or null if the state is insufficient for a preview.
+   * @param activeTool 当前绘图工具
+   * @param pendingAnchors 已落下的输入锚点
+   * @param currentAnchor 当前指针锚点
+   * @param paneId 目标 Pane
+   * @param workspaceId 工作区
+   * @param symbolKey 标的身份
    */
   buildPreview(
     activeTool: DrawingToolId,
@@ -41,167 +65,51 @@ export class PreviewRenderer {
   ): DrawingObject | null {
     if (!isDrawingToolId(activeTool)) return null
     const kind = activeTool
-    const anchorCount = getDrawingInputAnchorCount(kind)
+    const type = requireDrawingType(kind)
+    const spec = type.anchorSpec()
     const identity = symbolKey === undefined ? {} : { symbolKey }
 
-    if (anchorCount === 1) {
-      return {
-        ...this.buildSingleAnchorPreview(kind, currentAnchor, paneId),
-        workspaceId,
-        ...identity,
-      }
-    }
-
-    if (anchorCount === 2) {
-      if (pendingAnchors.length < 1) return null
-      return {
-        ...this.buildDoubleAnchorPreview(kind, pendingAnchors[0]!, currentAnchor, paneId),
-        workspaceId,
-        ...identity,
-      }
-    }
-
-    // Triple anchor tools
-    const preview = this.buildTripleAnchorPreview(kind, pendingAnchors, currentAnchor, paneId)
-    return preview ? { ...preview, workspaceId, ...identity } : null
-  }
-
-  /** 单锚点工具预览：按种类声明决定锚点轴线与默认标签。 */
-  private buildSingleAnchorPreview(
-    kind: DrawingKind,
-    anchor: InteractionDrawingAnchor,
-    paneId: string,
-  ): DrawingObject {
-    const axes = drawingAnchorAxes(kind)
-    const anchorId = `${PREVIEW_ID}-a`
-    const labels = drawingKindDefaultLabels(kind)
-    return {
-      id: PREVIEW_ID,
-      kind,
-      paneId,
-      visible: true,
-      anchors: [
-        !axes.price
-          ? { id: anchorId, type: 'vertical', time: anchor.time! }
-          : !axes.time
-            ? { id: anchorId, type: 'horizontal', price: anchor.price }
-            : { id: anchorId, type: 'point', time: anchor.time, price: anchor.price },
-      ],
-      params: drawingKindDefaultParams(kind),
-      ...(labels === undefined ? {} : { labels }),
-      style: previewStyle(false),
-    }
-  }
-
-  /** 双锚点工具预览：两个锚点之间的虚线，填充与缺省参数由种类声明给出；矩形等物化图元在此补齐全部锚点。 */
-  private buildDoubleAnchorPreview(
-    kind: DrawingKind,
-    first: InteractionDrawingAnchor,
-    second: InteractionDrawingAnchor,
-    paneId: string,
-  ): DrawingObject {
-    const labels = drawingKindDefaultLabels(kind)
-    let derivedId = 0
-    return {
-      id: PREVIEW_ID,
-      kind,
-      paneId,
-      visible: true,
-      anchors: materializeDrawingAnchors(
-        kind,
-        [
-          {
-            id: `${PREVIEW_ID}-a`,
-            time: first.time,
-            price: first.price,
-          },
-          {
-            id: `${PREVIEW_ID}-b`,
-            time: second.time,
-            price: second.price,
-          },
-        ],
-        () => `${PREVIEW_ID}-d${derivedId++}`,
-      ),
-      params: drawingKindDefaultParams(kind),
-      ...(labels === undefined ? {} : { labels }),
-      style: previewStyle(isFilledDrawingKind(kind)),
-    }
-  }
-
-  /**
-   * 三锚点工具预览：
-   * - pending 数 = 0 → 无法预览，返回 null
-   * - pending 数 = 1 → 暂以趋势线（双锚点）形式显示前两个点
-   * - pending 数 ≥ 2 → 物化出全部持久化锚点后预览
-   */
-  private buildTripleAnchorPreview(
-    kind: DrawingKind,
-    pendingAnchors: InteractionDrawingAnchor[],
-    currentAnchor: InteractionDrawingAnchor,
-    paneId: string,
-  ): DrawingObject | null {
-    if (pendingAnchors.length === 0) return null
-
-    if (pendingAnchors.length === 1) {
-      // Need 3 anchors but only have 1 pending — render as a trend-line segment (2 anchors)
-      // so the user can see what they're drawing before placing the 3rd point
+    if (spec.inputs.length === 1) {
+      const anchors = [toPersistedAnchor(currentAnchor, spec.inputs[0]!, 0)]
       return {
         id: PREVIEW_ID,
-        kind: 'trend-line',
+        kind,
         paneId,
         visible: true,
-        anchors: [
-          {
-            id: `${PREVIEW_ID}-a`,
-            time: pendingAnchors[0]!.time,
-            price: pendingAnchors[0]!.price,
-          },
-          {
-            id: `${PREVIEW_ID}-b`,
-            time: currentAnchor.time,
-            price: currentAnchor.price,
-          },
-        ],
-        params: {},
-        style: previewStyle(false),
+        anchors: this.materializeIfComplete(kind, anchors),
+        params: { ...type.params.defaults() },
+        labels: type.defaultLabels() ?? {},
+        style: previewStyle(kind),
+        ...identity,
       }
     }
 
-    // pendingAnchors.length >= 2 — materialize the full persisted anchors for preview
-    const labels = drawingKindDefaultLabels(kind)
-    let derivedId = 0
-    const anchors = materializeDrawingAnchors(
-      kind,
-      [
-        {
-          id: `${PREVIEW_ID}-a`,
-          time: pendingAnchors[0]!.time,
-          price: pendingAnchors[0]!.price,
-        },
-        {
-          id: `${PREVIEW_ID}-b`,
-          time: pendingAnchors[1]!.time,
-          price: pendingAnchors[1]!.price,
-        },
-        {
-          id: `${PREVIEW_ID}-c`,
-          time: currentAnchor.time,
-          price: currentAnchor.price,
-        },
-      ],
-      () => `${PREVIEW_ID}-x${derivedId++}`,
+    if (pendingAnchors.length === 0) return null
+    const inputs = [...pendingAnchors, currentAnchor].slice(0, spec.inputs.length)
+    const anchors = inputs.map((anchor, index) =>
+      toPersistedAnchor(anchor, spec.inputs[index]!, index),
     )
-
     return {
       id: PREVIEW_ID,
       kind,
       paneId,
       visible: true,
-      anchors,
-      params: drawingKindDefaultParams(kind),
-      ...(labels === undefined ? {} : { labels }),
-      style: previewStyle(isFilledDrawingKind(kind)),
+      anchors: this.materializeIfComplete(kind, anchors),
+      params: { ...type.params.defaults() },
+      labels: type.defaultLabels() ?? {},
+      style: previewStyle(kind),
+      ...identity,
     }
+  }
+
+  /** 输入数量达到形状声明时补齐持久锚点；否则保留已落点让形状画部分几何。 */
+  private materializeIfComplete(
+    kind: DrawingKind,
+    anchors: ReadonlyArray<PersistedDrawingAnchor>,
+  ): PersistedDrawingAnchor[] {
+    const spec = requireDrawingType(kind).anchorSpec()
+    if (anchors.length !== spec.inputs.length) return [...anchors]
+    let next = 0
+    return spec.materialize(anchors, () => `${PREVIEW_ID}-m${next++}`)
   }
 }

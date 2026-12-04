@@ -11,7 +11,7 @@ export class AnchorCollector {
   pendingAnchors: ResolvedInteractionAnchor[] = []
 
   /** 该种类创建时需要点击的锚点数量。 */
-  getRequiredCount(kind: DrawingKind): 1 | 2 | 3 {
+  getRequiredCount(kind: DrawingKind): number {
     return getDrawingInputAnchorCount(kind)
   }
 

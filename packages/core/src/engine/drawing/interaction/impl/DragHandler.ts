@@ -247,7 +247,7 @@ export class DragHandler {
     const dx = pointer.x - originScreen.x
     const dy = pointer.y - originScreen.y
     const anchors = drawing.anchors.map((anchor) => ({ ...anchor }))
-    const free = requireDrawingType(drawing.kind).anchorSchema().slots[index]?.free ?? 'both'
+    const free = requireDrawingType(drawing.kind).anchorSpec().slots[index]?.free ?? 'both'
     for (const moving of resolveAnchorFollowers(drawing.kind, index)) {
       const current = anchors[moving.index]
       if (!current) continue

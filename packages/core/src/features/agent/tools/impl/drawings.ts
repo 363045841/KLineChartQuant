@@ -10,6 +10,7 @@ import {
   AGENT_DRAWING_KINDS,
   type DrawingTimeframeVisibility,
   drawingLabelTargets,
+  getDrawingInputAnchorCount,
 } from '../../../../engine/drawing/index.js'
 import { ToolInputValidationError } from '../../../../foundation/agent/index.js'
 import { AGENT_DRAWING_COLOR_VALUES } from '../../../../foundation/tokens/agentDrawingColors.js'
@@ -20,6 +21,11 @@ import { jsonResult, rejectUnusedFields, requireFields } from './helpers.js'
 
 const DrawingKind = Type.Enum([...AGENT_DRAWING_KINDS])
 const DrawingColor = Type.Enum(AGENT_DRAWING_COLOR_VALUES)
+
+/** 契约里的锚点上限由形状注册表派生，新增多锚点工具不需要再改这里。 */
+const MAX_DRAWING_ANCHORS = Math.max(
+  ...AGENT_DRAWING_KINDS.map((kind) => getDrawingInputAnchorCount(kind)),
+)
 
 /** RFC 3339 带偏移量；日线及以上允许只给交易日。 */
 const ANCHOR_TIME_PATTERN = '^\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2}(:\\d{2})?(Z|[+-]\\d{2}:\\d{2}))?$'
@@ -104,7 +110,7 @@ const DrawingsWriteParameters = Type.Object(
     anchors: Type.Optional(
       Type.Array(DrawingAnchor, {
         minItems: 1,
-        maxItems: 3,
+        maxItems: MAX_DRAWING_ANCHORS,
         description:
           'create only: the defining points, exactly as many as the kind declares. Each point carries the axes that kind uses.',
       }),

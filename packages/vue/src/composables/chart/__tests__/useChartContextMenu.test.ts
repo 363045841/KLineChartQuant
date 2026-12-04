@@ -6,7 +6,7 @@ import {
   type DrawingObject,
   type IndicatorInstance,
 } from '@363045841yyt/klinechart-core'
-import { drawingToolStyle } from '@363045841yyt/klinechart-core/engine/drawing'
+import { drawingKindDefaultStyle } from '@363045841yyt/klinechart-core/engine/drawing'
 import { createSignal } from '@363045841yyt/klinechart-core/reactivity'
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -235,7 +235,7 @@ describe('图表右键菜单', () => {
       kind: 'horizontal-line',
       paneId: 'main',
       anchors: [{ price: 12.345 }],
-      style: drawingToolStyle(),
+      style: drawingKindDefaultStyle('horizontal-line'),
     })
   })
 

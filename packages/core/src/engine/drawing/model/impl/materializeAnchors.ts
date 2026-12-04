@@ -1,16 +1,16 @@
-/** 创建图元时的锚点物化：数量与补齐规则全部来自形状的 anchorSchema。 */
+/** 创建图元时的锚点物化：数量与补齐规则全部来自形状的 AnchorSpec。 */
 
 import { requireDrawingType } from '../../shape/registry.js'
 import type { DrawingKind, PersistedDrawingAnchor } from '../../types.js'
 
 /** 图元创建时用户输入的锚点数。 */
-export function getDrawingInputAnchorCount(kind: DrawingKind): 1 | 2 | 3 {
-  return requireDrawingType(kind).anchorSchema().input
+export function getDrawingInputAnchorCount(kind: DrawingKind): number {
+  return requireDrawingType(kind).anchorSpec().inputs.length
 }
 
 /** 图元持久化后的完整锚点数。 */
 export function getDrawingAnchorCount(kind: DrawingKind): number {
-  return requireDrawingType(kind).anchorSchema().slots.length
+  return requireDrawingType(kind).anchorSpec().slots.length
 }
 
 /**
@@ -23,7 +23,7 @@ export function materializeDrawingAnchors(
   anchors: ReadonlyArray<PersistedDrawingAnchor>,
   createAnchorId: () => string,
 ): PersistedDrawingAnchor[] {
-  const type = requireDrawingType(kind)
-  if (anchors.length !== type.anchorSchema().input) return [...anchors]
-  return type.materialize(anchors, createAnchorId)
+  const spec = requireDrawingType(kind).anchorSpec()
+  if (anchors.length !== spec.inputs.length) return [...anchors]
+  return spec.materialize(anchors, createAnchorId)
 }

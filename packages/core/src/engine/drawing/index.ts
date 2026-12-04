@@ -32,7 +32,6 @@ export type {
   ResolveDrawingPointerOptions,
   ResolvedInteractionAnchor,
 } from './geometry/types.js'
-export { drawingToolStyle } from './interaction/impl/drawingToolStyle.js'
 export type { DrawingLineLabelTarget } from './interaction/impl/interaction.js'
 export { DrawingInteractionController } from './interaction/impl/interaction.js'
 export { isDrawingToolId } from './interaction/impl/toolConfig.js'
@@ -71,7 +70,11 @@ export {
   DRAWING_KIND_VALUES,
   drawingAnchorAxes,
   drawingKindDefaultLabels,
+  drawingKindDefaultStyle,
   drawingKindName,
+  drawingKindParamFields,
+  drawingKindStyleFields,
+  drawingSupportsFill,
   resolveDrawingLabel,
 } from './model/impl/drawingKindSpecs.js'
 export {
@@ -121,7 +124,13 @@ export {
   registerBuiltinDrawingTypes,
   requireDrawingType,
 } from './shape/registry.js'
-export type { DrawingType, ShapeContext, ShapeGeometry } from './shape/types.js'
+export type {
+  DrawingGroupId,
+  DrawingProjection,
+  DrawingType,
+  ShapeArea,
+  ShapeGeometry,
+} from './shape/types.js'
 
 export { createDrawingTemplateStore } from './template/impl/indexedDbTemplateStore.js'
 export {
@@ -138,7 +147,6 @@ export type {
 
 /** 图元领域模型契约。 */
 export type {
-  DrawingComputeContext,
   DrawingGeometry,
   DrawingKind,
   DrawingLabel,

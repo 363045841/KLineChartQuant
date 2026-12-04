@@ -4,7 +4,8 @@ import {
   AGENT_DRAWING_KINDS,
   DRAWING_KIND_VALUES,
   drawingKindName,
-  isFilledDrawingKind,
+  drawingKindParamFields,
+  drawingSupportsFill,
 } from '../impl/drawingKindSpecs'
 import {
   getDrawingAnchorCount,
@@ -39,16 +40,30 @@ describe('drawing kind specs', () => {
   })
 
   it('填充类集合由声明派生', () => {
-    expect(DRAWING_KIND_VALUES.filter(isFilledDrawingKind)).toEqual([
-      'rectangle',
+    expect(DRAWING_KIND_VALUES.filter(drawingSupportsFill)).toEqual([
       'parallel-channel',
       'regression-channel',
       'flat-line',
       'disjoint-channel',
+      'rectangle',
       'triangle',
       'ellipse',
       'circle',
       'rotatedrect',
+      'xabcd',
+      'gartley',
+      'bat',
+      'butterfly',
+      'crab',
+      'shark',
+      'cypher',
     ])
+  })
+
+  it('参数声明由形状 codec 派生', () => {
+    expect(drawingKindParamFields('gann-box')).toEqual([
+      { key: 'levels', label: '档位', kind: 'levelList' },
+    ])
+    expect(drawingKindParamFields('trend-line')).toEqual([])
   })
 })
