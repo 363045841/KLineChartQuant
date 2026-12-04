@@ -487,6 +487,7 @@ function projectStoredDrawing(
       data: bound.data,
       range: bound.range,
       kLineCenters: bound.kLineCenters,
+      slots: bound.barSlots,
       scrollLeft: bound.scrollLeft,
       dpr: bound.dpr,
       kWidth: bound.kWidth,

@@ -107,7 +107,7 @@ describe('resolveWindowFrame', () => {
   }
 
   it('fits the window plus the right margin into the plot width', () => {
-    const frame = resolveWindowFrame({ ...config, startIndex: 20, barCount: 100 })
+    const frame = resolveWindowFrame({ ...config, startSlot: 20, slotCount: 100 })
     const totalSlots = 100 + LATEST_RIGHT_MARGIN_BARS + 0.5
     const step = config.plotWidth / totalSlots
     const expectedKWidth = step / (1 + config.gapRatio)
@@ -119,21 +119,28 @@ describe('resolveWindowFrame', () => {
     expect(frame?.anchorSlot).toBe(19.5)
   })
 
+  it('counts gap blanks into the window slots and keeps the anchor on the first bar', () => {
+    const flat = resolveWindowFrame({ ...config, startSlot: 20, slotCount: 100 })
+    const gapped = resolveWindowFrame({ ...config, startSlot: 20, slotCount: 104 })
+    expect(gapped!.anchorSlot).toBe(19.5)
+    expect(gapped!.level).toBeLessThan(flat!.level)
+  })
+
   it('clamps the width to the configured limits', () => {
     const tight = resolveWindowFrame({
       ...config,
       plotWidth: 100_000,
-      startIndex: 0,
-      barCount: 1,
+      startSlot: 0,
+      slotCount: 1,
     })
     expect(tight?.level).toBe(config.zoomLevelCount)
-    const wide = resolveWindowFrame({ ...config, startIndex: 0, barCount: 100_000 })
+    const wide = resolveWindowFrame({ ...config, startSlot: 0, slotCount: 100_000 })
     expect(wide?.level).toBe(1)
   })
 
   it('rejects invalid geometry and empty windows', () => {
-    expect(resolveWindowFrame({ ...config, plotWidth: 0, startIndex: 0, barCount: 10 })).toBeNull()
-    expect(resolveWindowFrame({ ...config, startIndex: 0, barCount: 0 })).toBeNull()
+    expect(resolveWindowFrame({ ...config, plotWidth: 0, startSlot: 0, slotCount: 10 })).toBeNull()
+    expect(resolveWindowFrame({ ...config, startSlot: 0, slotCount: 0 })).toBeNull()
   })
 })
 

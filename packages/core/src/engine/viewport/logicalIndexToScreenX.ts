@@ -1,5 +1,6 @@
 /** 将逻辑索引按当前帧封存的中心点投影为屏幕 X 坐标。 */
 
+import type { BarSlots } from '../../foundation/geometry/barSlots.js'
 import { type SlotGrid, slotWorldX } from '../../foundation/geometry/slotGrid.js'
 import { worldXToScreenX } from '../../foundation/utils/pixelAlign.js'
 
@@ -13,6 +14,8 @@ export interface LogicalIndexScreenXInput {
   readonly fallbackStep: number
   /** K 线保留理想网格供任意索引投影；已对齐的相邻中心不能用来推断统一槽距。 */
   readonly grid?: SlotGrid
+  /** 数据索引 ↔ 逻辑槽位映射；有网格时用它把索引换成槽位。 */
+  readonly slots: BarSlots
 }
 
 /**
@@ -36,7 +39,12 @@ export function logicalIndexToScreenX(input: LogicalIndexScreenXInput): number |
     return worldXToScreenX(left + (right - left) * (offset - lower), scrollLeft, dpr)
   }
 
-  if (input.grid) return worldXToScreenX(slotWorldX(input.grid, index), scrollLeft, dpr)
+  if (input.grid)
+    return worldXToScreenX(
+      slotWorldX(input.grid, input.slots.slotOfIndex(index)),
+      scrollLeft,
+      dpr,
+    )
 
   const step =
     centers.length >= 2

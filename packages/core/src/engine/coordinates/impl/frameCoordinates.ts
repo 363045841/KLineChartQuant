@@ -7,6 +7,7 @@
 
 import { logicalIndexToScreenX } from '@/engine/viewport/logicalIndexToScreenX.js'
 import { createKLineSlotGrid, slotWorldX } from '@/engine/viewport/slotGrid.js'
+import type { BarSlots } from '@/foundation/geometry/barSlots.js'
 import type { FrameCoordinates } from '@/foundation/geometry/frameCoordinates.js'
 import { createSeriesTimeProjection, resolveSeriesInterval } from '@/foundation/time/index.js'
 import { type ChartDataView, ChartDataViewId } from '@/foundation/types/chartView.js'
@@ -17,6 +18,8 @@ export interface FrameCoordinateInput {
   readonly data: ReadonlyArray<{ timestamp: number }>
   readonly range: { readonly start: number; readonly end: number }
   readonly kLineCenters: ReadonlyArray<number>
+  /** 数据索引 ↔ 逻辑槽位映射；缺口按封顶槽位占位，无缺口时恒等。 */
+  readonly slots: BarSlots
   readonly scrollLeft: number
   readonly dpr: number
   readonly kWidth: number
@@ -45,7 +48,8 @@ function nearestSlot(value: number | null): number | null {
  * @returns 只读坐标服务；同一帧的绘图、命中与时间轴共用同一个实例
  */
 export function createFrameCoordinates(input: FrameCoordinateInput): FrameCoordinates {
-  const { data, range, kLineCenters, scrollLeft, dpr, kWidth, kGap, dataView, priceAxis } = input
+  const { data, range, kLineCenters, slots, scrollLeft, dpr, kWidth, kGap, dataView, priceAxis } =
+    input
   const time = createSeriesTimeProjection(data)
   const grid =
     dataView === ChartDataViewId.KLine ? createKLineSlotGrid(kWidth, kGap, dpr) : undefined
@@ -72,7 +76,7 @@ export function createFrameCoordinates(input: FrameCoordinateInput): FrameCoordi
     if (kLineCenters.length === 0)
       return grid === undefined
         ? null
-        : finite(worldXToScreenX(slotWorldX(grid, index), scrollLeft, dpr))
+        : finite(worldXToScreenX(slotWorldX(grid, slots.slotOfIndex(index)), scrollLeft, dpr))
     return logicalIndexToScreenX({
       index,
       visibleRange: range,
@@ -81,12 +85,14 @@ export function createFrameCoordinates(input: FrameCoordinateInput): FrameCoordi
       dpr,
       fallbackStep: kWidth + kGap,
       grid,
+      slots,
     })
   }
 
   /** 视口外的槽位按同一条网格或边缘中心步长反算，与投影互为逆运算。 */
   function extrapolateLogical(x: number, fromRight: boolean): number | null {
-    if (grid) return finite((x + scrollLeft - grid.origin) / grid.step)
+    // 视口外只有槽位是连续的：先回到槽位，再由映射换算成数据索引。
+    if (grid) return finite(slots.indexAtSlot((x + scrollLeft - grid.origin) / grid.step))
     const edgeIndex = fromRight ? range.start + kLineCenters.length - 1 : range.start
     const edgeX = logicalToX(edgeIndex)
     const edgeCenter = fromRight ? kLineCenters[kLineCenters.length - 1] : kLineCenters[0]
@@ -100,7 +106,9 @@ export function createFrameCoordinates(input: FrameCoordinateInput): FrameCoordi
   function xToLogical(x: number): number | null {
     if (!Number.isFinite(x)) return null
     if (kLineCenters.length === 0)
-      return grid === undefined ? null : finite((x + scrollLeft - grid.origin) / grid.step)
+      return grid === undefined
+        ? null
+        : finite(slots.indexAtSlot((x + scrollLeft - grid.origin) / grid.step))
     const start = range.start
     const end = start + kLineCenters.length - 1
     const startX = logicalToX(start)

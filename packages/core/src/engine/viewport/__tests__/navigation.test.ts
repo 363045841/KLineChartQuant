@@ -104,6 +104,54 @@ describe('timeNavigationToSlots', () => {
     expect(timeNavigationToSlots(bars, 200_000, 300_000, geometry, zoom)).toBeNull()
   })
 
+  /** 索引 50 之后跨一个休市的同周期序列：槽位从 50 起比索引大一位。 */
+  const gappedBars = Array.from({ length: 100 }, (_, index) => ({
+    timestamp: 1_000 + index * 1_000 + (index >= 50 ? 1_000 : 0),
+  }))
+  const gappedData = gappedBars.map((bar) => ({ ...bar, price: 10, average: 10, volume: 1 }))
+
+  it('hide gaps: window slots equal bar count, the gap does not coarsen the level', () => {
+    const flat = timeNavigationToSlots(bars, bars[20]!.timestamp, bars[80]!.timestamp, geometry, zoom)
+    const gapped = timeNavigationToSlots(
+      gappedBars,
+      gappedBars[20]!.timestamp,
+      gappedBars[80]!.timestamp,
+      geometry,
+      zoom,
+    )
+    expect(flat).not.toBeNull()
+    expect(gapped).not.toBeNull()
+    // 隐藏空档后缺口不占槽位：同一数据区间的槽位数与连续序列一致。
+    expect(gapped!.zoomLevel).toBe(flat!.zoomLevel)
+  })
+
+  it('hide gaps: the framed window still starts on a real bar', () => {
+    const target = timeNavigationToSlots(
+      gappedBars,
+      gappedBars[20]!.timestamp,
+      gappedBars[80]!.timestamp,
+      geometry,
+      zoom,
+    )
+    expect(target).not.toBeNull()
+    const projected = projectPlot({
+      view: 'kline',
+      navigation: target!,
+      width: geometry.plotWidth,
+      dpr: geometry.dpr,
+      data: gappedData,
+      dataLength: gappedData.length,
+      marketSession: null,
+      timeShareRange: null,
+      gapRatio: geometry.gapRatio,
+      zoom,
+    })
+    // 隐藏空档后缺口不占槽位：第 60 根仍在槽位 60。
+    expect(projected.snapshot.slots.slotOfIndex(60)).toBe(60)
+    expect(projected.snapshot.range.start).toBeGreaterThanOrEqual(18)
+    expect(projected.snapshot.range.start).toBeLessThanOrEqual(20)
+  })
+
   it('places the first visible bar at the left edge', () => {
     const slots = timeNavigationToSlots(
       bars,

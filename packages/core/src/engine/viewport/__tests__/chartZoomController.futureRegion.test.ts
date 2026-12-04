@@ -272,7 +272,9 @@ describe('ChartZoomController smooth zoom', () => {
             const last = previous.get(index)
             if (last !== undefined) {
               const movement = pixel - last
-              expect(movement * Math.sign(index - slot) * direction).toBeGreaterThanOrEqual(0)
+              // 休市缺口让数据索引与槽位不再相等，增长方向必须按槽位判断。
+              const side = Math.sign(view.slots.slotOfIndex(index) - slot)
+              expect(movement * side * direction).toBeGreaterThanOrEqual(0)
             }
             previous.set(index, pixel)
           }

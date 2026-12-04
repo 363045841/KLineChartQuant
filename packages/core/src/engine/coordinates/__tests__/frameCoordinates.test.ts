@@ -1,6 +1,8 @@
-/** 公共坐标 API：真实行情插值、两端外推、槽位取整与价格轴双向一致。 */
+/** 公共坐标 API：真实行情插值、两端外推、槽位取整、缺口留白与价格轴双向一致。 */
 import { describe, expect, it } from 'vitest'
 import { createMockRenderContext } from '@/engine/__tests__/helpers/renderTestKit.js'
+import { resolveBarSlots } from '@/engine/viewport/barSlots.js'
+import { createKLineSlotGrid } from '@/engine/viewport/slotGrid.js'
 
 /** 三根等距 K 线，常规槽距 1000ms。 */
 const EQUAL_TIMES = [1000, 2000, 3000] as const
@@ -35,14 +37,16 @@ describe('公开图表坐标 API', () => {
   })
 
   it('休市长间隔不改变常规槽距，两端都按同一节奏外推', () => {
+    const HOUR = 3_600_000
     const start = Date.UTC(2026, 0, 5)
-    const timestamps = [0, 1, 2, 3, 4, 7].map((day) => start + day * DAY)
+    const timestamps = [0, 1, 2, 3, 4, 7].map((hour) => start + hour * HOUR)
     const api = contextFor(timestamps).coordinates
     const last = timestamps[timestamps.length - 1]!
-    expect(api.timeToLogical(last + DAY)).toBe(6)
-    expect(api.slotToTime(6)).toBe(last + DAY)
-    expect(api.logicalToTime(-1)).toBe(start - DAY)
-    expect(api.timeToSlot(start - DAY)).toBe(-1)
+    // 隐藏空档：缺口不占额外槽位，末根之后按一槽一根外推。
+    expect(api.timeToLogical(last + HOUR)).toBe(6)
+    expect(api.slotToTime(6)).toBe(last + HOUR)
+    expect(api.logicalToTime(-1)).toBe(start - HOUR)
+    expect(api.timeToSlot(start - HOUR)).toBe(-1)
   })
 
   it('单根 K 线只有自身槽位，不凭空推算未来或过去', () => {
@@ -71,6 +75,39 @@ describe('公开图表坐标 API', () => {
     expect(x).not.toBeNull()
     expect(api.xToLogical(x!)).toBeCloseTo(120)
     expect(api.xToSlot(x!)).toBe(120)
+  })
+
+  it('隐藏空档：缺口不占额外槽位，投影与反算保持一槽一根', () => {
+    const HOUR = 3_600_000
+    const data = [0, 1, 2, 3, 4, 6, 7, 8].map((hour) => ({
+      timestamp: Date.UTC(2026, 0, 1) + hour * HOUR,
+      open: 1,
+      high: 1,
+      low: 1,
+      close: 1,
+    }))
+    const slots = resolveBarSlots(data)
+    const grid = createKLineSlotGrid(6, 2, 1)
+    const api = createMockRenderContext({
+      data,
+      kLineCenters: data.map((_, index) => grid.origin + slots.slotOfIndex(index) * grid.step),
+      range: { start: 0, end: data.length },
+      kWidth: 6,
+      kGap: 2,
+      dpr: 1,
+    }).coordinates
+
+    // 缺口压缩：第 5 根仍占槽位 5，与连续序列一致。
+    expect(slots.slotOfIndex(5)).toBe(5)
+    expect(api.logicalToX(5)).toBeCloseTo(grid.origin + 5 * grid.step, 6)
+
+    // 相邻两根之间只有中点，不存在额外的空白槽位。
+    const midX = grid.origin + 4.5 * grid.step
+    expect(api.xToLogical(midX)).toBeCloseTo(4.5, 6)
+
+    // 可见区外按一槽一根延续。
+    expect(api.xToLogical(grid.origin + 9 * grid.step)).toBeCloseTo(9, 6)
+    expect(api.logicalToX(9)).toBeCloseTo(grid.origin + 9 * grid.step, 6)
   })
 
   it('同一绝对时间在不同周期下都保持连续位置的双向一致', () => {
