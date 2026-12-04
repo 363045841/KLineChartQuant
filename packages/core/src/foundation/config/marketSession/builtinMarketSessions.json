@@ -1,6 +1,7 @@
 {
   "CN": {
     "timeZone": "Asia/Shanghai",
+    "dayBoundary": { "time": "00:00", "zone": "Asia/Shanghai" },
     "sessions": [{ "open": 570, "close": 690 }, { "open": 780, "close": 900 }],
     "slotMinutes": 1,
     "tradingDays": [1, 2, 3, 4, 5],
@@ -16,6 +17,7 @@
   },
   "HK": {
     "timeZone": "Asia/Hong_Kong",
+    "dayBoundary": { "time": "00:00", "zone": "Asia/Hong_Kong" },
     "sessions": [{ "open": 570, "close": 720 }, { "open": 780, "close": 960 }],
     "slotMinutes": 1,
     "tradingDays": [1, 2, 3, 4, 5],
@@ -35,6 +37,7 @@
   },
   "KR": {
     "timeZone": "Asia/Seoul",
+    "dayBoundary": { "time": "00:00", "zone": "Asia/Seoul" },
     "sessions": [{ "open": 540, "close": 930 }],
     "slotMinutes": 1,
     "tradingDays": [1, 2, 3, 4, 5],
@@ -52,6 +55,7 @@
   },
   "US": {
     "timeZone": "America/New_York",
+    "dayBoundary": { "time": "00:00", "zone": "America/New_York" },
     "sessions": [{ "open": 570, "close": 960 }],
     "slotMinutes": 1,
     "tradingDays": [1, 2, 3, 4, 5],
@@ -87,6 +91,7 @@
   },
   "MT5": {
     "timeZone": "UTC",
+    "dayBoundary": { "time": "00:00", "zone": "UTC" },
     "sessions": [{ "open": 0, "close": 1440 }],
     "slotMinutes": 1440,
     "tradingDays": [1, 2, 3, 4, 5],
@@ -96,6 +101,7 @@
   },
   "MT5-FX": {
     "timeZone": "UTC",
+    "dayBoundary": { "time": "17:00", "zone": "America/New_York" },
     "sessions": [{ "open": 0, "close": 1440 }],
     "slotMinutes": 1440,
     "approximate": true,
@@ -105,6 +111,7 @@
   },
   "MT5-CRYPTO": {
     "timeZone": "UTC",
+    "dayBoundary": { "time": "00:00", "zone": "UTC" },
     "sessions": [{ "open": 0, "close": 1440 }],
     "slotMinutes": 1440,
     "tradingDays": [0, 1, 2, 3, 4, 5, 6],
@@ -114,6 +121,7 @@
   },
   "BINANCE_SPOT": {
     "timeZone": "UTC",
+    "dayBoundary": { "time": "00:00", "zone": "UTC" },
     "sessions": [{ "open": 0, "close": 1440 }],
     "slotMinutes": 1,
     "tradingDays": [0, 1, 2, 3, 4, 5, 6],
@@ -122,6 +130,7 @@
   },
   "BINANCE_PERP": {
     "timeZone": "UTC",
+    "dayBoundary": { "time": "00:00", "zone": "UTC" },
     "sessions": [{ "open": 0, "close": 1440 }],
     "slotMinutes": 1,
     "tradingDays": [0, 1, 2, 3, 4, 5, 6],
