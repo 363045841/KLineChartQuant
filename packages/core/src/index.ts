@@ -104,7 +104,8 @@ export {
   type BarsSeries,
   type MarketDataService,
   type TimeShareOptions,
-  type TradesSeries,
+  type FootprintOptions,
+  type FootprintSeriesHandle,
 } from './data/service/index.js'
 export type { MarketSessionConfig, OpenTimeRange } from './foundation/utils/sessionTimeLabels.js'
 export { generateUUID } from './foundation/utils/uuid.js'

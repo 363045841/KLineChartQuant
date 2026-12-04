@@ -7,15 +7,9 @@ import {
   SERIES_SELECTION_KIND,
   type TimeShareSelection,
 } from '../../data/buffer/seriesSelection.js'
-import type { TimeShareRange } from '../../data/provider/types.js'
-import { EMPTY_TRADE_SNAPSHOT, type TradeSnapshot } from '../../data/trades/types.js'
+import type { InstrumentDescriptor, TimeShareRange } from '../../data/provider/types.js'
 import { batch, createSubState } from '../../foundation/reactivity/signal.js'
 import type { KLineData, TimeShareData } from '../../foundation/types/price.js'
-import type { ReadyMarketIdentity } from '../data/series/types.js'
-
-export interface DataDeps {
-  /** placeholder — for future visibleRange computed */
-}
 
 /** 活动 Buffer 快照判别字段字面量；空态与两类序列共用同一取值来源。 */
 export const ACTIVE_BUFFER_KIND = {
@@ -24,12 +18,13 @@ export const ACTIVE_BUFFER_KIND = {
   timeShare: SERIES_SELECTION_KIND.timeShare,
 } as const
 
-/** Kernel 中当前活动 Buffer 的原子业务快照。 */
-type ActiveBufferSnapshot =
+/** Kernel 中当前活动 Buffer 的原子业务快照；品种描述随数据一起发布。 */
+export type ActiveBufferSnapshot =
   | {
       readonly kind: typeof ACTIVE_BUFFER_KIND.empty
       readonly dataRevision: number
       readonly selection: null
+      readonly instrument: null
       readonly data: ReadonlyArray<never>
       readonly loading: false
       readonly error: null
@@ -41,6 +36,7 @@ type ActiveBufferSnapshot =
       readonly kind: typeof ACTIVE_BUFFER_KIND.bars
       readonly dataRevision: number
       readonly selection: BarsSelection
+      readonly instrument: InstrumentDescriptor
       readonly data: ReadonlyArray<KLineData>
       readonly loading: boolean
       readonly error: string | null
@@ -53,10 +49,10 @@ type ActiveBufferSnapshot =
       readonly kind: typeof ACTIVE_BUFFER_KIND.timeShare
       readonly dataRevision: number
       readonly selection: TimeShareSelection
+      readonly instrument: InstrumentDescriptor | null
       readonly data: ReadonlyArray<TimeShareData>
       readonly loading: boolean
       readonly error: string | null
-      /** 分时服务端返回的时区。 */
       readonly timezone: string | null
       readonly timeShareRange: TimeShareRange | null
       readonly timeSharePreClose: number | null
@@ -68,6 +64,7 @@ function emptyActiveBufferSnapshot(): ActiveBufferSnapshot {
     kind: ACTIVE_BUFFER_KIND.empty,
     dataRevision: 0,
     selection: null,
+    instrument: null,
     data: Object.freeze([]),
     loading: false,
     error: null,
@@ -96,12 +93,10 @@ function snapshotSymbols(symbols: ReadonlyArray<SymbolSpec>): ReadonlyArray<Symb
   return Object.freeze(symbols.map((symbol) => Object.freeze({ ...symbol })))
 }
 
-export function createDataState(_deps: DataDeps = {}) {
+export function createDataState() {
   const { signals, readonly } = createSubState(
     {
       activeBuffer: emptyActiveBufferSnapshot(),
-      readyMarket: null as ReadyMarketIdentity | null,
-      trades: EMPTY_TRADE_SNAPSHOT,
       symbols: [] as ReadonlyArray<SymbolSpec>,
       symbolCatalog: [] as ReadonlyArray<SymbolInfo>,
     },
@@ -121,20 +116,6 @@ export function createDataState(_deps: DataDeps = {}) {
     readonly,
 
     actions: {
-      /** 行情运行模块发布主品种成交快照；显示模式只读取，不拥有订阅。 */
-      setTrades(snapshot: TradeSnapshot): void {
-        const previous = readonly.trades.peek()
-        if (
-          previous.status === snapshot.status &&
-          previous.tickSize === snapshot.tickSize &&
-          previous.message === snapshot.message &&
-          previous.coverage === snapshot.coverage &&
-          previous.latestTimestamp === snapshot.latestTimestamp &&
-          previous.batches === snapshot.batches
-        )
-          return
-        signals.trades.set(snapshot)
-      },
       setSymbols(symbols: ReadonlyArray<SymbolSpec>) {
         signals.symbols.set(snapshotSymbols(symbols))
       },
@@ -146,40 +127,21 @@ export function createDataState(_deps: DataDeps = {}) {
       /**
        * 发布完整活动 Buffer 快照，避免缓冲切换中间态。
        *
-       * 换市场或周期时清空成交，保证新 K 线不会配到旧成交；即使新市场不提供原始逐笔成交、
-       * 后续没有任何成交发布，空快照也是最终状态。
+       * 品种描述与数据同批发布，足迹、脚本等消费者只读这一份快照，不再单独缓存就绪行情。
        *
-       * 下面三处写入的顺序是载荷：清空必须排在 `readyMarket.set` 之前，且必须留在同一个 `batch` 内。
-       * 行情运行模块观察到 `readyMarket` 变化后才会重新发布成交，而 `batch` 把通知推迟到最外层，
-       * 重新发布因此必然落在清空之后。调换顺序或绕过 `batch` 会让刚发布的成交被清空，且不会报错。
-       *
-       * `readyMarket` 按引用比较，依赖 `ChartDataManager.readySession()` 在来源、品种与能力不变时
-       * 复用同一实例：K 线数据更新不会清空成交。去掉那份缓存会让每次数据修订都清空足迹结果。
-       *
-       * @param snapshot - 活动 Buffer 的完整快照
-       * @param readyMarket - 与快照同批发布的活动行情；null 表示尚未就绪
+       * @param snapshot - 活动 Buffer 的完整快照（不含 revision）
        */
-      applyActiveBufferSnapshot(
-        snapshot: ActiveBufferSnapshotInput,
-        readyMarket: ReadyMarketIdentity | null = null,
-      ) {
+      applyActiveBufferSnapshot(snapshot: ActiveBufferSnapshotInput) {
         const previous = readonly.activeBuffer.peek()
         const dataChanged =
           previous.selection !== snapshot.selection || previous.data !== snapshot.data
         const dataRevision = dataChanged ? previous.dataRevision + 1 : previous.dataRevision
-        batch(() => {
-          // 先清空再切换就绪行情，成交由行情运行模块在通知到达后重新发布。
-          if (readonly.readyMarket.peek() !== readyMarket) signals.trades.set(EMPTY_TRADE_SNAPSHOT)
-          signals.activeBuffer.set(snapshotWithRevision(snapshot, dataRevision))
-          signals.readyMarket.set(readyMarket)
-        })
+        batch(() => signals.activeBuffer.set(snapshotWithRevision(snapshot, dataRevision)))
       },
 
       reset() {
         batch(() => {
           signals.activeBuffer.set(emptyActiveBufferSnapshot())
-          signals.readyMarket.set(null)
-          signals.trades.set(EMPTY_TRADE_SNAPSHOT)
           signals.symbols.set([])
           signals.symbolCatalog.set([])
         })

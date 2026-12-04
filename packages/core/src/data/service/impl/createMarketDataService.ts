@@ -23,10 +23,10 @@ import {
   SERIES_SELECTION_KIND,
   seriesSelectionKey,
   type TimeShareSelection,
-  type TradesSelection,
 } from '../../buffer/seriesSelection.js'
 import type { BarsCacheQuery, BarsCacheResult, CoverageResult, KLineBuffer } from '../../buffer/types.js'
 import { DEFAULT_BAR_PAGE_LIMIT } from '../../buffer/impl/marketDataPolicy.js'
+import { ERROR_CODES, KLineChartError } from '@/errors.js'
 import type { MarketDataHealth } from '../../management/impl/health.js'
 import type { MarketDataProviderRegistry } from '../../provider/registry.js'
 import {
@@ -37,12 +37,11 @@ import {
   type TradingDate,
 } from '../../provider/types.js'
 import type { StreamHub, StreamSubscription } from '../../stream/types.js'
-import {
-  TRADE_STREAM_CODES,
-  type TradeRange,
-  type TradeSnapshot,
-  type TradeStream,
-} from '../../trades/types.js'
+import type {
+  FootprintRange,
+  FootprintSnapshot,
+} from '../../footprint/types.js'
+import { FootprintBucketStore } from '../../footprint/impl/footprintBucketStore.js'
 import type {
   BarsOptions,
   BarsPage,
@@ -50,10 +49,11 @@ import type {
   BarsSeries,
   BarsSymbolRequest,
   BarsUpdate,
+  FootprintOptions,
+  FootprintSeriesHandle,
   MarketDataService,
   TimeShareOptions,
   TimeShareSeries,
-  TradesSeries,
 } from '../types.js'
 
 /** 创建行情服务的依赖；全部显式传入，模块内不读取任何环境默认值。 */
@@ -85,11 +85,9 @@ interface TimeShareEntry {
   refs: number
 }
 
-interface TradesEntry {
-  readonly handle: TradesSeries
-  readonly controller: AbortController
-  readonly stream: TradeStream | null
-  readonly unsubscribe: () => void
+interface FootprintEntry {
+  readonly handle: FootprintSeriesHandle
+  readonly store: FootprintBucketStore
   refs: number
   disposed: boolean
 }
@@ -135,15 +133,6 @@ export function resolveBarsSelection(spec: SymbolSpec, aggregation: BarAggregati
   }
 }
 
-/** 生成成交选择；成交只按品种与来源复用。 */
-function tradesSelection(spec: SymbolSpec): TradesSelection {
-  return {
-    kind: SERIES_SELECTION_KIND.trades,
-    instrumentKey: instrumentKeyFromSpec(spec),
-    source: spec.instrument.source,
-  }
-}
-
 /** 创建唯一行情服务。 */
 export function createMarketDataService(options: MarketDataServiceOptions): MarketDataService {
   const bars = new Map<string, BarsEntry>()
@@ -152,7 +141,7 @@ export function createMarketDataService(options: MarketDataServiceOptions): Mark
     (selection) => bars.get(seriesSelectionKey(selection))?.buffer.getRawData() ?? [],
   )
   const timeShares = new Map<string, TimeShareEntry>()
-  const trades = new Map<string, TradesEntry>()
+  const footprints = new Map<string, FootprintEntry>()
   const barListeners = new Set<(selection: BarsSelection, update: BarsUpdate | null) => void>()
   let revision = 0
   let disposed = false
@@ -674,70 +663,55 @@ export function createMarketDataService(options: MarketDataServiceOptions): Mark
     return lease(handle)
   }
 
-  /** 订阅或复用逐笔成交序列。 */
-  function acquireTrades(spec: SymbolSpec): TradesSeries {
+  /** 订阅或复用足迹序列；档位与口径决定缓存身份。 */
+  function acquireFootprint(spec: SymbolSpec, footprintOptions: FootprintOptions): FootprintSeriesHandle {
     if (disposed) throw new TypeError('[MarketDataService] service is disposed')
-    const selection = tradesSelection(spec)
-    const key = seriesSelectionKey(selection)
-    const existing = trades.get(key)
+    const key = JSON.stringify([
+      instrumentKeyFromSpec(spec),
+      spec.instrument.source,
+      spec.instrument.tickSize,
+      spec.period,
+      spec.adjust,
+      footprintOptions.rowSize,
+    ])
+    const existing = footprints.get(key)
     if (existing) {
       existing.refs++
       return lease(existing.handle)
     }
-    const buffer = cache.getTradeBuffer(selection, spec.instrument)
-    const snapshot = createSignal(cache.getTradeSnapshot(selection, buffer))
-    const controller = new AbortController()
-    const publish = (): void => {
-      if (!controller.signal.aborted) snapshot.set(cache.getTradeSnapshot(selection, buffer))
+    const source = options.registry.get(spec.instrument.source)?.footprint
+    if (!source) {
+      throw new KLineChartError(
+        ERROR_CODES.UNSUPPORTED_CAPABILITY,
+        `[${spec.instrument.source}] does not provide footprint buckets`,
+      )
     }
-    const unsubscribeBuffer = buffer.snapshot.subscribe(publish)
-    const unsubscribeQuery = cache.queryRevision.subscribe(publish)
-
-    let entry: TradesEntry
-    const handle: TradesSeries = {
-      snapshot: asReadonlySignal(snapshot),
-      load: (range: TradeRange) =>
-        cache.queryTrades({
-          selection,
+    const store = new FootprintBucketStore({
+      fetch: (ranges, signal) =>
+        source.fetch({
           instrument: spec.instrument,
-          range,
-          signal: controller.signal,
+          ranges,
+          rowSize: footprintOptions.rowSize,
+          signal,
         }),
+    })
+    let entry: FootprintEntry
+    const handle: FootprintSeriesHandle = {
+      snapshot: store.snapshot,
+      load: (ranges) => store.load(ranges, true),
+      refresh: (range) => store.load([range], false),
+      has: (timestamp) => store.has(timestamp),
       dispose: () => {
         if (entry.disposed) return
         entry.refs--
         if (entry.refs > 0) return
         entry.disposed = true
-        controller.abort()
-        entry.unsubscribe()
-        entry.stream?.close()
-        trades.delete(key)
+        store.dispose()
+        footprints.delete(key)
       },
     }
-
-    const provider = options.registry.get(spec.instrument.source)
-    const hasTickSize = Number(buffer.snapshot.peek().tickSize) > 0
-    const stream = hasTickSize && provider?.trades ? provider.trades.connect(spec.instrument) : null
-    const unsubscribeStream =
-      stream?.subscribe((frame) => {
-        if (controller.signal.aborted) return
-        cache.acceptTradeFrame(selection, spec.instrument, frame)
-        if (frame.type === 'trades' || frame.code === TRADE_STREAM_CODES.connected) publish()
-      }) ?? (() => {})
-    entry = {
-      handle,
-      controller,
-      stream,
-      refs: 1,
-      disposed: false,
-      unsubscribe: () => {
-        unsubscribeStream()
-        unsubscribeBuffer()
-        unsubscribeQuery()
-      },
-    }
-    trades.set(key, entry)
-    publish()
+    entry = { handle, store, refs: 1, disposed: false }
+    footprints.set(key, entry)
     return lease(handle)
   }
 
@@ -761,7 +735,7 @@ export function createMarketDataService(options: MarketDataServiceOptions): Mark
     },
     bars: acquireBars,
     timeShare: acquireTimeShare,
-    trades: acquireTrades,
+    footprint: acquireFootprint,
     read: readPage,
     readSymbol: readSymbolPage,
     queryBars,
@@ -784,13 +758,11 @@ export function createMarketDataService(options: MarketDataServiceOptions): Mark
         entry.buffer.dispose()
       }
       bars.clear()
-      for (const entry of [...trades.values()]) {
+      for (const entry of [...footprints.values()]) {
         entry.disposed = true
-        entry.controller.abort()
-        entry.unsubscribe()
-        entry.stream?.close()
+        entry.store.dispose()
       }
-      trades.clear()
+      footprints.clear()
       for (const entry of timeShares.values()) {
         entry.refs = 1
         entry.handle.dispose()

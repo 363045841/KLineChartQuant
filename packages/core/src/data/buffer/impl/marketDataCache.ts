@@ -10,7 +10,6 @@ import type {
   TimeShareCacheResult,
   TimeShareRangeCacheQuery,
   TimeShareRangeCacheResult,
-  TradesCacheQuery,
 } from '../types.js'
 import { ERROR_CODES, KLineChartError } from '@/errors.js'
 import { asReadonlySignal, createSignal, type ReadonlySignal } from '@/foundation/reactivity/signal.js'
@@ -36,20 +35,6 @@ import {
   OLDER_DATA_STATUS,
   ORIGINAL_BAR_AGGREGATION,
 } from '../../provider/types.js'
-import { createTradeBuffer } from '../../trades/impl/tradeBuffer.js'
-import { missingTradeRanges, TRADE_HISTORY_PAGE_MS } from '../../trades/impl/tradeRanges.js'
-import {
-  TRADE_MESSAGES,
-  TRADE_STATUS,
-  TRADE_STREAM_CODES,
-  type TradeBuffer,
-  type TradeFacts,
-  type TradeFrame,
-  type TradeRange,
-  type TradeSnapshot,
-  type TradeStatus,
-  type TradeUpdate,
-} from '../../trades/types.js'
 import {
   DEFAULT_MARKET_DATA_CACHE_MAX_BYTES,
   FETCH_TOTAL_ATTEMPTS,
@@ -61,7 +46,6 @@ import {
   LATEST_TRADING_DATE,
   seriesSelectionKey,
   type BarsSelection,
-  type TradesSelection,
 } from '../seriesSelection.js'
 
 /** Agent 日期窗口查询最多向前翻的页数；用尽仍未覆盖 `from` 时如实标记截断。 */
@@ -78,20 +62,10 @@ const TAIL_REFRESH_MS = 10 * 1000
   olderData: OlderDataStatus
 }
 
-type CacheEntryKind = 'bars' | 'timeShares' | 'timeShareRanges' | 'trades'
+type CacheEntryKind = 'bars' | 'timeShares' | 'timeShareRanges'
 
-/** 全部行情共用一个预算条目表；成交条目引用仓库实例，不维护第二份登记表。 */
-type CacheEntryMetadata = { readonly key: string; readonly bytes: number } & (
-  | { readonly kind: Exclude<CacheEntryKind, 'trades'> }
-  | { readonly kind: 'trades'; readonly buffer: TradeBuffer; readonly unsubscribe: () => void }
-)
-
-/** 公共任务状态不进入原始行情存储；成交需求与失败由查询入口更新。 */
-interface QueryState {
-  range?: TradeRange
-  loading: boolean
-  message: string | null
-}
+/** 全部行情共用一个预算条目表；领域条目只声明大小，不重复保存数据引用。 */
+type CacheEntryMetadata = { readonly key: string; readonly bytes: number; readonly kind: CacheEntryKind }
 
 /** 领域规则每次提供一个请求步骤，分页循环由公共协调器执行。 */
 interface QueryPlan {
@@ -202,18 +176,8 @@ function estimateBytes(value: unknown): number {
   }
 }
 
-/** 由成交事实与查询任务状态合成指标所需状态；成交存储不感知查询状态。 */
-function resolveTradeStatus(facts: TradeFacts, query?: QueryState): TradeStatus {
-  if (!(Number(facts.tickSize) > 0) || query?.message) return TRADE_STATUS.error
-  if (query?.loading) return TRADE_STATUS.loading
-  if (query?.range && missingTradeRanges(query.range, facts.coverage).length)
-    return TRADE_STATUS.gap
-  return TRADE_STATUS.ready
-}
-
 /** 仅允许一个覆盖请求补齐同一缓存条目，避免并发滚动重复拉取同一页。 */
 export class MarketDataCache {
-  private readonly tradeBuffers = new Map<string, { selection: TradesSelection; buffer: TradeBuffer }>()
   private readonly router: SourceRouter
   private readonly registry: MarketDataProviderRegistry
   private readonly bars = new Map<string, CacheEntry>()
@@ -222,9 +186,6 @@ export class MarketDataCache {
   private readonly pending = new Map<string, Promise<void>>()
   /** 窗口查询尾页回源的节流时间，按序列记录。 */
   private readonly tailRefreshedAt = new Map<string, number>()
-  private readonly queries = new Map<string, QueryState>()
-  private readonly queryRevisionSignal = createSignal(0)
-  readonly queryRevision = asReadonlySignal(this.queryRevisionSignal)
   private readonly entries = new Map<string, CacheEntryMetadata>()
   private readonly statsSignal = createSignal<MarketDataCacheStats>({
     usedBytes: 0,
@@ -259,149 +220,7 @@ export class MarketDataCache {
       previous = next
       if (changedSources.length) {
         this.clear()
-        for (const [key, { selection, buffer }] of this.tradeBuffers) {
-          if (!changedSources.includes(selection.source)) continue
-          buffer.dispose()
-          this.tradeBuffers.delete(key)
-        }
       }
-    })
-  }
-
-  /** 返回仓库中唯一的成交实例，并纳入公共缓存的内存统计与淘汰。 */
-  getTradeBuffer(selection: TradesSelection, instrument: InstrumentDescriptor): TradeBuffer {
-    this.throwIfDestroyed()
-    const key = seriesSelectionKey(selection)
-    let buffer = this.tradeBuffers.get(key)?.buffer
-    if (!buffer || buffer.disposed || buffer.snapshot.peek().tickSize !== String(instrument.tickSize ?? 0)) {
-      buffer?.dispose()
-      buffer = createTradeBuffer(instrument)
-      this.tradeBuffers.set(key, { selection, buffer })
-    }
-    const id = this.entryId('trades', key)
-    const tracked = this.entries.get(id)
-    if (tracked?.kind !== 'trades' || tracked.buffer !== buffer) {
-      this.removeTradeEntry(key)
-      const unsubscribe = buffer.snapshot.subscribe(() => {
-        const entry = this.entries.get(id)
-        if (entry?.kind !== 'trades' || entry.buffer !== buffer) return
-        if (buffer.disposed) this.removeTradeEntry(key)
-        else this.recordEntry({ ...entry, bytes: estimateBytes(buffer.snapshot.peek()) })
-      })
-      this.recordEntry({
-        kind: 'trades',
-        key,
-        bytes: estimateBytes(buffer.snapshot.peek()),
-        buffer,
-        unsubscribe,
-      })
-    }
-    this.touchEntry('trades', key)
-    return buffer
-  }
-
-  /** 实时成交写入同一仓库实例，预算记录与历史写入共用。 */
-  acceptTradeFrame(
-    selection: TradesSelection,
-    instrument: InstrumentDescriptor,
-    frame: TradeFrame,
-  ): void {
-    const buffer = this.getTradeBuffer(selection, instrument)
-    try {
-      this.commitTrades(selection, buffer, () => buffer.prepareFrame(frame))
-    } catch (error) {
-      // 被拒绝的实时帧不能推进连续性证明，后续历史需求需要补回该缺口。
-      buffer
-        .prepareFrame({ type: 'status', code: TRADE_STREAM_CODES.gap, complete: false })
-        .commit()
-      this.setQueryState(seriesSelectionKey(selection), {
-        loading: false,
-        message: errorMessage(error),
-      })
-    }
-  }
-
-  /** 合成指标输入；事实来自唯一存储，状态来自公共查询任务。 */
-  getTradeSnapshot(selection: TradesSelection, buffer: TradeBuffer): TradeSnapshot {
-    const query = this.queries.get(seriesSelectionKey(selection))
-    const facts = buffer.snapshot.peek()
-    const validTick = Number(facts.tickSize) > 0
-    return {
-      ...facts,
-      status: resolveTradeStatus(facts, query),
-      message: validTick ? (query?.message ?? null) : TRADE_MESSAGES.tickSizeInvalid,
-    }
-  }
-
-  /** 查询状态的唯一发布入口，指标投影订阅此版本而不修改成交事实。 */
-  private setQueryState(key: string, patch: Partial<QueryState>): void {
-    this.queries.set(key, { loading: false, message: null, ...this.queries.get(key), ...patch })
-    this.queryRevisionSignal.set(this.queryRevisionSignal.peek() + 1)
-  }
-
-  /** 成交历史和实时共用预算准入：回收其他条目与屏外数据后，再准备并提交候选更新。 */
-  private commitTrades(
-    selection: TradesSelection,
-    buffer: TradeBuffer,
-    prepare: () => TradeUpdate,
-  ): void {
-    const key = seriesSelectionKey(selection)
-    const id = this.entryId('trades', key)
-    let update = prepare()
-    let bytes = estimateBytes(update.facts)
-    const range = this.queries.get(key)?.range
-    if (bytes > this.maxBytes && range && buffer.retain(range)) {
-      update = prepare()
-      bytes = estimateBytes(update.facts)
-    }
-    const reserved = this.entries.get(id)?.bytes ?? 0
-    this.evictToLimit(id, Math.max(0, bytes - reserved))
-    if (this.usedBytes - reserved + bytes > this.maxBytes)
-      throw new KLineChartError(ERROR_CODES.FETCH_FAILED, TRADE_MESSAGES.capacityExceeded)
-    update.commit()
-  }
-
-  /** 逐页补齐当前成交需求；成功页即时发布，失败不伪造覆盖，也不永久排除范围。 */
-  async queryTrades(query: TradesCacheQuery): Promise<void> {
-    const buffer = this.getTradeBuffer(query.selection, query.instrument)
-    const key = seriesSelectionKey(query.selection)
-    this.setQueryState(key, { range: query.range })
-    const signal = this.requestSignal(query.signal)
-    const provider = this.registry.get(query.instrument.source)
-    if (!provider?.trades) {
-      this.setQueryState(key, { loading: false, message: TRADE_MESSAGES.unsupportedRaw })
-      throw new KLineChartError(ERROR_CODES.UNSUPPORTED_CAPABILITY, TRADE_MESSAGES.unsupportedRaw)
-    }
-    const source = provider.trades
-    await this.ensureQuery(key, signal, {
-      next: () => {
-        const requested = this.queries.get(key)?.range
-        if (buffer.disposed || Number(buffer.snapshot.peek().tickSize) <= 0 || !requested)
-          return null
-        const demand = {
-          from: requested.from,
-          to: Math.min(requested.to, buffer.historyBoundary ?? requested.to),
-        }
-        const missing = missingTradeRanges(demand, buffer.snapshot.peek().coverage)
-        const gap = missing[missing.length - 1]
-        if (!gap) return null
-        const from = Math.max(
-          gap.from,
-          Math.floor((gap.to - 1) / TRADE_HISTORY_PAGE_MS) * TRADE_HISTORY_PAGE_MS,
-        )
-        const range = { from, to: gap.to }
-        return async () => {
-          const batch = await this.requestWithRetry(signal, () =>
-            source.fetch({ instrument: query.instrument, range, signal }),
-          )
-          signal.throwIfAborted()
-          if (buffer.disposed) return
-          if (!batch.complete || batch.range.from !== range.from || batch.range.to !== range.to)
-            throw new KLineChartError(ERROR_CODES.FETCH_FAILED, TRADE_MESSAGES.protocolError)
-          this.getTradeBuffer(query.selection, query.instrument)
-          this.commitTrades(query.selection, buffer, () => buffer.prepareHistory(batch))
-        }
-      },
     })
   }
 
@@ -632,14 +451,10 @@ export class MarketDataCache {
   clear(): void {
     this.lifecycleAbortController.abort()
     if (!this.destroyed) this.lifecycleAbortController = new AbortController()
-    for (const entry of [...this.entries.values()])
-      if (entry.kind === 'trades') this.removeTradeEntry(entry.key, true)
     this.bars.clear()
     this.timeShares.clear()
     this.timeShareRanges.clear()
     this.pending.clear()
-    this.queries.clear()
-    this.queryRevisionSignal.set(this.queryRevisionSignal.peek() + 1)
     this.entries.clear()
     this.usedBytes = 0
     this.publishStats()
@@ -662,8 +477,6 @@ export class MarketDataCache {
     this.destroyed = true
     this.lifecycleAbortController.abort()
     this.clear()
-    for (const { buffer } of this.tradeBuffers.values()) buffer.dispose()
-    this.tradeBuffers.clear()
   }
 
   /** 确保一页请求的根数可从缓存命中，未命中时等待已有请求后重新判断。 */
@@ -681,20 +494,17 @@ export class MarketDataCache {
     })
   }
 
-  /** K 线和成交共用单任务协调：等待在途请求后重新检查需求，避免复制分页请求链路。 */
+  /** 所有领域共用单任务协调：等待在途请求后重新检查需求，避免复制分页请求链路。 */
   private async ensureQuery(key: string, signal: AbortSignal, plan: QueryPlan): Promise<void> {
     this.throwIfDestroyed()
     signal.throwIfAborted()
-    if (!plan.next()) {
-      this.setQueryState(key, { loading: false, message: null })
-      return
-    }
+    if (!plan.next()) return
     const current = this.pending.get(key)
     if (current) {
       await current
       return this.ensureQuery(key, signal, plan)
     }
-    const task = this.runQuery(key, signal, plan)
+    const task = this.runQuery(signal, plan)
     this.pending.set(key, task)
     try {
       await task
@@ -703,24 +513,13 @@ export class MarketDataCache {
     }
   }
 
-  /** 所有领域共用分页执行、加载状态和错误提交；领域只生成下一步请求。 */
-  private async runQuery(key: string, signal: AbortSignal, plan: QueryPlan): Promise<void> {
-    this.setQueryState(key, { loading: true, message: null })
-    try {
-      for (;;) {
-        signal.throwIfAborted()
-        const next = plan.next()
-        if (!next) break
-        await next()
-      }
-      this.setQueryState(key, { loading: false })
-    } catch (error) {
-      if (this.queries.has(key))
-        this.setQueryState(key, {
-          loading: false,
-          message: signal.aborted ? null : errorMessage(error),
-        })
-      throw error
+  /** 所有领域共用分页执行；领域只生成下一步请求。 */
+  private async runQuery(signal: AbortSignal, plan: QueryPlan): Promise<void> {
+    for (;;) {
+      signal.throwIfAborted()
+      const next = plan.next()
+      if (!next) break
+      await next()
     }
   }
 
@@ -842,18 +641,6 @@ export class MarketDataCache {
     }
   }
 
-  /** 解除预算订阅并可选回收成交内容；仓库保留实例身份，实时入口可重新纳入预算。 */
-  private removeTradeEntry(key: string, clear = false): void {
-    const id = this.entryId('trades', key)
-    const entry = this.entries.get(id)
-    if (entry?.kind !== 'trades') return
-    entry.unsubscribe()
-    this.usedBytes -= entry.bytes
-    this.entries.delete(id)
-    if (clear) entry.buffer.clear()
-    this.publishStats()
-  }
-
   /** 在调用方取消与图表销毁之间合并请求取消信号。 */
   private requestSignal(signal: AbortSignal | undefined): AbortSignal {
     return signal
@@ -890,10 +677,6 @@ export class MarketDataCache {
       const candidate = [...this.entries.entries()].find(([id]) => id !== excludedId)
       if (!candidate) return
       const [id, entry] = candidate
-      if (entry.kind === 'trades') {
-        this.removeTradeEntry(entry.key, true)
-        continue
-      }
       this.entries.delete(id)
       this.usedBytes -= entry.bytes
       if (entry.kind === 'bars') this.bars.delete(entry.key)

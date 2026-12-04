@@ -19,6 +19,7 @@ import type {
   VolumeUnit,
 } from '../../types.js'
 import { InstrumentType, isFilterableInstrumentType } from '../../types.js'
+import { parseFootprintSeries } from '../../../footprint/impl/parseFootprintSeries.js'
 import {
   barsLimit,
   instrumentServes,
@@ -34,7 +35,6 @@ import type {
 } from '../types.js'
 
 export interface MarketDataProviderOptions {
-  trades?: import('../../../trades/types.js').TradeDataSource
   // 数据源元信息；marketSessions 中声明的会话会注册进本地会话表
   source: DataSourceDescriptor
   // 传输实现，负责 wire 语义
@@ -140,9 +140,32 @@ export function createMarketDataProvider(options: MarketDataProviderOptions): Ma
     )
   }
 
+  const fetchFootprint = transport.fetchFootprintRange
   return {
     source,
-    trades: options.trades,
+    ...(fetchFootprint === undefined
+      ? {}
+      : {
+          footprint: {
+            async fetch(query) {
+              const result = await fetchFootprint(
+                {
+                  sourceId: source.id,
+                  instrument: {
+                    id: query.instrument.id,
+                    symbol: query.instrument.symbol,
+                    exchange: query.instrument.exchange,
+                    providerRef: query.instrument.providerRef,
+                  },
+                  rowSize: query.rowSize,
+                  ranges: query.ranges,
+                },
+                query.signal,
+              )
+              return parseFootprintSeries(result)
+            },
+          },
+        }),
 
     // 探测只回答源是否可用；回报的声明只供展示与源列表，不写回路由状态。
     async probe(signal) {

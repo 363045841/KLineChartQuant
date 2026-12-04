@@ -55,7 +55,7 @@ state/
 ├── paneState.ts               # 主图/副图布局
 ├── themeState.ts              # 系统主题注入点（用户偏好在 settings.theme）
 ├── settingsState.ts           # 用户偏好设置快照
-├── footprintState.ts          # 足迹主序列输入与异步聚合结果
+├── footprintState.ts          # 足迹能力、固定档位、需求与渲染投影（取数副作用在 engine/footprint）
 ├── drawingState.ts            # 绘图工具、图元与选中 id
 ├── interactionState.ts        # 十字线、悬停、拖拽、区间选择
 ├── indicatorState.ts          # 指标实例与副图配置

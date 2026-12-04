@@ -18,6 +18,7 @@ import type {
   TradingDate,
   VolumeUnit,
 } from '../types.js'
+import type { FootprintSeries } from '../../footprint/types.js'
 
 // 协议名称
 export const V1_PROTOCOL_NAME = 'market-data-v1' as const
@@ -29,7 +30,7 @@ const V1_API_BASE = '/api/v1/market-data'
 
 /** V1 协议端点路径；wire 契约的单一来源。 */
 export const V1_ENDPOINTS = {
-  tradesRange: `${V1_API_BASE}/trades/range`,
+  footprintRange: `${V1_API_BASE}/footprint/range`,
   /** 数据源相关端点基路径（probe / stream 在其下拼接 sourceId）。 */
   sources: `${V1_API_BASE}/sources`,
   instrumentsSearch: `${V1_API_BASE}/instruments/search`,
@@ -130,6 +131,14 @@ export interface ProtocolInstrumentSearchRequest {
 // 品种目录搜索结果
 export interface ProtocolInstrumentSearchResult {
   items: ReadonlyArray<ProtocolInstrumentDescriptor>
+}
+
+// 足迹请求：ranges 由图表按自己的 bar 边界切好，后端只负责按档位聚合
+export interface ProtocolFootprintRequest {
+  sourceId: string
+  instrument: ProtocolInstrumentReference
+  rowSize: string
+  ranges: ReadonlyArray<{ from: number; to: number }>
 }
 
 // K 线请求：beforeTimestamp 为可选的 UTC Unix 毫秒排他游标，不传时返回最新一页
@@ -244,15 +253,10 @@ export interface ProtocolTimeShareRangeSeries {
  * 返回统一解包后的 data 载荷，不掺领域映射逻辑
  */
 export interface MarketDataTransport {
-  fetchTradeRange?(
-    request: {
-      readonly sourceId: string
-      readonly instrument: ProtocolInstrumentReference
-      readonly from: number
-      readonly to: number
-    },
+  fetchFootprintRange?(
+    request: ProtocolFootprintRequest,
     signal?: AbortSignal,
-  ): Promise<import('../../trades/types.js').TradeBatch>
+  ): Promise<FootprintSeries>
   // 探测指定数据源可用性
   probe(sourceId: string, signal?: AbortSignal): Promise<ProtocolSourceProbe>
   // 搜索数据源内的标准品种目录

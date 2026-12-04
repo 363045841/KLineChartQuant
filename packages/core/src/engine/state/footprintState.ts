@@ -1,34 +1,71 @@
-/** 足迹主序列状态：从行情、视图和设置派生输入，集中保存异步聚合结果。 */
-import { seriesSelectionKey } from '@/data/buffer/seriesSelection.js'
-import { TRADE_STATUS } from '@/data/trades/types.js'
-import type { ChartSettings } from '@/foundation/config/chartSettings.js'
-import { computed, createSubState, type ReadonlySignal } from '@/foundation/reactivity/signal.js'
-import { ChartDataViewId, type ChartDataView } from '@/engine/chartModel/index.js'
-import { supportsRawTradeStream } from '@/engine/data/series/types.js'
+/**
+ * 足迹状态：能力、档位、需求与渲染投影的唯一推导源。
+ *
+ * 档位宽度是一次拟合后固定的显式状态：只有品种、周期、tickSize 或分行参数变化时才重算，
+ * 新 K 线只增加需求，不会改变序列身份或清空旧桶。副作用在 FootprintController。
+ */
 import {
   FOOTPRINT_DEFAULT_PARAMS,
   FOOTPRINT_SHAPE,
   FOOTPRINT_TEXT_MODES,
-  type FootprintRenderState,
   type FootprintParams,
+  type FootprintRenderState,
+  type FootprintTextMode,
 } from '@/components/footprint/types.js'
-import type { FootprintInput, FootprintOptions, FootprintResult } from '@/components/footprint/runtime/types.js'
-import { ACTIVE_BUFFER_KIND, type DataStateModule } from './dataState.js'
+import { projectFootprint } from '@/components/footprint/impl/buildFootprint.js'
+import { periodMs } from '@/components/footprint/impl/period.js'
+import { resolveRowTicks } from '@/components/footprint/impl/resolveRowTicks.js'
+import type { FootprintRange, FootprintSnapshot } from '@/data/footprint/types.js'
+import type { SymbolSpec } from '@/data/symbolSpec.js'
+import type { VisibleRange } from '@/engine/viewport/viewport.js'
+import type { ChartSettings } from '@/foundation/config/chartSettings.js'
+import {
+  computed,
+  createSignal,
+  createSubState,
+  effect,
+  type ReadonlySignal,
+} from '@/foundation/reactivity/signal.js'
+import { ChartDataViewId, type ChartDataView } from '@/foundation/types/chartView.js'
+import { formatDecimal, parseDecimal } from '@/foundation/utils/decimal.js'
+import type { DataStateModule } from './dataState.js'
 
-/** 计算参数按字段比较；成交更新不序列化行情或批次。 */
-function sameParams(a: FootprintParams, b: FootprintParams): boolean {
-  return (
-    a.rowMode === b.rowMode &&
-    a.rowPeriod === b.rowPeriod &&
-    a.targetRows === b.targetRows &&
-    a.ticksPerRow === b.ticksPerRow &&
-    a.imbalanceRatio === b.imbalanceRatio &&
-    a.metric === b.metric
-  )
+/** 足迹需求的四种明确状态；只有 active 才允许取数。 */
+export type FootprintDemand =
+  | { readonly kind: 'inactive' }
+  | { readonly kind: 'pending' }
+  | { readonly kind: 'unsupported' }
+  | {
+      readonly kind: 'active'
+      readonly spec: SymbolSpec
+      readonly seriesKey: string
+      readonly rowSize: string
+      readonly ranges: ReadonlyArray<FootprintRange>
+      /** 缓冲区最后一根可见 bar；控制器按当前时间决定它是实时还是已收盘。 */
+      readonly tail: FootprintRange | null
+      readonly periodMs: number
+    }
+
+const INACTIVE: FootprintDemand = Object.freeze({ kind: 'inactive' })
+const PENDING: FootprintDemand = Object.freeze({ kind: 'pending' })
+const UNSUPPORTED: FootprintDemand = Object.freeze({ kind: 'unsupported' })
+
+/** 一次拟合的结果；key 不匹配说明档位尚未对当前品种/参数生效。 */
+interface FittedRowSize {
+  readonly key: string
+  readonly rowSize: string
 }
 
-/** 配置边界补齐默认值；绘制与执行端不再各自解释参数。 */
-function resolveOptions(settings: ChartSettings): FootprintOptions {
+/** 空快照必须是新实例，避免不同序列共享同一个可变 Map。 */
+function emptySnapshot(): FootprintSnapshot {
+  return { revision: 0, bars: new Map() }
+}
+
+/** 设置到计算参数的唯一映射；默认值只来自 FOOTPRINT_DEFAULT_PARAMS。 */
+function resolveOptions(settings: ChartSettings): {
+  params: FootprintParams
+  textMode: FootprintTextMode
+} {
   return {
     params: {
       rowMode: settings.footprintRowMode ?? FOOTPRINT_DEFAULT_PARAMS.rowMode,
@@ -42,101 +79,167 @@ function resolveOptions(settings: ChartSettings): FootprintOptions {
   }
 }
 
-/** 创建内核子状态；网络仍由数据层负责，计算执行器只提交带身份的结果。 */
+/** 档位宽度必须是 tickSize 的整数倍；用十进制整数运算避免浮点误差。 */
+function rowSizeOf(rowTicks: number, tickSize: number): string {
+  const tick = parseDecimal(String(tickSize))
+  return formatDecimal(tick.units * BigInt(rowTicks), tick.scale)
+}
+
+/** 创建足迹状态；所有推导只读输入信号，副作用由控制器执行。 */
 export function createFootprintState(deps: {
   readonly data: DataStateModule
   readonly settings$: ReadonlySignal<ChartSettings>
   readonly dataView$: ReadonlySignal<ChartDataView>
+  readonly visibleRange$: ReadonlySignal<VisibleRange>
 }) {
-  const { signals, readonly } = createSubState({ result: null as FootprintResult | null })
+  const { signals, readonly } = createSubState({ snapshot: emptySnapshot() })
+  /** 已拟合档位；换品种/周期/参数后才允许重新拟合。 */
+  const fitted = createSignal<FittedRowSize | null>(null)
+
+  /** 当前活动 Buffer 的品种；非 K 线视图没有足迹品种。 */
+  const instrument = computed(() => {
+    const buffer = deps.data.readonly.activeBuffer()
+    return buffer.kind === 'bars' ? buffer.instrument : null
+  })
+  /** 无就绪品种时能力未知，不禁用；只有明确不支持原始成交的品种才置灰。 */
+  const supported = computed(() => {
+    const current = instrument()
+    return current === null || current.capabilities.footprint?.history === true
+  })
   /** 用户选择足迹形态且处于 K 线视图。 */
   const selected = computed(
     () =>
       deps.dataView$() === ChartDataViewId.KLine &&
       deps.settings$().klineShape === FOOTPRINT_SHAPE,
   )
-  /** 无就绪会话时能力未知，不禁用；只有明确不支持原始逐笔成交的品种才不激活足迹。 */
-  const supported = computed(() => {
-    const market = deps.data.readonly.readyMarket()
-    return market === null || supportsRawTradeStream(market)
-  })
-  /** 足迹实际生效：形态被选中且当前品种能提供原始逐笔成交。 */
   const enabled = computed(() => selected() && supported())
-  let previousOptions: FootprintOptions | null = null
-  const options = computed(() => {
-    let next = resolveOptions(deps.settings$())
-    if (previousOptions && sameParams(previousOptions.params, next.params)) {
-      if (previousOptions.textMode === next.textMode) return previousOptions
-      next = { ...next, params: previousOptions.params }
-    }
-    previousOptions = next
-    return next
-  })
-  let previousInput: FootprintInput | null = null
-  const input = computed<FootprintInput | null>(() => {
-    if (!enabled()) {
-      previousInput = null
-      return null
-    }
-    const active = deps.data.readonly.activeBuffer()
-    const market = deps.data.readonly.readyMarket()
-    if (active.kind !== ACTIVE_BUFFER_KIND.bars || !market) {
-      previousInput = null
-      return null
-    }
+  const options = computed(() => resolveOptions(deps.settings$()))
+
+  /** 档位拟合身份：只有这些输入变化时才重新拟合行高。 */
+  const fitKey = computed<string | null>(() => {
+    const buffer = deps.data.readonly.activeBuffer()
+    if (buffer.kind !== 'bars') return null
+    const tickSize = buffer.instrument.tickSize
+    if (tickSize === undefined || !Number.isFinite(tickSize) || tickSize <= 0) return null
     const params = options().params
-    const trades = deps.data.readonly.trades()
-    const marketKey = seriesSelectionKey(market.selection)
-    if (
-      previousInput &&
-      previousInput.marketKey === marketKey &&
-      previousInput.data === active.data &&
-      previousInput.params === params &&
-      previousInput.trades === trades
-    ) return previousInput
-    previousInput = { marketKey, data: active.data, params, trades }
-    return previousInput
+    return JSON.stringify([
+      buffer.instrument.source,
+      buffer.instrument.id,
+      buffer.selection.period,
+      buffer.selection.adjustment,
+      tickSize,
+      params.rowMode,
+      params.rowPeriod,
+      params.targetRows,
+      params.ticksPerRow,
+    ])
   })
-  const renderState = computed<FootprintRenderState | null>(() => {
-    const current = input()
-    if (!current) return null
-    const result = readonly.result()
-    const valid = result &&
-      result.input.marketKey === current.marketKey &&
-      result.input.data === current.data &&
-      result.input.params === current.params
-    // 在途成交仍可显示上次聚合内容，但加载、断线与缺口必须立即反映当前数据层状态。
-    const series = valid ? (
-      result.input === current ? result.series : {
-        ...result.series,
-        status: current.trades.status,
-        message: current.trades.message,
-      }
-    ) : {
-      bars: [],
-      rowSize: '0',
-      latestTimestamp: current.trades.latestTimestamp,
-      status: current.trades.status === TRADE_STATUS.ready ? TRADE_STATUS.loading : current.trades.status,
-      message: current.trades.message,
+
+  /** 当前生效档位；拟合身份不匹配时为空，避免用旧档位为新品种取数。 */
+  const rowSize = computed<string | null>(() => {
+    const current = fitted()
+    return current !== null && current.key === fitKey() ? current.rowSize : null
+  })
+
+  /** 唯一的取数需求：可见 bar 升序区间 + 最后一根 tail 候选；时间判断在控制器。 */
+  const demand = computed<FootprintDemand>(() => {
+    if (!selected()) return INACTIVE
+    if (!supported()) return UNSUPPORTED
+    const buffer = deps.data.readonly.activeBuffer()
+    if (buffer.kind !== 'bars' || buffer.instrument === null) return PENDING
+    const tickSize = buffer.instrument.tickSize
+    if (tickSize === undefined || !Number.isFinite(tickSize) || tickSize <= 0) return UNSUPPORTED
+    const size = rowSize()
+    if (size === null) return PENDING
+
+    const step = periodMs(buffer.selection.period)
+    const visible = deps.visibleRange$()
+    const start = Math.max(0, visible.start)
+    const end = Math.min(visible.end, buffer.data.length)
+    const ranges: FootprintRange[] = []
+    let tail: FootprintRange | null = null
+    for (let index = start; index < end; index++) {
+      const bar = buffer.data[index]
+      if (bar === undefined) continue
+      const next = buffer.data[index + 1]
+      // 未知周期没有结束边界，用无穷表示“仍可能实时”；控制器取 now 作为刷新上界。
+      const barEnd = next?.timestamp ?? (step > 0 ? bar.timestamp + step : Number.POSITIVE_INFINITY)
+      if (barEnd <= bar.timestamp) continue
+      const range = { from: bar.timestamp, to: barEnd }
+      ranges.push(range)
+      if (index === buffer.data.length - 1) tail = range
     }
     return {
-      timestamp: current.trades.latestTimestamp,
-      textMode: options().textMode,
-      series,
+      kind: 'active',
+      spec: {
+        instrument: buffer.instrument,
+        period: buffer.selection.period,
+        adjust: buffer.selection.adjustment,
+      },
+      seriesKey: `${buffer.instrument.source}:${buffer.instrument.id}:${buffer.selection.period}:${buffer.selection.adjustment}:${tickSize}:${size}`,
+      rowSize: size,
+      ranges,
+      tail,
+      periodMs: step,
     }
   })
+
+  /** 渲染投影；快照或参数变化时重算，输入不变时由 computed 缓存。 */
+  const renderState = computed<FootprintRenderState | null>(() => {
+    const current = demand()
+    if (current.kind !== 'active') return null
+    const buffer = deps.data.readonly.activeBuffer()
+    if (buffer.kind !== 'bars') return null
+    const resolved = options()
+    return projectFootprint({
+      data: buffer.data,
+      snapshot: readonly.snapshot(),
+      rowSize: current.rowSize,
+      metric: resolved.params.metric,
+      textMode: resolved.textMode,
+      imbalanceRatio: resolved.params.imbalanceRatio,
+    })
+  })
+
+  /**
+   * 拟合副作用：只在足迹模式下、且拟合身份变化时写入一次档位。
+   *
+   * 必须读取活动 Buffer：数据从空到就绪时拟合身份不变，只有数据信号变化才能触发首次拟合。
+   */
+  const disposeFit = effect(() => {
+    const buffer = deps.data.readonly.activeBuffer()
+    if (!selected()) return
+    const key = fitKey()
+    if (key === null) {
+      if (fitted.peek() !== null) fitted.set(null)
+      return
+    }
+    const current = fitted.peek()
+    if (current !== null && current.key === key) return
+    if (buffer.kind !== 'bars' || buffer.data.length === 0) return
+    const tickSize = buffer.instrument.tickSize
+    if (tickSize === undefined) return
+    try {
+      const size = rowSizeOf(resolveRowTicks(buffer.data, options().params, tickSize), tickSize)
+      fitted.set({ key, rowSize: size })
+    } catch {
+      // 参数暂时非法时不产生需求；设置修正后拟合身份变化会自动重试。
+      if (fitted.peek() !== null) fitted.set(null)
+    }
+  })
+
   return {
-    readonly: { enabled, supported, input, renderState },
+    readonly: { supported, enabled, rowSize, demand, renderState },
     actions: {
-      /** 只接受当前输入的计算提交；异步旧任务在内核边界失去写入资格。 */
-      commit(result: FootprintResult | null): void {
-        if (result === null || result.input === input.peek()) signals.result.set(result)
+      /** 控制器提交数据层快照；它是唯一写入点。 */
+      setSnapshot(value: FootprintSnapshot): void {
+        if (readonly.snapshot.peek() === value) return
+        signals.snapshot.set(value)
       },
     },
-    /** 清除足迹结果，不修改用户选择的显示模式。 */
     dispose(): void {
-      previousInput = null
-      signals.result.set(null)
+      disposeFit()
+      signals.snapshot.set(emptySnapshot())
     },
   }
 }

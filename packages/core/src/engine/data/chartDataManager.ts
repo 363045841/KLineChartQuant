@@ -40,11 +40,8 @@ import type {
   BarsSeries,
   MarketDataService,
   TimeShareSeries,
-  TradesSeries,
 } from '../../data/service/index.js'
-import type { TradeSnapshot } from '../../data/trades/types.js'
 import { resolveBarsSelection } from '../../data/service/index.js'
-import { EMPTY_TRADE_SNAPSHOT } from '../../data/trades/types.js'
 import { GENERIC_ERROR_CODES, KLineChartError } from '../../errors.js'
 import type { MarketSessionRegistry } from '../../foundation/config/marketSession/marketSessionRegistry.js'
 import { batch, type ReadonlySignal } from '../../foundation/reactivity/signal.js'
@@ -67,8 +64,6 @@ import { symbolInfoIdentityKey } from './symbolIdentity.js'
 export interface DataDependencies {
   readonly data: MarketDataService
   readonly marketSessions: MarketSessionRegistry
-  updateTradeInput: (input: TradeSnapshot) => void
-  needsTrades: () => boolean
   /** scroll / dpr / 可见区间 / 几何 SSOT */
   viewport: Pick<ViewportStateModule, 'readonly'>
   preserveViewOnPrepend: (previousScroll: number, count: number) => void
@@ -106,9 +101,6 @@ export class ChartDataManager {
   private readonly _comparisonSpecsUnsub: () => void
 
   private active: ActiveSeries | null = null
-  private _trades: TradesSeries | null = null
-  private _tradesUnsub: (() => void) | null = null
-  private _tradeTimer: ReturnType<typeof setTimeout> | null = null
   private unsubscribeActive: (() => void) | null = null
   private _lastDataChange: DataChange<KLineData> | DataChange<TimeShareData> | null = null
   private _timeShareIndicatorBars: BarsSeries | null = null
@@ -291,6 +283,7 @@ export class ChartDataManager {
     this._dataState.actions.applyActiveBufferSnapshot({
       kind: ACTIVE_BUFFER_KIND.empty,
       selection: null,
+      instrument: null,
       data: [],
       loading: false,
       error: null,
@@ -309,21 +302,19 @@ export class ChartDataManager {
       const change = bars.data.peek()
       const dataChanged = forceData || change !== this._lastDataChange
       if (dataChanged) this._lastDataChange = change
-      this._dataState.actions.applyActiveBufferSnapshot(
-        {
-          kind: ACTIVE_BUFFER_KIND.bars,
-          selection,
-          data: dataChanged
-            ? change.data
-            : (this._dataState.readonly.data.peek() as ReadonlyArray<KLineData>),
-          loading: bars.loading.peek(),
-          error: bars.lastError.peek(),
-          timezone: bars.timezone,
-          timeShareRange: null,
-          timeSharePreClose: null,
-        },
-        this.readySession(selection, bars),
-      )
+      this._dataState.actions.applyActiveBufferSnapshot({
+        kind: ACTIVE_BUFFER_KIND.bars,
+        selection,
+        instrument: bars.instrument,
+        data: dataChanged
+          ? change.data
+          : (this._dataState.readonly.data.peek() as ReadonlyArray<KLineData>),
+        loading: bars.loading.peek(),
+        error: bars.lastError.peek(),
+        timezone: bars.timezone,
+        timeShareRange: null,
+        timeSharePreClose: null,
+      })
       return dataChanged
     }
     const { selection, series } = active
@@ -333,6 +324,7 @@ export class ChartDataManager {
     this._dataState.actions.applyActiveBufferSnapshot({
       kind: ACTIVE_BUFFER_KIND.timeShare,
       selection,
+      instrument: this._dmState.readonly.currentSpec.peek()?.instrument ?? null,
       data: dataChanged
         ? change.data
         : (this._dataState.readonly.data.peek() as ReadonlyArray<TimeShareData>),
@@ -343,17 +335,6 @@ export class ChartDataManager {
       timeSharePreClose: series.getPreClose(),
     })
     return dataChanged
-  }
-
-  /** 已解析来源且已有首批数据时生成就绪身份。 */
-  private readySession(selection: BarsSelection, series: BarsSeries): {
-    selection: BarsSelection
-    instrument: SymbolSpec['instrument']
-    capabilities: NonNullable<BarsSeries['capabilities']>
-  } | null {
-    const capabilities = series.capabilities
-    if (!capabilities || series.timezone === null) return null
-    return { selection, instrument: series.instrument, capabilities }
   }
 
   private bindActiveSeries(active: ActiveSeries): void {
@@ -417,7 +398,6 @@ export class ChartDataManager {
       this.deps.preserveViewOnPrepend(previousScroll, prepended)
       this.prependedCount += prepended
     }
-    if (this.deps.needsTrades()) this.reconcileTradeInput()
   }
 
   private onTimeShareChanged(): void {
@@ -612,65 +592,9 @@ export class ChartDataManager {
     this.active = null
     this.prependedCount = 0
     this.deps.projectIndicatorFeed(null, null)
-    this.disposeTrades()
     this._timeShareIndicatorBars?.dispose()
     this._timeShareIndicatorBars = null
     previous?.series.dispose()
-  }
-
-  // ── 成交流 ──
-
-  /** 成交需求与活动品种共同决定唯一序列。 */
-  reconcileTradeInput(): void {
-    const current = this._dmState.readonly.currentSpec.peek()
-    const bars = this._activeData
-    if (!current || !bars || bars.timezone === null || !this.deps.needsTrades()) {
-      this.disposeTrades()
-      return
-    }
-    const spec: SymbolSpec = { ...current, instrument: bars.instrument }
-    if (!this._trades) {
-      this._trades = this.deps.data.trades(spec)
-      this._tradesUnsub = this._trades.snapshot.subscribe(() => {
-        const trades = this._trades
-        if (trades) this.deps.updateTradeInput(trades.snapshot.peek())
-      })
-      this.deps.updateTradeInput(this._trades.snapshot.peek())
-    }
-    this.scheduleTradeDemand()
-  }
-
-  private scheduleTradeDemand(): void {
-    if (this._tradeTimer !== null) return
-    this._tradeTimer = setTimeout(() => {
-      this._tradeTimer = null
-      this.requestTrades()
-    }, 200)
-  }
-
-  private requestTrades(): void {
-    const bars = this._activeData
-    const trades = this._trades
-    if (!bars || !trades) return
-    const data = bars.getRawData()
-    const range = this.getVisibleRangeOrNull()
-    if (!range || data.length === 0) return
-    const from = data[Math.max(0, range.start)]?.timestamp
-    const to = data[Math.min(range.end, data.length - 1)]?.timestamp
-    if (from === undefined || to === undefined || to <= from) return
-    void trades.load({ from, to }).catch(() => {})
-  }
-
-  private disposeTrades(): void {
-    if (this._tradeTimer !== null) {
-      clearTimeout(this._tradeTimer)
-      this._tradeTimer = null
-    }
-    this._tradesUnsub?.()
-    this._tradesUnsub = null
-    this._trades?.dispose()
-    this._trades = null
-    this.deps.updateTradeInput(EMPTY_TRADE_SNAPSHOT)
   }
 
   // ── 脚本临时计算 ──

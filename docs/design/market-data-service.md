@@ -16,7 +16,7 @@
 
 - `bars(spec, { aggregation, initialBars })`：订阅 K 线序列。
 - `timeShare(spec, { days, tradingDate? })`：订阅分时序列。
-- `trades(spec)`：订阅逐笔成交。
+- footprint(spec, { rowSize })：按可见 bar 区间取足迹桶；当前 bar 由调用方刷新。
 - `read` / `readSymbol`：一次性读取一页历史，供脚本计算使用。
 - `queryBarsWindow` / `queryBars` / `queryTimeShare` / `queryTimeShareRange`：窗口与分时查询。
 - `clear` / `setMaxBytes` / `stats`：缓存管理。

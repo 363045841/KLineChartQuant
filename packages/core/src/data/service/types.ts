@@ -31,7 +31,7 @@ import type {
   TimeShareRange,
   TradingDate,
 } from '../provider/types.js'
-import type { TradeRange, TradeSnapshot } from '../trades/types.js'
+import type { FootprintRange, FootprintSnapshot } from '../footprint/types.js'
 import type { BarsSelection } from '../buffer/seriesSelection.js'
 
 /** K 线序列的取数参数；周期与复权由 spec 携带，这里只声明序列差异。 */
@@ -93,10 +93,20 @@ export interface TimeShareSeries {
   dispose(): void
 }
 
-/** 逐笔成交序列；历史按区间补，实时帧与历史共用同一份缓冲。 */
-export interface TradesSeries {
-  readonly snapshot: ReadonlySignal<TradeSnapshot>
-  load(range: TradeRange): Promise<void>
+/** 足迹序列参数；档位宽度决定数据身份，展示口径只影响投影。 */
+export interface FootprintOptions {
+  readonly rowSize: string
+}
+
+/** 足迹序列只读视图；历史补齐与当前 bar 刷新由调用方串行驱动。 */
+export interface FootprintSeriesHandle {
+  readonly snapshot: ReadonlySignal<FootprintSnapshot>
+  /** 取一批历史区间，成功后标记覆盖。 */
+  load(ranges: ReadonlyArray<FootprintRange>): Promise<void>
+  /** 取当前 bar 的部分区间，不标记历史覆盖。 */
+  refresh(range: FootprintRange): Promise<void>
+  /** 该 bar 的历史是否已覆盖。 */
+  has(timestamp: number): boolean
   dispose(): void
 }
 
@@ -137,8 +147,8 @@ export interface MarketDataService {
   bars(spec: SymbolSpec, options: BarsOptions): BarsSeries
   /** 订阅分时序列；分时不建立实时连接。 */
   timeShare(spec: SymbolSpec, options: TimeShareOptions): TimeShareSeries
-  /** 订阅逐笔成交序列。 */
-  trades(spec: SymbolSpec): TradesSeries
+  /** 订阅足迹序列；历史按 bar 区间取桶，当前 bar 由调用方轮询刷新。 */
+  footprint(spec: SymbolSpec, options: FootprintOptions): FootprintSeriesHandle
   /** 读取一页历史，不建立订阅。 */
   read(request: BarsPageRequest): Promise<BarsPage>
   /** 按来源与代码读取一页，不建立订阅。 */

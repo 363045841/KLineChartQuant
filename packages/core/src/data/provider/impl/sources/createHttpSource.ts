@@ -6,7 +6,6 @@
  */
 import { createSseTransport } from '@/data/stream/impl/sseTransport.js'
 import type { EventStreamFactory } from '@/data/stream/types.js'
-import { createTradeDataSource } from '@/data/trades/impl/tradeSource.js'
 import type { MarketDataProviderOptions } from '../../protocol/index.js'
 import { createHttpMarketDataTransport, createMarketDataProvider } from '../../protocol/index.js'
 import type { MarketDataProviderRegistry } from '../../registry.js'
@@ -19,8 +18,6 @@ export interface HttpSourceOptions {
   readonly fetchImpl: typeof fetch
   /** 宿主事件流，K 线 SSE 与实时成交共用。 */
   readonly openEventStream: EventStreamFactory
-  /** 是否同时装配成交流。 */
-  readonly trades?: boolean
   /** 后端未返回成交量单位时的兜底推断。 */
   readonly resolveVolumeUnit?: MarketDataProviderOptions['resolveVolumeUnit']
 }
@@ -48,16 +45,6 @@ export function createHttpSource(
     source: { ...source },
     transport,
     ...(options.resolveVolumeUnit ? { resolveVolumeUnit: options.resolveVolumeUnit } : {}),
-    ...(options.trades
-      ? {
-          trades: createTradeDataSource(
-            source.id,
-            transport,
-            baseUrl,
-            options.openEventStream,
-          ),
-        }
-      : {}),
   })
   // SSE 传输始终挂载，报价等通道复用同一连接入口；K 线流是否启用由源声明的 liveBars 决定。
   return { ...provider, stream: createSseTransport(options.openEventStream, baseUrl) }

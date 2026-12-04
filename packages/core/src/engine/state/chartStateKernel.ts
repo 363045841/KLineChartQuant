@@ -332,6 +332,7 @@ export class ChartStateKernel extends StateKernel {
       data: this.data,
       settings$: this.settings.readonly.settings,
       dataView$: this.mode.readonly.dataView,
+      visibleRange$: this.viewport.readonly.visibleRange,
     })
     this.axesState = createAxisState({
       [PRICE_SERIES_AXIS_ID]: PRICE_AXIS_RANGE_MODE.All,

@@ -7,7 +7,7 @@ import { Timeframe } from '@363045841yyt/klinechart-plot-contracts'
 import type { KLineData, TimeShareData } from '../../foundation/types/bar.js'
 import type { MarketSessionConfig } from '../../foundation/utils/sessionTimeLabels.js'
 import type { StreamTransportFactory } from '../stream/types.js'
-import type { TradeDataSource } from '../trades/types.js'
+import type { FootprintCapability, FootprintDataSource } from '../footprint/types.js'
 
 /**
  * 前端可识别的品种类别；unknown 用于尚未完成语义归一化的数据源品种。
@@ -169,7 +169,7 @@ export interface TimeShareRangeCapability {
 
 /** 单个品种可被前端启用的行情能力。 */
 export interface InstrumentCapabilities {
-  trades?: { readonly raw: boolean; readonly live: boolean }
+  footprint?: FootprintCapability
   bars?: BarCapability
   /** 能按末根 K 线时间戳提供后续槽位的真实交易日历。 */
   tradingCalendar?: boolean
@@ -181,7 +181,7 @@ export interface InstrumentCapabilities {
 
 /** 数据源级能力声明，用于在请求前筛选流转候选源。 */
 export interface SourceCapabilities {
-  trades?: { readonly raw: boolean; readonly live: boolean }
+  footprint?: FootprintCapability
   instrumentTypes: ReadonlyArray<InstrumentType>
   bars?: BarCapability
   tradingCalendar?: boolean
@@ -385,7 +385,7 @@ export interface TimeShareRangeDataSource {
 
 /** 按能力组合的数据源接口，缺失模块表示数据源不支持该能力。 */
 export interface MarketDataProvider {
-  readonly trades?: TradeDataSource
+  readonly footprint?: FootprintDataSource
   readonly source: DataSourceDescriptor
   /** 探测数据源可用性并返回本次检查结果。 */
   probe(signal?: AbortSignal): Promise<SourceProbeResult>
@@ -429,7 +429,7 @@ export interface HistoryPage {
 export interface MarketDataSource
   extends Pick<
     MarketDataProvider,
-    'trades' | 'timeShare' | 'timeShareRange' | 'tradingCalendar'
+    'footprint' | 'timeShare' | 'timeShareRange' | 'tradingCalendar'
   > {
   id: string
   name: string

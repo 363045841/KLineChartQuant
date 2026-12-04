@@ -43,7 +43,7 @@
             <component :is="tool.children?.length ? groupTool(tool).icon : tool.icon" class="tool-icon" aria-hidden="true" />
           </button>
         </BaseTooltip>
-        <BaseTooltip v-if="tool.children?.length" :content="`${tool.title}工具`" placement="top" :disabled="openGroupId !== null">
+        <BaseTooltip v-if="tool.children?.length" :content="`${tool.title}工具`" :disabled="openGroupId !== null">
           <button
             type="button"
             class="tool-item__expand"
@@ -79,7 +79,7 @@
             <component :is="magnetSelection.icon" class="tool-icon" aria-hidden="true" />
           </button>
         </BaseTooltip>
-        <BaseTooltip content="磁吸选项" placement="top" :disabled="openGroupId !== null">
+        <BaseTooltip content="磁吸选项" :disabled="openGroupId !== null">
           <button
             type="button"
             class="tool-item__expand"
@@ -168,7 +168,7 @@
             <component :is="selectedDeleteTool.icon" class="tool-icon" aria-hidden="true" />
           </button>
         </BaseTooltip>
-        <BaseTooltip content="删除选项" placement="top" :disabled="openGroupId !== null">
+        <BaseTooltip content="删除选项" :disabled="openGroupId !== null">
           <button
             type="button"
             class="tool-item__expand"
@@ -189,7 +189,7 @@
     <span class="left-toolbar__divider"></span>
 
     <div class="left-toolbar__group left-toolbar__group--bottom">
-      <BaseTooltip placement="top">
+      <BaseTooltip>
         <template #content>
           <span class="github-tooltip">
             <span class="github-tooltip__meta">
@@ -292,7 +292,7 @@
   import IconTablerMathFunction from '~icons/tabler/math-function'
   import IconTablerMinus from '~icons/tabler/minus'
   import IconTablerMinusVertical from '~icons/tabler/minus-vertical'
-  import IconTablerOval from '~icons/tabler/oval'
+  import IconTablerOvalVertical from '~icons/tabler/oval-vertical'
   import IconTablerPencil from '~icons/tabler/pencil'
   import IconTablerPlus from '~icons/tabler/plus'
   import IconTablerPointer from '~icons/tabler/pointer'
@@ -370,7 +370,7 @@
       icon: IconTablerTriangle,
       children: [
         drawingTool('triangle', IconTablerTriangle),
-        drawingTool('ellipse', IconTablerOval),
+        drawingTool('ellipse', IconTablerOvalVertical),
         drawingTool('circle', IconTablerCircle),
         drawingTool('arc', IconTablerVectorBezierArc),
         drawingTool('curve', IconTablerVectorBezier2),

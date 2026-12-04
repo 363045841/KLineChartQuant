@@ -10,5 +10,6 @@ export type {
   MarketDataService,
   TimeShareOptions,
   TimeShareSeries,
-  TradesSeries,
+  FootprintOptions,
+  FootprintSeriesHandle,
 } from './types.js'
