@@ -4,11 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { TestChartDataManager } from './helpers/chartDataManagerTestKit'
 import {
   createTestChartDataManager,
-  createTestDocument,
   createTestProvider,
   makeTestSymbolSpec,
   registerTestProvider,
-  unregisterTestProvider,
+  setupChartDataManagerTest,
+  teardownChartDataManagerTest,
 } from './helpers/chartDataManagerTestKit'
 
 describe('ChartDataManager error handling', () => {
@@ -16,14 +16,12 @@ describe('ChartDataManager error handling', () => {
   let document: Document
 
   beforeEach(() => {
-    document = createTestDocument()
+    document = setupChartDataManagerTest()
   })
 
   afterEach(() => {
-    manager?.destroy()
+    teardownChartDataManagerTest(manager)
     manager = null
-    unregisterTestProvider()
-    vi.unstubAllGlobals()
   })
 
   it('surfaces a failing provider through dataError', async () => {

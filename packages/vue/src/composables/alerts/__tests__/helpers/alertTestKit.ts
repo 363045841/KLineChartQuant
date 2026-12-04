@@ -11,7 +11,7 @@ import {
   type DefinitionRegistry,
   type InstrumentDescriptor,
 } from '@363045841yyt/klinechart-core'
-import { nextTick } from 'vue'
+import { effectScope, nextTick } from 'vue'
 
 export const SCRIPT_ID = 'PriceCross'
 
@@ -108,6 +108,42 @@ export function createAlertTestContext(): AlertTestContext {
   }
 
   return { definitions, registerScript, scriptDefinition, createBackend }
+}
+
+/** 创建并注册脚本的上下文；组件挂载用例的公共前置。 */
+export function createRegisteredAlertTestContext(): AlertTestContext {
+  const context = createAlertTestContext()
+  context.registerScript()
+  return context
+}
+
+/** 真实警报服务与 effectScope 的组合夹具；组合式函数在作用域内运行。 */
+export interface AlertBackendScope {
+  readonly context: AlertTestContext
+  readonly service: AlertService
+  /** 在 effectScope 内运行组合式函数，并返回其结果。 */
+  run<T>(factory: () => T): T
+  dispose(): Promise<void>
+}
+
+/** 创建真实服务与作用域；用例只声明要运行的组合式函数。 */
+export async function createAlertBackendScope(): Promise<AlertBackendScope> {
+  const context = createRegisteredAlertTestContext()
+  const backend = await context.createBackend()
+  const scope = effectScope()
+  return {
+    context,
+    service: backend.service,
+    run<T>(factory: () => T): T {
+      const result = scope.run(factory)
+      if (result === undefined) throw new Error('Alert composable scope did not run')
+      return result
+    },
+    async dispose() {
+      scope.stop()
+      await backend.dispose()
+    },
+  }
 }
 
 /** 规则草稿；默认使用当前图表品种。 */

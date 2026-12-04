@@ -83,18 +83,14 @@ describe('parseCombo', () => {
 // ---------------------------------------------------------------------------
 
 describe('canonicalCombo', () => {
-  it('sorts modifiers into canonical order', () => {
-    expect(canonicalCombo('Shift+Mod+K')).toBe('Mod+Shift+K')
-    expect(canonicalCombo('Alt+Shift+Mod+K')).toBe('Mod+Alt+Shift+K')
-  })
-
-  it('uppercases single-letter keys', () => {
-    expect(canonicalCombo('mod+k')).toBe('Mod+K')
-  })
-
-  it('preserves named-key casing', () => {
-    expect(canonicalCombo('shift+arrowright')).toBe('Shift+arrowright')
-    expect(canonicalCombo('Shift+ArrowRight')).toBe('Shift+ArrowRight')
+  it.each([
+    ['Shift+Mod+K', 'Mod+Shift+K'],
+    ['Alt+Shift+Mod+K', 'Mod+Alt+Shift+K'],
+    ['mod+k', 'Mod+K'],
+    ['shift+arrowright', 'Shift+arrowright'],
+    ['Shift+ArrowRight', 'Shift+ArrowRight'],
+  ])('canonicalises %s to %s', (input, expected) => {
+    expect(canonicalCombo(input)).toBe(expected)
   })
 
   it('is idempotent', () => {
@@ -156,13 +152,12 @@ describe('conflict detection', () => {
   it('throws when a second id registers the same canonical combo', () => {
     const r = createShortcutRegistry({ platform: 'win' })
     r.register({ id: 'a', label: 'A', combo: 'Mod+K', command: 'aCmd' })
-    try {
-      r.register({ id: 'b', label: 'B', combo: 'Shift+Mod+K', command: 'bCmd' })
-      // Note: Shift+Mod+K canonicalises differently, so this is the
-      // POSITIVE path — the test below covers the conflict.
-    } catch {
-      expect.fail('Shift+Mod+K is a different combo and must not conflict')
-    }
+
+    // Shift+Mod+K 与 Mod+K 规范化结果不同，属于正向路径。
+    expect(() =>
+      r.register({ id: 'b', label: 'B', combo: 'Shift+Mod+K', command: 'bCmd' }),
+    ).not.toThrow()
+
     try {
       r.register({ id: 'c', label: 'C', combo: 'Mod+K', command: 'cCmd' })
       expect.fail('expected conflict throw')
@@ -202,22 +197,14 @@ describe('findByKeyboardEvent', () => {
     expect(r.findByKeyboardEvent(evt({ key: 'R' }))?.id).toBe('r')
   })
 
-  it('rejects when modifier missing', () => {
+  it.each([
+    { combo: 'Mod+K', id: 'open', event: evt({ key: 'k' }) },
+    { combo: 'R', id: 'r', event: evt({ key: 'r', shiftKey: true }) },
+    { combo: 'Mod+K', id: 'open', event: evt({ key: 'j', ctrlKey: true }) },
+  ])('rejects a non-matching event for $combo', ({ combo, id, event }) => {
     const r = createShortcutRegistry({ platform: 'win' })
-    r.register({ id: 'open', label: 'Open', combo: 'Mod+K', command: 'open' })
-    expect(r.findByKeyboardEvent(evt({ key: 'k' }))).toBeNull()
-  })
-
-  it('rejects when extra modifier present', () => {
-    const r = createShortcutRegistry({ platform: 'win' })
-    r.register({ id: 'r', label: 'Reset', combo: 'R', command: 'reset' })
-    expect(r.findByKeyboardEvent(evt({ key: 'r', shiftKey: true }))).toBeNull()
-  })
-
-  it('rejects when key differs', () => {
-    const r = createShortcutRegistry({ platform: 'win' })
-    r.register({ id: 'open', label: 'Open', combo: 'Mod+K', command: 'open' })
-    expect(r.findByKeyboardEvent(evt({ key: 'j', ctrlKey: true }))).toBeNull()
+    r.register({ id, label: id, combo, command: id })
+    expect(r.findByKeyboardEvent(event)).toBeNull()
   })
 
   it('matches named keys', () => {

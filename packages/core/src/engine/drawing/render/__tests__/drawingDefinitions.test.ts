@@ -2,33 +2,19 @@
 
 import { drawingAnchorPrice } from '@363045841yyt/klinechart-plot-contracts'
 import { describe, expect, it } from 'vitest'
+import { createDrawingComputeContext } from '../../__tests__/helpers/drawingTestKit'
 import { DrawingTypeRegistry, registerBuiltinDrawingTypes } from '../../shape/registry'
-import type {
-  DrawingComputeContext,
-  DrawingGeometry,
-  DrawingKind,
-  ResolvedDrawingObject,
-} from '../../types'
+import type { DrawingGeometry, DrawingKind, ResolvedDrawingObject } from '../../types'
 
 const registry = new DrawingTypeRegistry()
 registerBuiltinDrawingTypes(registry)
 
-function context(): DrawingComputeContext {
-  return {
-    pane: { id: 'main', top: 0, height: 400 } as DrawingComputeContext['pane'],
-    visibleData: [],
-    seriesData: [],
-    range: { start: 0, end: 0 },
-    kLinePositions: [],
-    kLineCenters: [],
-    kWidth: 8,
-    kGap: 2,
-    dpr: 1,
-    paneWidth: 800,
-    viewport: { scrollLeft: 0, plotWidth: 800, plotHeight: 400 },
-    toScreen: (anchor) => ({ x: anchor.index * 10, y: 200 - drawingAnchorPrice(anchor) }),
-  }
-}
+/** 索引 → x = i*10，价格 → y = 200 - price。 */
+const context = () =>
+  createDrawingComputeContext((anchor) => ({
+    x: anchor.index * 10,
+    y: 200 - drawingAnchorPrice(anchor),
+  }))
 
 function drawing(kind: DrawingKind): ResolvedDrawingObject {
   return {

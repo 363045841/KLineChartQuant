@@ -4,14 +4,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { TestChartDataManager } from './helpers/chartDataManagerTestKit'
 import {
   createTestChartDataManager,
-  createTestDocument,
   createTestProvider,
   instrumentFor,
   makeBarsPage,
   makeKLine,
   makeTestSymbolSpec,
   registerTestProvider,
-  unregisterTestProvider,
+  setupChartDataManagerTest,
+  teardownChartDataManagerTest,
 } from './helpers/chartDataManagerTestKit'
 
 describe('ChartDataManager data source isolation', () => {
@@ -19,14 +19,12 @@ describe('ChartDataManager data source isolation', () => {
   let document: Document
 
   beforeEach(() => {
-    document = createTestDocument()
+    document = setupChartDataManagerTest()
   })
 
   afterEach(() => {
-    manager?.destroy()
+    teardownChartDataManagerTest(manager)
     manager = null
-    unregisterTestProvider()
-    vi.unstubAllGlobals()
   })
 
   it('does not reuse primary data across unified markets', async () => {

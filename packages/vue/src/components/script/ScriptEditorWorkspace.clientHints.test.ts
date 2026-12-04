@@ -1,23 +1,19 @@
 /** 验证 UA-CH 结算前编辑器不会按同步估计提前启动语言服务。 */
-import type { Extension } from '@codemirror/state'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import ScriptEditorWorkspace from './ScriptEditorWorkspace.vue'
 import { createEditorTabState } from '../../composables/chart/scriptEditor/__tests__/helpers/editorTabState.js'
+import { language } from './__tests__/languageServiceFixture.js'
 
-const language = vi.hoisted(() => ({
-  create: vi.fn(),
-  initialize: vi.fn<(source: () => string) => Promise<Extension>>(),
-  dispose: vi.fn(),
-  formatDocument: vi.fn(),
-}))
-
-vi.mock('@363045841yyt/klinechart-script-server', () => ({
-  createScriptLanguageSupport: () => {
-    language.create()
-    return language
-  },
-}))
+vi.mock('@363045841yyt/klinechart-script-server', async () => {
+  const { language: fixture } = await import('./__tests__/languageServiceFixture.js')
+  return {
+    createScriptLanguageSupport: () => {
+      fixture.create()
+      return fixture
+    },
+  }
+})
 
 /** 安装延迟结算的 Client Hints，保留对结算时机的控制。 */
 function setPendingClientHints(): (formFactors: readonly string[]) => void {
@@ -56,7 +52,13 @@ describe('Script 编辑器的 Client Hints 门控', () => {
     setDesktopDevice()
     language.initialize.mockResolvedValue([])
     const wrapper = mount(ScriptEditorWorkspace, {
-      props: { ...createEditorTabState(), source: 'const value = 1', identity: 'user', trusted: false, theme: 'dark' },
+      props: {
+        ...createEditorTabState(),
+        source: 'const value = 1',
+        identity: 'user',
+        trusted: false,
+        theme: 'dark',
+      },
       attachTo: document.body,
     })
     try {

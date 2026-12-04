@@ -8,47 +8,14 @@ import {
   createIndicatorSelectorController,
   findIndicatorDefinition,
 } from '@363045841yyt/klinechart-core/controllers'
-import type { QuickJSLibrary } from '@363045841yyt/klinechart-script'
-import {
-  createBrowserCompilerThread,
-  createBrowserScriptThread,
-  createScriptWorkerPool,
-} from '@363045841yyt/klinechart-script/worker'
-import {
-  createScriptService as createService,
-  type ScriptService,
-  type ScriptServiceOptions,
-} from '@363045841yyt/klinechart-script-chart'
-import { createIndexedDbScriptPersistence } from '@363045841yyt/klinechart-script-chart/browser'
+import type { ScriptService } from '@363045841yyt/klinechart-script-chart'
 import { useParams } from '@vue-src/components/params/impl/useParams.js'
 import { coreSignalToVueRef } from '@vue-src/utils/signalBridge.js'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { effectScope, ref } from 'vue'
-import { NodeScriptWorker } from '../../../../../script/src/worker/__tests__/nodeWorker.js'
+import { createTestScriptService as createScriptService } from '../../__tests__/helpers/createTestScriptService.js'
 import { INDICATOR_SELECTOR_SECTIONS, useIndicatorFavorites } from '../useIndicatorFavorites.js'
 import { useScriptRemoval } from '../useScriptRemoval.js'
-
-vi.stubGlobal('Worker', NodeScriptWorker)
-
-/** 用例只声明差异：线程与存储由浏览器默认实现补齐。 */
-function createScriptService(
-  libraries: readonly QuickJSLibrary[],
-  options: Omit<ScriptServiceOptions, 'builtinSources' | 'createWorkerPool' | 'persistence'> &
-    Partial<Pick<ScriptServiceOptions, 'builtinSources' | 'createWorkerPool' | 'persistence'>>,
-): Promise<ScriptService> {
-  return createService(libraries, {
-    builtinSources: [],
-    persistence: createIndexedDbScriptPersistence(),
-    createWorkerPool: (runtime) =>
-      createScriptWorkerPool({
-        ...runtime,
-        size: 2,
-        createThread: createBrowserScriptThread,
-        createCompilerThread: createBrowserCompilerThread,
-      }),
-    ...options,
-  })
-}
 
 describe('Script selector catalog', () => {
   let scripts: ScriptService

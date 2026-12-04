@@ -2,23 +2,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createMockCanvasContext } from '@/engine/__tests__/helpers/renderTestKit'
 import { paintAxisLabels } from '../impl/paint.js'
-import type { AxisColumn, ValueAxisLabel } from '../types.js'
-
-/** 1 价格 = 10 像素的值轴列；标签铺满列宽，因此只需纵向几何。 */
-function valueColumn(): AxisColumn {
-  return {
-    dpr: 1,
-    width: 60,
-    height: 200,
-    offsetX: 0,
-    projection: {
-      kind: 'value',
-      yFor: (value) => value * 10,
-      textFor: (value) => value.toFixed(2),
-    },
-    palette: { text: '#111', onBackground: '#fff' },
-  }
-}
+import type { ValueAxisLabel } from '../types.js'
+import { createValueAxisColumn as valueColumn } from './helpers.js'
 
 /** 最新价钉住标签：带底色，note 为收盘倒计时。 */
 function lastPrice(note?: string): ValueAxisLabel {

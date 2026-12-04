@@ -3,34 +3,26 @@ import { describe, expect, it } from 'vitest'
 import { useAlertDraft } from '@vue-src/composables/alerts/useAlertDraft.js'
 import {
   BTC,
-  createAlertTestContext,
+  createAlertBackendScope,
   CURRENT,
   draft,
   ETH,
   settle,
 } from './helpers/alertTestKit.js'
-import { effectScope } from 'vue'
 
 async function setup() {
-  const context = createAlertTestContext()
-  context.registerScript()
-  const backend = await context.createBackend()
-  const scope = effectScope()
-  const draftState = scope.run(() =>
+  const harness = await createAlertBackendScope()
+  const draftState = harness.run(() =>
     useAlertDraft({
-      alerts: () => backend.service,
+      alerts: () => harness.service,
       currentSpec: () => CURRENT,
     }),
   )
-  if (!draftState) throw new Error('Alert draft scope did not run')
   return {
-    service: backend.service,
+    service: harness.service,
     draft: draftState,
-    scriptDefinition: context.scriptDefinition,
-    async dispose() {
-      scope.stop()
-      await backend.dispose()
-    },
+    scriptDefinition: harness.context.scriptDefinition,
+    dispose: harness.dispose,
   }
 }
 

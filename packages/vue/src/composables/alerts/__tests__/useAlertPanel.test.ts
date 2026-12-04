@@ -6,34 +6,26 @@ import {
   useAlertPanel,
 } from '@vue-src/composables/alerts/useAlertPanel.js'
 import {
-  createAlertTestContext,
+  createAlertBackendScope,
   CURRENT,
   draft,
   ETH,
   settle,
 } from './helpers/alertTestKit.js'
-import { effectScope } from 'vue'
 
 async function setup() {
-  const context = createAlertTestContext()
-  context.registerScript()
-  const backend = await context.createBackend()
-  const scope = effectScope()
-  const panel = scope.run(() =>
+  const harness = await createAlertBackendScope()
+  const panel = harness.run(() =>
     useAlertPanel({
-      alerts: () => backend.service,
-      definitions: context.definitions,
+      alerts: () => harness.service,
+      definitions: harness.context.definitions,
     }),
   )
-  if (!panel) throw new Error('Alert panel scope did not run')
   return {
-    service: backend.service,
+    service: harness.service,
     panel,
-    definitions: context.definitions,
-    async dispose() {
-      scope.stop()
-      await backend.dispose()
-    },
+    definitions: harness.context.definitions,
+    dispose: harness.dispose,
   }
 }
 

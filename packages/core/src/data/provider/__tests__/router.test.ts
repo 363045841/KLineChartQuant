@@ -4,11 +4,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { KLineChartError } from '@/errors'
 import { symbolInfoFromSpec } from '../../../engine/data/symbolInfo'
-import { MarketDataProviderRegistry } from '../registry'
 import { SourceRouter, SourceRoutingError } from '../impl/router'
 import type { InstrumentDescriptor, MarketDataProvider } from '../types'
 import { InstrumentType } from '../types'
-import { createMockMarketDataProvider } from './helpers/providerTestKit'
+import {
+  createIsolatedProviderRegistry,
+  createMockMarketDataProvider,
+} from './helpers/providerTestKit'
 
 const baseInstrument: InstrumentDescriptor = {
   id: 'gotdx:stock:600519',
@@ -23,14 +25,10 @@ const baseInstrument: InstrumentDescriptor = {
 }
 
 describe('SourceRouter', () => {
-  /**
-   * 用例独占注册表实例：内置 Provider 在模块导入时注册进生产默认单例，
-   * 用例清空或改写那个单例会连带影响同一 worker 中的其它用例文件。
-   */
-  let registry: MarketDataProviderRegistry
+  let registry: ReturnType<typeof createIsolatedProviderRegistry>
 
   beforeEach(() => {
-    registry = new MarketDataProviderRegistry()
+    registry = createIsolatedProviderRegistry()
   })
 
   it('resolves missing trade price precision from the catalog and preserves it in chart symbol info', async () => {

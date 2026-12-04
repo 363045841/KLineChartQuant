@@ -28,7 +28,27 @@ import type {
   SnapIndicatorValue,
   SnapLine,
 } from '../../magnet/types'
-import type { DrawingObject } from '../../types'
+import type { DrawingComputeContext, DrawingObject } from '../../types'
+
+/** 绘图几何测试的计算上下文；用例只声明 `toScreen` 投影差异。 */
+export function createDrawingComputeContext(
+  toScreen: DrawingComputeContext['toScreen'],
+): DrawingComputeContext {
+  return {
+    pane: { id: 'main', top: 0, height: 400 } as DrawingComputeContext['pane'],
+    visibleData: [],
+    seriesData: [],
+    range: { start: 0, end: 0 },
+    kLinePositions: [],
+    kLineCenters: [],
+    kWidth: 8,
+    kGap: 2,
+    dpr: 1,
+    paneWidth: 800,
+    viewport: { scrollLeft: 0, plotWidth: 800, plotHeight: 400 },
+    toScreen,
+  }
+}
 
 /** 绘图帧夹具的共享轴身份：图元不再独占轴，全部借用它。 */
 export const DRAWING_FRAME_AXIS_ID = 'main'

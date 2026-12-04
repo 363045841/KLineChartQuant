@@ -11,9 +11,11 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { MarketDataProviderRegistry } from '../registry'
 import { SourceRouter } from '../impl/router'
-import { createMockMarketDataProvider } from './helpers/providerTestKit'
+import {
+  createIsolatedProviderRegistry,
+  createMockMarketDataProvider,
+} from './helpers/providerTestKit'
 
 /** THS 侧品种：symbol 为完整 thscode，只声明 D。 */
 const thsInstrument = {
@@ -40,14 +42,10 @@ const minuteInstrument = {
 }
 
 describe('THS capability 声明驱动的源筛选', () => {
-  /**
-   * 用例独占注册表实例：内置 Provider 在模块导入时注册进生产默认单例，
-   * 用例清空或改写那个单例会连带影响同一 worker 中的其它用例文件。
-   */
-  let registry: MarketDataProviderRegistry
+  let registry: ReturnType<typeof createIsolatedProviderRegistry>
 
   beforeEach(() => {
-    registry = new MarketDataProviderRegistry()
+    registry = createIsolatedProviderRegistry()
   })
 
   it('请求 1 时 THS 在筛选阶段即被排除，不会被请求', async () => {

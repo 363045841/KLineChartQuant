@@ -11,10 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ChartDataView } from '@/engine/chartModel/index'
 import { KLINE_GAP_RATIOS } from '@/foundation/config/chartSettings'
 import type { ScaleXSnapshot } from '../../scale/index'
-import { createOptionsState } from '../../state/optionsState'
-import { createViewportState } from '../../state/viewportState'
-import { createViewportStateDeps } from '../../viewport/__tests__/helpers/viewportFixture'
-import { ChartZoomController } from '../chartZoomController'
+import { createZoomControllerFixture } from './helpers/zoomControllerFixture'
 
 /** 理想锚点到已提交导航的误差最多半个物理像素，且不随动画帧累积。 */
 function expectPixelAnchor(view: ScaleXSnapshot, slot: number, anchor: number, dpr: number): void {
@@ -22,34 +19,15 @@ function expectPixelAnchor(view: ScaleXSnapshot, slot: number, anchor: number, d
   expect(Math.abs(error) * dpr).toBeLessThanOrEqual(0.5 + 1e-8)
 }
 
-/** 组装真实 viewportState / optionsState 与控制器（无 DOM 依赖）。 */
+/** 未来区场景固定从最大缩放档位起步。 */
 function makeController(dpr = 1, period = 'D', dataLength = 10, width = 1000) {
-  const deps = createViewportStateDeps({ dataLength, period })
-  const viewport = createViewportState(
-    createViewportStateDeps({ dataLength, period, initialZoomLevel: 6, zoomLevelCount: 6, minKWidth: 3, maxKWidth: 21 }),
-  )
-  viewport.actions.resize(width, 500, dpr)
-
-  const options = createOptionsState({
-    yPaddingPx: 20,
-    rightAxisWidth: 0,
-    leftAxisWidth: 0,
-    bottomAxisHeight: 24,
-    minKWidth: 3,
-    maxKWidth: 21,
-    priceLabelWidth: 60,
-    panes: [],
-    zoomLevelCount: 6,
+  return createZoomControllerFixture({
+    dpr,
+    period,
+    dataLength,
+    width,
     initialZoomLevel: 6,
   })
-
-  const controller = new ChartZoomController(
-    {
-      viewport,
-      options,
-      onChange: () => {},
-    })
-  return { viewport, controller }
 }
 
 /** 覆盖视口宽度、DPR、距右缘槽数与缩放方向的边界组合。 */

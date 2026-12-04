@@ -3,7 +3,7 @@ import { createAlertCatalog } from '@363045841yyt/klinechart-core/controllers'
 import AlertScriptSelector from '@vue-src/components/alert/AlertScriptSelector.vue'
 import {
   type AlertTestContext,
-  createAlertTestContext,
+  createRegisteredAlertTestContext,
 } from '@vue-src/composables/alerts/__tests__/helpers/alertTestKit.js'
 import { mount } from '@vue/test-utils'
 import { beforeEach, expect, it } from 'vitest'
@@ -11,8 +11,7 @@ import { beforeEach, expect, it } from 'vitest'
 let context: AlertTestContext
 
 beforeEach(() => {
-  context = createAlertTestContext()
-  context.registerScript()
+  context = createRegisteredAlertTestContext()
 })
 
 const BaseModalStub = {

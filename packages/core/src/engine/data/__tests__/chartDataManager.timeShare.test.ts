@@ -9,14 +9,14 @@ import {
 import type { TestChartDataManager } from './helpers/chartDataManagerTestKit'
 import {
   createTestChartDataManager,
-  createTestDocument,
   createTestProvider,
   instrumentFor,
   makeBarsPage,
   makeKLine,
   makeTestSymbolSpec,
   registerTestProvider,
-  unregisterTestProvider,
+  setupChartDataManagerTest,
+  teardownChartDataManagerTest,
 } from './helpers/chartDataManagerTestKit'
 
 describe('ChartDataManager time share', () => {
@@ -24,14 +24,12 @@ describe('ChartDataManager time share', () => {
   let document: Document
 
   beforeEach(() => {
-    document = createTestDocument()
+    document = setupChartDataManagerTest()
   })
 
   afterEach(() => {
-    manager?.destroy()
+    teardownChartDataManagerTest(manager)
     manager = null
-    unregisterTestProvider()
-    vi.unstubAllGlobals()
   })
 
   it('schedules a draw after timeshare data finishes loading', async () => {

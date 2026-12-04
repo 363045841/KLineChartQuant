@@ -8,20 +8,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import ScriptEditorWorkspace from './ScriptEditorWorkspace.vue'
 import { createEditorTabState } from '../../composables/chart/scriptEditor/__tests__/helpers/editorTabState.js'
+import { language } from './__tests__/languageServiceFixture.js'
 
-const language = vi.hoisted(() => ({
-  create: vi.fn(),
-  initialize: vi.fn<(source: () => string) => Promise<Extension>>(),
-  dispose: vi.fn(),
-  formatDocument: vi.fn(),
-}))
-
-vi.mock('@363045841yyt/klinechart-script-server', () => ({
-  createScriptLanguageSupport: () => {
-    language.create()
-    return language
-  },
-}))
+vi.mock('@363045841yyt/klinechart-script-server', async () => {
+  const { language: fixture } = await import('./__tests__/languageServiceFixture.js')
+  return {
+    createScriptLanguageSupport: () => {
+      fixture.create()
+      return fixture
+    },
+  }
+})
 
 let isCoarsePointer = false
 const pointer = {
@@ -95,35 +92,37 @@ describe('Script 编辑器设备策略', () => {
       view.dispatch(setDiagnostics(view.state, []))
       await nextTick()
       expect(wrapper.find('.script-problems__item').exists()).toBe(false)
-      expect(wrapper.findAll('[role="tabpanel"]').some((panel) => panel.text().includes('未发现问题'))).toBe(true)
+      expect(
+        wrapper
+          .findAll('[role="tabpanel"]')
+          .some((panel) => panel.text().includes('未发现问题')),
+      ).toBe(true)
     } finally {
       wrapper.unmount()
     }
   })
+
   it.each([
     ['Mozilla/5.0 (iPhone) Mobile', 5, false],
     ['Mozilla/5.0 (Linux; Android 14)', 5, false],
     ['Mozilla/5.0 (iPad)', 5, false],
     ['Mozilla/5.0 (X11; Linux x86_64) Chrome/126 Safari/537.36', 5, true],
-  ])(
-    '非桌面设备 %s 保留编辑并跳过语言服务',
-    async (ua, touches, coarse) => {
-      setDevice(ua, touches, coarse)
-      const wrapper = mountEditor()
-      try {
-        await flushPromises()
-        expect(wrapper.find('.cm-content').attributes('contenteditable')).toBe('true')
-        expect(wrapper.find('.cm-content').text()).toBe('const value = 1')
-        expect(language.create).not.toHaveBeenCalled()
-        expect(wrapper.find('.script-workspace__spinner').exists()).toBe(false)
-        expect(wrapper.find('[role="alert"]').exists()).toBe(false)
-        await wrapper.setProps({ source: 'const value = 2' })
-        expect(wrapper.find('.cm-content').text()).toBe('const value = 2')
-      } finally {
-        wrapper.unmount()
-      }
-    },
-  )
+  ])('非桌面设备 %s 保留编辑并跳过语言服务', async (ua, touches, coarse) => {
+    setDevice(ua, touches, coarse)
+    const wrapper = mountEditor()
+    try {
+      await flushPromises()
+      expect(wrapper.find('.cm-content').attributes('contenteditable')).toBe('true')
+      expect(wrapper.find('.cm-content').text()).toBe('const value = 1')
+      expect(language.create).not.toHaveBeenCalled()
+      expect(wrapper.find('.script-workspace__spinner').exists()).toBe(false)
+      expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+      await wrapper.setProps({ source: 'const value = 2' })
+      expect(wrapper.find('.cm-content').text()).toBe('const value = 2')
+    } finally {
+      wrapper.unmount()
+    }
+  })
 
   it('桌面启动服务，切换到手机时释放服务并保留同一个编辑视图', async () => {
     setDevice('Mozilla/5.0 (Windows NT 10.0)')

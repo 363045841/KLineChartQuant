@@ -7,20 +7,10 @@ import {
   ResizeObserverMock,
   stubAnimationFrame,
 } from '@/engine/__tests__/helpers/chartDomTestKit'
-import { createTestChartController as createChartController } from './helpers/controllerTestKit'
-
-import type { KLineData } from '../types'
-
-function createBars(length = 30): KLineData[] {
-  return Array.from({ length }, (_, index) => ({
-    timestamp: (index + 1) * 60_000,
-    open: index + 1,
-    high: index + 2,
-    low: index,
-    close: index + 1,
-    volume: 100,
-  }))
-}
+import {
+  createTestBars,
+  createTestChartController as createChartController,
+} from './helpers/controllerTestKit'
 
 describe('createChartController mount theme', () => {
   beforeEach(() => {
@@ -132,7 +122,7 @@ describe('createChartController mount theme', () => {
       document.body.appendChild(container)
     }
 
-    const data = createBars()
+    const data = createTestBars(30, 60_000)
     const host = new MarketDataContext()
     host.registerDataSource(createDataSourceFixture(data, false).source)
     const firstInstrument = await host.resolveInstrument('test', 'A')

@@ -1,5 +1,4 @@
-/** BaseTextarea：输入同步与 JS 自动增高回退。 */
-
+/** BaseTextarea：输入同步、JS 自动增高回退与光标插入。 */
 import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
@@ -12,6 +11,7 @@ vi.mock('@vue-src/composables/overlay/platform.js', async (importOriginal) => ({
   supportsFieldSizing: () => platform.fieldSizing,
 }))
 
+/** 切换 field-sizing 能力，隔离各用例对自动增高路径的选择。 */
 function mockFieldSizing(supported: boolean) {
   platform.fieldSizing = supported
 }
@@ -41,6 +41,22 @@ describe('BaseTextarea', () => {
     await nextTick()
     await nextTick()
     expect(element.style.height).toBe('96px')
+    wrapper.unmount()
+  })
+
+  it('在光标处插入并保留选区替换语义', async () => {
+    mockFieldSizing(true)
+    const wrapper = mount(BaseTextarea, { props: { modelValue: 'ab' } })
+    const element = wrapper.get('textarea').element as HTMLTextAreaElement
+    element.focus()
+    element.setSelectionRange(1, 1)
+
+    wrapper.vm.insertAtCursor('{{ticker}}')
+    await nextTick()
+
+    expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual(['a{{ticker}}b'])
+    expect(element.selectionStart).toBe('a{{ticker}}'.length)
+    expect(element.selectionEnd).toBe('a{{ticker}}'.length)
     wrapper.unmount()
   })
 })

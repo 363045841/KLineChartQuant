@@ -198,6 +198,18 @@ export function createTestDocument(): Document {
   return dom.window.document
 }
 
+/** 用例前置：创建 JSDOM 文档；生命周期由 teardownChartDataManagerTest 收尾。 */
+export function setupChartDataManagerTest(): Document {
+  return createTestDocument()
+}
+
+/** 用例收尾：销毁实例、注销测试 Provider 并还原全局，顺序固定。 */
+export function teardownChartDataManagerTest(manager: TestChartDataManager | null): void {
+  manager?.destroy()
+  unregisterTestProvider()
+  vi.unstubAllGlobals()
+}
+
 /** 从测试 Document 构造 ChartDom。 */
 function createChartDom(document: Document): ChartDom {
   return {

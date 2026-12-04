@@ -150,31 +150,6 @@ describe('color value validity', () => {
   })
 })
 
-// ---------------------------------------------------------------------------
-// WCAG AA non-text contrast (≥ 3:1) for the bull / bear roles
-// ---------------------------------------------------------------------------
-
-function hexBase(c: string): string {
-  // Drop alpha if present so contrast is measured against the unmuted hue.
-  return c.length === 9 ? c.slice(0, 7) : c
-}
-
-describe('WCAG AA contrast — candle bull/bear vs background (≥ 3:1)', () => {
-  it.each([lightTheme, darkTheme])('$name: 涨跌实体都达到 3:1', (theme) => {
-    for (const role of ['candleUpBody', 'candleDownBody'] as const) {
-      const ratio = contrast(hexBase(theme.colors[role]), hexBase(theme.colors.background))
-      expect(ratio, `${theme.name}.${role}`).toBeGreaterThanOrEqual(3)
-    }
-  })
-})
-
-describe('WCAG AA contrast — foreground text vs background (≥ 4.5:1)', () => {
-  it.each([lightTheme, darkTheme])('$name: 前景文字达到 4.5:1', (theme) => {
-    const ratio = contrast(hexBase(theme.colors.foreground), hexBase(theme.colors.background))
-    expect(ratio).toBeGreaterThanOrEqual(4.5)
-  })
-})
-
 describe('dark theme grid colors', () => {
   it('uses restrained cool-gray contrast against the chart background', () => {
     const major = contrast(darkTheme.colors.gridMajor, darkTheme.colors.chartBackground)

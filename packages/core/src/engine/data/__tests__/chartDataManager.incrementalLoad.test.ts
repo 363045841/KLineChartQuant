@@ -4,15 +4,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { TestChartDataManager } from './helpers/chartDataManagerTestKit'
 import {
   createTestChartDataManager,
-  createTestDocument,
   createTestProvider,
   MS_PER_DAY,
   makeBarsPage,
   makeKLine,
   makeTestSymbolSpec,
   registerTestProvider,
+  setupChartDataManagerTest,
+  teardownChartDataManagerTest,
   type TestBarSeries,
-  unregisterTestProvider,
 } from './helpers/chartDataManagerTestKit'
 
 describe('ChartDataManager coverage', () => {
@@ -20,14 +20,12 @@ describe('ChartDataManager coverage', () => {
   let document: Document
 
   beforeEach(() => {
-    document = createTestDocument()
+    document = setupChartDataManagerTest()
   })
 
   afterEach(() => {
-    manager?.destroy()
+    teardownChartDataManagerTest(manager)
     manager = null
-    unregisterTestProvider()
-    vi.unstubAllGlobals()
   })
 
   /**

@@ -3,22 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { layoutAxisLabels } from '../impl/layout.js'
 import { axisTagHeight } from '../impl/metrics.js'
 import type { AxisColumn, AxisLabel, ValueAxisLabel } from '../types.js'
-
-/** 1 价格 = 10 像素的值轴列；标签铺满列宽，因此只需纵向几何。 */
-function valueColumn(height = 200): AxisColumn {
-  return {
-    dpr: 1,
-    width: 60,
-    height,
-    offsetX: 0,
-    projection: {
-      kind: 'value',
-      yFor: (value) => value * 10,
-      textFor: (value) => value.toFixed(2),
-    },
-    palette: { text: '#111', onBackground: '#fff' },
-  }
-}
+import { createValueAxisColumn as valueColumn } from './helpers.js'
 
 /** 时间轴列：1 逻辑槽位 = 10 像素。 */
 function timeColumn(width = 200, height = 24): AxisColumn {

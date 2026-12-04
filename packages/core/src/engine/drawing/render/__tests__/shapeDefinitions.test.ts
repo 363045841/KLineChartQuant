@@ -1,34 +1,19 @@
 /** 轮廓类形状的 primitive 输出：填充与描边共用同一份屏幕轮廓。 */
 
 import { describe, expect, it } from 'vitest'
+import { createDrawingComputeContext } from '../../__tests__/helpers/drawingTestKit'
 import { DrawingTypeRegistry, registerBuiltinDrawingTypes } from '../../shape/registry'
-import type {
-  DrawingComputeContext,
-  DrawingGeometry,
-  DrawingKind,
-  ResolvedDrawingObject,
-} from '../../types'
+import type { DrawingGeometry, DrawingKind, ResolvedDrawingObject } from '../../types'
 
 const registry = new DrawingTypeRegistry()
 registerBuiltinDrawingTypes(registry)
 
 /** 统一投影：索引 i → x = i*10 + 20，价格 p → y = 200 - p。 */
-function context(): DrawingComputeContext {
-  return {
-    pane: { id: 'main', top: 0, height: 400 } as DrawingComputeContext['pane'],
-    visibleData: [],
-    seriesData: [],
-    range: { start: 0, end: 0 },
-    kLinePositions: [],
-    kLineCenters: [],
-    kWidth: 8,
-    kGap: 2,
-    dpr: 1,
-    paneWidth: 800,
-    viewport: { scrollLeft: 0, plotWidth: 800, plotHeight: 400 },
-    toScreen: (anchor) => ({ x: anchor.index * 10 + 20, y: 200 - (anchor.price ?? 0) }),
-  }
-}
+const context = () =>
+  createDrawingComputeContext((anchor) => ({
+    x: anchor.index * 10 + 20,
+    y: 200 - (anchor.price ?? 0),
+  }))
 
 /** 构造指定种类与锚点的已解析图元。 */
 function drawing(

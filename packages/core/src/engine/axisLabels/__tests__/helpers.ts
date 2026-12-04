@@ -1,6 +1,22 @@
 /** 轴标签测试共享夹具：从渲染上下文派生收集输入，并提供按轴取标签的读法。 */
 import type { RenderContext } from '@/foundation/plugin/index'
-import type { AxisLabel, AxisLabelScope, TimeAxisLabel } from '../index.js'
+import type { AxisColumn, AxisLabel, AxisLabelScope, TimeAxisLabel } from '../index.js'
+
+/** 1 价格 = 10 像素的值轴列；标签铺满列宽，因此只需纵向几何。 */
+export function createValueAxisColumn(height = 200): AxisColumn {
+  return {
+    dpr: 1,
+    width: 60,
+    height,
+    offsetX: 0,
+    projection: {
+      kind: 'value',
+      yFor: (value) => value * 10,
+      textFor: (value) => value.toFixed(2),
+    },
+    palette: { text: '#111', onBackground: '#fff' },
+  }
+}
 
 /**
  * 构造标签收集输入；只覆盖用例关心的差异。

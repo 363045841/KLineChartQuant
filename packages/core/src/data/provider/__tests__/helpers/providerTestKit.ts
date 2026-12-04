@@ -6,6 +6,7 @@
  */
 
 import type { KLineData } from '@/foundation/types/bar.js'
+import { MarketDataProviderRegistry } from '../../registry'
 import type { StreamTransportHandlers } from '../../../stream/types.js'
 import type {
   BarDataSource,
@@ -16,6 +17,14 @@ import type {
   MarketDataSource,
   SourceCapabilities,
 } from '../../types'
+
+/**
+ * 用例独占的注册表：内置 Provider 在模块导入时注册进生产默认单例，
+ * 复用或清空那个单例会污染同一 worker 中的其它用例文件。
+ */
+export function createIsolatedProviderRegistry(): MarketDataProviderRegistry {
+  return new MarketDataProviderRegistry()
+}
 
 /** 公开数据源测试共用夹具，调用者提供行情事实，不复制注册或连接替身。 */
 export function createDataSourceFixture(bars: readonly KLineData[], realtime = true) {

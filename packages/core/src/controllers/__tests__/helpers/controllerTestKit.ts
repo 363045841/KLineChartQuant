@@ -1,6 +1,7 @@
 /** 控制器测试夹具：用例显式注入定义注册表与行情宿主，夹具只负责装配 runtime。 */
 import { createMarketDataHost } from '@/data/management/context.js'
 import { createTestDefinitions } from '@/engine/indicators/__tests__/helpers/definitionsTestKit.js'
+import type { KLineData } from '@/foundation/types/bar.js'
 import type { DefinitionRegistry } from '@/engine/indicators/registry/index.js'
 import { createMarketRuntime } from '@/engine/runtime/index.js'
 import { systemClock } from '@/foundation/utils/clock.js'
@@ -32,4 +33,16 @@ export function createTestChartController(options: TestMountOptions): Promise<Ch
     ...rest,
     runtime: createMarketRuntime({ market, definitions, clock: systemClock }),
   })
+}
+
+/** 生成固定 OHLC 的 K 线；用例只声明长度与时间步长。 */
+export function createTestBars(length: number, stepMs = 86_400_000): KLineData[] {
+  return Array.from({ length }, (_, index) => ({
+    timestamp: (index + 1) * stepMs,
+    open: index + 1,
+    high: index + 2,
+    low: index,
+    close: index + 1,
+    volume: 100,
+  }))
 }

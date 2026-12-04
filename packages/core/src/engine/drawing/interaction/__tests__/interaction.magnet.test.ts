@@ -9,32 +9,19 @@ import {
 } from '../../__tests__/helpers/drawingTestKit'
 
 describe('DrawingInteractionController magnet', () => {
-  it('weak 档下单锚点工具的落点价格收敛到最近的 OHLC 值', () => {
+  it.each([
+    // y=83 距 high(y=80) 3px，在 weak 半径内；y=70 全部超出半径保持原价；y=101 吸附 open。
+    { y: 83, price: 120, timestamp: 1000 },
+    { y: 70, price: 130 },
+    { y: 101, price: 100 },
+  ])('weak 档落点 y=$y 得到价格 $price', ({ y, price, timestamp }) => {
     const { controller, createDrawing } = createMagnetController('weak')
 
-    // 点击 (12, 83)：距 high(y=80) 3px，在 weak 半径内 → 锚点价格收敛 120。
-    expect(controller.onPointerDown(pointerDown(12, 83), CONTAINER)).toBe(true)
+    expect(controller.onPointerDown(pointerDown(12, y), CONTAINER)).toBe(true)
     expect(createDrawing).toHaveBeenCalledTimes(1)
-    expect(createDrawing.mock.calls[0]![0].anchors[0]).toMatchObject({
-      timestamp: 1000,
-      price: 120,
-    })
-  })
-
-  it('weak 档下 OHLC 全部超半径的落点保持原始价格', () => {
-    const { controller, createDrawing } = createMagnetController('weak')
-
-    // 点击 (12, 70)：距最近的 high(y=80) 也有 10px，全部超 8px 半径 → 价格保持 130。
-    expect(controller.onPointerDown(pointerDown(12, 70), CONTAINER)).toBe(true)
-    expect(createDrawing.mock.calls[0]![0].anchors[0]).toMatchObject({ price: 130 })
-  })
-
-  it('weak 档同样吸附 open/close（候选集合与 strong 一致）', () => {
-    const { controller, createDrawing } = createMagnetController('weak')
-
-    // 点击 (12, 101)：距 open(y=100) 1px → 价格收敛 100。
-    expect(controller.onPointerDown(pointerDown(12, 101), CONTAINER)).toBe(true)
-    expect(createDrawing.mock.calls[0]![0].anchors[0]).toMatchObject({ price: 100 })
+    expect(createDrawing.mock.calls[0]![0].anchors[0]).toMatchObject(
+      timestamp === undefined ? { price } : { price, timestamp },
+    )
   })
 
   it('strong 档把吸附范围放大到 24px，超出仍自由落点', () => {

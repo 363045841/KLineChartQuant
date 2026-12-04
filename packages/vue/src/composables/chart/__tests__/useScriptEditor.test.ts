@@ -3,23 +3,11 @@ import 'fake-indexeddb/auto'
 
 import { createDefinitionRegistry, type IndicatorInstance } from '@363045841yyt/klinechart-core'
 import { createSignal } from '@363045841yyt/klinechart-core/reactivity'
-import type { QuickJSLibrary } from '@363045841yyt/klinechart-script'
 import source from '@363045841yyt/klinechart-script/scripts/sma.ts?raw'
-import {
-  createBrowserCompilerThread,
-  createBrowserScriptThread,
-  createScriptWorkerPool,
-} from '@363045841yyt/klinechart-script/worker'
-import {
-  createScriptService as createService,
-  type ScriptService,
-  type ScriptServiceOptions,
-  type ScriptWorkspace,
-} from '@363045841yyt/klinechart-script-chart'
-import { createIndexedDbScriptPersistence } from '@363045841yyt/klinechart-script-chart/browser'
+import type { ScriptWorkspace } from '@363045841yyt/klinechart-script-chart'
 import { describe, expect, it, vi } from 'vitest'
 import { effectScope, shallowRef } from 'vue'
-import { NodeScriptWorker } from '../../../../../script/src/worker/__tests__/nodeWorker.js'
+import { createTestScriptService as createScriptService } from '../../__tests__/helpers/createTestScriptService.js'
 import { useScriptRemoval } from '../../indicator/useScriptRemoval.js'
 import type { ScriptSourceStore } from '../scriptEditor/types.js'
 import { useScriptEditor } from '../useScriptEditor.js'
@@ -31,28 +19,6 @@ function createEditorChart() {
     indicators: createSignal<ReadonlyArray<IndicatorInstance>>([]),
     addIndicator: vi.fn(() => 'debug-instance'),
   }
-}
-
-vi.stubGlobal('Worker', NodeScriptWorker)
-
-/** 用例只声明差异：线程与存储由浏览器默认实现补齐。 */
-function createScriptService(
-  libraries: readonly QuickJSLibrary[],
-  options: Omit<ScriptServiceOptions, 'builtinSources' | 'createWorkerPool' | 'persistence'> &
-    Partial<Pick<ScriptServiceOptions, 'builtinSources' | 'createWorkerPool' | 'persistence'>>,
-): Promise<ScriptService> {
-  return createService(libraries, {
-    builtinSources: [],
-    persistence: createIndexedDbScriptPersistence(),
-    createWorkerPool: (runtime) =>
-      createScriptWorkerPool({
-        ...runtime,
-        size: 2,
-        createThread: createBrowserScriptThread,
-        createCompilerThread: createBrowserCompilerThread,
-      }),
-    ...options,
-  })
 }
 
 describe('useScriptEditor', () => {

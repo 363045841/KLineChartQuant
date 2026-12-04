@@ -10,20 +10,10 @@ import {
   stubAnimationFrame,
 } from '@/engine/__tests__/helpers/chartDomTestKit'
 import { makeSymbolSpec } from '@/engine/data/__tests__/helpers/symbolSpecFixture'
-import { createTestChartController as createChartController } from './helpers/controllerTestKit'
-
-import type { KLineData } from '../types'
-
-function createBars(length: number): KLineData[] {
-  return Array.from({ length }, (_, index) => ({
-    timestamp: (index + 1) * 86_400_000,
-    open: index + 1,
-    high: index + 2,
-    low: index,
-    close: index + 1,
-    volume: 100,
-  }))
-}
+import {
+  createTestBars,
+  createTestChartController as createChartController,
+} from './helpers/controllerTestKit'
 
 /** jsdom 没有布局：只给自建的绘图区一个尺寸，宿主保持 0，与真实浏览器里 Core 读取的元素一致。 */
 function stubPlotSize(width: number, height: number): () => void {
@@ -113,7 +103,7 @@ describe('createChartController direct mount', () => {
   })
 
   it('loads registered source data when a stored layout without a symbol is restored', async () => {
-    const data = createBars(300)
+    const data = createTestBars(300)
     const host = new MarketDataContext()
     host.registerDataSource(createDataSourceFixture(data, false).source)
     const instrument = await host.resolveInstrument('test', 'A')

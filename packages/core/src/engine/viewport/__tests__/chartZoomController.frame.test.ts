@@ -4,34 +4,8 @@
  * 数值基准：dpr=1、plotWidth=1000、dataLength=10。
  */
 import { describe, expect, it } from 'vitest'
-import { createOptionsState } from '../../state/optionsState'
-import { createViewportState } from '../../state/viewportState'
-import { ChartZoomController } from '../chartZoomController'
 import { plotNavigation, slotNavigation } from './helpers/navigation'
-import { createViewportStateDeps } from './helpers/viewportFixture'
-
-/** 装配真实 viewport 与 options，不触碰 DOM。 */
-function makeController(period = 'D', dataLength = 10) {
-  const deps = createViewportStateDeps({ dataLength, period, initialZoomLevel: 3, zoomLevelCount: 6 })
-  const viewport = createViewportState(deps)
-  viewport.actions.resize(1000, 500, 1)
-
-  const options = createOptionsState({
-    yPaddingPx: 20,
-    rightAxisWidth: 0,
-    leftAxisWidth: 0,
-    bottomAxisHeight: 24,
-    minKWidth: 3,
-    maxKWidth: 21,
-    priceLabelWidth: 60,
-    panes: [],
-    zoomLevelCount: 6,
-    initialZoomLevel: 3,
-  })
-
-  const controller = new ChartZoomController({ viewport, options, onChange: () => {} })
-  return { viewport, controller }
-}
+import { createZoomControllerFixture as makeController } from './helpers/zoomControllerFixture'
 
 describe('ChartZoomController.frame', () => {
   it('commits the zoom level and the anchored scroll together', () => {
