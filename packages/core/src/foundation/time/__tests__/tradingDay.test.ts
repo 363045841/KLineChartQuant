@@ -1,5 +1,8 @@
-/** 交易日划分的契约测试：交易日起点决定归属，不读取交易日历。 */
+/**
+ * 交易日划分的契约测试：日界优先取 `dayBoundary`，未配置时回退交易日起点，不读取交易日历。
+ */
 import { describe, expect, it } from 'vitest'
+import { BUILTIN_MARKET_SESSIONS } from '@/foundation/config/marketSession/builtinMarketSessions'
 import { createTradingDayIndexer, type TradingDaySession } from '../index'
 
 /** 按市场时区墙钟构造时间戳，避免测试自己换算时区。 */
@@ -39,6 +42,32 @@ const CALENDAR_CASES: readonly CalendarCase[] = [
     session: { timeZone: 'Asia/Shanghai' },
     reference: '2026-01-05T00:00:00+08:00',
     sameDays: [],
+    otherDays: [['2026-01-04T23:30:00+08:00', '2026-01-05T00:30:00+08:00']],
+  },
+  {
+    // 纽约 16:00（周日 21:00Z）仍是周五交易日；17:00（22:00Z）起算新交易日。
+    name: 'MT5 外汇冬令时按纽约 17:00 切分：22:00 UTC 换日',
+    session: BUILTIN_MARKET_SESSIONS['MT5-FX'],
+    reference: '2026-12-06T22:00:00Z',
+    sameDays: [
+      ['2026-12-06T21:00:00Z', '2026-12-05T22:00:00Z'],
+      ['2026-12-06T22:00:00Z', '2026-12-07T03:00:00Z'],
+    ],
+    otherDays: [['2026-12-06T21:00:00Z', '2026-12-06T22:00:00Z']],
+  },
+  {
+    // 夏令时纽约 17:00 是 21:00Z；20:00Z（16:00 EDT）仍属前一交易日。
+    name: 'MT5 外汇夏令时按纽约 17:00 切分：21:00 UTC 换日',
+    session: BUILTIN_MARKET_SESSIONS['MT5-FX'],
+    reference: '2026-06-07T21:00:00Z',
+    sameDays: [['2026-06-07T21:30:00Z', '2026-06-08T02:00:00Z']],
+    otherDays: [['2026-06-07T20:00:00Z', '2026-06-07T21:00:00Z']],
+  },
+  {
+    name: 'CN 按北京 00:00 跨自然日切分',
+    session: BUILTIN_MARKET_SESSIONS.CN,
+    reference: '2026-01-05T09:30:00+08:00',
+    sameDays: [['2026-01-05T00:30:00+08:00', '2026-01-05T14:00:00+08:00']],
     otherDays: [['2026-01-04T23:30:00+08:00', '2026-01-05T00:30:00+08:00']],
   },
 ]

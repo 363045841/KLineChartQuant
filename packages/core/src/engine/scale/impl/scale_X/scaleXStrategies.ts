@@ -1,4 +1,5 @@
 /** 集中定义各数据视图的横向标尺行为；模型、绘制和交互不再独立识别周期。 */
+import { createIdentityBarSlots, resolveBarSlots } from '../../../../foundation/geometry/barSlots.js'
 import { slotIndexAt, slotWorldX } from '../../../../foundation/geometry/slotGrid.js'
 import { ChartDataViewId } from '../../../../foundation/types/chartView.js'
 import { worldXToScreenX } from '../../../../foundation/utils/pixelAlign.js'
@@ -48,9 +49,11 @@ function projectBars(input: ScaleXInput): ScaleXSnapshot {
   const { grid, kWidthPx } = createKLineSlotGeometry(input.kWidth, gap, input.dpr)
   const half = (kWidthPx - 1) / (2 * input.dpr)
   const count = Math.min(2, input.dataLength)
+  // 槽位映射是唯一横轴依据：缺口按封顶槽位占位，无缺口时与数据索引恒等。
+  const slots = resolveBarSlots(input.data)
   // 边界先在连续世界空间求解，右端只使用视口中完整的物理像素列。
-  const firstCenter = slotWorldX(grid, count - 1)
-  const lastCenter = slotWorldX(grid, input.dataLength - count)
+  const firstCenter = slotWorldX(grid, slots.slotOfIndex(count - 1))
+  const lastCenter = slotWorldX(grid, slots.slotOfIndex(input.dataLength - count))
   const physicalWidth = Math.floor(input.width * input.dpr) / input.dpr
   const min =
     count > 0
@@ -62,13 +65,17 @@ function projectBars(input: ScaleXInput): ScaleXSnapshot {
   const middle = Math.round(((min + max) / 2) * input.dpr) / input.dpr
   const scrollBounds = min <= max ? { min, max } : { min: middle, max: middle }
   const scroll = Math.max(scrollBounds.min, Math.min(input.scroll, scrollBounds.max))
-  const start = Math.floor((scroll - grid.origin) / grid.step) - 1
-  const end = Math.ceil((scroll + input.width - grid.origin) / grid.step) + 1
-  const range = { start: Math.max(0, start), end: Math.max(0, end) }
+  const startSlot = Math.floor((scroll - grid.origin) / grid.step) - 1
+  const endSlot = Math.ceil((scroll + input.width - grid.origin) / grid.step) + 1
+  // 可见窗口按数据索引表达；右端可以超过已加载根数（未来槽位），由槽位映射外推。
+  const range = {
+    start: Math.max(0, Math.floor(slots.indexAtSlot(startSlot))),
+    end: Math.max(0, Math.ceil(slots.indexAtSlot(endSlot))),
+  }
   const baseOffset = Math.round(input.width)
   const domOffset = baseOffset
   const domScroll = scroll + domOffset
-  const seriesWidth = input.dataLength * grid.step
+  const seriesWidth = (slots.lastSlot + 1) * grid.step
   return snapshot(input, {
     grid,
     scroll,
@@ -82,9 +89,10 @@ function projectBars(input: ScaleXInput): ScaleXSnapshot {
     kGap: gap,
     kWidthPx,
     range,
-    slotRange: { start, end },
+    slotRange: { start: startSlot, end: endSlot },
+    slots,
     centers: Array.from({ length: Math.max(0, range.end - range.start) }, (_, index) =>
-      slotWorldX(grid, range.start + index),
+      slotWorldX(grid, slots.slotOfIndex(range.start + index)),
     ),
     timeShareGeometry: null,
     capabilities: KLINE_DEFINITION.capabilities,
@@ -92,9 +100,13 @@ function projectBars(input: ScaleXInput): ScaleXSnapshot {
     hasPriceSeries: true,
     worldAtIndex: (index) =>
       Number.isInteger(index)
-        ? worldXToScreenX(slotWorldX(grid, index), scroll, input.dpr) + scroll
+        ? worldXToScreenX(slotWorldX(grid, slots.slotOfIndex(index)), scroll, input.dpr) + scroll
         : null,
-    indexAtWorld: (world) => (Number.isFinite(world) ? slotIndexAt(grid, world) : null),
+    indexAtWorld: (world) => {
+      if (!Number.isFinite(world)) return null
+      const slot = slotIndexAt(grid, world)
+      return slot === null ? null : slots.nearestIndexAtSlot(slot)
+    },
   })
 }
 
@@ -141,6 +153,7 @@ function projectSingleSession(input: ScaleXInput): ScaleXSnapshot {
     kWidthPx,
     range: { start: 0, end: centers.length },
     slotRange: { start: -1, end: slots },
+    slots: createIdentityBarSlots(centers.length),
     centers,
     timeShareGeometry: layout ? layout.geometry : null,
     capabilities: TIMESHARE_DEFINITION.capabilities,
@@ -182,6 +195,7 @@ function projectMultipleSessions(input: ScaleXInput): ScaleXSnapshot {
     kWidthPx,
     range: { start: 0, end: centers.length },
     slotRange: { start: 0, end: slots },
+    slots: createIdentityBarSlots(centers.length),
     centers,
     timeShareGeometry: layout ? layout.geometry : null,
     capabilities: FIVE_DAY_DEFINITION.capabilities,

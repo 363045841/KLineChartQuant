@@ -14,15 +14,20 @@ const COLUMN_SLOT_INSET_PX = 1
 export function projectColumnPrimitives(
   plot: ColumnsPlot,
   points: ReadonlyMap<number, { y: number }>,
-  context: Pick<PrimitiveRenderContext, 'slotGrid' | 'scrollLeft' | 'dpr' | 'paneWidth' | 'pane'>,
+  context: Pick<
+    PrimitiveRenderContext,
+    'slotGrid' | 'barSlots' | 'scrollLeft' | 'dpr' | 'paneWidth' | 'pane'
+  >,
 ): PaintPrimitive[] {
   const { slotGrid, scrollLeft, dpr } = context
   const baselineY = context.pane.yAxis.priceToY(plot.baseline)
   if (!Number.isFinite(baselineY)) return []
   const batches = new Map<string, number[]>()
   for (const [index, point] of points) {
-    const slotLeft = worldXToScreenX(slotWorldX(slotGrid, index - 0.5), scrollLeft, dpr) * dpr
-    const slotRight = worldXToScreenX(slotWorldX(slotGrid, index + 0.5), scrollLeft, dpr) * dpr
+    // 柱体占一根 bar 的槽位：先由映射取槽位，再取槽界，缺口不会把柱子推到别人身上。
+    const slot = context.barSlots.slotOfIndex(index)
+    const slotLeft = worldXToScreenX(slotWorldX(slotGrid, slot - 0.5), scrollLeft, dpr) * dpr
+    const slotRight = worldXToScreenX(slotWorldX(slotGrid, slot + 0.5), scrollLeft, dpr) * dpr
     const slotWidth = Math.round(slotRight - slotLeft)
     // 不足一个物理像素的槽位不绘制；1–2px 槽位取消留白，避免负宽或跨槽覆盖。
     if (slotWidth <= 0) continue

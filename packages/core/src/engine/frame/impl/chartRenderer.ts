@@ -1500,6 +1500,7 @@ export class ChartRenderer {
       range: frame.range,
       scrollLeft: vp.scrollLeft,
       slotGrid: frame.viewSnapshot.grid,
+      barSlots: frame.viewSnapshot.slots,
       dataTransform: undefined,
       kWidth: opt.kWidth,
       kGap: opt.kGap,

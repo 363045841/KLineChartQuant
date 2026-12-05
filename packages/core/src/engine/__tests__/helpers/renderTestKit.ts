@@ -10,6 +10,7 @@ import { vi } from 'vitest'
 import { createFrameCoordinates } from '@/engine/coordinates/impl/frameCoordinates.js'
 import { projectFrameTimeTicks } from '@/engine/frame/impl/timeTicks.js'
 import { getPhysicalKLineConfig } from '@/engine/viewport/klineConfig'
+import { resolveBarSlots } from '@/foundation/geometry/barSlots.js'
 import { createKLineSlotGrid } from '@/engine/viewport/slotGrid'
 import { createTimeFormatter } from '@/foundation/time/index.js'
 import { resolveThemeColors } from '@/foundation/tokens/index.js'
@@ -238,6 +239,7 @@ export function createMockRenderContext(overrides: MockRenderContextOverrides = 
   const period = rest.period ?? 'D'
   const formatter = rest.displayTimeFormatter ?? createTimeFormatter('UTC')
   const grid = createKLineSlotGrid(kWidth, kGap, dpr)
+  const barSlots = resolveBarSlots(data)
   const { kWidthPx } = getPhysicalKLineConfig(kWidth, kGap, dpr)
   const paneInfo = createMockPaneInfo(pane)
   const defaults = {
@@ -251,6 +253,7 @@ export function createMockRenderContext(overrides: MockRenderContextOverrides = 
     range: { start: 0, end: count },
     scrollLeft,
     slotGrid: grid,
+    barSlots,
     kWidth,
     kGap,
     dpr,

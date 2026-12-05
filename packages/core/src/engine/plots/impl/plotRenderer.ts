@@ -201,7 +201,11 @@ function projectKLineGridX(index: number, context: PrimitiveRenderContext): numb
   // 槽位网格由帧准备阶段给出，逐点重建会重复派生物理像素参数。
   const grid = context.slotGrid
   return (
-    worldXToScreenX(slotWorldX(grid, index), context.scrollLeft, context.dpr) + context.scrollLeft
+    worldXToScreenX(
+      slotWorldX(grid, context.barSlots.slotOfIndex(index)),
+      context.scrollLeft,
+      context.dpr,
+    ) + context.scrollLeft
   )
 }
 
@@ -236,7 +240,10 @@ function projectPricePoint(
 ): Point | undefined {
   const value = barValue(plot, index)
   if (value === undefined) return undefined
-  const x = plot.kind === 'columns' ? slotWorldX(context.slotGrid, index) : projectX(index, context)
+  const x =
+    plot.kind === 'columns'
+      ? slotWorldX(context.slotGrid, context.barSlots.slotOfIndex(index))
+      : projectX(index, context)
   if (x === null) return undefined
   const y = context.pane.yAxis.priceToY(value)
   return Number.isFinite(y) ? { x, y } : undefined
@@ -422,7 +429,9 @@ function projectLineProjection(
   const project = (index: number): Point | undefined => {
     if (!dataSpace) return projectPricePoint(plot, index, context)
     const value = barValue(plot, index)
-    return value === undefined ? undefined : { x: slotWorldX(context.slotGrid, index), y: value }
+    return value === undefined
+      ? undefined
+      : { x: slotWorldX(context.slotGrid, context.barSlots.slotOfIndex(index)), y: value }
   }
   // 只有被填充引用的线才需要按下标保留点；其余线在单遍构建里直接投影。
   if (!needsPoints) {

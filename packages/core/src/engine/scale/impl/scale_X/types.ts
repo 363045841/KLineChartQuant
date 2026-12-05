@@ -2,6 +2,7 @@
 
 import type { SymbolSpec } from '@/data/symbolSpec.js'
 import type { TimeShareRange } from '../../../../data/provider/types.js'
+import type { BarSlots } from '../../../../foundation/geometry/barSlots.js'
 import type { SlotGrid } from '../../../../foundation/geometry/slotGrid.js'
 import type { TimeShareGeometry } from '../../../../foundation/plugin/index.js'
 import type { ChartDataView } from '../../../../foundation/types/chartView.js'
@@ -41,6 +42,8 @@ export interface ScaleXSnapshot {
   kWidthPx: number
   range: { start: number; end: number }
   slotRange: { start: number; end: number }
+  /** 数据索引 ↔ 槽位映射；缺口按封顶槽位占位，无缺口时恒等。 */
+  slots: BarSlots
   centers: number[]
   positions: number[]
   timeShareGeometry: TimeShareGeometry | null

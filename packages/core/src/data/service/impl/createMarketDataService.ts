@@ -28,12 +28,14 @@ import type { BarsCacheQuery, BarsCacheResult, CoverageResult, KLineBuffer } fro
 import { DEFAULT_BAR_PAGE_LIMIT } from '../../buffer/impl/marketDataPolicy.js'
 import { ERROR_CODES, KLineChartError } from '@/errors.js'
 import type { MarketDataHealth } from '../../management/impl/health.js'
+import { readBarAggregation } from '../../provider/capability.js'
 import type { MarketDataProviderRegistry } from '../../provider/registry.js'
 import {
   type BarAggregation,
   isKLineAdjustment,
   isKLinePeriod,
   OLDER_DATA_STATUS,
+  ORIGINAL_BAR_AGGREGATION,
   type TradingDate,
 } from '../../provider/types.js'
 import type { StreamHub, StreamSubscription } from '../../stream/types.js'
@@ -448,6 +450,40 @@ export function createMarketDataService(options: MarketDataServiceOptions): Mark
     for (const listener of barListeners) listener(entry.selection, null)
   }
 
+  /**
+   * 按页装填首屏，直到达到 initialBars 或数据耗尽。
+   *
+   * 单页不能超过连接器的 limit 上限（MT5 是 1000）：首屏要 3 页时一次性请求会被整页拒绝，
+   * 图表首屏直接空着。这里固定按 DEFAULT_BAR_PAGE_LIMIT 逐页装填，页数由缺口决定。
+   */
+  async function fillInitialPages(entry: BarsEntry): Promise<void> {
+    const { buffer, controller } = entry
+    let loaded = 0
+    while (!controller.signal.aborted) {
+      const missing = entry.initialBars - buffer.getRawData().length
+      // 首轮必须发请求（缓冲为空时 missing 就是 initialBars），之后缺口为 0 即止。
+      if (loaded > 0 && missing <= 0) return
+      if (buffer.olderData === OLDER_DATA_STATUS.EXHAUSTED) return
+      const earliest = buffer.loadedTimeRange?.earliestTs
+      const page = await readPage({
+        spec: entry.spec,
+        aggregation: entry.selection.barAggregation,
+        limit: Math.min(Math.max(missing, 1), DEFAULT_BAR_PAGE_LIMIT),
+        ...(earliest === undefined ? {} : { beforeTimestamp: earliest }),
+        signal: controller.signal,
+      })
+      if (controller.signal.aborted) return
+      entry.instrument = page.instrument
+      const before = buffer.data.peek()
+      const received = page.data.length
+      buffer.mergePage(page.data, page.older, page.timezone)
+      publishBars(entry, before)
+      // 空页或全部重复说明已到尽头，继续请求只会空转。
+      if (received === 0 || buffer.getRawData().length === before.data.length) return
+      loaded += received
+    }
+  }
+
   /** 创建 K 线序列；同一选择在服务内只存在一份缓冲与一条连接。 */
   function createBarsEntry(
     spec: SymbolSpec,
@@ -475,17 +511,7 @@ export function createMarketDataService(options: MarketDataServiceOptions): Mark
     entry.ready = (async () => {
       buffer.setLoading(true)
       try {
-        const page = await readPage({
-          spec,
-          aggregation: selection.barAggregation,
-          limit: opts.initialBars,
-          signal: controller.signal,
-        })
-        if (controller.signal.aborted) return
-        entry.instrument = page.instrument
-        const before = buffer.data.peek()
-        buffer.mergePage(page.data, page.older, page.timezone)
-        publishBars(entry, before)
+        await fillInitialPages(entry)
       } catch (error) {
         if (!controller.signal.aborted) {
           buffer.setError(error instanceof Error ? error.message : String(error))
@@ -732,6 +758,15 @@ export function createMarketDataService(options: MarketDataServiceOptions): Mark
     subscribeBars(listener) {
       barListeners.add(listener)
       return () => barListeners.delete(listener)
+    },
+    defaultAggregation(source) {
+      // 探测回报优先（连接器按品牌声明），其次注册声明，都没有时保持原生序列。
+      const probed = options.health.state.peek()[source]?.capabilities?.bars
+      const registered = options.registry.get(source)?.source.capabilities?.bars
+      return (
+        readBarAggregation(probed?.defaultBarAggregation ?? registered?.defaultBarAggregation) ??
+        ORIGINAL_BAR_AGGREGATION
+      )
     },
     bars: acquireBars,
     timeShare: acquireTimeShare,
