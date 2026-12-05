@@ -101,7 +101,6 @@
   },
   "MT5-FX": {
     "timeZone": "UTC",
-    "dayBoundary": { "time": "17:00", "zone": "America/New_York" },
     "sessions": [{ "open": 0, "close": 1440 }],
     "slotMinutes": 1440,
     "approximate": true,
@@ -111,7 +110,6 @@
   },
   "MT5-CRYPTO": {
     "timeZone": "UTC",
-    "dayBoundary": { "time": "00:00", "zone": "UTC" },
     "sessions": [{ "open": 0, "close": 1440 }],
     "slotMinutes": 1440,
     "tradingDays": [0, 1, 2, 3, 4, 5, 6],
