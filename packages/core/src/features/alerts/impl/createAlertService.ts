@@ -47,7 +47,7 @@ interface AlertServiceDependencies {
   readonly hub: CalculationHub
   readonly definitions: DefinitionRegistry
   readonly store: AlertStore
-  readonly acquireBars: (symbol: SymbolSpec) => () => void
+  readonly acquireBars: (symbol: SymbolSpec, aggregation: BarAggregation) => () => void
   /** 序列口径由调用方按数据源声明解析：警报与图表必须共用同一份 K 线边界。 */
   readonly aggregation: (symbol: SymbolSpec) => BarAggregation
   /** 时间来源；频率、冷却与过期判断共用。 */
@@ -293,7 +293,10 @@ export async function createAlertService(deps: AlertServiceDependencies): Promis
   }
 
   function updatePlan(): void {
-    const symbols = new Map<FeedKey, SymbolSpec>()
+    const symbols = new Map<
+      FeedKey,
+      { readonly symbol: SymbolSpec; readonly aggregation: BarAggregation }
+    >()
     const requests = new Map<FeedKey, Map<string, CalculationRequest>>()
     routes = new Map()
     const now = clock.now()
@@ -306,7 +309,9 @@ export async function createAlertService(deps: AlertServiceDependencies): Promis
         continue
       }
       const symbol = ruleSymbol(rule)
-      const feed = seriesSelectionKey(alertSeries(symbol, deps.aggregation))
+      // 同一份口径同时决定序列身份与取数，避免两次解析之间状态变化导致错位。
+      const aggregation = deps.aggregation(symbol)
+      const feed = seriesSelectionKey(alertSeries(symbol, () => aggregation))
       const request: Omit<CalculationRequest, 'key'> = {
         definitionId: script.name,
         inputs: calculationInputs(script.defaultInputs, rule.inputs),
@@ -319,7 +324,7 @@ export async function createAlertService(deps: AlertServiceDependencies): Promis
       if (!forFeed) {
         forFeed = new Map()
         requests.set(feed, forFeed)
-        symbols.set(feed, symbol)
+        symbols.set(feed, { symbol, aggregation })
       }
       forFeed.set(key, { ...request, key })
       const existing = routes.get(route)
@@ -333,10 +338,10 @@ export async function createAlertService(deps: AlertServiceDependencies): Promis
       release()
       leases.delete(feed)
     }
-    for (const [feed, symbol] of symbols) {
+    for (const [feed, { symbol, aggregation }] of symbols) {
       if (leases.has(feed)) continue
       try {
-        leases.set(feed, deps.acquireBars(symbol))
+        leases.set(feed, deps.acquireBars(symbol, aggregation))
       } catch (error) {
         reportError(error)
       }
