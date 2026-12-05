@@ -59,10 +59,6 @@
         </template>
       </TopToolbar>
       <div v-if="layoutSaveError" role="alert">{{ layoutSaveError }}</div>
-      <div v-else-if="dataError && !hasPrimarySymbol" role="alert">
-        {{ dataError }}
-        <button v-if="controller?.exportLayout().currentSymbol" type="button" @click="retryLayoutSymbol">重试</button>
-      </div>
       <div ref="chartStageRef" class="chart-stage">
         <LeftToolbar
           :scripts-enabled="props.scriptsEnabled"
@@ -720,10 +716,6 @@
   const hasPrimarySymbol = computed(() => controllerSymbols.value.length > 0)
   const layoutSaveError = useControllerSignal(controller, (ctrl) => ctrl.layoutSaveError, () => null)
 
-  /** 显式重试尚未加载的布局品种。 */
-  function retryLayoutSymbol(): void {
-    void controller.value?.retryLayoutSymbol?.()
-  }
   const symbolCatalog = useControllerSignal(
     controller,
     (ctrl) => ctrl.symbolCatalog,
