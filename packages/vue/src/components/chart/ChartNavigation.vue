@@ -1,6 +1,12 @@
 <!-- 时间轴上方的导航浮层；仅声明按钮顺序，业务行为由命令层持有。 -->
 <template>
-  <div class="chart-navigation" @pointerdown.stop @dblclick.stop>
+  <div
+    class="chart-navigation"
+    :class="{ 'is-busy': busy }"
+    :inert="busy"
+    @pointerdown.stop
+    @dblclick.stop
+  >
     <div class="chart-navigation__buttons">
       <div
         v-for="group in commandGroups"
@@ -33,7 +39,14 @@
     readonly dismissed?: boolean
   }
 
-  const props = defineProps<{ controller: ResetChartVisibilityController | null }>()
+  const props = withDefaults(
+    defineProps<{
+      controller: ResetChartVisibilityController | null
+      /** 图表交互门 busy：拖拽、绘图或区间选择期间禁用浮层命中与焦点。 */
+      busy?: boolean
+    }>(),
+    { busy: false },
+  )
 
   const device = useDeviceEnvironment()
 
@@ -99,6 +112,12 @@
   .chart-navigation:focus-within .chart-navigation__buttons {
     opacity: 1;
     pointer-events: auto;
+  }
+
+  /* 交互门 busy：拖拽、绘图或区间选择时整个浮层退出命中与焦点，事件直接落到图表。 */
+  .chart-navigation.is-busy {
+    pointer-events: none;
+    visibility: hidden;
   }
 
   @media (hover: none) {

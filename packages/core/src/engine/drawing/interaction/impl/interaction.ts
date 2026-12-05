@@ -1,6 +1,7 @@
 import { isDrawingInteractive } from '@363045841yyt/klinechart-plot-contracts'
 import type { DrawingChartAdapter } from '@/controllers/types.js'
 import type { Point } from '@/foundation/geometry/index.js'
+import { createSignal, type ReadonlySignal } from '@/foundation/reactivity/signal.js'
 import {
   anchorToScreen,
   isScreenPoint,
@@ -81,6 +82,9 @@ export class DrawingInteractionController {
   private dragHandler: DragHandler
   private pendingPaneId: string | null = null
   private pointerSession: DrawingPointerSession = { kind: 'idle' }
+  /** 绘图交互是否持有指针；拖拽、复制待定与框选期间为 true。 */
+  private readonly pointerActiveSignal = createSignal(false)
+  readonly pointerActive: ReadonlySignal<boolean> = this.pointerActiveSignal
   /** 磁吸档位（会话级交互配置，不进 StateKernel；见 docs/design 引擎绘图硬化文档）。 */
   private magnetMode: MagnetMode = MagnetMode.Off
   /** 完成图元后是否继续使用当前绘图工具。 */
@@ -111,6 +115,13 @@ export class DrawingInteractionController {
   getSnapIndicator(): DrawingSnapIndicator | null {
     if (this.pointerSession.kind === 'drag') return this.dragHandler.getSnapIndicator()
     return this.pointerSnap
+  }
+
+  /** 统一写入 pointerSession，并同步 UI 读取的 pointerActive。 */
+  private setPointerSession(session: DrawingPointerSession): void {
+    this.pointerSession = session
+    const active = session.kind !== 'idle'
+    if (this.pointerActiveSignal.peek() !== active) this.pointerActiveSignal.set(active)
   }
 
   // ============ 工具状态 ============
@@ -277,7 +288,7 @@ export class DrawingInteractionController {
    */
   onPointerUp(_e: PointerEvent, _container: HTMLElement): boolean {
     const session = this.pointerSession
-    this.pointerSession = { kind: 'idle' }
+    this.setPointerSession({ kind: 'idle' })
     this.pointerSnap = null
     if (session.kind === 'marquee') {
       this.adapter.requestDraw?.()
@@ -493,7 +504,7 @@ export class DrawingInteractionController {
     )
     if (targets.length === 0) return
     this.dragHandler.startDrag(targets, target, pointer.x, pointer.y)
-    this.pointerSession = { kind: 'drag' }
+    this.setPointerSession({ kind: 'drag' })
     // 冻结悬停目标：拖拽中指针会离开锚点，实时命中会把光标重算成 none。
     this.adapter.freezeHoverTarget?.()
   }
@@ -514,7 +525,7 @@ export class DrawingInteractionController {
       this.toggleSelected([hit.drawing])
       return
     }
-    this.pointerSession = {
+    this.setPointerSession({
       kind: 'duplicate-pending',
       pending: {
         hit: hit.drawing,
@@ -524,7 +535,7 @@ export class DrawingInteractionController {
         startClientX: e.clientX,
         startClientY: e.clientY,
       },
-    }
+    })
     this.adapter.freezeHoverTarget?.()
   }
 
@@ -545,7 +556,7 @@ export class DrawingInteractionController {
       return true
     }
     this.dragHandler.startDrag(copies, { type: 'all' }, pending.startX, pending.startY)
-    this.pointerSession = { kind: 'drag' }
+    this.setPointerSession({ kind: 'drag' })
     this.handleDragMove(e, container)
     return true
   }
@@ -554,14 +565,14 @@ export class DrawingInteractionController {
   private startSelectionMarquee(e: PointerEvent, container: HTMLElement): boolean {
     const pointer = resolveDrawingLocation(e, container, this.adapter)
     if (!pointer) return false
-    this.pointerSession = {
+    this.setPointerSession({
       kind: 'marquee',
       marquee: {
         paneId: pointer.paneId,
         start: { x: pointer.x, y: pointer.y },
         end: { x: pointer.x, y: pointer.y },
       },
-    }
+    })
     this.adapter.requestDraw?.()
     return true
   }
@@ -596,7 +607,7 @@ export class DrawingInteractionController {
   /** 取消当前指针会话并清理其临时渲染覆盖。 */
   private resetPointerSession(requestDraw = true): void {
     const session = this.pointerSession
-    this.pointerSession = { kind: 'idle' }
+    this.setPointerSession({ kind: 'idle' })
     this.pointerSnap = null
     if (session.kind === 'drag') {
       this.sessionOverlay.clearDragOverride()

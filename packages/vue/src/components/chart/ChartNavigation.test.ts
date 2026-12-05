@@ -31,7 +31,7 @@ vi.mock('@vue-src/composables/useDeviceEnvironment.js', async () => {
 })
 
 /** 使用真实注册表与最小控制器挂载导航栏。 */
-function mountNavigation() {
+function mountNavigation(options: { busy?: boolean } = {}) {
   const viewport = createSignal<ChartViewport>({
     zoomLevel: 3,
     kWidth: 6,
@@ -59,7 +59,8 @@ function mountNavigation() {
           screenshot: vi.fn(),
         }),
       )
-      return () => h('div', { ref: root, tabindex: 0 }, h(ChartNavigation, { controller }))
+      return () =>
+        h('div', { ref: root, tabindex: 0 }, h(ChartNavigation, { controller, busy: options.busy }))
     },
   })
   const wrapper = mount(Host, { attachTo: document.body })
@@ -83,6 +84,28 @@ function visibleTooltip(): Element | null {
 }
 
 describe('ChartNavigation', () => {
+  it('is inert while the chart interaction gate is busy', () => {
+    const { wrapper } = mountNavigation({ busy: true })
+    try {
+      const nav = wrapper.get('.chart-navigation')
+      expect(nav.classes()).toContain('is-busy')
+      expect(nav.attributes('inert')).toBeDefined()
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('stays interactive when the chart is idle', () => {
+    const { wrapper } = mountNavigation()
+    try {
+      const nav = wrapper.get('.chart-navigation')
+      expect(nav.classes()).not.toContain('is-busy')
+      expect(nav.attributes('inert')).toBeUndefined()
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
   it('executes the same five controller actions as the registered keys', async () => {
     const { wrapper, controller } = mountNavigation()
     try {
