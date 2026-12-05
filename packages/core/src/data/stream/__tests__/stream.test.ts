@@ -76,7 +76,7 @@ function barsRequest(instrumentId = 'A', source = 'src'): StreamSubscriptionRequ
     instrumentId,
     period: 'D',
     adjustment: 'none',
-    barAggregation: 'original',
+    aggregation: 'original',
   }
 }
 
@@ -128,7 +128,7 @@ describe('parseStreamFrame', () => {
 describe('buildStreamUrl', () => {
   it('carries the instrument set and serial parameters for the bars channel', () => {
     expect(buildStreamUrl({ ...barsRequest('A'), instrumentIds: ['B', 'A'] }, 'http://x')).toBe(
-      'http://x/api/v1/market-data/sources/src/stream?instruments=B%2CA&period=D&adjustment=none&barAggregation=original',
+      'http://x/api/v2/market-data/sources/src/stream?instruments=B%2CA&period=D&adjustment=none&aggregation=original',
     )
   })
 
@@ -139,7 +139,7 @@ describe('buildStreamUrl', () => {
       instrumentIds: ['A'],
     }
     expect(buildStreamUrl(request, 'http://x')).toBe(
-      'http://x/api/v1/market-data/sources/src/quotes?instruments=A',
+      'http://x/api/v2/market-data/sources/src/quotes?instruments=A',
     )
   })
 
@@ -183,7 +183,7 @@ describe('createConnection', () => {
       channel: 'bars',
       period: 'D',
       adjustment: 'none',
-      barAggregation: 'original',
+      aggregation: 'original',
       createTransport: transports.factory,
       scheduler: clock.scheduler,
       onEmpty: () => {},

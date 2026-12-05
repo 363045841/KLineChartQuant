@@ -149,7 +149,7 @@ function cacheKey(query: {
   readonly symbol: string
   readonly period: string
   readonly adjustment: string
-  readonly barAggregation: string
+  readonly aggregation: string
   readonly source?: string
   readonly instrument?: InstrumentDescriptor
   readonly exchange?: string
@@ -163,7 +163,7 @@ function cacheKey(query: {
     query.symbol,
     query.period,
     query.adjustment,
-    query.barAggregation,
+    query.aggregation,
   ].join(':')
 }
 
@@ -241,14 +241,16 @@ export class MarketDataCache {
     if (!entry) throw new Error('[MarketDataCache] query completed without a cache entry')
     this.touchEntry('bars', key)
 
-    const live = includeLive ? this.readLiveBars({
-      kind: 'bars',
-      instrumentKey: instrumentKeyFromSpec({ instrument: entry.instrument }),
-      source: entry.source,
-      period: entry.series.period,
-      adjustment: entry.series.adjustment,
-      barAggregation: entry.series.barAggregation,
-    }) : []
+    const live = includeLive
+      ? this.readLiveBars({
+          kind: 'bars',
+          instrumentKey: instrumentKeyFromSpec({ instrument: entry.instrument }),
+          source: entry.source,
+          period: entry.series.period,
+          adjustment: entry.series.adjustment,
+          aggregation: entry.series.aggregation,
+        })
+      : []
     const bars = live.length ? mergeBars(entry.data, live) : entry.data
     const beforeTimestamp = query.beforeTimestamp
     const data =
@@ -325,7 +327,7 @@ export class MarketDataCache {
         entry.instrument.id === query.instrument?.id &&
         entry.series.period === query.period &&
         entry.series.adjustment === query.adjustment &&
-        entry.series.barAggregation === query.barAggregation
+        entry.series.aggregation === query.aggregation
       )
         keys.add(candidate)
     }
@@ -376,7 +378,7 @@ export class MarketDataCache {
       ...query,
       period: KLinePeriod.Daily,
       adjustment: KLineAdjustment.None,
-      barAggregation: ORIGINAL_BAR_AGGREGATION,
+      aggregation: ORIGINAL_BAR_AGGREGATION,
     })}:${query.tradingDate ?? LATEST_TRADING_DATE}`
     const cached = this.timeShares.get(key)
     if (cached) {
@@ -414,7 +416,7 @@ export class MarketDataCache {
       ...query,
       period: KLinePeriod.Daily,
       adjustment: KLineAdjustment.None,
-      barAggregation: ORIGINAL_BAR_AGGREGATION,
+      aggregation: ORIGINAL_BAR_AGGREGATION,
     })}:${query.endTradingDate ?? LATEST_TRADING_DATE}:${query.days}`
     const cached = this.timeShareRanges.get(key)
     if (cached) {
@@ -581,7 +583,7 @@ export class MarketDataCache {
         instrumentId: result.series.instrumentId,
         period: result.series.period,
         adjustment: result.series.adjustment,
-        barAggregation: result.series.barAggregation,
+        aggregation: result.series.aggregation,
         timezone: result.series.timezone,
         ...(result.series.volumeUnit === undefined ? {} : { volumeUnit: result.series.volumeUnit }),
       },
@@ -612,7 +614,7 @@ export class MarketDataCache {
         instrumentType: query.instrumentType,
         period: query.period,
         adjustment: query.adjustment,
-        barAggregation: query.barAggregation,
+        aggregation: query.aggregation,
         limit: query.limit,
         ...(query.beforeTimestamp === undefined ? {} : { beforeTimestamp: query.beforeTimestamp }),
         signal,

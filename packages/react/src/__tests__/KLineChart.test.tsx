@@ -1,6 +1,4 @@
 import { systemClock } from '@363045841yyt/klinechart-core'
-/** 验证直接挂载 Core 的 React 适配器：挂载、释放、增量同步与 Signal 桥接。 */
-
 import type {
   ChartController,
   ChartControllerFactory,
@@ -13,6 +11,8 @@ import { act, render, waitFor } from '@testing-library/react'
 import { Component, createElement, createRef, type ReactNode, StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { KLineChart, type KLineChartHandle, useCoreSignal } from '../index'
+/** 验证直接挂载 Core 的 React 适配器：挂载、释放、增量同步与 Signal 桥接。 */
+
 
 /** 最小可写 signal，行为与 Core 一致：Object.is 相等时不通知。 */
 function fakeSignal<T>(initial: T): WritableSignal<T> {
@@ -75,7 +75,7 @@ const selection = (symbol: string): SymbolSpec => ({
     name: symbol,
     instrumentType: 'stock',
     exchange: 'CN',
-    sessionId: 'CN',
+    marketModelId: 'CN',
     capabilities: {},
   },
   period: 'D',

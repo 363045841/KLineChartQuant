@@ -28,7 +28,7 @@ it.skipIf(!process.env.BINANCE_CONNECTOR_TEST_URL)(
       instrument,
       period: '1',
       adjustment: 'none',
-      barAggregation: 'original',
+      aggregation: 'original',
       limit: 2,
       signal,
     })

@@ -48,7 +48,7 @@ export interface ConnectionOptions {
   readonly channel: StreamRequest['channel']
   readonly period?: StreamRequest['period']
   readonly adjustment?: StreamRequest['adjustment']
-  readonly barAggregation?: StreamRequest['barAggregation']
+  readonly aggregation?: StreamRequest['aggregation']
   readonly createTransport: StreamTransportFactory
   readonly scheduler?: StreamScheduler
   readonly policy?: BackoffPolicy
@@ -174,7 +174,7 @@ export function createConnection(options: ConnectionOptions): ManagedConnection 
       instrumentIds: ids,
       ...(options.period === undefined ? {} : { period: options.period }),
       ...(options.adjustment === undefined ? {} : { adjustment: options.adjustment }),
-      ...(options.barAggregation === undefined ? {} : { barAggregation: options.barAggregation }),
+      ...(options.aggregation === undefined ? {} : { aggregation: options.aggregation }),
     }
     const handlers: StreamTransportHandlers = {
       onOpen: () => {

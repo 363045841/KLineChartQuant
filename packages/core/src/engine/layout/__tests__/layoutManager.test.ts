@@ -546,7 +546,7 @@ it('布局只持久化稳定品种身份和序列选择，重新打开交给恢�
       name: 'Apple',
       instrumentType: 'stock',
       exchange: 'NASDAQ',
-      sessionId: 'US',
+      marketModelId: 'US',
       providerRef: { exchange: 'NASDAQ' },
       capabilities: { bars: { periods: ['D'], adjustments: ['splits'] } },
     },

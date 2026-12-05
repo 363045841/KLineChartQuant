@@ -121,7 +121,7 @@ export function createRegisteredDataSource(source: MarketDataSource) {
           instrumentId: instrument.id,
           period: query.period,
           adjustment: query.adjustment,
-          barAggregation: query.barAggregation,
+          aggregation: query.aggregation,
           timezone: instrument.timezone,
           volumeUnit: instrument.volumeUnit,
           olderData: result.olderData,

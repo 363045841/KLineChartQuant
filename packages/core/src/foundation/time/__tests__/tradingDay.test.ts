@@ -47,7 +47,7 @@ describe('createTradingDayIndexer', () => {
   it('keeps a night session and the following day session in one trading day', () => {
     // 国内商品期货：夜盘 21:00 开盘，跨零点后仍属下一交易日。
     const index = createTradingDayIndexer(
-      { timeZone: 'Asia/Shanghai', tradingDayStartMinute: 1200 },
+      { timeZone: 'Asia/Shanghai', dayBoundary: { time: '20:00', zone: 'Asia/Shanghai' } },
       wallClock('2026-01-04T21:00:00+08:00'),
     )
     const nightOpen = wallClock('2026-01-04T21:00:00+08:00')

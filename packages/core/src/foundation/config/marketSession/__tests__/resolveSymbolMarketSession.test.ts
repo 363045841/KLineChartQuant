@@ -5,7 +5,7 @@ import { resolveSymbolMarketSession } from '../resolveSymbolMarketSession'
 
 describe('resolveSymbolMarketSession', () => {
   it('resolves HK to its 330-slot trading session', () => {
-    const reference = { sessionId: 'HK', symbol: '01810' }
+    const reference = { marketModelId: 'HK', symbol: '01810' }
 
     const session = resolveSymbolMarketSession(reference, new MarketSessionRegistry())
 
@@ -23,11 +23,11 @@ describe('resolveSymbolMarketSession', () => {
   it('rejects missing session and exchange without fallback', () => {
     expect(() =>
       resolveSymbolMarketSession({ symbol: '01810' }, new MarketSessionRegistry()),
-    ).toThrow('Instrument sessionId or exchange is required for 01810')
+    ).toThrow('Instrument marketModelId or exchange is required for 01810')
   })
 
   it('rejects an unregistered market', () => {
-    const reference = { sessionId: 'FUTURES', symbol: 'IF2608' }
+    const reference = { marketModelId: 'FUTURES', symbol: 'IF2608' }
 
     expect(() => resolveSymbolMarketSession(reference, new MarketSessionRegistry())).toThrow(
       'Market session is not registered: FUTURES',

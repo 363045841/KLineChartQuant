@@ -82,7 +82,7 @@ describe('registered data source', () => {
         instrument,
         period: 'D' as const,
         adjustment: 'none' as const,
-        barAggregation: 'original' as const,
+        aggregation: 'original' as const,
         limit: 3,
       }
       await expect(

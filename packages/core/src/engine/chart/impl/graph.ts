@@ -271,122 +271,122 @@ export function createChartServices(input: ChartGraphInput) {
       requestDraw: () => host.scheduleDraw(),
     })
 
-    // 先创建 Scene，确保恢复的指标首次 projection 能直接挂载 Layer。
-    const renderer: ChartRenderer = new ChartRenderer({
-      clock: runtime?.clock,
-      getMarketSession: () => {
-        const spec = dataManager.symbols.peek()[0]
-        if (!spec) return undefined
-        return marketSessions.get(spec.instrument.sessionId ?? spec.instrument.exchange)
-      },
-      getDom: () => dom,
-      getOption: () => host.getRenderOptions(),
-      getPaneRenderers: () =>
-        host.paneRenderers().filter((renderer) => renderer.getPane().height > 0),
-      getInteraction: () => host.getInteraction(),
-      getSceneRenderer: () => rendererHost.renderer,
-      getPluginHost: () => pluginHost,
-      theme$: kernel.effectiveTheme$,
-      options: kernel.options,
-      viewport: kernel.viewport,
-      commitPendingLayout: () => host.commitPendingLayout(),
-      commitViewportScroll: (targetScrollLeft) =>
-        viewportScrollBridge.commit(
-          targetScrollLeft,
-          dom.scrollContent
-            ? {
-                element: dom.scrollContent,
-                width: kernel.viewport.readonly.contentWidth.peek(),
-              }
-            : undefined,
-        ),
-      getDataManager: () => dataManager,
-      getIndicatorManager: () => indicatorManager,
-      getActiveMode: () => host.activeMode(),
-      dataView$: kernel.mode.readonly.dataView,
-      primaryRenderer$: kernel.mode.readonly.effectivePrimaryRenderer,
-      footprintState$: kernel.footprint.readonly.renderState,
-      settings$: kernel.settings.readonly.settings,
-      getPricePaneId: () => kernel.systemObjects.readonly.pricePaneId.peek(),
-      axesState: kernel.axesState,
-      drawings$: kernel.drawing.readonly.drawings,
-      selectedDrawingIds$: kernel.drawing.readonly.selectedDrawingIds,
-      getOverlay: () => host.drawingSession()?.getPaintOverlay() ?? [],
-      getSelectionMarquee: () => host.drawingSession()?.getSelectionMarquee() ?? null,
-      getSnapIndicator: () => host.drawingSession()?.getSnapIndicator() ?? null,
-      projectLegendFrame: (contexts) => {
-        legend.projectFrame(contexts)
-        const paneOrder = kernel.pane.readonly.paneSpecs.peek().map((pane) => pane.id)
-        const rows = legend.rows.peek()
-        const mainVisible = host.getOption().legend?.visible !== false
-        legendDom.update({
-          primaryPaneId: kernel.systemObjects.readonly.pricePaneId.peek(),
-          rowsByPane: paneOrder.map((paneId) => ({
-            paneId,
-            rows:
-              paneId === kernel.systemObjects.readonly.pricePaneId.peek() && !mainVisible
-                ? []
-                : rows.filter((row) => row.paneId === paneId),
-          })),
-          mainCollapsed: legend.mainCollapsed.peek(),
-          canCollapse: legend.canCollapse(),
-        })
-      },
-      getLegendConfiguration: () => legend.configuration.peek(),
-      clearLegendFrame: () => {
-        legend.clearFrame()
-        legendDom.clear()
-      },
-      commitAxisWidths: (widths) => host.commitAxisWidths(widths),
-    })
-    pluginHost.registerService(CHART_RENDERERS_SERVICE, {
-      useRenderer: (layer) => host.useRenderer(layer),
-      removeRenderer: (id) => host.removeRenderer(id),
-      getRenderer: (id) => host.getRenderer(id),
-      requestRender: () => host.requestRender(),
-    } satisfies ChartRendererAccess)
-    renderer.registerDrawingPlugins()
-    renderer.initCoreRenderers()
-    const drawing: ChartDrawingFacade = new ChartDrawingFacade({
-      kernel: kernel,
-      dataManager: dataManager,
-      getSession: () => host.drawingSession(),
-      scheduleDraw: () => host.scheduleDraw(),
-      getCommands: () => drawingCommands,
-    })
-    const drawingDocument: DrawingDocument = new DrawingDocument({
-      drawingState: kernel.drawing,
-      hasPaneId: (paneId) => panes.getLayoutSpecs().some((pane) => pane.id === paneId),
-      getWorkspaceId: () => drawing.getWorkspaceId(),
-      getSymbolKey: () => drawing.getSymbolKey(),
-    })
-    const drawingCommands: DrawingCommands = new DrawingCommands({
-      document: drawingDocument,
-      requestDraw: () => {
-        host.cancelDrawingSession()
-        host.scheduleDraw()
-      },
-    })
-    // 用户绘图也以渲染对象进入对象树；跨 Pane 改变价格轴语义，因此只允许 Pane 内排序。
-    const drawingObjects: ReturnType<typeof createDrawingObjectLayers> = createDrawingObjectLayers({
-      drawings$: kernel.drawing.readonly.drawings,
-      getScope: () => ({
-        workspaceId: drawing.getWorkspaceId(),
-        symbolKey: drawing.getSymbolKey(),
-        period: dataManager.currentPeriod,
-      }),
-      useRenderer: (layer) => host.useRenderer(layer),
-      removeRenderer: (id) => host.removeRenderer(id),
-      commands: drawingCommands,
-      hasPane: (paneId) => panes.getLayoutSpecs().some((pane) => pane.id === paneId),
-    })
-    // 标的、周期、视图或 Pane 变化都会改变图元作用域，需要重新投影对象层。
-    const disposeDrawingObjects = [
-      kernel.dataManager.readonly.currentSpec.subscribe(() => drawingObjects.sync()),
-      kernel.mode.readonly.lastBarPeriod.subscribe(() => drawingObjects.sync()),
-      kernel.mode.readonly.dataView.subscribe(() => drawingObjects.sync()),
-      kernel.pane.readonly.paneSpecs.subscribe(() => drawingObjects.sync()),
-    ]
+  // 先创建 Scene，确保恢复的指标首次 projection 能直接挂载 Layer。
+  const renderer: ChartRenderer = new ChartRenderer({
+    clock: runtime?.clock,
+    getMarketSession: () => {
+      const spec = dataManager.symbols.peek()[0]
+      if (!spec) return undefined
+      return marketSessions.get(spec.instrument.marketModelId ?? spec.instrument.exchange)
+    },
+    getDom: () => dom,
+    getOption: () => host.getRenderOptions(),
+    getPaneRenderers: () =>
+      host.paneRenderers().filter((renderer) => renderer.getPane().height > 0),
+    getInteraction: () => host.getInteraction(),
+    getSceneRenderer: () => rendererHost.renderer,
+    getPluginHost: () => pluginHost,
+    theme$: kernel.effectiveTheme$,
+    options: kernel.options,
+    viewport: kernel.viewport,
+    commitPendingLayout: () => host.commitPendingLayout(),
+    commitViewportScroll: (targetScrollLeft) =>
+      viewportScrollBridge.commit(
+        targetScrollLeft,
+        dom.scrollContent
+          ? {
+              element: dom.scrollContent,
+              width: kernel.viewport.readonly.contentWidth.peek(),
+            }
+          : undefined,
+      ),
+    getDataManager: () => dataManager,
+    getIndicatorManager: () => indicatorManager,
+    getActiveMode: () => host.activeMode(),
+    dataView$: kernel.mode.readonly.dataView,
+    primaryRenderer$: kernel.mode.readonly.effectivePrimaryRenderer,
+    footprintState$: kernel.footprint.readonly.renderState,
+    settings$: kernel.settings.readonly.settings,
+    getPricePaneId: () => kernel.systemObjects.readonly.pricePaneId.peek(),
+    axesState: kernel.axesState,
+    drawings$: kernel.drawing.readonly.drawings,
+    selectedDrawingIds$: kernel.drawing.readonly.selectedDrawingIds,
+    getOverlay: () => host.drawingSession()?.getPaintOverlay() ?? [],
+    getSelectionMarquee: () => host.drawingSession()?.getSelectionMarquee() ?? null,
+    getSnapIndicator: () => host.drawingSession()?.getSnapIndicator() ?? null,
+    projectLegendFrame: (contexts) => {
+      legend.projectFrame(contexts)
+      const paneOrder = kernel.pane.readonly.paneSpecs.peek().map((pane) => pane.id)
+      const rows = legend.rows.peek()
+      const mainVisible = host.getOption().legend?.visible !== false
+      legendDom.update({
+        primaryPaneId: kernel.systemObjects.readonly.pricePaneId.peek(),
+        rowsByPane: paneOrder.map((paneId) => ({
+          paneId,
+          rows:
+            paneId === kernel.systemObjects.readonly.pricePaneId.peek() && !mainVisible
+              ? []
+              : rows.filter((row) => row.paneId === paneId),
+        })),
+        mainCollapsed: legend.mainCollapsed.peek(),
+        canCollapse: legend.canCollapse(),
+      })
+    },
+    getLegendConfiguration: () => legend.configuration.peek(),
+    clearLegendFrame: () => {
+      legend.clearFrame()
+      legendDom.clear()
+    },
+    commitAxisWidths: (widths) => host.commitAxisWidths(widths),
+  })
+  pluginHost.registerService(CHART_RENDERERS_SERVICE, {
+    useRenderer: (layer) => host.useRenderer(layer),
+    removeRenderer: (id) => host.removeRenderer(id),
+    getRenderer: (id) => host.getRenderer(id),
+    requestRender: () => host.requestRender(),
+  } satisfies ChartRendererAccess)
+  renderer.registerDrawingPlugins()
+  renderer.initCoreRenderers()
+  const drawing: ChartDrawingFacade = new ChartDrawingFacade({
+    kernel: kernel,
+    dataManager: dataManager,
+    getSession: () => host.drawingSession(),
+    scheduleDraw: () => host.scheduleDraw(),
+    getCommands: () => drawingCommands,
+  })
+  const drawingDocument: DrawingDocument = new DrawingDocument({
+    drawingState: kernel.drawing,
+    hasPaneId: (paneId) => panes.getLayoutSpecs().some((pane) => pane.id === paneId),
+    getWorkspaceId: () => drawing.getWorkspaceId(),
+    getSymbolKey: () => drawing.getSymbolKey(),
+  })
+  const drawingCommands: DrawingCommands = new DrawingCommands({
+    document: drawingDocument,
+    requestDraw: () => {
+      host.cancelDrawingSession()
+      host.scheduleDraw()
+    },
+  })
+  // 用户绘图也以渲染对象进入对象树；跨 Pane 改变价格轴语义，因此只允许 Pane 内排序。
+  const drawingObjects: ReturnType<typeof createDrawingObjectLayers> = createDrawingObjectLayers({
+    drawings$: kernel.drawing.readonly.drawings,
+    getScope: () => ({
+      workspaceId: drawing.getWorkspaceId(),
+      symbolKey: drawing.getSymbolKey(),
+      period: dataManager.currentPeriod,
+    }),
+    useRenderer: (layer) => host.useRenderer(layer),
+    removeRenderer: (id) => host.removeRenderer(id),
+    commands: drawingCommands,
+    hasPane: (paneId) => panes.getLayoutSpecs().some((pane) => pane.id === paneId),
+  })
+  // 标的、周期、视图或 Pane 变化都会改变图元作用域，需要重新投影对象层。
+  const disposeDrawingObjects = [
+    kernel.dataManager.readonly.currentSpec.subscribe(() => drawingObjects.sync()),
+    kernel.mode.readonly.lastBarPeriod.subscribe(() => drawingObjects.sync()),
+    kernel.mode.readonly.dataView.subscribe(() => drawingObjects.sync()),
+    kernel.pane.readonly.paneSpecs.subscribe(() => drawingObjects.sync()),
+  ]
 
     const indicatorManager: ChartIndicatorManager = new ChartIndicatorManager({
       hub: runtime.calculationHub,

@@ -4,11 +4,11 @@
  * 时间用 fake timers 固定，保证分页边界与实时帧可复现。
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-
 import type { StreamFrame, StreamTransportHandlers } from '../../stream/types.js'
 import { createMarketDataHost } from '../../management/context.js'
 import { createMockDataSource } from '../impl/sources/mock.js'
 import type { BarQuery, InstrumentDescriptor, MarketDataProvider } from '../types.js'
+
 
 const MOCK_TIME = new Date('2026-06-01T12:00:00Z')
 const NEXT_DAY = new Date('2026-06-02T00:00:00Z')
@@ -48,7 +48,7 @@ function openStream(provider: MarketDataProvider, instrumentId: string) {
       channel: 'bars',
       instrumentIds: [instrumentId],
       period: 'D',
-      barAggregation: 'original',
+      aggregation: 'original',
       adjustment: 'none',
     },
     handlers,
@@ -77,7 +77,7 @@ function barQuery(
     instrument,
     period: 'D',
     adjustment: 'none',
-    barAggregation: 'original',
+    aggregation: 'original',
     limit,
     ...(beforeTimestamp === undefined ? {} : { beforeTimestamp }),
   }

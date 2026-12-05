@@ -21,7 +21,7 @@ const IDENTITY: BarsSelection = {
   instrumentKey: 'TEST',
   period: '1',
   adjustment: 'none',
-  barAggregation: 'original',
+  aggregation: 'original',
 }
 const FEED: FeedKey = seriesSelectionKey(IDENTITY)
 

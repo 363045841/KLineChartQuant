@@ -34,7 +34,7 @@ export const testSelection: BarsSelection = {
   source: 'fixture',
   period: '1',
   adjustment: 'none',
-  barAggregation: 'original',
+  aggregation: 'original',
 }
 
 /** 生成连续 1 分钟 K 线。 */

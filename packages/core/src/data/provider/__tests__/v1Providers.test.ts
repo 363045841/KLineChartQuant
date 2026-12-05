@@ -5,12 +5,12 @@
  * （fetch、事件流）由宿主注入，测试显式提供替身而不依赖全局状态。
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-
 import { DataSource } from '@363045841yyt/klinechart-plot-contracts'
 import type { BarSeries, MarketDataProvider } from '../types'
 import { MarketDataProviderRegistry } from '../registry'
 import { installBuiltinProviders } from '../impl/sources/index'
 import { unavailableEventStream } from '../../stream/__tests__/helpers/eventStreamKit'
+
 
 const fetchMock = vi.fn<typeof fetch>()
 const registry = new MarketDataProviderRegistry()
@@ -48,7 +48,7 @@ const gotdxInstrument = {
   name: '贵州茅台',
   instrumentType: 'stock' as const,
   exchange: 'SH',
-  sessionId: 'CN',
+  marketModelId: 'CN',
   providerRef: { market: 1, kind: 'stock' },
   capabilities: {
     bars: { periods: ['D'] as const, adjustments: ['none'] as const },
@@ -63,7 +63,7 @@ const thsInstrument = {
   name: '贵州茅台',
   instrumentType: 'stock' as const,
   exchange: 'SH',
-  sessionId: 'CN',
+  marketModelId: 'CN',
   currency: 'CNY',
   providerRef: { thscode: '600519.SH', assetType: 'a-share' },
   capabilities: {
@@ -78,7 +78,7 @@ const mt5Instrument = {
   name: 'Gold vs US Dollar',
   instrumentType: 'forex' as const,
   exchange: 'MT5',
-  sessionId: 'MT5',
+  marketModelId: 'MT5',
   providerRef: { symbol: 'XAUUSD' },
   capabilities: {
     bars: {
@@ -120,7 +120,7 @@ const sources = [
     barsData: {
       period: 'D',
       adjustment: 'none',
-      barAggregation: 'original',
+      aggregation: 'original',
       timezone: 'Asia/Shanghai',
       volumeUnit: 'share',
       items: [{ timestamp: 1704067200000, open: 1, high: 2, low: 0.5, close: 1.5 }],
@@ -136,7 +136,7 @@ const sources = [
     barsData: {
       period: '240',
       adjustment: 'none',
-      barAggregation: 'original',
+      aggregation: 'original',
       timezone: 'UTC',
       items: [
         { timestamp: 1000, open: 1, high: 2, low: 0, close: 1.5, volume: 10, turnover: 15 },
@@ -182,7 +182,7 @@ describe('V1 provider 契约', () => {
 
     await expect(provider.probe()).resolves.toMatchObject({ status: 'online' })
     expect(fetchMock).toHaveBeenCalledWith(
-      `${baseUrl}/api/v1/market-data/sources/${id}/probe`,
+      `${baseUrl}/api/v2/market-data/sources/${id}/probe`,
       expect.objectContaining({ method: 'GET' }),
     )
   })
@@ -197,7 +197,7 @@ describe('V1 provider 契约', () => {
       instrument,
     ])
     expect(fetchMock).toHaveBeenCalledWith(
-      `${baseUrl}/api/v1/market-data/instruments/search`,
+      `${baseUrl}/api/v2/market-data/instruments/search`,
       expect.objectContaining({ method: 'POST' }),
     )
   })
@@ -210,18 +210,19 @@ describe('V1 provider 契约', () => {
       }),
     )
 
-    const series: BarSeries = await barsOf(provider).fetch({
-      instrument,
-      period: barsData.period,
-      adjustment: 'none',
-      barAggregation: 'original',
-      limit: 300,
-    })
+      const series: BarSeries = await barsOf(provider).fetch({
+        instrument,
+        period: barsData.period,
+        adjustment: 'none',
+        aggregation: 'original',
+        limit: 300,
+      })
 
-    expect(series.data[0]).toMatchObject(expectedBar)
-    expect(series.timezone).toBe(barsData.timezone)
-    expect(fetchMock.mock.calls[0]?.[0]).toMatch(new RegExp(`/api/v1/market-data/bars$`))
-  })
+      expect(series.data[0]).toMatchObject(expectedBar)
+      expect(series.timezone).toBe(barsData.timezone)
+      expect(fetchMock.mock.calls[0]?.[0]).toMatch(new RegExp(`/api/v2/market-data/bars$`))
+    },
+  )
 })
 
 describe('GOTDX 源行为', () => {
@@ -244,7 +245,7 @@ describe('GOTDX 源行为', () => {
     await expect(
       provider.timeShare.fetch({ instrument: gotdxInstrument, tradingDate: '2026-08-06' }),
     ).resolves.toMatchObject({ preClose: 1500, data: [expect.objectContaining({ amount: 100 })] })
-    expect(fetchMock.mock.calls[0]?.[0]).toBe('http://127.0.0.1:8080/api/v1/market-data/timeshare')
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('http://127.0.0.1:8080/api/v2/market-data/timeshare')
   })
 })
 
@@ -265,7 +266,7 @@ describe('THS 源行为', () => {
         instrument: thsInstrument,
         period: '1',
         adjustment: 'none',
-        barAggregation: 'original',
+        aggregation: 'original',
         limit: 30,
       }),
     ).rejects.toMatchObject({ code: 'UNSUPPORTED_CAPABILITY' })
@@ -279,7 +280,7 @@ describe('THS 源行为', () => {
 
     await thsMarketDataProvider.probe()
     expect(fetchMock).toHaveBeenCalledWith(
-      'http://127.0.0.1:9999/api/v1/market-data/sources/ths/probe',
+      'http://127.0.0.1:9999/api/v2/market-data/sources/ths/probe',
       expect.objectContaining({ method: 'GET' }),
     )
   })
@@ -298,7 +299,7 @@ describe('MT5 源行为', () => {
 
     expect(results.map((item) => item.id)).toEqual(['mt5:XAUUSD'])
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
-    expect(url).toBe('http://127.0.0.1:8090/api/v1/market-data/instruments/search')
+    expect(url).toBe('http://127.0.0.1:8090/api/v2/market-data/instruments/search')
     expect(JSON.parse(init.body as string)).toEqual({
       // wire 字段与后端结构体绑定；这里只断言协议声明的字段。
       sourceId: 'mt5',

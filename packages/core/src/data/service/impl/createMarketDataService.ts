@@ -24,23 +24,11 @@ import {
   seriesSelectionKey,
   type TimeShareSelection,
 } from '../../buffer/seriesSelection.js'
-import type { BarsCacheQuery, BarsCacheResult, CoverageResult, KLineBuffer } from '../../buffer/types.js'
 import { DEFAULT_BAR_PAGE_LIMIT } from '../../buffer/impl/marketDataPolicy.js'
 import { ERROR_CODES, KLineChartError } from '@/errors.js'
 import type { MarketDataHealth } from '../../management/impl/health.js'
 import type { MarketDataProviderRegistry } from '../../provider/registry.js'
-import {
-  type BarAggregation,
-  isKLineAdjustment,
-  isKLinePeriod,
-  OLDER_DATA_STATUS,
-  type TradingDate,
-} from '../../provider/types.js'
 import type { StreamHub, StreamSubscription } from '../../stream/types.js'
-import type {
-  FootprintRange,
-  FootprintSnapshot,
-} from '../../footprint/types.js'
 import { FootprintBucketStore } from '../../footprint/impl/footprintBucketStore.js'
 import type {
   BarsOptions,
@@ -55,6 +43,21 @@ import type {
   TimeShareOptions,
   TimeShareSeries,
 } from '../types.js'
+import type {
+  BarsCacheQuery,
+  BarsCacheResult,
+  CoverageResult,
+  KLineBuffer,
+} from '../../buffer/types.js'
+import type { FootprintRange, FootprintSnapshot } from '../../footprint/types.js'
+import {
+  type BarAggregation,
+  isKLineAdjustment,
+  isKLinePeriod,
+  OLDER_DATA_STATUS,
+  ORIGINAL_BAR_AGGREGATION,
+  type TradingDate,
+} from '../../provider/types.js'
 
 /** 创建行情服务的依赖；全部显式传入，模块内不读取任何环境默认值。 */
 export interface MarketDataServiceOptions {
@@ -129,7 +132,7 @@ export function resolveBarsSelection(spec: SymbolSpec, aggregation: BarAggregati
     source: spec.instrument.source,
     period,
     adjustment,
-    barAggregation: aggregation,
+    aggregation: aggregation,
   }
 }
 
@@ -166,9 +169,11 @@ export function createMarketDataService(options: MarketDataServiceOptions): Mark
 
   /** 最新交易日由品种时区与宿主时钟共同决定。 */
   function latestTradingDate(instrument: SymbolSpec['instrument']): TradingDate {
-    const id = instrument.sessionId
+    const id = instrument.marketModelId
     if (id === undefined) {
-      throw new Error(`[MarketDataService] sessionId is required for "${instrument.id}" time-share`)
+      throw new Error(
+        `[MarketDataService] marketModelId is required for "${instrument.id}" time-share`,
+      )
     }
     return formatDateInTimeZone(
       options.clock.now(),
@@ -191,7 +196,7 @@ export function createMarketDataService(options: MarketDataServiceOptions): Mark
       instrumentType: request.spec.instrument.instrumentType,
       period,
       adjustment,
-      barAggregation: request.aggregation,
+      aggregation: request.aggregation,
       limit: request.limit,
       ...(request.beforeTimestamp === undefined
         ? {}
@@ -213,7 +218,7 @@ export function createMarketDataService(options: MarketDataServiceOptions): Mark
       symbol: request.symbol,
       period: request.period,
       adjustment: request.adjustment,
-      barAggregation: request.aggregation,
+      aggregation: request.aggregation,
       limit: request.limit,
       ...(request.beforeTimestamp === undefined
         ? {}
@@ -239,7 +244,7 @@ export function createMarketDataService(options: MarketDataServiceOptions): Mark
       instrumentType: request.spec.instrument.instrumentType,
       period,
       adjustment,
-      barAggregation: request.aggregation,
+      aggregation: request.aggregation,
       limit: request.limit,
       ...(request.beforeTimestamp === undefined
         ? {}
@@ -277,7 +282,7 @@ export function createMarketDataService(options: MarketDataServiceOptions): Mark
       channel: 'bars',
       instrumentId: spec.instrument.id,
       period,
-      barAggregation: aggregation,
+      aggregation: aggregation,
       adjustment,
     })
     entry.subscription = subscription
@@ -398,7 +403,7 @@ export function createMarketDataService(options: MarketDataServiceOptions): Mark
         try {
           const page = await readPage({
             spec: entry.spec,
-            aggregation: entry.selection.barAggregation,
+            aggregation: entry.selection.aggregation,
             limit,
             ...(before === undefined ? {} : { beforeTimestamp: before }),
             signal: entry.controller.signal,
@@ -477,7 +482,7 @@ export function createMarketDataService(options: MarketDataServiceOptions): Mark
       try {
         const page = await readPage({
           spec,
-          aggregation: selection.barAggregation,
+          aggregation: selection.aggregation,
           limit: opts.initialBars,
           signal: controller.signal,
         })
@@ -531,7 +536,7 @@ export function createMarketDataService(options: MarketDataServiceOptions): Mark
       if (released || live) return
       live = true
       entry.liveRefs++
-      void entry.ready.then(() => openStream(entry, selection.barAggregation))
+      void entry.ready.then(() => openStream(entry, selection.aggregation))
     }
     if (!opts.deferLive) startLive()
     return {
@@ -718,9 +723,8 @@ export function createMarketDataService(options: MarketDataServiceOptions): Mark
   const reconcileStreams = () => {
     for (const entry of bars.values()) {
       if (supportsLiveBars(entry.spec)) {
-        void entry.ready.then(() => openStream(entry, entry.selection.barAggregation))
-      }
-      else if (entry.subscription) {
+        void entry.ready.then(() => openStream(entry, entry.selection.aggregation))
+      } else if (entry.subscription) {
         entry.subscription.close()
         entry.subscription = null
       }
@@ -734,6 +738,16 @@ export function createMarketDataService(options: MarketDataServiceOptions): Mark
       return () => barListeners.delete(listener)
     },
     bars: acquireBars,
+    defaultAggregation(source, marketModelId) {
+      // 探测优先、宿主静态声明兜底、缺省 original；同一 source 的模型只有一个来源。
+      const probed = options.health.state.peek()[source]?.marketModels
+      const probedModel = probed?.find((model) => model.id === marketModelId)
+      if (probedModel !== undefined) return probedModel.defaultAggregation
+      const registered = options.registry
+        .get(source)
+        ?.source.marketModels?.find((model) => model.id === marketModelId)
+      return registered?.defaultAggregation ?? ORIGINAL_BAR_AGGREGATION
+    },
     timeShare: acquireTimeShare,
     footprint: acquireFootprint,
     read: readPage,

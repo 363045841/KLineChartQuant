@@ -31,7 +31,7 @@ const BAR_SELECTION = {
   source: 'fixture',
   period: 'D' as const,
   adjustment: 'none' as const,
-  barAggregation: 'original' as const,
+  aggregation: 'original' as const,
 }
 
 /** 构造一段带日期的 K 线。 */

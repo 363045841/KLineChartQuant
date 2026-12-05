@@ -387,7 +387,7 @@ export function useRangeSelection(options: {
             instrumentType: spec?.instrument.instrumentType,
             period,
             adjustment,
-            barAggregation: ORIGINAL_BAR_AGGREGATION,
+            aggregation: ORIGINAL_BAR_AGGREGATION,
             limit: 500,
             beforeTimestamp: endTs + 86_400_000,
           })

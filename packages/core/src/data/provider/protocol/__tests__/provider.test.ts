@@ -19,7 +19,7 @@ const instrument: InstrumentDescriptor = {
   name: '贵州茅台',
   instrumentType: 'stock',
   exchange: 'SH',
-  sessionId: 'CN',
+  marketModelId: 'CN',
   providerRef: { market: 1, kind: 'stock' },
   capabilities: {
     bars: { periods: ['D'], adjustments: ['none'] },
@@ -39,7 +39,7 @@ function fakeTransport(overrides: Partial<MarketDataTransport> = {}): MarketData
       instrumentId: 'gotdx:stock:1:600519',
       period: 'D',
       adjustment: 'none',
-      barAggregation: 'original',
+      aggregation: 'original',
       timezone: 'Asia/Shanghai',
       items: [],
       olderData: 'unknown',
@@ -89,7 +89,7 @@ describe('createMarketDataProvider', () => {
       instrument,
       period: 'D',
       adjustment: 'none',
-      barAggregation: 'original',
+      aggregation: 'original',
       limit: 3099,
     })
     expect(fetchBars).toHaveBeenLastCalledWith(expect.objectContaining({ limit: 798 }), undefined)
@@ -129,7 +129,7 @@ describe('createMarketDataProvider', () => {
         },
         period: 'D',
         adjustment: 'none',
-        barAggregation: 'original',
+        aggregation: 'original',
         limit: requested,
         beforeTimestamp,
         signal,
@@ -217,7 +217,7 @@ describe('createMarketDataProvider', () => {
       },
       period: 'D',
       adjustment: 'none',
-      barAggregation: 'original',
+      aggregation: 'original',
       anchorTimestamp: 1,
       count: 1,
     })
@@ -290,7 +290,7 @@ describe('createMarketDataProvider', () => {
           instrumentId: 'gotdx:stock:1:600519',
           period: 'D',
           adjustment: 'none',
-          barAggregation: 'original',
+          aggregation: 'original',
           timezone: 'Asia/Shanghai',
           olderData: 'unknown',
           items: [{ timestamp: 1, open: 1, high: 2, low: 0.5, close: 1.5, volume: 100 }],
@@ -301,7 +301,7 @@ describe('createMarketDataProvider', () => {
       instrument,
       period: 'D',
       adjustment: 'none',
-      barAggregation: 'original',
+      aggregation: 'original',
       limit: 500,
     })
     expect(series.timezone).toBe('Asia/Shanghai')
@@ -318,7 +318,7 @@ describe('createMarketDataProvider', () => {
           instrumentId: 'gotdx:stock:1:600519',
           period: 'D',
           adjustment: 'none',
-          barAggregation: 'original',
+          aggregation: 'original',
           timezone: 'Asia/Shanghai',
           volumeUnit: 'share',
           olderData: 'exhausted',
@@ -330,7 +330,7 @@ describe('createMarketDataProvider', () => {
       instrument,
       period: 'D',
       adjustment: 'none',
-      barAggregation: 'original',
+      aggregation: 'original',
       limit: 500,
     })
     expect(series.volumeUnit).toBe('share')
@@ -345,7 +345,7 @@ describe('createMarketDataProvider', () => {
         instrument: noBars,
         period: 'D',
         adjustment: 'none',
-        barAggregation: 'original',
+        aggregation: 'original',
         limit: 500,
       }),
     ).rejects.toThrow(/does not support bars/)
@@ -353,11 +353,11 @@ describe('createMarketDataProvider', () => {
 
   // 验证品种缺少会话标识时拒绝分时请求并给出诊断信息
   it('rejects timeShare when the instrument has no session', async () => {
-    const noSession = { ...instrument, sessionId: undefined }
+    const noSession = { ...instrument, marketModelId: undefined }
     const provider = createProvider(fakeTransport())
     await expect(
       provider.timeShare!.fetch({ instrument: noSession, tradingDate: '2026-08-06' }),
-    ).rejects.toThrow(/sessionId is required/)
+    ).rejects.toThrow(/marketModelId is required/)
   })
 
   // 验证分时请求保留昨收与成交额字段并透传时区
@@ -431,14 +431,14 @@ describe('createMarketDataProvider', () => {
           instrumentId: request.instrument.id,
           period: 'D',
           adjustment: 'none',
-          barAggregation: 'original',
+          aggregation: 'original',
           timezone: '',
           olderData: 'unknown',
           items: [],
         }),
       }),
     })
-    for (const [id, sessionId] of [
+    for (const [id, marketModelId] of [
       ['binance:spot:BTCUSDT', 'BINANCE_SPOT'],
       ['binance:perp:BTCUSDT', 'BINANCE_PERP'],
       ['binance:perp:ANTUSDT', 'BINANCE_PERP'],
@@ -448,13 +448,13 @@ describe('createMarketDataProvider', () => {
           ...instrument,
           id,
           source: 'binance',
-          sessionId,
+          marketModelId,
           exchange: 'BINANCE',
           capabilities: { bars: { periods: ['D'], adjustments: ['none'] } },
         },
         period: 'D',
         adjustment: 'none',
-        barAggregation: 'original',
+        aggregation: 'original',
         limit: 10,
       })
       expect(series.timezone).toBe('UTC')

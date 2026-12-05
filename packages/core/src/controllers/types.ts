@@ -12,9 +12,6 @@ import type { Bar, IndicatorMarketContext } from '@363045841yyt/klinechart-plot-
 import type { SymbolSpec } from '@/data/symbolSpec.js'
 import type { InstrumentCapabilities, InstrumentType, KLinePeriod } from '../data/provider/types.js'
 import type { KLineData } from '../foundation/types/bar.js'
-
-export type { KLineData }
-
 import type {
   IndicatorInstance,
   IndicatorRole,
@@ -46,19 +43,22 @@ import type {
 import { INDICATOR_ROLE } from '../engine/state/indicatorRole.js'
 import type { IndicatorInstancePatch } from '../engine/state/indicatorState.js'
 import type { RangePreset, RangeWindow } from '../engine/viewport/rangePreset.js'
-
-export type { RangePreset, RangeWindow } from '../engine/viewport/rangePreset.js'
-
 import type { CoverageResult } from '../data/buffer/types.js'
 import type { ChartAgentController, ChartAgentScripts } from '../features/agent/types.js'
-
-export type { CoverageResult } from '../data/buffer/types.js'
-
 import type { ChartSettings } from '../foundation/config/chartSettings.js'
 import type { Plugin, PluginConfig } from '../foundation/plugin/types.js'
 import type { ReadonlySignal } from '../foundation/reactivity/index.js'
 import type { ChartDataView } from '../foundation/types/chartView.js'
 import type { ChartRendererAccess } from './renderers/index.js'
+
+export type { KLineData }
+
+
+export type { RangePreset, RangeWindow } from '../engine/viewport/rangePreset.js'
+
+
+export type { CoverageResult } from '../data/buffer/types.js'
+
 
 export {
   FIVE_DAY_TIME_SHARE_DAYS,
@@ -120,7 +120,7 @@ export interface SymbolInfo {
   /** 统一行情模型提供的稳定品种 ID；旧目录结果可暂时缺失。 */
   id?: string
   instrumentType?: InstrumentType
-  sessionId?: string
+  marketModelId?: string
   capabilities?: InstrumentCapabilities
   tickSize?: number
   lotSize?: number

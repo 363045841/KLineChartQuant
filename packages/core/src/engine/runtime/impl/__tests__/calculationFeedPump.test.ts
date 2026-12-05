@@ -2,7 +2,6 @@
  * 计算行情泵：首帧立即推送，其后一个窗口只推一条最新帧。
  */
 import { describe, expect, it } from 'vitest'
-
 import { DATA_CHANGE_KINDS, type DataChangeKind } from '@/data/buffer/types.js'
 import { type BarsSelection, seriesSelectionKey } from '@/data/buffer/seriesSelection.js'
 import type { InstrumentDescriptor } from '@/data/provider/types.js'
@@ -15,6 +14,7 @@ import {
   type CalculationFeedUpdate,
 } from '../calculationFeedPump.js'
 
+
 const BARS: readonly KLineData[] = [
   { timestamp: 1, open: 1, high: 2, low: 1, close: 2, volume: 10 },
   { timestamp: 2, open: 2, high: 3, low: 2, close: 3, volume: 20 },
@@ -26,7 +26,7 @@ const SELECTION: BarsSelection = {
   instrumentKey: 'TEST',
   period: '1',
   adjustment: 'none',
-  barAggregation: 'original',
+  aggregation: 'original',
 }
 
 const INSTRUMENT: InstrumentDescriptor = {

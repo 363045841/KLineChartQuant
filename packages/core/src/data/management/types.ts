@@ -45,6 +45,8 @@ export interface MarketProviderHealth {
   readonly message?: string
   /** 最近一次探测得到的 Connector 能力声明；只做展示与源列表，不参与路由。 */
   readonly capabilities?: SourceCapabilities
+  /** 最近一次探测得到的市场模型；运行时注册进会话表。 */
+  readonly marketModels?: ReadonlyArray<import('../provider/types.js').MarketModel>
 }
 
 export interface MarketHealthOptions {

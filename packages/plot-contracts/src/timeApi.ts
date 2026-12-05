@@ -241,6 +241,16 @@ function extendedSession(
   return cached[mode]
 }
 
+/** 把 `HH:mm` 解析成当日分钟数；配置写错时直接报错。 */
+function dayBoundaryMinutes(value: string): number {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(value)
+  if (!match) throw new TypeError(`dayBoundary.time 必须是 HH:mm：${value}`)
+  const hour = Number(match[1])
+  const minute = Number(match[2])
+  if (hour > 23 || minute > 59) throw new TypeError(`dayBoundary.time 超出范围：${value}`)
+  return hour * 60 + minute
+}
+
 /** 宿主时间入口：open/close返回周期边界，tradingday用于跨午夜分组，market等返回0/1。 */
 export function timeValue(
   context: ScriptTimeContext | undefined,
@@ -262,7 +272,17 @@ export function timeValue(
   const local = parts(timestamp, zone)
   const dayIndex = active?.day ?? local.dayIndex
   const tradingDay = dayIndex + (active && active.range.close > 1440 ? 1 : 0)
-  if (mode === 'tradingday') return tradingDay * DAY
+  if (mode === 'tradingday') {
+    const boundary = context.session.dayBoundary
+    if (boundary) {
+      // 换日不落在午夜的品种按配置时刻切分；本地时刻不早于日界的 bar 归下一交易日。
+      const offset = dayBoundaryMinutes(boundary.time)
+      const wallParts = parts(timestamp, boundary.zone)
+      const shift = offset > 0 && wallParts.minute >= offset ? 1 : 0
+      return (wallParts.dayIndex + shift) * DAY
+    }
+    return tradingDay * DAY
+  }
   const normalized = period || context.period
   const match = /^(\d*)([SDWM]?)$/.exec(normalized)
   if (!match) throw new TypeError(`未知周期：${period}`)

@@ -724,7 +724,7 @@ describe('comparison commands', () => {
         name: '贵州茅台',
         instrumentType: 'stock',
         exchange: 'SSE',
-        sessionId: 'CN',
+        marketModelId: 'CN',
         capabilities: {},
       },
     }
@@ -828,7 +828,7 @@ describe('market queries', () => {
         instrumentId: 'tdx:stock:600519',
         period: 'D',
         adjustment: 'none',
-        barAggregation: 'original',
+        aggregation: 'original',
         timezone: TIMEZONE,
         data,
         olderData: 'available',
@@ -985,7 +985,7 @@ describe('market queries', () => {
         from: '2026-08-01',
         to: '2026-10-31',
         limit: 60,
-        barAggregation: 'original',
+        aggregation: 'original',
       }),
     )
     expect(result.content).toBe('bars:2:true')

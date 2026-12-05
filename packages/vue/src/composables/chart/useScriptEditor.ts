@@ -108,7 +108,7 @@ export function useScriptEditor(
   const saving = ref(false)
   const treeError = ref<string | null>(null)
   const executing = ref<'run' | 'add-to-chart' | null>(null)
-  const sessionId = generateUUID()
+  const marketModelId = generateUUID()
   const activeTabId = ref<string | null>(null)
   const drafts = shallowRef<readonly EditorDraft[]>([])
   const current = computed(() => drafts.value.find((item) => item.id === activeTabId.value))
@@ -344,7 +344,7 @@ export function useScriptEditor(
         await runDraft({
           chart: currentChart(),
           store,
-          sessionId,
+          marketModelId,
           draft,
           onOutputId: (next) => update(draft.id, { logId: next }),
         })

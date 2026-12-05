@@ -14,7 +14,7 @@ export function makeSearchableSymbol(
     name: '贵州茅台',
     instrumentType: 'stock',
     exchange: 'SH',
-    sessionId: 'CN',
+    marketModelId: 'CN',
     providerRef: { market: 1 },
     capabilities: {},
     ...overrides,
@@ -30,7 +30,7 @@ export const TEST_SYMBOLS: ReadonlyArray<SearchableSymbol> = [
     symbol: 'AAPL',
     name: 'Apple Inc.',
     exchange: 'NASDAQ',
-    sessionId: 'US',
+    marketModelId: 'US',
     providerRef: undefined,
   }),
 ]

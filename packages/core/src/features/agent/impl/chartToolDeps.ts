@@ -621,7 +621,7 @@ export function createChartAgentMarketQueries(
       ...scope,
       period: KLinePeriod.Daily,
       adjustment: KLineAdjustment.None,
-      barAggregation: ORIGINAL_BAR_AGGREGATION,
+      aggregation: ORIGINAL_BAR_AGGREGATION,
       limit: 2,
       to: requested,
     })
@@ -701,7 +701,7 @@ export function createChartAgentMarketQueries(
         symbol: input.symbol,
         period: input.period,
         adjustment: input.adjustment,
-        barAggregation: ORIGINAL_BAR_AGGREGATION,
+        aggregation: ORIGINAL_BAR_AGGREGATION,
         limit: input.limit,
         ...(input.from === undefined ? {} : { from: input.from }),
         ...(input.to === undefined ? {} : { to: input.to }),
@@ -736,7 +736,7 @@ export function createChartAgentMarketQueries(
         ...scope,
         period: KLinePeriod.Daily,
         adjustment: KLineAdjustment.None,
-        barAggregation: ORIGINAL_BAR_AGGREGATION,
+        aggregation: ORIGINAL_BAR_AGGREGATION,
         limit: 1,
       })
       const latest = daily.series.data.at(-1)

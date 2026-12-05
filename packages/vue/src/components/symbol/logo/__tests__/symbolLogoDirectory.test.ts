@@ -12,7 +12,7 @@ function createMemoryStorage(): SymbolLogoStorage {
   }
 }
 
-const SCANNER_BASE = 'https://connector.test/api/v1/market-data/symbol-logos'
+const SCANNER_BASE = 'https://connector.test/api/v2/market-data/symbol-logos'
 const resolveScannerBase = (): string => SCANNER_BASE
 
 describe('createSymbolLogoDirectory', () => {

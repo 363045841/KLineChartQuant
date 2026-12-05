@@ -169,7 +169,7 @@ export function extractCryptoBaseAsset(symbol: string): string | null {
 function resolveChinaTarget(
   rawSymbol: string,
   exchange: string,
-  sessionId: string,
+  marketModelId: string,
   instrumentType: string,
 ): ScannerTickerTarget | null {
   const prefixed = /^(?:(SH|SSE|SHSE|SZ|SZSE|BJ|BSE)[.:-]?)?(\d{6})(?:\.(SH|SS|SZ|BJ))?$/i.exec(
@@ -187,7 +187,7 @@ function resolveChinaTarget(
     hint === 'SZSE' ||
     hint === 'BJ' ||
     hint === 'BSE' ||
-    sessionId === 'CN'
+    marketModelId === 'CN'
   if (!isChinaExchange) return null
 
   if (hint === 'SZ' || hint === 'SZSE') return { market: 'china', ticker: `SZSE:${code}` }
@@ -246,7 +246,7 @@ export function resolveSymbolLogo(input: SymbolLogoInput): SymbolLogoDescriptor 
   const exchange = (input.exchange ?? '').trim().toUpperCase()
   const instrumentType = (input.instrumentType ?? '').trim().toLowerCase()
   const source = (input.source ?? '').trim().toLowerCase()
-  const sessionId = (input.sessionId ?? '').trim().toUpperCase()
+  const marketModelId = (input.marketModelId ?? '').trim().toUpperCase()
   const explicitUrl = sanitizeLogoUrl(input.logoUrl)
   const monogram = symbolMonogram(rawSymbol, input.name)
   const paletteIndex = symbolPaletteIndex(rawSymbol || input.name || '?')
@@ -330,7 +330,7 @@ export function resolveSymbolLogo(input: SymbolLogoInput): SymbolLogoDescriptor 
   }
 
   // 5. 沪深北 A 股与指数（TradingView China 目录批量解析矢量 SVG）
-  const chinaTarget = resolveChinaTarget(rawSymbol, exchange, sessionId, instrumentType)
+  const chinaTarget = resolveChinaTarget(rawSymbol, exchange, marketModelId, instrumentType)
   if (chinaTarget) {
     return {
       kind: 'brand',

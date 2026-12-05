@@ -1,166 +1,604 @@
 {
   "CN": {
     "timeZone": "Asia/Shanghai",
-    "sessions": [{ "open": 570, "close": 690 }, { "open": 780, "close": 900 }],
+    "sessions": [
+      {
+        "open": 570,
+        "close": 690
+      },
+      {
+        "open": 780,
+        "close": 900
+      }
+    ],
     "slotMinutes": 1,
     "tradingDays": [1, 2, 3, 4, 5],
     "sources": ["https://english.sse.com.cn/start/trading/schedule/"],
-    "notes": ["沪深股票常规交易时段；收盘集合竞价包含在下午时段内。", "集合竞价不是盘前连续交易；盘后固定价格交易须按板块、品种及规则生效日期单独配置。"],
-    "calendars": [{
-      "year": 2026,
-      "closedDates": ["2026-01-01", "2026-01-02", "2026-02-16", "2026-02-17", "2026-02-18", "2026-02-19", "2026-02-20", "2026-02-23", "2026-04-06", "2026-05-01", "2026-05-04", "2026-05-05", "2026-06-19", "2026-09-25", "2026-10-01", "2026-10-02", "2026-10-05", "2026-10-06", "2026-10-07"],
-      "specialSessions": [],
-      "sources": ["https://www.sse.com.cn/disclosure/announcement/general/c/c_20251222_10802507.shtml"],
-      "notes": ["仅列工作日休市；周末即使是政府调休工作日仍不交易。上证公告〔2025〕45号。"]
-    }]
+    "notes": [
+      "沪深股票常规交易时段；收盘集合竞价包含在下午时段内。",
+      "集合竞价不是盘前连续交易；盘后固定价格交易须按板块、品种及规则生效日期单独配置。"
+    ],
+    "calendars": [
+      {
+        "year": 2026,
+        "closedDates": [
+          "2026-01-01",
+          "2026-01-02",
+          "2026-02-16",
+          "2026-02-17",
+          "2026-02-18",
+          "2026-02-19",
+          "2026-02-20",
+          "2026-02-23",
+          "2026-04-06",
+          "2026-05-01",
+          "2026-05-04",
+          "2026-05-05",
+          "2026-06-19",
+          "2026-09-25",
+          "2026-10-01",
+          "2026-10-02",
+          "2026-10-05",
+          "2026-10-06",
+          "2026-10-07"
+        ],
+        "specialSessions": [],
+        "sources": [
+          "https://www.sse.com.cn/disclosure/announcement/general/c/c_20251222_10802507.shtml"
+        ],
+        "notes": ["仅列工作日休市；周末即使是政府调休工作日仍不交易。上证公告〔2025〕45号。"]
+      }
+    ],
+    "dayBoundary": {
+      "time": "00:00",
+      "zone": "Asia/Shanghai"
+    },
+    "defaultAggregation": "original"
   },
   "HK": {
     "timeZone": "Asia/Hong_Kong",
-    "sessions": [{ "open": 570, "close": 720 }, { "open": 780, "close": 960 }],
+    "sessions": [
+      {
+        "open": 570,
+        "close": 720
+      },
+      {
+        "open": 780,
+        "close": 960
+      }
+    ],
     "slotMinutes": 1,
     "tradingDays": [1, 2, 3, 4, 5],
-    "sources": ["https://www.hkex.com.hk/Services/Trading-hours-and-Severe-Weather-Arrangements/Trading-Hours/Securities-Market?sc_lang=en"],
-    "notes": ["港股证券持续交易时段；适用证券的开市前时段为09:00–09:30，收市竞价随机结束于16:08–16:10。", "半日市没有下午持续交易；半日市收市竞价随机结束于12:08–12:10。", "部分产品支持12:00–13:00延续早市；须按产品覆盖，不能应用到所有港股。"],
-    "calendars": [{
-      "year": 2026,
-      "closedDates": ["2026-01-01", "2026-02-17", "2026-02-18", "2026-02-19", "2026-04-03", "2026-04-06", "2026-04-07", "2026-05-01", "2026-05-25", "2026-06-19", "2026-07-01", "2026-10-01", "2026-10-19", "2026-12-25"],
-      "specialSessions": [
-        { "date": "2026-02-16", "sessions": [{ "open": 570, "close": 720 }] },
-        { "date": "2026-12-24", "sessions": [{ "open": 570, "close": 720 }] },
-        { "date": "2026-12-31", "sessions": [{ "open": 570, "close": 720 }] }
-      ],
-      "sources": ["https://www.hkex.com.hk/-/media/HKEX-Market/Services/Circulars-and-Notices/Participant-and-Members-Circulars/SEHK/2025/ce_SEHK_CT_075_2025.pdf"],
-      "notes": ["仅列工作日休市；半日市sessions为持续交易，未把随机结束的收市竞价硬编码为固定收盘。"]
-    }]
+    "sources": [
+      "https://www.hkex.com.hk/Services/Trading-hours-and-Severe-Weather-Arrangements/Trading-Hours/Securities-Market?sc_lang=en"
+    ],
+    "notes": [
+      "港股证券持续交易时段；适用证券的开市前时段为09:00–09:30，收市竞价随机结束于16:08–16:10。",
+      "半日市没有下午持续交易；半日市收市竞价随机结束于12:08–12:10。",
+      "部分产品支持12:00–13:00延续早市；须按产品覆盖，不能应用到所有港股。"
+    ],
+    "calendars": [
+      {
+        "year": 2026,
+        "closedDates": [
+          "2026-01-01",
+          "2026-02-17",
+          "2026-02-18",
+          "2026-02-19",
+          "2026-04-03",
+          "2026-04-06",
+          "2026-04-07",
+          "2026-05-01",
+          "2026-05-25",
+          "2026-06-19",
+          "2026-07-01",
+          "2026-10-01",
+          "2026-10-19",
+          "2026-12-25"
+        ],
+        "specialSessions": [
+          {
+            "date": "2026-02-16",
+            "sessions": [
+              {
+                "open": 570,
+                "close": 720
+              }
+            ]
+          },
+          {
+            "date": "2026-12-24",
+            "sessions": [
+              {
+                "open": 570,
+                "close": 720
+              }
+            ]
+          },
+          {
+            "date": "2026-12-31",
+            "sessions": [
+              {
+                "open": 570,
+                "close": 720
+              }
+            ]
+          }
+        ],
+        "sources": [
+          "https://www.hkex.com.hk/-/media/HKEX-Market/Services/Circulars-and-Notices/Participant-and-Members-Circulars/SEHK/2025/ce_SEHK_CT_075_2025.pdf"
+        ],
+        "notes": [
+          "仅列工作日休市；半日市sessions为持续交易，未把随机结束的收市竞价硬编码为固定收盘。"
+        ]
+      }
+    ],
+    "dayBoundary": {
+      "time": "00:00",
+      "zone": "Asia/Hong_Kong"
+    },
+    "defaultAggregation": "original"
   },
   "KR": {
     "timeZone": "Asia/Seoul",
-    "sessions": [{ "open": 540, "close": 930 }],
+    "sessions": [
+      {
+        "open": 540,
+        "close": 930
+      }
+    ],
     "slotMinutes": 1,
     "tradingDays": [1, 2, 3, 4, 5],
-    "premarket": [{ "open": 510, "close": 520 }],
-    "postmarket": [{ "open": 940, "close": 960 }],
-    "sources": ["https://global.krx.co.kr/", "http://regulation.krx.co.kr/contents/RGL/03/03010301/RGL03010301.jsp"],
-    "notes": ["KRX股票市场常规交易；盘前08:30–08:40为前收盘价交易，盘后15:40–16:00为收盘价交易。", "不包含NXT替代交易场所；16:00以后的盘后制度存在年度变更，不沿用旧英文指南的18:00收盘作为通用规则。", "2026年9月盘后市场扩至20:00及11月19日高考日延迟开盘的报道尚待官方公告原文核实，未作为已核实的固定时段写入。"],
-    "calendars": [{
-      "year": 2026,
-      "closedDates": ["2026-01-01", "2026-02-16", "2026-02-17", "2026-02-18", "2026-03-02", "2026-05-01", "2026-05-05", "2026-05-25", "2026-06-03", "2026-07-17", "2026-08-17", "2026-09-24", "2026-09-25", "2026-10-05", "2026-10-09", "2026-12-25", "2026-12-31"],
-      "specialSessions": [],
-      "sources": ["https://open.krx.co.kr/contents/MKD/01/0110/01100305/MKD01100305.jsp"],
-      "notes": ["休市日已按KRX年度表核对；特殊开收盘日尚未完整核实，不能把specialSessions为空解释为没有特殊日。", "媒体报道1月2日常规盘10:00–15:30、11月19日10:00–16:30；待官方公告原文确认后再加入可执行时段。"]
-    }]
+    "premarket": [
+      {
+        "open": 510,
+        "close": 520
+      }
+    ],
+    "postmarket": [
+      {
+        "open": 940,
+        "close": 960
+      }
+    ],
+    "sources": [
+      "https://global.krx.co.kr/",
+      "http://regulation.krx.co.kr/contents/RGL/03/03010301/RGL03010301.jsp"
+    ],
+    "notes": [
+      "KRX股票市场常规交易；盘前08:30–08:40为前收盘价交易，盘后15:40–16:00为收盘价交易。",
+      "不包含NXT替代交易场所；16:00以后的盘后制度存在年度变更，不沿用旧英文指南的18:00收盘作为通用规则。",
+      "2026年9月盘后市场扩至20:00及11月19日高考日延迟开盘的报道尚待官方公告原文核实，未作为已核实的固定时段写入。"
+    ],
+    "calendars": [
+      {
+        "year": 2026,
+        "closedDates": [
+          "2026-01-01",
+          "2026-02-16",
+          "2026-02-17",
+          "2026-02-18",
+          "2026-03-02",
+          "2026-05-01",
+          "2026-05-05",
+          "2026-05-25",
+          "2026-06-03",
+          "2026-07-17",
+          "2026-08-17",
+          "2026-09-24",
+          "2026-09-25",
+          "2026-10-05",
+          "2026-10-09",
+          "2026-12-25",
+          "2026-12-31"
+        ],
+        "specialSessions": [],
+        "sources": ["https://open.krx.co.kr/contents/MKD/01/0110/01100305/MKD01100305.jsp"],
+        "notes": [
+          "休市日已按KRX年度表核对；特殊开收盘日尚未完整核实，不能把specialSessions为空解释为没有特殊日。",
+          "媒体报道1月2日常规盘10:00–15:30、11月19日10:00–16:30；待官方公告原文确认后再加入可执行时段。"
+        ]
+      }
+    ],
+    "dayBoundary": {
+      "time": "00:00",
+      "zone": "Asia/Seoul"
+    },
+    "defaultAggregation": "original"
   },
   "US": {
     "timeZone": "America/New_York",
-    "sessions": [{ "open": 570, "close": 960 }],
+    "sessions": [
+      {
+        "open": 570,
+        "close": 960
+      }
+    ],
     "slotMinutes": 1,
     "tradingDays": [1, 2, 3, 4, 5],
     "sources": ["https://www.nyse.com/markets/hours-calendars"],
     "notes": ["美国股票常规交易时段；IANA时区自动适用夏令时。", "不同交易所的盘前盘后时间不同；按交易场所选择extendedSessions配置，不能把订单录入时间视为可成交时间。", "尚未生效的夜盘扩展规则不作为默认交易时段。"],
     "extendedSessions": {
       "NASDAQ": {
-        "premarket": [{ "open": 240, "close": 570 }],
-        "postmarket": [{ "open": 960, "close": 1200 }],
+        "premarket": [
+          {
+            "open": 240,
+            "close": 570
+          }
+        ],
+        "postmarket": [
+          {
+            "open": 960,
+            "close": 1200
+          }
+        ],
         "sources": ["https://www.nasdaq.com/market-activity/stock-market-holiday-schedule"]
       },
       "NYSE_ARCA": {
-        "premarket": [{ "open": 240, "close": 570 }],
-        "postmarket": [{ "open": 960, "close": 1200 }],
+        "premarket": [
+          {
+            "open": 240,
+            "close": 570
+          }
+        ],
+        "postmarket": [
+          {
+            "open": 960,
+            "close": 1200
+          }
+        ],
         "sources": ["https://www.nyse.com/markets/hours-calendars"]
       },
       "NYSE_AMERICAN": {
-        "premarket": [{ "open": 420, "close": 570 }],
-        "postmarket": [{ "open": 960, "close": 1200 }],
+        "premarket": [
+          {
+            "open": 420,
+            "close": 570
+          }
+        ],
+        "postmarket": [
+          {
+            "open": 960,
+            "close": 1200
+          }
+        ],
         "sources": ["https://www.nyse.com/markets/hours-calendars"]
       }
     },
-    "calendars": [{
-      "year": 2026,
-      "closedDates": ["2026-01-01", "2026-01-19", "2026-02-16", "2026-04-03", "2026-05-25", "2026-06-19", "2026-07-03", "2026-09-07", "2026-11-26", "2026-12-25"],
-      "specialSessions": [
-        { "date": "2026-11-27", "sessions": [{ "open": 570, "close": 780 }] },
-        { "date": "2026-12-24", "sessions": [{ "open": 570, "close": 780 }] }
-      ],
-      "sources": ["https://www.nyse.com/markets/hours-calendars"],
-      "notes": ["覆盖NYSE股票常规盘；提前收市日的盘后时段需按交易所规则单独确定。"]
-    }]
+    "calendars": [
+      {
+        "year": 2026,
+        "closedDates": [
+          "2026-01-01",
+          "2026-01-19",
+          "2026-02-16",
+          "2026-04-03",
+          "2026-05-25",
+          "2026-06-19",
+          "2026-07-03",
+          "2026-09-07",
+          "2026-11-26",
+          "2026-12-25"
+        ],
+        "specialSessions": [
+          {
+            "date": "2026-11-27",
+            "sessions": [
+              {
+                "open": 570,
+                "close": 780
+              }
+            ]
+          },
+          {
+            "date": "2026-12-24",
+            "sessions": [
+              {
+                "open": 570,
+                "close": 780
+              }
+            ]
+          }
+        ],
+        "sources": ["https://www.nyse.com/markets/hours-calendars"],
+        "notes": ["覆盖NYSE股票常规盘；提前收市日的盘后时段需按交易所规则单独确定。"]
+      }
+    ],
+    "dayBoundary": {
+      "time": "00:00",
+      "zone": "America/New_York"
+    },
+    "defaultAggregation": "original"
   },
   "MT5": {
     "timeZone": "UTC",
-    "sessions": [{ "open": 0, "close": 1440 }],
+    "sessions": [
+      {
+        "open": 0,
+        "close": 1440
+      }
+    ],
     "slotMinutes": 1440,
     "tradingDays": [1, 2, 3, 4, 5],
     "approximate": true,
-    "sources": ["https://www.mql5.com/en/docs/marketinformation/symbolinfosessiontrade", "https://www.mql5.com/en/book/automation/symbols/symbols_sessions"],
-    "notes": ["仅保留现有工作日全天展示画像，不是实际外汇交易日历。", "MT5是平台而非单一市场；股票、外汇、金属、指数及加密资产的交易时间必须按经纪商和品种获取。", "实际时段由SymbolInfoSessionTrade按星期及session序号读取，时钟为经纪商服务器时间；周日开盘、每日维护及跨午夜归属不可由UTC工作日画像推算。"]
+    "sources": [
+      "https://www.mql5.com/en/docs/marketinformation/symbolinfosessiontrade",
+      "https://www.mql5.com/en/book/automation/symbols/symbols_sessions"
+    ],
+    "notes": [
+      "仅保留现有工作日全天展示画像，不是实际外汇交易日历。",
+      "MT5是平台而非单一市场；股票、外汇、金属、指数及加密资产的交易时间必须按经纪商和品种获取。",
+      "实际时段由SymbolInfoSessionTrade按星期及session序号读取，时钟为经纪商服务器时间；周日开盘、每日维护及跨午夜归属不可由UTC工作日画像推算。"
+    ],
+    "dayBoundary": {
+      "time": "00:00",
+      "zone": "UTC"
+    },
+    "defaultAggregation": "original"
   },
   "BINANCE_SPOT": {
     "timeZone": "UTC",
-    "sessions": [{ "open": 0, "close": 1440 }],
+    "sessions": [
+      {
+        "open": 0,
+        "close": 1440
+      }
+    ],
     "slotMinutes": 1,
     "tradingDays": [0, 1, 2, 3, 4, 5, 6],
     "sources": ["https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md"],
-    "notes": ["现货每周七天连续交易，默认UTC划分K线；交易对停牌、下架和临时维护由行情源状态决定，不是固定节假日。", "不应用于交割合约、期权或其他Binance产品。"]
+    "notes": [
+      "现货每周七天连续交易，默认UTC划分K线；交易对停牌、下架和临时维护由行情源状态决定，不是固定节假日。",
+      "不应用于交割合约、期权或其他Binance产品。"
+    ],
+    "dayBoundary": {
+      "time": "00:00",
+      "zone": "UTC"
+    },
+    "defaultAggregation": "original"
   },
   "BINANCE_PERP": {
     "timeZone": "UTC",
-    "sessions": [{ "open": 0, "close": 1440 }],
+    "sessions": [
+      {
+        "open": 0,
+        "close": 1440
+      }
+    ],
     "slotMinutes": 1,
     "tradingDays": [0, 1, 2, 3, 4, 5, 6],
-    "sources": ["https://developers.binance.com/docs/derivatives/usds-margined-futures/market-data"],
-    "notes": ["USDT-M永续每周七天连续交易，默认UTC划分K线；资金费率结算不中断交易。", "同一会话同时承载加密永续与 TradFi 永续（股票、商品、外汇、Pre-IPO）：后者实测同样 24×7 连续成交且无时段缺口，因此不另立会话。", "与现货分开声明：connector按市场下发不同sessionId，指标与脚本按sessionId取时区。"]
+    "sources": [
+      "https://developers.binance.com/docs/derivatives/usds-margined-futures/market-data"
+    ],
+    "notes": [
+      "USDT-M永续每周七天连续交易，默认UTC划分K线；资金费率结算不中断交易。",
+      "同一会话同时承载加密永续与 TradFi 永续（股票、商品、外汇、Pre-IPO）：后者实测同样 24×7 连续成交且无时段缺口，因此不另立会话。",
+      "与现货分开声明：connector按市场下发不同sessionId，指标与脚本按sessionId取时区。"
+    ],
+    "dayBoundary": {
+      "time": "00:00",
+      "zone": "UTC"
+    },
+    "defaultAggregation": "original"
   },
   "SHFE": {
     "timeZone": "Asia/Shanghai",
-    "sessions": [{ "open": 540, "close": 615 }, { "open": 630, "close": 690 }, { "open": 810, "close": 900 }],
+    "sessions": [
+      {
+        "open": 540,
+        "close": 615
+      },
+      {
+        "open": 630,
+        "close": 690
+      },
+      {
+        "open": 810,
+        "close": 900
+      }
+    ],
     "slotMinutes": 1,
     "tradingDays": [1, 2, 3, 4, 5],
-    "tradingDayStartMinute": 1200,
     "sources": ["https://www.shfe.com.cn/"],
-    "notes": ["上期所商品期货日盘：09:00–10:15、10:30–11:30、13:30–15:00；sessions 只声明日盘，夜盘归入下一交易日，由 tradingDayStartMinute 表达。", "夜盘收于次日01:00：铜、铝、锌、铅、镍、锡、不锈钢、氧化铝；收于次日02:30：黄金、白银；收于23:00：螺纹钢、热轧卷板、石油沥青、天然橡胶、燃料油、纸浆、线材。", "交易日起点取20:00：它位于日盘收盘之后、夜盘开盘之前，21:00夜盘第一根K线因此归入新交易日；跨零点不产生分隔。", "品种级夜盘差异只记录在此，不在 sessions 内混排，避免分时槽位把夜盘当成当日时段。"]
+    "notes": [
+      "上期所商品期货日盘：09:00–10:15、10:30–11:30、13:30–15:00；sessions 只声明日盘，夜盘归入下一交易日，由 tradingDayStartMinute 表达。",
+      "夜盘收于次日01:00：铜、铝、锌、铅、镍、锡、不锈钢、氧化铝；收于次日02:30：黄金、白银；收于23:00：螺纹钢、热轧卷板、石油沥青、天然橡胶、燃料油、纸浆、线材。",
+      "交易日起点取20:00：它位于日盘收盘之后、夜盘开盘之前，21:00夜盘第一根K线因此归入新交易日；跨零点不产生分隔。",
+      "品种级夜盘差异只记录在此，不在 sessions 内混排，避免分时槽位把夜盘当成当日时段。"
+    ],
+    "dayBoundary": {
+      "time": "20:00",
+      "zone": "Asia/Shanghai"
+    },
+    "defaultAggregation": "original"
   },
   "INE": {
     "timeZone": "Asia/Shanghai",
-    "sessions": [{ "open": 540, "close": 615 }, { "open": 630, "close": 690 }, { "open": 810, "close": 900 }],
+    "sessions": [
+      {
+        "open": 540,
+        "close": 615
+      },
+      {
+        "open": 630,
+        "close": 690
+      },
+      {
+        "open": 810,
+        "close": 900
+      }
+    ],
     "slotMinutes": 1,
     "tradingDays": [1, 2, 3, 4, 5],
-    "tradingDayStartMinute": 1200,
     "sources": ["https://www.ine.cn/"],
-    "notes": ["上期能源日盘与上期所一致：09:00–10:15、10:30–11:30、13:30–15:00。", "夜盘收于次日02:30：原油；收于次日01:00：国际铜；收于23:00：低硫燃料油、20号胶、集运指数（欧线）。", "交易日起点20:00，含义与上期所一致：夜盘属于下一交易日，跨零点不切分。"]
+    "notes": [
+      "上期能源日盘与上期所一致：09:00–10:15、10:30–11:30、13:30–15:00。",
+      "夜盘收于次日02:30：原油；收于次日01:00：国际铜；收于23:00：低硫燃料油、20号胶、集运指数（欧线）。",
+      "交易日起点20:00，含义与上期所一致：夜盘属于下一交易日，跨零点不切分。"
+    ],
+    "dayBoundary": {
+      "time": "20:00",
+      "zone": "Asia/Shanghai"
+    },
+    "defaultAggregation": "original"
   },
   "DCE": {
     "timeZone": "Asia/Shanghai",
-    "sessions": [{ "open": 540, "close": 615 }, { "open": 630, "close": 690 }, { "open": 810, "close": 900 }],
+    "sessions": [
+      {
+        "open": 540,
+        "close": 615
+      },
+      {
+        "open": 630,
+        "close": 690
+      },
+      {
+        "open": 810,
+        "close": 900
+      }
+    ],
     "slotMinutes": 1,
     "tradingDays": [1, 2, 3, 4, 5],
-    "tradingDayStartMinute": 1200,
     "sources": ["http://www.dce.com.cn/"],
-    "notes": ["大商所商品期货日盘：09:00–10:15、10:30–11:30、13:30–15:00。", "有夜盘的品种统一21:00–23:00：豆一、豆二、豆粕、豆油、棕榈油、玉米、玉米淀粉、铁矿石、焦炭、焦煤、塑料、PVC、聚丙烯、乙二醇、苯乙烯、液化石油气、粳米。", "鸡蛋、纤维板、胶合板、生猪没有夜盘；它们只受日盘换日影响，不因缺少夜盘而额外产生分隔。", "交易日起点20:00；夜盘与次日日盘同属一个交易日。"]
+    "notes": [
+      "大商所商品期货日盘：09:00–10:15、10:30–11:30、13:30–15:00。",
+      "有夜盘的品种统一21:00–23:00：豆一、豆二、豆粕、豆油、棕榈油、玉米、玉米淀粉、铁矿石、焦炭、焦煤、塑料、PVC、聚丙烯、乙二醇、苯乙烯、液化石油气、粳米。",
+      "鸡蛋、纤维板、胶合板、生猪没有夜盘；它们只受日盘换日影响，不因缺少夜盘而额外产生分隔。",
+      "交易日起点20:00；夜盘与次日日盘同属一个交易日。"
+    ],
+    "dayBoundary": {
+      "time": "20:00",
+      "zone": "Asia/Shanghai"
+    },
+    "defaultAggregation": "original"
   },
   "CZCE": {
     "timeZone": "Asia/Shanghai",
-    "sessions": [{ "open": 540, "close": 615 }, { "open": 630, "close": 690 }, { "open": 810, "close": 900 }],
+    "sessions": [
+      {
+        "open": 540,
+        "close": 615
+      },
+      {
+        "open": 630,
+        "close": 690
+      },
+      {
+        "open": 810,
+        "close": 900
+      }
+    ],
     "slotMinutes": 1,
     "tradingDays": [1, 2, 3, 4, 5],
-    "tradingDayStartMinute": 1200,
     "sources": ["http://www.czce.com.cn/"],
-    "notes": ["郑商所商品期货日盘：09:00–10:15、10:30–11:30、13:30–15:00。", "有夜盘的品种统一21:00–23:00：白糖、棉花、棉纱、精对苯二甲酸、甲醇、菜籽油、菜籽粕、玻璃、动力煤、硅铁、锰硅、纯碱、短纤、尿素、花生、瓶片。", "苹果、红枣、粳稻、晚籼稻、普麦、早籼稻、强麦没有夜盘。", "交易日起点20:00；品种是否开夜盘由交易所临时公告调整时，只需改本配置，前端不推断。"]
+    "notes": [
+      "郑商所商品期货日盘：09:00–10:15、10:30–11:30、13:30–15:00。",
+      "有夜盘的品种统一21:00–23:00：白糖、棉花、棉纱、精对苯二甲酸、甲醇、菜籽油、菜籽粕、玻璃、动力煤、硅铁、锰硅、纯碱、短纤、尿素、花生、瓶片。",
+      "苹果、红枣、粳稻、晚籼稻、普麦、早籼稻、强麦没有夜盘。",
+      "交易日起点20:00；品种是否开夜盘由交易所临时公告调整时，只需改本配置，前端不推断。"
+    ],
+    "dayBoundary": {
+      "time": "20:00",
+      "zone": "Asia/Shanghai"
+    },
+    "defaultAggregation": "original"
   },
   "GFEX": {
     "timeZone": "Asia/Shanghai",
-    "sessions": [{ "open": 540, "close": 615 }, { "open": 630, "close": 690 }, { "open": 810, "close": 900 }],
+    "sessions": [
+      {
+        "open": 540,
+        "close": 615
+      },
+      {
+        "open": 630,
+        "close": 690
+      },
+      {
+        "open": 810,
+        "close": 900
+      }
+    ],
     "slotMinutes": 1,
     "tradingDays": [1, 2, 3, 4, 5],
-    "tradingDayStartMinute": 1200,
     "sources": ["http://www.gfex.com.cn/"],
-    "notes": ["广期所日盘与其他商品交易所一致：09:00–10:15、10:30–11:30、13:30–15:00。", "工业硅、碳酸锂、多晶硅夜盘21:00–23:00；新品种上线时按交易所公告补充。", "交易日起点20:00，含义与上期所一致。"]
+    "notes": [
+      "广期所日盘与其他商品交易所一致：09:00–10:15、10:30–11:30、13:30–15:00。",
+      "工业硅、碳酸锂、多晶硅夜盘21:00–23:00；新品种上线时按交易所公告补充。",
+      "交易日起点20:00，含义与上期所一致。"
+    ],
+    "dayBoundary": {
+      "time": "20:00",
+      "zone": "Asia/Shanghai"
+    },
+    "defaultAggregation": "original"
   },
   "CFFEX": {
     "timeZone": "Asia/Shanghai",
-    "sessions": [{ "open": 570, "close": 690 }, { "open": 780, "close": 900 }],
+    "sessions": [
+      {
+        "open": 570,
+        "close": 690
+      },
+      {
+        "open": 780,
+        "close": 900
+      }
+    ],
     "slotMinutes": 1,
     "tradingDays": [1, 2, 3, 4, 5],
     "sources": ["http://www.cffex.com.cn/"],
-    "notes": ["中金所股指期货与股指期权：09:30–11:30、13:00–15:00；国债期货下午收于15:15，sessions 只给出股指时段，国债品种需按交易所规则覆盖。", "中金所没有夜盘，因此不声明 tradingDayStartMinute，交易日按自然日划分。", "夜盘规则不属于中金所；不要用本配置解释商品期货行情。"]
+    "notes": [
+      "中金所股指期货与股指期权：09:30–11:30、13:00–15:00；国债期货下午收于15:15，sessions 只给出股指时段，国债品种需按交易所规则覆盖。",
+      "中金所没有夜盘，因此不声明 tradingDayStartMinute，交易日按自然日划分。",
+      "夜盘规则不属于中金所；不要用本配置解释商品期货行情。"
+    ],
+    "dayBoundary": {
+      "time": "00:00",
+      "zone": "Asia/Shanghai"
+    },
+    "defaultAggregation": "original"
+  },
+  "MT5-FX": {
+    "timeZone": "UTC",
+    "dayBoundary": {
+      "time": "17:00",
+      "zone": "America/New_York"
+    },
+    "defaultAggregation": "ny-close",
+    "sessions": [
+      {
+        "open": 0,
+        "close": 1440
+      }
+    ],
+    "slotMinutes": 1440,
+    "tradingDays": [1, 2, 3, 4, 5],
+    "approximate": true,
+    "sources": ["https://www.mql5.com/en/docs/marketinformation/symbolinfosessiontrade"],
+    "notes": [
+      "外汇、金属、指数等非 24/7 品种：交易日按纽约 17:00 收盘切分，跟随美国夏令时。",
+      "经纪商周开盘只有 2 小时，落在日界上，属于当天完整的交易日。",
+      "日线由连接器按同一日界聚合（ny-close），图表分界线、脚本 time_tradingday 与日线时间戳同源。"
+    ]
+  },
+  "MT5-CRYPTO": {
+    "timeZone": "UTC",
+    "dayBoundary": {
+      "time": "00:00",
+      "zone": "UTC"
+    },
+    "defaultAggregation": "original",
+    "sessions": [
+      {
+        "open": 0,
+        "close": 1440
+      }
+    ],
+    "slotMinutes": 1440,
+    "tradingDays": [0, 1, 2, 3, 4, 5, 6],
+    "sources": ["https://www.mql5.com/en/docs/marketinformation/symbolinfosessiontrade"],
+    "notes": ["加密 24/7：周日是完整交易日，按 UTC 自然日切分，不做纽约收盘日界换算。"]
   }
 }

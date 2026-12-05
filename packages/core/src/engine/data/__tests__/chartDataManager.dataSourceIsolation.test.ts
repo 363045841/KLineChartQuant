@@ -1,6 +1,5 @@
 /** ChartDataManager 行情来源隔离测试：不同市场品种不得复用同一 Buffer。 */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-
 import type { TestChartDataManager } from './helpers/chartDataManagerTestKit'
 import {
   createTestChartDataManager,
@@ -13,6 +12,7 @@ import {
   setupChartDataManagerTest,
   teardownChartDataManagerTest,
 } from './helpers/chartDataManagerTestKit'
+
 
 describe('ChartDataManager data source isolation', () => {
   let manager: TestChartDataManager | null = null
@@ -54,7 +54,7 @@ describe('ChartDataManager data source isolation', () => {
     await manager.setPrimaryMarket(
       makeTestSymbolSpec('000001', {
         market: 'HK',
-        instrument: { ...instrumentFor('000001'), id: 'test:HK:000001', sessionId: 'HK' },
+        instrument: { ...instrumentFor('000001'), id: 'test:HK:000001', marketModelId: 'HK' },
       }),
     )
     await vi.waitFor(() => expect(manager!.dataBuffer.loading.peek()).toBe(false))
