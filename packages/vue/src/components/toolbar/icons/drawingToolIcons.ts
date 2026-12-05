@@ -1,24 +1,12 @@
 /**
  * 绘图工具的展示图标表。
  *
- * 旧工具沿用既有 tabler 图标；线条、通道、测量与斐波那契扩展、江恩、形态工具使用自绘 SVG 规格。
+ * 全部绘图工具统一使用自绘 SVG 规格，不再依赖图标库。
  * 自绘图标只允许描边 path、语义虚线与端点圆：无填充面、无箭头。
  */
 
 import type { DrawingKind } from '@363045841yyt/klinechart-core/engine/drawing'
 import { type Component, defineComponent, h } from 'vue'
-import IconTablerAlignJustified from '~icons/tabler/align-justified'
-import IconTablerArrowUpRight from '~icons/tabler/arrow-up-right'
-import IconTablerCircle from '~icons/tabler/circle'
-import IconTablerEqual from '~icons/tabler/equal'
-import IconTablerOvalVertical from '~icons/tabler/oval-vertical'
-import IconTablerRectangleVertical from '~icons/tabler/rectangle-vertical'
-import IconTablerShape from '~icons/tabler/shape'
-import IconTablerTriangle from '~icons/tabler/triangle'
-import IconTablerTypography from '~icons/tabler/typography'
-import IconTablerVectorBezier2 from '~icons/tabler/vector-bezier-2'
-import IconTablerVectorBezierArc from '~icons/tabler/vector-bezier-arc'
-import IconTablerX from '~icons/tabler/x'
 
 /** 自绘图标共享的 SVG 属性；描边规格与 tabler 的 24×24 / 2px 保持一致。 */
 const GLYPH_ATTRIBUTES = {
@@ -191,6 +179,42 @@ const DATE_PRICE_RANGE_PATHS = ['M4 4H20M4 20H20M6 4V20M18 4V20M6 12H18'] as con
 /** 多空计划：上下两个等分矩形。 */
 const POSITION_PATHS = ['M4 4H20V11H4Z', 'M4 13H20V20H4Z'] as const
 
+/** 矩形：描边方框。 */
+const RECTANGLE_ICON = icon(['M4 6H20V18H4Z'])
+
+/** 文字：顶部横线 + 中线竖笔。 */
+const LABEL_ICON = icon(['M5 6H19M12 6V19'])
+
+/** 三角形：等腰三角轮廓。 */
+const TRIANGLE_ICON = icon(['M12 4L20 19H4Z'])
+
+/** 椭圆：水平长轴的标准椭圆。 */
+const ELLIPSE_ICON = icon(['M3 12A9 6 0 1 0 21 12A9 6 0 1 0 3 12'])
+
+/** 圆：正圆轮廓。 */
+const CIRCLE_ICON = icon(['M12 4A8 8 0 1 0 12 20A8 8 0 1 0 12 4'])
+
+/** 旋转矩形：Vela 的斜四边形。 */
+const ROTATED_RECT_ICON = icon(['M5 14L9.5 5L19 10L14.5 19Z'])
+
+/** 箭头：Vela 的折角 + 斜线。 */
+const ARROW_ICON = icon(['M7 7H17V17', 'M7 17L17 7'])
+
+/** 斐波那契回撤：四条水平档位线。 */
+const FIB_RETRACEMENT_ICON = icon(['M3 5H21M3 10H21M3 14H21M3 19H21'])
+
+/** 平行通道：Vela 的两条平行斜线。 */
+const PARALLEL_CHANNEL_ICON = icon(['M3 16L21 8', 'M3 21L21 13'])
+
+/** 不相交通道：Vela 的两条独立斜线，彼此不平行。 */
+const DISJOINT_CHANNEL_ICON = icon(['M3 7L21 10', 'M3 18L21 14'])
+
+/** 圆弧：Vela 的半圆弧 + 弦线，不带端点圆。 */
+const ARC_ICON = icon(['M4 17A8 8 0 0 1 20 17', 'M4 17L20 17'])
+
+/** 曲线：Vela 的二次贝塞尔曲线，两个端点用实心圆标记。 */
+const CURVE_ICON = icon(['M4 18Q12 1 20 14'], [dot(4, 18), dot(20, 14)])
+
 /** 二点斐波那契扩展：摆动 + 向右的目标线。 */
 const FIB_EXTENSION_PATHS = ['M4 20L10 3L16 11', 'M16 7H21M16 11H21M16 15H21'] as const
 
@@ -218,6 +242,18 @@ export const DRAWING_TOOL_ICON_SPECS = {
   trendangle: TREND_ANGLE_ICON,
   'flat-line': FLAT_LINE_ICON,
   'regression-channel': REGRESSION_CHANNEL_ICON,
+  'parallel-channel': PARALLEL_CHANNEL_ICON,
+  'disjoint-channel': DISJOINT_CHANNEL_ICON,
+  'fib-retracement': FIB_RETRACEMENT_ICON,
+  rectangle: RECTANGLE_ICON,
+  arrow: ARROW_ICON,
+  label: LABEL_ICON,
+  triangle: TRIANGLE_ICON,
+  ellipse: ELLIPSE_ICON,
+  circle: CIRCLE_ICON,
+  rotatedrect: ROTATED_RECT_ICON,
+  arc: ARC_ICON,
+  curve: CURVE_ICON,
   'gann-box': { paths: GANN_BOX_PATHS },
   'gann-fan': { paths: GANN_FAN_PATHS },
   'gann-square': { paths: GANN_SQUARE_PATHS },
@@ -238,7 +274,7 @@ export const DRAWING_TOOL_ICON_SPECS = {
   'fib-extension-trend': { paths: FIB_EXTENSION_TREND_PATHS },
 } as const satisfies Partial<Record<DrawingKind, DrawingIconSpec>>
 
-/** 全部绘图工具的图标；旧工具沿用桌面已有的专用图标。 */
+/** 全部绘图工具的图标；每一项都由自绘规格生成。 */
 export const DRAWING_TOOL_ICONS: Record<DrawingKind, Component> = {
   'trend-line': glyph(DRAWING_TOOL_ICON_SPECS['trend-line']),
   ray: glyph(DRAWING_TOOL_ICON_SPECS.ray),
@@ -249,20 +285,20 @@ export const DRAWING_TOOL_ICONS: Record<DrawingKind, Component> = {
   'cross-line': glyph(DRAWING_TOOL_ICON_SPECS['cross-line']),
   'info-line': glyph(DRAWING_TOOL_ICON_SPECS['info-line']),
   trendangle: glyph(DRAWING_TOOL_ICON_SPECS.trendangle),
-  'parallel-channel': IconTablerEqual,
+  'parallel-channel': glyph(DRAWING_TOOL_ICON_SPECS['parallel-channel']),
   'regression-channel': glyph(DRAWING_TOOL_ICON_SPECS['regression-channel']),
   'flat-line': glyph(DRAWING_TOOL_ICON_SPECS['flat-line']),
-  'disjoint-channel': IconTablerX,
-  'fib-retracement': IconTablerAlignJustified,
-  rectangle: IconTablerShape,
-  arrow: IconTablerArrowUpRight,
-  label: IconTablerTypography,
-  triangle: IconTablerTriangle,
-  ellipse: IconTablerOvalVertical,
-  circle: IconTablerCircle,
-  arc: IconTablerVectorBezierArc,
-  curve: IconTablerVectorBezier2,
-  rotatedrect: IconTablerRectangleVertical,
+  'disjoint-channel': glyph(DRAWING_TOOL_ICON_SPECS['disjoint-channel']),
+  'fib-retracement': glyph(DRAWING_TOOL_ICON_SPECS['fib-retracement']),
+  rectangle: glyph(DRAWING_TOOL_ICON_SPECS.rectangle),
+  arrow: glyph(DRAWING_TOOL_ICON_SPECS.arrow),
+  label: glyph(DRAWING_TOOL_ICON_SPECS.label),
+  triangle: glyph(DRAWING_TOOL_ICON_SPECS.triangle),
+  ellipse: glyph(DRAWING_TOOL_ICON_SPECS.ellipse),
+  circle: glyph(DRAWING_TOOL_ICON_SPECS.circle),
+  arc: glyph(DRAWING_TOOL_ICON_SPECS.arc),
+  curve: glyph(DRAWING_TOOL_ICON_SPECS.curve),
+  rotatedrect: glyph(DRAWING_TOOL_ICON_SPECS.rotatedrect),
   'gann-box': glyph(DRAWING_TOOL_ICON_SPECS['gann-box']),
   'gann-fan': glyph(DRAWING_TOOL_ICON_SPECS['gann-fan']),
   'gann-square': glyph(DRAWING_TOOL_ICON_SPECS['gann-square']),
