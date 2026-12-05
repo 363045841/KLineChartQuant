@@ -49,7 +49,7 @@ const NO_SEPARATOR_CASES: ReadonlyArray<{
   {
     name: '日线及以上周期不画分隔线',
     data: bars('2026-01-05T09:30:00+08:00', '2026-01-06T09:30:00+08:00'),
-    overrides: { period: 'daily' },
+    overrides: { period: 'D' },
   },
   {
     name: '关闭交易日间隔后不再绘制',
