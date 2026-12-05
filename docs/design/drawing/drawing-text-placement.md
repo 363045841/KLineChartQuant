@@ -13,7 +13,7 @@
    - `resolveAreaLabelLayout`：填充区域标签，包围盒水平内缩；
    - `resolvePointLabelLayout`：独立标签，锚点 + 垂直偏移；
    - `resolveRectLabelLayout`：Box 文字，按四角对齐后叠加同一偏移；
-   - `resolveFibLabelLayout`：斐波那契层级文字，右端外侧固定间距。
+   - `resolveFibLabelLayout`：斐波那契层级文字，左端上方固定间距。
 2. `DrawingText` 增加 `offsetY?: number`：逻辑像素，正数向上，默认 0。它只移动绘制位置，不改变锚点、命中与裁剪。
 3. Label API 开放偏移能力：`label.new(..., offsetY)`、`set_yoffset`、`get_yoffset`。
 

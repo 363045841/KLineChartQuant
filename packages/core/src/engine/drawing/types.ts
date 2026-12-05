@@ -11,8 +11,7 @@ import type {
   PersistedDrawingAnchor,
 } from '@363045841yyt/klinechart-plot-contracts'
 import type { Point } from '../../foundation/geometry/types.js'
-import type { DrawingPrimitive, PaneInfo } from '../../foundation/plugin/types.js'
-import type { KLineData } from '../../foundation/types/price.js'
+import type { DrawingPrimitive } from '../../foundation/plugin/types.js'
 
 export type {
   DrawingKind,
@@ -47,25 +46,6 @@ export type DrawingGeometry = {
   handles?: ReadonlyArray<{ point: Point; anchorIndex: number }>
   /** 图元参与自动价格范围的实际区间。 */
   priceRange?: { min: number; max: number }
-}
-
-export type DrawingComputeContext = {
-  pane: PaneInfo
-  visibleData: KLineData[]
-  seriesData: KLineData[]
-  range: { start: number; end: number }
-  kLinePositions: number[]
-  kLineCenters: number[]
-  kWidth: number
-  kGap: number
-  dpr: number
-  paneWidth: number
-  viewport: {
-    scrollLeft: number
-    plotWidth: number
-    plotHeight: number
-  }
-  toScreen(anchor: ResolvedDrawingAnchor): Point
 }
 
 /**

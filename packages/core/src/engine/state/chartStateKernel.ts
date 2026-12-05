@@ -31,7 +31,7 @@ import {
   resolveChartWorkspaceId,
 } from '../chartModel/index.js'
 import { symbolInstrumentIdentityKey, symbolSpecIdentityKey } from '../data/symbolIdentity.js'
-import type { DrawingToolId } from '../drawing/index.js'
+import { type DrawingToolId, normalizeImportedDrawing } from '../drawing/index.js'
 import { belongsToDrawingSymbol, bindDrawingSymbol } from '../drawing/model/impl/drawingScope.js'
 import { createIndicatorLayerId } from '../indicators/indicatorLayerNaming.js'
 import type { IndicatorMetadata } from '../indicators/indicatorMetadata.js'
@@ -51,12 +51,12 @@ import {
   PRICE_SERIES_AXIS_ID,
 } from '../renderers/rendererIds.js'
 import { SCALE_X_STRATEGIES } from '../scale/index.js'
-import { type AxisStateModule, createAxisState } from './axisState.js'
-import { createDataManagerState, type DataManagerStateModule } from './dataManagerState.js'
 import {
   createSeriesViewportMemory,
   type SeriesViewportMemory,
 } from '../viewport/viewMemory/index.js'
+import { type AxisStateModule, createAxisState } from './axisState.js'
+import { createDataManagerState, type DataManagerStateModule } from './dataManagerState.js'
 import { createDataState, type DataStateModule } from './dataState.js'
 import { createDrawingState, type DrawingStateModule } from './drawingState.js'
 import { createFootprintState } from './footprintState.js'
@@ -79,10 +79,7 @@ import { createSettingsState, type SettingsStateModule } from './settingsState.j
 import { StateKernel, type SubStateModule } from './stateKernel.js'
 import { createSystemObjectState, type SystemObjectStateModule } from './systemObjectState.js'
 import { createSystemThemeState, type SystemThemeStateModule } from './themeState.js'
-import {
-  createViewportState,
-  type ViewportStateModule,
-} from './viewportState.js'
+import { createViewportState, type ViewportStateModule } from './viewportState.js'
 
 /** Chart 投影到 Scene 的受管 renderer layer 描述。 */
 export interface ActiveRendererDescriptor {
@@ -281,7 +278,9 @@ export class ChartStateKernel extends StateKernel {
     this.dataLength$ = this.data.readonly.dataLength
 
     // ── Data manager state (coordination layer) ──
-    this.dataManager = createDataManagerState(computed(() => this.data.readonly.symbols()[0] ?? null))
+    this.dataManager = createDataManagerState(
+      computed(() => this.data.readonly.symbols()[0] ?? null),
+    )
     // computed() 立即求值一次，故须在 dataManager 创建之后定义
     const marketSession$ = computed(() => {
       if (!SCALE_X_STRATEGIES[this.mode.readonly.dataView()].requiresMarketSession) return null
@@ -624,11 +623,12 @@ export class ChartStateKernel extends StateKernel {
   applyLayout(document: LayoutDocument, dataView = this.mode.readonly.dataView.peek()): void {
     const selection = document.currentSymbol
     const current = this.dataManager.readonly.currentSpec.peek()
-    const drawingSymbol = selection?.source && selection.instrumentId
-      ? symbolInstrumentIdentityKey(selection.source, selection.instrumentId)
-      : selection === undefined && document.unreadableSymbol === undefined && current
-        ? symbolSpecIdentityKey(current)
-        : undefined
+    const drawingSymbol =
+      selection?.source && selection.instrumentId
+        ? symbolInstrumentIdentityKey(selection.source, selection.instrumentId)
+        : selection === undefined && document.unreadableSymbol === undefined && current
+          ? symbolSpecIdentityKey(current)
+          : undefined
     batch(() => {
       this.indicator.actions.restoreWorkspaces(document.workspaces)
       this.indicator.actions.restoreFavorites(document.favoriteIndicatorIds ?? [])
@@ -640,7 +640,9 @@ export class ChartStateKernel extends StateKernel {
         document.axisBaseValues,
       )
       this.drawing.actions.commitDocument(
-        (document.drawings ?? []).map((drawing) => bindDrawingSymbol(drawing, drawingSymbol)),
+        (document.drawings ?? []).map((drawing) =>
+          normalizeImportedDrawing(bindDrawingSymbol(drawing, drawingSymbol)),
+        ),
         [],
       )
       this.systemObjects.actions.restore(document.systemObjects)

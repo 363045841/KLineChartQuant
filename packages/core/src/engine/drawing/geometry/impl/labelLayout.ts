@@ -2,7 +2,7 @@
 // - 线段/箭头标签：语义位置 + 上侧法线偏移，避免压在线上阻塞交互；
 // - 填充区域标签：按包围盒水平内缩；
 // - 独立标签与 Box 文字：锚点 + 可选像素级垂直偏移（offsetY，正数向上）；
-// - 斐波那契层级文字：贴着水平线右端外侧。
+// - 斐波那契层级文字：贴着水平线左端上方。
 
 import type { DrawingText } from '@363045841yyt/klinechart-plot-contracts'
 import type { Point } from '@/foundation/geometry/index.js'
@@ -14,7 +14,7 @@ export const LINE_LABEL_NORMAL_OFFSET = 6
 /** 线段/箭头标签的绘制基线：锚点即文本块底边，文字整体落在锚点外侧。 */
 export const LINE_LABEL_BASELINE = 'bottom' as const
 
-/** 斐波那契层级文字与水平线右端的间距（px）。 */
+/** 斐波那契层级文字与水平线左端的垂直间距（px）。 */
 export const FIB_LABEL_GAP = 4
 
 /** 线段标签锚点布局：偏移后的锚点、可读旋转角与端点对齐方式。 */
@@ -90,10 +90,10 @@ export function resolveRectLabelLayout(
   }
 }
 
-/** 斐波那契层级文字：水平线右端外侧固定间距，垂直居中于该层级。 */
+/** 斐波那契层级文字：左端起点的上方固定间距，文字整体落在水平线外。 */
 export function resolveFibLabelLayout(
-  right: number,
+  left: number,
   y: number,
-): { point: Point; baseline: 'middle' } {
-  return { point: { x: right + FIB_LABEL_GAP, y }, baseline: 'middle' }
+): { point: Point; baseline: 'bottom' } {
+  return { point: { x: left, y: y - FIB_LABEL_GAP }, baseline: 'bottom' }
 }

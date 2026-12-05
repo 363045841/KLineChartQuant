@@ -26,7 +26,7 @@ ownerId 存在即禁用选择、锚点、拖拽、框选和标签编辑。用户
 
 ## 颜色与默认值归属
 
-颜色由创建入口决定一次：脚本 `line.new` 使用 `Color.Blue`，手绘工具在 `drawingToolStyle()` 给出完整样式，Plot 在 `PlotCollector` 补齐默认色。`DrawingStyle.stroke` 是必需字段，`DrawingObjectInput`、`CreateDrawingInput` 与 `DrawingPrimitive` 都必须携带完整样式；公共对象服务、文档模型、帧投影和 renderer 直接读取，不存在第二套默认色或绘制期回退。`fill` / `textColor` 保留为显式覆盖，缺省跟随 `stroke`，这是模型语义而不是默认值。
+颜色由创建入口决定一次：脚本 `line.new` 使用 `Color.Blue`，手绘工具在 `形状的 styleSpec().defaults()` 给出完整样式，Plot 在 `PlotCollector` 补齐默认色。`DrawingStyle.stroke` 是必需字段，`DrawingObjectInput`、`CreateDrawingInput` 与 `DrawingPrimitive` 都必须携带完整样式；公共对象服务、文档模型、帧投影和 renderer 直接读取，不存在第二套默认色或绘制期回退。`fill` / `textColor` 保留为显式覆盖，缺省跟随 `stroke`，这是模型语义而不是默认值。
 
 ## 执行与限额
 

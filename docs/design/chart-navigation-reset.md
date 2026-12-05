@@ -1,8 +1,12 @@
 # 图表导航与视图重置
 
-导航浮层位于 chartMain 底部中央、时间轴上方。鼠标进入底部按钮区域或键盘聚焦按钮时显示；触屏保持可见。
+导航浮层位于 chartMain 底部中央、时间轴上方。鼠标进入底部按钮区域或键盘聚焦按钮时显示；触屏保持可见。图表交互门 busy（拖拽、绘图工具激活、区间选择）期间浮层退出命中与焦点，事件直接落到图表。
 
 按钮只声明命令 id 和展示顺序。命令注册表持有名称、快捷键、可用条件和动作，按钮点击与键盘通过同一 execute 入口执行。Tooltip 订阅注册表的命令列表，改绑和移除快捷键后立即更新。
+
+## 交互门
+
+`useChartInteractionGate` 把 core 的 `interactionState.isDragging`、当前绘图工具与区间选择模式合成一个只读 `busy`。`ChartNavigation` 只消费这一个值：busy 时根节点 `inert` + `pointer-events: none` + `visibility: hidden`，指针和键盘都不再命中；idle 时恢复。浮层不自己判断拖拽/绘图状态，也不依赖祖先 DOM class。
 
 ## 重置到哪里
 

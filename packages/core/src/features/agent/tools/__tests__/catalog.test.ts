@@ -6,7 +6,11 @@
 
 import { Check } from 'typebox/value'
 import { describe, expect, it, vi } from 'vitest'
-
+import {
+  AGENT_DRAWING_KINDS,
+  drawingInputAxes,
+  getDrawingInputAnchorCount,
+} from '@/engine/drawing/index.js'
 import type {
   BarsQueryInput,
   ChartAgentComparisonCommands,
@@ -25,7 +29,6 @@ import type {
 } from '../../types.js'
 import { CHART_TOOL_METADATA, createChartToolCatalog } from '../impl/catalog.js'
 import type { ChartToolDefinition } from '../types.js'
-import { AGENT_DRAWING_KINDS, drawingAnchorAxes, getDrawingInputAnchorCount } from '@/engine/drawing/index.js'
 
 /** 测试用指标定义：两个数值输入，覆盖部分传入与完整替换两种语义。 */
 const MA_DEFINITION: ChartAgentIndicatorDefinition = {
@@ -128,6 +131,7 @@ function createDrawings(): ChartAgentDrawingCommands & {
     row: 0,
     anchors: [{ price: 10 }],
     style: { stroke: '#ef5350' },
+    params: {},
     labels: {},
     visible: true,
     locked: false,
@@ -531,6 +535,7 @@ describe('chart tool catalog', () => {
           row: 0,
           anchors: [{ price: 10 }],
           style: { stroke: '#ef5350' },
+          params: {},
           labels: {},
           visible: true,
           locked: false,
@@ -599,7 +604,7 @@ describe('chart tool catalog', () => {
     {
       name: '缺少任何可写属性',
       input: { action: 'update', drawingId: 'd-1' },
-      pattern: /at least one of style, labels/,
+      pattern: /at least one of style, params, labels/,
     },
     {
       name: '拒绝几何字段 anchors',
@@ -645,13 +650,14 @@ describe('chart tool catalog', () => {
     expect(text).toContain('vertical-line: 1 anchor with time only')
     expect(text).toContain('horizontal-line: 1 anchor with price only')
     const oneAnchorTimeAndPrice = AGENT_DRAWING_KINDS.filter((kind) => {
-      const axes = drawingAnchorAxes(kind)
-      return getDrawingInputAnchorCount(kind) === 1 && axes.time && axes.price
+      const axes = drawingInputAxes(kind)[0]
+      return getDrawingInputAnchorCount(kind) === 1 && axes?.time && axes.price
     })
     expect(text).toContain(`${oneAnchorTimeAndPrice.join(', ')}: 1 anchor with time and price`)
-    const threeAnchorKinds = AGENT_DRAWING_KINDS.filter(
-      (kind) => getDrawingInputAnchorCount(kind) === 3,
-    )
+    const threeAnchorKinds = AGENT_DRAWING_KINDS.filter((kind) => {
+      const axes = drawingInputAxes(kind)
+      return axes.length === 3 && axes.every((entry) => entry.time && entry.price)
+    })
     expect(text).toContain(`${threeAnchorKinds.join(', ')}: 3 anchors with time and price`)
   })
 

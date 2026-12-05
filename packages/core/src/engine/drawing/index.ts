@@ -32,7 +32,6 @@ export type {
   ResolveDrawingPointerOptions,
   ResolvedInteractionAnchor,
 } from './geometry/types.js'
-export { drawingToolStyle } from './interaction/impl/drawingToolStyle.js'
 export type { DrawingLineLabelTarget } from './interaction/impl/interaction.js'
 export { DrawingInteractionController } from './interaction/impl/interaction.js'
 export { isDrawingToolId } from './interaction/impl/toolConfig.js'
@@ -66,12 +65,19 @@ export { MAGNET_RADIUS_STRONG, MAGNET_RADIUS_WEAK, MagnetMode } from './magnet/t
 
 export { DrawingCommands } from './model/impl/DrawingCommands.js'
 export { DrawingDocument } from './model/impl/DrawingDocument.js'
+export type { DrawingInputAnchorAxes } from './model/impl/drawingKindSpecs.js'
 export {
   AGENT_DRAWING_KINDS,
   DRAWING_KIND_VALUES,
-  drawingAnchorAxes,
+  drawingInputAxes,
   drawingKindDefaultLabels,
+  drawingKindDefaultStyle,
   drawingKindName,
+  drawingKindParamFields,
+  drawingKindStyleFields,
+  drawingSlotAxes,
+  drawingSupportsFill,
+  migrateDrawingParams,
   resolveDrawingLabel,
 } from './model/impl/drawingKindSpecs.js'
 export {
@@ -79,8 +85,16 @@ export {
   drawingLabelTargets,
   readDrawingLabel,
 } from './model/impl/drawingLabels.js'
+export { normalizeImportedDrawing } from './model/impl/drawingNormalization.js'
 export { filterDrawingsInScope, isDrawingInScope } from './model/impl/drawingScope.js'
 export { isDrawingVisibleInPeriod } from './model/impl/drawingTimeframeVisibility.js'
+export type {
+  DrawingToolbarGroup,
+  DrawingToolbarGroupId,
+  DrawingToolbarSection,
+  DrawingToolbarTool,
+} from './model/impl/drawingToolbar.js'
+export { resolveDrawingToolbar } from './model/impl/drawingToolbar.js'
 export { getDrawingInputAnchorCount } from './model/impl/materializeAnchors.js'
 export type {
   BatchDrawingPatch,
@@ -115,13 +129,20 @@ export type {
   PrimitiveRendererSet,
 } from './render/types.js'
 export { clearDrawingSelection, toggleDrawingSelection } from './session/impl/DrawingSelection.js'
+export type { DrawingLevel } from './shape/levels.js'
 export {
   BUILTIN_DRAWING_TYPES,
   DrawingTypeRegistry,
   registerBuiltinDrawingTypes,
   requireDrawingType,
 } from './shape/registry.js'
-export type { DrawingType, ShapeContext, ShapeGeometry } from './shape/types.js'
+export type {
+  DrawingGroupId,
+  DrawingProjection,
+  DrawingType,
+  ShapeArea,
+  ShapeGeometry,
+} from './shape/types.js'
 
 export { createDrawingTemplateStore } from './template/impl/indexedDbTemplateStore.js'
 export {
@@ -138,7 +159,6 @@ export type {
 
 /** 图元领域模型契约。 */
 export type {
-  DrawingComputeContext,
   DrawingGeometry,
   DrawingKind,
   DrawingLabel,

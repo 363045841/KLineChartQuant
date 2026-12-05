@@ -154,6 +154,40 @@ describe('DragHandler 单锚点轴约束', () => {
   })
 })
 
+describe('DragHandler position', () => {
+  const drawing = createDrawingObject({
+    id: 'position',
+    kind: 'position',
+    anchors: [
+      { id: 'entry', type: 'point', time: 500, price: 100 },
+      { id: 'stop', type: 'point', time: 2_000, price: 90 },
+      { id: 'target', type: 'point', time: 2_000, price: 120 },
+    ],
+  })
+
+  it.each([
+    {
+      name: '拖 target',
+      index: 2,
+      start: { x: 35, y: 80 },
+      pointer: { x: 25, y: 80 },
+    },
+    {
+      name: '拖 stop',
+      index: 1,
+      start: { x: 35, y: 110 },
+      pointer: { x: 25, y: 110 },
+    },
+  ])('$name 时 stop 与 target 共用竖边', ({ index, start, pointer }) => {
+    const handler = new DragHandler()
+    handler.startDrag([drawing], { type: 'anchor', index }, start.x, start.y)
+
+    const updated = handler.handleDragMove(pointerMove(pointer.x, pointer.y), CONTAINER, adapter)
+
+    expect(updated?.[0]?.anchors.map((anchor) => anchor.time)).toEqual([500, 1_500, 1_500])
+  })
+})
+
 describe('DragHandler magnet', () => {
   it('锚点拖拽在 strong 磁吸下落到 OHLC 的 Bar 中心', () => {
     const { adapter: magnetAdapter } = createMagnetAdapter()

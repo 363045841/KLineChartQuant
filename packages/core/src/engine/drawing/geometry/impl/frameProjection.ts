@@ -34,6 +34,7 @@ import type { DrawingPaintScope, DrawingSource } from '../../render/types.js'
 import { PREVIEW_ID } from '../../session/impl/DrawingSessionOverlay.js'
 import type { DrawingTypeRegistry } from '../../shape/registry.js'
 import { requireDrawingType } from '../../shape/registry.js'
+import type { DrawingProjection } from '../../shape/types.js'
 import type {
   DrawingGeometry,
   DrawingKind,
@@ -63,6 +64,20 @@ function createToScreen(context: RenderContext): (anchor: ResolvedDrawingAnchor)
         ? Number.NaN
         : (context.coordinates.priceToY(anchor.price) ?? Number.NaN),
   })
+}
+
+/** 基于当前帧坐标服务构造单轴投影；形状不读取视口全局状态。 */
+function createProjection(context: RenderContext): DrawingProjection {
+  return {
+    seriesData: context.data.filter(
+      (item): item is KLineData => 'close' in item && typeof item.close === 'number',
+    ),
+    plotWidth: context.viewport.plotWidth,
+    paneHeight: context.pane.height,
+    scrollLeft: context.viewport.scrollLeft,
+    xOf: (index) => context.coordinates.logicalToX(index) ?? Number.NaN,
+    yOf: (price) => context.coordinates.priceToY(price) ?? Number.NaN,
+  }
 }
 
 /** 缺失时间锚点对应的数据时不能生成几何，禁止复用旧位置。 */
@@ -137,32 +152,16 @@ function withoutAnchorVisuals(primitive: DrawingPrimitive): DrawingPrimitive | n
 }
 
 /**
- * 选中态把图元描边对齐到自身 style；未选中态不投影锚点。
- * 创建中的预览例外：正在放置的点需要即时反馈，保留端点与锚点。
+ * 选中态不重写 primitive 样式：形状可能自带逐元素颜色，选中反馈由手柄与轴标注承担。
+ * 未选中态不投影锚点；创建中的预览例外，正在放置的点需要即时反馈。
  */
 function resolveStyledPrimitives(
   primitives: ReadonlyArray<DrawingPrimitive>,
   drawing: ResolvedDrawingObject,
   isSelected: boolean,
 ): DrawingPrimitive[] {
-  if (isSelected) {
-    return primitives.map((primitive) => applySelectedStyle(primitive, drawing.style))
-  }
-  if (drawing.id === PREVIEW_ID) return [...primitives]
+  if (isSelected || drawing.id === PREVIEW_ID) return [...primitives]
   return primitives.map(withoutAnchorVisuals).filter((primitive) => primitive !== null)
-}
-
-/**
- * 将选中图元的 primitive 视觉样式提升，保持原始 geometry 不变。
- * 锚点视觉由渲染端统一处理（白底 + 图元色描边环）；这里只把描边对齐到图元 stroke，
- * 不覆写 strokeWidth，避免改变图元的原始视觉重量。
- */
-function applySelectedStyle(
-  primitive: DrawingPrimitive,
-  baseStyle: DrawingStyle,
-): DrawingPrimitive {
-  if (primitive.kind === PRIMITIVE_KIND.text) return primitive
-  return { ...primitive, style: { ...primitive.style, stroke: baseStyle.stroke } }
 }
 
 /**
@@ -189,14 +188,14 @@ function projectLineMidHandlePrimitives(
 function projectAnchorHandlePrimitives(
   drawing: ResolvedDrawingObject,
   port: DrawingHandlePort<ResolvedDrawingAnchor>,
-  geometry: DrawingGeometry,
+  customHandles: DrawingGeometry['handles'],
 ): DrawingPrimitive[] {
   const type = requireDrawingType(drawing.kind)
-  const schema = type.anchorSchema()
+  const spec = type.anchorSpec()
   return resolveAnchorHandles(drawing, port, {
     selected: true,
-    ...(geometry.handles === undefined ? {} : { handles: geometry.handles }),
-    slots: schema.slots,
+    ...(customHandles === undefined ? {} : { handles: customHandles }),
+    slots: spec.slots,
   }).map(
     (handle): DrawingPrimitive => ({
       kind: PRIMITIVE_KIND.point,
@@ -373,8 +372,6 @@ interface FrameProjectionState {
   readonly themeColors: ReturnType<typeof resolveThemeColors>
   readonly handlePrimitives: DrawingPrimitive[]
   readonly output: MutableDrawingFrameProjection
-  readonly visibleData: KLineData[]
-  readonly seriesData: KLineData[]
 }
 
 /** 帧投影端口：锚点经本帧快照投影，边界取本帧 Pane 尺寸；单轴锚点保留单轴语义。 */
@@ -460,14 +457,7 @@ export function computeDrawingPriceRange(
     const drawing = resolveVisibleDrawing(storedDrawing, definitions, context)
     if (!drawing) continue
     // 形状可以声明实际参与自动范围的价格带（回归通道用拟合带而不是锚点价格）。
-    const geometry = definitions.compute(drawing, {
-      pane: context.pane,
-      viewport: context.viewport,
-      seriesData: context.data.filter(
-        (item): item is KLineData => 'close' in item && typeof item.close === 'number',
-      ),
-      toScreen: createToScreen(context),
-    })
+    const geometry = definitions.compute(drawing, createProjection(context))
     if (geometry?.priceRange) {
       min = Math.min(min, geometry.priceRange.min)
       max = Math.max(max, geometry.priceRange.max)
@@ -510,27 +500,24 @@ function projectStoredDrawing(
   const { definitions } = state
   const drawing = resolveVisibleDrawing(storedDrawing, definitions, context)
   if (!drawing) return
-  const geometry = definitions.compute(drawing, {
-    pane: context.pane,
-    seriesData: state.seriesData,
-    viewport: context.viewport,
-    toScreen: state.toScreen,
-  })
-  if (!geometry) return
-  if (scope === 'committed') collectSnapLines(state, drawing, geometry)
+  const geometry = definitions.compute(drawing, createProjection(context))
   const isSelected = isDrawingInteractive(drawing) && state.selectedIds.has(drawing.id)
-  const primitives = attachDrawingLabels(drawing, geometry.primitives)
-  state.output.primitives.push(...resolveStyledPrimitives(primitives, drawing, isSelected))
+  if (geometry) {
+    if (scope === 'committed') collectSnapLines(state, drawing, geometry)
+    const primitives = attachDrawingLabels(drawing, geometry.primitives)
+    state.output.primitives.push(...resolveStyledPrimitives(primitives, drawing, isSelected))
+  }
+  // 锚点是交互状态，不依赖形状是否已经能产出完整几何；预览首点必须立即可见。
   const showHandles = isSelected || drawing.id === PREVIEW_ID
   if (showHandles) {
     state.handlePrimitives.push(
-      ...projectAnchorHandlePrimitives(drawing, state.handlePort, geometry),
+      ...projectAnchorHandlePrimitives(drawing, state.handlePort, geometry?.handles),
     )
     if (isSelected) {
       state.handlePrimitives.push(...projectLineMidHandlePrimitives(drawing, state.handlePort))
     }
   }
-  if (!isSelected) return
+  if (!isSelected || !geometry) return
   projectAxisDecorations(
     drawing.kind,
     [...drawing.anchors, ...(geometry.computedAnchors ?? [])],
@@ -560,7 +547,6 @@ export function projectDrawingsForFrame(
     axisLabels: [],
     snapLines: [],
   }
-  const seriesData = context.data as KLineData[]
   const toScreen = createToScreen(context)
   const themeColors = resolveThemeColors(
     context.theme,
@@ -577,8 +563,6 @@ export function projectDrawingsForFrame(
     // 手柄统一在所有图元之后压入，保证不被后画的图元遮住。
     handlePrimitives: [],
     output,
-    visibleData: seriesData.slice(context.range.start, context.range.end),
-    seriesData,
   }
   for (const storedDrawing of store.getVisibleByPane(
     {

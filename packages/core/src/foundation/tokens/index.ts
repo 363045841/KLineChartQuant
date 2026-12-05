@@ -25,6 +25,11 @@ export {
 export {
   DEFAULT_DRAWING_FILL_OPACITY,
   DEFAULT_DRAWING_STROKE,
+  DRAWING_DIRECTION_COLORS,
+  DRAWING_LEVEL_COLORS,
+  DRAWING_LEVEL_PALETTE,
+  DRAWING_VALIDATION_COLORS,
+  FIB_FILL_OPACITY,
 } from './drawingColors.js'
 export { darkFoundation, foundationTokens, lightFoundation } from './foundation.js'
 export { mergeTheme } from './mergeTheme.js'

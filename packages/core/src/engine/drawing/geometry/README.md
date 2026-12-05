@@ -44,4 +44,5 @@ geometry/
 
 - 几何计算保持纯函数、无状态，便于单测。
 - 线段、填充与轮廓都由 `DrawingType.geometry` 产出；绘制、命中、手柄不得各自推导锚点对。
+- 锚点手柄由 `drawing.anchors` 投影；预览形状在锚点不足、`geometry` 为 null 时仍必须显示已落下的锚点手柄。
 - 磁吸相关依赖为 `geometry → magnet`（契约与吸附函数）、`interaction → magnet`；`frameProjection` 仍因框选投影依赖 `interaction/impl/selectionMarquee.ts`。

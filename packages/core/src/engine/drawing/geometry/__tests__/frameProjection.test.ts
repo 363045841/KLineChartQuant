@@ -446,6 +446,44 @@ describe('projectDrawingsForFrame', () => {
     ])
   })
 
+  it.each([
+    { anchors: 1, lines: 0 },
+    { anchors: 2, lines: 1 },
+  ])(
+    'draws $lines preview line(s) for $anchors pending anchor(s)',
+    ({ anchors: anchorCount, lines }) => {
+      const preview = createDrawingObject({
+        id: PREVIEW_ID,
+        kind: 'fib-extension-trend',
+        anchors: Array.from({ length: anchorCount }, (_, index) => ({
+          id: `a${index}`,
+          type: 'point' as const,
+          time: 1_000 + index * 1_000,
+          price: 20 + index * 10,
+        })),
+      })
+      const store = new DrawingStore({
+        drawings$: createSignal<ReadonlyArray<DrawingObject>>([]),
+        selectedDrawingIds$: createSignal<ReadonlyArray<string>>([]),
+        getOverlay: () => [preview],
+      })
+      const definitions = new DrawingTypeRegistry()
+      registerBuiltinDrawingTypes(definitions)
+
+      const projection = projectDrawingsForFrame(
+        store,
+        definitions,
+        createDrawingFrame(createContext(), [preview]),
+      )
+
+      // 未完整图元由几何入口统一画已落锚点折线；一个锚点还构不成线，只显示手柄。
+      expect(linePrimitives(projection.primitives)).toHaveLength(lines)
+      expect(pointPrimitives(projection.primitives).map((primitive) => primitive.role)).toEqual(
+        Array.from({ length: anchorCount }, () => 'anchor'),
+      )
+    },
+  )
+
   it('hides every anchor of an unselected drawing', () => {
     const flatLine = projectSingleDrawing(createFlatLineDrawing('flat'), false)
     expect(linePrimitives(flatLine.primitives).map((primitive) => primitive.showEndpoints)).toEqual(

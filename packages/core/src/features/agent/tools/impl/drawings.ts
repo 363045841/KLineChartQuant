@@ -10,6 +10,7 @@ import {
   AGENT_DRAWING_KINDS,
   type DrawingTimeframeVisibility,
   drawingLabelTargets,
+  getDrawingInputAnchorCount,
 } from '../../../../engine/drawing/index.js'
 import { ToolInputValidationError } from '../../../../foundation/agent/index.js'
 import { AGENT_DRAWING_COLOR_VALUES } from '../../../../foundation/tokens/agentDrawingColors.js'
@@ -20,6 +21,11 @@ import { jsonResult, rejectUnusedFields, requireFields } from './helpers.js'
 
 const DrawingKind = Type.Enum([...AGENT_DRAWING_KINDS])
 const DrawingColor = Type.Enum(AGENT_DRAWING_COLOR_VALUES)
+
+/** 契约里的锚点上限由形状注册表派生，新增多锚点工具不需要再改这里。 */
+const MAX_DRAWING_ANCHORS = Math.max(
+  ...AGENT_DRAWING_KINDS.map((kind) => getDrawingInputAnchorCount(kind)),
+)
 
 /** RFC 3339 带偏移量；日线及以上允许只给交易日。 */
 const ANCHOR_TIME_PATTERN = '^\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2}(:\\d{2})?(Z|[+-]\\d{2}:\\d{2}))?$'
@@ -50,6 +56,10 @@ const DrawingStyleFields = Type.Object({
 })
 
 const DrawingStyle = Type.Partial(DrawingStyleFields)
+const DrawingParams = Type.Record(Type.String(), Type.Unknown(), {
+  description:
+    'Kind-specific parameters, exactly as drawings_list returns them: fib levels, gann levels, position sizing, or measure display toggles.',
+})
 
 const DrawingLabel = Type.Object(
   {
@@ -104,12 +114,13 @@ const DrawingsWriteParameters = Type.Object(
     anchors: Type.Optional(
       Type.Array(DrawingAnchor, {
         minItems: 1,
-        maxItems: 3,
+        maxItems: MAX_DRAWING_ANCHORS,
         description:
           'create only: the defining points, exactly as many as the kind declares. Each point carries the axes that kind uses.',
       }),
     ),
     style: Type.Optional(DrawingStyle),
+    params: Type.Optional(DrawingParams),
     labels: Type.Optional(DrawingLabels),
     visible: Type.Optional(Type.Boolean()),
     locked: Type.Optional(Type.Boolean()),
@@ -136,6 +147,7 @@ interface DrawingsWriteInput {
   readonly kind?: (typeof AGENT_DRAWING_KINDS)[number]
   readonly anchors?: ReadonlyArray<{ readonly time?: string; readonly price?: number }>
   readonly style?: Readonly<Record<string, string | number | undefined>>
+  readonly params?: Readonly<Record<string, unknown>>
   readonly labels?: ChartAgentDrawingPatch['labels']
   readonly visible?: boolean
   readonly locked?: boolean
@@ -151,13 +163,23 @@ const ALLOWED_FIELDS: Readonly<Record<DrawingsWriteInput['action'], ReadonlyArra
     'kind',
     'anchors',
     'style',
+    'params',
     'labels',
     'visible',
     'locked',
     'zIndex',
     'timeframeVisibility',
   ],
-  update: ['drawingId', 'style', 'labels', 'visible', 'locked', 'zIndex', 'timeframeVisibility'],
+  update: [
+    'drawingId',
+    'style',
+    'params',
+    'labels',
+    'visible',
+    'locked',
+    'zIndex',
+    'timeframeVisibility',
+  ],
   delete: ['drawingId'],
 }
 
@@ -242,6 +264,7 @@ export function createDrawingsWriteTool(drawings: ChartAgentDrawingCommands): Ch
             kind: args.kind!,
             anchors: args.anchors!,
             style: args.style,
+            ...(args.params === undefined ? {} : { params: args.params }),
             ...(labels === undefined ? {} : { labels }),
             ...(args.visible === undefined ? {} : { visible: args.visible }),
             ...(args.locked === undefined ? {} : { locked: args.locked }),
@@ -256,6 +279,7 @@ export function createDrawingsWriteTool(drawings: ChartAgentDrawingCommands): Ch
           requireFields(args, ['drawingId'])
           const patch = {
             ...(args.style === undefined ? {} : { style: args.style }),
+            ...(args.params === undefined ? {} : { params: args.params }),
             ...(args.labels === undefined ? {} : { labels: args.labels }),
             ...(args.visible === undefined ? {} : { visible: args.visible }),
             ...(args.locked === undefined ? {} : { locked: args.locked }),

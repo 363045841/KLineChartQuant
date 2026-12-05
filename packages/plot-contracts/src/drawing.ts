@@ -56,6 +56,8 @@ export type DrawingStyle = {
   textColor?: Color | (string & {})
   fontSize?: number
 }
+/** 绘图样式的字段名；样式声明与批量编辑共用。 */
+export type DrawingStyleKey = keyof DrawingStyle
 export type DrawingLabelPosition = 'start' | 'center' | 'end'
 
 /** 点锚点：时间（或脚本索引）与价格共同定位。 */
@@ -115,6 +117,24 @@ export type DrawingKind =
   | 'arc'
   | 'curve'
   | 'rotatedrect'
+  | 'gann-box'
+  | 'gann-fan'
+  | 'gann-square'
+  | 'elliott-impulse'
+  | 'elliott-correction'
+  | 'xabcd'
+  | 'abcd'
+  | 'head-shoulders'
+  | 'gartley'
+  | 'bat'
+  | 'butterfly'
+  | 'crab'
+  | 'shark'
+  | 'cypher'
+  | 'date-price-range'
+  | 'position'
+  | 'fib-extension'
+  | 'fib-extension-trend'
 export type DrawingLabel = { text: string; position: DrawingLabelPosition }
 export type DrawingLabelTarget =
   | 'line'

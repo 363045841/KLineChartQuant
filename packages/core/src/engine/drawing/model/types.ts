@@ -8,6 +8,7 @@
 import type {
   DrawingLabels,
   DrawingPatch,
+  DrawingStyleKey,
   DrawingTimeframeVisibility,
 } from '@363045841yyt/klinechart-plot-contracts'
 import type { DrawingStyle } from '@/foundation/plugin/index.js'
@@ -77,8 +78,8 @@ export type BatchDrawingPatch = Pick<
   'style' | 'visible' | 'timeframeVisibility' | 'locked' | 'zIndex'
 >
 
-/** DrawingStyle 的字段名。 */
-export type DrawingStyleKey = keyof DrawingStyle
+/** DrawingStyle 的字段名；由公共契约统一拥有。 */
+export type { DrawingStyleKey } from '@363045841yyt/klinechart-plot-contracts'
 
 /** 绘图文档只依赖稳定领域值，不依赖当前周期的行情索引。 */
 export interface DrawingDocumentDependencies {

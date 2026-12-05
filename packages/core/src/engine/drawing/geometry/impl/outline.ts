@@ -87,10 +87,10 @@ export function circleOutline(center: Point, edge: Point): Point[] {
  *
  * @param chordA 弦起点
  * @param chordB 弦终点
- * @param apex 拱顶锚点；缺失时退化为半圆
+ * @param apex 拱顶锚点，决定拱高
  * @returns 从弦起点到弦终点的开放轮廓；弦长为 0 时返回空数组
  */
-export function arcOutline(chordA: Point, chordB: Point, apex?: Point): Point[] {
+export function arcOutline(chordA: Point, chordB: Point, apex: Point): Point[] {
   const dx = chordB.x - chordA.x
   const dy = chordB.y - chordA.y
   const length = Math.hypot(dx, dy)
@@ -102,8 +102,8 @@ export function arcOutline(chordA: Point, chordB: Point, apex?: Point): Point[] 
   const ny = -ux
   const radius = length / 2
   const center = { x: (chordA.x + chordB.x) / 2, y: (chordA.y + chordB.y) / 2 }
-  // 拱高取拱顶锚点到弦的有符号距离；没有拱顶时按半圆处理。
-  const height = apex ? (apex.x - center.x) * nx + (apex.y - center.y) * ny : radius
+  // 拱高取拱顶锚点到弦的有符号距离。
+  const height = (apex.x - center.x) * nx + (apex.y - center.y) * ny
   if (!(Math.abs(height) > 0)) return [chordA, chordB]
   const count = segmentCount(Math.PI * radius)
   const points: Point[] = []
@@ -139,6 +139,32 @@ export function curveOutline(start: Point, end: Point, control: Point): Point[] 
     points.push({
       x: inverse * inverse * start.x + 2 * inverse * t * control.x + t * t * end.x,
       y: inverse * inverse * start.y + 2 * inverse * t * control.y + t * t * end.y,
+    })
+  }
+  return points
+}
+
+/**
+ * 四分之一椭圆：以 origin 为中心，沿 +X/+Y 方向采样到 (rx, ry) 端点。
+ *
+ * 江恩方用它绘制从起点角出发的同心弧；负半径表示方向相反，与两个锚点的
+ * 对角方向保持一致。采样密度按弧长决定，缩放时保持平滑。
+ *
+ * @param origin 弧心（屏幕坐标）
+ * @param rx X 方向半径（可为负）
+ * @param ry Y 方向半径（可为负）
+ * @returns 从 (origin.x + rx, origin.y) 到 (origin.x, origin.y + ry) 的开放轮廓
+ */
+export function quarterEllipseOutline(origin: Point, rx: number, ry: number): Point[] {
+  if (!Number.isFinite(rx) || !Number.isFinite(ry) || (rx === 0 && ry === 0)) return []
+  const length = (Math.PI / 2) * (Math.abs(rx) + Math.abs(ry)) * 0.5
+  const count = segmentCount(length)
+  const points: Point[] = []
+  for (let index = 0; index <= count; index += 1) {
+    const angle = (Math.PI / 2) * (index / count)
+    points.push({
+      x: origin.x + rx * Math.cos(angle),
+      y: origin.y + ry * Math.sin(angle),
     })
   }
   return points

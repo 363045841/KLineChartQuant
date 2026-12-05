@@ -74,3 +74,79 @@ it('shows the text tab for an open contour shape', async () => {
     wrapper.unmount()
   }
 })
+
+it('edits gann levels through the params tab and emits the complete table', async () => {
+  const drawing: DrawingObject = {
+    ...createDrawingObject('gann'),
+    kind: 'gann-box',
+    params: {
+      levels: [
+        { ratio: 0.25, color: '#ef5350', enabled: true, label: '0.25' },
+        { ratio: 0.5, color: '#26a69a', enabled: false, label: '0.5' },
+      ],
+    },
+  }
+  const wrapper = mount(DrawingSettingsDialog, {
+    props: { show: true, drawing, editableStyleKeys: ['stroke'] },
+    global: {
+      stubs: { BaseModal: { template: '<section><slot name="tabs" /><slot /></section>' } },
+    },
+  })
+  try {
+    const paramsTab = wrapper.findAll('[role="tab"]').find((tab) => tab.text() === '参数')
+    if (!paramsTab) throw new Error('Missing params tab')
+    await paramsTab.trigger('click')
+
+    const label = wrapper.get('input[aria-label="档位标签"]')
+    await label.setValue('0.25x')
+    await label.trigger('change')
+
+    expect(wrapper.emitted('updateParams')?.[0]).toEqual([
+      {
+        levels: [
+          { ratio: 0.25, color: '#ef5350', enabled: true, label: '0.25x' },
+          { ratio: 0.5, color: '#26a69a', enabled: false, label: '0.5' },
+        ],
+      },
+    ])
+  } finally {
+    wrapper.unmount()
+  }
+})
+
+it('edits number and boolean params through the generic params tab', async () => {
+  const params = {
+    accountBalance: 10_000,
+    riskPercent: 1,
+    showPrices: true,
+    showLabels: true,
+  }
+  const drawing: DrawingObject = {
+    ...createDrawingObject('position'),
+    kind: 'position',
+    params,
+  }
+  const wrapper = mount(DrawingSettingsDialog, {
+    props: { show: true, drawing, editableStyleKeys: ['stroke', 'fill'] },
+    global: {
+      stubs: { BaseModal: { template: '<section><slot name="tabs" /><slot /></section>' } },
+    },
+  })
+  try {
+    const paramsTab = wrapper.findAll('[role="tab"]').find((tab) => tab.text() === '参数')
+    if (!paramsTab) throw new Error('Missing params tab')
+    await paramsTab.trigger('click')
+
+    const balance = wrapper.get('input[type="number"]')
+    ;(balance.element as HTMLInputElement).value = '20000'
+    await balance.trigger('change')
+    expect(wrapper.emitted('updateParams')?.[0]).toEqual([{ ...params, accountBalance: 20_000 }])
+
+    const checkboxes = wrapper.findAll('input[type="checkbox"]')
+    ;(checkboxes[1]!.element as HTMLInputElement).checked = false
+    await checkboxes[1]!.trigger('change')
+    expect(wrapper.emitted('updateParams')?.[1]).toEqual([{ ...params, showLabels: false }])
+  } finally {
+    wrapper.unmount()
+  }
+})

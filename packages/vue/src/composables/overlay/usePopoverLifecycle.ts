@@ -119,10 +119,11 @@ export function usePopoverLifecycle(
     const panel = options.panel.value
     const shouldRestore =
       restoreFocus ?? panel?.contains(panel.ownerDocument.activeElement) ?? false
+    // 先解析焦点目标再关闭：关闭回调可能同步清空宿主保存的 restoreFocusTo / anchor。
+    const target = shouldRestore ? (options.restoreFocusTo?.() ?? options.trigger.value) : null
     driver.hide()
-    if (!shouldRestore || disposed) return
-    const target = options.restoreFocusTo?.() ?? options.trigger.value
-    target?.focus()
+    if (!target || disposed) return
+    target.focus()
   }
 
   function toggle(): void {

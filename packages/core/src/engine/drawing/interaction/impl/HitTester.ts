@@ -21,8 +21,9 @@ import {
 import { resolveDrawingHandles } from '../../handles/impl/layout.js'
 import type { DrawingHandle, DrawingHandlePort } from '../../handles/types.js'
 import { drawingLabelTargets } from '../../model/impl/drawingLabels.js'
+import { resolveShapeGeometry } from '../../shape/base.js'
 import { requireDrawingType } from '../../shape/registry.js'
-import type { ShapeContext, ShapeGeometry, ShapeSegment } from '../../shape/types.js'
+import type { DrawingProjection, ShapeGeometry, ShapeSegment } from '../../shape/types.js'
 import type {
   DrawingLabel,
   DrawingLabelTarget,
@@ -114,26 +115,22 @@ function isInsideLabelBox(
   )
 }
 
-/** 形状命中所需的当前帧上下文；与帧投影使用同一 toScreen 规则。 */
-function createShapeContext(
+/** 形状命中所需的当前帧投影；与帧投影使用同一套单轴坐标规则。 */
+function createProjection(
   drawing: DrawingObject,
   adapter: DrawingViewportPort,
-): ShapeContext | null {
+): DrawingProjection | null {
   const coordinates = adapter.getCoordinates(drawing.paneId)
   const viewport = adapter.getViewport()
   const pane = adapter.getPaneInfo(drawing.paneId)
   if (!coordinates || !viewport || !pane) return null
   return {
-    pane,
-    viewport,
     seriesData: adapter.getData(),
-    toScreen: (anchor) => ({
-      x: coordinates.logicalToX(anchor.index) ?? Number.NaN,
-      y:
-        anchor.type === 'vertical'
-          ? Number.NaN
-          : (coordinates.priceToY(anchor.price) ?? Number.NaN),
-    }),
+    plotWidth: viewport.plotWidth,
+    paneHeight: pane.height,
+    scrollLeft: viewport.scrollLeft,
+    xOf: (index) => coordinates.logicalToX(index) ?? Number.NaN,
+    yOf: (price) => coordinates.priceToY(price) ?? Number.NaN,
   }
 }
 
@@ -164,16 +161,16 @@ function resolveDrawing(
   return { ...drawing, anchors }
 }
 
-/** 当前帧的屏幕线段；供框选与拖拽复用。 */
-function shapeSegments(
+/** 当前帧的屏幕几何；供框选与拖拽复用。 */
+function shapeGeometry(
   drawing: DrawingObject,
   adapter: DrawingViewportPort,
-): { context: ShapeContext; geometry: ShapeGeometry } | null {
-  const context = createShapeContext(drawing, adapter)
+): { projection: DrawingProjection; geometry: ShapeGeometry } | null {
+  const projection = createProjection(drawing, adapter)
   const resolved = resolveDrawing(drawing, adapter)
-  if (!context || !resolved) return null
-  const geometry = requireDrawingType(drawing.kind).geometry(resolved, context)
-  return geometry ? { context, geometry } : null
+  if (!projection || !resolved) return null
+  const geometry = resolveShapeGeometry(requireDrawingType(drawing.kind), resolved, projection)
+  return geometry ? { projection, geometry } : null
 }
 
 /** 按 extend 延长线段到足够远，命中与框选使用同一结果。 */
@@ -232,8 +229,8 @@ function hitGeometry(
       return true
     }
   }
-  for (const fill of geometry.fills ?? []) {
-    if (fill.points.length >= 3 && pointInPolygon(pointer, fill.points)) return true
+  for (const area of geometry.areas ?? []) {
+    if (area.points.length >= 3 && pointInPolygon(pointer, area.points)) return true
   }
   for (const outline of geometry.outlines ?? []) {
     const points = outline.points
@@ -282,12 +279,12 @@ export class HitTester {
     selectedDrawingIds: ReadonlySet<string>,
   ): HitResult | null {
     for (const drawing of drawings) {
-      const shape = shapeSegments(drawing, adapter)
-      const schema = requireDrawingType(drawing.kind).anchorSchema()
+      const shape = shapeGeometry(drawing, adapter)
+      const spec = requireDrawingType(drawing.kind).anchorSpec()
       const handles = resolveDrawingHandles(drawing, this.createHandlePort(drawing, adapter), {
         selected: selectedDrawingIds.has(drawing.id),
         ...(shape?.geometry.handles === undefined ? {} : { handles: shape.geometry.handles }),
-        slots: schema.slots,
+        slots: spec.slots,
       })
       for (const handle of handles) {
         if (pointInCircle(pointer, handle.point, DRAG_POINT_HIT_RADIUS)) {
@@ -307,7 +304,7 @@ export class HitTester {
     const viewport = adapter.getViewport()
     if (!viewport) return null
     for (const drawing of drawings) {
-      const shape = shapeSegments(drawing, adapter)
+      const shape = shapeGeometry(drawing, adapter)
       if (!shape) continue
       if (hitGeometry(shape.geometry, pointer, drawing, viewport.plotWidth, viewport.plotHeight)) {
         return { drawing, target: { type: 'all' }, cursor: 'move' }
@@ -332,7 +329,7 @@ export class HitTester {
   /** 图元的屏幕线段；框选复用同一份几何。 */
   getDrawingLineSegments(drawing: DrawingObject, adapter: DrawingViewportPort): LineSegment[] {
     const viewport = adapter.getViewport()
-    const shape = shapeSegments(drawing, adapter)
+    const shape = shapeGeometry(drawing, adapter)
     if (!viewport || !shape) return []
     const segments = (shape.geometry.segments ?? []).map((segment) =>
       extendSegment(segment, drawing, viewport.plotWidth, viewport.plotHeight),
@@ -362,7 +359,7 @@ export class HitTester {
     for (const drawing of drawings) {
       const targets = drawingLabelTargets(drawing.kind, drawing.params)
       if (targets.length === 0) continue
-      const shape = shapeSegments(drawing, adapter)
+      const shape = shapeGeometry(drawing, adapter)
       if (!shape) continue
       const fontSize = drawing.style.fontSize ?? 12
 
@@ -422,7 +419,7 @@ export class HitTester {
       }
       if (bodyTarget) continue
       const points =
-        shape.geometry.fills?.[0]?.points ??
+        shape.geometry.areas?.find((area) => area.role === 'fill')?.points ??
         shape.geometry.outlines?.[0]?.points ??
         (shape.geometry.segments ?? []).flatMap((segment) => [segment.a, segment.b])
       const geometry = readAreaLabelGeometry(drawing, points)

@@ -1,7 +1,7 @@
 /** 图表右键菜单：按 group 键聚合菜单项、快照十字线位置并分发动作。 */
 import { type CommandRegistry, formatLegendPrice } from '@363045841yyt/klinechart-core'
 import type { ChartController } from '@363045841yyt/klinechart-core/controllers'
-import { drawingToolStyle } from '@363045841yyt/klinechart-core/engine/drawing'
+import { drawingKindDefaultStyle } from '@363045841yyt/klinechart-core/engine/drawing'
 import type { DropMenuGroup } from '@vue-src/components/common/menu/DropMenu.vue'
 import {
   buildMenuGroups,
@@ -209,7 +209,7 @@ export function useChartContextMenu(options: ChartContextMenuOptions) {
       kind: 'horizontal-line',
       paneId,
       anchors: [{ price: value }],
-      style: drawingToolStyle(),
+      style: drawingKindDefaultStyle('horizontal-line'),
     })
   }
 

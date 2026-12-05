@@ -58,10 +58,13 @@ function rectangleDrawing(overrides: Partial<ResolvedDrawingObject> = {}): Resol
 }
 
 describe('builtin drawing shapes', () => {
-  it('draws seven Fibonacci levels with labels', () => {
+  it('draws seven Fibonacci levels with decimal labels and six fill bands', () => {
     const geometry = compute('fib-retracement', drawing('fib-retracement'))
-    expect(geometry.primitives).toHaveLength(14)
+    const areas = geometry.primitives.filter((primitive) => primitive.kind === 'area')
+    expect(areas).toHaveLength(6)
+    expect(areas.every((area) => area.style?.fillOpacity === 0.06)).toBe(true)
     expect(geometry.primitives.filter((primitive) => primitive.kind === 'text')).toHaveLength(7)
+    expect(geometry.primitives).toHaveLength(20)
   })
 
   it('draws a rectangle border and translucent fill', () => {

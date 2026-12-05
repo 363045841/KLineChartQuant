@@ -95,6 +95,7 @@
             <ChartNavigation
               v-if="hasPrimarySymbol"
               :controller="controller"
+              :busy="chartInteractionBusy"
               :style="{
                 bottom: 'var(--chart-plot-bottom)',
                 '--chart-nav-offset-x': `${navOffsetX}px`,
@@ -351,6 +352,7 @@
       :editable-style-keys="editingDrawingStyleKeys"
       @update-style="onUpdateEditingDrawingStyle"
       @update-text="onUpdateEditingDrawingText"
+      @update-params="onUpdateEditingDrawingParams"
       @close="showDrawingSettingsDialog = false"
     />
     <DrawingTemplateSaveDialog
@@ -534,6 +536,7 @@
   import { SCRIPT_SOURCE_STORE_KEY } from '@vue-src/composables/chart/scriptEditor/types.js'
   import { useCanvasDrawingTemplates } from '@vue-src/composables/chart/useCanvasDrawingTemplates.js'
   import { useChartContextMenu } from '@vue-src/composables/chart/useChartContextMenu.js'
+  import { useChartInteractionGate } from '@vue-src/composables/chart/useChartInteractionGate.js'
   import { useChartScreenshot } from '@vue-src/composables/chart/useChartScreenshot.js'
   import { useChartState } from '@vue-src/composables/chart/useChartState.js'
   import { useChartTheme } from '@vue-src/composables/chart/useChartTheme.js'
@@ -1249,6 +1252,13 @@
     onSetGlobalDrawingLock,
     setupDrawing,
   } = useDrawingManager(controller)
+  /** 图表交互门：视口拖拽、锚点/图元拖拽、绘图或区间选择期间，底部 hover 浮层统一退出命中。 */
+  const { busy: chartInteractionBusy } = useChartInteractionGate({
+    controller,
+    drawingController,
+    drawingToolId,
+    rangeSelectMode: isRangeSelectMode,
+  })
   const {
     names: canvasTemplateNames,
     canUse: canUseCanvasTemplates,
@@ -1279,6 +1289,11 @@
 
   function onUpdateEditingDrawingStyle(style: Partial<DrawingStyle>) {
     if (editingDrawing.value) controller.value?.updateBatch([editingDrawing.value.id], { style })
+  }
+  function onUpdateEditingDrawingParams(params: Record<string, unknown>) {
+    const drawing = editingDrawing.value
+    if (!drawing) return
+    controller.value?.updateDrawing({ ...drawing, params })
   }
   function openDrawingSettings(drawingId: string) {
     editingDrawingId.value = drawingId

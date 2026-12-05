@@ -1,33 +1,54 @@
-/** 内置形状注册表：kind → DrawingType；注册一次即驱动几何、命中、手柄、标签与工具栏元信息。 */
+/** 内置形状注册表：kind → DrawingType；注册一次即驱动几何、命中、手柄、工具栏与 Agent 元信息。 */
 
 import type { DrawingGeometry, DrawingKind, ResolvedDrawingObject } from '../types.js'
+import { LabelType, RectangleType } from './annotations.js'
+import { resolveShapeGeometry } from './base.js'
 import {
-  ArcType,
-  ArrowType,
-  CircleType,
-  CurveType,
   DisjointChannelType,
-  EllipseType,
-  ExtendedLineType,
-  FibRetracementType,
   FlatLineType,
-  InfoLineType,
-  LabelType,
   ParallelChannelType,
-  RayType,
-  RectangleType,
   RegressionChannelType,
-  RotatedRectType,
+} from './channels.js'
+import { FibExtensionTrendType, FibExtensionType, FibRetracementType } from './fib.js'
+import { GannBoxType, GannFanType, GannSquareType } from './gann.js'
+import {
+  ArrowType,
+  ExtendedLineType,
+  InfoLineType,
+  RayType,
   SingleAnchorLineType,
   TrendAngleType,
   TrendLineType,
+} from './lines.js'
+import { DatePriceRangeType } from './measure.js'
+import {
+  ArcType,
+  CircleType,
+  CurveType,
+  EllipseType,
+  RotatedRectType,
   TriangleType,
-} from './builtins.js'
+} from './outlines.js'
 import { shapeToPrimitives } from './paint.js'
-import type { DrawingType, ShapeContext } from './types.js'
+import {
+  AbcdType,
+  BatType,
+  ButterflyType,
+  CrabType,
+  CypherType,
+  ElliottCorrectionType,
+  ElliottImpulseType,
+  GartleyType,
+  HeadShouldersType,
+  SharkType,
+  XabcdType,
+} from './patterns.js'
+import { PositionType } from './position.js'
+import type { DrawingProjection, DrawingType } from './types.js'
 
-/** 内置形状，顺序即工具栏/Agent 的枚举顺序。 */
+/** 内置形状，顺序即工具栏与 Agent 的枚举顺序。 */
 export const BUILTIN_DRAWING_TYPES: readonly DrawingType[] = Object.freeze([
+  // lines
   new TrendLineType(),
   new RayType(),
   new ExtendedLineType(),
@@ -37,20 +58,45 @@ export const BUILTIN_DRAWING_TYPES: readonly DrawingType[] = Object.freeze([
   new SingleAnchorLineType('cross-line', '十字线', 'both'),
   new InfoLineType(),
   new TrendAngleType(),
-  new FibRetracementType(),
-  new RectangleType(),
-  new LabelType(),
-  new ArrowType(),
+  // channels
   new ParallelChannelType(),
   new RegressionChannelType(),
   new FlatLineType(),
   new DisjointChannelType(),
+  // annotations
+  new RectangleType(),
+  new ArrowType(),
+  new LabelType(),
+  // measure
+  new DatePriceRangeType(),
+  new PositionType(),
+  // fibonacci
+  new FibRetracementType(),
+  new FibExtensionType(),
+  new FibExtensionTrendType(),
+  // shapes
   new TriangleType(),
   new EllipseType(),
   new CircleType(),
   new ArcType(),
   new CurveType(),
   new RotatedRectType(),
+  // gann
+  new GannBoxType(),
+  new GannFanType(),
+  new GannSquareType(),
+  // patterns
+  new ElliottImpulseType(),
+  new ElliottCorrectionType(),
+  new XabcdType(),
+  new AbcdType(),
+  new HeadShouldersType(),
+  new GartleyType(),
+  new BatType(),
+  new ButterflyType(),
+  new CrabType(),
+  new SharkType(),
+  new CypherType(),
 ])
 
 /** kind → 内置形状。 */
@@ -61,6 +107,11 @@ const BUILTIN_BY_KIND: ReadonlyMap<DrawingKind, DrawingType> = new Map(
 /** 取内置形状；未知 kind 返回 undefined。 */
 function builtinDrawingType(kind: DrawingKind): DrawingType | undefined {
   return BUILTIN_BY_KIND.get(kind)
+}
+
+/** 取内置形状；未知 kind 返回 undefined。 */
+export function findDrawingType(kind: DrawingKind): DrawingType | undefined {
+  return builtinDrawingType(kind)
 }
 
 /** 按 kind 取形状；元信息与命中路径在未注册时抛错，避免静默使用错误几何。 */
@@ -85,10 +136,10 @@ export class DrawingTypeRegistry {
   }
 
   /** 计算图元几何并转换为公共 primitive。 */
-  compute(drawing: ResolvedDrawingObject, context: ShapeContext): DrawingGeometry | null {
+  compute(drawing: ResolvedDrawingObject, projection: DrawingProjection): DrawingGeometry | null {
     const type = this.types.get(drawing.kind)
     if (!type) return null
-    const geometry = type.geometry(drawing, context)
+    const geometry = resolveShapeGeometry(type, drawing, projection)
     if (!geometry) return null
     return {
       primitives: shapeToPrimitives(drawing, geometry, type),
