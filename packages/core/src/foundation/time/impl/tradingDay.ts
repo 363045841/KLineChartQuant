@@ -10,9 +10,8 @@
  * 不读取任何交易日历：周末、节假日造成的行情缺口不会产生额外语义，
  * 相邻两根 K 线分属不同交易日即视为一次交易日切换。
  *
- * 时区偏移与时间轴刻度共用同一取舍：按参考时间戳解析一次偏移，窗口内的
- * 差异最多只有 DST 切换的那一小时，且切换点（凌晨 2 点）不落在任何内置市场的
- * 交易日起点上。
+ * 时区偏移按每根 K 线自身的时间戳解析，跨美国夏令时切换时仍落在真实的墙钟日界上；
+ * 与脚本侧 `time_tradingday`、连接器的 NY-close 聚合保持同一取舍。
  */
 
 import type { ScriptMarketSession } from '@363045841yyt/klinechart-plot-contracts'
@@ -38,7 +37,7 @@ export type TradingDaySession = Pick<
  * @returns 自当地零点起的分钟数（0–1439）
  */
 function dayBoundaryMinutes(value: string): number {
-  const match = /^(\d{2}):(\d{2})$/.exec(value)
+  const match = /^(\d{1,2}):(\d{2})$/.exec(value)
   if (!match) throw new TypeError(`dayBoundary.time 必须是 HH:mm：${value}`)
   const hour = Number(match[1])
   const minute = Number(match[2])
@@ -56,14 +55,12 @@ function dayBoundaryMinutes(value: string): number {
  * `日界分钟数 × 60000` 后按 24 小时取整，于是墙钟时刻不早于日界的 bar 归下一交易日，
  * 与脚本侧 timeApi 的 `time_tradingday` 完全一致。未配置时沿用 `tradingDayStartMinute`。
  *
+ * 偏移逐根解析，而不是在窗口起点解析一次：夏令时切换后固定偏移会偏一小时。
+ *
  * @param session 市场会话；消费时区、`dayBoundary` 与交易日起点
- * @param referenceTimestamp 窗口内任一真实时间戳，用于解析时区偏移
  * @returns 时间戳 → 交易日索引；无效时间戳返回 NaN
  */
-export function createTradingDayIndexer(
-  session: TradingDaySession,
-  referenceTimestamp: number,
-): (timestamp: number) => number {
+export function createTradingDayIndexer(session: TradingDaySession): (timestamp: number) => number {
   const boundary = session.dayBoundary
   // 日界口径与旧口径共用同一条公式，只在起点分钟数与时区来源上分叉。
   const startMs =
@@ -71,6 +68,8 @@ export function createTradingDayIndexer(
       ? (session.tradingDayStartMinute ?? 0) * 60_000
       : dayBoundaryMinutes(boundary.time) * 60_000
   const zone = boundary === undefined ? session.timeZone : boundary.zone
-  const offsetMs = zoneOffsetMs(referenceTimestamp, zone)
-  return (timestamp) => Math.floor((timestamp + offsetMs - startMs) / DAY_MS)
+  return (timestamp) =>
+    Number.isFinite(timestamp)
+      ? Math.floor((timestamp + zoneOffsetMs(timestamp, zone) - startMs) / DAY_MS)
+      : Number.NaN
 }
