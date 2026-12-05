@@ -15,7 +15,7 @@ export function marketClock(
   session: ScriptMarketIdentity,
   sessions: MarketSessionRegistry,
 ): ScriptTimeContext | undefined {
-  const id = session.instrument.sessionId
+  const id = session.instrument.marketModelId
   return id === undefined
     ? undefined
     : { period: session.selection.period, session: sessions.getRequired(id) }

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-
 import { HK_MARKET_SESSION, KR_MARKET_SESSION } from '@/foundation/utils/sessionTimeLabels'
 import { FOREX_MARKET_SESSION } from '../forexMarketSession'
 import { MarketSessionRegistry } from '../marketSessionRegistry'
+
 
 describe('MarketSessionRegistry', () => {
   it('provides built-in market sessions per instance', () => {
@@ -53,14 +53,14 @@ describe('MarketSessionRegistry', () => {
     ).toThrow('Invalid market session: BROKEN')
   })
 
-  it.each([-1, 1440, 12.5])('rejects trading day start %s outside the wall clock', (minute) => {
+  it.each(['24:00', '12:60', 'abc'])('rejects invalid day boundary %s', (time) => {
     const registry = new MarketSessionRegistry()
 
     expect(() =>
       registry.register('BROKEN', {
         timeZone: 'Asia/Shanghai',
         sessions: [{ open: 0, close: 60 }],
-        tradingDayStartMinute: minute,
+        dayBoundary: { time, zone: 'Asia/Shanghai' },
       }),
     ).toThrow('Invalid market session: BROKEN')
   })
@@ -69,9 +69,15 @@ describe('MarketSessionRegistry', () => {
     const registry = new MarketSessionRegistry()
 
     for (const venue of ['SHFE', 'INE', 'DCE', 'CZCE', 'GFEX']) {
-      expect(registry.getRequired(venue).tradingDayStartMinute).toBe(1200)
+      expect(registry.getRequired(venue).dayBoundary).toEqual({
+        time: '20:00',
+        zone: 'Asia/Shanghai',
+      })
     }
     // 中金所没有夜盘，交易日按自然日划分。
-    expect(registry.getRequired('CFFEX').tradingDayStartMinute).toBeUndefined()
+    expect(registry.getRequired('CFFEX').dayBoundary).toEqual({
+      time: '00:00',
+      zone: 'Asia/Shanghai',
+    })
   })
 })

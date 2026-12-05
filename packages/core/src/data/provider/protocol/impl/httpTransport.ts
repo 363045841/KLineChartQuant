@@ -7,7 +7,6 @@
 import type { KLineChartErrorCode } from '@/errors.js'
 import { ERROR_CODES, KLineChartError } from '@/errors.js'
 import type { FootprintSeries } from '../../../footprint/types.js'
-
 import type {
   MarketDataTransport,
   ProtocolBarRequest,
@@ -26,6 +25,7 @@ import type {
   ProtocolTradingCalendarRequest,
 } from '../types.js'
 import { SOURCE_REJECTION_CODES, V1_ENDPOINTS } from '../types.js'
+
 
 export { DEFAULT_V1_BASE_URL } from '../../impl/sourceRegistry.js'
 
@@ -174,7 +174,7 @@ export function createHttpMarketDataTransport(options: HttpTransportOptions): Ma
         instrument: req.instrument,
         period: req.period,
         adjustment: req.adjustment,
-        barAggregation: req.barAggregation,
+        aggregation: req.aggregation,
         limit: req.limit,
         ...(req.beforeTimestamp === undefined ? {} : { beforeTimestamp: req.beforeTimestamp }),
       })

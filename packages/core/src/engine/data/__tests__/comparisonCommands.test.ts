@@ -1,6 +1,5 @@
 /** 对比品种写原语：解析、歧义、去重、显隐与删除的领域行为。 */
 import { describe, expect, it, vi } from 'vitest'
-
 import type { SymbolSpec } from '@/data/symbolSpec.js'
 import type { InstrumentDescriptor } from '@/data/provider/types'
 import { COMPARISON_ERROR_CODES, ERROR_CODES, KLineChartError } from '@/errors'
@@ -12,6 +11,7 @@ import {
 } from '../comparisonCommands'
 import { symbolSpecIdentityKey } from '../symbolIdentity'
 import { makeSymbolSpec } from './helpers/symbolSpecFixture'
+
 
 /** 构造一个完整品种描述；用例只声明差异。 */
 function instrument(
@@ -25,7 +25,7 @@ function instrument(
     name: `${symbol} 名称`,
     instrumentType: 'stock',
     exchange: 'SSE',
-    sessionId: 'CN',
+    marketModelId: 'CN',
     capabilities: {},
     ...overrides,
   }

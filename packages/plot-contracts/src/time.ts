@@ -4,18 +4,20 @@ export interface ScriptSessionRange {
   readonly close: number
 }
 
+/** 交易日换日时刻：指定时区的墙钟时刻。 */
+export interface SessionDayBoundary {
+  readonly time: string
+  readonly zone: string
+}
+
 export interface ScriptMarketSession {
   readonly slotMinutes?: number
   readonly timeZone: string
   readonly sessions: readonly ScriptSessionRange[]
-  /**
-   * 交易日起点：市场时区墙钟分钟数（0–1439）。
-   *
-   * 交易日从该时刻开始计数，用于把跨零点夜盘归入同一交易日；省略表示自然日 00:00。
-   * 它只描述归属规则，不扩展 `sessions`：夜盘仍属于下一交易日的行情，而不改变
-   * 常规盘时段的槽位语义。
-   */
-  readonly tradingDayStartMinute?: number
+  /** 交易日换日时刻；省略表示自然日 00:00。 */
+  readonly dayBoundary?: SessionDayBoundary
+  /** 市场默认 K 线聚合口径；图表、指标与警报共用。 */
+  readonly defaultAggregation?: string
   readonly tradingDays?: readonly number[]
   readonly premarket?: readonly ScriptSessionRange[]
   readonly postmarket?: readonly ScriptSessionRange[]

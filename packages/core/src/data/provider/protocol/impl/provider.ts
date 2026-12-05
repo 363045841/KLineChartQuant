@@ -6,7 +6,6 @@
 import { createMissingSessionError, ERROR_CODES, KLineChartError } from '@/errors.js'
 import { MarketSessionRegistry } from '@/foundation/config/marketSession/marketSessionRegistry.js'
 import type { KLineData, TimeShareData } from '@/foundation/types/bar.js'
-
 import type {
   BarQuery,
   BarSeries,
@@ -20,19 +19,20 @@ import type {
 } from '../../types.js'
 import { InstrumentType, isFilterableInstrumentType } from '../../types.js'
 import { parseFootprintSeries } from '../../../footprint/impl/parseFootprintSeries.js'
-import {
-  barsLimit,
-  instrumentServes,
-  readInstrumentCapabilities,
-  readSourceCapabilities,
-  supportsTradingCalendar,
-} from '../../capability.js'
 import type {
   MarketDataTransport,
   ProtocolInstrumentDescriptor,
   ProtocolKLineItem,
   ProtocolTimeShareItem,
 } from '../types.js'
+import {
+  barsLimit,
+  instrumentServes,
+  readInstrumentCapabilities,
+  readMarketModels,
+  readSourceCapabilities,
+  supportsTradingCalendar,
+} from '../../capability.js'
 
 export interface MarketDataProviderOptions {
   // 数据源元信息；marketSessions 中声明的会话会注册进本地会话表
@@ -48,7 +48,7 @@ const CN_SESSION_ID = 'CN'
 
 // 默认成交量单位兜底：CN 市场非指数品种按手计，其余保持未知
 function defaultResolveVolumeUnit(instrument: InstrumentDescriptor): VolumeUnit | undefined {
-  return instrument.sessionId === CN_SESSION_ID &&
+  return instrument.marketModelId === CN_SESSION_ID &&
     instrument.instrumentType !== InstrumentType.Index
     ? 'lot'
     : undefined
@@ -72,7 +72,7 @@ function mapInstrument(item: ProtocolInstrumentDescriptor): InstrumentDescriptor
     // 否则持久化的品种规格过不了 isSymbolSpec，标签记录会整体失效。
     instrumentType: item.instrumentType ?? InstrumentType.Unknown,
     exchange: item.exchange,
-    sessionId: item.sessionId,
+    marketModelId: item.marketModelId,
     currency: item.currency,
     tickSize: item.tickSize,
     lotSize: item.lotSize,
@@ -118,10 +118,10 @@ export function createMarketDataProvider(options: MarketDataProviderOptions): Ma
 
   // 读取品种会话时区，缺失或未注册时拒绝请求
   function getInstrumentTimeZone(instrument: InstrumentDescriptor): string {
-    if (!instrument.sessionId) {
+    if (!instrument.marketModelId) {
       throw createMissingSessionError(source.id, instrument.id)
     }
-    return sessions.getRequired(instrument.sessionId).timeZone
+    return sessions.getRequired(instrument.marketModelId).timeZone
   }
 
   // 校验请求品种属于本源且声明了对应能力
@@ -173,12 +173,14 @@ export function createMarketDataProvider(options: MarketDataProviderOptions): Ma
       try {
         const result = await transport.probe(source.id, signal)
         const capabilities = readSourceCapabilities(result.capabilities)
+        const marketModels = readMarketModels(result.marketModels)
         return {
           status: result.status,
           checkedAt: result.checkedAt,
           latencyMs: Date.now() - startedAt,
           ...(result.message === undefined ? {} : { message: result.message }),
           ...(capabilities === undefined ? {} : { capabilities }),
+          ...(marketModels === undefined ? {} : { marketModels }),
         }
       } catch (error) {
         return {
@@ -238,7 +240,7 @@ export function createMarketDataProvider(options: MarketDataProviderOptions): Ma
             },
             period: query.period,
             adjustment: query.adjustment,
-            barAggregation: query.barAggregation,
+            aggregation: query.aggregation,
             limit,
             ...(query.beforeTimestamp === undefined
               ? {}
@@ -250,7 +252,7 @@ export function createMarketDataProvider(options: MarketDataProviderOptions): Ma
           instrumentId: query.instrument.id,
           period: query.period,
           adjustment: query.adjustment,
-          barAggregation: result.barAggregation,
+          aggregation: result.aggregation,
           timezone: result.timezone || timeZone,
           volumeUnit: result.volumeUnit ?? resolveVolumeUnit(query.instrument),
           data: result.items.map((item) => mapBar(item)),
@@ -284,7 +286,7 @@ export function createMarketDataProvider(options: MarketDataProviderOptions): Ma
                   },
                   period: query.period,
                   adjustment: query.adjustment,
-                  barAggregation: query.barAggregation,
+                  aggregation: query.aggregation,
                   anchorTimestamp: query.anchorTimestamp,
                   count: query.count,
                 },

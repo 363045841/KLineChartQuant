@@ -1,6 +1,5 @@
 /** dataState 单元测试：验证活动选择和强类型业务快照原子发布。 */
 import { describe, expect, it } from 'vitest'
-
 import {
   type BarsSelection,
   SERIES_SELECTION_KIND,
@@ -8,6 +7,7 @@ import {
   type TimeShareSelection,
 } from '@/data/buffer/seriesSelection'
 import { ACTIVE_BUFFER_KIND, createDataState } from '../dataState'
+
 
 const testInstrument = {
   id: 'gotdx:stock:600000',
@@ -26,7 +26,7 @@ const barsSelection: BarsSelection = {
   source: 'gotdx',
   period: 'D',
   adjustment: 'none',
-  barAggregation: 'original',
+  aggregation: 'original',
 }
 
 describe('dataState', () => {

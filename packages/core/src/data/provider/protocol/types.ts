@@ -3,6 +3,7 @@
  * DTO 与 Transport 接口集中于此，后端只要支持该契约即可接入数据
  * OpenAPI 文档为派生物，以本接口为唯一权威
  */
+import type { FootprintSeries } from '../../footprint/types.js'
 import type {
   BarAggregation,
   BarCapability,
@@ -11,6 +12,7 @@ import type {
   KLineAdjustment,
   KLinePeriod,
   MarketDataErrorCode,
+  MarketModel,
   OlderDataStatus,
   ProviderRef,
   SourceCapabilities,
@@ -18,26 +20,25 @@ import type {
   TradingDate,
   VolumeUnit,
 } from '../types.js'
-import type { FootprintSeries } from '../../footprint/types.js'
 
 // 协议名称
-export const V1_PROTOCOL_NAME = 'market-data-v1' as const
+export const V2_PROTOCOL_NAME = 'market-data-v2' as const
 // 协议版本
-export const V1_PROTOCOL_VERSION = 1 as const
+export const V2_PROTOCOL_VERSION = 1 as const
 
 // V1 协议 HTTP 端点基路径
-const V1_API_BASE = '/api/v1/market-data'
+const V2_API_BASE = '/api/v2/market-data'
 
 /** V1 协议端点路径；wire 契约的单一来源。 */
 export const V1_ENDPOINTS = {
-  footprintRange: `${V1_API_BASE}/footprint/range`,
+  footprintRange: `${V2_API_BASE}/footprint/range`,
   /** 数据源相关端点基路径（probe / stream 在其下拼接 sourceId）。 */
-  sources: `${V1_API_BASE}/sources`,
-  instrumentsSearch: `${V1_API_BASE}/instruments/search`,
-  bars: `${V1_API_BASE}/bars`,
-  tradingCalendar: `${V1_API_BASE}/trading-calendar`,
-  timeShare: `${V1_API_BASE}/timeshare`,
-  timeShareRange: `${V1_API_BASE}/timeshare/range`,
+  sources: `${V2_API_BASE}/sources`,
+  instrumentsSearch: `${V2_API_BASE}/instruments/search`,
+  bars: `${V2_API_BASE}/bars`,
+  tradingCalendar: `${V2_API_BASE}/trading-calendar`,
+  timeShare: `${V2_API_BASE}/timeshare`,
+  timeShareRange: `${V2_API_BASE}/timeshare/range`,
 } as const
 
 // 成功 envelope：服务端对每次请求包装的通用外壳
@@ -74,10 +75,12 @@ export type ProtocolSourceCapabilities = SourceCapabilities
 
 // 数据源探测结果
 export interface ProtocolSourceProbe {
+  protocolVersion?: string // 连接器协议版本；v2 起提供
   status: 'online' | 'offline' | 'degraded' // 在线/离线/降级
   checkedAt: number
   latencyMs?: number
   message?: string
+  marketModels?: ReadonlyArray<MarketModel> // 市场模型；运行时注册进会话表
   capabilities?: ProtocolSourceCapabilities
 }
 
@@ -99,7 +102,7 @@ export interface ProtocolInstrumentDescriptor {
   // 品种类别；旧连接器（只报 assetClass）不提供，映射时归为 unknown
   instrumentType?: InstrumentType
   exchange: string // 交易所标识
-  sessionId?: string // 交易时段标识
+  marketModelId?: string // 交易时段标识
   currency?: string // 计价货币
   tickSize?: number // 最小报价单位
   lotSize?: number // 最小交易手数
@@ -147,7 +150,7 @@ export interface ProtocolBarRequest {
   instrument: ProtocolInstrumentReference
   period: KLinePeriod
   adjustment: KLineAdjustment
-  barAggregation: BarAggregation
+  aggregation: BarAggregation
   limit: number
   beforeTimestamp?: number
 }
@@ -158,7 +161,7 @@ export interface ProtocolTradingCalendarRequest {
   instrument: ProtocolInstrumentReference
   period: KLinePeriod
   adjustment: KLineAdjustment
-  barAggregation: BarAggregation
+  aggregation: BarAggregation
   anchorTimestamp: number
   count: number
 }
@@ -190,7 +193,7 @@ export interface ProtocolBarSeries {
   instrumentId: string
   period: KLinePeriod
   adjustment: KLineAdjustment
-  barAggregation: BarAggregation
+  aggregation: BarAggregation
   timezone: string
   volumeUnit?: VolumeUnit
   items: ReadonlyArray<ProtocolKLineItem>

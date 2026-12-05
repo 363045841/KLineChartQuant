@@ -10,12 +10,12 @@
  * 因此跨源流转时目标源需能按同一 symbol 解析出品种；本测试聚焦能力筛选本身。
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-
 import { SourceRouter } from '../impl/router'
 import {
   createIsolatedProviderRegistry,
   createMockMarketDataProvider,
 } from './helpers/providerTestKit'
+
 
 /** THS 侧品种：symbol 为完整 thscode，只声明 D。 */
 const thsInstrument = {
@@ -25,7 +25,7 @@ const thsInstrument = {
   name: '贵州茅台',
   instrumentType: 'stock' as const,
   exchange: 'SH',
-  sessionId: 'CN',
+  marketModelId: 'CN',
   providerRef: { thscode: '600519.SH', assetType: 'a-share' },
   capabilities: { bars: { periods: ['D'] as const, adjustments: ['none'] as const } },
 }
@@ -56,7 +56,7 @@ describe('THS capability 声明驱动的源筛选', () => {
       instrumentId: minuteInstrument.id,
       period: '1' as const,
       adjustment: 'none' as const,
-      barAggregation: 'original' as const,
+      aggregation: 'original' as const,
       timezone: 'Asia/Shanghai',
       data: [{ timestamp: 1, open: 1, high: 2, low: 0.5, close: 1.5, symbol: '600519.SH' }],
       olderData: 'available' as const,
@@ -95,7 +95,7 @@ describe('THS capability 声明驱动的源筛选', () => {
       exchange: thsInstrument.exchange,
       period: '1',
       adjustment: 'none',
-      barAggregation: 'original',
+      aggregation: 'original',
       limit: 30,
     })
 
@@ -148,7 +148,7 @@ describe('THS capability 声明驱动的源筛选', () => {
       instrumentId: thsInstrument.id,
       period: 'D' as const,
       adjustment: 'none' as const,
-      barAggregation: 'original' as const,
+      aggregation: 'original' as const,
       timezone: 'Asia/Shanghai',
       volumeUnit: 'share' as const,
       data: [{ timestamp: 1, open: 1, high: 2, low: 0.5, close: 1.5, symbol: '600519.SH' }],
@@ -175,7 +175,7 @@ describe('THS capability 声明驱动的源筛选', () => {
       exchange: thsInstrument.exchange,
       period: 'D',
       adjustment: 'none',
-      barAggregation: 'original',
+      aggregation: 'original',
       limit: 30,
     })
 

@@ -36,7 +36,7 @@ export function createDataSourceFixture(bars: readonly KLineData[], realtime = t
     name: symbol,
     exchange: 'TEST',
     instrumentType: 'stock',
-    sessionId: 'CN',
+    marketModelId: 'CN',
     timezone: 'Asia/Shanghai',
     capabilities: {
       bars: { periods: ['D', '1'], adjustments: ['none'] },

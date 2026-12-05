@@ -71,7 +71,7 @@ export type StreamFrame =
       snapshotSize: number
       period?: KLinePeriod
       adjustment?: KLineAdjustment
-      barAggregation?: BarAggregation
+      aggregation?: BarAggregation
     })
   | (FrameEnvelope & {
       type: 'snapshot'
@@ -107,7 +107,7 @@ export interface StreamRequest {
   instrumentIds: ReadonlyArray<string>
   period?: KLinePeriod
   adjustment?: KLineAdjustment
-  barAggregation?: BarAggregation
+  aggregation?: BarAggregation
 }
 
 /** 一个逻辑订阅的内容；连接按订阅聚合。 */
@@ -117,7 +117,7 @@ export interface StreamSubscriptionRequest {
   instrumentId: string
   period?: KLinePeriod
   adjustment?: KLineAdjustment
-  barAggregation?: BarAggregation
+  aggregation?: BarAggregation
 }
 
 /** 连接状态事件；调用方据此更新加载与查询状态。 */

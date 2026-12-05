@@ -18,8 +18,8 @@ export function createScriptTimeContext(
   session: ScriptMarketIdentity,
   sessions: MarketSessionRegistry,
 ): ScriptTimeContext | undefined {
-  const { sessionId, exchange } = session.instrument
-  const profile = sessionId === undefined ? undefined : sessions.getRequired(sessionId)
+  const { marketModelId, exchange } = session.instrument
+  const profile = marketModelId === undefined ? undefined : sessions.getRequired(marketModelId)
   if (profile === undefined) return undefined
   const venue = profile.extendedSessions?.[exchange]
   return {

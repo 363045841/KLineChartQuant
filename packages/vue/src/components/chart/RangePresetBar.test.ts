@@ -14,7 +14,7 @@ const INSTRUMENT: InstrumentDescriptor = {
   name: 'MAIN',
   instrumentType: 'stock',
   exchange: 'CN',
-  sessionId: 'CN',
+  marketModelId: 'CN',
   capabilities: {},
 }
 const SPEC: SymbolSpec = { instrument: INSTRUMENT, period: KLinePeriod.Daily }

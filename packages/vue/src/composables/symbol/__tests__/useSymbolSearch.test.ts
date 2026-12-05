@@ -64,7 +64,7 @@ describe('useSymbolSearch', () => {
         symbol: 'AMZN',
         name: 'Amazon',
         exchange: 'NASDAQ',
-        sessionId: 'US',
+        marketModelId: 'US',
       }),
     ])
     const state = useSymbolSearch({

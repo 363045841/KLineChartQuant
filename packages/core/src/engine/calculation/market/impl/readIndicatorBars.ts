@@ -49,7 +49,7 @@ export async function readIndicatorBars(
   const to = bars[bars.length - 1]!.timestamp
   const source = request.source ?? session.instrument.source
   const adjustment: KLineAdjustment = session.selection.adjustment
-  const aggregation = session.selection.barAggregation
+  const aggregation = session.selection.aggregation
   const budget = Math.min(request.calcBarsCount, DEFAULT_INTRABAR_LIMIT)
   const limit =
     request.mode === 'lower_tf' ? Math.min(DEFAULT_REQUEST_BARS, budget) : request.calcBarsCount

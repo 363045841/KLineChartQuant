@@ -18,7 +18,7 @@ import { STREAM_ERROR_CODES, STREAM_STATUS } from '../types.js'
 interface StreamSerial {
   period: KLinePeriod
   adjustment: KLineAdjustment
-  barAggregation: BarAggregation
+  aggregation: BarAggregation
 }
 
 /** 通道对应的端点路径段；两个通道都挂在 sources/:source 下。 */
@@ -175,10 +175,10 @@ function readSerial(raw: Record<string, unknown>): Partial<StreamSerial> {
   const serial: Partial<StreamSerial> = {}
   const period = readString(raw.period)
   const adjustment = readString(raw.adjustment)
-  const barAggregation = readString(raw.barAggregation)
+  const aggregation = readString(raw.aggregation)
   if (period !== null) serial.period = period as KLinePeriod
   if (adjustment !== null) serial.adjustment = adjustment as KLineAdjustment
-  if (barAggregation !== null) serial.barAggregation = barAggregation as BarAggregation
+  if (aggregation !== null) serial.aggregation = aggregation as BarAggregation
   return serial
 }
 
@@ -205,7 +205,7 @@ export function buildStreamUrl(request: StreamRequest, baseUrl: string): string 
       )
     params.set('period', request.period)
     params.set('adjustment', request.adjustment)
-    if (request.barAggregation !== undefined) params.set('barAggregation', request.barAggregation)
+    if (request.aggregation !== undefined) params.set('aggregation', request.aggregation)
   }
   const source = encodeURIComponent(request.source)
   return `${baseUrl}${V1_ENDPOINTS.sources}/${source}/${CHANNEL_PATHS[request.channel]}?${params.toString()}`
@@ -227,10 +227,10 @@ export function assertSubscription(request: StreamSubscriptionRequest): void {
   if (
     request.period === undefined ||
     request.adjustment === undefined ||
-    request.barAggregation === undefined
+    request.aggregation === undefined
   )
     throw new KLineChartError(
       GENERIC_ERROR_CODES.INVALID_PARAM,
-      'Bars subscription requires period, adjustment and barAggregation',
+      'Bars subscription requires period, adjustment and aggregation',
     )
 }

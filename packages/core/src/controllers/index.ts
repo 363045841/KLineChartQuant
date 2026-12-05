@@ -163,18 +163,18 @@ export type {
 } from '../data/index.js'
 // Data access
 export {
-  ALIGNED_BAR_AGGREGATION,
   BAR_AGGREGATIONS,
   createBuiltinMarketDataContext,
   createMockDataSource,
   DataBuffer,
   dataSourceRegistry,
-  EUROPE_TRADITIONAL_BAR_AGGREGATION,
   installBuiltinProviders,
   MarketDataProviderRegistry,
+  NY_CLOSE_BAR_AGGREGATION,
   ORIGINAL_BAR_AGGREGATION,
   STREAM_ERROR_CODES,
   searchInstruments,
+  UTC_BAR_AGGREGATION,
 } from '../data/index.js'
 export type {
   ActiveMagnetMode,

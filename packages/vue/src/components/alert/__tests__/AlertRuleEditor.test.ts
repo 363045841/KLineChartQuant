@@ -27,10 +27,15 @@ it('opens the original preset form for the preset and raw parameters for the scr
   try {
     const script = createAlertCatalog(context.definitions).peek().find(({ id }) => id === PRICE_ALERT_ID)
     if (!script) throw new Error('Missing built-in price alert')
-    const spec = { ...CURRENT, instrument: { ...CURRENT.instrument, sessionId: 'ashare' } }
-    const form = usePriceAlertForm(alerts, script, { mode: 'create', spec, priceText: '100.00' }, {
-      sample: { timestamp: 1, open: 99, high: 101, low: 98, close: 100, volume: 1000 },
-    })
+    const spec = { ...CURRENT, instrument: { ...CURRENT.instrument, marketModelId: 'ashare' } }
+    const form = usePriceAlertForm(
+      alerts,
+      script,
+      { mode: 'create', spec, priceText: '100.00' },
+      {
+        sample: { timestamp: 1, open: 99, high: 101, low: 98, close: 100, volume: 1000 },
+      },
+    )
     expect(form.draft.expires).toBe('never')
     expect(form.draft.expiresAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/)
     expect(Math.abs(Date.parse(form.draft.expiresAt) - (Date.now() + 86_400_000))).toBeLessThan(60_000)

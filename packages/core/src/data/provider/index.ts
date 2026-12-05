@@ -83,8 +83,8 @@ export {
   DEFAULT_V1_BASE_URL,
   SOURCE_REJECTION_CODES,
   V1_ENDPOINTS,
-  V1_PROTOCOL_NAME,
-  V1_PROTOCOL_VERSION,
+  V2_PROTOCOL_NAME,
+  V2_PROTOCOL_VERSION,
 } from './protocol/index.js'
 export type {
   BarAggregation,
@@ -134,9 +134,7 @@ export type {
   VolumeUnit,
 } from './types.js'
 export {
-  ALIGNED_BAR_AGGREGATION,
   BAR_AGGREGATIONS,
-  EUROPE_TRADITIONAL_BAR_AGGREGATION,
   INSTRUMENT_TYPES,
   InstrumentType,
   isKLineAdjustment,
@@ -146,7 +144,9 @@ export {
   KLineAdjustment,
   KLinePeriod,
   KNOWN_INSTRUMENT_TYPES,
+  NY_CLOSE_BAR_AGGREGATION,
   ORIGINAL_BAR_AGGREGATION,
+  UTC_BAR_AGGREGATION,
 } from './types.js'
 export {
   migrateLegacyInstrument,

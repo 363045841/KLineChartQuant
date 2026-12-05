@@ -292,7 +292,7 @@ export function createMarketDataError(
 export function createMissingSessionError(source: string, instrumentId: string): KLineChartError {
   return createMarketDataError(
     ERROR_CODES.UNSUPPORTED_CAPABILITY,
-    `[${source}] sessionId is required for instrument ${instrumentId}`,
+    `[${source}] marketModelId is required for instrument ${instrumentId}`,
   )
 }
 

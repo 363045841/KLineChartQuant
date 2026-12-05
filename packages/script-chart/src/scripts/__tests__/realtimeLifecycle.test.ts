@@ -25,7 +25,7 @@ const IDENTITY: BarsSelection = {
   instrumentKey: 'TEST',
   period: '5',
   adjustment: 'none',
-  barAggregation: 'original',
+  aggregation: 'original',
 }
 
 /** 断言脚本运行端口存在；缺失直接失败，不提供替身。 */

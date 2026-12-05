@@ -1,12 +1,12 @@
 // 验证 HTTP Transport 的 URL 拼接、envelope 解析与错误映射；fetch 必须显式注入。
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-
 import { KLineChartError } from '@/errors'
 import {
   createHttpMarketDataTransport,
   DEFAULT_V1_BASE_URL,
   type HttpTransportOptions,
 } from '../impl/httpTransport'
+
 
 const fetchMock = vi.fn<typeof fetch>()
 
@@ -48,13 +48,13 @@ describe('createHttpMarketDataTransport', () => {
       instrument: { id: 'a', symbol: 'A', exchange: 'X' },
       period: 'D',
       adjustment: 'none',
-      barAggregation: 'original',
+      aggregation: 'original',
       anchorTimestamp: 100,
       count: 2,
     })
     expect(calendar.futureTimestamps).toEqual([200, 300])
     const [url, init] = fetchMock.mock.calls[0]!
-    expect(url).toBe(`${DEFAULT_V1_BASE_URL}/api/v1/market-data/trading-calendar`)
+    expect(url).toBe(`${DEFAULT_V1_BASE_URL}/api/v2/market-data/trading-calendar`)
     expect(JSON.parse(String(init?.body))).toMatchObject({ anchorTimestamp: 100, count: 2 })
   })
 
@@ -84,7 +84,7 @@ describe('createHttpMarketDataTransport', () => {
       },
     })
     expect(fetchMock).toHaveBeenCalledWith(
-      `${DEFAULT_V1_BASE_URL}/api/v1/market-data/sources/gotdx/probe`,
+      `${DEFAULT_V1_BASE_URL}/api/v2/market-data/sources/gotdx/probe`,
       expect.objectContaining({ method: 'GET' }),
     )
   })
@@ -98,7 +98,7 @@ describe('createHttpMarketDataTransport', () => {
     const transport = createTransport()
     await transport.probe('my source')
     expect(fetchMock.mock.calls[0]?.[0]).toBe(
-      `${DEFAULT_V1_BASE_URL}/api/v1/market-data/sources/my%20source/probe`,
+      `${DEFAULT_V1_BASE_URL}/api/v2/market-data/sources/my%20source/probe`,
     )
   })
 
@@ -115,7 +115,7 @@ describe('createHttpMarketDataTransport', () => {
 
     expect(result).toEqual({ items: [] })
     const [url, init] = fetchMock.mock.calls[0]!
-    expect(url).toBe(`${DEFAULT_V1_BASE_URL}/api/v1/market-data/instruments/search`)
+    expect(url).toBe(`${DEFAULT_V1_BASE_URL}/api/v2/market-data/instruments/search`)
     expect(init?.method).toBe('POST')
     expect(JSON.parse(String(init?.body))).toEqual({
       sourceId: 'gotdx',
@@ -132,7 +132,7 @@ describe('createHttpMarketDataTransport', () => {
           instrumentId: 'gotdx:stock:1:600519',
           period: 'D',
           adjustment: 'none',
-          barAggregation: 'original',
+          aggregation: 'original',
           timezone: 'Asia/Shanghai',
           olderData: 'exhausted',
           items: [],
@@ -147,7 +147,7 @@ describe('createHttpMarketDataTransport', () => {
       instrument: { id: 'gotdx:stock:1:600519', symbol: '600519', exchange: 'SH' },
       period: 'D',
       adjustment: 'none',
-      barAggregation: 'original',
+      aggregation: 'original',
       limit: 500,
       beforeTimestamp: 2,
     })
@@ -155,7 +155,7 @@ describe('createHttpMarketDataTransport', () => {
     expect(result.items).toEqual([])
     expect(result.olderData).toBe('exhausted')
     const [url, init] = fetchMock.mock.calls[0]!
-    expect(url).toBe(`${DEFAULT_V1_BASE_URL}/api/v1/market-data/bars`)
+    expect(url).toBe(`${DEFAULT_V1_BASE_URL}/api/v2/market-data/bars`)
     expect(JSON.parse(String(init?.body))).toMatchObject({
       sourceId: 'gotdx',
       period: 'D',
@@ -188,7 +188,7 @@ describe('createHttpMarketDataTransport', () => {
 
     expect(result.preClose).toBe(1500)
     const [url, init] = fetchMock.mock.calls[0]!
-    expect(url).toBe(`${DEFAULT_V1_BASE_URL}/api/v1/market-data/timeshare`)
+    expect(url).toBe(`${DEFAULT_V1_BASE_URL}/api/v2/market-data/timeshare`)
     expect(JSON.parse(String(init?.body))).toEqual({
       sourceId: 'gotdx',
       instrument: { id: 'gotdx:stock:1:600519', symbol: '600519', exchange: 'SH' },
@@ -223,7 +223,7 @@ describe('createHttpMarketDataTransport', () => {
 
     expect(result.requestedDays).toBe(5)
     const [url, init] = fetchMock.mock.calls[0]!
-    expect(url).toBe(`${DEFAULT_V1_BASE_URL}/api/v1/market-data/timeshare/range`)
+    expect(url).toBe(`${DEFAULT_V1_BASE_URL}/api/v2/market-data/timeshare/range`)
     expect(JSON.parse(String(init?.body))).toEqual({
       sourceId: 'gotdx',
       instrument: { id: 'gotdx:stock:1:600519', symbol: '600519', exchange: 'SH' },
@@ -318,7 +318,7 @@ describe('createHttpMarketDataTransport', () => {
     const transport = createTransport({ baseUrl: 'http://static.test' })
     await transport.probe('gotdx')
     expect(fetchMock.mock.calls[0]?.[0]).toBe(
-      'http://static.test/api/v1/market-data/sources/gotdx/probe',
+      'http://static.test/api/v2/market-data/sources/gotdx/probe',
     )
   })
 
@@ -333,13 +333,13 @@ describe('createHttpMarketDataTransport', () => {
     const transport = createTransport({ baseUrl: () => baseUrl })
     await transport.probe('gotdx')
     expect(fetchMock.mock.calls[0]?.[0]).toBe(
-      'http://a.test/api/v1/market-data/sources/gotdx/probe',
+      'http://a.test/api/v2/market-data/sources/gotdx/probe',
     )
 
     baseUrl = 'http://b.test'
     await transport.probe('gotdx')
     expect(fetchMock.mock.calls[1]?.[0]).toBe(
-      'http://b.test/api/v1/market-data/sources/gotdx/probe',
+      'http://b.test/api/v2/market-data/sources/gotdx/probe',
     )
   })
 

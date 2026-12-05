@@ -17,7 +17,7 @@ function spec(symbol: string, name: string): SymbolSpec {
       name,
       instrumentType: 'stock',
       exchange: 'SSE',
-      sessionId: 'cn',
+      marketModelId: 'cn',
       capabilities: {},
     },
   }

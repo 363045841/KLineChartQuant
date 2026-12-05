@@ -136,7 +136,7 @@ export interface BarsCacheQuery {
   readonly symbol: string
   readonly period: KLinePeriod
   readonly adjustment: KLineAdjustment
-  readonly barAggregation: BarAggregation
+  readonly aggregation: BarAggregation
   readonly source?: string
   readonly instrument?: InstrumentDescriptor
   readonly exchange?: string

@@ -15,7 +15,7 @@
     if (!symbol) return ''
     const parts = [symbol.exchange]
     if (symbol.instrumentType !== 'unknown') parts.push(symbol.instrumentType)
-    if (symbol.sessionId) parts.push(symbol.sessionId)
+    if (symbol.marketModelId) parts.push(symbol.marketModelId)
     return parts.join(' · ')
   })
 </script>
