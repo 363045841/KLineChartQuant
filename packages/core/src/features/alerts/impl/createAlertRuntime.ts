@@ -4,7 +4,6 @@
  * 时钟取自共享运行时，错误出口与存储都由宿主给出；本文件不提供默认值。
  */
 import type { MarketRuntime } from '@/engine/runtime/index.js'
-import { ORIGINAL_BAR_AGGREGATION } from '@/data/provider/types.js'
 import type { AlertService, AlertStore } from '../types.js'
 import { createAlertService } from './createAlertService.js'
 
@@ -26,10 +25,19 @@ export function createAlertRuntime(options: AlertRuntimeOptions): Promise<AlertS
     hub: options.runtime.calculation,
     definitions: options.runtime.definitions,
     store: options.store,
-    acquireBars: (symbol) => options.runtime.data.bars(symbol, {
-      aggregation: ORIGINAL_BAR_AGGREGATION,
-      initialBars: 500,
-    }).dispose,
+    aggregation: (symbol) =>
+      options.runtime.data.defaultAggregation(
+        symbol.instrument.source,
+        symbol.instrument.marketModelId,
+      ),
+    acquireBars: (symbol) =>
+      options.runtime.data.bars(symbol, {
+        aggregation: options.runtime.data.defaultAggregation(
+          symbol.instrument.source,
+          symbol.instrument.marketModelId,
+        ),
+        initialBars: 500,
+      }).dispose,
     clock: options.runtime.clock,
     onError: options.onError,
   })

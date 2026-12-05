@@ -28,19 +28,6 @@ import {
   type CoverageResult,
   type DataChange,
 } from '../../data/buffer/types.js'
-import {
-  DEFAULT_KLINE_ADJUSTMENT,
-  DEFAULT_KLINE_PERIOD,
-  isTradingDate,
-  KLinePeriod,
-  ORIGINAL_BAR_AGGREGATION,
-  type TradingDate,
-} from '../../data/provider/types.js'
-import type {
-  BarsSeries,
-  MarketDataService,
-  TimeShareSeries,
-} from '../../data/service/index.js'
 import { resolveBarsSelection } from '../../data/service/index.js'
 import { GENERIC_ERROR_CODES, KLineChartError } from '../../errors.js'
 import type { MarketSessionRegistry } from '../../foundation/config/marketSession/marketSessionRegistry.js'
@@ -56,9 +43,18 @@ import { ACTIVE_BUFFER_KIND, type DataStateModule } from '../state/dataState.js'
 import type { ViewportStateModule } from '../state/viewportState.js'
 import type { VisibleRange } from '../viewport/viewport.js'
 import { hasLeftDataGap } from '../viewport/viewport.js'
-
 import { ComparisonManager } from './comparisonManager.js'
 import { symbolInfoIdentityKey } from './symbolIdentity.js'
+import {
+  type BarAggregation,
+  DEFAULT_KLINE_ADJUSTMENT,
+  DEFAULT_KLINE_PERIOD,
+  isTradingDate,
+  KLinePeriod,
+  type TradingDate,
+} from '../../data/provider/types.js'
+import type { BarsSeries, MarketDataService, TimeShareSeries } from '../../data/service/index.js'
+
 
 /** 图表需要的数据与视图依赖；行情相关只保留统一服务。 */
 export interface DataDependencies {
@@ -92,7 +88,8 @@ type PreparedPrimarySeries =
   | { spec: SymbolSpec; selection: TimeShareSelection; bars: null }
 
 export class ChartDataManager {
-  static readonly TIME_SHARE_INDICATOR_BAR_LIMIT = 1_500
+  // 分时指标只用单页装填；更多历史由视口缺页链路逐页补齐，不做一次性大额请求。
+  static readonly TIME_SHARE_INDICATOR_BAR_LIMIT = DEFAULT_BAR_PAGE_LIMIT
 
   private readonly deps: DataDependencies
   private readonly _dataState: DataStateModule
@@ -115,7 +112,7 @@ export class ChartDataManager {
       acquire: (spec) => {
         const resolved = this.comparisonSpecForPrimary(spec)
         return this.deps.data.bars(resolved, {
-          aggregation: ORIGINAL_BAR_AGGREGATION,
+          aggregation: this.defaultAggregation(resolved),
           initialBars: DEFAULT_BAR_PAGE_LIMIT,
         })
       },
@@ -406,11 +403,15 @@ export class ChartDataManager {
     const data = this._activeTimeShare?.getRawData()
     if (spec && data?.length) {
       const barsSpec = { ...this.normalizeSpec(spec), period: KLinePeriod.Min1 }
+      const aggregation = this.defaultAggregation(barsSpec)
       this._timeShareIndicatorBars ??= this.deps.data.bars(barsSpec, {
-        aggregation: ORIGINAL_BAR_AGGREGATION,
+        aggregation,
         initialBars: ChartDataManager.TIME_SHARE_INDICATOR_BAR_LIMIT,
       })
-      this.deps.projectIndicatorFeed(resolveBarsSelection(barsSpec, ORIGINAL_BAR_AGGREGATION), data.map((item) => item.timestamp))
+      this.deps.projectIndicatorFeed(
+        resolveBarsSelection(barsSpec, aggregation),
+        data.map((item) => item.timestamp),
+      )
     }
     this.deps.scheduleDraw()
   }
@@ -473,7 +474,13 @@ export class ChartDataManager {
   }
 
   private barsSelectionForSpec(spec: SymbolSpec): BarsSelection {
-    return resolveBarsSelection(this.normalizeSpec(spec), ORIGINAL_BAR_AGGREGATION)
+    const normalized = this.normalizeSpec(spec)
+    return resolveBarsSelection(normalized, this.defaultAggregation(normalized))
+  }
+
+  /** 源声明的市场模型默认口径；图表、对比与分时指标共用。 */
+  private defaultAggregation(spec: SymbolSpec): BarAggregation {
+    return this.deps.data.defaultAggregation(spec.instrument.source, spec.instrument.marketModelId)
   }
 
   private comparisonSpecForPrimary(spec: SymbolSpec): SymbolSpec {
@@ -539,7 +546,7 @@ export class ChartDataManager {
     if (!isTimeSharePeriod(spec.period)) {
       const selection = this.barsSelectionForSpec(spec)
       const bars = this.deps.data.bars(this.normalizeSpec(spec), {
-        aggregation: ORIGINAL_BAR_AGGREGATION,
+        aggregation: this.defaultAggregation(spec),
         initialBars: DEFAULT_BAR_PAGE_LIMIT,
         deferLive: true,
       })

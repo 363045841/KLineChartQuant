@@ -9,13 +9,13 @@
   缩放、平移、数据前置插入和周期切换后保持稳定；`intervalMs` 是锁定当时序列的常规槽距，用来判断
   目标周期比锁定周期更粗还是更细。
 - **未来槽位同样可锁**：槽位有真实 K 线时直接取其时间戳；没有时用
-  `createSeriesTimeProjection(data).logicalToTime(index)` 按常规槽距外推时间，与 `FrameCoordinates`
+  `createSeriesTimeProjection(data).slotToTime(slot)` 按常规槽距外推时间，与 `FrameCoordinates`
   和时间轴刻度共用同一份实现。负槽位、空序列或无法推算时间时不建立锁定。
   不锁 index：槽位会随周期、数据插入和视图变化漂移，时间不会。
-- **跨周期映射复用绘图的时间投影**：`FrameCoordinates.timeToLogical` 把时间映射为连续槽位，
-  `logicalToX` 再投影为像素。`resolveLockedCrosshair` 的取整规则：目标周期更细取 `ceil`
-  （该桶第一根），更粗取 `floor`（包含该时间的桶），同周期精确命中。绘图用的 `timeToSlot`
-  是最近槽位（`round`），不满足「第一根」，因此没有直接复用取整。
+- **跨周期映射复用绘图的时间投影**：`FrameCoordinates.timeToSlot` 把时间映射为连续槽位，
+  `slotToX` 再投影为像素。`resolveLockedCrosshair` 的取整规则：目标周期更细取 `ceil`
+  （该桶第一根），更粗取 `floor`（包含该时间的桶），同周期精确命中。绘图的吸附入口
+  `nearestIndexAtSlot` 只给最近真实 bar，不满足「第一根」，因此没有直接复用取整。
 - **覆盖不到就隐藏**：目标 Bar 的时间范围必须真正覆盖锁定时间；否则视为该周期没有对应位置，
   不画锁线。过去的数据缺口走这条规则；未来时间由同一套外推覆盖，因此不受目标序列长度限制。
 - **状态归属**：锁定字段放在现有 `interaction` 子状态（`crosshairLock`），不新增第二份十字线状态。

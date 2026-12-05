@@ -4,7 +4,7 @@ import type { MarketSessionRegistry } from './marketSessionRegistry.js'
 
 /** 解析所需的最小品种形状：会话标识优先，回退交易所与展示代码。 */
 export interface MarketSessionRef {
-  sessionId?: string
+  marketModelId?: string
   exchange?: string
   symbol?: string
 }
@@ -12,7 +12,7 @@ export interface MarketSessionRef {
 /**
  * 按品种的市场标识查询交易时段配置。
  *
- * @param ref - 携带 sessionId/exchange 的品种引用；两者都缺时抛错
+ * @param ref - 携带 marketModelId/exchange 的品种引用；两者都缺时抛错
  * @param registry - 市场会话注册表
  * @returns 该市场对应的交易时段配置
  */
@@ -20,8 +20,8 @@ export function resolveSymbolMarketSession(
   ref: MarketSessionRef,
   registry: MarketSessionRegistry,
 ): MarketSessionConfig {
-  const market = (ref.sessionId ?? ref.exchange)?.trim()
+  const market = (ref.marketModelId ?? ref.exchange)?.trim()
   if (!market)
-    throw new Error(`Instrument sessionId or exchange is required for ${ref.symbol ?? ''}`)
+    throw new Error(`Instrument marketModelId or exchange is required for ${ref.symbol ?? ''}`)
   return registry.getRequired(market)
 }

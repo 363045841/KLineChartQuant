@@ -7,15 +7,17 @@
  */
 
 import type {
+  BarAggregation,
   BarCapability,
+  InstrumentCapabilities,
   KLineAdjustment,
   KLinePeriod,
+  MarketModel,
   SourceCapabilities,
   SourceCapabilityQuery,
   TimeShareRangeCapability,
 } from './types.js'
-import type { InstrumentCapabilities } from './types.js'
-import { isFilterableInstrumentType } from './types.js'
+import { BAR_AGGREGATIONS, isFilterableInstrumentType } from './types.js'
 
 /** 声明判定的三态结果；`unknown` 表示没有声明，而不是“不支持”。 */
 export type CapabilityVerdict = 'yes' | 'no' | 'unknown'
@@ -41,6 +43,22 @@ function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value)
 }
 
+/** 是否为受支持的聚合口径；未知取值按未声明处理。 */
+function isBarAggregation(value: unknown): value is BarAggregation {
+  return typeof value === 'string' && (BAR_AGGREGATIONS as readonly string[]).includes(value)
+}
+
+/** 市场常规时段形状。 */
+function isSessionRange(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    isFiniteNumber(value.open) &&
+    isFiniteNumber(value.close) &&
+    value.open >= 0 &&
+    value.close > value.open
+  )
+}
+
 /** K 线能力：periods/adjustments 由 `.includes` 读取，单页上限参与 Math.min。 */
 function isBarCapability(value: unknown): value is BarCapability {
   return (
@@ -60,6 +78,8 @@ function isTimeShareRangeCapability(value: unknown): value is TimeShareRangeCapa
 function hasUsableShapes(value: Record<string, unknown>): boolean {
   return (
     (value.bars === undefined || isBarCapability(value.bars)) &&
+    (value.aggregations === undefined ||
+      (Array.isArray(value.aggregations) && value.aggregations.every(isBarAggregation))) &&
     (value.timeShareRange === undefined || isTimeShareRangeCapability(value.timeShareRange))
   )
 }
@@ -85,6 +105,40 @@ export function readSourceCapabilities(value: unknown): SourceCapabilities | und
   return isRecord(value) && Array.isArray(value.instrumentTypes) && hasUsableShapes(value)
     ? (value as unknown as SourceCapabilities)
     : undefined
+}
+
+/**
+ * 校验探测响应里的市场模型数组。
+ *
+ * @param value wire 上的 marketModels 原始值
+ * @returns 合法模型数组；缺失表示未声明，形状不合法为 undefined
+ */
+export function readMarketModels(value: unknown): ReadonlyArray<MarketModel> | undefined {
+  if (value === undefined) return undefined
+  if (!Array.isArray(value)) return undefined
+  for (const item of value) {
+    if (!isRecord(item)) return undefined
+    if (typeof item.id !== 'string' || !item.id.trim()) return undefined
+    if (typeof item.timeZone !== 'string' || !item.timeZone.trim()) return undefined
+    const boundary = item.dayBoundary
+    if (
+      !isRecord(boundary) ||
+      typeof boundary.time !== 'string' ||
+      typeof boundary.zone !== 'string'
+    )
+      return undefined
+    if (!Array.isArray(item.sessions) || !item.sessions.every(isSessionRange)) return undefined
+    if (!isFiniteNumber(item.slotMinutes) || item.slotMinutes <= 0) return undefined
+    if (!isBarAggregation(item.defaultAggregation)) return undefined
+    if (
+      !Array.isArray(item.supportedAggregations) ||
+      !item.supportedAggregations.every(isBarAggregation)
+    )
+      return undefined
+    if (!isFiniteNumber(item.pageLimit) || item.pageLimit <= 0) return undefined
+    if (!Array.isArray(item.tradingDays)) return undefined
+  }
+  return value as ReadonlyArray<MarketModel>
 }
 
 // ── 判定 ──
@@ -118,6 +172,12 @@ export function sourceServes(
   if (bars === undefined) return 'no'
   if (query.period !== undefined && !bars.periods.includes(query.period)) return 'no'
   if (query.adjustment !== undefined && !bars.adjustments.includes(query.adjustment)) return 'no'
+  if (
+    query.aggregation !== undefined &&
+    capabilities.aggregations !== undefined &&
+    !capabilities.aggregations.includes(query.aggregation)
+  )
+    return 'no'
   return 'yes'
 }
 

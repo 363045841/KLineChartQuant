@@ -606,6 +606,7 @@ export class ChartRenderer {
       data: context.data,
       range: context.range,
       kLineCenters: context.kLineCenters,
+      slots: context.barSlots,
       scrollLeft: context.scrollLeft,
       dpr: context.dpr,
       kWidth: context.kWidth,
@@ -919,11 +920,12 @@ export class ChartRenderer {
       ? cached.timeTicks
       : projectFrameTimeTicks({
           data: internalData,
-          grid: projection.grid,
+          grid: this.deps.viewport.readonly.viewSnapshot.peek().grid,
           scrollLeft: vp.scrollLeft,
           plotWidth: vp.plotWidth,
           period: dataManager.currentPeriod,
           timeZone: this.getDisplayTimeFormatter().timeZone,
+          maxGapSlots: projection.slots.maxGapSlots,
         })
 
     return {
@@ -1477,6 +1479,7 @@ export class ChartRenderer {
         data: frame.data,
         range: frame.range,
         kLineCenters: frame.kLineCenters,
+        slots: frame.viewSnapshot.slots,
         scrollLeft: vp.scrollLeft,
         dpr: vp.dpr,
         kWidth: opt.kWidth,
@@ -1500,6 +1503,7 @@ export class ChartRenderer {
       range: frame.range,
       scrollLeft: vp.scrollLeft,
       slotGrid: frame.viewSnapshot.grid,
+      barSlots: frame.viewSnapshot.slots,
       dataTransform: undefined,
       kWidth: opt.kWidth,
       kGap: opt.kGap,
@@ -1857,11 +1861,11 @@ export class ChartRenderer {
       timeTicks: frame.timeTicks,
       timeShareGeometry: optional(frame.timeShareGeometry),
       timeAxisWidth: frame.vp.plotWidth,
-      worldXToLogical: (worldX) => context.coordinates.xToLogical(worldX - context.scrollLeft),
+      worldXToSlot: (worldX) => context.coordinates.xToSlot(worldX - context.scrollLeft),
       // 十字线整帧唯一；价签是否出现由活动 Pane 决定。
-      crosshair: pos && index !== null ? { y: pos.y, index } : null,
+      crosshair: pos && index !== null ? { y: pos.y, index: context.coordinates.slotOfIndex(index) } : null,
       active,
-      logicalToTime: (logical) => context.coordinates.logicalToTime(logical),
+      slotToTime: (slot) => context.coordinates.slotToTime(slot),
       indicatorState: frame.indicatorStateReader,
       // 拖动期间被拖图元只存在于会话投影，两者的标签在边界合并。
       drawingLabels: resolveDrawingLabels(
@@ -1911,6 +1915,7 @@ export class ChartRenderer {
       data: renderData,
       range,
       kLineCenters,
+      slots: frame.viewSnapshot.slots,
       scrollLeft: vp.scrollLeft,
       dpr: vp.dpr,
       kWidth: opt.kWidth,
@@ -1926,7 +1931,7 @@ export class ChartRenderer {
         width: vp.plotWidth,
         height: opt.bottomAxisHeight,
         offsetX: 0,
-        projection: { kind: 'time', xFor: (index) => coordinates.logicalToX(index) ?? Number.NaN },
+        projection: { kind: 'time', xFor: (slot) => coordinates.slotToX(slot) ?? Number.NaN },
         palette: this.axisPalette(),
       },
       sharedXAxisRanges,

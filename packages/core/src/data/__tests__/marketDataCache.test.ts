@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
-
 import { KLineChartError } from '@/errors'
 import { MarketDataCache } from '../buffer/impl/marketDataCache'
 import { MarketDataProviderRegistry } from '../provider/registry'
+
 
 function bar(timestamp: number) {
   return { timestamp, open: 1, high: 2, low: 0, close: 1, volume: 1 }
@@ -16,7 +16,7 @@ function page(
     instrumentId: 'test:BTCUSDT',
     period: 'D' as const,
     adjustment: 'none' as const,
-    barAggregation: 'original' as const,
+    aggregation: 'original' as const,
     timezone: 'UTC',
     data,
     olderData,
@@ -60,7 +60,7 @@ function query(overrides: { limit?: number; beforeTimestamp?: number } = {}) {
     instrumentType: 'crypto' as const,
     period: 'D' as const,
     adjustment: 'none' as const,
-    barAggregation: 'original' as const,
+    aggregation: 'original' as const,
     limit: overrides.limit ?? 100,
     ...(overrides.beforeTimestamp === undefined
       ? {}

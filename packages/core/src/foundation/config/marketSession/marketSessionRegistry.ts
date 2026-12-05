@@ -7,9 +7,10 @@ import { BUILTIN_MARKET_SESSIONS } from './builtinMarketSessions.js'
 function isValidSession(config: MarketSessionConfig): boolean {
   if (!config.timeZone.trim() || config.sessions.length === 0) return false
   if (config.slotMinutes !== undefined && config.slotMinutes <= 0) return false
-  const dayStart = config.tradingDayStartMinute
-  if (dayStart !== undefined && (!Number.isInteger(dayStart) || dayStart < 0 || dayStart >= 1440))
-    return false
+  if (config.dayBoundary !== undefined) {
+    const { time, zone } = config.dayBoundary
+    if (!/^([01]?[0-9]|2[0-3]):[0-5][0-9]$/.test(time) || !zone.trim()) return false
+  }
   return config.sessions.every(
     ({ open, close }) =>
       Number.isFinite(open) && Number.isFinite(close) && open >= 0 && close > open,

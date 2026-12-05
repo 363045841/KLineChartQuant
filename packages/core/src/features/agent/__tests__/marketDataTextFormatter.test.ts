@@ -1,13 +1,9 @@
 // 本文件验证行情查询结果转成 Agent 文本后的标题、列与时区写法。
 
 import { describe, expect, it } from 'vitest'
-import type {
-  BarSeries,
-  InstrumentDescriptor,
-  TimeShareDay,
-} from '@/data/provider/types'
 import type { BarsQueryResult, TimeShareDaysResult } from '../types'
 import { createMarketDataTextFormatter } from '../impl/marketDataTextFormatter'
+import type { BarSeries, InstrumentDescriptor, TimeShareDay } from '@/data/provider/types'
 
 const TIMEZONE = 'Asia/Shanghai'
 const DAILY_BAR = Date.parse('2026-11-18T00:00:00+08:00')
@@ -33,7 +29,7 @@ function barSeries(overrides: Partial<BarSeries> = {}): BarSeries {
     instrumentId: 'tdx:stock:600519',
     period: 'D',
     adjustment: 'none',
-    barAggregation: 'original',
+    aggregation: 'original',
     timezone: TIMEZONE,
     olderData: 'available',
     data: [{ timestamp: DAILY_BAR, open: 1, high: 2, low: 0.5, close: 1.5, volume: 100 }],

@@ -68,7 +68,7 @@ describe('SymbolAvatar', () => {
       symbol: '600519',
       name: '贵州茅台',
       exchange: 'SH',
-      sessionId: 'CN',
+      marketModelId: 'CN',
       instrumentType: 'stock',
     }
 
@@ -108,7 +108,7 @@ describe('SymbolAvatar', () => {
         symbol: '688999',
         name: '华芯智造',
         exchange: 'SH',
-        sessionId: 'CN',
+        marketModelId: 'CN',
         instrumentType: 'stock',
       },
     },

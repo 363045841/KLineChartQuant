@@ -83,6 +83,8 @@ export interface ProjectPlotInput {
   readonly marketSession: MarketSessionConfig | null
   readonly timeShareRange: TimeShareRange | null
   readonly gapRatio: number
+  /** 单次缺口最多占用的槽位；与横向槽位映射共用同一上限。 */
+  readonly maxGapSlots: number
   readonly zoom: ZoomConfigBase
 }
 
@@ -100,6 +102,7 @@ const project = (input: ProjectPlotInput, scroll: number, kWidth: number): Scale
     dpr: input.dpr,
     kWidth,
     kGapRatio: input.gapRatio,
+    maxGapSlots: input.maxGapSlots,
     sessionSlotWidth: input.navigation.kind === 'slots' ? input.navigation.sessionSlotWidth : null,
     data: input.data,
     dataLength: input.dataLength,
@@ -113,12 +116,18 @@ export function timeNavigationToSlots(
   bars: ReadonlyArray<{ readonly timestamp: number }>,
   fromTime: number,
   toTime: number,
-  geometry: { readonly plotWidth: number; readonly dpr: number; readonly gapRatio: number },
+  geometry: {
+    readonly plotWidth: number
+    readonly dpr: number
+    readonly gapRatio: number
+    readonly maxGapSlots: number
+  },
   zoom: ZoomConfigBase,
 ): SlotNavigation | null {
   const frame = projectTimeRange(bars, fromTime, toTime, {
     plotWidth: geometry.plotWidth,
     gapRatio: geometry.gapRatio,
+    maxGapSlots: geometry.maxGapSlots,
     minKWidth: zoom.minKWidth,
     maxKWidth: zoom.maxKWidth,
     zoomLevelCount: zoom.zoomLevelCount,
@@ -149,7 +158,12 @@ export function projectPlot(input: ProjectPlotInput): ProjectedPlot {
             input.data,
             input.navigation.fromTime,
             input.navigation.toTime,
-            { plotWidth: input.width, dpr: input.dpr, gapRatio: input.gapRatio },
+            {
+              plotWidth: input.width,
+              dpr: input.dpr,
+              gapRatio: input.gapRatio,
+              maxGapSlots: input.maxGapSlots,
+            },
             input.zoom,
           )
         : null

@@ -57,7 +57,7 @@ export function fromSymbolInfo(info: SymbolInfo): InstrumentDescriptor {
     name: info.description ?? info.symbol,
     instrumentType: info.instrumentType ?? 'unknown',
     exchange: info.exchange ?? '',
-    sessionId: info.sessionId ?? (info.market || undefined),
+    marketModelId: info.marketModelId ?? (info.market || undefined),
     providerRef: info.params,
     tickSize: info.tickSize,
     lotSize: info.lotSize,

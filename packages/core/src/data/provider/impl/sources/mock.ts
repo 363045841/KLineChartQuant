@@ -27,7 +27,7 @@ export function createMockDataSource(): MarketDataSource {
     name: 'Mock infinite daily bars',
     instrumentType: InstrumentType.Index,
     exchange: 'MOCK',
-    sessionId: 'CN',
+    marketModelId: 'CN',
     timezone: 'Asia/Shanghai',
     volumeUnit: 'share',
     capabilities: {

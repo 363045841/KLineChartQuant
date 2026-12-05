@@ -16,7 +16,7 @@ export interface SymbolLogoInput {
   readonly exchange?: string
   readonly instrumentType?: string
   readonly source?: string
-  readonly sessionId?: string
+  readonly marketModelId?: string
   readonly logoUrl?: string
 }
 

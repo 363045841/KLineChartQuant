@@ -48,9 +48,10 @@ export function anchorToScreen(
 
   const timestamp = typeof anchor.time === 'string' ? Date.parse(anchor.time) : anchor.time
   if (timestamp === undefined || !Number.isFinite(timestamp)) return null
-  const index = coordinates.timeToSlot(timestamp)
-  if (index === null) return null
-  const x = coordinates.logicalToX(index)
+  const slot = coordinates.timeToSlot(timestamp)
+  if (slot === null) return null
+  // 锚点吸附到最近真实 bar：与 bar_index 的持久化语义一致，落在 K 线中心。
+  const x = coordinates.indexToX(coordinates.nearestIndexAtSlot(slot))
   if (x === null) return null
   if (anchor.type === 'vertical') return { type: 'vertical', x }
   const y = coordinates.priceToY(anchor.price)
@@ -85,9 +86,9 @@ export function screenToAnchor(
   if (!adapter.getViewport()) return null
   const coordinates = adapter.getCoordinates(paneId)
   if (!coordinates) return null
-  const index = coordinates.xToLogical(screenX)
-  if (index === null) return null
-  const time = coordinates.logicalToTime(index)
+  const slot = coordinates.xToSlot(screenX)
+  if (slot === null) return null
+  const time = coordinates.slotToTime(slot)
   if (time === null) return null
   const price = coordinates.yToPrice(paneY)
   return price === null ? null : { time, price }
@@ -181,10 +182,11 @@ function resolveSlotAnchor(
   x: number,
   coordinates: FrameCoordinates,
 ): { x: number; time: number } | null {
-  const index = coordinates.xToSlot(x)
-  if (index === null) return null
-  const slotX = coordinates.logicalToX(index)
-  const time = coordinates.slotToTime(index)
+  const slot = coordinates.xToSlot(x)
+  if (slot === null) return null
+  const snapped = Math.round(slot)
+  const slotX = coordinates.indexToX(coordinates.indexAtSlot(snapped))
+  const time = coordinates.slotToTime(snapped)
   return slotX === null || time === null ? null : { x: slotX, time }
 }
 
@@ -220,7 +222,7 @@ function applyPointerConstraints(
     ? lockAngle(options.angleLock.origin, { x: placement.x, y: placement.y })
     : { x: placement.x, y: placement.y }
   if (!options?.clampDataEnd) return locked
-  const lastX = coordinates.logicalToX(dataLength - 1)
+  const lastX = coordinates.indexToX(dataLength - 1)
   return lastX === null ? null : { x: Math.min(locked.x, lastX), y: locked.y }
 }
 

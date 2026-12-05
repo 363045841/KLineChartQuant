@@ -31,7 +31,7 @@ export type SeriesSelection =
       readonly source: Source
       readonly period: KLinePeriod
       readonly adjustment: KLineAdjustment
-      readonly barAggregation: BarAggregation
+      readonly aggregation: BarAggregation
     }
   | {
       readonly kind: typeof SERIES_SELECTION_KIND.timeShare
@@ -58,7 +58,7 @@ function identityPart(value: string | undefined): string {
 export function instrumentKeyFromSpec(spec: SymbolSpec): InstrumentKey {
   const { instrument } = spec
   return JSON.stringify([
-    identityPart(instrument.sessionId ?? instrument.exchange),
+    identityPart(instrument.marketModelId ?? instrument.exchange),
     identityPart(instrument.exchange),
     identityPart(instrument.symbol),
   ])
@@ -78,7 +78,7 @@ export function seriesSelectionKey(selection: SeriesSelection): string {
         selection.source,
         selection.period,
         selection.adjustment,
-        selection.barAggregation,
+        selection.aggregation,
       ])
     : JSON.stringify([
         selection.kind,

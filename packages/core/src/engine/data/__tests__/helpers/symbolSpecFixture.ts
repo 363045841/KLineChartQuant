@@ -18,9 +18,9 @@ export interface InstrumentInput {
   name?: string
   instrumentType?: InstrumentType
   exchange?: string
-  /** 会话标识的历史叫法；与 sessionId 等价。 */
+  /** 会话标识的历史叫法；与 marketModelId 等价。 */
   market?: string
-  sessionId?: string
+  marketModelId?: string
   providerRef?: Readonly<Record<string, string | number | boolean>>
   capabilities?: InstrumentCapabilities
   tickSize?: number
@@ -36,15 +36,15 @@ export interface InstrumentInput {
  */
 export function makeInstrument(input: InstrumentInput): InstrumentDescriptor {
   const source = input.source ?? 'test'
-  const sessionId = input.sessionId ?? input.market
+  const marketModelId = input.marketModelId ?? input.market
   return {
-    id: input.id ?? `${source}:${sessionId ?? input.exchange ?? ''}:${input.symbol}`,
+    id: input.id ?? `${source}:${marketModelId ?? input.exchange ?? ''}:${input.symbol}`,
     source,
     symbol: input.symbol,
     name: input.name ?? input.symbol,
     instrumentType: input.instrumentType ?? 'stock',
     exchange: input.exchange ?? '',
-    ...(sessionId === undefined ? {} : { sessionId }),
+    ...(marketModelId === undefined ? {} : { marketModelId }),
     ...(input.providerRef === undefined ? {} : { providerRef: input.providerRef }),
     ...(input.tickSize === undefined ? {} : { tickSize: input.tickSize }),
     ...(input.lotSize === undefined ? {} : { lotSize: input.lotSize }),

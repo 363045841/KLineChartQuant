@@ -4,10 +4,10 @@
  */
 
 import { describe, expect, expectTypeOf, it } from 'vitest'
-
 import type { InstrumentDescriptor as PublicInstrumentDescriptor } from '../../controllers'
 import type { BarSeries, InstrumentDescriptor, MarketDataProvider } from '../provider'
 import { isKLineAdjustment } from '../provider'
+
 
 const stock = {
   id: 'gotdx:stock:0:000001',
@@ -16,7 +16,7 @@ const stock = {
   name: '平安银行',
   instrumentType: 'stock',
   exchange: 'SZ',
-  sessionId: 'CN',
+  marketModelId: 'CN',
   currency: 'CNY',
   lotSize: 100,
   providerRef: { market: 0, kind: 'stock' },
@@ -76,7 +76,7 @@ describe('MarketData 类型契约', () => {
             instrumentId: query.instrument.id,
             period: query.period,
             adjustment: query.adjustment,
-            barAggregation: query.barAggregation,
+            aggregation: query.aggregation,
             timezone: 'Asia/Shanghai',
             volumeUnit: 'share' as const,
             data: [],
@@ -90,7 +90,7 @@ describe('MarketData 类型契约', () => {
       instrument: stock,
       period: 'D',
       adjustment: 'qfq',
-      barAggregation: 'original',
+      aggregation: 'original',
       limit: 500,
     })
 

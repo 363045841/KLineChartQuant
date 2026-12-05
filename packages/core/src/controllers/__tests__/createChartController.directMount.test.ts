@@ -141,7 +141,10 @@ describe('createChartController direct mount', () => {
     const second = document.createElement('div')
     document.body.appendChild(second)
     const ctrlB = await createChartController({ container: second, symbols: [spec] })
-    expect(ctrlB.symbols.peek()[0]?.instrument).toMatchObject({ symbol: '600000', sessionId: 'CN' })
+    expect(ctrlB.symbols.peek()[0]?.instrument).toMatchObject({
+      symbol: '600000',
+      marketModelId: 'CN',
+    })
     ctrlB.dispose()
   })
 })

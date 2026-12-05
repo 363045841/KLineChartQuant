@@ -281,7 +281,7 @@ export class SourceRouter {
           instrument,
           period: request.period,
           adjustment: request.adjustment,
-          barAggregation: request.barAggregation,
+          aggregation: request.aggregation,
           limit: request.limit,
           beforeTimestamp: request.beforeTimestamp,
           signal: request.signal,

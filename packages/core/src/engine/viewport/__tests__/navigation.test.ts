@@ -1,5 +1,7 @@
 /** 导航纯契约：拒绝非法输入、收敛缩放、按宽度解算声明式目标。 */
 import { describe, expect, it } from 'vitest'
+import { VISIBLE_GAP_SLOTS } from '@/foundation/geometry/barSlots'
+
 import {
   clampNavigation,
   initialNavigation,
@@ -10,7 +12,7 @@ import {
 const zoom = { minKWidth: 1, maxKWidth: 20, zoomLevelCount: 10 }
 const bars = Array.from({ length: 100 }, (_, index) => ({ timestamp: 1_000 + index * 1_000 }))
 const data = bars.map((bar) => ({ ...bar, price: 10, average: 10, volume: 1 }))
-const geometry = { plotWidth: 800, dpr: 1, gapRatio: 0.2 }
+const geometry = { plotWidth: 800, dpr: 1, gapRatio: 0.2, maxGapSlots: 1 }
 
 const project = (navigation: Parameters<typeof projectPlot>[0]['navigation']) =>
   projectPlot({
@@ -23,6 +25,7 @@ const project = (navigation: Parameters<typeof projectPlot>[0]['navigation']) =>
     marketSession: null,
     timeShareRange: null,
     gapRatio: geometry.gapRatio,
+    maxGapSlots: geometry.maxGapSlots,
     zoom,
   })
 
@@ -77,6 +80,7 @@ describe('projectPlot', () => {
       marketSession: null,
       timeShareRange: null,
       gapRatio: geometry.gapRatio,
+      maxGapSlots: geometry.maxGapSlots,
       zoom,
     })
     const wide = project(initialNavigation(6))
@@ -102,6 +106,110 @@ describe('timeNavigationToSlots', () => {
   it('cannot resolve a window the loaded data does not cover', () => {
     expect(timeNavigationToSlots(bars, 0, 500, geometry, zoom)).toBeNull()
     expect(timeNavigationToSlots(bars, 200_000, 300_000, geometry, zoom)).toBeNull()
+  })
+
+  /** 索引 50 之后跨一个休市的同周期序列：槽位从 50 起比索引大一位。 */
+  const gappedBars = Array.from({ length: 100 }, (_, index) => ({
+    timestamp: 1_000 + index * 1_000 + (index >= 50 ? 1_000 : 0),
+  }))
+  const gappedData = gappedBars.map((bar) => ({ ...bar, price: 10, average: 10, volume: 1 }))
+
+  it('hide gaps: window slots equal bar count, the gap does not coarsen the level', () => {
+    const flat = timeNavigationToSlots(bars, bars[20]!.timestamp, bars[80]!.timestamp, geometry, zoom)
+    const gapped = timeNavigationToSlots(
+      gappedBars,
+      gappedBars[20]!.timestamp,
+      gappedBars[80]!.timestamp,
+      geometry,
+      zoom,
+    )
+    expect(flat).not.toBeNull()
+    expect(gapped).not.toBeNull()
+    // 隐藏空档后缺口不占槽位：同一数据区间的槽位数与连续序列一致。
+    expect(gapped!.zoomLevel).toBe(flat!.zoomLevel)
+  })
+
+  it('hide gaps: the framed window still starts on a real bar', () => {
+    const target = timeNavigationToSlots(
+      gappedBars,
+      gappedBars[20]!.timestamp,
+      gappedBars[80]!.timestamp,
+      geometry,
+      zoom,
+    )
+    expect(target).not.toBeNull()
+    const projected = projectPlot({
+      view: 'kline',
+      navigation: target!,
+      width: geometry.plotWidth,
+      dpr: geometry.dpr,
+      data: gappedData,
+      dataLength: gappedData.length,
+      marketSession: null,
+      timeShareRange: null,
+      gapRatio: geometry.gapRatio,
+      maxGapSlots: geometry.maxGapSlots,
+      zoom,
+    })
+    // 隐藏空档后缺口不占槽位：第 60 根仍在槽位 60。
+    expect(projected.snapshot.slots.slotOfIndex(60)).toBe(60)
+    expect(projected.snapshot.range.start).toBeGreaterThanOrEqual(18)
+    expect(projected.snapshot.range.start).toBeLessThanOrEqual(20)
+  })
+
+  const visibleGapGeometry = { ...geometry, maxGapSlots: VISIBLE_GAP_SLOTS }
+
+  it('show gaps: the gap widens the window slots and coarsens the level', () => {
+    const hidden = timeNavigationToSlots(
+      gappedBars,
+      gappedBars[20]!.timestamp,
+      gappedBars[80]!.timestamp,
+      geometry,
+      zoom,
+    )
+    const shown = timeNavigationToSlots(
+      gappedBars,
+      gappedBars[20]!.timestamp,
+      gappedBars[80]!.timestamp,
+      visibleGapGeometry,
+      zoom,
+    )
+    expect(hidden).not.toBeNull()
+    expect(shown).not.toBeNull()
+    // 显示空档后窗口多占一槽，缩放档位随之变粗。
+    expect(shown!.zoomLevel).toBeLessThan(hidden!.zoomLevel)
+  })
+
+  it('show gaps: the framed window still starts on a real bar after the gap', () => {
+    const target = timeNavigationToSlots(
+      gappedBars,
+      gappedBars[20]!.timestamp,
+      gappedBars[80]!.timestamp,
+      visibleGapGeometry,
+      zoom,
+    )
+    expect(target).not.toBeNull()
+    const projected = projectPlot({
+      view: 'kline',
+      navigation: target!,
+      width: geometry.plotWidth,
+      dpr: geometry.dpr,
+      data: gappedData,
+      dataLength: gappedData.length,
+      marketSession: null,
+      timeShareRange: null,
+      gapRatio: geometry.gapRatio,
+      maxGapSlots: visibleGapGeometry.maxGapSlots,
+      zoom,
+    })
+    // 缺口占两槽：第 60 根顺延到槽位 61。
+    expect(projected.snapshot.slots.maxGapSlots).toBe(VISIBLE_GAP_SLOTS)
+    expect(projected.snapshot.slots.slotOfIndex(60)).toBe(61)
+    // 导航起点仍落在真实 bar 上，而不是缺口中的空白槽位。
+    expect(projected.snapshot.range.start).toBeGreaterThanOrEqual(18)
+    expect(projected.snapshot.range.start).toBeLessThanOrEqual(20)
+    const start = projected.snapshot.range.start
+    expect(projected.snapshot.slots.slotOfIndex(start)).toBe(start >= 50 ? start + 1 : start)
   })
 
   it('places the first visible bar at the left edge', () => {

@@ -145,6 +145,11 @@ export interface MarketDataService {
   subscribeBars(listener: (selection: BarsSelection, update: BarsUpdate | null) => void): () => void
   /** 订阅 K 线序列；同一序列的多个使用者共享一份数据与一条连接。 */
   bars(spec: SymbolSpec, options: BarsOptions): BarsSeries
+  /** 源声明的市场模型默认口径；按 source 与 marketModelId 解析，缺省 original。 */
+  defaultAggregation(
+    source: string,
+    marketModelId?: string,
+  ): import('../provider/types.js').BarAggregation
   /** 订阅分时序列；分时不建立实时连接。 */
   timeShare(spec: SymbolSpec, options: TimeShareOptions): TimeShareSeries
   /** 订阅足迹序列；历史按 bar 区间取桶，当前 bar 由调用方轮询刷新。 */

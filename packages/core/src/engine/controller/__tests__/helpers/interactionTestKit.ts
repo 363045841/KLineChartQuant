@@ -5,6 +5,7 @@ import { SCALE_X_STRATEGIES } from '@/engine/scale'
 import { createInteractionState } from '@/engine/state/interactionState'
 import { createPaneState } from '@/engine/state/paneState'
 import { KLINE_GAP_RATIOS } from '@/foundation/config/chartSettings'
+import { MAX_GAP_SLOTS } from '@/foundation/geometry/barSlots'
 import { createSignal } from '@/foundation/reactivity/signal'
 import { type ChartDataView, ChartDataViewId } from '@/foundation/types/chartView'
 import type { ChartSeriesDatum, KLineData, TimeShareData } from '@/foundation/types/price'
@@ -132,6 +133,7 @@ export function createChartStub(args: {
       dpr: args.dpr,
       kWidth: 7 / args.dpr,
       kGapRatio: KLINE_GAP_RATIOS.standard,
+      maxGapSlots: MAX_GAP_SLOTS,
       sessionSlotWidth: null,
       data,
       dataLength: data.length,

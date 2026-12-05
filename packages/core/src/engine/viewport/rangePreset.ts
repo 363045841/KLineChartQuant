@@ -219,10 +219,10 @@ export function indexAtOrBefore(bars: readonly TimestampedBar[], timestamp: numb
 
 /** 计算帧目标所需的输入。 */
 export interface WindowFrameInput {
-  /** 窗口首根的数据索引。 */
-  readonly startIndex: number
-  /** 窗口内根数。 */
-  readonly barCount: number
+  /** 窗口首根所在的槽位。 */
+  readonly startSlot: number
+  /** 窗口占用的槽位数；窗口内的休市缺口计入留白。 */
+  readonly slotCount: number
   readonly plotWidth: number
   readonly gapRatio: number
   readonly minKWidth: number
@@ -242,14 +242,14 @@ export interface WindowFrameInput {
 export function resolveWindowFrame(input: WindowFrameInput): RangeFrame | null {
   const { plotWidth, minKWidth, maxKWidth, zoomLevelCount, gapRatio } = input
   if (!(plotWidth > 0) || !(maxKWidth > minKWidth) || zoomLevelCount < 2) return null
-  if (input.barCount <= 0) return null
-  const slots = input.barCount + RANGE_FRAME_EXTRA_SLOTS
+  if (input.slotCount <= 0) return null
+  const slots = input.slotCount + RANGE_FRAME_EXTRA_SLOTS
   const step = plotWidth / slots
   const kWidth = Math.min(maxKWidth, Math.max(minKWidth, step / (1 + Math.max(0, gapRatio))))
   const progress = (kWidth - minKWidth) / (maxKWidth - minKWidth)
   return {
     level: 1 + progress * (zoomLevelCount - 1),
-    anchorSlot: input.startIndex - 0.5,
+    anchorSlot: input.startSlot - 0.5,
   }
 }
 

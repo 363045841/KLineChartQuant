@@ -8,7 +8,6 @@
  */
 import { JSDOM } from 'jsdom'
 import { vi } from 'vitest'
-
 import type { KLineData } from '@/foundation/types/bar.js'
 import type { SymbolSpec } from '@/data/symbolSpec.js'
 import type { StreamHub } from '@/data/stream/types.js'
@@ -35,8 +34,9 @@ import { createDataState, type DataStateModule } from '@/engine/state/dataState'
 import type { ViewportStateModule } from '@/engine/state/viewportState'
 import { computed, createSignal } from '@/foundation/reactivity/signal'
 import type { TimeShareData } from '@/foundation/types/price'
-
 import { makeSymbolSpec, type SymbolSpecInput } from './symbolSpecFixture'
+
+
 
 /** 不声明实时能力的用例禁止隐式创建网络连接。 */
 export const inactiveStreamHub: StreamHub = {
@@ -325,7 +325,7 @@ export function instrumentFor(symbol: string) {
     name: symbol,
     instrumentType: 'stock' as const,
     exchange: 'SZ',
-    sessionId: 'CN',
+    marketModelId: 'CN',
     capabilities: {
       bars: { periods: ['D'] as const, adjustments: ['none'] as const },
       timeShare: true,
@@ -344,7 +344,7 @@ export function registerTestProvider(provider: MarketDataProvider): void {
   testProviderRegistry.register(provider)
 }
 
-export type TestBarSeries = Omit<BarSeries, 'barAggregation'> & { barAggregation?: BarAggregation }
+export type TestBarSeries = Omit<BarSeries, 'aggregation'> & { aggregation?: BarAggregation }
 
 export type TestBarsSource = {
   fetch: (
@@ -383,7 +383,7 @@ export function createTestProvider(options: {
       ? {
           fetch: async (query) => ({
             ...(await options.fetchBars!.fetch(query)),
-            barAggregation: 'original',
+            aggregation: 'original',
           }),
         }
       : undefined,

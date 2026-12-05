@@ -86,10 +86,10 @@ export function isKLinePeriod(value: string): value is KLinePeriod {
 export const ORIGINAL_BAR_AGGREGATION = 'original'
 
 /** 按数据源统一边界重采样的聚合方式。 */
-export const ALIGNED_BAR_AGGREGATION = 'aligned'
+export const UTC_BAR_AGGREGATION = 'utc'
 
 /** 传统欧洲券商口径（EET 日界，UTC 周日短棒并入周一首根）。 */
-export const EUROPE_TRADITIONAL_BAR_AGGREGATION = 'europe-traditional'
+export const NY_CLOSE_BAR_AGGREGATION = 'ny-close'
 
 /**
  * K 线聚合方式：original 保留上游周期边界；aligned 由数据源按统一边界重采样；
@@ -97,11 +97,40 @@ export const EUROPE_TRADITIONAL_BAR_AGGREGATION = 'europe-traditional'
  */
 export const BAR_AGGREGATIONS = [
   ORIGINAL_BAR_AGGREGATION,
-  ALIGNED_BAR_AGGREGATION,
-  EUROPE_TRADITIONAL_BAR_AGGREGATION,
+  UTC_BAR_AGGREGATION,
+  NY_CLOSE_BAR_AGGREGATION,
 ] as const
 
 export type BarAggregation = (typeof BAR_AGGREGATIONS)[number]
+
+/** 交易日换日时刻：指定时区的墙钟时刻。 */
+export interface MarketDayBoundary {
+  readonly time: string
+  readonly zone: string
+}
+
+/** 市场常规交易时段，市场当地分钟数。 */
+export interface MarketSessionRange {
+  readonly open: number
+  readonly close: number
+}
+
+/**
+ * 一个市场模型的完整声明。
+ *
+ * 日界、默认口径、页上限与交易时段同源；图表、指标与警报只消费这一份。
+ */
+export interface MarketModel {
+  readonly id: string
+  readonly timeZone: string
+  readonly dayBoundary: MarketDayBoundary
+  readonly sessions: ReadonlyArray<MarketSessionRange>
+  readonly slotMinutes: number
+  readonly defaultAggregation: BarAggregation
+  readonly supportedAggregations: ReadonlyArray<BarAggregation>
+  readonly pageLimit: number
+  readonly tradingDays: ReadonlyArray<number>
+}
 
 /** 图表支持的复权方式；运行时值与类型同名。 */
 export const KLineAdjustment = {
@@ -184,6 +213,8 @@ export interface SourceCapabilities {
   footprint?: FootprintCapability
   instrumentTypes: ReadonlyArray<InstrumentType>
   bars?: BarCapability
+  /** 源实际支持的 K 线聚合口径；缺省表示只支持 original。 */
+  aggregations?: ReadonlyArray<BarAggregation>
   tradingCalendar?: boolean
   /** 是否支持实时 K 线流。 */
   liveBars?: boolean
@@ -201,7 +232,7 @@ export interface InstrumentDescriptor {
   instrumentType: InstrumentType
   exchange: string
   /** 对应 MarketSessionRegistry 的会话标识；纯深度品种可不提供。 */
-  sessionId?: string
+  marketModelId?: string
   currency?: string
   tickSize?: number
   lotSize?: number
@@ -224,6 +255,8 @@ export interface DataSourceDescriptor {
   endpointEditable?: boolean
   /** 仅声明内置会话表没有的私有时段；共享时段统一放 builtinMarketSessions.json，注册前由前端校验。 */
   marketSessions?: Readonly<Record<string, MarketSessionConfig>>
+  /** 宿主静态声明的市场模型；探测结果会覆盖同 id 的条目。 */
+  marketModels?: ReadonlyArray<MarketModel>
   /** 后端或本地 Provider 声明的源级能力。 */
   capabilities?: SourceCapabilities
   /**
@@ -246,6 +279,8 @@ export interface SourceProbeResult {
   message?: string
   /** Connector 上报的源级能力声明；不写回路由状态，取数也不依赖它。 */
   capabilities?: SourceCapabilities
+  /** Connector 上报的市场模型；运行时注册进会话表。 */
+  marketModels?: ReadonlyArray<MarketModel>
 }
 
 /** 品种目录搜索条件。 */
@@ -277,7 +312,7 @@ export interface BarQuery {
   instrument: InstrumentDescriptor
   period: KLinePeriod
   adjustment: KLineAdjustment
-  barAggregation: BarAggregation
+  aggregation: BarAggregation
   limit: number
   beforeTimestamp?: number
   signal?: AbortSignal
@@ -288,7 +323,7 @@ export interface BarSeries {
   instrumentId: string
   period: KLinePeriod
   adjustment: KLineAdjustment
-  barAggregation: BarAggregation
+  aggregation: BarAggregation
   timezone: string
   volumeUnit?: VolumeUnit
   data: ReadonlyArray<KLineData>
@@ -306,7 +341,7 @@ export interface TradingCalendarQuery {
   instrument: InstrumentDescriptor
   period: KLinePeriod
   adjustment: KLineAdjustment
-  barAggregation: BarAggregation
+  aggregation: BarAggregation
   anchorTimestamp: number
   count: number
   signal?: AbortSignal
@@ -409,7 +444,7 @@ export interface BarsRequest {
   instrument: DataSourceInstrument
   period: KLinePeriod
   adjustment: KLineAdjustment
-  barAggregation: BarAggregation
+  aggregation: BarAggregation
   signal: AbortSignal
 }
 
@@ -490,6 +525,7 @@ export interface SourceCapabilityQuery {
   instrumentType?: InstrumentType
   period?: KLinePeriod
   adjustment?: KLineAdjustment
+  aggregation?: BarAggregation
   days?: number
 }
 
@@ -506,7 +542,7 @@ export interface SourceRouterBarsRequest extends SourceRouterInstrumentIdentity 
   instrument?: InstrumentDescriptor
   period: KLinePeriod
   adjustment: KLineAdjustment
-  barAggregation: BarAggregation
+  aggregation: BarAggregation
   limit: number
   beforeTimestamp?: number
   signal?: AbortSignal

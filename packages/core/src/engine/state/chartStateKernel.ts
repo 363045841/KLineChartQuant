@@ -6,6 +6,7 @@ import type { SymbolInfo } from '../../controllers/types.js'
 import {
   type ChartSettings,
   normalizeSettings,
+  resolveGapSlotLimit,
   resolveKLineGapRatio,
 } from '../../foundation/config/chartSettings.js'
 import type { MarketSessionRegistry } from '../../foundation/config/marketSession/marketSessionRegistry.js'
@@ -233,10 +234,11 @@ export class ChartStateKernel extends StateKernel {
   readonly effectiveTheme$: ReadonlySignal<'light' | 'dark'>
   /** 当前图表状态要求启用的受管 renderer layer。 */
   readonly activeRenderers$: ReadonlySignal<ReadonlyArray<ActiveRendererDescriptor>>
-  /** 视口几何输入：轴高与密度系数；K 线宽度由导航的缩放级派生。 */
+  /** 视口几何输入：轴高、密度系数与缺口槽位上限；K 线宽度由导航的缩放级派生。 */
   readonly viewportGeometry$: ReadonlySignal<{
     bottomAxisHeight: number
     gapRatio: number
+    maxGapSlots: number
   }>
   /** 分时交易时段槽位数（由当前品种 market 派生，供可见区间与布局共用） */
   readonly sessionSlots$: ReadonlySignal<number>
@@ -266,6 +268,8 @@ export class ChartStateKernel extends StateKernel {
     this.viewportGeometry$ = computed(() => ({
       bottomAxisHeight: this.options.readonly.options().bottomAxisHeight,
       gapRatio: resolveKLineGapRatio(this.settings.readonly.settings().klineDensity),
+      // 显示空档只改变槽位上限；设置变化由 computed 失效重新投影，不重建数据。
+      maxGapSlots: resolveGapSlotLimit(this.settings.readonly.settings().showGapSlots),
     }))
 
     // ── Data state ──

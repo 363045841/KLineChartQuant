@@ -44,7 +44,7 @@ export function createE2eDataSource(onSubscriptionChange?: (active: number) => v
     name: 'Bitcoin / Tether E2E fixture',
     exchange: 'MOCK',
     instrumentType: 'crypto',
-    sessionId: 'CN',
+    marketModelId: 'CN',
     timezone: 'Asia/Shanghai',
     capabilities: { bars: { periods: ['D'], adjustments: ['none'] }, liveBars: true },
   }

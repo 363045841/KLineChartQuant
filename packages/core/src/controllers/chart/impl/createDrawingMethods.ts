@@ -332,20 +332,22 @@ export function createDrawingMethods(chart: Chart, isDisposed: () => boolean) {
     return chart.getCurrentDpr()
   }
 
-  /** screen-x → 逻辑 bar 索引。 */
+  /** screen-x → 最近整数槽位。 */
   function getLogicalIndexAtX(mouseX: number): number | null {
-    return getSeriesCoordinates()?.xToSlot(mouseX) ?? null
+    const slot = getSeriesCoordinates()?.xToSlot(mouseX)
+    return slot === null || slot === undefined ? null : Math.round(slot)
   }
 
-  /** 逻辑 bar 索引 → 当前帧 screen x。 */
+  /** 连续槽位 → 当前帧 screen x；真实 bar 取封存中心点，缺口槽位由索引插值给出。 */
   function getXAtLogicalIndex(index: number): number | null {
-    return getSeriesCoordinates()?.logicalToX(index) ?? null
+    const coordinates = getSeriesCoordinates()
+    return coordinates?.indexToX(coordinates.indexAtSlot(index)) ?? null
   }
 
-  /** 逻辑索引 → 时间戳（ms）。 */
+  /** 连续槽位 → 时间戳（ms）。 */
   function getTimestampAtLogicalIndex(index: number): number | null {
     if (isDisposed()) return null
-    return getSeriesCoordinates()?.logicalToTime(index) ?? null
+    return getSeriesCoordinates()?.slotToTime(index) ?? null
   }
 
   /** 当前绘制数据点，仅用于绘图坐标解析。 */
@@ -359,10 +361,10 @@ export function createDrawingMethods(chart: Chart, isDisposed: () => boolean) {
     return getSeriesCoordinates()?.slotToTime(index) ?? null
   }
 
-  /** unix 时间戳（ms）→ 当前逻辑索引。 */
+  /** unix 时间戳（ms）→ 连续槽位。 */
   function getLogicalIndexAtTimestamp(timestamp: number): number | null {
     if (isDisposed()) return null
-    return getSeriesCoordinates()?.timeToLogical(timestamp) ?? null
+    return getSeriesCoordinates()?.timeToSlot(timestamp) ?? null
   }
 
   /** 读取当前绘图所属的数据工作区。 */

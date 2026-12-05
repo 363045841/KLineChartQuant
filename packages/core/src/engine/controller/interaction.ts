@@ -1081,13 +1081,18 @@ export class InteractionController {
    * 槽位是当前周期的逻辑索引，未来槽位没有真实 K 线：用序列时间投影按常规槽距
    * 外推时间戳，锁定对象仍然只有时间与槽距，屏幕位置由渲染帧重新投影。
    *
-   * @param index 当前序列的逻辑槽位；负槽位或无法推算时间时返回 false
+   * @param index 当前序列的数据索引；负索引或无法推算时间时返回 false
    */
   lockCrosshairAt(index: number): boolean {
     if (index < 0) return false
     const data = this.chart.getInternalData()
+    const view = this.chart.kernel.viewport.readonly.viewSnapshot.peek()
+    // 索引超出已有 K 线时按槽位外推；槽位由同一份映射换算，缺口不会改变落点。
     const timestamp =
-      data[index]?.timestamp ?? createSeriesTimeProjection(data).logicalToTime(index)
+      data[index]?.timestamp ??
+      createSeriesTimeProjection(data, view.slots.maxGapSlots).slotToTime(
+        view.slots.slotOfIndex(index),
+      )
     if (timestamp === null) return false
     const lock: CrosshairLock = Object.freeze({
       timestamp,

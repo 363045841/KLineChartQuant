@@ -150,7 +150,7 @@ describe('createIndicatorSeriesReader', () => {
       name: 'X',
       instrumentType: 'stock',
       exchange: 'TEST',
-      sessionId: 'CN',
+      marketModelId: 'CN',
       capabilities: { bars: { periods: ['D'], adjustments: ['none'] } },
     }
     const error = await createIndicatorSeriesReader({ runtime })

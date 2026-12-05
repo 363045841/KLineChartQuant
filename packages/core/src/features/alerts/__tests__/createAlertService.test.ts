@@ -62,6 +62,7 @@ async function setup(frequency: AlertFrequency, options: { maxLogs?: number } = 
     definitions,
     store,
     acquireBars: () => () => {},
+    aggregation: () => 'original',
     clock: { now: () => clock },
     onError: vi.fn(),
   })
@@ -247,6 +248,7 @@ describe('alert rules', () => {
       definitions,
       store,
       acquireBars: () => () => {},
+      aggregation: () => 'original',
       clock: { now: () => 1000 },
       onError: vi.fn(),
     })
@@ -285,7 +287,13 @@ describe('alert rules', () => {
       ruleId: 'rule', triggeredAt: 500, barTime: 100, ticker: 'BTCUSDT', period: '1', price: 1, message: 'fired',
     })
     const service = await createAlertService({
-      hub, definitions, store, acquireBars: () => () => {}, clock: { now: () => 1000 }, onError: vi.fn(),
+      hub,
+      definitions,
+      store,
+      acquireBars: () => () => {},
+      aggregation: () => 'original',
+      clock: { now: () => 1000 },
+      onError: vi.fn(),
     })
     const push = (revision: number, timestamp: number) =>
       hub.updateFeed({

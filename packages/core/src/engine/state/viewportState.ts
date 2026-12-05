@@ -67,8 +67,8 @@ export function getEffectiveDprLogic(preciseDpr: number): number {
 
 /** 视口模块的响应式输入；全部来自已提交状态。 */
 export interface ViewportSignalDeps {
-  /** 轴高与密度系数；K 线宽度由导航的缩放目标派生。 */
-  geometry$: ReadonlySignal<{ bottomAxisHeight: number; gapRatio: number }>
+  /** 轴高、密度系数与缺口槽位上限；K 线宽度由导航的缩放目标派生。 */
+  geometry$: ReadonlySignal<{ bottomAxisHeight: number; gapRatio: number; maxGapSlots: number }>
   dataLength$: ReadonlySignal<number>
   dataView$: ReadonlySignal<ChartDataView>
   data$: ReadonlySignal<ReadonlyArray<ChartSeriesDatum>>
@@ -118,6 +118,7 @@ export function createViewportState(deps: ViewportSignalDeps) {
     marketSession: deps.marketSession$(),
     timeShareRange: deps.timeShareRange$(),
     gapRatio: deps.geometry$().gapRatio,
+    maxGapSlots: deps.geometry$().maxGapSlots,
     zoom: deps.zoom$(),
   })
 
@@ -130,6 +131,7 @@ export function createViewportState(deps: ViewportSignalDeps) {
     dpr: dpr(),
     kWidth: projected().kWidth,
     kGapRatio: deps.geometry$().gapRatio,
+    maxGapSlots: deps.geometry$().maxGapSlots,
     sessionSlotWidth: sessionSlotWidth(),
     data: deps.data$(),
     dataLength: deps.dataLength$(),

@@ -59,12 +59,12 @@ function collectTicks(scope: AxisLabelScope): AxisLabel[] {
   if (scope.dataView === ChartDataViewId.FiveDayTimeShare && scope.timeShareGeometry) {
     for (const day of scope.timeShareGeometry.days) {
       if (day.tradingDate === undefined) continue
-      const index = scope.worldXToLogical(day.labelX)
-      if (index === null) continue
+      const slot = scope.worldXToSlot(day.labelX)
+      if (slot === null) continue
       labels.push({
         kind: 'time',
         role: 'tick',
-        index,
+        index: slot,
         text: formatTradingDateLabel(day.tradingDate),
       })
     }
@@ -106,7 +106,7 @@ export const timeAxisSource: AxisLabelSource = {
   collect(scope: AxisLabelScope): readonly AxisLabel[] {
     const labels = collectTicks(scope)
     if (scope.crosshair) {
-      const timestamp = scope.logicalToTime(scope.crosshair.index)
+      const timestamp = scope.slotToTime(scope.crosshair.index)
       if (timestamp !== null) {
         const colors = resolveThemeColors(
           scope.theme.theme,

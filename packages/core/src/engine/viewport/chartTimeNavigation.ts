@@ -43,10 +43,11 @@ export class ChartTimeNavigation {
     return this.deps.viewport.actions.commitScroll(scroll)
   }
 
-  /** 历史前插后保持屏幕内容不动。 */
+  /** 历史前插后保持屏幕内容不动；偏移取新数据前 count 根实际占用的槽位。 */
   preserveOnPrepend(previousScroll: number, count: number): void {
-    const step = this.deps.viewport.readonly.viewSnapshot.peek().grid.step
-    this.deps.viewport.actions.commitScroll(previousScroll + count * step)
+    const view = this.deps.viewport.readonly.viewSnapshot.peek()
+    const shift = view.slots.slotOfIndex(count) * view.grid.step
+    this.deps.viewport.actions.commitScroll(previousScroll + shift)
   }
 
   /** 记录当前可见时间区间；离开序列或保存布局前调用。 */

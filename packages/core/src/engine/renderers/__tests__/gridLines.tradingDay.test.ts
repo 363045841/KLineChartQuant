@@ -82,6 +82,25 @@ describe('交易日分隔线', () => {
     expect(ctx.dashedPaths).toHaveLength(0)
   })
 
+  it('有缺口时日界线贴着新交易日第一根的槽位左边缘', () => {
+    const { ctx, context } = buildContext(
+      bars(
+        '2026-01-05T13:00:00+08:00',
+        '2026-01-05T14:00:00+08:00',
+        '2026-01-05T15:00:00+08:00',
+        '2026-01-06T09:30:00+08:00',
+        '2026-01-06T10:30:00+08:00',
+      ),
+      { kLineCenters: [4, 12, 20, 100, 108] },
+    )
+
+    createGridLinesLayer().paint(context)
+
+    // 周五三根之后是周末缺口：两根中点会落在 60（空白中间），正确位置是第一根左侧 100-4=96。
+    expect(ctx.dashedPaths).toHaveLength(1)
+    expect(ctx.dashedPaths[0]?.[0]).toEqual({ x: 96.5, y: 0 })
+  })
+
   it('关闭显示网格后分隔线仍然绘制', () => {
     const { ctx, context } = buildContext(
       bars('2026-01-05T15:00:00+08:00', '2026-01-06T09:30:00+08:00'),

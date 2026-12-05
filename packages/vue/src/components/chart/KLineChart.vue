@@ -59,10 +59,6 @@
         </template>
       </TopToolbar>
       <div v-if="layoutSaveError" role="alert">{{ layoutSaveError }}</div>
-      <div v-else-if="dataError && !hasPrimarySymbol" role="alert">
-        {{ dataError }}
-        <button v-if="controller?.exportLayout().currentSymbol" type="button" @click="retryLayoutSymbol">重试</button>
-      </div>
       <div ref="chartStageRef" class="chart-stage">
         <LeftToolbar
           :scripts-enabled="props.scriptsEnabled"
@@ -720,10 +716,6 @@
   const hasPrimarySymbol = computed(() => controllerSymbols.value.length > 0)
   const layoutSaveError = useControllerSignal(controller, (ctrl) => ctrl.layoutSaveError, () => null)
 
-  /** 显式重试尚未加载的布局品种。 */
-  function retryLayoutSymbol(): void {
-    void controller.value?.retryLayoutSymbol?.()
-  }
   const symbolCatalog = useControllerSignal(
     controller,
     (ctrl) => ctrl.symbolCatalog,
@@ -793,7 +785,7 @@
   /** 分时入口统一校验：品种未声明分时能力或缺会话时写入错误态，返回是否允许进入。 */
   function ensureTimeShareSupported(): boolean {
     const item = currentSymbolItem.value
-    if (item?.capabilities && (item.capabilities.timeShare !== true || !item.sessionId)) {
+    if (item?.capabilities && (item.capabilities.timeShare !== true || !item.marketModelId)) {
       localSymbolStatus.value = 'error'
       localSymbolError.value = `暂不支持该品种分时（${item.exchange || item.symbol}）`
       return false
@@ -837,8 +829,11 @@
 
   function formatUnsupportedSymbolMessage(item: SymbolItem, error: unknown): string {
     const detail = error instanceof Error ? error.message : String(error)
-    const sessionId = item.sessionId
-    if (!sessionId?.trim() || /market is required|Market session is not registered/i.test(detail)) {
+    const marketModelId = item.marketModelId
+    if (
+      !marketModelId?.trim() ||
+      /market is required|Market session is not registered/i.test(detail)
+    ) {
       return `暂不支持该品种（${item.exchange || item.symbol}）`
     }
     return detail || '切换品种失败'

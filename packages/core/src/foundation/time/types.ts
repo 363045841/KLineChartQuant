@@ -41,8 +41,8 @@ export interface MarketSessionTimeFormatter {
 
 /** 时间轴刻度所需的时间投影；帧坐标服务实现它，刻度不依赖像素与价格。 */
 export interface TimeProjection {
-  /** 连续逻辑位置 → 毫秒时间戳；两端按常规槽距外推。 */
-  logicalToTime(index: number): number | null
-  /** 毫秒时间戳 → 连续逻辑位置；真实行情之间插值。 */
-  timeToLogical(timestamp: number): number | null
+  /** 连续逻辑槽位 → 毫秒时间戳；两端按常规槽距外推。 */
+  slotToTime(slot: number): number | null
+  /** 毫秒时间戳 → 连续逻辑槽位；真实行情之间插值。 */
+  timeToSlot(timestamp: number): number | null
 }

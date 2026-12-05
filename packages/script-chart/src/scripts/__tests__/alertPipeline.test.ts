@@ -1,20 +1,18 @@
 /** 端到端：内置脚本 → Worker → 计算中枢 → 警报实例、投影与通知。 */
 import { readFileSync } from 'node:fs'
-import { systemClock } from '@363045841yyt/klinechart-core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import {
-  createDefinitionRegistry,
-  createMarketRuntime,
-  resolveBarsSelection,
-} from '@363045841yyt/klinechart-core'
 import { createBuiltinMarketDataContext } from '@363045841yyt/klinechart-core/market-data/sources'
-import {
-  createAlertService,
-  createMemoryAlertStore,
-} from '@363045841yyt/klinechart-core'
 import { createScriptService } from '../impl/createScriptService.js'
 import { makeSymbolSpec } from '../../../../core/src/engine/data/__tests__/helpers/symbolSpecFixture.js'
 import { testScriptPool } from './helpers/scriptTestPool.js'
+import {
+  createAlertService,
+  createDefinitionRegistry,
+  createMarketRuntime,
+  createMemoryAlertStore,
+  resolveBarsSelection,
+  systemClock,
+} from '@363045841yyt/klinechart-core'
 
 const SOURCE = readFileSync(new URL('../../../../script/scripts/price-alert.ts', import.meta.url), 'utf8')
 
@@ -54,6 +52,7 @@ describe('alert pipeline', () => {
       definitions,
       store: createMemoryAlertStore({ maxLogs: 1000 }),
       acquireBars: () => () => {},
+      aggregation: () => 'original',
       clock: systemClock,
       onError: (error) => {
         throw error

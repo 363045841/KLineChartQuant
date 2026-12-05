@@ -100,9 +100,11 @@ describe('一份绘图跨周期显示', () => {
       const line = projection.primitives.find((primitive) => primitive.kind === 'line')
       expect(line).toBeDefined()
       if (!line || line.kind !== 'line') throw new Error('趋势线投影缺失')
-      const index = coordinates.timeToSlot(Number(drawing.anchors[0]!.time))!
+      const index = coordinates.nearestIndexAtSlot(
+        coordinates.timeToSlot(Number(drawing.anchors[0]!.time))!,
+      )
       expect(Number.isInteger(index)).toBe(true)
-      expect(line.a.x).toBe(coordinates.logicalToX(index))
+      expect(line.a.x).toBe(coordinates.indexToX(index))
       expect(new HitTester().hitTest(line.a.x, line.a.y, [drawing], adapter)?.drawing.id).toBe(
         drawing.id,
       )
@@ -142,10 +144,11 @@ describe('一份绘图跨周期显示', () => {
           { timestamp: future + cadence * 2, price: 20 },
         ],
       })
-      const slot = coordinates.timeToSlot(future)!
+      const exact = coordinates.timeToSlot(future)!
+      const slot = coordinates.nearestIndexAtSlot(exact)
       expect(slot).toBe(count)
       expect(coordinates.slotToTime(slot)).toBe(lastTime + cadence)
-      expect(coordinates.logicalToTime(coordinates.timeToLogical(future)!)).toBe(future)
+      expect(coordinates.slotToTime(exact)).toBe(future)
 
       const definitionStore = new DrawingStore({
         drawings$: state.readonly.drawings,
@@ -160,7 +163,9 @@ describe('一份绘图跨周期显示', () => {
       )
       const line = projection.primitives.find((primitive) => primitive.kind === 'line')
       if (!line || line.kind !== 'line') throw new Error('未来趋势线投影缺失')
-      expect(line.a.x).toBe(coordinates.logicalToX(slot))
+      expect(line.a.x).toBe(
+        coordinates.indexToX(coordinates.nearestIndexAtSlot(coordinates.timeToSlot(future)!)),
+      )
       expect(new HitTester().hitTest(line.a.x, line.a.y, [drawing], adapter)?.drawing.id).toBe(
         drawing.id,
       )
@@ -172,7 +177,7 @@ describe('一份绘图跨周期显示', () => {
   it.each([1440, 60, 5])('在 %s 分钟周期的未来留白创建锚点时保存该槽位时间', (minutes) => {
     const { coordinates, adapter, count } = frame(minutes)
     const slot = count + 3
-    const x = coordinates.logicalToX(slot)!
+    const x = coordinates.indexToX(slot)!
     const pointer = resolveDrawingPointer(
       createPointerEvent({ clientX: x, clientY: 180 }),
       CONTAINER,
@@ -194,7 +199,7 @@ describe('一份绘图跨周期显示', () => {
       ],
     })
     const { adapter, coordinates } = frame(1440)
-    const x = coordinates.logicalToX(coordinates.timeToSlot(Number(drawing.anchors[0]!.time))!)!
+    const x = coordinates.indexToX(coordinates.timeToSlot(Number(drawing.anchors[0]!.time))!)!
     const drag = new DragHandler()
     drag.startDrag([drawing], { type: 'all' }, x, 190)
     const updated = drag.handleDragMove(

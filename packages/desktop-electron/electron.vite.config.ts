@@ -15,7 +15,13 @@ const buildCommit = resolveBuildCommit()
 const entry = (path: string) => fileURLToPath(new URL(path, import.meta.url))
 export default defineConfig({
   main: {
-    plugins: [externalizeDepsPlugin({ exclude: ['@363045841yyt/klinechart'] })],
+    // Agent 运行时只在主进程使用 Node 宿主；内联进 bundle，避免 asar 里再带一份
+    // 私有包与 Pi 依赖（electron-builder.yml 已把它们排除）。
+    plugins: [
+      externalizeDepsPlugin({
+        exclude: ['@363045841yyt/klinechart', '@363045841yyt/klinechart-agent-runtime'],
+      }),
+    ],
     resolve: {
       alias: [{ find: '@363045841yyt/klinechart/workspace-tabs', replacement: entry('../vue/src/workspace-tabs.ts') }],
     },

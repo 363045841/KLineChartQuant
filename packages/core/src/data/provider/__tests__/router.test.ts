@@ -1,7 +1,6 @@
 /** SourceRouter 的能力流转与跨源品种解析测试。 */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-
 import { KLineChartError } from '@/errors'
 import { symbolInfoFromSpec } from '../../../engine/data/symbolInfo'
 import { SourceRouter, SourceRoutingError } from '../impl/router'
@@ -12,6 +11,7 @@ import {
   createMockMarketDataProvider,
 } from './helpers/providerTestKit'
 
+
 const baseInstrument: InstrumentDescriptor = {
   id: 'gotdx:stock:600519',
   source: 'gotdx',
@@ -19,7 +19,7 @@ const baseInstrument: InstrumentDescriptor = {
   name: '贵州茅台',
   instrumentType: 'stock',
   exchange: 'SH',
-  sessionId: 'CN',
+  marketModelId: 'CN',
   providerRef: { market: 1 },
   capabilities: { bars: { periods: ['D'], adjustments: ['none'] } },
 }
@@ -53,7 +53,7 @@ describe('SourceRouter', () => {
             instrumentId: instrument.id,
             period: 'D',
             adjustment: 'none',
-            barAggregation: 'original',
+            aggregation: 'original',
             timezone: 'UTC',
             data: [],
             olderData: 'unknown',
@@ -68,7 +68,7 @@ describe('SourceRouter', () => {
       exchange: instrument.exchange,
       period: 'D',
       adjustment: 'none',
-      barAggregation: 'original',
+      aggregation: 'original',
       limit: 2,
     })
     expect(catalogCalls).toBe(1)
@@ -100,7 +100,7 @@ describe('SourceRouter', () => {
             instrumentId: instrument.id,
             period: 'D',
             adjustment: 'none',
-            barAggregation: 'original',
+            aggregation: 'original',
             timezone: 'UTC',
             data: [],
             olderData: 'unknown',
@@ -115,7 +115,7 @@ describe('SourceRouter', () => {
       exchange: instrument.exchange,
       period: 'D',
       adjustment: 'none',
-      barAggregation: 'original',
+      aggregation: 'original',
       limit: 2,
     })
     expect(catalogCalls).toBe(0)
@@ -151,7 +151,7 @@ describe('SourceRouter', () => {
         instrumentId: instrument.id,
         period: 'D' as const,
         adjustment: 'none' as const,
-        barAggregation: 'original' as const,
+        aggregation: 'original' as const,
         timezone: 'Asia/Shanghai',
         data: [],
         olderData: 'unknown' as const,
@@ -174,7 +174,7 @@ describe('SourceRouter', () => {
       instrumentType: baseInstrument.instrumentType,
       period: 'D',
       adjustment: 'none',
-      barAggregation: 'original',
+      aggregation: 'original',
       limit: 500,
       beforeTimestamp: 2,
     })
@@ -203,7 +203,7 @@ describe('SourceRouter', () => {
           instrumentId: 'baostock:stock:600519',
           period: 'D',
           adjustment: 'none',
-          barAggregation: 'original',
+          aggregation: 'original',
           timezone: 'Asia/Shanghai',
           data: [],
           olderData: 'unknown',
@@ -222,7 +222,7 @@ describe('SourceRouter', () => {
         exchange: baseInstrument.exchange,
         period: 'D',
         adjustment: 'none',
-        barAggregation: 'original',
+        aggregation: 'original',
         limit: 500,
       }),
     ).rejects.toMatchObject({
@@ -249,7 +249,7 @@ describe('SourceRouter', () => {
           instrumentId: 'baostock:stock:600519',
           period: 'D',
           adjustment: 'none',
-          barAggregation: 'original',
+          aggregation: 'original',
           timezone: 'Asia/Shanghai',
           data: [],
           olderData: 'unknown',
@@ -268,7 +268,7 @@ describe('SourceRouter', () => {
         exchange: baseInstrument.exchange,
         period: 'D',
         adjustment: 'none',
-        barAggregation: 'original',
+        aggregation: 'original',
         limit: 500,
       }),
     ).rejects.toMatchObject({ code: 'FETCH_FAILED' })
@@ -299,7 +299,7 @@ describe('SourceRouter', () => {
       exchange: baseInstrument.exchange,
       period: 'D',
       adjustment: 'none',
-      barAggregation: 'original',
+      aggregation: 'original',
       limit: 500,
     })
     await expect(promise).rejects.toBeInstanceOf(SourceRoutingError)
@@ -330,7 +330,7 @@ describe('SourceRouter', () => {
         symbol: '600519',
         period: 'D',
         adjustment: 'none',
-        barAggregation: 'original',
+        aggregation: 'original',
         limit: 10,
       }),
     ).rejects.toMatchObject({
@@ -372,7 +372,7 @@ describe('SourceRouter', () => {
         symbol: '600519',
         period: 'D',
         adjustment: 'none',
-        barAggregation: 'original',
+        aggregation: 'original',
         limit: 10,
       }),
     ).rejects.toMatchObject({ code: 'FETCH_FAILED' })
@@ -386,7 +386,7 @@ describe('SourceRouter', () => {
         instrumentId: instrument.id,
         period: 'D',
         adjustment: 'none',
-        barAggregation: 'original',
+        aggregation: 'original',
         timezone: 'Asia/Shanghai',
         data: [],
         olderData: 'unknown',
@@ -405,7 +405,7 @@ describe('SourceRouter', () => {
       exchange: baseInstrument.exchange,
       period: 'D',
       adjustment: 'none',
-      barAggregation: 'original',
+      aggregation: 'original',
       limit: 10,
     })
 
@@ -422,7 +422,7 @@ describe('SourceRouter', () => {
         instrumentId: instrument.id,
         period: 'D',
         adjustment: 'none',
-        barAggregation: 'original',
+        aggregation: 'original',
         timezone: 'Asia/Shanghai',
         data: [],
         olderData: 'unknown',
@@ -453,7 +453,7 @@ describe('SourceRouter', () => {
       instrumentType: baseInstrument.instrumentType,
       period: 'D',
       adjustment: 'none',
-      barAggregation: 'original',
+      aggregation: 'original',
       limit: 10,
     })
 
@@ -473,7 +473,7 @@ describe('SourceRouter', () => {
         instrumentId: instrument.id,
         period: 'D',
         adjustment: 'none',
-        barAggregation: 'original',
+        aggregation: 'original',
         timezone: 'Asia/Shanghai',
         data: [],
         olderData: 'unknown',
@@ -508,7 +508,7 @@ describe('SourceRouter', () => {
       instrumentType: baseInstrument.instrumentType,
       period: 'D',
       adjustment: 'none',
-      barAggregation: 'original',
+      aggregation: 'original',
       limit: 10,
     })
 
@@ -539,7 +539,7 @@ describe('SourceRouter', () => {
           instrumentId: instrument.id,
           period: 'D' as const,
           adjustment: 'none' as const,
-          barAggregation: 'original' as const,
+          aggregation: 'original' as const,
           timezone: 'Asia/Shanghai',
           data: [],
           olderData: 'unknown' as const,
@@ -556,7 +556,7 @@ describe('SourceRouter', () => {
       instrumentType: unknownInstrument.instrumentType,
       period: 'D',
       adjustment: 'none',
-      barAggregation: 'original',
+      aggregation: 'original',
       limit: 500,
     })
 

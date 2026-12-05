@@ -18,7 +18,7 @@ const instrument: InstrumentDescriptor = {
   name: 'Bitcoin',
   instrumentType: InstrumentType.Crypto,
   exchange: 'BINANCE',
-  sessionId: 'binance',
+  marketModelId: 'binance',
   providerRef: { network: 'mainnet' },
   tickSize: 0.01,
   lotSize: 0.001,
@@ -71,7 +71,7 @@ describe('symbolSpec', () => {
     expect(item.id).toBe(
       legacyInstrumentId('binance', 'BTCUSDT', 'BINANCE', { network: 'mainnet' }),
     )
-    expect(item).toMatchObject({ name: 'Bitcoin', sessionId: 'binance' })
+    expect(item).toMatchObject({ name: 'Bitcoin', marketModelId: 'binance' })
   })
 
   it('直接返回业务品种自带的统一品种模型', () => {

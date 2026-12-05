@@ -58,14 +58,20 @@ function scheduleMergeWindow(run: () => void): () => void {
 /** 创建共享运行时；所有资源由本对象持有并释放。 */
 export function createMarketRuntime(options: MarketRuntimeOptions): MarketRuntime {
   const marketSessions = new MarketSessionRegistry()
-  const applySessions = (): void =>
+  const applySessions = (): void => {
+    const health = options.market.health.state.peek()
     applyMarketSessions(
       marketSessions,
-      options.market.registry.getAll().map((provider) => provider.source),
+      options.market.registry.getAll().map((provider) => ({
+        ...provider.source,
+        marketModels: health[provider.source.id]?.marketModels ?? provider.source.marketModels,
+      })),
       options.marketSessions,
     )
+  }
   applySessions()
   const unsubscribeSessions = options.market.registry.state.subscribe(applySessions)
+  const unsubscribeHealth = options.market.health.state.subscribe(applySessions)
 
   const data = createMarketDataService({
     registry: options.market.registry,
@@ -161,6 +167,7 @@ export function createMarketRuntime(options: MarketRuntimeOptions): MarketRuntim
       disposed = true
       unsubscribeDefinitions()
       unsubscribeSessions()
+      unsubscribeHealth()
       unsubscribeBars()
       feedPump.dispose()
       diagnostics.dispose()

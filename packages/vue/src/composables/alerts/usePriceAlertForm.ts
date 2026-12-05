@@ -130,7 +130,7 @@ export function usePriceAlertForm(
   const defaultSession = String(input('activeSession').default)
   const sessions = options('activeSession').map((option) => ({
     ...option,
-    disabled: option.id !== defaultSession && spec.instrument.sessionId === undefined,
+    disabled: option.id !== defaultSession && spec.instrument.marketModelId === undefined,
   }))
   const periods = spec.instrument.capabilities.bars?.periods
   if (!periods?.some((period) => period === spec.period)) throw new Error(`品种不支持周期 ${spec.period}`)
