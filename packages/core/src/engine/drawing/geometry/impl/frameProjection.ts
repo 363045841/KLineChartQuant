@@ -57,7 +57,7 @@ type MutableDrawingFrameProjection = {
 /** 基于当前帧坐标服务解析锚点屏幕坐标，分时与 K 线共用同一映射。 */
 function createToScreen(context: RenderContext): (anchor: ResolvedDrawingAnchor) => Point {
   return (anchor) => ({
-    x: context.coordinates.logicalToX(anchor.index) ?? Number.NaN,
+    x: context.coordinates.indexToX(anchor.index) ?? Number.NaN,
     // 垂直线没有价格轴，纵向坐标按不可用处理；绘制只消费 x。
     y:
       anchor.type === 'vertical'
@@ -75,7 +75,7 @@ function createProjection(context: RenderContext): DrawingProjection {
     plotWidth: context.viewport.plotWidth,
     paneHeight: context.pane.height,
     scrollLeft: context.viewport.scrollLeft,
-    xOf: (index) => context.coordinates.logicalToX(index) ?? Number.NaN,
+    xOf: (index) => context.coordinates.indexToX(index) ?? Number.NaN,
     yOf: (price) => context.coordinates.priceToY(price) ?? Number.NaN,
   }
 }
@@ -104,14 +104,16 @@ function resolveAnchorForFrame(
 ): ResolvedDrawingAnchor {
   if (anchor.logicalIndex !== undefined) return { ...anchor, index: anchor.logicalIndex }
   const timestamp = parseAnchorTime(anchor.time)
+  const slot = timestamp === undefined ? null : context.coordinates.timeToSlot(timestamp)
+  // 锚点统一落回数据索引：bar_time 保留槽位内的分数，bar_index 吸附到最近真实 bar。
   return {
     ...anchor,
     index:
-      timestamp === undefined
+      slot === null
         ? Number.NaN
-        : ((drawing.xloc === 'bar_time'
-            ? context.coordinates.timeToLogical(timestamp)
-            : context.coordinates.timeToSlot(timestamp)) ?? Number.NaN),
+        : drawing.xloc === 'bar_time'
+          ? context.coordinates.indexAtSlot(slot)
+          : context.coordinates.nearestIndexAtSlot(slot),
   }
 }
 
@@ -240,7 +242,8 @@ function resolveAnchorTimestamp(
   anchor: ResolvedDrawingAnchor,
   context: RenderContext,
 ): number | null {
-  if (anchor.logicalIndex !== undefined) return context.coordinates.logicalToTime(anchor.index)
+  if (anchor.logicalIndex !== undefined)
+    return context.coordinates.slotToTime(context.coordinates.slotOfIndex(anchor.index))
   const parsed = typeof anchor.time === 'string' ? Date.parse(anchor.time) : anchor.time
   return parsed !== undefined && Number.isFinite(parsed) ? parsed : null
 }

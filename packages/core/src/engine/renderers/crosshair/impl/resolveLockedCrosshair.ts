@@ -23,14 +23,14 @@ export function resolveLockedCrosshair(
   lock: CrosshairLock,
   coordinates: FrameCoordinates,
 ): LockedCrosshairProjection | null {
-  const logical = coordinates.timeToLogical(lock.timestamp)
-  if (logical === null) return null
+  const exact = coordinates.timeToSlot(lock.timestamp)
+  if (exact === null) return null
 
-  const slot = resolveLockedSlot(logical, coordinates.seriesInterval, lock.intervalMs)
+  const slot = resolveLockedSlot(exact, coordinates.seriesInterval, lock.intervalMs)
   if (slot < 0) return null
   if (!coversLockedTime(coordinates.slotToTime(slot), lock, coordinates.seriesInterval)) return null
 
-  const x = coordinates.logicalToX(slot)
+  const x = coordinates.slotToX(slot)
   return x === null ? null : { index: slot, x }
 }
 

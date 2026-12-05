@@ -148,8 +148,8 @@ export function frameTimeTicks(request: TimeTickRequest): readonly TimeTick[] {
   const { projection, firstIndex, lastIndex, unit, timeZone, target } = request
   if (!Number.isFinite(firstIndex) || !Number.isFinite(lastIndex) || lastIndex < firstIndex)
     return EMPTY
-  const from = projection.logicalToTime(firstIndex)
-  const to = projection.logicalToTime(lastIndex)
+  const from = projection.slotToTime(firstIndex)
+  const to = projection.slotToTime(lastIndex)
   if (from === null || to === null || to <= from) return EMPTY
 
   const offsetMs = zoneOffsetMs((from + to) / 2, timeZone)
@@ -159,11 +159,11 @@ export function frameTimeTicks(request: TimeTickRequest): readonly TimeTick[] {
   const ticks: TimeTick[] = []
   let previousIndex = -1
   for (const boundary of boundaries) {
-    const logical = projection.timeToLogical(boundary - offsetMs)
+    const logical = projection.timeToSlot(boundary - offsetMs)
     if (logical === null) continue
     const index = Math.ceil(logical - SNAP_EPSILON)
     if (index < minIndex || index > maxIndex || index === previousIndex) continue
-    const time = projection.logicalToTime(index)
+    const time = projection.slotToTime(index)
     if (time === null) continue
     previousIndex = index
     ticks.push(createTick(index, time, offsetMs, unit))

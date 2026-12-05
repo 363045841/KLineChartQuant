@@ -57,13 +57,13 @@ export function snapPointer(
 
   const coordinates = adapter.getCoordinates(pane.paneId)
   if (!coordinates) return null
-  const logicalIndex = coordinates.xToSlot(x)
-  if (logicalIndex === null) return null
-  const barIndex = Math.min(Math.max(logicalIndex, 0), data.length - 1)
+  const slot = coordinates.xToSlot(x)
+  if (slot === null) return null
+  const barIndex = Math.min(Math.max(Math.round(slot), 0), data.length - 1)
   const bar = data[barIndex]
   if (bar === undefined) return null
 
-  const barX = coordinates.logicalToX(barIndex)
+  const barX = coordinates.indexToX(barIndex)
   if (barX === null) return null
   const queryX = barX
 

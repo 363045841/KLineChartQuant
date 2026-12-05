@@ -129,7 +129,7 @@ function createProjection(
     plotWidth: viewport.plotWidth,
     paneHeight: pane.height,
     scrollLeft: viewport.scrollLeft,
-    xOf: (index) => coordinates.logicalToX(index) ?? Number.NaN,
+    xOf: (index) => coordinates.indexToX(index) ?? Number.NaN,
     yOf: (price) => coordinates.priceToY(price) ?? Number.NaN,
   }
 }

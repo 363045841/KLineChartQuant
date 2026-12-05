@@ -472,7 +472,7 @@ export class DragHandler {
     if (!requireDrawingType(drawing.kind).clampBodyToDataEnd) return dx
     const lastX = adapter
       .getCoordinates(drawing.paneId)
-      ?.logicalToX(adapter.getDrawingData().length - 1)
+      ?.indexToX(adapter.getDrawingData().length - 1)
     if (lastX === undefined || lastX === null) return dx
     return drawing.anchors.reduce((offset, anchor) => {
       const screen = anchorToScreen(anchor, drawing.paneId, adapter)

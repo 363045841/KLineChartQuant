@@ -80,7 +80,7 @@ describe('resolveLockedCrosshair', () => {
     const coordinates = coordinatesOf(bars)
     const result = resolveLockedCrosshair(lock, coordinates)
     expect(result?.index).toBe(expected)
-    expect(result?.x).toBe(coordinates.logicalToX(expected))
+    expect(result?.x).toBe(coordinates.slotToX(expected))
   })
 
   it('切到更粗周期时未来时间仍落在外推桶', () => {

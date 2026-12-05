@@ -35,7 +35,7 @@ export function createSeriesTimeProjection(
   const lastTime = data[lastIndex]?.timestamp
 
   /** 时间 → 连续槽位；真实行情之间按槽位插值，两端按常规槽距外推。 */
-  function timeToLogical(timestamp: number): number | null {
+  function timeToSlot(timestamp: number): number | null {
     if (!Number.isFinite(timestamp) || firstTime === undefined || lastTime === undefined)
       return null
     if (timestamp < firstTime) return interval > 0 ? finite((timestamp - firstTime) / interval) : null
@@ -61,7 +61,7 @@ export function createSeriesTimeProjection(
   }
 
   /** 连续槽位 → 时间；真实行情之间按槽位插值，两端按常规槽距外推。 */
-  function logicalToTime(index: number): number | null {
+  function slotToTime(index: number): number | null {
     if (!Number.isFinite(index) || firstTime === undefined || lastTime === undefined) return null
     if (index < 0) return interval > 0 ? finite(firstTime + index * interval) : null
     if (index > lastSlot) return interval > 0 ? finite(lastTime + (index - lastSlot) * interval) : null
@@ -80,5 +80,5 @@ export function createSeriesTimeProjection(
     return finite(start + (end - start) * share)
   }
 
-  return Object.freeze({ timeToLogical, logicalToTime })
+  return Object.freeze({ timeToSlot, slotToTime })
 }

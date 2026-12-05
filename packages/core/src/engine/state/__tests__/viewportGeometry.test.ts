@@ -2,13 +2,25 @@
 import { describe, expect, it } from 'vitest'
 
 import { type BarsSelection, SERIES_SELECTION_KIND } from '@/data/buffer/seriesSelection'
-import { KLinePeriod } from '@/data/provider/types'
+import { KLinePeriod, type InstrumentDescriptor } from '@/data/provider/types'
 import { KLINE_DENSITY } from '@/foundation/config/chartSettings'
 import { MAX_GAP_SLOTS, VISIBLE_GAP_SLOTS } from '@/foundation/geometry/barSlots'
 import { ACTIVE_BUFFER_KIND } from '../dataState'
 import { createTestChartStateKernel } from './helpers/createTestChartStateKernel'
 
 const HOUR = 3_600_000
+
+const hourlyInstrument: InstrumentDescriptor = {
+  id: 'gotdx:600000',
+  source: 'gotdx',
+  symbol: '600000',
+  name: '浦发银行',
+  instrumentType: 'stock',
+  exchange: 'SH',
+  tickSize: 0.01,
+  providerRef: {},
+  capabilities: {},
+}
 
 const hourlySelection: BarsSelection = {
   kind: SERIES_SELECTION_KIND.bars,
@@ -49,6 +61,7 @@ describe('viewportGeometry', () => {
     kernel.data.actions.applyActiveBufferSnapshot({
       kind: ACTIVE_BUFFER_KIND.bars,
       selection: hourlySelection,
+      instrument: hourlyInstrument,
       data: hourlyBars(),
       loading: false,
       error: null,

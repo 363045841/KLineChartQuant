@@ -29,9 +29,9 @@ function getTimeOffset(
 ): number | null {
   const coordinates = adapter.getCoordinates(paneId)
   if (!coordinates) return null
-  const index = coordinates.xToLogical(screenX)
+  const index = coordinates.xToIndex(screenX)
   if (index === null) return null
-  const nextX = coordinates.logicalToX(index + 1)
+  const nextX = coordinates.indexToX(index + 1)
   if (nextX === null) return null
   const step = nextX - screenX
   if (!Number.isFinite(step) || step <= 0) return null

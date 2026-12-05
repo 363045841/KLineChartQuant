@@ -108,7 +108,7 @@ export interface AxisLabelScope {
   /** 市场时段：分时十字线时间按交易所时区（十字线时间签）。 */
   readonly marketSession?: MarketSessionConfig
   /** 世界横坐标 → 连续逻辑槽位；五日分时的交易日标签按几何中心定位。 */
-  readonly worldXToLogical: (worldX: number) => number | null
+  readonly worldXToSlot: (worldX: number) => number | null
   /** 本帧时间刻度：文本、主刻度与落点槽位（时间轴刻度）。 */
   readonly timeTicks: readonly TimeTick[]
   /** 五日分时的交易日几何（时间轴刻度）。 */
@@ -122,7 +122,7 @@ export interface AxisLabelScope {
   /** 当前生效的绘图轴标签：正式投影 + 拖动会话投影在边界合并，来源不感知投影拆分。 */
   readonly drawingLabels: readonly AxisLabel[]
   /** 逻辑槽位 → 时间戳；十字线时间文本使用。 */
-  readonly logicalToTime: (index: number) => number | null
+  readonly slotToTime: (slot: number) => number | null
   /** 指标渲染状态：取每个输出在可见窗口内最右侧的有效值（指标输出标签）。 */
   readonly indicatorState: IndicatorRenderStateReader
   /** 主题与配色覆盖：标签底色与文字色。 */

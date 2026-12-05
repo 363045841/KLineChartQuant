@@ -68,7 +68,7 @@ describe('绘图公共坐标适配', () => {
   it('未来时间吸附最近槽位，新落点保存该槽位时间', () => {
     const adapter = createAdapter()
     const coordinates = adapter.getCoordinates('sub')!
-    const futureX = coordinates.logicalToX(3)!
+    const futureX = coordinates.indexToX(3)!
     expect(anchorToScreen({ time: 3500, price: 20 }, 'sub', adapter)).toEqual({
       type: 'point',
       x: futureX,

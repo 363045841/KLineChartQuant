@@ -6,7 +6,7 @@
 
 ```ts
 for (let index = firstIndex; index <= lastIndex; index++) {
-  const key = formatDate(logicalToTime(index)).slice(0, keySize)
+  const key = formatDate(slotToTime(index)).slice(0, keySize)
   if (key !== previousKey) { /* 落一个刻度 */ }
 }
 ```

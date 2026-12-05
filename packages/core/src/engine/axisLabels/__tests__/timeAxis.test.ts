@@ -96,7 +96,7 @@ describe('时间轴刻度消费帧坐标', () => {
   ])('$label 的十字线签使用推导日期', ({ index }) => {
     const context = dailyContext({ start: 90, end: 120 })
     const labels = collectTimeLabels(context, { y: 12, index })
-    const timestamp = context.coordinates.logicalToTime(index)!
+    const timestamp = context.coordinates.slotToTime(index)!
     expect(crosshairTimeText(labels)).toBe(formatter.formatDateWithWeekday(timestamp))
   })
 
@@ -115,7 +115,7 @@ describe('时间轴刻度消费帧坐标', () => {
 
   it('日内十字线签在日期后补齐时分', () => {
     const context = intradayContext({ period: '5', stepMs: 5 * 60 * 1000, count: 12 })
-    const timestamp = context.coordinates.logicalToTime(5)!
+    const timestamp = context.coordinates.slotToTime(5)!
     expect(crosshairTimeText(collectTimeLabels(context, { y: 12, index: 5 }))).toBe(
       formatter.formatDateTimeWithWeekday(timestamp),
     )

@@ -1,5 +1,8 @@
 /**
- * 单帧坐标服务：时间是唯一事实，逻辑槽位与像素都是当前帧的投影。
+ * 单帧坐标服务：时间是唯一事实，槽位、数据索引与像素都是当前帧的投影。
+ *
+ * 横轴有两种语义：槽位是连续坐标（缺口按上限占位），数据索引只用于读取行情。
+ * 对外分别暴露 `slotToX` 与 `indexToX`，调用方按参数含义选择，不能互相顶替。
  *
  * 时间换算委托给 Foundation 的序列时间投影，像素换算只在这里；数据两端的留白
  * 与真实行情因此共用同一套外推规则。
@@ -27,7 +30,7 @@ export interface FrameCoordinateInput {
   readonly dataView: ChartDataView
   readonly priceAxis: {
     priceToY(price: number): number
-    yToPrice(y: number): number
+    yToPrice(price: number): number
   }
 }
 
@@ -36,15 +39,10 @@ function finite(value: number): number | null {
   return Number.isFinite(value) ? value : null
 }
 
-/** 连续位置取最近整数槽位；取整只影响显示位置，不改变时间。 */
-function nearestSlot(value: number | null): number | null {
-  return value === null ? null : Math.round(value)
-}
-
 /**
  * 用一帧快照构造坐标服务。
  *
- * @param input 本帧数据、可见范围、槽位中心、滚动与 Pane 价格轴
+ * @param input 本帧数据、可见范围、中心点、槽位映射、滚动与 Pane 价格轴
  * @returns 只读坐标服务；同一帧的绘图、命中与时间轴共用同一个实例
  */
 export function createFrameCoordinates(input: FrameCoordinateInput): FrameCoordinates {
@@ -55,25 +53,9 @@ export function createFrameCoordinates(input: FrameCoordinateInput): FrameCoordi
   const grid =
     dataView === ChartDataViewId.KLine ? createKLineSlotGrid(kWidth, kGap, dpr) : undefined
 
-  /** 时间 → 连续槽位；与刻度枚举共用同一份插值和外推。 */
-  function timeToLogical(timestamp: number): number | null {
-    return time.timeToLogical(timestamp)
-  }
-
-  /** 连续槽位 → 时间；与刻度枚举共用同一份插值和外推。 */
-  function logicalToTime(index: number): number | null {
-    return time.logicalToTime(index)
-  }
-
-  /** 整数槽位的时间；未来槽位按常规槽距推算，真实行情覆盖后同一时间自动落到真实槽位。 */
-  function slotToTime(index: number): number | null {
-    return Number.isInteger(index) ? logicalToTime(index) : null
-  }
-
-  /** 使用封存的中心点和像素网格，所有图元共享同一投影。 */
-  function logicalToX(index: number): number | null {
+  /** 数据索引 → Pane 局部横坐标；优先用封存中心点，纯留白视口退回槽位网格。 */
+  function indexToX(index: number): number | null {
     if (!Number.isFinite(index)) return null
-    // 纯留白视口没有已绘制的中心点，槽位网格本身仍是唯一横轴依据。
     if (kLineCenters.length === 0)
       return grid === undefined
         ? null
@@ -90,12 +72,19 @@ export function createFrameCoordinates(input: FrameCoordinateInput): FrameCoordi
     })
   }
 
-  /** 视口外的槽位按同一条网格或边缘中心步长反算，与投影互为逆运算。 */
-  function extrapolateLogical(x: number, fromRight: boolean): number | null {
+  /** 连续槽位 → Pane 局部横坐标；缺口留白由槽位网格表达。 */
+  function slotToX(slot: number): number | null {
+    if (!Number.isFinite(slot)) return null
+    if (grid) return finite(worldXToScreenX(slotWorldX(grid, slot), scrollLeft, dpr))
+    return indexToX(slots.indexAtSlot(slot))
+  }
+
+  /** 视口外的索引按同一条网格或边缘中心步长反算，与投影互为逆运算。 */
+  function extrapolateIndex(x: number, fromRight: boolean): number | null {
     // 视口外只有槽位是连续的：先回到槽位，再由映射换算成数据索引。
     if (grid) return finite(slots.indexAtSlot((x + scrollLeft - grid.origin) / grid.step))
     const edgeIndex = fromRight ? range.start + kLineCenters.length - 1 : range.start
-    const edgeX = logicalToX(edgeIndex)
+    const edgeX = indexToX(edgeIndex)
     const edgeCenter = fromRight ? kLineCenters[kLineCenters.length - 1] : kLineCenters[0]
     const neighbor = fromRight ? kLineCenters[kLineCenters.length - 2] : kLineCenters[1]
     if (edgeX === null || edgeCenter === undefined) return null
@@ -104,7 +93,7 @@ export function createFrameCoordinates(input: FrameCoordinateInput): FrameCoordi
   }
 
   /** 实际显示的相邻中心之间反算，保留大周期内的分数位置。 */
-  function xToLogical(x: number): number | null {
+  function xToIndex(x: number): number | null {
     if (!Number.isFinite(x)) return null
     if (kLineCenters.length === 0)
       return grid === undefined
@@ -112,41 +101,55 @@ export function createFrameCoordinates(input: FrameCoordinateInput): FrameCoordi
         : finite(slots.indexAtSlot((x + scrollLeft - grid.origin) / grid.step))
     const start = range.start
     const end = start + kLineCenters.length - 1
-    const startX = logicalToX(start)
-    const endX = logicalToX(end)
+    const startX = indexToX(start)
+    const endX = indexToX(end)
     if (startX === null || endX === null) return null
     const left = Math.min(startX, endX)
     const right = Math.max(startX, endX)
-    if (x < left) return extrapolateLogical(x, false)
-    if (x > right) return extrapolateLogical(x, true)
+    if (x < left) return extrapolateIndex(x, false)
+    if (x > right) return extrapolateIndex(x, true)
     let low = start
     let high = end
     while (low <= high) {
       const middle = (low + high) >> 1
-      const center = logicalToX(middle)
+      const center = indexToX(middle)
       if (center === null) return null
       if (center === x) return middle
       if (center < x) low = middle + 1
       else high = middle - 1
     }
     const lower = low - 1
-    const first = logicalToX(lower)
-    const second = logicalToX(lower + 1)
+    const first = indexToX(lower)
+    const second = indexToX(lower + 1)
     return first === null || second === null || second <= first
       ? null
       : finite(lower + (x - first) / (second - first))
   }
 
+  /**
+   * Pane 局部横坐标 → 连续槽位；指针吸附时由调用方取整。
+   *
+   * 与 `slotToX` 共用同一条数据索引映射，而不是直接读网格：中心点缺失时
+   * （纯留白视口或坐标不可用）必须与正向投影一样返回空，不能凭空给出位置。
+   */
+  function xToSlot(x: number): number | null {
+    if (!Number.isFinite(x)) return null
+    const index = xToIndex(x)
+    return index === null ? null : slots.slotOfIndex(index)
+  }
+
   return Object.freeze({
     seriesInterval: resolveSeriesInterval(data),
-    timeToLogical,
-    timeToSlot: (timestamp: number) => nearestSlot(timeToLogical(timestamp)),
-    logicalToTime,
-    slotToTime,
-    logicalToX,
-    xToLogical,
-    xToSlot: (x: number) => nearestSlot(xToLogical(x)),
+    timeToSlot: (timestamp: number) => time.timeToSlot(timestamp),
+    slotToTime: (slot: number) => time.slotToTime(slot),
+    slotOfIndex: (index: number) => slots.slotOfIndex(index),
+    indexAtSlot: (slot: number) => slots.indexAtSlot(slot),
+    nearestIndexAtSlot: (slot: number) => slots.nearestIndexAtSlot(slot),
+    indexToX,
+    slotToX,
+    xToIndex,
+    xToSlot,
     priceToY: (price: number) => finite(priceAxis.priceToY(price)),
-    yToPrice: (y: number) => finite(priceAxis.yToPrice(y)),
+    yToPrice: (price: number) => finite(priceAxis.yToPrice(price)),
   })
 }
