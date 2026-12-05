@@ -1,25 +1,18 @@
 /**
  * 绘图工具的展示图标表。
  *
- * 旧工具沿用既有 tabler 图标；线条、江恩与形态工具使用自绘 SVG 规格。
- * 自绘图标只允许描边 path 与端点圆：无填充面、无虚线、无箭头，渲染器也不提供这些能力。
+ * 旧工具沿用既有 tabler 图标；线条、通道、测量与斐波那契扩展、江恩、形态工具使用自绘 SVG 规格。
+ * 自绘图标只允许描边 path、语义虚线与端点圆：无填充面、无箭头。
  */
 
-import type {
-  DrawingKind,
-  DrawingToolbarGroupId,
-} from '@363045841yyt/klinechart-core/engine/drawing'
+import type { DrawingKind } from '@363045841yyt/klinechart-core/engine/drawing'
 import { type Component, defineComponent, h } from 'vue'
 import IconTablerAlignJustified from '~icons/tabler/align-justified'
-import IconTablerAngle from '~icons/tabler/angle'
 import IconTablerArrowUpRight from '~icons/tabler/arrow-up-right'
-import IconTablerChartDots3 from '~icons/tabler/chart-dots-3'
-import IconTablerChartLine from '~icons/tabler/chart-line'
 import IconTablerCircle from '~icons/tabler/circle'
 import IconTablerEqual from '~icons/tabler/equal'
 import IconTablerOvalVertical from '~icons/tabler/oval-vertical'
 import IconTablerRectangleVertical from '~icons/tabler/rectangle-vertical'
-import IconTablerRuler from '~icons/tabler/ruler'
 import IconTablerShape from '~icons/tabler/shape'
 import IconTablerTriangle from '~icons/tabler/triangle'
 import IconTablerTypography from '~icons/tabler/typography'
@@ -45,25 +38,35 @@ interface DrawingIconDot {
   readonly r: number
 }
 
-/** 自绘图标规格：描边路径 + 可选的端点圆。 */
+/** 自绘图标规格：描边路径 + 可选语义虚线 + 可选端点圆。 */
 export interface DrawingIconSpec {
   readonly paths: readonly string[]
+  /** 与图元线型一致的语义虚线；目前只用于回归中轨。 */
+  readonly dashedPaths?: readonly string[]
   readonly dots?: readonly DrawingIconDot[]
 }
 
 /** 构造端点圆。 */
 const dot = (cx: number, cy: number, r = 1.6): DrawingIconDot => ({ cx, cy, r })
 
-/** 构造图标规格。 */
-const icon = (paths: readonly string[], dots: readonly DrawingIconDot[] = []): DrawingIconSpec => ({
+/** 构造图标规格；虚线只用于与图元一致的语义线。 */
+const icon = (
+  paths: readonly string[],
+  dots: readonly DrawingIconDot[] = [],
+  dashedPaths: readonly string[] = [],
+): DrawingIconSpec => ({
   paths,
   ...(dots.length === 0 ? {} : { dots }),
+  ...(dashedPaths.length === 0 ? {} : { dashedPaths }),
 })
+
+/** 语义虚线的节奏；与 24×24 图标放在一起时仍能分辨出断点。 */
+const DASHED_STROKE = '3 3'
 
 /**
  * 把图标规格包成一个组件。
  *
- * 规格只允许 path 与端点 circle：调用方无法混入填充面、dasharray 或箭头，
+ * 规格只允许描边 path、语义虚线与端点圆：调用方无法混入填充面或箭头，
  * 图标语言由类型而不是约定保证。
  */
 function glyph(spec: DrawingIconSpec): Component {
@@ -75,6 +78,13 @@ function glyph(spec: DrawingIconSpec): Component {
       () =>
         h('svg', { ...GLYPH_ATTRIBUTES, ...attrs }, [
           ...spec.paths.map((d, index) => h('path', { key: `path-${index}`, d })),
+          ...(spec.dashedPaths ?? []).map((d, index) =>
+            h('path', {
+              key: `dashed-${index}`,
+              d,
+              'stroke-dasharray': DASHED_STROKE,
+            }),
+          ),
           ...(spec.dots ?? []).map(({ cx, cy, r }, index) =>
             h('circle', {
               key: `dot-${index}`,
@@ -90,22 +100,28 @@ function glyph(spec: DrawingIconSpec): Component {
 }
 
 /** 趋势线：斜线 + 两个定义点。 */
-const TREND_LINE_ICON = icon(['M5 18L19 6'], [dot(5, 18), dot(19, 6)])
+const TREND_LINE_ICON = icon(['M5 19L19 5'], [dot(5, 19), dot(19, 5)])
 
 /** 射线：起点圆 + 向右上无限延伸。 */
-const RAY_ICON = icon(['M5 19L21 5'], [dot(5, 19)])
+const RAY_ICON = icon(['M5 19L21 3'], [dot(5, 19)])
 
 /** 延长线：整条线穿出边界，两个定义点在中间。 */
 const EXTENDED_LINE_ICON = icon(['M3 21L21 3'], [dot(9, 15), dot(15, 9)])
 
 /** 水平线：有限跨度 + 两个端点。 */
-const HORIZONTAL_LINE_ICON = icon(['M5 12H19'], [dot(5, 12), dot(19, 12)])
+const HORIZONTAL_LINE_ICON = icon(
+  ['M4 4H20V20H4Z', 'M5 12H19'],
+  [dot(5, 12), dot(19, 12)],
+)
 
 /** 水平射线：起点圆 + 向右延伸。 */
-const HORIZONTAL_RAY_ICON = icon(['M5 12H21'], [dot(5, 12)])
+const HORIZONTAL_RAY_ICON = icon(['M4 4H20V20H4Z', 'M5 12H20'], [dot(5, 12)])
 
 /** 垂直线：有限跨度 + 两个端点。 */
-const VERTICAL_LINE_ICON = icon(['M12 5V19'], [dot(12, 5), dot(12, 19)])
+const VERTICAL_LINE_ICON = icon(
+  ['M4 4H20V20H4Z', 'M12 5V19'],
+  [dot(12, 5), dot(12, 19)],
+)
 
 /** 十字线：四臂在中心留空 + 中心圆。 */
 const CROSS_LINE_ICON = icon(['M12 3V8', 'M12 16V21', 'M3 12H8', 'M16 12H21'], [dot(12, 12, 1.4)])
@@ -122,15 +138,28 @@ const TREND_ANGLE_ICON = icon(
   [dot(4, 19), dot(17, 6)],
 )
 
-/** 江恩箱：价格/时间网格 + 一条对角线。 */
+/** 平滑顶底：水平边 + 斜边；两条线各带两个端点圆，斜边复用趋势线端点。 */
+const FLAT_LINE_ICON = icon(
+  ['M4 2H20', 'M4 18L20 6'],
+  [dot(4, 2), dot(20, 2), dot(4, 18), dot(20, 6)],
+)
+
+/** 回归趋势：两条实线上下轨 + 中轨虚线；中轨不画端点圆。 */
+const REGRESSION_CHANNEL_ICON = icon(
+  ['M7 15L17 5', 'M7 19L19 7'],
+  [],
+  ['M5 19L19 5'],
+)
+
+/** 江恩箱：价格/时间网格 + 一条对角线；外框与江恩方同为 16×16 正方形。 */
 const GANN_BOX_PATHS = [
-  'M4 5H20V19H4Z',
-  'M9.3 5V19M14.7 5V19M4 9.7H20M4 14.3H20',
-  'M4 19L20 5',
+  'M4 4H20V20H4Z',
+  'M9.3 4V20M14.7 4V20M4 9.3H20M4 14.7H20',
+  'M4 20L20 4',
 ] as const
 
-/** 江恩扇：从同一原点发出的多条射线。 */
-const GANN_FAN_PATHS = ['M5 19H21M5 19L21 14M5 19L21 9M5 19L21 4M5 19L13 4'] as const
+/** 江恩扇：从同一原点发出的多条射线；端点包络为 16×16 正方形。 */
+const GANN_FAN_PATHS = ['M5 19H21M5 19L21 14M5 19L21 9M5 19L21 3M5 19L13 3'] as const
 
 /** 江恩方：网格 + 角度线 + 同心四分之一椭圆。 */
 const GANN_SQUARE_PATHS = [
@@ -157,16 +186,16 @@ const ABCD_PATHS = ['M4 18L9 6L14 15L20 5'] as const
 const HEAD_SHOULDERS_PATHS = ['M3 18L6 10L9 15L12 4L15 15L18 10L21 18'] as const
 
 /** 测量框：上下边界 + 左右刻度 + 中线。 */
-const DATE_PRICE_RANGE_PATHS = ['M5 6H19M5 18H19M7 6V18M17 6V18M7 12H17'] as const
+const DATE_PRICE_RANGE_PATHS = ['M4 4H20M4 20H20M6 4V20M18 4V20M6 12H18'] as const
 
-/** 多空计划：风险/收益两块区域 + 中间入场线。 */
-const POSITION_PATHS = ['M4 6H20V11H4Z', 'M4 13H20V18H4Z', 'M4 12H20'] as const
+/** 多空计划：上下两个等分矩形。 */
+const POSITION_PATHS = ['M4 4H20V11H4Z', 'M4 13H20V20H4Z'] as const
 
 /** 二点斐波那契扩展：摆动 + 向右的目标线。 */
-const FIB_EXTENSION_PATHS = ['M4 18L10 6L16 12', 'M16 8H21M16 12H21M16 16H21'] as const
+const FIB_EXTENSION_PATHS = ['M4 20L10 3L16 11', 'M16 7H21M16 11H21M16 15H21'] as const
 
 /** 趋势斐波那契扩展：三点摆动 + 从 C 向右的目标线。 */
-const FIB_EXTENSION_TREND_PATHS = ['M4 18L8 8L12 14L17 5', 'M17 8H22M17 12H22M17 16H22'] as const
+const FIB_EXTENSION_TREND_PATHS = ['M4 20L8 6L12 14L17 2', 'M17 6H22M17 10H22M17 14H22'] as const
 
 /** 谐波形态：同一套 XABCD 笔画，用 C/D 的真实位置差异区分。 */
 const GARTLEY_PATHS = ['M3 17L8 6L11 13L15 5L19 13'] as const
@@ -175,12 +204,6 @@ const BUTTERFLY_PATHS = ['M3 14L8 5L11 12L15 4L20 20'] as const
 const CRAB_PATHS = ['M3 12L8 4L11 11L15 3L21 21'] as const
 const SHARK_PATHS = ['M3 15L8 5L11 12L17 4L20 12'] as const
 const CYPHER_PATHS = ['M3 16L9 6L12 13L18 3L20 14'] as const
-
-/** 形态分组：一个完整的 XABCD 折线。 */
-const PATTERNS_GROUP_PATHS = ['M3 18L7 6L11 13L15 5L21 16'] as const
-
-/** 斐波那契分组：摆动 + 水平档位。 */
-const FIBONACCI_GROUP_PATHS = ['M4 18L10 6L16 14', 'M4 10H21M4 14H21M4 18H21'] as const
 
 /** 自绘工具与线条工具的图标规格；测试据此校验 path/circle 契约。 */
 export const DRAWING_TOOL_ICON_SPECS = {
@@ -193,6 +216,8 @@ export const DRAWING_TOOL_ICON_SPECS = {
   'cross-line': CROSS_LINE_ICON,
   'info-line': INFO_LINE_ICON,
   trendangle: TREND_ANGLE_ICON,
+  'flat-line': FLAT_LINE_ICON,
+  'regression-channel': REGRESSION_CHANNEL_ICON,
   'gann-box': { paths: GANN_BOX_PATHS },
   'gann-fan': { paths: GANN_FAN_PATHS },
   'gann-square': { paths: GANN_SQUARE_PATHS },
@@ -225,8 +250,8 @@ export const DRAWING_TOOL_ICONS: Record<DrawingKind, Component> = {
   'info-line': glyph(DRAWING_TOOL_ICON_SPECS['info-line']),
   trendangle: glyph(DRAWING_TOOL_ICON_SPECS.trendangle),
   'parallel-channel': IconTablerEqual,
-  'regression-channel': IconTablerChartDots3,
-  'flat-line': IconTablerAngle,
+  'regression-channel': glyph(DRAWING_TOOL_ICON_SPECS['regression-channel']),
+  'flat-line': glyph(DRAWING_TOOL_ICON_SPECS['flat-line']),
   'disjoint-channel': IconTablerX,
   'fib-retracement': IconTablerAlignJustified,
   rectangle: IconTablerShape,
@@ -256,13 +281,4 @@ export const DRAWING_TOOL_ICONS: Record<DrawingKind, Component> = {
   position: glyph(DRAWING_TOOL_ICON_SPECS.position),
   'fib-extension': glyph(DRAWING_TOOL_ICON_SPECS['fib-extension']),
   'fib-extension-trend': glyph(DRAWING_TOOL_ICON_SPECS['fib-extension-trend']),
-}
-
-/** 工具栏一级大类的图标；section 只用文字标题。 */
-export const DRAWING_GROUP_ICONS: Record<DrawingToolbarGroupId, Component> = {
-  lines: IconTablerChartLine,
-  'fibonacci-gann': glyph(icon(FIBONACCI_GROUP_PATHS)),
-  patterns: glyph(icon(PATTERNS_GROUP_PATHS)),
-  measure: IconTablerRuler,
-  shapes: IconTablerTriangle,
 }

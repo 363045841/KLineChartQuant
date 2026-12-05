@@ -29,8 +29,8 @@ export interface LevelListOptions {
   readonly defaults: readonly DrawingLevel[]
   /** 只有真实存在过 `number[]` 档位的种类才开启；开启后 `migrate` 才接受旧形状。 */
   readonly legacyNumbers?: boolean
-  /** 旧 `number[]` 迁移时使用的统一颜色；缺省按调色板分配。 */
-  readonly legacyColor?: string
+  /** 旧 `number[]` 迁移时按比例取色；未命中时回落到调色板。 */
+  readonly colorForRatio?: (ratio: number) => string | undefined
   /** UI 是否允许修改比例；按 ratio 作为标签身份的 Fib 档位为 false。 */
   readonly ratioEditable?: boolean
 }
@@ -120,9 +120,8 @@ export function createLevelListCodec(options: LevelListOptions): TypedParamsCode
       levels: value.map((ratio, index) => ({
         ratio,
         color:
-          options.legacyColor === undefined
-            ? DRAWING_LEVEL_PALETTE[index % DRAWING_LEVEL_PALETTE.length]!
-            : options.legacyColor,
+          options.colorForRatio?.(ratio) ??
+          DRAWING_LEVEL_PALETTE[index % DRAWING_LEVEL_PALETTE.length]!,
         enabled: true,
         label: String(ratio),
       })),

@@ -36,7 +36,7 @@
 
 ### 6. 注册表：唯一工具来源
 
-工具栏 section 由 `DrawingType.group` 声明，section → 一级大类的映射在 `model/impl/drawingToolbar.ts`，工具顺序沿用注册表。Vue 只保留「大类标题/图标」「section 标题」与「kind→图标」的展示映射；新增工具不再改工具栏数组或设置配置。
+工具栏 section 由 `DrawingType.group` 声明，section → 一级大类的映射在 `model/impl/drawingToolbar.ts`，工具顺序沿用注册表。Vue 只保留「大类标题」「section 标题」与「kind→图标」的展示映射，大类图标由组内主工具派生；新增工具不再改工具栏数组或设置配置。
 
 ### 7. 会话：输入过程归交互层
 

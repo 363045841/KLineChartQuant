@@ -9,7 +9,7 @@ import {
 import { migrateDrawingParams } from '../../index'
 import { requireDrawingType } from '../../shape/registry'
 import type { DrawingProjection, ShapeGeometry } from '../../shape/types'
-import type { PointDrawingAnchor, ResolvedDrawingAnchor } from '../../types'
+import type { DrawingKind, PointDrawingAnchor, ResolvedDrawingAnchor } from '../../types'
 
 const HOUR = 3_600_000
 
@@ -168,7 +168,7 @@ describe('fibonacci extensions', () => {
       createLinearProjection(),
     )
     expect(geometry?.segments).toHaveLength(2)
-    expect(geometry?.texts?.map((text) => text.value)).toEqual(['0.0%', '50.0%'])
+    expect(geometry?.texts?.map((text) => text.value)).toEqual(['0 (100.00)', '0.5 (105.00)'])
   })
 
   it('几何层拒绝未经迁移的旧 number[] 档位', () => {
@@ -239,5 +239,39 @@ describe('fibonacci extensions', () => {
     expect(levelSegment(geometry, 0)?.b).toEqual({ x: 100, y: 95 })
     expect(geometry?.segments?.every((segment) => segment.extend === undefined)).toBe(true)
     expect(geometry?.priceRange?.max).toBeCloseTo(131.18, 6)
+  })
+
+  it.each([
+    { kind: 'fib-retracement' as const, anchors: twoPoints },
+    { kind: 'fib-extension' as const, anchors: twoPoints },
+    {
+      kind: 'fib-extension-trend' as const,
+      anchors: [
+        { id: 'a', type: 'point', index: 0, price: 100 },
+        { id: 'b', type: 'point', index: 5, price: 110 },
+        { id: 'c', type: 'point', index: 10, price: 105 },
+      ] satisfies ResolvedDrawingAnchor[],
+    },
+  ])('$kind 使用小数比例 + 价格，并在相邻档位之间填充', ({ kind, anchors }) => {
+    const type = requireDrawingType(kind)
+    const defaults = type.params.defaults()
+    const levels = (Array.isArray(defaults.levels) ? defaults.levels : [])
+      .filter((level) => level.enabled)
+      .sort((a, b) => a.ratio - b.ratio)
+    const geometry = type.geometry(
+      createResolvedDrawing(kind, [...anchors]),
+      createLinearProjection(),
+    )
+    // 比例与价格都不带百分号，格式为 `0.618 (105.00)`。
+    expect(geometry?.texts?.every((text) => !text.value.includes('%'))).toBe(true)
+    expect(geometry?.texts?.[0]?.value).toMatch(/^-?\d+(?:\.\d+)? \(\d+\.\d{2}\)$/)
+    // 相邻档位之间各一块填充，颜色取较高 ratio 档位，横向与档位线同宽。
+    expect(geometry?.areas).toHaveLength(levels.length - 1)
+    expect(geometry?.areas?.map((area) => area.style?.fill)).toEqual(
+      levels.slice(1).map((level) => level.color),
+    )
+    for (const area of geometry?.areas ?? []) {
+      expect(area.points.map((point) => point.x)).toEqual([0, 100, 100, 0])
+    }
   })
 })

@@ -29,6 +29,7 @@ export {
   DRAWING_LEVEL_COLORS,
   DRAWING_LEVEL_PALETTE,
   DRAWING_VALIDATION_COLORS,
+  FIB_FILL_OPACITY,
 } from './drawingColors.js'
 export { darkFoundation, foundationTokens, lightFoundation } from './foundation.js'
 export { mergeTheme } from './mergeTheme.js'

@@ -13,19 +13,27 @@
 
 ## 图标
 
-- 旧工具沿用既有 tabler 图标；线条、江恩与形态工具使用自绘 SVG 规格，规格为 24×24、2px 描边、`currentColor`。工具栏大类图标沿用 tabler，测量大类用 `ruler`。
-- 自绘图标只接受 path 与端点圆：path 无填充、无虚线、无箭头；端点圆只做锚点/中心标记，`fill: currentColor`。头肩图标只有三峰轮廓，不加颈线。
-- 图标表集中在 `packages/vue/src/components/toolbar/icons/drawingToolIcons.ts`；新增 kind 时补一条工具图标和（如有）分组图标，工具栏只消费这张表。
+- 旧工具沿用既有 tabler 图标；线条、通道、测量与斐波那契扩展、江恩、形态工具使用自绘 SVG 规格，规格为 24×24、2px 描边、`currentColor`。工具栏不再维护一级大类图标。
+- 自绘图标只接受描边 path、语义虚线与端点圆：path 无填充、无箭头；回归中轨这类与图元线型一致的虚线用 `dashedPaths` 声明；端点圆只做锚点/中心标记，`fill: currentColor`。回归趋势图标不画端点圆，平滑顶底的斜边与水平边都画端点圆。头肩图标只有三峰轮廓，不加颈线。
+- 图标表集中在 `packages/vue/src/components/toolbar/icons/drawingToolIcons.ts`；新增 kind 时补一条工具图标，工具栏只消费这张表。
+- 江恩箱、江恩方与江恩扇的自绘几何包络统一为 16×16 正方形；扇没有外框，按射线端点求包络。
 
 ## 工具栏分组
 
-`model/impl/drawingToolbar.ts` 是唯一布局：`DrawingType.group` 声明 section，section → 一级大类的映射只在 core 维护，工具顺序沿用注册表；Vue 只提供大类标题/图标与 section 标题。
+`model/impl/drawingToolbar.ts` 是唯一布局：`DrawingType.group` 声明 section，section → 一级大类的映射只在 core 维护，工具顺序沿用注册表；Vue 只提供大类标题与 section 标题，大类主按钮的图标、菜单勾选与点击激活都由组的主工具投影派生。
 
 - 线条：线条、通道
 - 斐波那契与江恩：斐波那契、江恩
 - 形态：基础形态、艾略特、谐波
 - 测量：测量
 - 形状：几何形状、标注
+
+### 主工具投影
+
+- 当前工具只有一份：core 的 `drawingTool` 经 `drawingToolId` 进入左栏。组件不再保留 `selectedToolId`，也不把选择写回本地。
+- 每个大类记住上一次 active 的工具；只在 active 离开该大类时写入，作为非活动组主按钮的历史，优先级永远低于 active。
+- 组的主工具 = active 属于该组时用 active；否则用历史；历史缺失时回落到组内首个工具。图标、展开菜单勾选与主按钮点击共用这个结果。
+- 展开菜单的开关、目标组、触发器与锚点收在一个状态对象里；关闭时整体清空。菜单选择事件带 section 级分组 id，左栏据此还原一级组，不依赖打开时的组快照。
 
 ## 形状模型
 
@@ -60,7 +68,9 @@
 - `fib-extension`：2 锚点，按 `A + ratio × (B - A)` 投影，档位线覆盖两个锚点的时间范围。
 - `fib-extension-trend`：3 锚点，按 `C + ratio × (B - A)` 投影，档位线覆盖 A/B/C 的时间范围。
 
-Fib 档位与江恩共用 `shape/levels.ts` 的 level codec，档位价格、屏幕 Y 与锚点 x 范围共用 `shape/levelGeometry.ts`；旧 `params.levels: number[]` 在文档 hydration 时一次性迁移为 level 对象。Fib 的 ratio 是标签身份，设置面板中比例只读，只开放颜色/启用/标签。
+Fib 档位与江恩共用 `shape/levels.ts` 的 level codec，档位价格、屏幕 Y 与锚点 x 范围共用 `shape/levelGeometry.ts`；旧 `params.levels: number[]` 在文档 hydration 时一次性迁移为 level 对象。Fib 的 ratio 是标签身份，设置面板中比例只读，只开放颜色/启用/标签。三个 Fib 工具的默认档位从同一张比例→颜色表取色（0 / 0.236 / 0.382 / 0.5 / 0.618 / 0.786 / 1 / 1.272 / 1.618 / 2.618）；旧 `number[]` 迁移也按比例取色，未知比例才回落到调色板。
+
+Fib 档位读数统一为 `比例小数 (价格)`，三个工具共用同一格式，不使用百分比；文字贴在线左端起点的上方。相邻启用档位之间按 ratio 升序生成填充带：横向与档位线同宽，颜色取较高 ratio 档位的颜色，透明度使用 `FIB_FILL_OPACITY`（0.06，与 Vela 对齐）；回撤、二点扩展与趋势扩展都填充。
 
 `params` 现在支持 `number` / `boolean` / `levelList` 三种字段，设置面板统一渲染；Agent 的 `drawings_write` 也透传 `params`，并在同一次 patch 中先解析参数再校验标签。
 

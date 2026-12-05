@@ -9,6 +9,9 @@ export const DEFAULT_DRAWING_STROKE = '#2962ff'
 /** 通道类图元未显式指定填充透明度时的缺省填充。 */
 export const DEFAULT_DRAWING_FILL_OPACITY = 0.1
 
+/** 斐波那契相邻档位之间的填充透明度；与 Vela 的 0.06 对齐。 */
+export const FIB_FILL_OPACITY = 0.06
+
 /** 江恩与斐波那契档位使用的有序调色板。 */
 export const DRAWING_LEVEL_COLORS = Object.freeze({
   red: '#ef5350',
@@ -20,9 +23,10 @@ export const DRAWING_LEVEL_COLORS = Object.freeze({
   blue: '#42a5f5',
   aqua: '#00bcd4',
   purple: '#ab47bc',
+  pink: '#ec407a',
 })
 
-/** 档位调色板的稳定顺序；形状按档位下标取色。 */
+/** 江恩档位与旧 Fib `number[]` 迁移使用的有序调色板。 */
 export const DRAWING_LEVEL_PALETTE: readonly string[] = Object.freeze(
   Object.values(DRAWING_LEVEL_COLORS),
 )

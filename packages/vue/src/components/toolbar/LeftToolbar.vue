@@ -28,27 +28,31 @@
     <span class="left-toolbar__divider"></span>
 
     <div class="left-toolbar__group">
-      <div v-for="tool in primaryTools" :key="tool.id" class="tool-item">
-        <BaseTooltip :content="tool.title" :disabled="openGroupId !== null">
+      <div v-for="tool in primaryTools" :key="tool.kind === 'tool' ? tool.id : tool.group.id" class="tool-item">
+        <BaseTooltip :content="entryTitle(tool)" :disabled="menuOpen">
           <button
             type="button"
             class="left-toolbar__button"
-            :class="{ active: isActive(tool) }"
-            :aria-label="tool.title"
-            @click="selectTool(tool)"
+            :class="{ active: isEntryActive(tool) }"
+            :aria-label="entryTitle(tool)"
+            @click="selectEntry(tool)"
             @pointerdown.stop
             @pointermove.stop
             @pointerup.stop
           >
-            <component :is="tool.icon" class="tool-icon" aria-hidden="true" />
+            <component :is="entryIcon(tool)" class="tool-icon" aria-hidden="true" />
           </button>
         </BaseTooltip>
-        <BaseTooltip v-if="hasMenu(tool)" :content="`${tool.title}工具`" :disabled="openGroupId !== null">
+        <BaseTooltip
+          v-if="tool.kind === 'drawing-group'"
+          :content="`${entryTitle(tool)}工具`"
+          :disabled="menuOpen"
+        >
           <button
             type="button"
             class="tool-item__expand"
-            :aria-label="`${tool.title}工具`"
-            :aria-expanded="openGroupId === tool.id"
+            :aria-label="`${entryTitle(tool)}工具`"
+            :aria-expanded="openGroup === tool"
             @click="openGroupMenu(tool, $event)"
             @pointerdown.stop
             @pointermove.stop
@@ -64,7 +68,7 @@
 
     <div class="left-toolbar__group">
       <div class="tool-item">
-        <BaseTooltip :content="`磁吸：${magnetSelection.title}`" :disabled="openGroupId !== null">
+        <BaseTooltip :content="`磁吸：${magnetSelection.title}`" :disabled="menuOpen">
           <button
             type="button"
             class="left-toolbar__button"
@@ -79,12 +83,12 @@
             <component :is="magnetSelection.icon" class="tool-icon" aria-hidden="true" />
           </button>
         </BaseTooltip>
-        <BaseTooltip content="磁吸选项" :disabled="openGroupId !== null">
+        <BaseTooltip content="磁吸选项" :disabled="menuOpen">
           <button
             type="button"
             class="tool-item__expand"
             aria-label="磁吸选项"
-            :aria-expanded="openGroupId === magnetGroup.id"
+            :aria-expanded="openGroup === magnetGroup"
             @click="openGroupMenu(magnetGroup, $event)"
             @pointerdown.stop
             @pointermove.stop
@@ -154,7 +158,7 @@
 
     <div class="left-toolbar__group">
       <div class="tool-item">
-        <BaseTooltip :content="selectedDeleteTool.title" :disabled="openGroupId !== null">
+        <BaseTooltip :content="selectedDeleteTool.title" :disabled="menuOpen">
           <button
             type="button"
             class="left-toolbar__button"
@@ -168,12 +172,12 @@
             <component :is="selectedDeleteTool.icon" class="tool-icon" aria-hidden="true" />
           </button>
         </BaseTooltip>
-        <BaseTooltip content="删除选项" :disabled="openGroupId !== null">
+        <BaseTooltip content="删除选项" :disabled="menuOpen">
           <button
             type="button"
             class="tool-item__expand"
             aria-label="删除选项"
-            :aria-expanded="openGroupId === deleteGroup.id"
+            :aria-expanded="openGroup === deleteGroup"
             :disabled="!hasDrawings && !hasIndicators"
             @click="openGroupMenu(deleteGroup, $event)"
             @pointerdown.stop
@@ -234,12 +238,13 @@
   </nav>
 
   <MenuSurface
-    v-bind="groupMenu.bindings.value"
-    :label="openGroup?.title ?? '工具菜单'"
+    :open="menuOpen"
+    :anchor="menuAnchor"
+    :label="openGroup ? entryTitle(openGroup) : '工具菜单'"
     :groups="openGroup ? menuGroups(openGroup) : []"
-    :restore-focus-to="groupTrigger"
+    :restore-focus-to="groupMenu?.trigger ?? null"
+    @update:open="onMenuOpenChange"
     @select="onGroupMenuSelect"
-    @close="openGroupId = null"
   />
 </template>
 
@@ -251,26 +256,25 @@
     CURSOR_DRAWING_TOOL_ID,
     MagnetMode,
   } from '@363045841yyt/klinechart-core/controllers'
-  import {
-    type DrawingGroupId,
-    type DrawingToolbarGroupId,
-    resolveDrawingToolbar,
+  import type {
+    DrawingGroupId,
+    DrawingToolbarGroupId,
   } from '@363045841yyt/klinechart-core/engine/drawing'
   import CommandTooltip from '@vue-src/components/commands/CommandTooltip.vue'
-  import type { DropMenuGroup, DropMenuItem } from '@vue-src/components/common/menu/DropMenu.vue'
+  import type {
+    DropMenuGroup,
+    DropMenuItem,
+    MenuAnchor,
+  } from '@vue-src/components/common/menu/dropMenuTypes.js'
   import MenuSurface from '@vue-src/components/common/menu/MenuSurface.vue'
-  import { useMenuAnchor } from '@vue-src/components/common/menu/useMenuAnchor.js'
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
   import SlidingHighlight from '@vue-src/components/common/SlidingHighlight.vue'
-  import {
-    DRAWING_GROUP_ICONS,
-    DRAWING_TOOL_ICONS,
-  } from '@vue-src/components/toolbar/icons/drawingToolIcons.js'
+  import { DRAWING_TOOL_ICONS } from '@vue-src/components/toolbar/icons/drawingToolIcons.js'
   import { useSlidingHighlight } from '@vue-src/composables/ui/useSlidingHighlight.js'
   import { setCanvasProfilerEnabled } from '@vue-src/debug/canvasProfiler.js'
   import { PROJECT_REPOSITORY_URL } from '@vue-src/productLinks.js'
   import { COMMIT_HASH, COMMIT_TIME, CORE_VERSION, VERSION } from '@vue-src/version.js'
-  import { type Component, computed, ref, shallowRef, watch } from 'vue'
+  import { type Component, computed, ref, shallowRef, toRef, watch } from 'vue'
   import IconTablerArrowsHorizontal from '~icons/tabler/arrows-horizontal'
   import IconTablerBrandGithub from '~icons/tabler/brand-github'
   import IconTablerChevronRight from '~icons/tabler/chevron-right'
@@ -288,103 +292,43 @@
   import IconTablerMathFunction from '~icons/tabler/math-function'
   import IconTablerPencil from '~icons/tabler/pencil'
   import IconTablerPointer from '~icons/tabler/pointer'
-  import IconTablerTrash from '~icons/tabler/trash'
+  import {
+    type DrawingGroupEntry,
+    drawingGroupTools,
+    type ToolbarEntry,
+    type ToolbarOption,
+    useDrawingToolbar,
+  } from './useDrawingToolbar.js'
   import { RANGE_SELECT_UI_TOOL_ID } from './toolbarToolIds.js'
 
-  interface ToolSectionDef {
-    id: string
-    title: string
-    children: ToolDef[]
+  /** 删除组的两条命令。 */
+  type DeleteCommand = 'drawings' | 'indicators'
+
+  /** 磁吸组：子项 id 就是 MagnetMode；组 id 由 kind 唯一确定。 */
+  interface MagnetGroupEntry {
+    readonly kind: 'magnet-group'
+    readonly title: string
+    readonly options: readonly ToolbarOption<MagnetMode>[]
   }
 
-  interface ToolDef {
-    id: string
-    title: string
-    icon: Component
-    children?: ToolDef[]
-    sections?: ToolSectionDef[]
+  /** 删除组：子项是命令而不是绘图工具。 */
+  interface DeleteGroupEntry {
+    readonly kind: 'delete-group'
+    readonly title: string
+    readonly options: readonly ToolbarOption<DeleteCommand>[]
   }
 
-  /** 一级大类标题与图标；section 标题属于展示层。 */
-  const DRAWING_TOOLBAR_META: Record<DrawingToolbarGroupId, { title: string; icon: Component }> = {
-    lines: { title: '线条', icon: DRAWING_GROUP_ICONS.lines },
-    'fibonacci-gann': { title: '斐波那契与江恩', icon: DRAWING_GROUP_ICONS['fibonacci-gann'] },
-    patterns: { title: '形态', icon: DRAWING_GROUP_ICONS.patterns },
-    measure: { title: '测量', icon: DRAWING_GROUP_ICONS.measure },
-    shapes: { title: '形状', icon: DRAWING_GROUP_ICONS.shapes },
-  }
+  type ActionGroupEntry = MagnetGroupEntry | DeleteGroupEntry
+  type MenuGroupEntry = DrawingGroupEntry | ActionGroupEntry
 
-  /** section 标题；工具归属与顺序由 core 的工具栏布局提供。 */
-  const DRAWING_SECTION_TITLES: Record<DrawingGroupId, string> = {
-    lines: '线条',
-    channels: '通道',
-    annotations: '标注',
-    measure: '测量',
-    fibonacci: '斐波那契',
-    shapes: '几何形状',
-    gann: '江恩',
-    patterns: '基础形态',
-    elliott: '艾略特',
-    harmonics: '谐波',
-  }
+  /** 命令组在菜单事件里的稳定 id；绘图大类用 core 的 group.id。 */
+  const MAGNET_GROUP_ID = 'magnet'
+  const DELETE_GROUP_ID = 'delete'
 
-  /** 按 core 工具栏布局生成一级大类与 section；新增 kind 只需要补图标。 */
-  function buildDrawingGroups(): ToolDef[] {
-    return resolveDrawingToolbar().map((group) => {
-      const meta = DRAWING_TOOLBAR_META[group.id]
-      return {
-        id: group.id,
-        title: meta.title,
-        icon: meta.icon,
-        sections: group.sections.map((section) => ({
-          id: section.id,
-          title: DRAWING_SECTION_TITLES[section.id],
-          children: section.tools.map((tool) => ({
-            id: tool.kind,
-            title: tool.label,
-            icon: DRAWING_TOOL_ICONS[tool.kind],
-          })),
-        })),
-      }
-    })
-  }
-
-  /** 一级大类与磁吸/删除组的全部工具；绘图大类走 sections，其余走 children。 */
-  function groupChildren(tool: ToolDef): ToolDef[] {
-    return tool.sections
-      ? tool.sections.flatMap((section) => section.children)
-      : (tool.children ?? [])
-  }
-
-  /** 是否有展开菜单：绘图大类用 sections，磁吸/删除组用 children。 */
-  function hasMenu(tool: ToolDef): boolean {
-    return groupChildren(tool).length > 0
-  }
-
-  const primaryTools: ToolDef[] = [
-    { id: CURSOR_DRAWING_TOOL_ID, title: '光标', icon: IconTablerPointer },
-    { id: BOX_SELECT_DRAWING_TOOL_ID, title: '框选', icon: IconTablerMarquee2 },
-    ...buildDrawingGroups(),
-    { id: RANGE_SELECT_UI_TOOL_ID, title: '区间选择', icon: IconTablerArrowsHorizontal },
-  ]
-  const deleteGroup: ToolDef = {
-    id: 'delete',
-    title: '删除',
-    icon: IconTablerTrash,
-    children: [
-      { id: 'drawings', title: '删除所有绘图', icon: IconTablerEraser },
-      { id: 'indicators', title: '移除所有指标', icon: IconTablerMathFunction },
-    ],
-  }
-  const magnetGroup: ToolDef = {
-    id: 'magnet',
-    title: '磁吸',
-    icon: IconTablerMagnet,
-    children: [
-      { id: MagnetMode.Strong, title: '强磁铁', icon: IconTablerMagnetFilled },
-      { id: MagnetMode.Weak, title: '弱磁铁', icon: IconTablerMagnet },
-      { id: MagnetMode.Off, title: '关闭磁吸', icon: IconTablerMagnetOff },
-    ],
+  /** 当前展开的组菜单；组与触发器同生共死，关闭时整体清空。 */
+  interface GroupMenuState {
+    readonly group: MenuGroupEntry
+    readonly trigger: HTMLElement
   }
 
   const emit = defineEmits<{
@@ -405,7 +349,7 @@
       /** 脚本服务是否就绪；未就绪时按钮常驻但禁用，避免首屏插入按钮挤动下方分组。 */
       scriptsReady?: boolean
       effectiveSettings?: ChartSettings
-      /** Core 当前 drawingTool；工具栏高亮以它为准 */
+      /** Core 当前 drawingTool；图标、勾选与高亮全部由它派生，组件只上报选择意图。 */
       drawingToolId?: string
       magnetMode?: MagnetMode
       continuousDrawing?: boolean
@@ -419,9 +363,117 @@
       isRangeSelectMode?: boolean
     }>(),
     {
+      drawingToolId: CURSOR_DRAWING_TOOL_ID,
       magnetMode: MagnetMode.Off,
       scriptsReady: true,
     },
+  )
+
+  /** 一级大类标题；图标由组内主工具派生，不在展示层维护第二份。 */
+  const DRAWING_TOOLBAR_META: Record<DrawingToolbarGroupId, string> = {
+    lines: '线条',
+    'fibonacci-gann': '斐波那契与江恩',
+    patterns: '形态',
+    measure: '测量',
+    shapes: '形状',
+  }
+
+  /** section 标题；工具归属与顺序由 core 的工具栏布局提供。 */
+  const DRAWING_SECTION_TITLES: Record<DrawingGroupId, string> = {
+    lines: '线条',
+    channels: '通道',
+    annotations: '标注',
+    measure: '测量',
+    fibonacci: '斐波那契',
+    shapes: '几何形状',
+    gann: '江恩',
+    patterns: '基础形态',
+    elliott: '艾略特',
+    harmonics: '谐波',
+  }
+
+  /** 选择模型：active 只来自 prop，组历史由 composable 单向维护。 */
+  const activeToolId = toRef(props, 'drawingToolId')
+  const { groups, primaryTool } = useDrawingToolbar(activeToolId)
+
+  /** 一级按钮：固定 UI 工具 + core 绘图大类 + 区间选择。 */
+  const primaryTools: readonly ToolbarEntry[] = [
+    { kind: 'tool', id: CURSOR_DRAWING_TOOL_ID, title: '光标', icon: IconTablerPointer },
+    { kind: 'tool', id: BOX_SELECT_DRAWING_TOOL_ID, title: '框选', icon: IconTablerMarquee2 },
+    ...groups.map((group): DrawingGroupEntry => ({ kind: 'drawing-group', group })),
+    {
+      kind: 'tool',
+      id: RANGE_SELECT_UI_TOOL_ID,
+      title: '区间选择',
+      icon: IconTablerArrowsHorizontal,
+    },
+  ]
+
+  const DELETE_OPTIONS = {
+    drawings: { id: 'drawings', title: '删除所有绘图', icon: IconTablerEraser },
+    indicators: { id: 'indicators', title: '移除所有指标', icon: IconTablerMathFunction },
+  } satisfies Record<DeleteCommand, ToolbarOption<DeleteCommand>>
+  const deleteGroup: DeleteGroupEntry = {
+    kind: 'delete-group',
+    title: '删除',
+    options: Object.values(DELETE_OPTIONS),
+  }
+
+  const MAGNET_OPTIONS = {
+    [MagnetMode.Strong]: {
+      id: MagnetMode.Strong,
+      title: '强磁铁',
+      icon: IconTablerMagnetFilled,
+    },
+    [MagnetMode.Weak]: { id: MagnetMode.Weak, title: '弱磁铁', icon: IconTablerMagnet },
+    [MagnetMode.Off]: { id: MagnetMode.Off, title: '关闭磁吸', icon: IconTablerMagnetOff },
+  } satisfies Record<MagnetMode, ToolbarOption<MagnetMode>>
+  const magnetGroup: MagnetGroupEntry = {
+    kind: 'magnet-group',
+    title: '磁吸',
+    options: Object.values(MAGNET_OPTIONS),
+  }
+
+  const selectedDeleteCommand = ref<DeleteCommand>('drawings')
+  const selectedDeleteTool = computed(() => DELETE_OPTIONS[selectedDeleteCommand.value])
+  const magnetSelection = computed(() => MAGNET_OPTIONS[props.magnetMode])
+  /** 主按钮下次开启磁吸时恢复的档位（off 不计入）。 */
+  const lastActiveMagnetMode = ref<ActiveMagnetMode>(MagnetMode.Strong)
+
+  /** 菜单分组 id 带一级大类前缀，section 级选中事件可还原一级组。 */
+  function menuGroupId(entry: DrawingGroupEntry, sectionId: DrawingGroupId): string {
+    return `${entry.group.id}:${sectionId}`
+  }
+
+  /** section 级菜单分组 id → 一级组；选择不再依赖打开时的组快照。 */
+  function buildMenuEntryIndex(): ReadonlyMap<string, MenuGroupEntry> {
+    const index = new Map<string, MenuGroupEntry>()
+    for (const entry of primaryTools) {
+      if (entry.kind !== 'drawing-group') continue
+      for (const section of entry.group.sections) {
+        index.set(menuGroupId(entry, section.id), entry)
+      }
+    }
+    index.set(MAGNET_GROUP_ID, magnetGroup)
+    index.set(DELETE_GROUP_ID, deleteGroup)
+    return index
+  }
+  const MENU_ENTRY_BY_GROUP_ID = buildMenuEntryIndex()
+
+  const groupMenu = shallowRef<GroupMenuState | null>(null)
+  const openGroup = computed(() => groupMenu.value?.group ?? null)
+  const menuOpen = computed(() => groupMenu.value !== null)
+  // 锚点只由触发器位置派生，不进入状态；打开瞬间读取一次并随触发器移动更新。
+  const menuAnchor = computed<MenuAnchor | null>(() => {
+    const trigger = groupMenu.value?.trigger
+    if (!trigger) return null
+    const bounds = trigger.getBoundingClientRect()
+    return { kind: 'point', x: bounds.right + 4, y: bounds.top }
+  })
+
+  /** 高亮 id：range 模式优先，否则 Core 当前工具；组件不持有本地选中副本。 */
+  const highlightToolId = computed(() =>
+    props.isRangeSelectMode ? RANGE_SELECT_UI_TOOL_ID : props.drawingToolId,
   )
 
   const highlight = ref<InstanceType<typeof SlidingHighlight> | null>(null)
@@ -440,32 +492,6 @@
       null,
   )
 
-  const selectedToolId = ref<string>(CURSOR_DRAWING_TOOL_ID)
-  const groupSelections = ref<Record<string, string>>({})
-  const selectedDeleteTool = computed(
-    () =>
-      deleteGroup.children!.find((child) => child.id === groupSelections.value[deleteGroup.id]) ??
-      deleteGroup.children![0]!,
-  )
-  /** 主按钮下次开启磁吸时恢复的档位（off 不计入）。 */
-  const lastActiveMagnetMode = ref<ActiveMagnetMode>(MagnetMode.Strong)
-  const openGroupId = ref<string | null>(null)
-  const openGroup = computed(() =>
-    openGroupId.value === deleteGroup.id
-      ? deleteGroup
-      : openGroupId.value === magnetGroup.id
-        ? magnetGroup
-        : primaryTools.find((tool) => tool.id === openGroupId.value),
-  )
-  const magnetSelection = computed(
-    () =>
-      magnetGroup.children!.find((child) => child.id === props.magnetMode) ??
-      magnetGroup.children![2]!,
-  )
-  const groupMenu = useMenuAnchor()
-  // 当前打开菜单的折叠箭头与所属工具组；关闭事件先于 select 到达，选择动作不能依赖 openGroup。
-  const groupTrigger = shallowRef<HTMLElement | null>(null)
-  const groupMenuTarget = shallowRef<ToolDef | null>(null)
   watch(
     () => props.magnetMode,
     (mode) => {
@@ -473,12 +499,6 @@
     },
     { immediate: true },
   )
-
-  /** 高亮 id：range 模式优先，否则 kernel tool，否则本地 click 缓存 */
-  const highlightToolId = computed(() => {
-    if (props.isRangeSelectMode) return RANGE_SELECT_UI_TOOL_ID
-    return props.drawingToolId ?? selectedToolId.value
-  })
 
   watch(
     () => props.effectiveSettings,
@@ -488,123 +508,128 @@
     { immediate: true },
   )
 
-  function isActive(tool: ToolDef): boolean {
-    const id = highlightToolId.value
-    if (tool.id === id) return true
-    return groupChildren(tool).some((child) => child.id === id)
+  /** 一级按钮是否高亮：高亮始终跟随 core 的 active 工具。 */
+  function isEntryActive(entry: ToolbarEntry): boolean {
+    if (entry.kind === 'tool') return entry.id === highlightToolId.value
+    return drawingGroupTools(entry.group).some((tool) => tool.kind === highlightToolId.value)
   }
 
-  function groupTool(tool: ToolDef): ToolDef {
-    const children = groupChildren(tool)
-    return children.find((child) => child.id === groupSelections.value[tool.id]) ?? children[0]!
+  /** 一级按钮图标：组取主工具图标，叶子取自身图标。 */
+  function entryIcon(entry: ToolbarEntry): Component {
+    if (entry.kind === 'tool') return entry.icon
+    return DRAWING_TOOL_ICONS[primaryTool(entry.group).kind]
   }
 
-  watch(
-    () => props.drawingToolId,
-    (id) => {
-      if (!id) return
-      for (const tool of primaryTools) {
-        if (groupChildren(tool).some((child) => child.id === id)) {
-          groupSelections.value[tool.id] = id
-          break
-        }
-      }
-    },
-    { immediate: true },
-  )
+  /** 一级按钮标题：绘图大类按 core id 查展示标题，固定工具用自身标题。 */
+  function entryTitle(entry: ToolbarEntry | ActionGroupEntry): string {
+    if (entry.kind === 'tool') return entry.title
+    if (entry.kind === 'drawing-group') return DRAWING_TOOLBAR_META[entry.group.id]
+    return entry.title
+  }
 
-  /** 把工具组转成 DropMenu 分组：绘图大类按 section 出标题，单选项用勾选表示当前工具。 */
-  function menuGroups(group: ToolDef): ReadonlyArray<DropMenuGroup> {
-    const commandOnly = group.id === deleteGroup.id
-    const item = (child: ToolDef): DropMenuItem =>
-      commandOnly
-        ? {
-            id: child.id,
-            label: child.title,
-            icon: child.icon,
-            disabled: isChildDisabled(group, child),
-          }
-        : {
-            id: child.id,
-            label: child.title,
-            icon: child.icon,
-            selection: 'radio' as const,
-            checked: isChildActive(group, child),
-            disabled: isChildDisabled(group, child),
-          }
-    if (group.sections) {
-      const showSectionLabel = group.sections.length > 1
-      return group.sections.map((section) => ({
-        id: `${group.id}:${section.id}`,
-        label: showSectionLabel ? section.title : '',
-        items: section.children.map(item),
+  /** 一级按钮点击：组激活主工具，叶子直接上报。 */
+  function selectEntry(entry: ToolbarEntry): void {
+    if (entry.kind === 'tool') {
+      emit('selectTool', entry.id)
+      return
+    }
+    emit('selectTool', primaryTool(entry.group).kind)
+  }
+
+  /** 打开组菜单：组与触发器一次写入，锚点由触发器位置派生。 */
+  function openGroupMenu(entry: ToolbarEntry | ActionGroupEntry, event: MouseEvent): void {
+    if (entry.kind === 'tool') return
+    const trigger = event.currentTarget
+    if (!(trigger instanceof HTMLElement)) return
+    groupMenu.value = { group: entry, trigger }
+  }
+
+  /** 面板关闭与组菜单状态同源；关闭时组与触发器一起清空。 */
+  function onMenuOpenChange(open: boolean): void {
+    if (!open) groupMenu.value = null
+  }
+
+  /** 菜单选择凭事件里的 section 级 id 还原一级组，不依赖打开时快照。 */
+  function onGroupMenuSelect(groupId: string, itemId: string): void {
+    const entry = MENU_ENTRY_BY_GROUP_ID.get(groupId)
+    if (!entry) return
+    selectMenuChild(entry, itemId)
+  }
+
+  /** 菜单项动作：绘图只上报，磁吸写档位，删除写命令并执行。 */
+  function selectMenuChild(entry: MenuGroupEntry, itemId: string): void {
+    if (entry.kind === 'drawing-group') {
+      const tool = drawingGroupTools(entry.group).find((item) => item.kind === itemId)
+      if (tool) emit('selectTool', tool.kind)
+      return
+    }
+    if (entry.kind === 'magnet-group') {
+      const option = entry.options.find((item) => item.id === itemId)
+      if (option) setMagnetMode(option.id)
+      return
+    }
+    const command = entry.options.find((item) => item.id === itemId)
+    if (!command) return
+    selectedDeleteCommand.value = command.id
+    runDelete(command.id)
+  }
+
+  /** 菜单分组：绘图工具与磁吸是单选项，删除是命令项。 */
+  function menuGroups(entry: MenuGroupEntry): readonly DropMenuGroup[] {
+    if (entry.kind === 'drawing-group') {
+      const primaryKind = primaryTool(entry.group).kind
+      const showSectionLabel = entry.group.sections.length > 1
+      return entry.group.sections.map((section) => ({
+        id: menuGroupId(entry, section.id),
+        label: showSectionLabel ? DRAWING_SECTION_TITLES[section.id] : '',
+        items: section.tools.map(
+          (tool): DropMenuItem => ({
+            id: tool.kind,
+            label: tool.label,
+            icon: DRAWING_TOOL_ICONS[tool.kind],
+            selection: 'radio',
+            checked: tool.kind === primaryKind,
+          }),
+        ),
       }))
     }
-    return [{ id: group.id, label: group.title, items: (group.children ?? []).map(item) }]
-  }
-
-  /** 当前生效项：磁吸看档位，绘图工具看高亮 id，删除组没有选中态。 */
-  function isChildActive(group: ToolDef, child: ToolDef): boolean {
-    if (group.id === magnetGroup.id) return props.magnetMode === child.id
-    if (group.id === deleteGroup.id) return false
-    return highlightToolId.value === child.id
-  }
-
-  /** 删除组按当前图元/指标是否存在禁用子项。 */
-  function isChildDisabled(group: ToolDef, child: ToolDef): boolean {
-    if (group.id !== deleteGroup.id) return false
-    return child.id === 'drawings' ? !props.hasDrawings : !props.hasIndicators
-  }
-
-  function selectTool(tool: ToolDef) {
-    if (hasMenu(tool)) {
-      const child = groupTool(tool)
-      selectedToolId.value = child.id
-      emit('selectTool', child.id)
-      return
+    if (entry.kind === 'magnet-group') {
+      return [
+        {
+          id: MAGNET_GROUP_ID,
+          label: entry.title,
+          items: entry.options.map(
+            (option): DropMenuItem => ({
+              id: option.id,
+              label: option.title,
+              icon: option.icon,
+              selection: 'radio',
+              checked: option.id === props.magnetMode,
+            }),
+          ),
+        },
+      ]
     }
-    selectedToolId.value = tool.id
-    emit('selectTool', tool.id)
+    return [
+      {
+        id: DELETE_GROUP_ID,
+        label: entry.title,
+        items: entry.options.map(
+          (option): DropMenuItem => ({
+            id: option.id,
+            label: option.title,
+            icon: option.icon,
+            disabled: option.id === 'drawings' ? !props.hasDrawings : !props.hasIndicators,
+          }),
+        ),
+      },
+    ]
   }
 
-  /** 在折叠箭头右侧打开工具组菜单；菜单本体复用 DropMenu 的坐标模式。 */
-  function openGroupMenu(group: ToolDef, event: MouseEvent): void {
-    const trigger = event.currentTarget as HTMLElement
-    const bounds = trigger.getBoundingClientRect()
-    groupTrigger.value = trigger
-    groupMenuTarget.value = group
-    openGroupId.value = group.id
-    groupMenu.anchorAt(bounds.right + 4, bounds.top)
-  }
-
-  /** 菜单选择：动作归属打开菜单的工具组，避免关闭事件先清空 openGroup。 */
-  function onGroupMenuSelect(_groupId: string, itemId: string): void {
-    const group = groupMenuTarget.value
-    if (group) selectChild(group, itemId)
-  }
-
-  /** 菜单选择统一收口到子项 id：删除组执行清理，磁吸组写档位，其余切换绘图工具。 */
-  function selectChild(group: ToolDef, itemId: string): void {
-    const child = groupChildren(group).find((item) => item.id === itemId)
-    if (!child) return
-    if (group.id === deleteGroup.id) {
-      groupSelections.value[group.id] = child.id
-      runDelete(child.id)
-      return
-    }
-    if (group.id === magnetGroup.id) {
-      // 磁吸子项的 id 就是 MagnetMode 的三个取值。
-      setMagnetMode(child.id as MagnetMode)
-      return
-    }
-    selectedToolId.value = child.id
-    groupSelections.value[group.id] = child.id
-    emit('selectTool', child.id)
-  }
-
-  function runDelete(id: string) {
-    if (id === 'drawings' && props.hasDrawings) emit('clearDrawings')
-    if (id === 'indicators' && props.hasIndicators) emit('clearIndicators')
+  /** 删除命令按当前图元/指标是否存在禁用。 */
+  function runDelete(command: DeleteCommand): void {
+    if (command === 'drawings' && props.hasDrawings) emit('clearDrawings')
+    if (command === 'indicators' && props.hasIndicators) emit('clearIndicators')
   }
 
   /** 切换磁吸开关：关闭时再次点击恢复上次使用的吸附档位。 */
