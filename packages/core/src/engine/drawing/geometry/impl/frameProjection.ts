@@ -188,13 +188,13 @@ function projectLineMidHandlePrimitives(
 function projectAnchorHandlePrimitives(
   drawing: ResolvedDrawingObject,
   port: DrawingHandlePort<ResolvedDrawingAnchor>,
-  geometry: DrawingGeometry,
+  customHandles: DrawingGeometry['handles'],
 ): DrawingPrimitive[] {
   const type = requireDrawingType(drawing.kind)
   const spec = type.anchorSpec()
   return resolveAnchorHandles(drawing, port, {
     selected: true,
-    ...(geometry.handles === undefined ? {} : { handles: geometry.handles }),
+    ...(customHandles === undefined ? {} : { handles: customHandles }),
     slots: spec.slots,
   }).map(
     (handle): DrawingPrimitive => ({
@@ -501,21 +501,23 @@ function projectStoredDrawing(
   const drawing = resolveVisibleDrawing(storedDrawing, definitions, context)
   if (!drawing) return
   const geometry = definitions.compute(drawing, createProjection(context))
-  if (!geometry) return
-  if (scope === 'committed') collectSnapLines(state, drawing, geometry)
   const isSelected = isDrawingInteractive(drawing) && state.selectedIds.has(drawing.id)
-  const primitives = attachDrawingLabels(drawing, geometry.primitives)
-  state.output.primitives.push(...resolveStyledPrimitives(primitives, drawing, isSelected))
+  if (geometry) {
+    if (scope === 'committed') collectSnapLines(state, drawing, geometry)
+    const primitives = attachDrawingLabels(drawing, geometry.primitives)
+    state.output.primitives.push(...resolveStyledPrimitives(primitives, drawing, isSelected))
+  }
+  // 锚点是交互状态，不依赖形状是否已经能产出完整几何；预览首点必须立即可见。
   const showHandles = isSelected || drawing.id === PREVIEW_ID
   if (showHandles) {
     state.handlePrimitives.push(
-      ...projectAnchorHandlePrimitives(drawing, state.handlePort, geometry),
+      ...projectAnchorHandlePrimitives(drawing, state.handlePort, geometry?.handles),
     )
     if (isSelected) {
       state.handlePrimitives.push(...projectLineMidHandlePrimitives(drawing, state.handlePort))
     }
   }
-  if (!isSelected) return
+  if (!isSelected || !geometry) return
   projectAxisDecorations(
     drawing.kind,
     [...drawing.anchors, ...(geometry.computedAnchors ?? [])],

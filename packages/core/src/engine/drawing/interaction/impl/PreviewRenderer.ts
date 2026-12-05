@@ -4,9 +4,10 @@ import type { DrawingStyle } from '@363045841yyt/klinechart-plot-contracts'
 import { DEFAULT_DRAWING_FILL_OPACITY } from '@/foundation/tokens/index.js'
 import type { InteractionDrawingAnchor } from '../../geometry/types.js'
 import { drawingSupportsFill } from '../../model/impl/drawingKindSpecs.js'
+import { materializeDrawingAnchors } from '../../model/impl/materializeAnchors.js'
+import { PREVIEW_ID } from '../../session/impl/DrawingSessionOverlay.js'
 import { requireDrawingType } from '../../shape/registry.js'
 import type { AnchorSlot } from '../../shape/types.js'
-import { PREVIEW_ID } from '../../session/impl/DrawingSessionOverlay.js'
 import type {
   DrawingKind,
   DrawingObject,
@@ -35,9 +36,7 @@ function toPersistedAnchor(
 /** 预览样式取形状自身的默认样式；支持填充的种类补上缺省透明度。 */
 function previewStyle(kind: DrawingKind): DrawingStyle {
   const style = requireDrawingType(kind).styleSpec().defaults()
-  return drawingSupportsFill(kind)
-    ? { ...style, fillOpacity: DEFAULT_DRAWING_FILL_OPACITY }
-    : style
+  return drawingSupportsFill(kind) ? { ...style, fillOpacity: DEFAULT_DRAWING_FILL_OPACITY } : style
 }
 
 /**
@@ -68,28 +67,7 @@ export class PreviewRenderer {
     const type = requireDrawingType(kind)
     const spec = type.anchorSpec()
     const identity = symbolKey === undefined ? {} : { symbolKey }
-
-    if (spec.inputs.length === 1) {
-      const anchors = [toPersistedAnchor(currentAnchor, spec.inputs[0]!, 0)]
-      return {
-        id: PREVIEW_ID,
-        kind,
-        paneId,
-        visible: true,
-        anchors: this.materializeIfComplete(kind, anchors),
-        params: { ...type.params.defaults() },
-        labels: type.defaultLabels() ?? {},
-        style: previewStyle(kind),
-        ...identity,
-      }
-    }
-
-    if (pendingAnchors.length === 0) return null
-    const inputs = [...pendingAnchors, currentAnchor].slice(0, spec.inputs.length)
-    const anchors = inputs.map((anchor, index) =>
-      toPersistedAnchor(anchor, spec.inputs[index]!, index),
-    )
-    return {
+    const toPreview = (anchors: PersistedDrawingAnchor[]): DrawingObject => ({
       id: PREVIEW_ID,
       kind,
       paneId,
@@ -99,7 +77,17 @@ export class PreviewRenderer {
       labels: type.defaultLabels() ?? {},
       style: previewStyle(kind),
       ...identity,
+    })
+
+    if (spec.inputs.length === 1) {
+      return toPreview([toPersistedAnchor(currentAnchor, spec.inputs[0]!, 0)])
     }
+
+    if (pendingAnchors.length === 0) return null
+    const inputs = [...pendingAnchors, currentAnchor].slice(0, spec.inputs.length)
+    return toPreview(
+      inputs.map((anchor, index) => toPersistedAnchor(anchor, spec.inputs[index]!, index)),
+    )
   }
 
   /** 输入数量达到形状声明时补齐持久锚点；否则保留已落点让形状画部分几何。 */
@@ -110,6 +98,6 @@ export class PreviewRenderer {
     const spec = requireDrawingType(kind).anchorSpec()
     if (anchors.length !== spec.inputs.length) return [...anchors]
     let next = 0
-    return spec.materialize(anchors, () => `${PREVIEW_ID}-m${next++}`)
+    return materializeDrawingAnchors(kind, anchors, () => `${PREVIEW_ID}-m${next++}`)
   }
 }

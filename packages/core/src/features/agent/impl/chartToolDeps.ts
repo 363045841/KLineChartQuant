@@ -31,10 +31,10 @@ import type {
   DrawingObject,
 } from '../../../engine/drawing/index.js'
 import {
-  drawingAnchorAxes,
+  drawingInputAxes,
   drawingLabelTargets,
-  getDrawingInputAnchorCount,
   isDrawingVisibleInPeriod,
+  requireDrawingType,
 } from '../../../engine/drawing/index.js'
 import { INSTANCE_MOVE_KIND, MAIN_PANE_ID } from '../../../engine/pane/types.js'
 import {
@@ -314,18 +314,21 @@ function toDomainAnchors(
   anchors: ReadonlyArray<ChartAgentDrawingAnchor>,
   time: DrawingAnchorTimeInput,
 ): ReadonlyArray<DrawingAnchorCommandInput> {
-  const axes = drawingAnchorAxes(kind)
-  const expected = getDrawingInputAnchorCount(kind)
+  const axes = drawingInputAxes(kind)
+  const expected = axes.length
   const problems: string[] = []
   if (anchors.length !== expected) {
     problems.push(`expected ${expected} anchor${expected > 1 ? 's' : ''}, got ${anchors.length}`)
   }
   anchors.forEach((anchor, index) => {
-    if (axes.time && anchor.time === undefined) problems.push(`anchor ${index} needs time`)
-    if (!axes.time && anchor.time !== undefined)
+    const slot = axes[index]
+    // 多余锚点已由上面的数量校验报告，这里只校验有槽位的锚点。
+    if (!slot) return
+    if (slot.time && anchor.time === undefined) problems.push(`anchor ${index} needs time`)
+    if (!slot.time && anchor.time !== undefined)
       problems.push(`anchor ${index} must not include time`)
-    if (axes.price && anchor.price === undefined) problems.push(`anchor ${index} needs price`)
-    if (!axes.price && anchor.price !== undefined)
+    if (slot.price && anchor.price === undefined) problems.push(`anchor ${index} needs price`)
+    if (!slot.price && anchor.price !== undefined)
       problems.push(`anchor ${index} must not include price`)
   })
   if (problems.length > 0) {
@@ -333,11 +336,12 @@ function toDomainAnchors(
       `Invalid anchors for kind '${kind}': it takes ${describeDrawingAnchorShape(kind)}. ${problems.join('; ')}.`,
     )
   }
-  return anchors.map((anchor) =>
-    axes.time
-      ? { timestamp: parseDrawingAnchorTime(anchor.time!, time), price: anchor.price }
-      : { price: anchor.price! },
-  )
+  return anchors.map((anchor, index) => {
+    const slot = axes[index]!
+    if (!slot.time) return { price: anchor.price! }
+    if (!slot.price) return { timestamp: parseDrawingAnchorTime(anchor.time!, time) }
+    return { timestamp: parseDrawingAnchorTime(anchor.time!, time), price: anchor.price! }
+  })
 }
 
 /** 越界行错误：给出有效范围，模型可在同一轮修正。 */
@@ -442,6 +446,7 @@ export function createChartAgentDrawingCommands(
       const scope = deps.scope()
       const paneId = scope.rows[input.row]
       if (paneId === undefined) throw rowOutOfRange(input.row, scope.rows.length)
+      const params = requireDrawingType(input.kind).params.parse(input.params ?? {})
       const drawing = deps.drawingCommands.create({
         kind: input.kind,
         paneId,
@@ -451,9 +456,10 @@ export function createChartAgentDrawingCommands(
           timezone: scope.timezone,
         }),
         style: input.style as Parameters<typeof deps.drawingCommands.create>[0]['style'],
+        params,
         ...(input.labels === undefined
           ? {}
-          : { labels: applyAgentLabels(input.kind, {}, input.labels) }),
+          : { labels: applyAgentLabels(input.kind, params, input.labels) }),
         ...(input.visible === undefined ? {} : { visible: input.visible }),
         ...(input.locked === undefined ? {} : { locked: input.locked }),
         ...(input.zIndex === undefined ? {} : { zIndex: input.zIndex }),
@@ -467,12 +473,17 @@ export function createChartAgentDrawingCommands(
     update(drawingId: string, patch: ChartAgentDrawingPatch) {
       const scope = deps.scope()
       const current = requireCurrent(drawingId, scope)
+      const nextParams =
+        patch.params === undefined
+          ? current.params
+          : requireDrawingType(current.kind).params.parse({ ...current.params, ...patch.params })
       const drawing = deps.drawingCommands.updateFromInput(drawingId, {
         ...(patch.style === undefined ? {} : { style: patch.style }),
+        ...(patch.params === undefined ? {} : { params: nextParams }),
         ...(patch.labels === undefined
           ? {}
           : {
-              labels: applyAgentLabels(current.kind, current.params, patch.labels, current.labels),
+              labels: applyAgentLabels(current.kind, nextParams, patch.labels, current.labels),
             }),
         ...(patch.visible === undefined ? {} : { visible: patch.visible }),
         ...(patch.locked === undefined ? {} : { locked: patch.locked }),

@@ -1,13 +1,15 @@
 /** 内置形状注册表：kind → DrawingType；注册一次即驱动几何、命中、手柄、工具栏与 Agent 元信息。 */
 
 import type { DrawingGeometry, DrawingKind, ResolvedDrawingObject } from '../types.js'
-import { FibRetracementType, LabelType, RectangleType } from './annotations.js'
+import { LabelType, RectangleType } from './annotations.js'
+import { resolveShapeGeometry } from './base.js'
 import {
   DisjointChannelType,
   FlatLineType,
   ParallelChannelType,
   RegressionChannelType,
 } from './channels.js'
+import { FibExtensionTrendType, FibExtensionType, FibRetracementType } from './fib.js'
 import { GannBoxType, GannFanType, GannSquareType } from './gann.js'
 import {
   ArrowType,
@@ -18,6 +20,7 @@ import {
   TrendAngleType,
   TrendLineType,
 } from './lines.js'
+import { DatePriceRangeType } from './measure.js'
 import {
   ArcType,
   CircleType,
@@ -40,6 +43,7 @@ import {
   SharkType,
   XabcdType,
 } from './patterns.js'
+import { PositionType } from './position.js'
 import type { DrawingProjection, DrawingType } from './types.js'
 
 /** 内置形状，顺序即工具栏与 Agent 的枚举顺序。 */
@@ -60,10 +64,16 @@ export const BUILTIN_DRAWING_TYPES: readonly DrawingType[] = Object.freeze([
   new FlatLineType(),
   new DisjointChannelType(),
   // annotations
-  new FibRetracementType(),
   new RectangleType(),
   new ArrowType(),
   new LabelType(),
+  // measure
+  new DatePriceRangeType(),
+  new PositionType(),
+  // fibonacci
+  new FibRetracementType(),
+  new FibExtensionType(),
+  new FibExtensionTrendType(),
   // shapes
   new TriangleType(),
   new EllipseType(),
@@ -99,6 +109,11 @@ function builtinDrawingType(kind: DrawingKind): DrawingType | undefined {
   return BUILTIN_BY_KIND.get(kind)
 }
 
+/** 取内置形状；未知 kind 返回 undefined。 */
+export function findDrawingType(kind: DrawingKind): DrawingType | undefined {
+  return builtinDrawingType(kind)
+}
+
 /** 按 kind 取形状；元信息与命中路径在未注册时抛错，避免静默使用错误几何。 */
 export function requireDrawingType(kind: DrawingKind): DrawingType {
   const type = builtinDrawingType(kind)
@@ -124,7 +139,7 @@ export class DrawingTypeRegistry {
   compute(drawing: ResolvedDrawingObject, projection: DrawingProjection): DrawingGeometry | null {
     const type = this.types.get(drawing.kind)
     if (!type) return null
-    const geometry = type.geometry(drawing, projection)
+    const geometry = resolveShapeGeometry(type, drawing, projection)
     if (!geometry) return null
     return {
       primitives: shapeToPrimitives(drawing, geometry, type),

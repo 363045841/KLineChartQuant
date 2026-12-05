@@ -29,21 +29,21 @@
 
     <div class="left-toolbar__group">
       <div v-for="tool in primaryTools" :key="tool.id" class="tool-item">
-        <BaseTooltip :content="tool.children?.length ? groupTool(tool).title : tool.title" :disabled="openGroupId !== null">
+        <BaseTooltip :content="tool.title" :disabled="openGroupId !== null">
           <button
             type="button"
             class="left-toolbar__button"
             :class="{ active: isActive(tool) }"
-            :aria-label="tool.children?.length ? groupTool(tool).title : tool.title"
+            :aria-label="tool.title"
             @click="selectTool(tool)"
             @pointerdown.stop
             @pointermove.stop
             @pointerup.stop
           >
-            <component :is="tool.children?.length ? groupTool(tool).icon : tool.icon" class="tool-icon" aria-hidden="true" />
+            <component :is="tool.icon" class="tool-icon" aria-hidden="true" />
           </button>
         </BaseTooltip>
-        <BaseTooltip v-if="tool.children?.length" :content="`${tool.title}工具`" :disabled="openGroupId !== null">
+        <BaseTooltip v-if="hasMenu(tool)" :content="`${tool.title}工具`" :disabled="openGroupId !== null">
           <button
             type="button"
             class="tool-item__expand"
@@ -252,16 +252,20 @@
     MagnetMode,
   } from '@363045841yyt/klinechart-core/controllers'
   import {
-    BUILTIN_DRAWING_TYPES,
     type DrawingGroupId,
+    type DrawingToolbarGroupId,
+    resolveDrawingToolbar,
   } from '@363045841yyt/klinechart-core/engine/drawing'
-  import { DRAWING_GROUP_ICONS, DRAWING_TOOL_ICONS } from '@vue-src/components/toolbar/icons/drawingToolIcons.js'
   import CommandTooltip from '@vue-src/components/commands/CommandTooltip.vue'
-  import type { DropMenuGroup } from '@vue-src/components/common/menu/DropMenu.vue'
+  import type { DropMenuGroup, DropMenuItem } from '@vue-src/components/common/menu/DropMenu.vue'
   import MenuSurface from '@vue-src/components/common/menu/MenuSurface.vue'
   import { useMenuAnchor } from '@vue-src/components/common/menu/useMenuAnchor.js'
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
   import SlidingHighlight from '@vue-src/components/common/SlidingHighlight.vue'
+  import {
+    DRAWING_GROUP_ICONS,
+    DRAWING_TOOL_ICONS,
+  } from '@vue-src/components/toolbar/icons/drawingToolIcons.js'
   import { useSlidingHighlight } from '@vue-src/composables/ui/useSlidingHighlight.js'
   import { setCanvasProfilerEnabled } from '@vue-src/debug/canvasProfiler.js'
   import { PROJECT_REPOSITORY_URL } from '@vue-src/productLinks.js'
@@ -287,43 +291,74 @@
   import IconTablerTrash from '~icons/tabler/trash'
   import { RANGE_SELECT_UI_TOOL_ID } from './toolbarToolIds.js'
 
+  interface ToolSectionDef {
+    id: string
+    title: string
+    children: ToolDef[]
+  }
+
   interface ToolDef {
     id: string
     title: string
     icon: Component
     children?: ToolDef[]
+    sections?: ToolSectionDef[]
   }
 
-  /** 分组标题属于展示层；图标与工具图标统一来自图标表。 */
-  const DRAWING_GROUP_META: Record<DrawingGroupId, { title: string; icon: Component }> = {
+  /** 一级大类标题与图标；section 标题属于展示层。 */
+  const DRAWING_TOOLBAR_META: Record<DrawingToolbarGroupId, { title: string; icon: Component }> = {
     lines: { title: '线条', icon: DRAWING_GROUP_ICONS.lines },
-    channels: { title: '通道', icon: DRAWING_GROUP_ICONS.channels },
-    annotations: { title: '标注', icon: DRAWING_GROUP_ICONS.annotations },
-    shapes: { title: '形状', icon: DRAWING_GROUP_ICONS.shapes },
-    gann: { title: '江恩', icon: DRAWING_GROUP_ICONS.gann },
+    'fibonacci-gann': { title: '斐波那契与江恩', icon: DRAWING_GROUP_ICONS['fibonacci-gann'] },
     patterns: { title: '形态', icon: DRAWING_GROUP_ICONS.patterns },
+    measure: { title: '测量', icon: DRAWING_GROUP_ICONS.measure },
+    shapes: { title: '形状', icon: DRAWING_GROUP_ICONS.shapes },
   }
-  const DRAWING_GROUP_ORDER: readonly DrawingGroupId[] = [
-    'lines',
-    'channels',
-    'annotations',
-    'shapes',
-    'gann',
-    'patterns',
-  ]
 
-  /** 按注册表分组生成工具栏项；新增 kind 只需要补图标。 */
+  /** section 标题；工具归属与顺序由 core 的工具栏布局提供。 */
+  const DRAWING_SECTION_TITLES: Record<DrawingGroupId, string> = {
+    lines: '线条',
+    channels: '通道',
+    annotations: '标注',
+    measure: '测量',
+    fibonacci: '斐波那契',
+    shapes: '几何形状',
+    gann: '江恩',
+    patterns: '基础形态',
+    elliott: '艾略特',
+    harmonics: '谐波',
+  }
+
+  /** 按 core 工具栏布局生成一级大类与 section；新增 kind 只需要补图标。 */
   function buildDrawingGroups(): ToolDef[] {
-    const groups: ToolDef[] = []
-    for (const group of DRAWING_GROUP_ORDER) {
-      const meta = DRAWING_GROUP_META[group]
-      const children = BUILTIN_DRAWING_TYPES.filter((type) => type.group === group).map(
-        (type) => ({ id: type.kind, title: type.label, icon: DRAWING_TOOL_ICONS[type.kind] }),
-      )
-      if (children.length === 0) continue
-      groups.push({ id: group, title: meta.title, icon: meta.icon, children })
-    }
-    return groups
+    return resolveDrawingToolbar().map((group) => {
+      const meta = DRAWING_TOOLBAR_META[group.id]
+      return {
+        id: group.id,
+        title: meta.title,
+        icon: meta.icon,
+        sections: group.sections.map((section) => ({
+          id: section.id,
+          title: DRAWING_SECTION_TITLES[section.id],
+          children: section.tools.map((tool) => ({
+            id: tool.kind,
+            title: tool.label,
+            icon: DRAWING_TOOL_ICONS[tool.kind],
+          })),
+        })),
+      }
+    })
+  }
+
+  /** 一级大类与磁吸/删除组的全部工具；绘图大类走 sections，其余走 children。 */
+  function groupChildren(tool: ToolDef): ToolDef[] {
+    return tool.sections
+      ? tool.sections.flatMap((section) => section.children)
+      : (tool.children ?? [])
+  }
+
+  /** 是否有展开菜单：绘图大类用 sections，磁吸/删除组用 children。 */
+  function hasMenu(tool: ToolDef): boolean {
+    return groupChildren(tool).length > 0
   }
 
   const primaryTools: ToolDef[] = [
@@ -456,17 +491,12 @@
   function isActive(tool: ToolDef): boolean {
     const id = highlightToolId.value
     if (tool.id === id) return true
-    if (tool.children) {
-      return tool.children.some((c) => c.id === id)
-    }
-    return false
+    return groupChildren(tool).some((child) => child.id === id)
   }
 
   function groupTool(tool: ToolDef): ToolDef {
-    return (
-      tool.children?.find((child) => child.id === groupSelections.value[tool.id]) ??
-      tool.children![0]!
-    )
+    const children = groupChildren(tool)
+    return children.find((child) => child.id === groupSelections.value[tool.id]) ?? children[0]!
   }
 
   watch(
@@ -474,7 +504,7 @@
     (id) => {
       if (!id) return
       for (const tool of primaryTools) {
-        if (tool.children?.some((child) => child.id === id)) {
+        if (groupChildren(tool).some((child) => child.id === id)) {
           groupSelections.value[tool.id] = id
           break
         }
@@ -483,32 +513,34 @@
     { immediate: true },
   )
 
-  /** 把工具组转成 DropMenu 分组：单选项用勾选表示当前工具，删除组是命令。 */
+  /** 把工具组转成 DropMenu 分组：绘图大类按 section 出标题，单选项用勾选表示当前工具。 */
   function menuGroups(group: ToolDef): ReadonlyArray<DropMenuGroup> {
     const commandOnly = group.id === deleteGroup.id
-    return [
-      {
-        id: group.id,
-        label: group.title,
-        items: (group.children ?? []).map((child) =>
-          commandOnly
-            ? {
-                id: child.id,
-                label: child.title,
-                icon: child.icon,
-                disabled: isChildDisabled(group, child),
-              }
-            : {
-                id: child.id,
-                label: child.title,
-                icon: child.icon,
-                selection: 'radio' as const,
-                checked: isChildActive(group, child),
-                disabled: isChildDisabled(group, child),
-              },
-        ),
-      },
-    ]
+    const item = (child: ToolDef): DropMenuItem =>
+      commandOnly
+        ? {
+            id: child.id,
+            label: child.title,
+            icon: child.icon,
+            disabled: isChildDisabled(group, child),
+          }
+        : {
+            id: child.id,
+            label: child.title,
+            icon: child.icon,
+            selection: 'radio' as const,
+            checked: isChildActive(group, child),
+            disabled: isChildDisabled(group, child),
+          }
+    if (group.sections) {
+      const showSectionLabel = group.sections.length > 1
+      return group.sections.map((section) => ({
+        id: `${group.id}:${section.id}`,
+        label: showSectionLabel ? section.title : '',
+        items: section.children.map(item),
+      }))
+    }
+    return [{ id: group.id, label: group.title, items: (group.children ?? []).map(item) }]
   }
 
   /** 当前生效项：磁吸看档位，绘图工具看高亮 id，删除组没有选中态。 */
@@ -525,7 +557,7 @@
   }
 
   function selectTool(tool: ToolDef) {
-    if (tool.children?.length) {
+    if (hasMenu(tool)) {
       const child = groupTool(tool)
       selectedToolId.value = child.id
       emit('selectTool', child.id)
@@ -553,7 +585,7 @@
 
   /** 菜单选择统一收口到子项 id：删除组执行清理，磁吸组写档位，其余切换绘图工具。 */
   function selectChild(group: ToolDef, itemId: string): void {
-    const child = group.children?.find((item) => item.id === itemId)
+    const child = groupChildren(group).find((item) => item.id === itemId)
     if (!child) return
     if (group.id === deleteGroup.id) {
       groupSelections.value[group.id] = child.id

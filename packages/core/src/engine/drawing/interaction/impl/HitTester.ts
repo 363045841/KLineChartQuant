@@ -21,6 +21,7 @@ import {
 import { resolveDrawingHandles } from '../../handles/impl/layout.js'
 import type { DrawingHandle, DrawingHandlePort } from '../../handles/types.js'
 import { drawingLabelTargets } from '../../model/impl/drawingLabels.js'
+import { resolveShapeGeometry } from '../../shape/base.js'
 import { requireDrawingType } from '../../shape/registry.js'
 import type { DrawingProjection, ShapeGeometry, ShapeSegment } from '../../shape/types.js'
 import type {
@@ -168,7 +169,7 @@ function shapeGeometry(
   const projection = createProjection(drawing, adapter)
   const resolved = resolveDrawing(drawing, adapter)
   if (!projection || !resolved) return null
-  const geometry = requireDrawingType(drawing.kind).geometry(resolved, projection)
+  const geometry = resolveShapeGeometry(requireDrawingType(drawing.kind), resolved, projection)
   return geometry ? { projection, geometry } : null
 }
 

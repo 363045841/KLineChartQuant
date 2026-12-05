@@ -9,6 +9,7 @@ import {
 } from '../../geometry/impl/coordinateUtils.js'
 import type { ResolveDrawingPointerOptions } from '../../geometry/types.js'
 import { requireDrawingType } from '../../shape/registry.js'
+import { syncSharedAnchors } from '../../shape/sharedAnchors.js'
 import type { DrawingObject, PersistedDrawingAnchor } from '../../types.js'
 import type { DragFollow, DrawingDragTarget, DrawingSnapIndicator } from '../types.js'
 import { resolveAnchorFollowers, resolveLineHandle } from './dragPolicy.js'
@@ -246,7 +247,7 @@ export class DragHandler {
   ): DrawingObject {
     const dx = pointer.x - originScreen.x
     const dy = pointer.y - originScreen.y
-    const anchors = drawing.anchors.map((anchor) => ({ ...anchor }))
+    let anchors = drawing.anchors.map((anchor) => ({ ...anchor }))
     const free = requireDrawingType(drawing.kind).anchorSpec().slots[index]?.free ?? 'both'
     for (const moving of resolveAnchorFollowers(drawing.kind, index)) {
       const current = anchors[moving.index]
@@ -283,6 +284,8 @@ export class DragHandler {
     }
     const shape = requireDrawingType(drawing.kind)
     shape.constrain?.(anchors)
+    shape.constrainAnchorDrag?.(index, anchors)
+    anchors = syncSharedAnchors(shape.anchorSpec(), anchors, index)
     return { ...drawing, anchors }
   }
 
@@ -307,8 +310,10 @@ export class DragHandler {
         : { id: anchor.id, type: 'vertical', time: pointer.time }
     const anchors = drawing.anchors.map((item) => ({ ...item }))
     anchors[index] = next
-    requireDrawingType(drawing.kind).constrain?.(anchors)
-    return { ...drawing, anchors }
+    const shape = requireDrawingType(drawing.kind)
+    shape.constrain?.(anchors)
+    shape.constrainAnchorDrag?.(index, anchors)
+    return { ...drawing, anchors: syncSharedAnchors(shape.anchorSpec(), anchors, index) }
   }
 
   /**
@@ -352,8 +357,9 @@ export class DragHandler {
         adapter,
       )
     }
-    requireDrawingType(drawing.kind).constrain?.(anchors)
-    return { ...drawing, anchors }
+    const shape = requireDrawingType(drawing.kind)
+    shape.constrain?.(anchors)
+    return { ...drawing, anchors: syncSharedAnchors(shape.anchorSpec(), anchors) }
   }
 
   /** 价格轴平移：按指针与线段中点的价格差移动两个锚点。 */

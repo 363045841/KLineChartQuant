@@ -6,7 +6,7 @@
 
 import type { DrawingStyle } from '@/foundation/plugin/index.js'
 import { BUILTIN_DRAWING_TYPES, requireDrawingType } from '../../shape/registry.js'
-import type { DrawingStyleKey, ParamField } from '../../shape/types.js'
+import type { AnchorStorage, DrawingStyleKey, ParamField } from '../../shape/types.js'
 import type { DrawingKind, DrawingObject } from '../../types.js'
 
 /** 全部种类，顺序即内置形状注册顺序。 */
@@ -51,9 +51,12 @@ export function drawingKindParamFields(kind: DrawingKind): readonly ParamField[]
   return requireDrawingType(kind).params.fields()
 }
 
-/** 创建时写入的缺省参数。 */
-export function drawingKindDefaultParams(kind: DrawingKind): Readonly<Record<string, unknown>> {
-  return requireDrawingType(kind).params.defaults()
+/** 导入边界：把历史参数迁移为当前形状；普通读写必须走形状的 params.parse。 */
+export function migrateDrawingParams(
+  kind: DrawingKind,
+  params: Readonly<Record<string, unknown>>,
+): Record<string, unknown> {
+  return requireDrawingType(kind).params.migrate(params)
 }
 
 /** 返回种类创建时自带的缺省标签；没有时返回 undefined。 */
@@ -68,16 +71,29 @@ export const AGENT_DRAWING_KINDS: ReadonlyArray<DrawingKind> = DRAWING_KIND_VALU
   (kind) => requireDrawingType(kind).agentExposed,
 )
 
-/** 输入锚点需要的坐标轴；false 表示该轴不参与这个 kind 的锚点。 */
-export interface DrawingAnchorAxes {
+/** 每个输入锚点需要的坐标轴；不再假设整组锚点共用同一组轴。 */
+export interface DrawingInputAnchorAxes {
   readonly time: boolean
   readonly price: boolean
 }
 
-/** 返回该 kind 的输入锚点轴；由第一个输入槽位的存储语义决定。 */
-export function drawingAnchorAxes(kind: DrawingKind): DrawingAnchorAxes {
-  const slot = requireDrawingType(kind).anchorSpec().inputs[0]
-  if (slot?.storage === 'horizontal') return { time: false, price: true }
-  if (slot?.storage === 'vertical') return { time: true, price: false }
+/** 锚点存储语义 → 需要的输入轴。 */
+function inputAxes(storage: AnchorStorage): DrawingInputAnchorAxes {
+  if (storage === 'horizontal') return { time: false, price: true }
+  if (storage === 'vertical') return { time: true, price: false }
   return { time: true, price: true }
+}
+
+/** 返回该 kind 每个输入槽位需要的坐标轴。 */
+export function drawingInputAxes(kind: DrawingKind): readonly DrawingInputAnchorAxes[] {
+  return requireDrawingType(kind)
+    .anchorSpec()
+    .inputs.map((slot) => inputAxes(slot.storage))
+}
+
+/** 返回该 kind 每个持久化槽位需要的坐标轴；快照读取使用。 */
+export function drawingSlotAxes(kind: DrawingKind): readonly DrawingInputAnchorAxes[] {
+  return requireDrawingType(kind)
+    .anchorSpec()
+    .slots.map((slot) => inputAxes(slot.storage))
 }

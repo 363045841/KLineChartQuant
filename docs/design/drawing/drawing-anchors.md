@@ -56,17 +56,17 @@ X 轴标签注册 `timestamp` 和当前帧派生的世界 X 坐标；Y 轴标签
 
 ## 组合图元锚点物化
 
-组合图元（`parallel-channel`、`flat-line`、`disjoint-channel`、`rectangle`）在创建时把派生点一次性物化为持久化锚点，之后只持久化坐标；渲染、命中、拖拽一律只读 `anchors`。拖拽跟随规则由命中目标与拖拽策略声明，不进入持久化模型。
+组合图元（`parallel-channel`、`flat-line`、`disjoint-channel`、`rectangle`）在创建时把派生点一次性物化为持久化锚点，之后只持久化坐标；渲染、命中、拖拽一律只读 `anchors`。共享坐标由槽位 `sharedWith` 声明，拖拽跟随规则由拖拽策略声明，都不进入持久化模型。
 
 ### 物化
 
-- 锚点数量：`getDrawingInputAnchorCount(kind)` 是用户输入数（1 / 2 / 3），`getDrawingAnchorCount(kind)` 是补齐后的持久化数（通道与矩形为 4）。
+- 锚点数量：`getDrawingInputAnchorCount(kind)` 是用户输入数（1 / 2 / 3），`requireDrawingType(kind).anchorSpec().slots.length` 是补齐后的持久化数（通道与矩形为 4）。
 - `materializeDrawingAnchors(kind, anchors, createAnchorId)` 把输入补齐。第三个输入锚点只提供价格，时间被忽略：派生点复制首两点的时间坐标，因此不依赖时间轴能力，也没有派生索引越界的失败路径。
   - `parallel-channel`：两条线跨越同样的首两点时间，斜率相同。第 3 点取次点时间 + 第三个输入价格（光标落在次点时间槽上跟手）；第 2 点取首点时间，价格 = `third.price − (second.price − first.price)`。
   - `disjoint-channel`：两条线跨越同样的首两点时间，斜率互为相反数。第 2 点取次点时间 + 第三个输入价格；第 3 点取首点时间，价格 = `third.price + (second.price − first.price)`。
   - `flat-line`：两个水平端点分别落在首两点的时间上，价格同取第三个输入价格。
   - `rectangle`：两个对角输入补齐为顺时针四角（左上、右上、右下、左下）。时间取两输入点的较小 / 较大者，价格取较大 / 较小者，因此两个对角点谁先谁后都不影响结果；四角顺序由 `RectangleType` 的物化与几何共同声明。输入仍是两次点击，脚本 `box` 在创建时也直接产出四角，模型里不存在「两锚点矩形」。
-- 同 X 配对：`parallel-channel` / `flat-line` 为 `0↔2`、`1↔3`；`disjoint-channel` 为 `0↔3`、`1↔2`——它的第 2 点是第二条线的右端、第 3 点是左端，由「第二条线端点 = 首两点时间 + 负斜率」唯一确定，不是 `flat-line` 的左右同价平移。
+- 同 X 配对：`parallel-channel` / `flat-line` / `disjoint-channel` 的对边端点通过槽位 `sharedWith` 与基线端点共享时间，价格平移/镜像仍由 follower 维持；`rectangle` 的四角同时共享行列坐标。
 - 导入的旧 3 锚点快照在 `replaceDrawings` 时走同一函数补齐；旧的两锚点矩形同样在此补齐为四角。
 
 ### 帧内消费

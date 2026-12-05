@@ -19,12 +19,12 @@ import { isDrawingMovementLocked } from '../../model/impl/drawingAccess.js'
 import { drawingKindDefaultStyle } from '../../model/impl/drawingKindSpecs.js'
 import { filterDrawingsInScope } from '../../model/impl/drawingScope.js'
 import { getDrawingInputAnchorCount } from '../../model/impl/materializeAnchors.js'
-import { requireDrawingType } from '../../shape/registry.js'
 import {
   clearDrawingSelection,
   toggleDrawingSelection,
 } from '../../session/impl/DrawingSelection.js'
 import { DrawingSessionOverlay } from '../../session/impl/DrawingSessionOverlay.js'
+import { requireDrawingType } from '../../shape/registry.js'
 import type { DrawingKind, DrawingObject } from '../../types.js'
 import type {
   DrawingSelectionMarquee,
@@ -658,18 +658,17 @@ export class DrawingInteractionController {
     this.sessionOverlay.removePreview()
     // 工具切换会清空选中，必须在创建（原子选中新图元）之前完成。
     if (!this.continuousDrawing) this.adapter.setDrawingToolId(CURSOR_DRAWING_TOOL_ID)
-    // 水平图元只保存价格，其余图元保存公共坐标服务解析的绝对时间。
+    // 水平/垂直输入只保存自己拥有的轴；混合槽位工具（如 position）按输入槽位逐位裁剪。
+    const spec = requireDrawingType(kind).anchorSpec()
     this.adapter.createDrawing({
       kind,
       paneId,
-      anchors: anchors.map((anchor) =>
-        kind === 'horizontal-line'
-          ? { price: anchor.price }
-          : {
-              timestamp: anchor.time,
-              price: anchor.price,
-            },
-      ),
+      anchors: anchors.map((anchor, index) => {
+        const storage = spec.inputs[index]?.storage
+        if (storage === 'horizontal') return { price: anchor.price }
+        if (storage === 'vertical') return { timestamp: anchor.time }
+        return { timestamp: anchor.time, price: anchor.price }
+      }),
       style: drawingKindDefaultStyle(kind),
     })
   }

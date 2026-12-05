@@ -18,15 +18,19 @@ import type {
   ResolvedDrawingObject,
 } from '../types.js'
 import {
+  anchorTimestamp,
   BaseDrawingType,
   defaultStyleSpec,
   identityAnchorSpec,
+  invalidDrawingParams,
   isDegenerate,
-  pointAnchorSpec,
+  isPointAnchor,
+  linkedPointSlot,
   pointSlot,
   projectPoints,
 } from './base.js'
 import type {
+  AnchorSlot,
   AnchorSpec,
   DrawingProjection,
   ShapeGeometry,
@@ -45,9 +49,13 @@ const PARALLEL_CHANNEL_PARAMS: TypedParamsCodec<ParallelChannelParams> = {
     if (value === 'none' || value === 'left' || value === 'right' || value === 'both') {
       return { extend: value }
     }
-    throw new KLineChartError(GENERIC_ERROR_CODES.INVALID_PARAM, 'Channel extend must be a line extend mode.', {
-      details: { value: typeof value === 'string' ? value : null },
-    })
+    throw new KLineChartError(
+      GENERIC_ERROR_CODES.INVALID_PARAM,
+      'Channel extend must be a line extend mode.',
+      {
+        details: { value: typeof value === 'string' ? value : null },
+      },
+    )
   },
   fields: () => [],
 }
@@ -62,11 +70,36 @@ const REGRESSION_CHANNEL_PARAMS: TypedParamsCodec<RegressionChannelParams> = {
     const value = raw.sigma
     if (value === undefined) return { sigma: 2 }
     if (typeof value === 'number' && Number.isFinite(value) && value > 0) return { sigma: value }
-    throw new KLineChartError(GENERIC_ERROR_CODES.INVALID_PARAM, 'Regression sigma must be a positive finite number.', {
-      details: { value: typeof value === 'number' ? value : null },
-    })
+    throw new KLineChartError(
+      GENERIC_ERROR_CODES.INVALID_PARAM,
+      'Regression sigma must be a positive finite number.',
+      {
+        details: { value: typeof value === 'number' ? value : null },
+      },
+    )
   },
   fields: () => [],
+}
+
+/**
+ * 三输入通道的锚点脚手架：基线两点 + 偏移输入，对边槽位由形状声明。
+ *
+ * @param oppositeSlots 对边两个槽位，必须引用 baseStart / baseEnd 的 role
+ * @param materialize 输入到四个持久锚点的补齐规则
+ * @returns 通道锚点契约
+ */
+function channelAnchorSpec(
+  oppositeSlots: readonly AnchorSlot[],
+  materialize: AnchorSpec['materialize'],
+): AnchorSpec {
+  const baseStart = pointSlot('baseStart')
+  const baseEnd = pointSlot('baseEnd')
+  const offset = pointSlot('offset')
+  return {
+    inputs: [baseStart, baseEnd, offset],
+    slots: [baseStart, baseEnd, ...oppositeSlots],
+    materialize,
+  }
 }
 
 /** 平行通道：三输入锚点物化为两条平行线 + 填充带。 */
@@ -84,22 +117,32 @@ export class ParallelChannelType extends BaseDrawingType {
   }
 
   override anchorSpec(): AnchorSpec {
-    return pointAnchorSpec(3, 4, (anchors, createAnchorId) => {
-      const [first, second, third] = anchors
-      if (!first || !second || !third) return [...anchors]
-      const point = (source: PersistedDrawingAnchor, price: number): PersistedDrawingAnchor => ({
-        id: createAnchorId(),
-        type: 'point',
-        time: Number(source.time),
-        price,
-      })
-      return [
-        first,
-        second,
-        point(first, (third.price ?? 0) - ((second.price ?? 0) - (first.price ?? 0))),
-        point(second, third.price ?? 0),
-      ]
-    })
+    return channelAnchorSpec(
+      [
+        linkedPointSlot('oppositeStart', { time: 'baseStart' }),
+        linkedPointSlot('oppositeEnd', { time: 'baseEnd' }),
+      ],
+      // 对边两端与基线共用时间；价格偏移由 follower 保持。
+      (anchors, createAnchorId) => {
+        const [first, second, third] = anchors
+        if (!first || !second || !third) return [...anchors]
+        if (!isPointAnchor(first) || !isPointAnchor(second) || !isPointAnchor(third)) {
+          invalidDrawingParams('parallel-channel', 'Channel anchors must be points.')
+        }
+        const point = (source: PersistedDrawingAnchor, price: number): PersistedDrawingAnchor => ({
+          id: createAnchorId(),
+          type: 'point',
+          time: anchorTimestamp(source),
+          price,
+        })
+        return [
+          first,
+          second,
+          point(first, third.price - (second.price - first.price)),
+          point(second, third.price),
+        ]
+      },
+    )
   }
 
   override labelTargets(): readonly DrawingLabelTarget[] {
@@ -114,8 +157,8 @@ export class ParallelChannelType extends BaseDrawingType {
   }
 
   override dragFollowers(index: number): readonly MovingAnchor[] {
-    const role = index % 2
-    return [{ index: role }, { index: role + 2 }]
+    const partner = (index + 2) % 4
+    return [{ index }, { index: partner, follow: { time: 0, price: 1 } }]
   }
 
   override geometry(
@@ -153,17 +196,36 @@ export class FlatLineType extends BaseDrawingType {
   }
 
   override anchorSpec(): AnchorSpec {
-    return pointAnchorSpec(3, 4, (anchors, createAnchorId) => {
-      const [first, second, third] = anchors
-      if (!first || !second || !third) return [...anchors]
-      const timeOf = (a: PersistedDrawingAnchor): number => Number(a.time)
-      return [
-        first,
-        second,
-        { id: createAnchorId(), type: 'point', time: timeOf(first), price: third.price ?? 0 },
-        { id: createAnchorId(), type: 'point', time: timeOf(second), price: third.price ?? 0 },
-      ]
-    })
+    return channelAnchorSpec(
+      [
+        linkedPointSlot('flatStart', { time: 'baseStart' }),
+        linkedPointSlot('flatEnd', { time: 'baseEnd', price: 'flatStart' }),
+      ],
+      // 水平边两个端点分别跟随斜边端点的时间，并共用同一条价格线。
+      (anchors, createAnchorId) => {
+        const [first, second, third] = anchors
+        if (!first || !second || !third) return [...anchors]
+        if (!isPointAnchor(first) || !isPointAnchor(second) || !isPointAnchor(third)) {
+          invalidDrawingParams('flat-line', 'Channel anchors must be points.')
+        }
+        return [
+          first,
+          second,
+          {
+            id: createAnchorId(),
+            type: 'point',
+            time: anchorTimestamp(first),
+            price: third.price,
+          },
+          {
+            id: createAnchorId(),
+            type: 'point',
+            time: anchorTimestamp(second),
+            price: third.price,
+          },
+        ]
+      },
+    )
   }
 
   override labelTargets(): readonly DrawingLabelTarget[] {
@@ -174,15 +236,6 @@ export class FlatLineType extends BaseDrawingType {
     return [
       { from: 0, to: 1, handle: 'price', labelTarget: 'base' },
       { from: 2, to: 3, handle: 'price', labelTarget: 'opposite' },
-    ]
-  }
-
-  override dragFollowers(index: number): readonly MovingAnchor[] {
-    if (index < 2) return [{ index }, { index: index + 2, follow: { time: 1, price: 0 } }]
-    return [
-      { index },
-      { index: index - 2, follow: { time: 1, price: 0 } },
-      { index: index === 2 ? 3 : 2, follow: { time: 0, price: 1 } },
     ]
   }
 
@@ -214,22 +267,36 @@ export class DisjointChannelType extends BaseDrawingType {
   }
 
   override anchorSpec(): AnchorSpec {
-    return pointAnchorSpec(3, 4, (anchors, createAnchorId) => {
-      const [first, second, third] = anchors
-      if (!first || !second || !third) return [...anchors]
-      const timeOf = (a: PersistedDrawingAnchor): number => Number(a.time)
-      return [
-        first,
-        second,
-        { id: createAnchorId(), type: 'point', time: timeOf(second), price: third.price ?? 0 },
-        {
-          id: createAnchorId(),
-          type: 'point',
-          time: timeOf(first),
-          price: (third.price ?? 0) + ((second.price ?? 0) - (first.price ?? 0)),
-        },
-      ]
-    })
+    return channelAnchorSpec(
+      [
+        linkedPointSlot('oppositeEnd', { time: 'baseEnd' }),
+        linkedPointSlot('oppositeStart', { time: 'baseStart' }),
+      ],
+      // 对边端点的时间各自锁定在基线端点上；价格保持镜像偏移。
+      (anchors, createAnchorId) => {
+        const [first, second, third] = anchors
+        if (!first || !second || !third) return [...anchors]
+        if (!isPointAnchor(first) || !isPointAnchor(second) || !isPointAnchor(third)) {
+          invalidDrawingParams('disjoint-channel', 'Channel anchors must be points.')
+        }
+        return [
+          first,
+          second,
+          {
+            id: createAnchorId(),
+            type: 'point',
+            time: anchorTimestamp(second),
+            price: third.price,
+          },
+          {
+            id: createAnchorId(),
+            type: 'point',
+            time: anchorTimestamp(first),
+            price: third.price + (second.price - first.price),
+          },
+        ]
+      },
+    )
   }
 
   override labelTargets(): readonly DrawingLabelTarget[] {
@@ -245,7 +312,7 @@ export class DisjointChannelType extends BaseDrawingType {
 
   override dragFollowers(index: number): readonly MovingAnchor[] {
     const partners = [3, 2, 1, 0]
-    return [{ index }, { index: partners[index]!, follow: { time: 1, price: -1 } }]
+    return [{ index }, { index: partners[index]!, follow: { time: 0, price: -1 } }]
   }
 
   override geometry(

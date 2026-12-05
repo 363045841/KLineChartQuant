@@ -5,7 +5,7 @@
  * 工具返回值与上下文投影共用这一份实现，避免两处各写一份漂移。
  */
 import type { DrawingObject } from '@/engine/drawing/index.js'
-import { drawingAnchorAxes } from '@/engine/drawing/index.js'
+import { drawingSlotAxes } from '@/engine/drawing/index.js'
 import type { ChartAgentDrawingSnapshot, ChartAgentDrawingView } from '../types.js'
 
 /**
@@ -22,16 +22,17 @@ function projectAnchors(
   drawing: DrawingObject,
   formatAnchorTime: (timestamp: number) => string,
 ): ReadonlyArray<{ readonly time?: string; readonly price?: number }> {
-  const axes = drawingAnchorAxes(drawing.kind)
+  const axes = drawingSlotAxes(drawing.kind)
   return Object.freeze(
-    drawing.anchors.map((anchor) =>
-      Object.freeze({
-        ...(axes.time && typeof anchor.time === 'number' && Number.isFinite(anchor.time)
+    drawing.anchors.map((anchor, index) => {
+      const slot = axes[index]
+      return Object.freeze({
+        ...(slot?.time && typeof anchor.time === 'number' && Number.isFinite(anchor.time)
           ? { time: formatAnchorTime(anchor.time) }
           : {}),
-        ...(axes.price ? { price: anchor.price } : {}),
-      }),
-    ),
+        ...(slot?.price ? { price: anchor.price } : {}),
+      })
+    }),
   )
 }
 
@@ -57,6 +58,7 @@ export function projectDrawingSnapshot(
     zIndex: drawing.zIndex ?? null,
     anchors: projectAnchors(drawing, formatAnchorTime),
     style: Object.freeze({ ...drawing.style }),
+    params: Object.freeze({ ...drawing.params }),
     labels: Object.freeze(
       Object.fromEntries(
         Object.entries(drawing.labels ?? {}).flatMap(([target, label]) =>

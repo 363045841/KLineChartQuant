@@ -20,38 +20,59 @@
         </div>
       </template>
       <template v-else-if="activeTab === 'params'">
-        <div
-          v-for="(level, index) in levels"
-          :key="index"
-          class="level-row"
-        >
-          <input
-            type="checkbox"
-            class="level-row__enabled"
-            :checked="level.enabled"
-            aria-label="启用档位"
-            @change="updateLevel(index, { enabled: checkedValue($event) })"
-          />
-          <input
-            class="level-row__label"
-            :value="level.label"
-            aria-label="档位标签"
-            @change="updateLevel(index, { label: stringValue($event) })"
-          />
-          <input
-            class="level-row__ratio"
-            type="number"
-            step="0.001"
-            :value="level.ratio"
-            aria-label="档位比例"
-            @change="updateLevel(index, { ratio: numberValue($event) })"
-          />
-          <ColorPicker
-            :model-value="level.color"
-            label="档位颜色"
-            @update:model-value="updateLevel(index, { color: $event })"
-          />
-        </div>
+        <template v-for="field in paramFields" :key="field.key">
+          <label v-if="field.kind === 'boolean'" class="param-row">
+            <span>{{ field.label }}</span>
+            <input
+              type="checkbox"
+              :checked="booleanParam(field.key)"
+              @change="updateBoolean(field.key, checkedValue($event))"
+            />
+          </label>
+          <label v-else-if="field.kind === 'number'" class="param-row">
+            <span>{{ field.label }}</span>
+            <input
+              type="number"
+              :min="field.min"
+              :max="field.max"
+              :step="field.step"
+              :value="numberParam(field.key)"
+              @change="updateNumber(field.key, numberValue($event))"
+            />
+          </label>
+          <div v-else class="level-list">
+            <div class="param-heading">{{ field.label }}</div>
+            <div v-for="(level, index) in levelsOf(field.key)" :key="index" class="level-row">
+              <input
+                type="checkbox"
+                class="level-row__enabled"
+                :checked="level.enabled"
+                aria-label="启用档位"
+                @change="updateLevel(field.key, index, { enabled: checkedValue($event) })"
+              />
+              <input
+                class="level-row__label"
+                :value="level.label"
+                aria-label="档位标签"
+                @change="updateLevel(field.key, index, { label: stringValue($event) })"
+              />
+              <input
+                class="level-row__ratio"
+                type="number"
+                step="0.001"
+                :value="level.ratio"
+                :disabled="!field.ratioEditable"
+                aria-label="档位比例"
+                @change="updateLevel(field.key, index, { ratio: numberValue($event) })"
+              />
+              <ColorPicker
+                :model-value="level.color"
+                label="档位颜色"
+                @update:model-value="updateLevel(field.key, index, { color: $event })"
+              />
+            </div>
+          </div>
+        </template>
       </template>
       <div v-else-if="textTarget" class="text-settings">
         <label v-if="textTargets.length > 1" class="text-row">
@@ -135,6 +156,7 @@
   } from '@363045841yyt/klinechart-core/controllers'
   import {
     captureDrawingTemplate,
+    type DrawingLevel,
     drawingKindParamFields,
     drawingKindStyleFields,
     resolveTemplateLabel,
@@ -181,12 +203,6 @@
   )
 
   /** 可编辑档位的最小形状；参数已在文档写入时校验，这里只做 UI 边界的收窄。 */
-  type DrawingLevel = {
-    ratio: number
-    color: string
-    enabled: boolean
-    label: string
-  }
   function isDrawingLevel(value: unknown): value is DrawingLevel {
     if (typeof value !== 'object' || value === null) return false
     const level = value as Record<string, unknown>
@@ -198,21 +214,27 @@
     )
   }
   const paramFields = computed(() => drawingKindParamFields(props.drawing.kind))
-  const levelField = computed(() =>
-    paramFields.value.find((field) => field.kind === 'levelList'),
-  )
-  const levels = computed<DrawingLevel[]>(() => {
-    const key = levelField.value?.key
-    if (!key) return []
+  function levelsOf(key: string): DrawingLevel[] {
     const raw = props.drawing.params[key]
     return Array.isArray(raw) ? raw.filter(isDrawingLevel) : []
-  })
-  function updateLevel(index: number, patch: Partial<DrawingLevel>): void {
-    const key = levelField.value?.key
-    if (!key) return
+  }
+  function booleanParam(key: string): boolean {
+    return props.drawing.params[key] === true
+  }
+  function numberParam(key: string): number {
+    const value = props.drawing.params[key]
+    return typeof value === 'number' ? value : 0
+  }
+  function updateBoolean(key: string, value: boolean): void {
+    emit('updateParams', { ...props.drawing.params, [key]: value })
+  }
+  function updateNumber(key: string, value: number): void {
+    emit('updateParams', { ...props.drawing.params, [key]: value })
+  }
+  function updateLevel(key: string, index: number, patch: Partial<DrawingLevel>): void {
     emit('updateParams', {
       ...props.drawing.params,
-      [key]: levels.value.map((level, current) =>
+      [key]: levelsOf(key).map((level, current) =>
         current === index ? { ...level, ...patch } : level,
       ),
     })
@@ -238,7 +260,7 @@
   }
   const tabs = computed(() => [
     { id: 'style' as const, label: '样式' },
-    ...(levelField.value ? [{ id: 'params' as const, label: '档位' }] : []),
+    ...(paramFields.value.length > 0 ? [{ id: 'params' as const, label: '参数' }] : []),
     ...(textTarget.value ? [{ id: 'text' as const, label: '文本' }] : []),
   ])
   const alignmentOptions = [
@@ -343,6 +365,41 @@
     padding-block: 6px;
     padding-inline: var(--base-modal-content-inset);
     font-size: 13px;
+  }
+
+  .param-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding-block: 8px;
+    padding-inline: var(--base-modal-content-inset);
+    font-size: 13px;
+  }
+
+  .param-row input[type='number'] {
+    width: 128px;
+    padding: 4px 6px;
+    border: 1px solid var(--klc-color-ui-border);
+    border-radius: 4px;
+    background: var(--klc-color-ui-surface);
+    color: var(--klc-color-ui-text);
+    font: inherit;
+  }
+
+  .param-row input[type='checkbox'] {
+    accent-color: var(--klc-color-ui-accent);
+  }
+
+  .param-heading {
+    padding: 8px var(--base-modal-content-inset) 2px;
+    font-size: 12px;
+    color: var(--klc-color-ui-muted);
+  }
+
+  .level-list {
+    display: flex;
+    flex-direction: column;
   }
 
   .level-row input[type='text'],

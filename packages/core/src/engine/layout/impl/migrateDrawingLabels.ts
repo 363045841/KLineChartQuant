@@ -10,6 +10,7 @@ import {
   type DrawingLabelTarget,
   type DrawingObject,
   drawingLabelTargets,
+  migrateDrawingParams,
   readDrawingLabel,
 } from '../../drawing/index.js'
 import type { LayoutDocument } from '../types.js'
@@ -39,13 +40,15 @@ function indexedLabels(value: unknown): Record<string, unknown> | undefined {
 }
 
 /** 按旧几何的输出顺序解释索引，延伸时跳过原本省略的边。 */
-function legacyLineTargets(drawing: DrawingObject): readonly DrawingLabelTarget[] {
-  if (drawing.kind === 'fib-retracement')
-    return drawingLabelTargets('fib-retracement', drawing.params)
+function legacyLineTargets(
+  drawing: DrawingObject,
+  params: Record<string, unknown>,
+): readonly DrawingLabelTarget[] {
+  if (drawing.kind === 'fib-retracement') return drawingLabelTargets('fib-retracement', params)
   if (drawing.kind !== 'rectangle') {
     const composite = LEGACY_COMPOSITE_LINE_ORDER[drawing.kind]
     if (composite) return composite
-    return drawingLabelTargets(drawing.kind).includes('line') ? ['line'] : []
+    return drawingLabelTargets(drawing.kind, params).includes('line') ? ['line'] : []
   }
   if (drawing.style?.strokeWidth === 0) return []
   const { extend } = drawing
@@ -65,13 +68,14 @@ function migrateDrawing(drawing: DrawingObject): DrawingObject {
   const areas = indexedLabels(stored.area)
   if (!lines && !areas) return drawing
 
+  const params = migrateDrawingParams(drawing.kind, drawing.params)
   const labels: DrawingLabels = {}
-  const targets = drawingLabelTargets(drawing.kind, drawing.params)
+  const targets = drawingLabelTargets(drawing.kind, params)
   for (const target of targets) {
     const label = readDrawingLabel(stored[target])
     if (label) labels[target] = label
   }
-  legacyLineTargets(drawing).forEach((target, index) => {
+  legacyLineTargets(drawing, params).forEach((target, index) => {
     const label = readDrawingLabel(lines?.[index])
     if (label && !labels[target]) labels[target] = label
   })

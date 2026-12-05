@@ -1,5 +1,6 @@
 /** 种类声明表的不变量：名称唯一、锚点数自洽、Agent 枚举与通道集合由声明派生。 */
 import { describe, expect, it } from 'vitest'
+import { requireDrawingType } from '../../shape/registry'
 import {
   AGENT_DRAWING_KINDS,
   DRAWING_KIND_VALUES,
@@ -7,11 +8,7 @@ import {
   drawingKindParamFields,
   drawingSupportsFill,
 } from '../impl/drawingKindSpecs'
-import {
-  getDrawingAnchorCount,
-  getDrawingInputAnchorCount,
-  materializeDrawingAnchors,
-} from '../impl/materializeAnchors'
+import { getDrawingInputAnchorCount, materializeDrawingAnchors } from '../impl/materializeAnchors'
 
 describe('drawing kind specs', () => {
   it('每个种类都有唯一的非空显示名', () => {
@@ -23,7 +20,7 @@ describe('drawing kind specs', () => {
   it('持久锚点数覆盖输入锚点数，并可由物化补齐达到', () => {
     for (const kind of DRAWING_KIND_VALUES) {
       const input = getDrawingInputAnchorCount(kind)
-      const persisted = getDrawingAnchorCount(kind)
+      const persisted = requireDrawingType(kind).anchorSpec().slots.length
       expect(persisted).toBeGreaterThanOrEqual(input)
       const anchors = Array.from({ length: input }, (_, index) => ({
         id: `anchor-${index}`,
@@ -62,8 +59,18 @@ describe('drawing kind specs', () => {
 
   it('参数声明由形状 codec 派生', () => {
     expect(drawingKindParamFields('gann-box')).toEqual([
-      { key: 'levels', label: '档位', kind: 'levelList' },
+      { key: 'levels', label: '档位', kind: 'levelList', ratioEditable: true },
     ])
     expect(drawingKindParamFields('trend-line')).toEqual([])
+    expect(drawingKindParamFields('date-price-range')).toEqual([
+      { key: 'showPrice', label: '显示价格', kind: 'boolean' },
+      { key: 'showDate', label: '显示时间', kind: 'boolean' },
+    ])
+    expect(drawingKindParamFields('position').map((field) => field.kind)).toEqual([
+      'number',
+      'number',
+      'boolean',
+      'boolean',
+    ])
   })
 })

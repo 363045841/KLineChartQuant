@@ -5,6 +5,11 @@ import {
   normalizeDrawingLabels,
 } from '../impl/drawingLabels.js'
 
+/** 构造测试档位；标签目标是 ratio，字段必须完整。 */
+function level(ratio: number) {
+  return { ratio, color: '#2962ff', enabled: true, label: String(ratio) }
+}
+
 describe('drawing label targets', () => {
   it('exposes one target for a vertical line and semantic targets for a rectangle', () => {
     expect(drawingLabelTargets('vertical-line')).toEqual(['line'])
@@ -19,9 +24,14 @@ describe('drawing label targets', () => {
 
   it('keys Fibonacci labels to configured ratios across reordering', () => {
     const labels = { 'level:0.5': { text: 'Midpoint', position: 'end' } } as const
-    expect(normalizeDrawingLabels('fib-retracement', labels, { levels: [0, 0.5] })).toEqual(labels)
-    expect(normalizeDrawingLabels('fib-retracement', labels, { levels: [0.5, 0] })).toEqual(labels)
-    expect(normalizeDrawingLabels('fib-retracement', labels, { levels: [0, 1] })).toEqual({})
+    const base = { levels: [level(0), level(0.5)] }
+    expect(normalizeDrawingLabels('fib-retracement', labels, base)).toEqual(labels)
+    expect(
+      normalizeDrawingLabels('fib-retracement', labels, { levels: [level(0.5), level(0)] }),
+    ).toEqual(labels)
+    expect(
+      normalizeDrawingLabels('fib-retracement', labels, { levels: [level(0), level(1)] }),
+    ).toEqual({})
   })
 
   it('drops targets that the drawing kind does not define', () => {
@@ -36,7 +46,9 @@ describe('drawing label targets', () => {
   it('defaults to the inside target for rectangles and the first target elsewhere', () => {
     expect(defaultLabelTarget('rectangle')).toBe('inside')
     expect(defaultLabelTarget('vertical-line')).toBe('line')
-    expect(defaultLabelTarget('fib-retracement', { levels: [0, 0.5] })).toBe('level:0')
+    expect(defaultLabelTarget('fib-retracement', { levels: [level(0), level(0.5)] })).toBe(
+      'level:0',
+    )
     expect(defaultLabelTarget('label')).toBe('inside')
   })
 })

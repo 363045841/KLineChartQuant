@@ -1,21 +1,14 @@
 /**
- * 标注族形状：斐波那契回撤、矩形与文本。
+ * 标注族形状：矩形与文本。
  *
- * 斐波那契档位是形状参数，由 codec 严格解析；文本工具的文字来自脚本或命名标签。
+ * 文本工具的文字来自脚本或命名标签；Fib 族已拆到 fib.ts。
  */
 
 import type { DrawingLabelTarget } from '@363045841yyt/klinechart-plot-contracts'
-import { GENERIC_ERROR_CODES, KLineChartError } from '@/errors.js'
 import type { Point } from '@/foundation/geometry/index.js'
 import { UNBOUNDED_DRAWING_EXTENT } from '../geometry/impl/drawingExtent.js'
-import { DEFAULT_FIB_LEVELS, fibLabelTarget, fibLevelLines } from '../geometry/impl/fibLevels.js'
-import {
-  resolveFibLabelLayout,
-  resolvePointLabelLayout,
-  resolveRectLabelLayout,
-} from '../geometry/impl/labelLayout.js'
+import { resolvePointLabelLayout, resolveRectLabelLayout } from '../geometry/impl/labelLayout.js'
 import { rectangleGeometry } from '../geometry/impl/rectangleGeometry.js'
-import type { MovingAnchor } from '../interaction/types.js'
 import type {
   DrawingHorizontalExtent,
   DrawingLabels,
@@ -23,80 +16,18 @@ import type {
   ResolvedDrawingObject,
 } from '../types.js'
 import {
+  anchorTimestamp,
   BaseDrawingType,
   defaultStyleSpec,
+  invalidDrawingParams,
+  isPointAnchor,
+  linkedPointSlot,
   pointAnchorSpec,
+  pointSlot,
   projectPoint,
   projectPoints,
 } from './base.js'
-import type {
-  AnchorSpec,
-  DrawingProjection,
-  ShapeGeometry,
-  ShapeText,
-  ShapeSegment,
-  TypedParamsCodec,
-} from './types.js'
-
-/** 斐波那契参数：覆盖默认档位。 */
-type FibRetracementParams = { levels: number[] }
-
-/** 解析档位：必须是有限数字数组；空数组按默认档位处理。 */
-const FIB_RETRACEMENT_PARAMS: TypedParamsCodec<FibRetracementParams> = {
-  defaults: () => ({ levels: [...DEFAULT_FIB_LEVELS] }),
-  parse: (raw) => {
-    const levels = raw.levels
-    if (levels === undefined) return { levels: [...DEFAULT_FIB_LEVELS] }
-    if (!Array.isArray(levels) || levels.some((value) => typeof value !== 'number' || !Number.isFinite(value))) {
-      throw new KLineChartError(GENERIC_ERROR_CODES.INVALID_PARAM, 'Fib levels must be finite numbers.', {
-        details: { value: typeof levels === 'string' ? levels : null },
-      })
-    }
-    return { levels: levels.length === 0 ? [...DEFAULT_FIB_LEVELS] : [...levels] }
-  },
-  fields: () => [],
-}
-
-/** 斐波那契回撤：两锚点区间上的水平档位与读数。 */
-export class FibRetracementType extends BaseDrawingType {
-  readonly kind = 'fib-retracement' as const
-  readonly label = '斐波那契回撤'
-  readonly group = 'annotations'
-
-  protected override paramsCodec(): TypedParamsCodec<FibRetracementParams> {
-    return FIB_RETRACEMENT_PARAMS
-  }
-
-  override labelTargets(params: Readonly<Record<string, unknown>>): readonly DrawingLabelTarget[] {
-    return FIB_RETRACEMENT_PARAMS.parse(params).levels.map(fibLabelTarget)
-  }
-
-  override geometry(
-    drawing: ResolvedDrawingObject,
-    projection: DrawingProjection,
-  ): ShapeGeometry | null {
-    const points = projectPoints(projection, drawing.anchors.slice(0, 2))
-    if (!points || points.length < 2) return null
-    const [a, b] = points as [Point, Point]
-    const { levels } = FIB_RETRACEMENT_PARAMS.parse(drawing.params)
-    const segments: ShapeSegment[] = []
-    const texts: ShapeText[] = []
-    for (const level of fibLevelLines(levels, a, b)) {
-      segments.push({
-        a: { x: level.left, y: level.y },
-        b: { x: level.right, y: level.y },
-        labelTarget: fibLabelTarget(level.ratio),
-      })
-      const layout = resolveFibLabelLayout(level.right, level.y)
-      texts.push({
-        value: `${(level.ratio * 100).toFixed(1)}%`,
-        point: layout.point,
-        baseline: layout.baseline,
-      })
-    }
-    return { segments, texts }
-  }
-}
+import type { AnchorSpec, DrawingProjection, ShapeGeometry, ShapeText } from './types.js'
 
 /** 矩形：两个对角锚点物化为四角，填充 + 四条边。 */
 export class RectangleType extends BaseDrawingType {
@@ -113,32 +44,43 @@ export class RectangleType extends BaseDrawingType {
   }
 
   override anchorSpec(): AnchorSpec {
-    return pointAnchorSpec(2, 4, (anchors, createAnchorId) => {
-      const [first, second] = anchors
-      if (!first || !second) return [...anchors]
-      const timeOf = (anchor: PersistedDrawingAnchor): number => Number(anchor.time)
-      const priceOf = (anchor: PersistedDrawingAnchor): number => anchor.price ?? 0
-      const [leftTime, rightTime] =
-        timeOf(first) <= timeOf(second)
-          ? [timeOf(first), timeOf(second)]
-          : [timeOf(second), timeOf(first)]
-      const [topPrice, bottomPrice] =
-        priceOf(first) >= priceOf(second)
-          ? [priceOf(first), priceOf(second)]
-          : [priceOf(second), priceOf(first)]
-      const point = (time: number, price: number): PersistedDrawingAnchor => ({
-        id: createAnchorId(),
-        type: 'point',
-        time,
-        price,
-      })
-      return [
-        point(leftTime, topPrice),
-        point(rightTime, topPrice),
-        point(rightTime, bottomPrice),
-        point(leftTime, bottomPrice),
-      ]
-    })
+    const first = pointSlot('first')
+    const second = pointSlot('second')
+    return {
+      inputs: [first, second],
+      // 四角共享行列坐标：左右两条 time、上下两条 price。
+      slots: [
+        pointSlot('topLeft'),
+        linkedPointSlot('topRight', { price: 'topLeft' }),
+        linkedPointSlot('bottomRight', { time: 'topRight', price: 'bottomLeft' }),
+        linkedPointSlot('bottomLeft', { time: 'topLeft' }),
+      ],
+      materialize: (anchors, createAnchorId) => {
+        const [first, second] = anchors
+        if (!first || !second) return [...anchors]
+        if (!isPointAnchor(first) || !isPointAnchor(second)) {
+          invalidDrawingParams('rectangle', 'Rectangle corners must be point anchors.')
+        }
+        const firstTime = anchorTimestamp(first)
+        const secondTime = anchorTimestamp(second)
+        const [leftTime, rightTime] =
+          firstTime <= secondTime ? [firstTime, secondTime] : [secondTime, firstTime]
+        const [topPrice, bottomPrice] =
+          first.price >= second.price ? [first.price, second.price] : [second.price, first.price]
+        const point = (time: number, price: number): PersistedDrawingAnchor => ({
+          id: createAnchorId(),
+          type: 'point',
+          time,
+          price,
+        })
+        return [
+          point(leftTime, topPrice),
+          point(rightTime, topPrice),
+          point(rightTime, bottomPrice),
+          point(leftTime, bottomPrice),
+        ]
+      },
+    }
   }
 
   lineHandles() {
@@ -147,14 +89,6 @@ export class RectangleType extends BaseDrawingType {
       { from: 1, to: 2, handle: 'time' as const, labelTarget: 'right' as const },
       { from: 2, to: 3, handle: 'price' as const, labelTarget: 'bottom' as const },
       { from: 3, to: 0, handle: 'time' as const, labelTarget: 'left' as const },
-    ]
-  }
-
-  override dragFollowers(index: number): readonly MovingAnchor[] {
-    return [
-      { index },
-      { index: 3 - index, follow: { time: 1, price: 0 } },
-      { index: index ^ 1, follow: { time: 0, price: 1 } },
     ]
   }
 

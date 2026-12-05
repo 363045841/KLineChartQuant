@@ -28,13 +28,19 @@ import type {
   SnapIndicatorValue,
   SnapLine,
 } from '../../magnet/types'
-import type { DrawingObject, ResolvedDrawingAnchor } from '../../types'
+import type { DrawingProjection } from '../../shape/types'
+import type {
+  DrawingKind,
+  DrawingObject,
+  ResolvedDrawingAnchor,
+  ResolvedDrawingObject,
+} from '../../types'
 
 /** 绘图几何测试的屏幕投影回调；只声明单锚点的投影差异。 */
 type ToScreen = (anchor: ResolvedDrawingAnchor) => { x: number; y: number }
 
 /** 绘图几何测试的投影上下文；用例只声明 x/y 投影差异。 */
-export function createDrawingComputeContext(toScreen: ToScreen): import('../../shape/types').DrawingProjection {
+export function createDrawingComputeContext(toScreen: ToScreen): DrawingProjection {
   return {
     seriesData: [],
     plotWidth: 800,
@@ -42,6 +48,31 @@ export function createDrawingComputeContext(toScreen: ToScreen): import('../../s
     scrollLeft: 0,
     xOf: (index) => toScreen({ id: 'x', type: 'point', index, price: 0 }).x,
     yOf: (price) => toScreen({ id: 'y', type: 'point', index: 0, price }).y,
+  }
+}
+
+/** 索引 i → x = i*10，价格 p → y = 200 - p 的测试投影。 */
+export function createLinearProjection(): DrawingProjection {
+  return createDrawingComputeContext((anchor) => ({
+    x: anchor.index * 10,
+    y: 200 - (anchor.price ?? 0),
+  }))
+}
+
+/** 构造已解析图元；只声明用例关心的锚点与参数。 */
+export function createResolvedDrawing(
+  kind: DrawingKind,
+  anchors: ResolvedDrawingAnchor[],
+  params: Record<string, unknown> = {},
+): ResolvedDrawingObject {
+  return {
+    id: 'shape',
+    kind,
+    paneId: 'main',
+    visible: true,
+    anchors,
+    params,
+    style: { stroke: '#2962ff' },
   }
 }
 

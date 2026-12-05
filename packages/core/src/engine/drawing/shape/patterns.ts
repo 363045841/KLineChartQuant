@@ -5,10 +5,8 @@
  * 头肩额外绘制一条裁到首尾腿的虚线颈线。谐波形态在比例规则上做校验并按结果着色。
  */
 
-import {
-  DRAWING_VALIDATION_COLORS,
-} from '@/foundation/tokens/index.js'
 import type { Point } from '@/foundation/geometry/index.js'
+import { DRAWING_VALIDATION_COLORS } from '@/foundation/tokens/index.js'
 import { segmentIntersection } from '../geometry/impl/segmentIntersection.js'
 import type { ResolvedDrawingObject } from '../types.js'
 import {
@@ -21,6 +19,7 @@ import {
 } from './base.js'
 import type {
   AnchorSpec,
+  DrawingGroupId,
   DrawingProjection,
   ShapeGeometry,
   ShapeSegment,
@@ -40,7 +39,7 @@ type HarmonicRanges = {
 
 /** 形态公共基类：固定顶点折线 + 可选填充、比例、颈线与谐波校验。 */
 abstract class PatternType extends BaseDrawingType {
-  readonly group = 'patterns'
+  readonly group: DrawingGroupId = 'patterns'
 
   /** 每个顶点的标签；空字符串表示不显示。长度即顶点数。 */
   abstract vertexLabels(): readonly string[]
@@ -61,10 +60,7 @@ abstract class PatternType extends BaseDrawingType {
     return null
   }
   /** 第 i 个顶点处的比例是否在形态区间内；null 表示该处没有规则。 */
-  protected ratioOk(
-    _anchors: ResolvedDrawingObject['anchors'],
-    _index: number,
-  ): boolean | null {
+  protected ratioOk(_anchors: ResolvedDrawingObject['anchors'], _index: number): boolean | null {
     return null
   }
   /** 所有定义比例是否满足；null 表示不是需要校验的谐波形态。 */
@@ -85,15 +81,7 @@ abstract class PatternType extends BaseDrawingType {
     const a = anchors[index - 2]
     const b = anchors[index - 1]
     const c = anchors[index]
-    if (
-      !a ||
-      !b ||
-      !c ||
-      !isPointAnchor(a) ||
-      !isPointAnchor(b) ||
-      !isPointAnchor(c)
-    )
-      return null
+    if (!a || !b || !c || !isPointAnchor(a) || !isPointAnchor(b) || !isPointAnchor(c)) return null
     const previous = Math.abs(b.price - a.price)
     return previous < 1e-9 ? null : Math.abs(c.price - b.price) / previous
   }
@@ -130,8 +118,7 @@ abstract class PatternType extends BaseDrawingType {
       const a = points[neckline[0]]
       const b = points[neckline[1]]
       if (a && b) {
-        const left =
-          segmentIntersection(a, b, points[0]!, points[1]!) ?? a
+        const left = segmentIntersection(a, b, points[0]!, points[1]!) ?? a
         const right =
           segmentIntersection(a, b, points[points.length - 2]!, points[points.length - 1]!) ?? b
         if (!isDegenerate(left, right)) {
@@ -151,7 +138,9 @@ abstract class PatternType extends BaseDrawingType {
         point: { x: last.x, y: above ? last.y - 22 : last.y + 22 },
         align: 'center',
         baseline: above ? 'bottom' : 'top',
-        style: { textColor: valid ? DRAWING_VALIDATION_COLORS.valid : DRAWING_VALIDATION_COLORS.invalid },
+        style: {
+          textColor: valid ? DRAWING_VALIDATION_COLORS.valid : DRAWING_VALIDATION_COLORS.invalid,
+        },
       })
     }
 
@@ -183,10 +172,7 @@ abstract class PatternType extends BaseDrawingType {
   }
 
   /** 腿比例文字：贴在每条腿中点右侧，按谐波校验结果着色。 */
-  private ratioTexts(
-    drawing: ResolvedDrawingObject,
-    points: readonly Point[],
-  ): ShapeText[] {
+  private ratioTexts(drawing: ResolvedDrawingObject, points: readonly Point[]): ShapeText[] {
     const texts: ShapeText[] = []
     for (let index = 2; index < points.length; index += 1) {
       const value = this.ratioAt(drawing.anchors, index)
@@ -217,6 +203,8 @@ abstract class PatternType extends BaseDrawingType {
 
 /** 谐波形态基类：五顶点 XABCD 的四段比例区间校验。 */
 abstract class HarmonicPatternType extends PatternType {
+  override readonly group = 'harmonics'
+
   protected abstract ranges(): HarmonicRanges
   protected abstract override patternName(): string
 
@@ -295,6 +283,7 @@ abstract class HarmonicPatternType extends PatternType {
 export class ElliottImpulseType extends PatternType {
   readonly kind = 'elliott-impulse' as const
   readonly label = '艾略特推动浪'
+  override readonly group = 'elliott'
   override vertexLabels(): readonly string[] {
     return ['1', '2', '3', '4', '5']
   }
@@ -304,6 +293,7 @@ export class ElliottImpulseType extends PatternType {
 export class ElliottCorrectionType extends PatternType {
   readonly kind = 'elliott-correction' as const
   readonly label = '艾略特调整浪'
+  override readonly group = 'elliott'
   override vertexLabels(): readonly string[] {
     return ['A', 'B', 'C']
   }
@@ -460,15 +450,7 @@ export class CypherType extends HarmonicPatternType {
   /** XC/XA：C 是 XA 腿越过 A 后的投影。 */
   private xcOverXa(anchors: ResolvedDrawingObject['anchors']): number | null {
     const [x, a, , c] = anchors
-    if (
-      !x ||
-      !a ||
-      !c ||
-      !isPointAnchor(x) ||
-      !isPointAnchor(a) ||
-      !isPointAnchor(c)
-    )
-      return null
+    if (!x || !a || !c || !isPointAnchor(x) || !isPointAnchor(a) || !isPointAnchor(c)) return null
     const xa = Math.abs(a.price - x.price)
     return xa < 1e-9 ? null : Math.abs(c.price - x.price) / xa
   }
@@ -476,15 +458,7 @@ export class CypherType extends HarmonicPatternType {
   /** CD/XC：D 是 XC 连线的回撤。 */
   private cdOverXc(anchors: ResolvedDrawingObject['anchors']): number | null {
     const [x, , , c, d] = anchors
-    if (
-      !x ||
-      !c ||
-      !d ||
-      !isPointAnchor(x) ||
-      !isPointAnchor(c) ||
-      !isPointAnchor(d)
-    )
-      return null
+    if (!x || !c || !d || !isPointAnchor(x) || !isPointAnchor(c) || !isPointAnchor(d)) return null
     const xc = Math.abs(c.price - x.price)
     return xc < 1e-9 ? null : Math.abs(d.price - c.price) / xc
   }

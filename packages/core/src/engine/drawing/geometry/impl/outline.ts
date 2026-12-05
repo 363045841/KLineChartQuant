@@ -87,10 +87,10 @@ export function circleOutline(center: Point, edge: Point): Point[] {
  *
  * @param chordA 弦起点
  * @param chordB 弦终点
- * @param apex 拱顶锚点；缺失时退化为半圆
+ * @param apex 拱顶锚点，决定拱高
  * @returns 从弦起点到弦终点的开放轮廓；弦长为 0 时返回空数组
  */
-export function arcOutline(chordA: Point, chordB: Point, apex?: Point): Point[] {
+export function arcOutline(chordA: Point, chordB: Point, apex: Point): Point[] {
   const dx = chordB.x - chordA.x
   const dy = chordB.y - chordA.y
   const length = Math.hypot(dx, dy)
@@ -102,8 +102,8 @@ export function arcOutline(chordA: Point, chordB: Point, apex?: Point): Point[] 
   const ny = -ux
   const radius = length / 2
   const center = { x: (chordA.x + chordB.x) / 2, y: (chordA.y + chordB.y) / 2 }
-  // 拱高取拱顶锚点到弦的有符号距离；没有拱顶时按半圆处理。
-  const height = apex ? (apex.x - center.x) * nx + (apex.y - center.y) * ny : radius
+  // 拱高取拱顶锚点到弦的有符号距离。
+  const height = (apex.x - center.x) * nx + (apex.y - center.y) * ny
   if (!(Math.abs(height) > 0)) return [chordA, chordB]
   const count = segmentCount(Math.PI * radius)
   const points: Point[] = []

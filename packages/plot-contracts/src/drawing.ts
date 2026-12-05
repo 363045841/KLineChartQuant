@@ -131,6 +131,10 @@ export type DrawingKind =
   | 'crab'
   | 'shark'
   | 'cypher'
+  | 'date-price-range'
+  | 'position'
+  | 'fib-extension'
+  | 'fib-extension-trend'
 export type DrawingLabel = { text: string; position: DrawingLabelPosition }
 export type DrawingLabelTarget =
   | 'line'

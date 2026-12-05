@@ -13,13 +13,25 @@
 
 ## 图标
 
-- 旧工具沿用既有 tabler 图标；新增工具与江恩/形态分组使用自绘 SVG path，规格为 24×24、2px 描边、`currentColor`。
-- 自绘图标只接受 `readonly string[]` 的 path 数据：无填充、无圆点、无虚线、无箭头；渲染器也不提供这些能力。头肩图标只有三峰轮廓，不加颈线。
+- 旧工具沿用既有 tabler 图标；线条、江恩与形态工具使用自绘 SVG 规格，规格为 24×24、2px 描边、`currentColor`。工具栏大类图标沿用 tabler，测量大类用 `ruler`。
+- 自绘图标只接受 path 与端点圆：path 无填充、无虚线、无箭头；端点圆只做锚点/中心标记，`fill: currentColor`。头肩图标只有三峰轮廓，不加颈线。
 - 图标表集中在 `packages/vue/src/components/toolbar/icons/drawingToolIcons.ts`；新增 kind 时补一条工具图标和（如有）分组图标，工具栏只消费这张表。
+
+## 工具栏分组
+
+`model/impl/drawingToolbar.ts` 是唯一布局：`DrawingType.group` 声明 section，section → 一级大类的映射只在 core 维护，工具顺序沿用注册表；Vue 只提供大类标题/图标与 section 标题。
+
+- 线条：线条、通道
+- 斐波那契与江恩：斐波那契、江恩
+- 形态：基础形态、艾略特、谐波
+- 测量：测量
+- 形状：几何形状、标注
 
 ## 形状模型
 
-- `DrawingType.anchorSpec()` 同时声明 `inputs`（用户点击槽位）、`slots`（持久锚点槽位）与 `materialize`（补齐规则）。矩形是 `2 / 4`，形态是 `5 / 5`，江恩是 `2 / 2`。
+- `anchorSpec()` 同时声明 `inputs`（用户点击槽位）、`slots`（持久锚点槽位）与 `materialize`（补齐规则）。矩形是 `2 / 4`，形态是 `5 / 5`，江恩是 `2 / 2`。
+- `AnchorSlot.sharedWith` 声明共享坐标：从属槽位不拥有某个轴，跟随同一 spec 内另一个 role。`shape/sharedAnchors.ts` 的 `syncSharedAnchors` 在物化、导入归一化、锚点拖拽与线段手柄四个上游边界执行；拖从属槽位时反向写回源槽位，形状本身不复制坐标。
+- 矩形、平滑顶底、不相交通道与平行通道的四角/成对端点用 `sharedWith` 共享 time（矩形还共享 price），不再靠 `dragFollowers` 维持时间对齐；不相交通道的价格镜像、平行通道的价格偏移仍由 follower 负责。
 - `params` 是每个 kind 的类型化 codec：默认值、严格解析与可编辑字段同源。非法参数在写入时抛错，几何不在读取路径上静默兜底。
 - `geometry(drawing, projection)` 只拿单轴投影（`xOf(index)` / `yOf(price)`），不再读取视口全局状态，也不伪造锚点。
 - `styleSpec()` 声明默认样式与用户可编辑字段；`filled` 这类平行布尔不再存在。
@@ -38,13 +50,28 @@
 ## 多锚点工具
 
 - 输入超过 3 个锚点的工具与既有工具走同一条路径：`AnchorCollector` 按 `anchorSpec().inputs.length` 累积，达到数量后一次创建。
-- 预览不再按单/双/三锚点分支，也不借用 `trend-line` 伪装：预览把「已落锚点 + 当前指针」按输入槽位截断后交给形状，形状能画多少就画多少。
+- 预览与不完整图元共用一条规则：锚点数少于持久槽位时，形状几何入口 `resolveShapeGeometry` 只把已落锚点按顺序连成折线；锚点齐了才交给形状的 `geometry`。帧投影、命中与价格范围都走这个入口，预览层与形状都不再各自写部分几何。
 - Agent 工具 schema 的锚点上限从形状注册表派生，新增多锚点工具不需要改工具层。
+
+## P0：测量与目标位
+
+- `date-price-range`：2 锚点持久测量框，显示价格差、百分比、K 线数与自然时长；`showPrice` / `showDate` 是布尔参数。临时按住拖拽的标尺属于会话工具，不在本工具内伪装。
+- `position`：2 次点击 `entry → target`，stop 由 1:2 R:R 在价格空间派生并与 target 共边；锚点、拖拽与读数契约见 [测量、多空计划与 Fib 扩展](./drawing-measure-position.md)。
+- `fib-extension`：2 锚点，按 `A + ratio × (B - A)` 投影，档位线覆盖两个锚点的时间范围。
+- `fib-extension-trend`：3 锚点，按 `C + ratio × (B - A)` 投影，档位线覆盖 A/B/C 的时间范围。
+
+Fib 档位与江恩共用 `shape/levels.ts` 的 level codec，档位价格、屏幕 Y 与锚点 x 范围共用 `shape/levelGeometry.ts`；旧 `params.levels: number[]` 在文档 hydration 时一次性迁移为 level 对象。Fib 的 ratio 是标签身份，设置面板中比例只读，只开放颜色/启用/标签。
+
+`params` 现在支持 `number` / `boolean` / `levelList` 三种字段，设置面板统一渲染；Agent 的 `drawings_write` 也透传 `params`，并在同一次 patch 中先解析参数再校验标签。
 
 ## 已支持的工具
 
 | 种类 | 锚点 | 几何 |
 |---|---|---|
+| `date-price-range` | 2 | 方向填充框 + 价格差/百分比 + K 线数/自然时长 |
+| `position` | 2 | 风险/收益区域 + entry/stop/target 线 + R:R/百分比/数量（stop 由 1:2 派生） |
+| `fib-extension` | 2 | 二点扩展档位，线覆盖两锚点时间范围 |
+| `fib-extension-trend` | 3 | C 起算的趋势扩展档位，线覆盖 A/B/C 时间范围 |
 | `gann-box` | 2 | 价格/时间双向档位网格 + 两条对角线 + 框内命中 |
 | `gann-fan` | 2 | 9 条按价格差缩放的射线，向右无限延伸 |
 | `gann-square` | 2 | 网格 + 5 条角度扇 + 4 条同心四分之一椭圆 |

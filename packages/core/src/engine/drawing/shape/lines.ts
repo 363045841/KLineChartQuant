@@ -6,16 +6,14 @@
 
 import type { DrawingLabelTarget, LineExtend } from '@363045841yyt/klinechart-plot-contracts'
 import type { Point } from '@/foundation/geometry/index.js'
-import type {
-  DrawingHorizontalExtent,
-} from '../types.js'
 import { UNBOUNDED_DRAWING_EXTENT } from '../geometry/impl/drawingExtent.js'
 import { LINE_LABEL_BASELINE } from '../geometry/impl/labelLayout.js'
-import type { DrawingKind, ResolvedDrawingObject } from '../types.js'
+import type { DrawingHorizontalExtent, DrawingKind, ResolvedDrawingObject } from '../types.js'
 import {
   BaseDrawingType,
   compactSegments,
   isDegenerate,
+  isPointAnchor,
   pointAnchorSpec,
   projectPoints,
   segment,
@@ -106,9 +104,9 @@ export class InfoLineType extends TwoPointShape {
     const points = this.segmentOf(drawing, projection)
     if (!points) return null
     const [first, second] = drawing.anchors
-    if (!first || !second) return null
-    const firstPrice = first.price ?? 0
-    const secondPrice = second.price ?? 0
+    if (!first || !second || !isPointAnchor(first) || !isPointAnchor(second)) return null
+    const firstPrice = first.price
+    const secondPrice = second.price
     const bars = Math.round(second.index) - Math.round(first.index)
     const delta = secondPrice - firstPrice
     const percent = firstPrice !== 0 ? (delta / firstPrice) * 100 : 0
@@ -259,9 +257,7 @@ export class SingleAnchorLineType extends BaseDrawingType {
             : this.kind === 'cross-line'
               ? segment({ x: 0, y }, { x: right, y }, 'horizontal')
               : null,
-      this.kind === 'cross-line'
-        ? segment({ x, y: 0 }, { x, y: bottom }, 'vertical')
-        : null,
+      this.kind === 'cross-line' ? segment({ x, y: 0 }, { x, y: bottom }, 'vertical') : null,
     ])
     return { segments }
   }

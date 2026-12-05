@@ -56,6 +56,10 @@ const DrawingStyleFields = Type.Object({
 })
 
 const DrawingStyle = Type.Partial(DrawingStyleFields)
+const DrawingParams = Type.Record(Type.String(), Type.Unknown(), {
+  description:
+    'Kind-specific parameters, exactly as drawings_list returns them: fib levels, gann levels, position sizing, or measure display toggles.',
+})
 
 const DrawingLabel = Type.Object(
   {
@@ -116,6 +120,7 @@ const DrawingsWriteParameters = Type.Object(
       }),
     ),
     style: Type.Optional(DrawingStyle),
+    params: Type.Optional(DrawingParams),
     labels: Type.Optional(DrawingLabels),
     visible: Type.Optional(Type.Boolean()),
     locked: Type.Optional(Type.Boolean()),
@@ -142,6 +147,7 @@ interface DrawingsWriteInput {
   readonly kind?: (typeof AGENT_DRAWING_KINDS)[number]
   readonly anchors?: ReadonlyArray<{ readonly time?: string; readonly price?: number }>
   readonly style?: Readonly<Record<string, string | number | undefined>>
+  readonly params?: Readonly<Record<string, unknown>>
   readonly labels?: ChartAgentDrawingPatch['labels']
   readonly visible?: boolean
   readonly locked?: boolean
@@ -157,13 +163,23 @@ const ALLOWED_FIELDS: Readonly<Record<DrawingsWriteInput['action'], ReadonlyArra
     'kind',
     'anchors',
     'style',
+    'params',
     'labels',
     'visible',
     'locked',
     'zIndex',
     'timeframeVisibility',
   ],
-  update: ['drawingId', 'style', 'labels', 'visible', 'locked', 'zIndex', 'timeframeVisibility'],
+  update: [
+    'drawingId',
+    'style',
+    'params',
+    'labels',
+    'visible',
+    'locked',
+    'zIndex',
+    'timeframeVisibility',
+  ],
   delete: ['drawingId'],
 }
 
@@ -248,6 +264,7 @@ export function createDrawingsWriteTool(drawings: ChartAgentDrawingCommands): Ch
             kind: args.kind!,
             anchors: args.anchors!,
             style: args.style,
+            ...(args.params === undefined ? {} : { params: args.params }),
             ...(labels === undefined ? {} : { labels }),
             ...(args.visible === undefined ? {} : { visible: args.visible }),
             ...(args.locked === undefined ? {} : { locked: args.locked }),
@@ -262,6 +279,7 @@ export function createDrawingsWriteTool(drawings: ChartAgentDrawingCommands): Ch
           requireFields(args, ['drawingId'])
           const patch = {
             ...(args.style === undefined ? {} : { style: args.style }),
+            ...(args.params === undefined ? {} : { params: args.params }),
             ...(args.labels === undefined ? {} : { labels: args.labels }),
             ...(args.visible === undefined ? {} : { visible: args.visible }),
             ...(args.locked === undefined ? {} : { locked: args.locked }),

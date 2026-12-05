@@ -8,6 +8,8 @@ import { DEFAULT_DRAWING_FILL_OPACITY } from '@/foundation/tokens/index.js'
 import { generateUUID } from '@/foundation/utils/uuid.js'
 import type { DrawingDocumentSnapshot } from '../../history/types.js'
 import { PREVIEW_ID } from '../../session/impl/DrawingSessionOverlay.js'
+import { requireDrawingType } from '../../shape/registry.js'
+import type { AnchorStorage } from '../../shape/types.js'
 import type { DrawingKind, DrawingObject, PersistedDrawingAnchor } from '../../types.js'
 import type {
   BatchDrawingPatch,
@@ -19,13 +21,8 @@ import type {
   UpdateDrawingPatch,
 } from '../types.js'
 import { areAnchorsIdentical, isDrawingLocked, isDrawingMovementLocked } from './drawingAccess.js'
-import {
-  drawingKindDefaultLabels,
-  drawingSupportsFill,
-} from './drawingKindSpecs.js'
-import { requireDrawingType } from '../../shape/registry.js'
-import type { AnchorStorage } from '../../shape/types.js'
-import { normalizeDrawingLabels } from './drawingLabels.js'
+import { drawingKindDefaultLabels, drawingSupportsFill } from './drawingKindSpecs.js'
+import { normalizeCurrentDrawing, normalizeImportedDrawing } from './drawingNormalization.js'
 import { belongsToDrawingSymbol, bindDrawingSymbol } from './drawingScope.js'
 import { materializeDrawingAnchors } from './materializeAnchors.js'
 
@@ -162,10 +159,8 @@ export class DrawingDocument {
       )
     }
     const anchors = this.resolveAnchors(input.kind, input.anchors)
-    const type = requireDrawingType(input.kind)
-    const params = type.params.parse(input.params ?? {})
     return this.createAndSelect([
-      {
+      normalizeCurrentDrawing({
         id: `drawing-${generateUUID()}`,
         kind: input.kind,
         paneId: input.paneId,
@@ -178,19 +173,13 @@ export class DrawingDocument {
           ? {}
           : { timeframeVisibility: input.timeframeVisibility }),
         anchors,
-        params,
-        labels: normalizeDrawingLabels(
-          input.kind,
-          input.labels ?? drawingKindDefaultLabels(input.kind),
-          params,
-        ),
+        params: input.params ?? {},
+        labels: input.labels ?? drawingKindDefaultLabels(input.kind),
         style: {
-          ...(drawingSupportsFill(input.kind)
-            ? { fillOpacity: DEFAULT_DRAWING_FILL_OPACITY }
-            : {}),
+          ...(drawingSupportsFill(input.kind) ? { fillOpacity: DEFAULT_DRAWING_FILL_OPACITY } : {}),
           ...input.style,
         },
-      },
+      }),
     ])[0]!
   }
 
@@ -245,13 +234,9 @@ export class DrawingDocument {
     return this.writeDrawing(applyDrawingPatch(current, { ...patch, anchors }))
   }
 
-  /** 无策略的原子快照写入，仅校验 id/kind/pane 匹配；参数在这里统一解析。 */
+  /** 无策略的原子快照写入，仅校验 id/kind/pane 匹配；参数与标签统一归一化。 */
   private writeDrawing(drawing: DrawingObject): DrawingObject | null {
-    return this.objects.update({
-      ...drawing,
-      params: requireDrawingType(drawing.kind).params.parse(drawing.params),
-      labels: normalizeDrawingLabels(drawing.kind, drawing.labels, drawing.params),
-    })
+    return this.objects.update(normalizeCurrentDrawing(drawing))
   }
 
   /** 提交交互层已解析的拖拽锚点，不再转换为外部声明式输入。 */
@@ -383,16 +368,16 @@ export class DrawingDocument {
   replaceDrawings(drawings: ReadonlyArray<DrawingObject>): void {
     const committed = drawings.filter((drawing) => drawing.id !== PREVIEW_ID)
     this.objects.replaceAll(
-      committed.map((drawing) => ({
-        ...bindDrawingSymbol(drawing, this.dependencies.getSymbolKey()),
-        params: requireDrawingType(drawing.kind).params.parse(drawing.params),
-        anchors: materializeDrawingAnchors(
-          drawing.kind,
-          drawing.anchors,
-          () => `anchor-${generateUUID()}`,
-        ),
-        labels: normalizeDrawingLabels(drawing.kind, drawing.labels, drawing.params),
-      })),
+      committed.map((drawing) =>
+        normalizeImportedDrawing({
+          ...bindDrawingSymbol(drawing, this.dependencies.getSymbolKey()),
+          anchors: materializeDrawingAnchors(
+            drawing.kind,
+            drawing.anchors,
+            () => `anchor-${generateUUID()}`,
+          ),
+        }),
+      ),
     )
   }
 
@@ -410,7 +395,8 @@ export class DrawingDocument {
         { details: { kind, expected: required, actual: inputs.length } },
       )
     }
-    return spec.materialize(
+    return materializeDrawingAnchors(
+      kind,
       inputs.map((input, index) => this.resolveAnchor(spec.inputs[index]!.storage, input)),
       () => `anchor-${generateUUID()}`,
     )

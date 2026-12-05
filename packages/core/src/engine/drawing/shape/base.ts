@@ -1,6 +1,10 @@
 /** DrawingType 的公共缺省：锚点、参数、样式、范围与投影辅助，子类只覆盖差异。 */
 
-import type { DrawingLabelTarget, DrawingStyle, LineExtend } from '@363045841yyt/klinechart-plot-contracts'
+import type {
+  DrawingLabelTarget,
+  DrawingStyle,
+  LineExtend,
+} from '@363045841yyt/klinechart-plot-contracts'
 import { GENERIC_ERROR_CODES, KLineChartError } from '@/errors.js'
 import type { Point } from '@/foundation/geometry/index.js'
 import { DEFAULT_DRAWING_STROKE } from '@/foundation/tokens/index.js'
@@ -32,6 +36,14 @@ import type {
 /** 两轴自由的点锚点槽位。 */
 export function pointSlot(role: string, free: AnchorSlot['free'] = 'both'): AnchorSlot {
   return { role, free, storage: 'point' }
+}
+
+/** 点锚点槽位，并声明与同 spec 内其它 role 共享的坐标轴。 */
+export function linkedPointSlot(
+  role: string,
+  sharedWith: NonNullable<AnchorSlot['sharedWith']>,
+): AnchorSlot {
+  return { ...pointSlot(role), sharedWith }
 }
 
 /** 点锚点物化：输入直接作为持久锚点。 */
@@ -98,6 +110,27 @@ export function invalidDrawingParams(kind: string, message: string): never {
   })
 }
 
+/**
+ * 解析布尔参数；缺省取 fallback，非布尔值直接报错。
+ *
+ * @param kind 图元种类，用于错误上下文
+ * @param raw 原始参数字典
+ * @param key 参数键
+ * @param fallback 缺省值
+ * @returns 解析后的布尔值
+ */
+export function parseBooleanParam(
+  kind: DrawingKind,
+  raw: Readonly<Record<string, unknown>>,
+  key: string,
+  fallback: boolean,
+): boolean {
+  const value = raw[key]
+  if (value === undefined) return fallback
+  if (typeof value !== 'boolean') invalidDrawingParams(kind, `${key} must be a boolean.`)
+  return value
+}
+
 /** 所有内置形状的公共基类。 */
 export abstract class BaseDrawingType implements DrawingType {
   abstract readonly kind: DrawingKind
@@ -105,7 +138,6 @@ export abstract class BaseDrawingType implements DrawingType {
   abstract readonly group: DrawingGroupId
 
   readonly agentExposed: boolean = true
-  readonly placement: 'click' | 'drag' = 'click'
   readonly axisLabels: 'both' | 'price' | 'time' = 'both'
   readonly defaultExtend: LineExtend = 'none'
   readonly clampAnchorToDataEnd: boolean = false
@@ -122,6 +154,8 @@ export abstract class BaseDrawingType implements DrawingType {
     return {
       defaults: () => codec.defaults(),
       parse: (raw) => codec.parse(raw),
+      // 只有声明过历史形状的 codec 才需要迁移；其余种类的历史参数就是当前形状。
+      migrate: (raw) => (codec.migrate === undefined ? codec.parse(raw) : codec.migrate(raw)),
       fields: () => codec.fields(),
     }
   }
@@ -161,13 +195,26 @@ export abstract class BaseDrawingType implements DrawingType {
 
   /** 可选：跨锚点约束。 */
   constrain?(anchors: PersistedDrawingAnchor[]): void
+
+  /** 可选：按被拖拽把手施加跨锚点约束。 */
+  constrainAnchorDrag?(index: number, anchors: PersistedDrawingAnchor[]): void
 }
 
 /** 是否为点锚点；历史数据可省略 type，缺省即点锚点。 */
-export function isPointAnchor(
-  anchor: PersistedDrawingAnchor,
-): anchor is PointDrawingAnchor {
+export function isPointAnchor(anchor: PersistedDrawingAnchor): anchor is PointDrawingAnchor {
   return anchor.type !== 'horizontal' && anchor.type !== 'vertical'
+}
+
+/**
+ * 持久锚点的时间戳。
+ *
+ * 点/垂直锚点的时间可能是字符串（导入数据），物化与跨锚点约束统一转成数字。
+ *
+ * @param anchor 持久锚点
+ * @returns 时间戳数字；缺失时间时为 NaN
+ */
+export function anchorTimestamp(anchor: PersistedDrawingAnchor): number {
+  return Number(anchor.time)
 }
 
 /** 投影一个普通点锚点；单轴锚点不参与点几何。 */
@@ -193,6 +240,63 @@ export function projectPoints(
     points.push(point)
   }
   return points
+}
+
+/**
+ * 输入未齐时的预览几何：把已落锚点按顺序连成折线。
+ *
+ * 只由几何入口在锚点数少于持久槽位时调用；形状的 `geometry` 只负责完整图形。
+ *
+ * @param anchors 已解析锚点
+ * @param projection 单轴投影
+ * @returns 折线几何；少于两个可投影点时返回 null
+ */
+function polylineGeometry(
+  anchors: ReadonlyArray<ResolvedDrawingAnchor>,
+  projection: DrawingProjection,
+): ShapeGeometry | null {
+  const points = projectPoints(projection, anchors)
+  if (!points || points.length < 2) return null
+  const segments: ShapeSegment[] = []
+  for (let index = 1; index < points.length; index += 1) {
+    const a = points[index - 1]
+    const b = points[index]
+    if (a && b) segments.push({ a, b })
+  }
+  return segments.length === 0 ? null : { segments }
+}
+
+/** 形状的持久锚点槽位数；按形状实例缓存。 */
+const PERSISTED_SLOT_COUNTS = new WeakMap<DrawingType, number>()
+
+/** 取形状的持久锚点槽位数；形状实例首次使用时计算并缓存。 */
+function persistedSlotCount(type: DrawingType): number {
+  const cached = PERSISTED_SLOT_COUNTS.get(type)
+  if (cached !== undefined) return cached
+  const count = type.anchorSpec().slots.length
+  PERSISTED_SLOT_COUNTS.set(type, count)
+  return count
+}
+
+/**
+ * 形状几何的唯一入口：锚点未齐时统一画已落锚点折线，完整时交给形状的 `geometry`。
+ *
+ * 帧投影、命中与价格范围都必须经过这里，避免各自的“部分几何”实现漂移。
+ *
+ * @param type 形状定义
+ * @param drawing 已解析图元
+ * @param projection 当前帧投影
+ * @returns 屏幕几何；不足两个可投影点时为 null
+ */
+export function resolveShapeGeometry(
+  type: DrawingType,
+  drawing: ResolvedDrawingObject,
+  projection: DrawingProjection,
+): ShapeGeometry | null {
+  if (drawing.anchors.length < persistedSlotCount(type)) {
+    return polylineGeometry(drawing.anchors, projection)
+  }
+  return type.geometry(drawing, projection)
 }
 
 /** 两个屏幕点是否重合。 */

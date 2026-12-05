@@ -69,6 +69,21 @@ describe('PreviewRenderer', () => {
     expect(preview?.anchors[3]).toMatchObject({ time: 500, price: 40 })
   })
 
+  it('materializes a position preview into entry/stop/target on the first click', () => {
+    const preview = new PreviewRenderer().buildPreview(
+      'position',
+      [{ time: 1_000, price: 100 }],
+      { time: 2_000, price: 110 },
+      'main',
+      'kline',
+    )
+
+    // 输入只有 entry + target；stop 按 1:2 派生在 entry 下方，落点后即可画出完整箱体。
+    expect(preview?.anchors).toHaveLength(3)
+    expect(preview?.anchors[1]).toMatchObject({ time: 2_000, price: 95 })
+    expect(preview?.anchors[2]).toMatchObject({ time: 2_000, price: 110 })
+  })
+
   it('渲染工具自身的线型，通道额外保留填充透明度', () => {
     const trend = new PreviewRenderer().buildPreview(
       'trend-line',

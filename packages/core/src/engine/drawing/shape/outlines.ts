@@ -15,6 +15,7 @@ import {
 } from '../geometry/impl/outline.js'
 import type { PersistedDrawingAnchor, ResolvedDrawingObject } from '../types.js'
 import {
+  anchorTimestamp,
   BaseDrawingType,
   defaultStyleSpec,
   pointAnchorSpec,
@@ -69,10 +70,7 @@ export class TriangleType extends OutlineShape {
   protected closed(): boolean {
     return true
   }
-  protected outline(
-    drawing: ResolvedDrawingObject,
-    projection: DrawingProjection,
-  ): Point[] | null {
+  protected outline(drawing: ResolvedDrawingObject, projection: DrawingProjection): Point[] | null {
     return projectPoints(projection, drawing.anchors.slice(0, 3))
   }
 }
@@ -85,10 +83,7 @@ export class EllipseType extends OutlineShape {
   protected closed(): boolean {
     return true
   }
-  protected outline(
-    drawing: ResolvedDrawingObject,
-    projection: DrawingProjection,
-  ): Point[] | null {
+  protected outline(drawing: ResolvedDrawingObject, projection: DrawingProjection): Point[] | null {
     const points = projectPoints(projection, drawing.anchors.slice(0, 2))
     if (!points || points.length < 2) return null
     return ellipseOutline(points[0]!, points[1]!)
@@ -103,10 +98,7 @@ export class CircleType extends OutlineShape {
   protected closed(): boolean {
     return true
   }
-  protected outline(
-    drawing: ResolvedDrawingObject,
-    projection: DrawingProjection,
-  ): Point[] | null {
+  protected outline(drawing: ResolvedDrawingObject, projection: DrawingProjection): Point[] | null {
     const points = projectPoints(projection, drawing.anchors.slice(0, 2))
     if (!points || points.length < 2) return null
     return circleOutline(points[0]!, points[1]!)
@@ -131,19 +123,16 @@ export class ArcType extends OutlineShape {
     const [first, second, apex] = anchors
     if (!first || !second || !apex) return
     if (first.type === 'vertical' || second.type === 'vertical' || apex.type === 'vertical') return
-    apex.time = (Number(first.time) + Number(second.time)) / 2
+    apex.time = (anchorTimestamp(first) + anchorTimestamp(second)) / 2
   }
 
   protected closed(): boolean {
     return false
   }
-  protected outline(
-    drawing: ResolvedDrawingObject,
-    projection: DrawingProjection,
-  ): Point[] | null {
+  protected outline(drawing: ResolvedDrawingObject, projection: DrawingProjection): Point[] | null {
     const points = projectPoints(projection, drawing.anchors.slice(0, 3))
-    if (!points || points.length < 2) return null
-    return arcOutline(points[0]!, points[1]!, points[2])
+    if (!points || points.length < 3) return null
+    return arcOutline(points[0]!, points[1]!, points[2]!)
   }
 }
 
@@ -159,10 +148,7 @@ export class CurveType extends OutlineShape {
   protected closed(): boolean {
     return false
   }
-  protected outline(
-    drawing: ResolvedDrawingObject,
-    projection: DrawingProjection,
-  ): Point[] | null {
+  protected outline(drawing: ResolvedDrawingObject, projection: DrawingProjection): Point[] | null {
     const points = projectPoints(projection, drawing.anchors.slice(0, 3))
     if (!points || points.length < 3) return null
     return curveOutline(points[0]!, points[1]!, points[2]!)
@@ -181,10 +167,7 @@ export class RotatedRectType extends OutlineShape {
   protected closed(): boolean {
     return true
   }
-  protected outline(
-    drawing: ResolvedDrawingObject,
-    projection: DrawingProjection,
-  ): Point[] | null {
+  protected outline(drawing: ResolvedDrawingObject, projection: DrawingProjection): Point[] | null {
     const points = projectPoints(projection, drawing.anchors.slice(0, 3))
     if (!points || points.length < 3) return null
     return rotatedRectOutline(points[0]!, points[1]!, points[2]!)

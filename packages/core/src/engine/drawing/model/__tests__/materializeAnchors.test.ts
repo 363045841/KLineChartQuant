@@ -1,7 +1,8 @@
 /** 验证创建期锚点物化：输入锚点补齐为全部持久化锚点。 */
 import { describe, expect, it } from 'vitest'
-import type { PersistedDrawingAnchor } from '../../types'
-import { getDrawingAnchorCount, materializeDrawingAnchors } from '../impl/materializeAnchors'
+import { requireDrawingType } from '../../shape/registry'
+import type { DrawingKind, PersistedDrawingAnchor } from '../../types'
+import { materializeDrawingAnchors } from '../impl/materializeAnchors'
 
 /** 按时间戳与价格构造输入锚点，只声明用例关心的字段。 */
 function anchor(id: string, time: number, price: number): PersistedDrawingAnchor {
@@ -85,10 +86,11 @@ describe('materializeDrawingAnchors', () => {
   })
 
   it('reports four persisted anchors for the composite channels and rectangle', () => {
-    expect(getDrawingAnchorCount('parallel-channel')).toBe(4)
-    expect(getDrawingAnchorCount('disjoint-channel')).toBe(4)
-    expect(getDrawingAnchorCount('flat-line')).toBe(4)
-    expect(getDrawingAnchorCount('rectangle')).toBe(4)
-    expect(getDrawingAnchorCount('trend-line')).toBe(2)
+    const persisted = (kind: DrawingKind) => requireDrawingType(kind).anchorSpec().slots.length
+    expect(persisted('parallel-channel')).toBe(4)
+    expect(persisted('disjoint-channel')).toBe(4)
+    expect(persisted('flat-line')).toBe(4)
+    expect(persisted('rectangle')).toBe(4)
+    expect(persisted('trend-line')).toBe(2)
   })
 })

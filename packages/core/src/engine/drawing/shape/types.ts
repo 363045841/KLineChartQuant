@@ -32,9 +32,13 @@ export type DrawingGroupId =
   | 'lines'
   | 'channels'
   | 'annotations'
+  | 'measure'
   | 'shapes'
+  | 'fibonacci'
   | 'gann'
   | 'patterns'
+  | 'elliott'
+  | 'harmonics'
 
 /** DrawingStyle 的字段名；由公共契约统一拥有。 */
 export type { DrawingStyleKey } from '@363045841yyt/klinechart-plot-contracts'
@@ -45,11 +49,21 @@ export type AnchorFree = 'both' | 'x' | 'y'
 /** 持久锚点的坐标语义：点锚点、水平锚点或垂直锚点。 */
 export type AnchorStorage = 'point' | 'horizontal' | 'vertical'
 
-/** 形状的锚点槽位：角色、自由轴与存储语义。 */
+/** 形状的锚点槽位：角色、自由轴、存储语义与共享坐标声明。 */
 export interface AnchorSlot {
   readonly role: string
   readonly free: AnchorFree
   readonly storage: AnchorStorage
+  /**
+   * 该槽位不拥有这些轴，跟随同 spec 内另一个 role 的坐标。
+   *
+   * 普通写入以源槽位为准；拖拽从属槽位时反向写回源槽位，
+   * 由锚点同步统一执行，形状本身不复制坐标。
+   */
+  readonly sharedWith?: {
+    readonly time?: string
+    readonly price?: string
+  }
 }
 
 /**
@@ -69,17 +83,35 @@ export interface AnchorSpec {
 }
 
 /** 设置面板可渲染的参数控件声明；参数语义归形状层，控件实现归 UI 层。 */
-export interface ParamField {
-  readonly key: string
-  readonly label: string
-  readonly kind: 'levelList'
-}
+export type ParamField =
+  | {
+      readonly key: string
+      readonly label: string
+      readonly kind: 'levelList'
+      /** 比例是否可编辑；按 ratio 作为标签身份的 Fib 档位为 false。 */
+      readonly ratioEditable: boolean
+    }
+  | {
+      readonly key: string
+      readonly label: string
+      readonly kind: 'number'
+      readonly min?: number
+      readonly max?: number
+      readonly step?: number
+    }
+  | {
+      readonly key: string
+      readonly label: string
+      readonly kind: 'boolean'
+    }
 
 /** 形状层内部的类型化参数 codec：默认值、严格解析与可编辑字段同源。 */
 export interface TypedParamsCodec<TParams extends Record<string, unknown>> {
   defaults(): Readonly<TParams>
   /** 校验并返回完整参数；非法输入必须抛错，不做静默兜底。 */
   parse(raw: Readonly<Record<string, unknown>>): TParams
+  /** 导入边界使用的历史参数迁移；未声明历史形状时不存在迁移入口。 */
+  migrate?(raw: Readonly<Record<string, unknown>>): TParams
   fields(): readonly ParamField[]
 }
 
@@ -87,6 +119,8 @@ export interface TypedParamsCodec<TParams extends Record<string, unknown>> {
 export interface ParamsCodec {
   defaults(): Readonly<Record<string, unknown>>
   parse(raw: Readonly<Record<string, unknown>>): Record<string, unknown>
+  /** 导入边界使用：把历史参数迁移为当前形状；普通读写必须用 parse。 */
+  migrate(raw: Readonly<Record<string, unknown>>): Record<string, unknown>
   fields(): readonly ParamField[]
 }
 
@@ -188,7 +222,6 @@ export interface DrawingType {
   readonly label: string
   readonly group: DrawingGroupId
   readonly agentExposed: boolean
-  readonly placement: 'click' | 'drag'
   readonly axisLabels: 'both' | 'price' | 'time'
   readonly defaultExtend?: LineExtend
   /** 整组拖拽是否钳制在已有数据右边界。 */
@@ -209,13 +242,12 @@ export interface DrawingType {
   /** 水平可见范围，帧投影据此裁掉视口外图元。 */
   extent(drawing: ResolvedDrawingObject): DrawingHorizontalExtent
   /** 当前帧的屏幕几何；无法解析时返回 null。 */
-  geometry(
-    drawing: ResolvedDrawingObject,
-    projection: DrawingProjection,
-  ): ShapeGeometry | null
+  geometry(drawing: ResolvedDrawingObject, projection: DrawingProjection): ShapeGeometry | null
 
   /** 放置完成或拖拽锚点后重新施加跨锚点约束（例如弧顶固定在弦中点）。 */
   constrain?(anchors: PersistedDrawingAnchor[]): void
+  /** 锚点拖拽后的按把手约束；index 是被拖拽的持久锚点下标。 */
+  constrainAnchorDrag?(index: number, anchors: PersistedDrawingAnchor[]): void
   /** 拖动某个锚点时一起移动的锚点。 */
   dragFollowers?(index: number): readonly MovingAnchor[]
   /** 整组平移时各锚点的位移规则。 */

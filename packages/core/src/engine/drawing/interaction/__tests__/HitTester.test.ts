@@ -498,6 +498,7 @@ describe('shape body hit testing', () => {
       anchors: [
         { id: 'a', type: 'point', time: 1_000, price: 100 },
         { id: 'b', type: 'point', time: 2_000, price: 100 },
+        { id: 'apex', type: 'point', time: 1_500, price: 0 },
       ],
       params: {},
       style: { stroke: '#2962ff' },

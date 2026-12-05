@@ -75,7 +75,11 @@ describe('DrawingInteractionController placement', () => {
     const createdDrawing = createDrawingObject({ id: 'future-line' })
     const createDrawing = vi.fn(() => createdDrawing)
     const adapter = createDrawingAdapter({
-      document: { getDrawingToolId: () => 'vertical-line', createDrawing, setDrawingToolId: vi.fn() },
+      document: {
+        getDrawingToolId: () => 'vertical-line',
+        createDrawing,
+        setDrawingToolId: vi.fn(),
+      },
     })
     const controller = new DrawingInteractionController(adapter)
 
@@ -83,7 +87,7 @@ describe('DrawingInteractionController placement', () => {
     expect(createDrawing).toHaveBeenCalledWith({
       kind: 'vertical-line',
       paneId: 'main',
-      anchors: [{ timestamp: 3000, price: 190 }],
+      anchors: [{ timestamp: 3000 }],
       style: { stroke: '#2962ff', strokeWidth: 1, strokeStyle: 'solid' },
     })
   })

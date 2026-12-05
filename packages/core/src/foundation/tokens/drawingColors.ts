@@ -32,3 +32,9 @@ export const DRAWING_VALIDATION_COLORS = Object.freeze({
   valid: '#26a69a',
   invalid: '#ef5350',
 })
+
+/** 交易方向色：上涨/盈利与下跌/亏损。 */
+export const DRAWING_DIRECTION_COLORS = Object.freeze({
+  up: '#26a69a',
+  down: '#ef5350',
+})
