@@ -4,6 +4,19 @@ export interface ScriptSessionRange {
   readonly close: number
 }
 
+/**
+ * 交易日换日时刻：指定时区的墙钟时刻。
+ *
+ * 用于换日不落在午夜的品种（外汇 17:00 纽约、股指期货 18:00 纽约）；
+ * 配置后优先于 `tradingDayStartMinute`。
+ */
+export interface SessionDayBoundary {
+  /** 本地换日时刻，`HH:mm` 24 小时制 */
+  readonly time: string
+  /** IANA 时区名 */
+  readonly zone: string
+}
+
 export interface ScriptMarketSession {
   readonly slotMinutes?: number
   readonly timeZone: string
@@ -16,6 +29,8 @@ export interface ScriptMarketSession {
    * 常规盘时段的槽位语义。
    */
   readonly tradingDayStartMinute?: number
+  /** 交易日换日时刻；配置后优先于 `tradingDayStartMinute`。 */
+  readonly dayBoundary?: SessionDayBoundary
   readonly tradingDays?: readonly number[]
   readonly premarket?: readonly ScriptSessionRange[]
   readonly postmarket?: readonly ScriptSessionRange[]

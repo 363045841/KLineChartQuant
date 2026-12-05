@@ -59,7 +59,7 @@ UI、Agent 与图表都通过同一 `MarketDataService` 取数；缓存与在途
 
 前端主导的统一行情模型。数据源适配器把私有协议转换为标准类型，图表与 UI 不解析上游字段（`providerRef` 只由创建它的 Provider 消费）。
 
-- `impl/registry.ts`：Provider、连接和策略的权威快照；`enabled` 控制行情路由，`searchEnabled` 独立控制搜索。源级能力只来自宿主注册声明；Connector 的探测声明仅作为观测，不写回路由状态。
+- `impl/registry.ts`：Provider、连接和策略的权威快照；`enabled` 控制行情路由，`searchEnabled` 独立控制搜索。源级能力来自宿主注册声明；Connector 的探测声明仅作为观测，只有 `bars.defaultBarAggregation` 一项例外——它是经纪商数据缺陷修正的唯一出口，由 `MarketDataService.defaultAggregation` 按“探测优先、声明兜底、缺省 original”解析。
 - `capability.ts`：能力声明的唯一解释层——声明校验、三态判定（`yes/no/unknown`）、单页上限与展示用能力，所有消费者都调这里，不各自解析 `capabilities` 字段。
 - `impl/sourceRegistry.ts`：数据源静态元数据，作为注册表与 UI 展示的单一事实来源。
 - `protocol/`：V1 wire 契约 —— `types.ts`（请求/响应类型）、`impl/httpTransport.ts`（HTTP 实现）、`impl/provider.ts`（`createMarketDataProvider` 通用装配器）。
@@ -75,7 +75,7 @@ UI、Agent 与图表都通过同一 `MarketDataService` 取数；缓存与在途
 
 | Transport 方法 | HTTP 端点 | 方法 | 请求 | 响应 | 作用 |
 |---|---|---|---|---|---|
-| `probe` | `/api/v1/market-data/sources/{source}/probe` | GET | — | `ProtocolSourceProbe` | 探测数据源可用性（在线/离线/降级）与 Connector 的源级能力声明；只服务展示与源列表，不参与路由 |
+| `probe` | `/api/v1/market-data/sources/{source}/probe` | GET | — | `ProtocolSourceProbe` | 探测数据源可用性（在线/离线/降级）与 Connector 的源级能力声明；除根部的 `defaultBarAggregation` 外只服务展示与源列表，不参与路由 |
 | `searchInstruments` | `/api/v1/market-data/instruments/search` | POST | `ProtocolInstrumentSearchRequest` | `ProtocolInstrumentSearchResult` | 按关键词搜索品种目录 |
 | `fetchBars` | `/api/v1/market-data/bars` | POST | `ProtocolBarRequest` | `ProtocolBarSeries` | 游标分页拉取指定品种/周期的 K 线 |
 | `fetchTimeShare` | `/api/v1/market-data/timeshare` | POST | `ProtocolTimeShareRequest` | `ProtocolTimeShareSeries` | 拉取单个交易日内的分时序列 |
@@ -89,7 +89,9 @@ UI、Agent 与图表都通过同一 `MarketDataService` 取数；缓存与在途
 
 ## 取数路径
 
-图表与计算取数时只走 Provider 路径：`MarketDataService` 通过 `MarketDataCache` 里的 `SourceRouter` 选择已注册的 `MarketDataProvider`。显式来源直接取数，auto 只按源级静态声明筛选，取数路径不探测。聚合源管理 UI 只展示 Provider 注册表。内置源应实现为 Provider 并加入 `provider/impl/sources/builtinProviders.ts` 的清单（默认宿主与独立宿主共用）；外部源走 `MarketDataContext.registerDataSource`。
+图表与计算取数时只走 Provider 路径：`MarketDataService` 通过 `MarketDataCache` 里的 `SourceRouter` 选择已注册的 `MarketDataProvider`。
+
+K 线聚合口径（`original` / `aligned` / `europe-traditional`）不写死在消费方：图表、对比序列、无图表指标、警报与分时指标统一调用 `MarketDataService.defaultAggregation(source)`。同一品种的蜡烛、指标与警报因此看到同一套边界，不会出现“指标按修正口径、蜡烛按原生口径”的错位。显式来源直接取数，auto 只按源级静态声明筛选，取数路径不探测。聚合源管理 UI 只展示 Provider 注册表。内置源应实现为 Provider 并加入 `provider/impl/sources/builtinProviders.ts` 的清单（默认宿主与独立宿主共用）；外部源走 `MarketDataContext.registerDataSource`。
 
 ## 公共导出
 

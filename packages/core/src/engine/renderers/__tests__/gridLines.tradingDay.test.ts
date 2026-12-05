@@ -112,6 +112,44 @@ describe('交易日分隔线', () => {
     expect(disabled.ctx.dashedPaths).toHaveLength(0)
   })
 
+  it('MT5 外汇按纽约收盘切分：周开盘 2 小时属于周一，只画一条线', () => {
+    // 周五 21:00Z = 周五 16:00 EST（周五交易日）；周日 22:00Z = 周日 17:00 EST（周一开始）
+    const data = bars(
+      '2026-11-27T21:00:00Z',
+      '2026-11-29T22:00:00Z',
+      '2026-11-29T23:00:00Z',
+      '2026-11-30T00:00:00Z',
+      '2026-11-30T03:00:00Z',
+    )
+    const { ctx, context } = buildContext(data, {
+      marketSession: BUILTIN_MARKET_SESSIONS['MT5-FX']!,
+      displayTimeFormatter: createTimeFormatter('UTC'),
+    })
+
+    createGridLinesLayer().paint(context)
+
+    // 旧口径（UTC 日界）会在这里多出一条跨零点的线；纽约收盘日界下只有一条。
+    // 多条分隔线共用一次 stroke，因此按路径点数（每条 2 点）判断条数，而不只看快照个数。
+    expect(ctx.dashedPaths).toHaveLength(1)
+    expect(ctx.dashedPaths[0]).toHaveLength(2)
+    expect(ctx.dashedPaths[0]?.[0]).toEqual({ x: 8.5, y: 0 })
+  })
+
+  it('有周末缺口时线贴在新交易日第一根左侧，不落在缺口中间', () => {
+    // 缺口占两槽：第二根中心比第一根远两个槽距（4 → 20），槽距 8。
+    const data = bars('2026-11-27T21:00:00Z', '2026-11-29T22:00:00Z')
+    const { ctx, context } = buildContext(data, {
+      marketSession: BUILTIN_MARKET_SESSIONS['MT5-FX']!,
+      displayTimeFormatter: createTimeFormatter('UTC'),
+      kLineCenters: [4, 20],
+    })
+
+    createGridLinesLayer().paint(context)
+
+    // 边界 = 20 - 8/2 = 16；若按两根中点会是 12。
+    expect(ctx.dashedPaths[0]?.[0]).toEqual({ x: 16.5, y: 0 })
+  })
+
   it('夜盘与次日日盘同属一个交易日，只在日盘收盘后切换', () => {
     const { ctx, context } = buildContext(
       bars(

@@ -152,6 +152,28 @@ describe('createMarketDataProvider', () => {
   })
 
   // 验证 Transport 抛错时探测回退为 offline 并保留错误消息，而非向上抛出
+  // 探测响应根部的缺省聚合口径要并入能力声明：它是经纪商数据缺陷修正的唯一出口
+  it.each([
+    ['europe-traditional', 'europe-traditional'],
+    ['未知取值', undefined],
+  ])('folds probe-level default aggregation %s into capabilities', async (declared, expected) => {
+    const transport = createHttpMarketDataTransport({
+      baseUrl: 'http://127.0.0.1:8080',
+      fetchImpl: async () =>
+        respond({
+          status: 'online',
+          checkedAt: 1,
+          defaultBarAggregation: declared,
+          capabilities: {
+            instrumentTypes: ['forex'],
+            bars: { periods: ['240'], adjustments: ['none'] },
+          },
+        }),
+    })
+    const result = await createProvider(transport).probe()
+    expect(result.capabilities?.bars?.defaultBarAggregation).toBe(expected)
+  })
+
   it('falls back to offline when the transport probe throws', async () => {
     const provider = createProvider(
       fakeTransport({

@@ -167,8 +167,8 @@ function resolveTradingDaySession(context: PrimitiveRenderContext): TradingDaySe
  * 本帧交易日分隔线的屏幕 X 坐标。
  *
  * 只比较相邻两根 K 线的交易日归属：同一天不画，切换处落在两根 K 线之间的槽位边界。
- * 归属来自市场会话的 `tradingDayStartMinute`，不读取交易日历；日线及以上周期和分时
- * 视图分别以月界、日界表达，不重复绘制。
+ * 归属来自市场会话的 `dayBoundary`，未配置时回退 `tradingDayStartMinute`，不读取交易日历；
+ * 日线及以上周期和分时视图分别以月界、日界表达，不重复绘制。
  *
  * @param context 本帧绘制上下文
  * @param session 已通过可见性判定的市场会话
@@ -178,23 +178,22 @@ function collectTradingDaySeparatorXs(
   context: PrimitiveRenderContext,
   session: TradingDaySession,
 ): readonly number[] {
-  const { data, range, scrollLeft, kLineCenters, dpr } = context
+  const { data, range, scrollLeft, kLineCenters, slotGrid, dpr } = context
   const klineData = data as KLineData[]
   const from = Math.max(1, range.start)
   const to = Math.min(range.end, klineData.length)
   if (to - from < 1) return NO_SEPARATORS
 
-  // 时区偏移只按窗口中点解析一次；与时间轴刻度的取舍保持一致。
-  const reference = klineData[Math.min(klineData.length - 1, (from + to - 1) >> 1)]!
-  const dayIndex = createTradingDayIndexer(session, reference.timestamp)
+  const dayIndex = createTradingDayIndexer(session)
   const xs: number[] = []
   for (let index = from; index < to; index++) {
     if (dayIndex(klineData[index]!.timestamp) === dayIndex(klineData[index - 1]!.timestamp))
       continue
-    const left = kLineCenters[index - 1 - range.start]
     const right = kLineCenters[index - range.start]
-    if (left === undefined || right === undefined) continue
-    xs.push(alignToPhysicalPixelCenter((left + right) / 2 - scrollLeft, dpr))
+    if (right === undefined) continue
+    // 交易日边界取新交易日第一根槽位的左边缘：无缺口时与两根中点等价，
+    // 有周末或丢页缺口时贴在新交易日第一根左侧，而不是落在缺口中间。
+    xs.push(alignToPhysicalPixelCenter(right - slotGrid.step / 2 - scrollLeft, dpr))
   }
   return xs.length > 0 ? xs : NO_SEPARATORS
 }

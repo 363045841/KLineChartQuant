@@ -14,6 +14,7 @@ import type {
   InstrumentDescriptor,
   InstrumentSearchQuery,
   MarketDataProvider,
+  SourceCapabilities,
   TimeShareQuery,
   TimeShareRangeQuery,
   VolumeUnit,
@@ -23,6 +24,7 @@ import { parseFootprintSeries } from '../../../footprint/impl/parseFootprintSeri
 import {
   barsLimit,
   instrumentServes,
+  readBarAggregation,
   readInstrumentCapabilities,
   readSourceCapabilities,
   supportsTradingCalendar,
@@ -168,11 +170,15 @@ export function createMarketDataProvider(options: MarketDataProviderOptions): Ma
         }),
 
     // 探测只回答源是否可用；回报的声明只供展示与源列表，不写回路由状态。
+    // 例外：缺省聚合口径是经纪商数据缺陷修正的唯一出口，随探测结果向上传递。
     async probe(signal) {
       const startedAt = Date.now()
       try {
         const result = await transport.probe(source.id, signal)
-        const capabilities = readSourceCapabilities(result.capabilities)
+        const capabilities = withDefaultAggregation(
+          readSourceCapabilities(result.capabilities),
+          result.defaultBarAggregation,
+        )
         return {
           status: result.status,
           checkedAt: result.checkedAt,
@@ -367,4 +373,25 @@ export function createMarketDataProvider(options: MarketDataProviderOptions): Ma
         }
       : {}),
   }
+}
+
+/**
+ * 把探测响应根部的缺省聚合口径并入能力声明。
+ *
+ * 连接器按品牌声明这个值（Exness 为 `europe-traditional`），它是经纪商数据缺陷
+ * 修正的唯一出口；能力声明缺 bars 或取值不在白名单时原样返回，由调用方回落到 original。
+ *
+ * @param capabilities 已解码的源级能力
+ * @param declared 探测响应根部的 defaultBarAggregation 原始值
+ * @returns 带上缺省口径的能力声明
+ */
+function withDefaultAggregation(
+  capabilities: SourceCapabilities | undefined,
+  declared: string | undefined,
+): SourceCapabilities | undefined {
+  const aggregation = readBarAggregation(declared)
+  if (capabilities === undefined || capabilities.bars === undefined || aggregation === undefined) {
+    return capabilities
+  }
+  return { ...capabilities, bars: { ...capabilities.bars, defaultBarAggregation: aggregation } }
 }

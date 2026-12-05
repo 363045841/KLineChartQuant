@@ -95,6 +95,7 @@ export function createAlertTestContext(): AlertTestContext {
       definitions,
       store: createMemoryAlertStore({ maxLogs: 1000 }),
       acquireBars: () => () => {},
+      aggregation: () => 'original',
       clock: { now: () => 0 },
       onError: () => {},
     })

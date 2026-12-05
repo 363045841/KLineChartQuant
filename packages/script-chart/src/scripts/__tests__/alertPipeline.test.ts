@@ -54,6 +54,7 @@ describe('alert pipeline', () => {
       definitions,
       store: createMemoryAlertStore({ maxLogs: 1000 }),
       acquireBars: () => () => {},
+      aggregation: () => 'original',
       clock: systemClock,
       onError: (error) => {
         throw error
