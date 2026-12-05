@@ -15,15 +15,12 @@ import { normalizeDrawingLabels } from './drawingLabels.js'
 function rewriteDrawing(
   drawing: DrawingObject,
   params: Record<string, unknown>,
-  keepEmptyLabels: boolean,
 ): DrawingObject {
   const labels = normalizeDrawingLabels(drawing.kind, drawing.labels, params)
   return {
     ...drawing,
     params,
-    ...(keepEmptyLabels || drawing.labels !== undefined || Object.keys(labels).length > 0
-      ? { labels }
-      : {}),
+    ...(Object.keys(labels).length > 0 ? { labels } : {}),
   }
 }
 
@@ -34,11 +31,7 @@ function rewriteDrawing(
  * @returns 参数与标签均为当前形状的图元
  */
 export function normalizeCurrentDrawing(drawing: DrawingObject): DrawingObject {
-  return rewriteDrawing(
-    drawing,
-    requireDrawingType(drawing.kind).params.parse(drawing.params),
-    true,
-  )
+  return rewriteDrawing(drawing, requireDrawingType(drawing.kind).params.parse(drawing.params))
 }
 
 /**
@@ -55,6 +48,5 @@ export function normalizeImportedDrawing(drawing: DrawingObject): DrawingObject 
   return rewriteDrawing(
     { ...drawing, anchors: syncSharedAnchors(type.anchorSpec(), drawing.anchors) },
     type.params.migrate(drawing.params),
-    false,
   )
 }

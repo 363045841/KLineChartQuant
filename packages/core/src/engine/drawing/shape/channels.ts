@@ -88,9 +88,17 @@ const REGRESSION_CHANNEL_PARAMS: TypedParamsCodec<RegressionChannelParams> = {
  * @param materialize 输入到四个持久锚点的补齐规则
  * @returns 通道锚点契约
  */
+/** 三输入通道完成校验后的点锚点；物化规则只消费这三个已定型输入。 */
+type ChannelInputs = readonly [
+  PersistedDrawingAnchor & PointDrawingAnchor,
+  PersistedDrawingAnchor & PointDrawingAnchor,
+  PersistedDrawingAnchor & PointDrawingAnchor,
+]
+
 function channelAnchorSpec(
+  kind: DrawingKind,
   oppositeSlots: readonly AnchorSlot[],
-  materialize: AnchorSpec['materialize'],
+  materialize: (anchors: ChannelInputs, createAnchorId: () => string) => PersistedDrawingAnchor[],
 ): AnchorSpec {
   const baseStart = pointSlot('baseStart')
   const baseEnd = pointSlot('baseEnd')
@@ -98,7 +106,14 @@ function channelAnchorSpec(
   return {
     inputs: [baseStart, baseEnd, offset],
     slots: [baseStart, baseEnd, ...oppositeSlots],
-    materialize,
+    materialize: (anchors, createAnchorId) => {
+      const [first, second, third] = anchors
+      if (!first || !second || !third) return [...anchors]
+      if (!isPointAnchor(first) || !isPointAnchor(second) || !isPointAnchor(third)) {
+        invalidDrawingParams(kind, 'Channel anchors must be points.')
+      }
+      return materialize([first, second, third], createAnchorId)
+    },
   }
 }
 
@@ -118,6 +133,7 @@ export class ParallelChannelType extends BaseDrawingType {
 
   override anchorSpec(): AnchorSpec {
     return channelAnchorSpec(
+      'parallel-channel',
       [
         linkedPointSlot('oppositeStart', { time: 'baseStart' }),
         linkedPointSlot('oppositeEnd', { time: 'baseEnd' }),
@@ -125,10 +141,6 @@ export class ParallelChannelType extends BaseDrawingType {
       // 对边两端与基线共用时间；价格偏移由 follower 保持。
       (anchors, createAnchorId) => {
         const [first, second, third] = anchors
-        if (!first || !second || !third) return [...anchors]
-        if (!isPointAnchor(first) || !isPointAnchor(second) || !isPointAnchor(third)) {
-          invalidDrawingParams('parallel-channel', 'Channel anchors must be points.')
-        }
         const point = (source: PersistedDrawingAnchor, price: number): PersistedDrawingAnchor => ({
           id: createAnchorId(),
           type: 'point',
@@ -197,6 +209,7 @@ export class FlatLineType extends BaseDrawingType {
 
   override anchorSpec(): AnchorSpec {
     return channelAnchorSpec(
+      'flat-line',
       [
         linkedPointSlot('flatStart', { time: 'baseStart' }),
         linkedPointSlot('flatEnd', { time: 'baseEnd', price: 'flatStart' }),
@@ -204,10 +217,6 @@ export class FlatLineType extends BaseDrawingType {
       // 水平边两个端点分别跟随斜边端点的时间，并共用同一条价格线。
       (anchors, createAnchorId) => {
         const [first, second, third] = anchors
-        if (!first || !second || !third) return [...anchors]
-        if (!isPointAnchor(first) || !isPointAnchor(second) || !isPointAnchor(third)) {
-          invalidDrawingParams('flat-line', 'Channel anchors must be points.')
-        }
         return [
           first,
           second,
@@ -268,6 +277,7 @@ export class DisjointChannelType extends BaseDrawingType {
 
   override anchorSpec(): AnchorSpec {
     return channelAnchorSpec(
+      'disjoint-channel',
       [
         linkedPointSlot('oppositeEnd', { time: 'baseEnd' }),
         linkedPointSlot('oppositeStart', { time: 'baseStart' }),
@@ -275,10 +285,6 @@ export class DisjointChannelType extends BaseDrawingType {
       // 对边端点的时间各自锁定在基线端点上；价格保持镜像偏移。
       (anchors, createAnchorId) => {
         const [first, second, third] = anchors
-        if (!first || !second || !third) return [...anchors]
-        if (!isPointAnchor(first) || !isPointAnchor(second) || !isPointAnchor(third)) {
-          invalidDrawingParams('disjoint-channel', 'Channel anchors must be points.')
-        }
         return [
           first,
           second,

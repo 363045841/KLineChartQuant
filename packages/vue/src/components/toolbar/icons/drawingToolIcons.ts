@@ -97,19 +97,13 @@ const RAY_ICON = icon(['M5 19L21 3'], [dot(5, 19)])
 const EXTENDED_LINE_ICON = icon(['M3 21L21 3'], [dot(9, 15), dot(15, 9)])
 
 /** 水平线：有限跨度 + 两个端点。 */
-const HORIZONTAL_LINE_ICON = icon(
-  ['M4 4H20V20H4Z', 'M5 12H19'],
-  [dot(5, 12), dot(19, 12)],
-)
+const HORIZONTAL_LINE_ICON = icon(['M5 12H19'], [dot(5, 12), dot(19, 12)])
 
 /** 水平射线：起点圆 + 向右延伸。 */
-const HORIZONTAL_RAY_ICON = icon(['M4 4H20V20H4Z', 'M5 12H20'], [dot(5, 12)])
+const HORIZONTAL_RAY_ICON = icon(['M5 12H21'], [dot(5, 12)])
 
 /** 垂直线：有限跨度 + 两个端点。 */
-const VERTICAL_LINE_ICON = icon(
-  ['M4 4H20V20H4Z', 'M12 5V19'],
-  [dot(12, 5), dot(12, 19)],
-)
+const VERTICAL_LINE_ICON = icon(['M12 5V19'], [dot(12, 5), dot(12, 19)])
 
 /** 十字线：四臂在中心留空 + 中心圆。 */
 const CROSS_LINE_ICON = icon(['M12 3V8', 'M12 16V21', 'M3 12H8', 'M16 12H21'], [dot(12, 12, 1.4)])
@@ -134,7 +128,7 @@ const FLAT_LINE_ICON = icon(
 
 /** 回归趋势：两条实线上下轨 + 中轨虚线；中轨不画端点圆。 */
 const REGRESSION_CHANNEL_ICON = icon(
-  ['M7 15L17 5', 'M7 19L19 7'],
+  ['M5 16L19 2', 'M5 22L19 8'],
   [],
   ['M5 19L19 5'],
 )
