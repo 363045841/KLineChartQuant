@@ -7,6 +7,7 @@ import {
 } from '../../provider/impl/sources/index.js'
 import { createMarketDataHost, type MarketDataContext } from '../../management/context.js'
 import { KLineAdjustment, KLinePeriod, ORIGINAL_BAR_AGGREGATION } from '../../provider/types.js'
+import { DEFAULT_BAR_PAGE_LIMIT } from '../../buffer/impl/marketDataPolicy.js'
 import { createMarketDataService, type BarsOptions, type MarketDataService } from '../index.js'
 import { createDataSourceFixture } from '../../provider/__tests__/helpers/providerTestKit.js'
 
@@ -45,6 +46,58 @@ async function setup(): Promise<{
 }
 
 describe('market data service', () => {
+  it('首屏首请求不超过单页上限，缺额由后续分页补足', async () => {
+    const { context, service } = startService()
+    // 图表首屏要 3 页；连接器单页上限更小时一次性请求会被整页拒绝，首屏直接空着。
+    const bars = Array.from({ length: 3000 }, (_value, index) => ({
+      timestamp: index + 1,
+      open: 1,
+      high: 1,
+      low: 1,
+      close: 1,
+    }))
+    const fixture = createDataSourceFixture(bars)
+    context.registerDataSource(fixture.source)
+    const instrument = await context.resolveInstrument('test', 'A')
+    const series = service.bars(
+      { instrument, period: KLinePeriod.Daily, adjust: KLineAdjustment.None },
+      { aggregation: 'original', initialBars: DEFAULT_BAR_PAGE_LIMIT * 3 },
+    )
+    try {
+      await vi.waitFor(
+        () => expect(series.getRawData().length).toBeGreaterThanOrEqual(DEFAULT_BAR_PAGE_LIMIT * 3),
+        { timeout: 5000 },
+      )
+      expect(fixture.requests[0]?.limit).toBe(DEFAULT_BAR_PAGE_LIMIT)
+      expect(Math.max(...fixture.requests.map((request) => request.limit))).toBe(
+        DEFAULT_BAR_PAGE_LIMIT,
+      )
+    } finally {
+      series.dispose()
+    }
+  })
+
+  // 缺省聚合口径来自源声明：连接器按品牌修正过 K 线边界，消费方不能固定按 original 取
+  it.each([
+    ['源未声明时保留原生周期边界', undefined, 'original'],
+    ['源声明 europe-traditional 时按声明返回', 'europe-traditional', 'europe-traditional'],
+  ] as const)('缺省聚合口径：%s', async (_label, declared, expected) => {
+    const { context, service } = startService()
+    const fixture = createDataSourceFixture([])
+    const sourceBars = fixture.source.capabilities.bars
+    if (sourceBars === undefined) throw new TypeError('fixture 必须声明 bars')
+    const bars = {
+      ...sourceBars,
+      ...(declared === undefined ? {} : { defaultBarAggregation: declared }),
+    }
+    context.registerDataSource({
+      ...fixture.source,
+      capabilities: { ...fixture.source.capabilities, bars },
+    })
+
+    expect(service.defaultAggregation(fixture.source.id)).toBe(expected)
+  })
+
   it('keeps the realtime subscription closed until a prepared chart lease starts it', async () => {
     const { context, service } = startService()
     const bar = { timestamp: 1, open: 1, high: 2, low: 1, close: 1 }

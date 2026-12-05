@@ -7,6 +7,7 @@
  */
 
 import type {
+  BarAggregation,
   BarCapability,
   KLineAdjustment,
   KLinePeriod,
@@ -15,7 +16,7 @@ import type {
   TimeShareRangeCapability,
 } from './types.js'
 import type { InstrumentCapabilities } from './types.js'
-import { isFilterableInstrumentType } from './types.js'
+import { BAR_AGGREGATIONS, isFilterableInstrumentType } from './types.js'
 
 /** 声明判定的三态结果；`unknown` 表示没有声明，而不是“不支持”。 */
 export type CapabilityVerdict = 'yes' | 'no' | 'unknown'
@@ -41,13 +42,30 @@ function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value)
 }
 
+/** 是否为已支持的聚合口径；未知取值按未声明处理，不写进请求。 */
+function isBarAggregation(value: unknown): value is BarAggregation {
+  return typeof value === 'string' && (BAR_AGGREGATIONS as readonly string[]).includes(value)
+}
+
+/**
+ * 读取源声明的缺省聚合口径。
+ *
+ * @param value 探测响应或能力声明中的原始值
+ * @returns 白名单内的口径；缺失或取值未知时返回 undefined
+ */
+export function readBarAggregation(value: unknown): BarAggregation | undefined {
+  return isBarAggregation(value) ? value : undefined
+}
+
 /** K 线能力：periods/adjustments 由 `.includes` 读取，单页上限参与 Math.min。 */
 function isBarCapability(value: unknown): value is BarCapability {
+  const aggregation = value && isRecord(value) ? value.defaultBarAggregation : undefined
   return (
     isRecord(value) &&
     Array.isArray(value.periods) &&
     Array.isArray(value.adjustments) &&
-    (value.maxBarsPerRequest === undefined || isFiniteNumber(value.maxBarsPerRequest))
+    (value.maxBarsPerRequest === undefined || isFiniteNumber(value.maxBarsPerRequest)) &&
+    (aggregation === undefined || isBarAggregation(aggregation))
   )
 }
 

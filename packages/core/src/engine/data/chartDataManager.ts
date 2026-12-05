@@ -33,7 +33,7 @@ import {
   DEFAULT_KLINE_PERIOD,
   isTradingDate,
   KLinePeriod,
-  ORIGINAL_BAR_AGGREGATION,
+  type BarAggregation,
   type TradingDate,
 } from '../../data/provider/types.js'
 import type {
@@ -115,7 +115,7 @@ export class ChartDataManager {
       acquire: (spec) => {
         const resolved = this.comparisonSpecForPrimary(spec)
         return this.deps.data.bars(resolved, {
-          aggregation: ORIGINAL_BAR_AGGREGATION,
+          aggregation: this.defaultAggregation(resolved),
           initialBars: DEFAULT_BAR_PAGE_LIMIT,
         })
       },
@@ -406,11 +406,12 @@ export class ChartDataManager {
     const data = this._activeTimeShare?.getRawData()
     if (spec && data?.length) {
       const barsSpec = { ...this.normalizeSpec(spec), period: KLinePeriod.Min1 }
+      const aggregation = this.defaultAggregation(barsSpec)
       this._timeShareIndicatorBars ??= this.deps.data.bars(barsSpec, {
-        aggregation: ORIGINAL_BAR_AGGREGATION,
+        aggregation,
         initialBars: ChartDataManager.TIME_SHARE_INDICATOR_BAR_LIMIT,
       })
-      this.deps.projectIndicatorFeed(resolveBarsSelection(barsSpec, ORIGINAL_BAR_AGGREGATION), data.map((item) => item.timestamp))
+      this.deps.projectIndicatorFeed(resolveBarsSelection(barsSpec, aggregation), data.map((item) => item.timestamp))
     }
     this.deps.scheduleDraw()
   }
@@ -472,8 +473,22 @@ export class ChartDataManager {
     return period
   }
 
+  /**
+   * 源声明的缺省聚合口径。
+   *
+   * 图表、对比、分时指标与警报共用这一份：同品种不能出现两套 K 线边界，
+   * 否则指标数值与图上的蜡烛错位。
+   *
+   * @param spec 品种规格
+   * @returns 该数据源声明的口径；未声明时为 `original`
+   */
+  private defaultAggregation(spec: SymbolSpec): BarAggregation {
+    return this.deps.data.defaultAggregation(spec.instrument.source)
+  }
+
   private barsSelectionForSpec(spec: SymbolSpec): BarsSelection {
-    return resolveBarsSelection(this.normalizeSpec(spec), ORIGINAL_BAR_AGGREGATION)
+    const normalized = this.normalizeSpec(spec)
+    return resolveBarsSelection(normalized, this.defaultAggregation(normalized))
   }
 
   private comparisonSpecForPrimary(spec: SymbolSpec): SymbolSpec {
@@ -539,7 +554,7 @@ export class ChartDataManager {
     if (!isTimeSharePeriod(spec.period)) {
       const selection = this.barsSelectionForSpec(spec)
       const bars = this.deps.data.bars(this.normalizeSpec(spec), {
-        aggregation: ORIGINAL_BAR_AGGREGATION,
+        aggregation: this.defaultAggregation(spec),
         initialBars: DEFAULT_BAR_PAGE_LIMIT,
         deferLive: true,
       })

@@ -112,6 +112,27 @@ describe('交易日分隔线', () => {
     expect(disabled.ctx.dashedPaths).toHaveLength(0)
   })
 
+  it('MT5 外汇按纽约收盘切分：周开盘 2 小时属于周一，只画一条线', () => {
+    // 周五 21:00Z = 周五 16:00 EST（周五交易日）；周日 22:00Z = 周日 17:00 EST（周一开始）
+    const data = bars(
+      '2026-11-27T21:00:00Z',
+      '2026-11-29T22:00:00Z',
+      '2026-11-29T23:00:00Z',
+      '2026-11-30T00:00:00Z',
+      '2026-11-30T03:00:00Z',
+    )
+    const { ctx, context } = buildContext(data, {
+      marketSession: BUILTIN_MARKET_SESSIONS['MT5-FX']!,
+      displayTimeFormatter: createTimeFormatter('UTC'),
+    })
+
+    createGridLinesLayer().paint(context)
+
+    // 旧口径（UTC 日界）会在这里多出一条跨零点的线；纽约收盘日界下只有一条。
+    expect(ctx.dashedPaths).toHaveLength(1)
+    expect(ctx.dashedPaths[0]?.[0]).toEqual({ x: 8.5, y: 0 })
+  })
+
   it('夜盘与次日日盘同属一个交易日，只在日盘收盘后切换', () => {
     const { ctx, context } = buildContext(
       bars(
