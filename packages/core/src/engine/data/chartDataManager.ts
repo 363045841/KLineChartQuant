@@ -88,7 +88,8 @@ type PreparedPrimarySeries =
   | { spec: SymbolSpec; selection: TimeShareSelection; bars: null }
 
 export class ChartDataManager {
-  static readonly TIME_SHARE_INDICATOR_BAR_LIMIT = 1_500
+  // 分时指标只用单页装填；更多历史由视口缺页链路逐页补齐，不做一次性大额请求。
+  static readonly TIME_SHARE_INDICATOR_BAR_LIMIT = DEFAULT_BAR_PAGE_LIMIT
 
   private readonly deps: DataDependencies
   private readonly _dataState: DataStateModule

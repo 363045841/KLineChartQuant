@@ -119,7 +119,7 @@ describe('market data service', () => {
     const { service: data, spec } = await setup()
     const options: BarsOptions = { aggregation: ORIGINAL_BAR_AGGREGATION, initialBars: PAGE }
 
-    const first = data.bars(spec, { ...options, initialBars: 2 })
+    const first = data.bars(spec, options)
     const second = data.bars(spec, options)
 
     expect(second.data).toBe(first.data)

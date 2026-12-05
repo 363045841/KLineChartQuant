@@ -430,15 +430,6 @@ export function createMarketDataService(options: MarketDataServiceOptions): Mark
     return task
   }
 
-  /** 补到所有使用者要求的首屏窗口，允许数据源限制单页大小。 */
-  async function coverInitialWindow(entry: BarsEntry): Promise<void> {
-    await entry.ready
-    while (!entry.disposed) {
-      const missing = entry.initialBars - entry.buffer.getRawData().length
-      if (missing <= 0 || (await loadOlder(entry, missing)) !== 'covered') return
-    }
-  }
-
   /** 释放 K 线序列；最后一个使用者离开时断开连接并删除缓冲。 */
   function releaseBars(entry: BarsEntry): void {
     if (entry.disposed) return
@@ -511,10 +502,6 @@ export function createMarketDataService(options: MarketDataServiceOptions): Mark
     const entry = bars.get(key) ?? createBarsEntry(spec, selection, opts)
     bars.set(key, entry)
     entry.refs++
-    if (opts.initialBars > entry.initialBars) {
-      entry.initialBars = opts.initialBars
-      void coverInitialWindow(entry)
-    }
     const { buffer } = entry
     const registry = options.registry
     let released = false
