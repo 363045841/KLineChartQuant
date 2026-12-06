@@ -13,6 +13,7 @@ import {
   pointToSegmentDistanceSq,
 } from '@/foundation/geometry/index.js'
 import { anchorToScreen, isScreenPoint } from '../../geometry/impl/coordinateUtils.js'
+import { priceSpaceOf } from '../../geometry/impl/priceSpace.js'
 import {
   LINE_LABEL_BASELINE,
   resolveAreaLabelLayout,
@@ -129,6 +130,7 @@ function createProjection(
     plotWidth: viewport.plotWidth,
     paneHeight: pane.height,
     scrollLeft: viewport.scrollLeft,
+    space: priceSpaceOf(pane.scaleType),
     xOf: (index) => coordinates.logicalToX(index) ?? Number.NaN,
     yOf: (price) => coordinates.priceToY(price) ?? Number.NaN,
   }

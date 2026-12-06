@@ -43,6 +43,7 @@ import type {
   ResolvedDrawingObject,
 } from '../../types.js'
 import { resolveDrawingRenderAxis } from './drawingAxis.js'
+import { priceSpaceOf } from './priceSpace.js'
 import { intersectsDrawingRange } from './drawingExtent.js'
 import { LINE_LABEL_BASELINE } from './labelLayout.js'
 
@@ -75,6 +76,7 @@ function createProjection(context: RenderContext): DrawingProjection {
     plotWidth: context.viewport.plotWidth,
     paneHeight: context.pane.height,
     scrollLeft: context.viewport.scrollLeft,
+    space: priceSpaceOf(context.pane.yAxis.getScaleType()),
     xOf: (index) => context.coordinates.logicalToX(index) ?? Number.NaN,
     yOf: (price) => context.coordinates.priceToY(price) ?? Number.NaN,
   }

@@ -1,4 +1,5 @@
 /** 验证 Ctrl/Shift 命中仅增删选择集合，不进入图元拖拽。 */
+import { ScaleType } from '@/foundation/types/scaleType.js'
 import { describe, expect, it, vi } from 'vitest'
 import {
   CONTAINER,
@@ -199,7 +200,7 @@ describe('DrawingInteractionController selection', () => {
     const adapter = createPlacementAdapter(
       {
         tool: 'cursor',
-        pane: { paneId: 'main', top: 0, height: 100 },
+        pane: { paneId: 'main', scaleType: ScaleType.Linear, top: 0, height: 100 },
         plotWidth: 100,
         plotHeight: 100,
         session: { freezeHoverTarget: freeze, unfreezeHoverTarget: unfreeze },

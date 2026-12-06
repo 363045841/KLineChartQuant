@@ -1,5 +1,6 @@
 /** 多空计划：entry 与 target 两次点击，stop 由文档派生。 */
 
+import { ScaleType } from '@/foundation/types/scaleType.js'
 import { describe, expect, it, vi } from 'vitest'
 import {
   CONTAINER,
@@ -17,7 +18,7 @@ describe('position placement', () => {
     )
     const adapter = createPlacementAdapter({
       tool: 'position',
-      pane: { paneId: 'main', top: 0, height: 100 },
+      pane: { paneId: 'main', scaleType: ScaleType.Linear, top: 0, height: 100 },
       plotWidth: 100,
       plotHeight: 100,
       document: { createDrawing },

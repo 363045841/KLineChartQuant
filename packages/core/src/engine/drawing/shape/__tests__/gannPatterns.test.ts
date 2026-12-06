@@ -14,6 +14,16 @@ const projection = (): DrawingProjection =>
     y: 200 - drawingAnchorPrice(anchor),
   }))
 
+/** 对数价格空间、y 直接等于价格：用于断言江恩档位在线性口径下的价格。 */
+const logSpaceProjection = (): DrawingProjection =>
+  createDrawingComputeContext(
+    (anchor) => ({
+      x: anchor.index * 10,
+      y: drawingAnchorPrice(anchor),
+    }),
+    'log',
+  )
+
 /** 五点形态锚点：X/A/B/C/D 依次起伏。 */
 const FIVE_POINTS: ResolvedDrawingAnchor[] = [
   { id: 'x', type: 'point', index: 0, price: 50 },
@@ -83,6 +93,29 @@ describe('gann shapes', () => {
     expect(geometry?.segments).toHaveLength(7 * 2 + 5)
     expect(geometry?.outlines).toHaveLength(4)
     expect(geometry?.outlines?.every((outline) => outline.points.length > 2)).toBe(true)
+  })
+
+  it('对数 Pane 下江恩箱档位仍按价格线性插值', () => {
+    const geometry = requireDrawingType('gann-box').geometry(
+      drawing('gann-box', twoPoints),
+      logSpaceProjection(),
+    )
+    const horizontal = (geometry?.segments ?? [])
+      .filter((segment) => segment.a.y === segment.b.y)
+      .map((segment) => Number(segment.a.y.toFixed(2)))
+    // 40 → 60 的 0.25/0.382/0.5/0.618/0.75 档；对数插值会给 43.2/46.7/49.0/51.4/53.7。
+    expect(horizontal).toEqual([40, 45, 47.64, 50, 52.36, 55, 60])
+  })
+
+  it('对数 Pane 下江恩扇档位仍按价格差缩放', () => {
+    const geometry = requireDrawingType('gann-fan').geometry(
+      drawing('gann-fan', twoPoints),
+      logSpaceProjection(),
+    )
+    // 1×1 穿过第二锚点（60），2×1 是 80；若改按对数插值会得到 90。
+    const endpoints = (geometry?.segments ?? []).map((segment) => segment.b.y)
+    expect(endpoints[4]).toBeCloseTo(60, 9)
+    expect(endpoints[5]).toBeCloseTo(80, 9)
   })
 
   it('禁用的档位不再产生几何', () => {

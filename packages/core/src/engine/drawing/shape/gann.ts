@@ -136,12 +136,16 @@ function gannGrid(
   },
   projection: DrawingProjection,
 ): { segments: ShapeSegment[]; texts: ShapeText[] } {
-  const move = second.price - first.price
   const segments: ShapeSegment[] = []
   const texts: ShapeText[] = []
   for (const level of levels) {
     if (!level.enabled) continue
-    const y = projectPriceY(projection, levelPrice(first.price, move, level.ratio))
+    // 江恩档位按价格差定义（1×1 射线穿过第二锚点），在对数轴上也保持线性口径；
+    // 显式传 'price'，不跟随 Pane 的刻度类型，避免同一个工具在两套轴下给不同档位。
+    const y = projectPriceY(
+      projection,
+      levelPrice(first.price, first.price, second.price, level.ratio, 'price'),
+    )
     if (y !== null) {
       segments.push({
         a: { x: box.left, y },
@@ -222,12 +226,15 @@ export class GannFanType extends BaseDrawingType {
     const y0 = projectPriceY(projection, first.price)
     const xb = projection.xOf(second.index)
     if (!Number.isFinite(x0) || y0 === null || !Number.isFinite(xb)) return null
-    const move = second.price - first.price
     const segments: ShapeSegment[] = []
     const texts: ShapeText[] = []
     for (const level of GANN_FAN_PARAMS.parse(drawing.params).levels) {
       if (!level.enabled) continue
-      const y = projectPriceY(projection, levelPrice(first.price, move, level.ratio))
+      // 扇的射线斜率由第二锚点的价格差决定，档位保持线性口径，与 Pane 刻度类型无关。
+      const y = projectPriceY(
+        projection,
+        levelPrice(first.price, first.price, second.price, level.ratio, 'price'),
+      )
       if (y === null) continue
       segments.push({
         a: { x: x0, y: y0 },

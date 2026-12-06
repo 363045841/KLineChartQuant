@@ -5,18 +5,35 @@
  * 避免某个形状单独用屏幕线性插值或把线起点挪到右侧锚点。
  */
 
+import { fromPriceSpace, toPriceSpace } from '../geometry/impl/priceSpace.js'
+import type { PriceSpace } from '../geometry/types.js'
 import type { DrawingProjection } from './types.js'
 
 /**
- * 档位价格 = 起点价格 + ratio × 幅度。
+ * 档位价格 = 基准价格 + ratio × 摆动幅度，幅度在 Pane 的价格空间内计算。
  *
- * @param basePrice 投影起点的价格
- * @param move 起点到终点的价格差
+ * 之所以要传摆动两端而不是价格差：价格差无法无损换算到对数空间
+ * （ln(B) - ln(A) 不等于 ln(B - A)），必须在函数内部从头换算。
+ * 线性轴展开后就是 base + ratio × (swingEnd - swingStart)；
+ * 对数轴展开后是 base × (swingEnd / swingStart) ^ ratio。
+ *
+ * @param basePrice 档位基准价格（两点工具取第一锚点，趋势扩展取第三锚点）
+ * @param swingStart 摆动起点价格
+ * @param swingEnd 摆动终点价格
  * @param ratio 档位比例
- * @returns 档位对应的价格
+ * @param space 当前 Pane 的价格运算空间
+ * @returns 档位价格；任一价格在对数空间不可表示时为 NaN，由调用方跳过该档
  */
-export function levelPrice(basePrice: number, move: number, ratio: number): number {
-  return basePrice + move * ratio
+export function levelPrice(
+  basePrice: number,
+  swingStart: number,
+  swingEnd: number,
+  ratio: number,
+  space: PriceSpace,
+): number {
+  const start = toPriceSpace(swingStart, space)
+  const amplitude = toPriceSpace(swingEnd, space) - start
+  return fromPriceSpace(toPriceSpace(basePrice, space) + amplitude * ratio, space)
 }
 
 /**

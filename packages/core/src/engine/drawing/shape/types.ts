@@ -16,7 +16,7 @@ import type {
 } from '@363045841yyt/klinechart-plot-contracts'
 import type { Point } from '@/foundation/geometry/index.js'
 import type { KLineData } from '@/foundation/types/price.js'
-import type { DrawingLine } from '../geometry/types.js'
+import type { DrawingLine, PriceSpace } from '../geometry/types.js'
 import type { MovingAnchor } from '../interaction/types.js'
 import type {
   DrawingHorizontalExtent,
@@ -139,6 +139,8 @@ export interface DrawingProjection {
   readonly paneHeight: number
   /** 视口滚动偏移（逻辑像素）；矩形等延展形状的裁剪基准。 */
   readonly scrollLeft: number
+  /** 当前 Pane 的价格运算空间；档位插值按它换算。 */
+  readonly space: PriceSpace
   /** 逻辑索引 → Pane 内 X。 */
   xOf(index: number): number
   /** 价格 → Pane 内 Y。 */

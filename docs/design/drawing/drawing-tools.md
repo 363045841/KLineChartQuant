@@ -65,10 +65,10 @@
 
 - `date-price-range`：2 锚点持久测量框，显示价格差、百分比、K 线数与自然时长；`showPrice` / `showDate` 是布尔参数。临时按住拖拽的标尺属于会话工具，不在本工具内伪装。
 - `position`：2 次点击 `entry → target`，stop 由 1:2 R:R 在价格空间派生并与 target 共边；锚点、拖拽与读数契约见 [测量、多空计划与 Fib 扩展](./drawing-measure-position.md)。
-- `fib-extension`：2 锚点，按 `A + ratio × (B - A)` 投影，档位线覆盖两个锚点的时间范围。
-- `fib-extension-trend`：3 锚点，按 `C + ratio × (B - A)` 投影，档位线覆盖 A/B/C 的时间范围。
+- `fib-extension`：2 锚点，档位价格在 Pane 的价格空间里按 A → B 插值（线性轴 `A + ratio × (B - A)`，对数轴 `A × (B / A)^ratio`），档位线覆盖两个锚点的时间范围。
+- `fib-extension-trend`：3 锚点，档位从 C 起算、摆动取 A → B（线性轴 `C + ratio × (B - A)`，对数轴 `C × (B / A)^ratio`），档位线覆盖 A/B/C 的时间范围。
 
-Fib 档位与江恩共用 `shape/levels.ts` 的 level codec，档位价格、屏幕 Y 与锚点 x 范围共用 `shape/levelGeometry.ts`；旧 `params.levels: number[]` 在文档 hydration 时一次性迁移为 level 对象。Fib 的 ratio 是标签身份，设置面板中比例只读，只开放颜色/启用/标签。三个 Fib 工具的默认档位从同一张比例→颜色表取色（0 / 0.236 / 0.382 / 0.5 / 0.618 / 0.786 / 1 / 1.272 / 1.618 / 2.618）；旧 `number[]` 迁移也按比例取色，未知比例才回落到调色板。
+Fib 档位与江恩共用 `shape/levels.ts` 的 level codec，档位价格、屏幕 Y 与锚点 x 范围共用 `shape/levelGeometry.ts`；Fib 档位在 Pane 的价格空间内插值（对数轴按比例等比，江恩档位保持价格差线性），口径见 [绘图几何的价格空间](./logarithmic-price-space.md)；旧 `params.levels: number[]` 在文档 hydration 时一次性迁移为 level 对象。Fib 的 ratio 是标签身份，设置面板中比例只读，只开放颜色/启用/标签。三个 Fib 工具的默认档位从同一张比例→颜色表取色（0 / 0.236 / 0.382 / 0.5 / 0.618 / 0.786 / 1 / 1.272 / 1.618 / 2.618）；旧 `number[]` 迁移也按比例取色，未知比例才回落到调色板。
 
 Fib 档位读数统一为 `比例小数 (价格)`，三个工具共用同一格式，不使用百分比；文字贴在线左端起点的上方。相邻启用档位之间按 ratio 升序生成填充带：横向与档位线同宽，颜色取较高 ratio 档位的颜色，透明度使用 `FIB_FILL_OPACITY`（0.06，与 Vela 对齐）；回撤、二点扩展与趋势扩展都填充。
 

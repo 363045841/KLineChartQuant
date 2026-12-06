@@ -43,11 +43,11 @@ P0 的三类工具直接服务交易决策：量价格/时间、规划风险收�
 
 ## Fib 扩展
 
-- `fib-extension`：2 锚点，`price = A + ratio × (B - A)`。
-- `fib-extension-trend`：3 锚点，`price = C + ratio × (B - A)`。
-- 三者共用 `shape/levelGeometry.ts`：档位价格先插值，再统一 `yOf(price)`；档位线覆盖参与锚点的时间范围（二点扩展为 A/B，趋势扩展为 A/B/C），不向右无限延伸。
+- `fib-extension`：2 锚点，档位价格在 Pane 的价格空间内按 A → B 插值（线性轴 `A + ratio × (B - A)`，对数轴 `A × (B / A)^ratio`）。
+- `fib-extension-trend`：3 锚点，档位从 C 起算（线性轴 `C + ratio × (B - A)`，对数轴 `C × (B / A)^ratio`）。
+- 三者共用 `shape/levelGeometry.ts`：档位价格先在价格空间内插值，再统一 `yOf(price)`；档位线覆盖参与锚点的时间范围（二点扩展为 A/B，趋势扩展为 A/B/C），不向右无限延伸。
 - 默认档位共用 `shape/fib.ts` 的比例→颜色表；回撤不再单色，趋势扩展的 1.618 / 2.618 与二点扩展对齐。旧 `number[]` 迁移也按比例取色，未知比例才回落到调色板。
-- `priceRange` 包含所有启用档位的投影价格，自动缩放不会漏掉目标位。
+- `priceRange` 包含所有启用档位的投影价格，自动缩放不会漏掉目标位；对数轴上非有限的档位价直接跳过，不并入范围。
 
 ## 不做的事
 

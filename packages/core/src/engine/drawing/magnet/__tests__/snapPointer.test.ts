@@ -4,6 +4,7 @@
  * 夹具坐标：Bar i 占 [i*10, i*10+10)，中心 x=i*10+5；价格↔Y 为 y = 200 - price。
  * 目标 Bar（索引 1）：open=100 high=120 low=80 close=110 → y：high=80 low=120 open=100 close=90。
  */
+import { ScaleType } from '@/foundation/types/scaleType.js'
 import { describe, expect, it } from 'vitest'
 
 import {
@@ -132,7 +133,7 @@ describe('snapPointer', () => {
   })
 
   it('全部坐标是 Pane 局部：pane.top 不再参与任何换算', () => {
-    const pane = { paneId: 'main', top: 40, height: 200 }
+    const pane = { paneId: 'main', scaleType: ScaleType.Linear, top: 40, height: 200 }
     const snapped = snapPointer(12, 83, pane, createMagnetSnapAdapter(), createMagnetConfig('weak'))
     expect(snapped).toMatchObject({ x: 15, y: 80 })
   })

@@ -95,9 +95,13 @@ function fibLevelText(ratio: number, price: number): string {
  * 一组 Fib 水平档位线的统一构造：价格插值、y 投影、线跨锚点范围、标签位置，
  * 以及相邻档位之间的填充带（按 ratio 排序，取较高档位的颜色）。
  *
+ * 档位价格在 Pane 的价格空间内插值：线性轴按价格差等差，对数轴按比例等比。
+ * 非有限档位价（对数轴上基准价或摆动端点非正）直接跳过，既不画线也不进 priceRange。
+ *
  * @param levels 已解析档位
- * @param basePrice 投影起点价格
- * @param move 起点到终点的价格差
+ * @param basePrice 档位基准价格（两点工具取第一锚点，趋势扩展取第三锚点）
+ * @param swingStart 摆动起点价格
+ * @param swingEnd 摆动终点价格
  * @param range 档位线覆盖的屏幕 x 范围
  * @param projection 当前帧投影
  * @returns 线段、文字、填充带与参与价格范围的档位价格
@@ -105,7 +109,8 @@ function fibLevelText(ratio: number, price: number): string {
 function fibLevelGeometry(
   levels: readonly DrawingLevel[],
   basePrice: number,
-  move: number,
+  swingStart: number,
+  swingEnd: number,
   range: { readonly left: number; readonly right: number },
   projection: DrawingProjection,
 ): { segments: ShapeSegment[]; texts: ShapeText[]; areas: ShapeArea[]; prices: number[] } {
@@ -116,7 +121,8 @@ function fibLevelGeometry(
   const lines: Array<{ ratio: number; color: string; y: number }> = []
   for (const entry of levels) {
     if (!entry.enabled) continue
-    const price = levelPrice(basePrice, move, entry.ratio)
+    const price = levelPrice(basePrice, swingStart, swingEnd, entry.ratio, projection.space)
+    if (!Number.isFinite(price)) continue
     const y = projectPriceY(projection, price)
     if (y === null) continue
     prices.push(price)
@@ -193,10 +199,12 @@ abstract class TwoAnchorFibShape extends BaseDrawingType {
     const range = anchorXRange(projection, [first, second])
     if (!range) return null
     const levels = this.paramsCodec().parse(drawing.params).levels
+    // 回撤/二点扩展：档位从第一锚点起算，摆动是第一锚点到第二锚点。
     const generated = fibLevelGeometry(
       levels,
       first.price,
-      second.price - first.price,
+      first.price,
+      second.price,
       range,
       projection,
     )
@@ -270,10 +278,12 @@ export class FibExtensionTrendType extends BaseDrawingType {
     const range = anchorXRange(projection, [first, second, third])
     if (!range) return null
     const levels = this.paramsCodec().parse(drawing.params).levels
+    // 趋势扩展：档位从第三锚点起算，摆动仍是 A→B，与 TradingView 一致。
     const generated = fibLevelGeometry(
       levels,
       third.price,
-      second.price - first.price,
+      first.price,
+      second.price,
       range,
       projection,
     )

@@ -29,6 +29,7 @@ export type {
   LineHandle,
   LineHandleAxis,
   PointerCoordinates,
+  PriceSpace,
   ResolveDrawingPointerOptions,
   ResolvedInteractionAnchor,
 } from './geometry/types.js'

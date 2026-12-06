@@ -17,6 +17,7 @@ import type {
 } from '@/controllers/types'
 import { createMockRenderContext } from '@/engine/__tests__/helpers/renderTestKit.js'
 import type { RenderContext } from '@/foundation/plugin/types.js'
+import { ScaleType } from '@/foundation/types/scaleType.js'
 import type { KLineData } from '@/foundation/types/price'
 import { DrawingInteractionController } from '../../interaction/impl/interaction'
 import type { DrawingToolId } from '../../interaction/impl/toolConfig'
@@ -28,6 +29,7 @@ import type {
   SnapIndicatorValue,
   SnapLine,
 } from '../../magnet/types'
+import type { PriceSpace } from '../../geometry/types'
 import type { DrawingProjection } from '../../shape/types'
 import type {
   DrawingKind,
@@ -39,13 +41,23 @@ import type {
 /** 绘图几何测试的屏幕投影回调；只声明单锚点的投影差异。 */
 type ToScreen = (anchor: ResolvedDrawingAnchor) => { x: number; y: number }
 
-/** 绘图几何测试的投影上下文；用例只声明 x/y 投影差异。 */
-export function createDrawingComputeContext(toScreen: ToScreen): DrawingProjection {
+/**
+ * 绘图几何测试的投影上下文；用例只声明 x/y 投影差异与价格空间。
+ *
+ * @param toScreen 锚点 → 屏幕坐标的映射
+ * @param space 价格运算空间；对数轴用例显式传 'log'，默认线性
+ * @returns 形状几何可消费的单轴投影
+ */
+export function createDrawingComputeContext(
+  toScreen: ToScreen,
+  space: PriceSpace = 'price',
+): DrawingProjection {
   return {
     seriesData: [],
     plotWidth: 800,
     paneHeight: 400,
     scrollLeft: 0,
+    space,
     xOf: (index) => toScreen({ id: 'x', type: 'point', index, price: 0 }).x,
     yOf: (price) => toScreen({ id: 'y', type: 'point', index: 0, price }).y,
   }
@@ -329,7 +341,12 @@ export const OHLC_BARS = [
 const BAR_TIMESTAMPS = [500, 1000, 1500]
 
 /** 磁吸夹具的目标 Bar 与 Pane 布局（pane 局部坐标）。 */
-export const MAGNET_PANE: PaneLayoutInfo = { paneId: 'main', top: 0, height: 200 }
+export const MAGNET_PANE: PaneLayoutInfo = {
+  paneId: 'main',
+  scaleType: ScaleType.Linear,
+  top: 0,
+  height: 200,
+}
 
 /** 磁吸夹具的价格→Y 映射。 */
 const priceToY = (_paneId: string, price: number) => 200 - price
@@ -427,8 +444,8 @@ export function createDrawingViewportPort(
     getDrawingPeriod: () => 'D',
     priceToY,
     yToPrice,
-    getPaneInfo: () => ({ paneId: 'main', top: 0, height: 240 }),
-    getPaneAtY: () => ({ paneId: 'main', top: 0, height: 240 }),
+    getPaneInfo: () => ({ paneId: 'main', scaleType: ScaleType.Linear, top: 0, height: 240 }),
+    getPaneAtY: () => ({ paneId: 'main', scaleType: ScaleType.Linear, top: 0, height: 240 }),
     getSnapLines: () => [],
     getIndicatorValues: () => [],
     ...overrides,
@@ -567,7 +584,7 @@ export function createSelectionAdapter(
     plotHeight = 100,
     globalLocked = false,
   } = options
-  const pane = { paneId: 'main', top: paneTop, height: paneHeight }
+  const pane = { paneId: 'main', scaleType: ScaleType.Linear, top: paneTop, height: paneHeight }
   const documentPort = createDrawingDocumentPort(drawings, {
     getDrawingToolId: () => tool,
     isGlobalDrawingLocked: () => globalLocked,
@@ -614,7 +631,7 @@ export function createAngleLockAdapter(
     {
       tool,
       document,
-      pane: { paneId: 'main', top: 0, height: 100 },
+      pane: { paneId: 'main', scaleType: ScaleType.Linear, top: 0, height: 100 },
       plotWidth: 100,
       plotHeight: 100,
     },

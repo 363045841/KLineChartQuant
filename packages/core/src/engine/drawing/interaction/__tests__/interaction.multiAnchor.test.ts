@@ -1,5 +1,6 @@
 /** 多锚点工具的交互与预览：N 次点击完成一笔图元，预览不再借用其他 kind。 */
 
+import { ScaleType } from '@/foundation/types/scaleType.js'
 import { describe, expect, it, vi } from 'vitest'
 import type { CreateDrawingInput } from '../../model/types.js'
 import {
@@ -18,7 +19,7 @@ describe('multi-anchor drawing', () => {
     )
     const adapter = createPlacementAdapter({
       tool: 'elliott-impulse',
-      pane: { paneId: 'main', top: 0, height: 100 },
+      pane: { paneId: 'main', scaleType: ScaleType.Linear, top: 0, height: 100 },
       plotWidth: 100,
       plotHeight: 100,
       document: { createDrawing },
@@ -45,7 +46,7 @@ describe('multi-anchor drawing', () => {
   it('预览保留已落锚点并跟随当前指针，不切换成趋势线', () => {
     const adapter = createPlacementAdapter({
       tool: 'xabcd',
-      pane: { paneId: 'main', top: 0, height: 100 },
+      pane: { paneId: 'main', scaleType: ScaleType.Linear, top: 0, height: 100 },
       plotWidth: 100,
       plotHeight: 100,
     })

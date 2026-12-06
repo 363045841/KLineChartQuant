@@ -18,12 +18,25 @@ function levelSegment(geometry: ShapeGeometry | null, ratio: number) {
   return geometry?.segments?.find((segment) => segment.labelTarget === `level:${ratio}`)
 }
 
-/** 对数价格轴投影：y = 400 − 100·log10(price)。 */
+/** 对数价格轴投影：价格空间为 'log'，y = 400 − 100·log10(price)。 */
 const logProjection = (): DrawingProjection =>
-  createDrawingComputeContext((anchor) => ({
-    x: anchor.index * 10,
-    y: 400 - 100 * Math.log10(Math.max(anchor.price ?? 1, 1)),
-  }))
+  createDrawingComputeContext(
+    (anchor) => ({
+      x: anchor.index * 10,
+      y: 400 - 100 * Math.log10(Math.max(anchor.price ?? 1, 1)),
+    }),
+    'log',
+  )
+
+/** 对数价格空间、y 直接等于价格：把档位价当断言值读回。 */
+const logSpaceProjection = (): DrawingProjection =>
+  createDrawingComputeContext(
+    (anchor) => ({
+      x: anchor.index * 10,
+      y: anchor.price ?? 0,
+    }),
+    'log',
+  )
 
 describe('date-price-range', () => {
   it('输出方向填充、价格差、K 线数与自然时长', () => {
@@ -208,7 +221,7 @@ describe('fibonacci extensions', () => {
     expect(levelSegment(geometry, 1)?.a).toEqual({ x: 0, y: 100 })
   })
 
-  it('log 投影下档位线使用 yOf(price)，不是屏幕线性插值', () => {
+  it('对数投影下 0.5 档取几何平均，屏幕 Y 仍走 yOf(price)', () => {
     const anchors: ResolvedDrawingAnchor[] = [
       { id: 'a', type: 'point', index: 0, price: 10 },
       { id: 'b', type: 'point', index: 10, price: 1000 },
@@ -218,13 +231,49 @@ describe('fibonacci extensions', () => {
       logProjection(),
     )
     const half = levelSegment(geometry, 0.5)
-    const expected = logProjection().yOf(505)
-    expect(half?.a.y).toBeCloseTo(expected, 6)
+    // 10 与 1000 的几何平均是 100；对数轴上它正好落在两端屏幕 Y 的中点。
+    expect(half?.a.y).toBeCloseTo(logProjection().yOf(100), 6)
     const screenMid = (logProjection().yOf(10) + logProjection().yOf(1000)) / 2
-    expect(Math.abs((half?.a.y ?? 0) - screenMid)).toBeGreaterThan(10)
+    expect(half?.a.y).toBeCloseTo(screenMid, 6)
   })
 
-  it('趋势扩展按 C + ratio × (B - A) 投影，档位线覆盖三个锚点', () => {
+  it('对数空间下二点工具 0%/100% 落在锚点，0.5 档是两锚点的几何平均', () => {
+    const geometry = requireDrawingType('fib-extension').geometry(
+      createResolvedDrawing('fib-extension', [
+        { id: 'a', type: 'point', index: 0, price: 10 },
+        { id: 'b', type: 'point', index: 10, price: 1000 },
+      ]),
+      logSpaceProjection(),
+    )
+    expect(levelSegment(geometry, 0)?.a.y).toBeCloseTo(10, 9)
+    expect(levelSegment(geometry, 1)?.a.y).toBeCloseTo(1000, 9)
+    expect(levelSegment(geometry, 0.5)?.a.y).toBeCloseTo(Math.sqrt(10 * 1000), 9)
+  })
+
+  it('对数空间下趋势扩展按 C × (B/A)^ratio 插值，100% 档与 TradingView 一致', () => {
+    // 锚点取自对数轴截图反解：A=127171.75、B=60417.05、C=87397。
+    const anchors: ResolvedDrawingAnchor[] = [
+      { id: 'a', type: 'point', index: 0, price: 127171.75 },
+      { id: 'b', type: 'point', index: 5, price: 60417.05 },
+      { id: 'c', type: 'point', index: 10, price: 87397 },
+    ]
+    const geometry = requireDrawingType('fib-extension-trend').geometry(
+      createResolvedDrawing('fib-extension-trend', anchors),
+      logSpaceProjection(),
+    )
+    // 0% 恒为 C；100% = C·B/A = 41520.77，与 TradingView 读数相差在 0.2% 以内。
+    expect(levelSegment(geometry, 0)?.a.y).toBeCloseTo(87397, 6)
+    for (const { ratio, price } of [
+      { ratio: 1, price: 41520.77 },
+      { ratio: 0.618, price: 55174.66 },
+      { ratio: 0.5, price: 60239.45 },
+    ]) {
+      const actual = levelSegment(geometry, ratio)?.a.y ?? Number.NaN
+      expect(Math.abs(actual - price) / price).toBeLessThan(0.002)
+    }
+  })
+
+  it('趋势扩展在线性轴按 C + ratio × (B - A) 投影，档位线覆盖三个锚点', () => {
     const anchors: ResolvedDrawingAnchor[] = [
       { id: 'a', type: 'point', index: 0, price: 100 },
       { id: 'b', type: 'point', index: 5, price: 110 },
