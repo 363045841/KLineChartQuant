@@ -7,7 +7,14 @@
       @controller-ready="emit('controller-ready', $event)"
       @theme-change="onThemeChange"
       @error="emit('error', $event)"
-    />
+    >
+      <template v-if="$slots['cloud-alerts']" #cloud-alerts="slotProps">
+        <slot name="cloud-alerts" v-bind="slotProps" />
+      </template>
+      <template v-if="$slots['extra-panel']" #extra-panel="slotProps">
+        <slot name="extra-panel" v-bind="slotProps" />
+      </template>
+    </WorkbenchContent>
   </div>
 </template>
 
