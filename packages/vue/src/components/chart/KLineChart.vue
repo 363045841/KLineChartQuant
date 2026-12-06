@@ -331,7 +331,23 @@
               />
             </div>
           </div>
-          <RangePresetBar :controller="controller" :supported-periods="supportedPeriods" />
+          <StrategyTesterDrawer
+            v-if="strategyTesterOpen"
+            :controller="controller"
+            @close="strategyTesterOpen = false"
+          />
+          <RangePresetBar :controller="controller" :supported-periods="supportedPeriods">
+            <template #end>
+              <BaseButton
+                variant="chip"
+                :aria-pressed="strategyTesterOpen"
+                @click="strategyTesterOpen = !strategyTesterOpen"
+              >
+                <IconTablerChartArrowsVertical class="tester-trigger-icon" aria-hidden="true" />
+                <span>策略测试器</span>
+              </BaseButton>
+            </template>
+          </RangePresetBar>
         </div>
       </div>
     </div>
@@ -509,7 +525,9 @@
   import FootprintSettingsDialog from '@vue-src/components/chart/settings/FootprintSettingsDialog.vue'
   import PaneAxisControls from '@vue-src/components/chart/settings/PaneAxisControls.vue'
   import CommandPalette from '@vue-src/components/commands/CommandPalette.vue'
+  import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import ToastViewport from '@vue-src/components/common/feedback/ToastViewport.vue'
+  import IconTablerChartArrowsVertical from '~icons/tabler/chart-arrows-vertical'
   import type { MenuAnchor } from '@vue-src/components/common/menu/dropMenuTypes.js'
   import MenuSurface from '@vue-src/components/common/menu/MenuSurface.vue'
   import { useMenuAnchor } from '@vue-src/components/common/menu/useMenuAnchor.js'
@@ -524,6 +542,10 @@
   const ScriptEditorHost = defineAsyncComponent(
     () => import('@vue-src/components/script/ScriptEditorHost.vue'),
   )
+  const StrategyTesterDrawer = defineAsyncComponent(
+    () => import('@vue-src/components/backtest/StrategyTesterDrawer.vue'),
+  )
+  const strategyTesterOpen = ref(false)
 
   import BatchStockDialog from '@vue-src/components/symbol/BatchStockDialog.vue'
   import LeftToolbar from '@vue-src/components/toolbar/LeftToolbar.vue'
@@ -714,7 +736,11 @@
   )
   /** 主品种是否已选定；没有品种时导航按钮没有可操作对象。 */
   const hasPrimarySymbol = computed(() => controllerSymbols.value.length > 0)
-  const layoutSaveError = useControllerSignal(controller, (ctrl) => ctrl.layoutSaveError, () => null)
+  const layoutSaveError = useControllerSignal(
+    controller,
+    (ctrl) => ctrl.layoutSaveError,
+    () => null,
+  )
 
   const symbolCatalog = useControllerSignal(
     controller,
@@ -1059,8 +1085,8 @@
     closeEditor: closeAlertEditor,
   } = useChartAlerts(
     controller,
-    () => isTimeShareView.value ? undefined : controllerSymbols.value[0],
-    () => appRuntime ? appRuntime.alerts.value : null,
+    () => (isTimeShareView.value ? undefined : controllerSymbols.value[0]),
+    () => (appRuntime ? appRuntime.alerts.value : null),
     props.runtime.definitions,
     () => controller.value?.data.peek().at(-1),
   )
@@ -1645,9 +1671,10 @@
       const y = event.clientY - rect.top
       const pane = paneAxisItems.value.find((item) => item.id === MAIN_PANE_ID)
       const chart = controller.value
-      const price = chart && pane && y >= pane.top && y < pane.top + pane.height
-        ? chart.yToPrice(MAIN_PANE_ID, y - pane.top)
-        : null
+      const price =
+        chart && pane && y >= pane.top && y < pane.top + pane.height
+          ? chart.yToPrice(MAIN_PANE_ID, y - pane.top)
+          : null
       captureContextMenuPrice(price)
     }
     chartMenu.anchorAt(event.clientX, event.clientY)
@@ -2311,6 +2338,12 @@
     inset: 0;
     pointer-events: none;
     z-index: 30;
+  }
+
+  .tester-trigger-icon {
+    width: 13px;
+    height: 13px;
+    flex: 0 0 auto;
   }
 
 </style>

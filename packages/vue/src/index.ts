@@ -112,11 +112,17 @@ export {
 // Interaction primitives (overlay, toast + undo, textarea)
 // ---------------------------------------------------------------------------
 
+export { default as BaseButton } from '@vue-src/components/common/button/BaseButton.vue'
+export { default as BaseIconButton } from '@vue-src/components/common/button/BaseIconButton.vue'
 export { default as BaseModal } from '@vue-src/components/common/dialog/BaseModal.vue'
+export { default as BaseEmptyState } from '@vue-src/components/common/feedback/BaseEmptyState.vue'
 export { default as ToastViewport } from '@vue-src/components/common/feedback/ToastViewport.vue'
+export { default as BaseInput } from '@vue-src/components/common/form/BaseInput.vue'
 export { default as BaseTextarea } from '@vue-src/components/common/form/BaseTextarea.vue'
+export { default as ToggleSwitch } from '@vue-src/components/common/form/ToggleSwitch.vue'
 export { default as BasePopover } from '@vue-src/components/common/overlay/BasePopover.vue'
 export { default as BaseTooltip } from '@vue-src/components/common/overlay/BaseTooltip.vue'
+export { default as BaseTabs } from '@vue-src/components/common/tabs/BaseTabs.vue'
 export {
   type AnchoredPlacement,
   type UseAnchoredPopoverOptions,
@@ -162,6 +168,7 @@ export {
   createSidePanelSideStorage,
   createSidePanelWidthStorage,
 } from './features/side-panel/impl/side-panel-storage.js'
+export { default as SidePanelHeader } from './features/side-panel/SidePanelHeader.vue'
 export { default as SidePanelShell } from './features/side-panel/SidePanelShell.vue'
 export type {
   SidePanelDefinition,

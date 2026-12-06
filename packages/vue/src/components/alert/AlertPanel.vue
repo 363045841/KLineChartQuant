@@ -7,7 +7,7 @@
 <template>
   <section class="alert-panel" aria-label="警报">
     <SidePanelHeader title="警报">
-      <template #actions>
+      <template v-if="activeAlertTab === 'chart'" #actions>
         <BaseTooltip content="新建模板警报" placement="bottom">
           <BaseIconButton
             label="新建模板警报"
@@ -29,12 +29,26 @@
       </template>
     </SidePanelHeader>
 
-    <p v-if="error" class="alert-panel__error" role="alert">
-      <IconTablerAlertTriangle aria-hidden="true" />
-      <span>{{ error }}</span>
-    </p>
+    <div v-if="$slots['cloud-alerts']" class="alert-panel__tabs">
+      <BaseTabs v-model="activeAlertTab" :tabs="ALERT_TABS" aria-label="警报通道切换" />
+    </div>
 
-    <div class="alert-panel__scroll">
+    <div v-if="$slots['cloud-alerts'] && activeAlertTab === 'cloud'" class="alert-panel__scroll">
+      <slot
+        name="cloud-alerts"
+        :controller="controller"
+        :current-spec="currentSpec"
+        :latest-bar="sample"
+      />
+    </div>
+
+    <template v-else>
+      <p v-if="error" class="alert-panel__error" role="alert">
+        <IconTablerAlertTriangle aria-hidden="true" />
+        <span>{{ error }}</span>
+      </p>
+
+      <div class="alert-panel__scroll">
       <div class="alert-groups">
         <section v-for="group in groups" :key="group.key" class="alert-group">
           <button
@@ -115,6 +129,7 @@
         暂无警报规则
       </BaseEmptyState>
     </div>
+    </template>
 
     <AlertAddDialog
       v-model:open="addOpen"
@@ -146,10 +161,8 @@
 </template>
 
 <script setup lang="ts">
-  import type {
-    ChartController,
-  } from '@363045841yyt/klinechart-core/controllers'
   import type { SymbolSpec } from '@363045841yyt/klinechart-core'
+  import type { ChartController } from '@363045841yyt/klinechart-core/controllers'
   import AlertAddDialog from '@vue-src/components/alert/AlertAddDialog.vue'
   import AlertRuleEditor from '@vue-src/components/alert/AlertRuleEditor.vue'
   import PriceAlertDialog from '@vue-src/components/alert/PriceAlertDialog.vue'
@@ -157,12 +170,13 @@
   import BaseEmptyState from '@vue-src/components/common/feedback/BaseEmptyState.vue'
   import ToggleSwitch from '@vue-src/components/common/form/ToggleSwitch.vue'
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
+  import BaseTabs from '@vue-src/components/common/tabs/BaseTabs.vue'
   import type { SymbolItem } from '@vue-src/components/symbol/SymbolSelector.vue'
   import { useAlertPanel } from '@vue-src/composables/alerts/useAlertPanel.js'
   import { useAlertTemplateDraft } from '@vue-src/composables/alerts/useAlertTemplateDraft.js'
-  import { useAppRuntime } from '@vue-src/composables/runtime/useAppRuntime.js'
   import { useControllerSignal } from '@vue-src/composables/chart/useControllerSignal.js'
   import type { AggregationSourceDefinition } from '@vue-src/composables/market/useAggregationSources.js'
+  import { useAppRuntime } from '@vue-src/composables/runtime/useAppRuntime.js'
   import { fromSymbolInfo } from '@vue-src/composables/symbol/symbolSpec.js'
   import type { SymbolSearchFn } from '@vue-src/composables/symbol/useSymbolSearch.js'
   import SidePanelHeader from '@vue-src/features/side-panel/SidePanelHeader.vue'
@@ -184,14 +198,33 @@
     enabledSourceNames: ReadonlySet<string>
   }>()
 
+  type AlertTabId = 'chart' | 'cloud'
+  const ALERT_TABS: ReadonlyArray<{ id: AlertTabId; label: string }> = [
+    { id: 'chart', label: '图表警报' },
+    { id: 'cloud', label: '24h 云端盯盘' },
+  ]
+
+  const activeAlertTab = ref<AlertTabId>('chart')
   const addOpen = ref(false)
   const templateOpen = ref(false)
   const runtime = useAppRuntime()
   const controllerRef = toRef(props, 'controller')
   // 当前品种与本地品种池都从控制器派生，新建规则默认沿用图表的品种、周期与复权。
-  const symbols = useControllerSignal(controllerRef, (ctrl) => ctrl.symbols, () => [])
-  const symbolCatalog = useControllerSignal(controllerRef, (ctrl) => ctrl.symbolCatalog, () => [])
-  const data = useControllerSignal(controllerRef, (ctrl) => ctrl.data, () => [])
+  const symbols = useControllerSignal(
+    controllerRef,
+    (ctrl) => ctrl.symbols,
+    () => [],
+  )
+  const symbolCatalog = useControllerSignal(
+    controllerRef,
+    (ctrl) => ctrl.symbolCatalog,
+    () => [],
+  )
+  const data = useControllerSignal(
+    controllerRef,
+    (ctrl) => ctrl.data,
+    () => [],
+  )
   const currentSpec = computed<SymbolSpec | null>(() => symbols.value[0] ?? null)
   /** 消息模板预览使用图表末根 K 线；没有行情时 undefined。 */
   const sample = computed(() => data.value.at(-1))
@@ -231,6 +264,11 @@
     flex-direction: column;
     height: 100%;
     min-height: 0;
+  }
+
+  .alert-panel__tabs {
+    flex: 0 0 auto;
+    padding-inline: var(--klc-space-12, 12px);
   }
 
   .alert-panel__error {
@@ -292,7 +330,6 @@
     font: inherit;
     font-size: var(--klc-text-label-12-font-size);
     line-height: var(--klc-text-label-12-line-height);
-    font-weight: var(--klc-text-label-12-font-weight);
     text-align: left;
     cursor: pointer;
     transition: color var(--klc-motion-dur-fast) var(--klc-motion-ease-standard);
@@ -363,7 +400,6 @@
     font-size: var(--klc-text-12-font-size);
     line-height: var(--klc-text-12-line-height);
     color: var(--klc-color-ui-text);
-    font-weight: var(--klc-text-label-12-font-weight);
   }
 
   .alert-rule__meta {
@@ -417,7 +453,6 @@
   /* 停用只压文字，不压操作列。 */
   .alert-rule.is-disabled .alert-rule__label {
     color: var(--klc-color-ui-text-soft);
-    font-weight: normal;
   }
 
   @media (prefers-reduced-motion: reduce) {

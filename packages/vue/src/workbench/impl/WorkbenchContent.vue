@@ -42,15 +42,31 @@
         :search-symbols="searchSymbols"
         :aggregation-sources="aggregationSources"
         :enabled-source-names="enabledSourceNameSet"
-      />
+      >
+        <template v-if="$slots['cloud-alerts']" #cloud-alerts="slotProps">
+          <slot name="cloud-alerts" v-bind="slotProps" />
+        </template>
+      </AlertPanel>
     </template>
 
     <template #panel-watchlist>
       <WatchlistPanel @select="onWatchlistSelect" />
     </template>
 
+    <template #panel-orderbook>
+      <OrderBookPanel :controller="controller" />
+    </template>
+
     <template #panel-object-tree>
       <ObjectTreePanel :controller="controller" />
+    </template>
+
+    <template
+      v-for="extra in extraPanels ?? []"
+      :key="extra.id"
+      #[`panel-${extra.id}`]="{ side, close }"
+    >
+      <slot name="extra-panel" :id="extra.id" :controller="controller" :side="side" :close="close" />
     </template>
   </SidePanelShell>
 </template>
@@ -62,10 +78,12 @@
   import { computed, defineAsyncComponent, shallowRef, useTemplateRef } from 'vue'
   import IconBookmark from '~icons/tabler/bookmark'
   import IconTablerBell from '~icons/tabler/bell'
+  import IconTablerBook2 from '~icons/tabler/book-2'
   import IconSettings from '~icons/tabler/settings'
   import IconSparkles from '~icons/tabler/sparkles'
   import IconStack2 from '~icons/tabler/stack-2'
   import KlineChart from '../../components/chart/KLineChart.vue'
+  import OrderBookPanel from '../../components/orderflow/OrderBookPanel.vue'
   import WatchlistPanel from '../../components/watchlist/WatchlistPanel.vue'
   import { provideChartCommands } from '../../composables/commands/useCommands.js'
   import { useAggregationSources } from '../../composables/market/useAggregationSources.js'
@@ -104,12 +122,15 @@
   const AGENT_PANEL_ID = 'agent'
   const ALERT_PANEL_ID = 'alert'
   const WATCHLIST_PANEL_ID = 'watchlist'
+  const ORDERBOOK_PANEL_ID = 'orderbook'
   const OBJECT_TREE_PANEL_ID = 'object-tree'
   const panels = computed<ReadonlyArray<SidePanelDefinition>>(() => [
     ...(props.agent ? [{ id: AGENT_PANEL_ID, label: 'Agent', icon: IconSparkles }] : []),
     ...(props.scripts ? [{ id: ALERT_PANEL_ID, label: '警报', icon: IconTablerBell }] : []),
     { id: WATCHLIST_PANEL_ID, label: '自选股', icon: IconBookmark },
-    { id: OBJECT_TREE_PANEL_ID, label: '对象树', icon: IconStack2 },
+    { id: ORDERBOOK_PANEL_ID, label: '盘口与成交', icon: IconTablerBook2 },
+    ...(props.extraPanels ?? []),
+    { id: OBJECT_TREE_PANEL_ID, label: '对象树与数值窗', icon: IconStack2 },
   ])
   const initialPanel = props.agent && props.initialAgentPanelOpen ? AGENT_PANEL_ID : null
 
