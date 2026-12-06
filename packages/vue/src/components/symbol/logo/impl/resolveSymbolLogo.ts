@@ -9,6 +9,7 @@
  * 4. 去除 ST/N/C 等前缀后的语义化汉字或首字母单字标识
  */
 import type { ScannerTickerTarget, SymbolLogoDescriptor, SymbolLogoInput } from '../types.js'
+import { resolveKnownBrandLogoUrl } from './knownBrandLogos.js'
 
 /** 指标色板槽位数，对应 ColorTokens.palette 的 i1..i10。 */
 export const AVATAR_PALETTE_SIZE = 10
@@ -329,31 +330,32 @@ export function resolveSymbolLogo(input: SymbolLogoInput): SymbolLogoDescriptor 
     }
   }
 
-  // 5. 沪深北 A 股与指数（TradingView China 目录批量解析矢量 SVG）
+  // 5. 沪深北 A 股与指数（确定性龙头 SVG 优先 + TradingView China 目录批量解析矢量 SVG）
+  const knownEquityUrl = resolveKnownBrandLogoUrl(rawSymbol) ?? null
   const chinaTarget = resolveChinaTarget(rawSymbol, exchange, marketModelId, instrumentType)
   if (chinaTarget) {
     return {
       kind: 'brand',
-      candidates: uniqueUrls([explicitUrl]),
+      candidates: uniqueUrls([explicitUrl, knownEquityUrl]),
       scannerTarget: chinaTarget,
       monogram,
       paletteIndex,
     }
   }
 
-  // 6. 港股（TradingView Hong Kong 目录批量解析矢量 SVG）
+  // 6. 港股（确定性龙头 SVG 优先 + TradingView Hong Kong 目录批量解析矢量 SVG）
   const hkTarget = resolveHongKongTarget(rawSymbol, exchange)
   if (hkTarget) {
     return {
       kind: 'brand',
-      candidates: uniqueUrls([explicitUrl]),
+      candidates: uniqueUrls([explicitUrl, knownEquityUrl]),
       scannerTarget: hkTarget,
       monogram,
       paletteIndex,
     }
   }
 
-  // 7. 美股与 ETF（TradingView America 目录矢量 SVG + Elbstream 确定性矢量 SVG 兜底）
+  // 7. 美股与 ETF（确定性龙头 SVG 优先 + TradingView America 目录矢量 SVG + Elbstream 兜底）
   const cleanUsTicker = normalizedSymbol.replace(/\.US$/i, '')
   const isUsEquity =
     /^[A-Z]{1,5}(?:[.-][A-Z])?$/.test(cleanUsTicker) &&
@@ -367,6 +369,7 @@ export function resolveSymbolLogo(input: SymbolLogoInput): SymbolLogoDescriptor 
       kind: 'brand',
       candidates: uniqueUrls([
         explicitUrl,
+        knownEquityUrl,
         `${EQUITY_SVG_CDN_BASE}/${encodeURIComponent(cleanUsTicker)}?format=svg`,
       ]),
       scannerTarget: tvExchange
@@ -379,7 +382,7 @@ export function resolveSymbolLogo(input: SymbolLogoInput): SymbolLogoDescriptor 
 
   return {
     kind: 'brand',
-    candidates: uniqueUrls([explicitUrl]),
+    candidates: uniqueUrls([explicitUrl, knownEquityUrl]),
     scannerTarget: null,
     monogram,
     paletteIndex,

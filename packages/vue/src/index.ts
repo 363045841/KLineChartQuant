@@ -70,6 +70,20 @@ export type {
   HistoryRequest,
   InstrumentDescriptor,
   MarketDataSource,
+  MarketHeatmapLeaf,
+  MarketHeatmapSector,
+  MarketHeatmapTree,
+  MarketScreenerSource,
+  ScannerHttpScreenerOptions,
+  ScreenerAssetPoolId,
+  ScreenerCapability,
+  ScreenerFactorPreset,
+  ScreenerPage,
+  ScreenerQuery,
+  ScreenerRatingTone,
+  ScreenerRow,
+  ScreenerSeedInstrument,
+  ScreenerSortField,
   SourceCapabilities,
   StreamEvent,
   StreamFrame,
@@ -78,7 +92,10 @@ export type {
   StreamSubscription,
 } from '@363045841yyt/klinechart-core/market-data'
 export {
+  buildMarketHeatmapTree,
+  createInMemoryScreenerSource,
   createMarketDataHost,
+  createScannerHttpScreenerSource,
   InstrumentType,
   KLineAdjustment,
   KLinePeriod,
@@ -96,6 +113,7 @@ export {
   KLineTooltip,
   KlineChart,
   LeftToolbar,
+  MarketScreenerDrawer,
   ParamsDialog,
 } from '@vue-src/components/index.js'
 export {
@@ -381,6 +399,10 @@ export function useIndicatorSelector(controller: ChartController): {
 // ---------------------------------------------------------------------------
 
 export { CORE_VERSION, VERSION } from '@vue-src/version.js'
+export {
+  MARKET_BADGE_SVG_URLS,
+  resolveKnownBrandLogoUrl,
+} from './components/symbol/logo/impl/knownBrandLogos.js'
 export {
   resolveSymbolLogo,
   symbolMonogram,
