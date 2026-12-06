@@ -3,8 +3,8 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import type { IndicatorInstance } from '@/controllers/types'
-import type { SymbolSpec } from '@/data/symbolSpec.js'
 import { SERIES_SELECTION_KIND } from '@/data/buffer/seriesSelection'
+import type { SymbolSpec } from '@/data/symbolSpec.js'
 import { makeSymbolSpec } from '@/engine/data/__tests__/helpers/symbolSpecFixture'
 import type { DrawingObject } from '@/engine/drawing/index'
 import { ACTIVE_BUFFER_KIND, createDataState } from '@/engine/state/dataState'
@@ -163,11 +163,13 @@ describe('chart agent context', () => {
     })
   })
 
-  it('选定范围存在时附带已加载 K 线文本', () => {
+  it('选定范围存在时附带已加载 K 线文本与可见筹码价值区摘要', () => {
     const { controller, dataState, selectedRange } = createFixture()
     publishBars(dataState)
     selectedRange.set({ from: Date.parse('2026-09-01'), to: Date.parse('2026-09-03') })
-    expect(controller.getContext().selectedKLineBars).toBe('chart bars text')
+    const text = controller.getContext().selectedKLineBars
+    expect(text).toContain('chart bars text')
+    expect(text).toContain('[Visible Volume Profile (70% Value Area): POC=')
   })
 
   it('选中图元按落点投影，无法寻址的容器保留为 null', () => {

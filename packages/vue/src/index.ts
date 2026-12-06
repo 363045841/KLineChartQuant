@@ -36,6 +36,8 @@ export type {
   ChartMountOptions,
   ChartViewport,
   KLineData,
+  MarketProfileRow,
+  MarketProfileSnapshot,
   ObjectAxesApi,
   ObjectAxisBinding,
   ObjectTree,
@@ -47,8 +49,13 @@ export type {
   RenderObjectDescriptor,
   RenderObjectKind,
   RenderObjectMoveTarget,
+  VolumeProfileDisplayMode,
 } from '@363045841yyt/klinechart-core'
-export { INSTANCE_MOVE_KIND, objectAxisId } from '@363045841yyt/klinechart-core'
+export {
+  computeMarketProfileSnapshot,
+  INSTANCE_MOVE_KIND,
+  objectAxisId,
+} from '@363045841yyt/klinechart-core'
 
 // ---------------------------------------------------------------------------
 // SFC components (for consumers using Vite / SFC compiler)
@@ -89,6 +96,7 @@ export type { ColorPickerProps } from '@vue-src/components/color/types.js'
 export type {
   KlineTooltipSlotProps,
   LegendSlotProps,
+  VolumeProfileOverlayController,
 } from '@vue-src/components/index.js'
 export {
   DrawingStyleToolbar,
@@ -97,6 +105,7 @@ export {
   KlineChart,
   LeftToolbar,
   ParamsDialog,
+  VolumeProfileOverlay,
 } from '@vue-src/components/index.js'
 export {
   SCRIPT_SOURCE_STORE_KEY,

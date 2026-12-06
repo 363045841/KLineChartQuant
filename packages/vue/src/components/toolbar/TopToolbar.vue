@@ -61,8 +61,10 @@
         v-if="!showBackButton"
         class="top-toolbar__item"
         :model-value="kLineShape"
+        :volume-profile-mode="volumeProfileMode"
         :disabled-values="kLineShapeDisabled"
         @update:model-value="emit('kLineShapeChange', $event)"
+        @update:volume-profile-mode="emit('volumeProfileModeChange', $event)"
       />
       <IndicatorTemplateMenu
         v-if="!showBackButton"
@@ -175,12 +177,12 @@
   import type { ChartSettings } from '@363045841yyt/klinechart-core/config'
   import type { ChartController } from '@363045841yyt/klinechart-core/controllers'
   import type { KLinePeriod } from '@363045841yyt/klinechart-core/market-data'
-  import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
-  import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
   import CommandTooltip from '@vue-src/components/commands/CommandTooltip.vue'
+  import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
   import type { DropMenuGroup } from '@vue-src/components/common/menu/DropMenu.vue'
   import MenuSurface from '@vue-src/components/common/menu/MenuSurface.vue'
   import { useMenuButton } from '@vue-src/components/common/menu/useMenuButton.js'
+  import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
   import IndicatorTemplateMenu from '@vue-src/components/indicator/template/impl/IndicatorTemplateMenu.vue'
   import LayoutMenu from '@vue-src/components/layout/LayoutMenu.vue'
   import MarketDataManagementDialog from '@vue-src/components/market/MarketDataManagementDialog.vue'
@@ -299,6 +301,7 @@
       kLineLevel?: string
       kLineAdjust?: string
       kLineShape?: ChartSettings['klineShape']
+      volumeProfileMode?: ChartSettings['volumeProfileMode']
       /** 当前品种不支持、需要在形态菜单中置灰的取值。 */
       kLineShapeDisabled?: readonly string[]
       symbols?: SymbolItem[]
@@ -331,6 +334,7 @@
 
   const emit = defineEmits<{
     (e: 'kLineShapeChange', shape: NonNullable<ChartSettings['klineShape']>): void
+    (e: 'volumeProfileModeChange', mode: NonNullable<ChartSettings['volumeProfileMode']>): void
     (e: 'addOverlaySymbol', item: SymbolItem): void
     (e: 'removeOverlaySymbol', code: string): void
     (e: 'kLineLevelChange', level: KLineLevel): void
