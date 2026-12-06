@@ -7,4 +7,5 @@ export { default as KLineTooltip } from '@vue-src/components/chart/KLineTooltip.
 export { default as DrawingStyleToolbar } from '@vue-src/components/drawing/DrawingStyleToolbar.vue'
 export { default as IndicatorSelector } from '@vue-src/components/indicator/IndicatorSelector.vue'
 export { default as ParamsDialog } from '@vue-src/components/params/impl/ParamsDialog.vue'
+export { default as MarketScreenerDrawer } from '@vue-src/components/screener/MarketScreenerDrawer.vue'
 export { default as LeftToolbar } from '@vue-src/components/toolbar/LeftToolbar.vue'

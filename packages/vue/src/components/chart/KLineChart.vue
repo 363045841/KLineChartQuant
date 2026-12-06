@@ -331,7 +331,30 @@
               />
             </div>
           </div>
-          <RangePresetBar :controller="controller" :supported-periods="supportedPeriods" />
+          <MarketScreenerDrawer
+            v-if="screenerOpen"
+            :runtime="props.runtime"
+            :active-symbol="currentSymbolCode"
+            :pending-symbol="symbolStatus === 'loading' ? currentSymbolCode || null : null"
+            :active-period="kLineLevel"
+            :active-adjust="kLineAdjust"
+            @close="screenerOpen = false"
+            @select-symbol="onSymbolChange"
+          />
+          <RangePresetBar :controller="controller" :supported-periods="supportedPeriods">
+            <template #end>
+              <BaseButton
+                size="sm"
+                variant="chip"
+                :aria-pressed="screenerOpen"
+                aria-label="跨市场标的筛选器与热图"
+                @click="screenerOpen = !screenerOpen"
+              >
+                <IconTablerRadar2 class="screener-trigger-icon" aria-hidden="true" />
+                <span>筛选器</span>
+              </BaseButton>
+            </template>
+          </RangePresetBar>
         </div>
       </div>
     </div>
@@ -465,10 +488,6 @@
     TIME_SHARE_PERIOD,
   } from '@363045841yyt/klinechart-core/controllers'
   import { bindChartInput, type ChartInputHooks } from '@363045841yyt/klinechart-core/input'
-  import AlertLinesOverlay from '@vue-src/components/alert/AlertLinesOverlay.vue'
-  import AlertRuleEditor from '@vue-src/components/alert/AlertRuleEditor.vue'
-  import PriceAlertDialog from '@vue-src/components/alert/PriceAlertDialog.vue'
-  import { useChartAlerts } from '@vue-src/composables/alerts/useChartAlerts.js'
   import {
     isKLineAdjustment,
     KLINE_PERIODS,
@@ -476,6 +495,10 @@
     KLinePeriod,
   } from '@363045841yyt/klinechart-core/market-data'
   import { BRAND_MARK_PATH, BRAND_MARK_VIEWBOX, BRAND_NAME } from '@vue-src/brandMark.js'
+  import AlertLinesOverlay from '@vue-src/components/alert/AlertLinesOverlay.vue'
+  import AlertRuleEditor from '@vue-src/components/alert/AlertRuleEditor.vue'
+  import PriceAlertDialog from '@vue-src/components/alert/PriceAlertDialog.vue'
+  import { useChartAlerts } from '@vue-src/composables/alerts/useChartAlerts.js'
   import { useAggregationSources } from '@vue-src/composables/market/useAggregationSources.js'
   import { provideMarketDataContext } from '@vue-src/composables/market/useMarketDataContext.js'
   import { useMarketDataSourceCatalog } from '@vue-src/composables/market/useMarketDataSourceCatalog.js'
@@ -509,6 +532,7 @@
   import FootprintSettingsDialog from '@vue-src/components/chart/settings/FootprintSettingsDialog.vue'
   import PaneAxisControls from '@vue-src/components/chart/settings/PaneAxisControls.vue'
   import CommandPalette from '@vue-src/components/commands/CommandPalette.vue'
+  import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import ToastViewport from '@vue-src/components/common/feedback/ToastViewport.vue'
   import type { MenuAnchor } from '@vue-src/components/common/menu/dropMenuTypes.js'
   import MenuSurface from '@vue-src/components/common/menu/MenuSurface.vue'
@@ -519,6 +543,8 @@
   import ExportProgressDialog from '@vue-src/components/export/ExportProgressDialog.vue'
   import RangeSelectionExport from '@vue-src/components/export/RangeSelectionExport.vue'
   import IndicatorSelector from '@vue-src/components/indicator/IndicatorSelector.vue'
+  import MarketScreenerDrawer from '@vue-src/components/screener/MarketScreenerDrawer.vue'
+  import IconTablerRadar2 from '~icons/tabler/radar-2'
   import CanvasToolbarStack from './CanvasToolbarStack.vue'
 
   const ScriptEditorHost = defineAsyncComponent(
@@ -697,6 +723,7 @@
   // ── Symbol / Comparison State ──
 
   const controller = shallowRef<ChartController | null>(null)
+  const screenerOpen = ref(false)
   const chartState = useChartState(controller)
   const {
     data,
@@ -714,7 +741,11 @@
   )
   /** 主品种是否已选定；没有品种时导航按钮没有可操作对象。 */
   const hasPrimarySymbol = computed(() => controllerSymbols.value.length > 0)
-  const layoutSaveError = useControllerSignal(controller, (ctrl) => ctrl.layoutSaveError, () => null)
+  const layoutSaveError = useControllerSignal(
+    controller,
+    (ctrl) => ctrl.layoutSaveError,
+    () => null,
+  )
 
   const symbolCatalog = useControllerSignal(
     controller,
@@ -1059,8 +1090,8 @@
     closeEditor: closeAlertEditor,
   } = useChartAlerts(
     controller,
-    () => isTimeShareView.value ? undefined : controllerSymbols.value[0],
-    () => appRuntime ? appRuntime.alerts.value : null,
+    () => (isTimeShareView.value ? undefined : controllerSymbols.value[0]),
+    () => (appRuntime ? appRuntime.alerts.value : null),
     props.runtime.definitions,
     () => controller.value?.data.peek().at(-1),
   )
@@ -1645,9 +1676,10 @@
       const y = event.clientY - rect.top
       const pane = paneAxisItems.value.find((item) => item.id === MAIN_PANE_ID)
       const chart = controller.value
-      const price = chart && pane && y >= pane.top && y < pane.top + pane.height
-        ? chart.yToPrice(MAIN_PANE_ID, y - pane.top)
-        : null
+      const price =
+        chart && pane && y >= pane.top && y < pane.top + pane.height
+          ? chart.yToPrice(MAIN_PANE_ID, y - pane.top)
+          : null
       captureContextMenuPrice(price)
     }
     chartMenu.anchorAt(event.clientX, event.clientY)
@@ -2311,6 +2343,12 @@
     inset: 0;
     pointer-events: none;
     z-index: 30;
+  }
+
+  .screener-trigger-icon {
+    width: 13px;
+    height: 13px;
+    flex: 0 0 auto;
   }
 
 </style>
