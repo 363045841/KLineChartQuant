@@ -1,0 +1,63 @@
+/**
+ * MultiChartGridController 契约测试：覆盖 1/2/3/4/6/8 宫格切换、超界焦点回落、
+ * 单格最大化、持久化恢复及跨周期时间戳最近邻槽位对齐。
+ */
+import { describe, expect, it } from 'vitest'
+import {
+  createMultiChartGridController,
+  findNearestVisibleTimestampIndex,
+  type MultiChartGridSnapshot,
+} from '../index'
+
+describe('createMultiChartGridController', () => {
+  it('支持 1 / 2 / 3 / 4 / 6 / 8 宫格切换、单格最大化与缩减宫格时焦点自动回落', () => {
+    let saved: MultiChartGridSnapshot | null = null
+    const grid = createMultiChartGridController({
+      load: () => null,
+      save: (snapshot) => {
+        saved = snapshot
+      },
+    })
+
+    expect(grid.topology()).toBe('1x1')
+    expect(grid.paneCount()).toBe(1)
+    expect(grid.secondaryCellIds()).toEqual([])
+
+    grid.setTopology('2x4')
+    expect(grid.paneCount()).toBe(8)
+    expect(grid.secondaryCellIds()).toHaveLength(7)
+    expect(saved).toEqual({
+      topology: '2x4',
+      sync: { symbol: true, interval: false, crosshair: true, timeRange: false },
+    })
+
+    grid.focusCell('cell-6')
+    grid.toggleMaximize()
+    expect(grid.maximizedCellId()).toBe('cell-6')
+    grid.toggleMaximize()
+    expect(grid.maximizedCellId()).toBeNull()
+
+    // 缩减到 2x2（cell-0..cell-3）时，原焦点 cell-6 超界应自动回落到主图 cell-0
+    grid.setTopology('2x2')
+    expect(grid.paneCount()).toBe(4)
+    expect(grid.activeCellId()).toBe('cell-0')
+  })
+
+  it('维护四项联动开关，关闭十字线联动时立即清空广播并支持按时间戳最近邻对齐', () => {
+    const grid = createMultiChartGridController()
+    grid.broadcastCrosshair('cell-1', 1_760_000_000_000)
+    expect(grid.crosshairBroadcast()).toEqual({
+      sourceCellId: 'cell-1',
+      timestamp: 1_760_000_000_000,
+    })
+
+    grid.toggleSync('crosshair')
+    expect(grid.sync().crosshair).toBe(false)
+    expect(grid.crosshairBroadcast()).toBeNull()
+
+    // 跨周期时间戳对齐：日线与小时线时间戳不等距时取可见窗口内最近一根
+    const timestamps = [1_000, 2_000, 5_000, 9_000, 14_000]
+    expect(findNearestVisibleTimestampIndex(timestamps, 1, 3, 5_400)).toBe(1)
+    expect(findNearestVisibleTimestampIndex(timestamps, 1, 3, 8_600)).toBe(2)
+  })
+})

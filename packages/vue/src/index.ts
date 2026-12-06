@@ -34,8 +34,14 @@ import './styles/motion.css'
 export type {
   ChartController,
   ChartMountOptions,
+  ChartSyncFlags,
   ChartViewport,
+  CrosshairTimestampBroadcast,
   KLineData,
+  MultiChartGridController,
+  MultiChartGridPersistence,
+  MultiChartGridSnapshot,
+  MultiChartTopology,
   ObjectAxesApi,
   ObjectAxisBinding,
   ObjectTree,
@@ -47,8 +53,16 @@ export type {
   RenderObjectDescriptor,
   RenderObjectKind,
   RenderObjectMoveTarget,
+  TopologyOption,
 } from '@363045841yyt/klinechart-core'
-export { INSTANCE_MOVE_KIND, objectAxisId } from '@363045841yyt/klinechart-core'
+export {
+  createMultiChartGridController,
+  findNearestVisibleTimestampIndex,
+  INSTANCE_MOVE_KIND,
+  MULTI_CHART_TOPOLOGIES,
+  objectAxisId,
+  SECONDARY_DEFAULT_PERIODS,
+} from '@363045841yyt/klinechart-core'
 
 // ---------------------------------------------------------------------------
 // SFC components (for consumers using Vite / SFC compiler)
@@ -97,6 +111,7 @@ export {
   KlineChart,
   LeftToolbar,
   ParamsDialog,
+  SecondaryChartPane,
 } from '@vue-src/components/index.js'
 export {
   SCRIPT_SOURCE_STORE_KEY,
@@ -107,6 +122,11 @@ export {
   provideMarketDataContext,
   useMarketDataContext,
 } from '@vue-src/composables/market/useMarketDataContext.js'
+export {
+  createMultiChartGridState,
+  MULTI_CHART_GRID_KEY,
+  type MultiChartGridContext,
+} from '@vue-src/features/multi-chart/multiChartGrid.js'
 
 // ---------------------------------------------------------------------------
 // Interaction primitives (overlay, toast + undo, textarea)

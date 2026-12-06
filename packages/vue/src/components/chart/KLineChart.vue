@@ -4,6 +4,7 @@
     class="chart-wrapper"
     :data-theme="chartTheme"
     :style="[themeCssVars, { colorScheme: chartTheme }]"
+    @keydown.alt.enter.prevent="multiGrid.toggleMaximize()"
   >
     <div class="chart-workspace">
       <TopToolbar
@@ -84,10 +85,27 @@
         />
         <div class="chart-right">
           <div
-            ref="chartMainRef"
-            class="chart-main"
-            :style="{ '--chart-plot-bottom': `${props.bottomAxisHeight}px` }"
+            class="chart-grid-stage"
+            :data-topology="multiGrid.topology.value"
+            :class="{
+              'is-multi': multiGrid.paneCount.value > 1 && multiGrid.maximizedCellId.value === null,
+            }"
           >
+            <div
+              ref="chartMainRef"
+              v-show="
+                multiGrid.maximizedCellId.value === null ||
+                multiGrid.maximizedCellId.value === 'cell-0'
+              "
+              class="chart-main"
+              :class="{
+                'is-grid-focused':
+                  multiGrid.paneCount.value > 1 && multiGrid.activeCellId.value === 'cell-0',
+              }"
+              :style="{ '--chart-plot-bottom': `${props.bottomAxisHeight}px` }"
+              @pointerdown="multiGrid.focusCell('cell-0')"
+              @pointerleave="multiGrid.broadcastCrosshair('cell-0', null)"
+            >
             <ChartNavigation
               v-if="hasPrimarySymbol"
               :controller="controller"
@@ -330,6 +348,39 @@
                 @settings-change="handleSettingsChange"
               />
             </div>
+            <div
+              v-if="primarySyncedCrosshairX !== null"
+              class="primary-sync-crosshair"
+              :style="{ transform: `translateX(${primarySyncedCrosshairX}px)` }"
+              aria-hidden="true"
+            />
+            </div>
+            <SecondaryChartPane
+              v-for="(cellId, cellIdx) in multiGrid.secondaryCellIds.value"
+              v-show="
+                multiGrid.maximizedCellId.value === null ||
+                multiGrid.maximizedCellId.value === cellId
+              "
+              :key="cellId"
+              :cell-id="cellId"
+              :runtime="props.runtime"
+              :primary-spec="controllerSymbols[0] ?? null"
+              :default-period="secondaryDefaultPeriod(cellIdx)"
+              :theme="chartTheme"
+              :focused="multiGrid.activeCellId.value === cellId"
+              :maximized="multiGrid.maximizedCellId.value === cellId"
+              :sync-symbol="multiGrid.sync.value.symbol"
+              :sync-interval="multiGrid.sync.value.interval"
+              :sync-crosshair="multiGrid.sync.value.crosshair"
+              :sync-time-range="multiGrid.sync.value.timeRange"
+              :synced-range="primaryVisibleRange"
+              :crosshair-broadcast="multiGrid.crosshairBroadcast.value"
+              @focus="multiGrid.focusCell(cellId)"
+              @toggle-maximize="multiGrid.toggleMaximize(cellId)"
+              @controller-ready="onSecondaryControllerReady"
+              @period-change="onSecondaryPeriodChange"
+              @crosshair-move="onSecondaryCrosshairMove"
+            />
           </div>
           <RangePresetBar :controller="controller" :supported-periods="supportedPeriods" />
         </div>
@@ -465,10 +516,6 @@
     TIME_SHARE_PERIOD,
   } from '@363045841yyt/klinechart-core/controllers'
   import { bindChartInput, type ChartInputHooks } from '@363045841yyt/klinechart-core/input'
-  import AlertLinesOverlay from '@vue-src/components/alert/AlertLinesOverlay.vue'
-  import AlertRuleEditor from '@vue-src/components/alert/AlertRuleEditor.vue'
-  import PriceAlertDialog from '@vue-src/components/alert/PriceAlertDialog.vue'
-  import { useChartAlerts } from '@vue-src/composables/alerts/useChartAlerts.js'
   import {
     isKLineAdjustment,
     KLINE_PERIODS,
@@ -476,6 +523,10 @@
     KLinePeriod,
   } from '@363045841yyt/klinechart-core/market-data'
   import { BRAND_MARK_PATH, BRAND_MARK_VIEWBOX, BRAND_NAME } from '@vue-src/brandMark.js'
+  import AlertLinesOverlay from '@vue-src/components/alert/AlertLinesOverlay.vue'
+  import AlertRuleEditor from '@vue-src/components/alert/AlertRuleEditor.vue'
+  import PriceAlertDialog from '@vue-src/components/alert/PriceAlertDialog.vue'
+  import { useChartAlerts } from '@vue-src/composables/alerts/useChartAlerts.js'
   import { useAggregationSources } from '@vue-src/composables/market/useAggregationSources.js'
   import { provideMarketDataContext } from '@vue-src/composables/market/useMarketDataContext.js'
   import { useMarketDataSourceCatalog } from '@vue-src/composables/market/useMarketDataSourceCatalog.js'
@@ -490,6 +541,7 @@
     onBeforeUpdate,
     onMounted,
     onUnmounted,
+    provide,
     ref,
     shallowRef,
     useSlots,
@@ -497,6 +549,7 @@
   } from 'vue'
   import ChartNavigation from './ChartNavigation.vue'
   import RangePresetBar from './RangePresetBar.vue'
+  import SecondaryChartPane from './SecondaryChartPane.vue'
 
   if (!inject(TOAST_STORE_KEY, null)) provideToast()
   const toast = useToast()
@@ -553,6 +606,7 @@
   import { useLegendMoveMenu } from '@vue-src/composables/chart/useLegendMoveMenu.js'
   import { useLegendUi } from '@vue-src/composables/chart/useLegendUi.js'
   import { usePaneAxisItems } from '@vue-src/composables/chart/usePaneAxisItems.js'
+  import { usePrimaryMultiChartSync } from '@vue-src/composables/chart/usePrimaryMultiChartSync.js'
   import { useRangeSelection } from '@vue-src/composables/chart/useRangeSelection.js'
   import { useScriptEditor } from '@vue-src/composables/chart/useScriptEditor.js'
   import { useScriptEditorWindow } from '@vue-src/composables/chart/useScriptEditorWindow.js'
@@ -578,6 +632,10 @@
   } from '@vue-src/composables/symbol/symbolSpec.js'
   import { symbolIdentityKey } from '@vue-src/composables/symbol/useSymbolSearch.js'
   import { useWatchlist } from '@vue-src/composables/watchlist/useWatchlist.js'
+  import {
+    createMultiChartGridState,
+    MULTI_CHART_GRID_KEY,
+  } from '@vue-src/features/multi-chart/multiChartGrid.js'
 
   // ── Props & Emits ──
   type ChartIndicatorConfig = {
@@ -697,6 +755,8 @@
   // ── Symbol / Comparison State ──
 
   const controller = shallowRef<ChartController | null>(null)
+  const multiGrid = createMultiChartGridState(props.layoutStorageId ?? 'default')
+  provide(MULTI_CHART_GRID_KEY, multiGrid)
   const chartState = useChartState(controller)
   const {
     data,
@@ -714,7 +774,11 @@
   )
   /** 主品种是否已选定；没有品种时导航按钮没有可操作对象。 */
   const hasPrimarySymbol = computed(() => controllerSymbols.value.length > 0)
-  const layoutSaveError = useControllerSignal(controller, (ctrl) => ctrl.layoutSaveError, () => null)
+  const layoutSaveError = useControllerSignal(
+    controller,
+    (ctrl) => ctrl.layoutSaveError,
+    () => null,
+  )
 
   const symbolCatalog = useControllerSignal(
     controller,
@@ -795,11 +859,21 @@
 
   /** 用当前 spec 换周期：spec 整体替换，视图与数据由 Core 负责。 */
   function applyPeriod(level: string): void {
-    const ctrl = controller.value
-    const current = ctrl?.symbols.peek()[0]
-    if (!ctrl || !current) return
-    ctrl.setPrimaryMarket({ ...current, period: level })
+    const targetCtrl = resolveSymbolTargetController()
+    const current = targetCtrl?.symbols.peek()[0]
+    if (!targetCtrl || !current) return
+    targetCtrl.setPrimaryMarket({ ...current, period: level })
   }
+
+  const {
+    primaryVisibleRange,
+    primarySyncedCrosshairX,
+    secondaryDefaultPeriod,
+    onSecondaryControllerReady,
+    onSecondaryPeriodChange,
+    onSecondaryCrosshairMove,
+    resolveSymbolTargetController,
+  } = usePrimaryMultiChartSync(controller, multiGrid, applyPeriod)
 
   function onKLineLevelChange(level: string) {
     if (level === 'timeshare' && !ensureTimeShareSupported()) return
@@ -840,9 +914,22 @@
   }
 
   function onSymbolChange(item: SymbolItem) {
-    const ctrl = controller.value
-    if (!ctrl) return
-    // 同一主品种已由 core 缓存并短路，不会产生加载完成事件，不能进入 loading 状态。
+    const targetCtrl = resolveSymbolTargetController()
+    if (!targetCtrl) return
+    // 针对主图切换时保留同品种短路与顶栏加载态；针对独立副窗格切换直接下发到焦点窗格。
+    if (targetCtrl !== controller.value) {
+      try {
+        switchChartSymbol(targetCtrl, item, {
+          period: targetCtrl.symbols.peek()[0]?.period ?? kLineLevel.value,
+          adjust: kLineAdjust.value,
+          bounds: props.symbols?.[0],
+        })
+      } catch (error) {
+        localSymbolStatus.value = 'error'
+        localSymbolError.value = formatUnsupportedSymbolMessage(item, error)
+      }
+      return
+    }
     if (
       currentSymbolItem.value &&
       symbolIdentityKey(item) === symbolIdentityKey(currentSymbolItem.value)
@@ -852,7 +939,7 @@
     localSymbolStatus.value = 'loading'
     localSymbolError.value = null
     try {
-      switchChartSymbol(ctrl, item, {
+      switchChartSymbol(targetCtrl, item, {
         period: kLineLevel.value,
         adjust: kLineAdjust.value,
         bounds: props.symbols?.[0],
@@ -1059,8 +1146,8 @@
     closeEditor: closeAlertEditor,
   } = useChartAlerts(
     controller,
-    () => isTimeShareView.value ? undefined : controllerSymbols.value[0],
-    () => appRuntime ? appRuntime.alerts.value : null,
+    () => (isTimeShareView.value ? undefined : controllerSymbols.value[0]),
+    () => (appRuntime ? appRuntime.alerts.value : null),
     props.runtime.definitions,
     () => controller.value?.data.peek().at(-1),
   )
@@ -1645,9 +1732,10 @@
       const y = event.clientY - rect.top
       const pane = paneAxisItems.value.find((item) => item.id === MAIN_PANE_ID)
       const chart = controller.value
-      const price = chart && pane && y >= pane.top && y < pane.top + pane.height
-        ? chart.yToPrice(MAIN_PANE_ID, y - pane.top)
-        : null
+      const price =
+        chart && pane && y >= pane.top && y < pane.top + pane.height
+          ? chart.yToPrice(MAIN_PANE_ID, y - pane.top)
+          : null
       captureContextMenuPrice(price)
     }
     chartMenu.anchorAt(event.clientX, event.clientY)
@@ -2311,6 +2399,70 @@
     inset: 0;
     pointer-events: none;
     z-index: 30;
+  }
+
+  .chart-grid-stage {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .chart-grid-stage.is-multi {
+    display: grid;
+    gap: var(--klc-space-4, 4px);
+  }
+
+  .chart-grid-stage.is-multi[data-topology='1x2'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .chart-grid-stage.is-multi[data-topology='2x1'] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+
+  .chart-grid-stage.is-multi[data-topology='1+2'] {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+
+  .chart-grid-stage.is-multi[data-topology='1+2'] > .chart-main {
+    grid-row: 1 / span 2;
+  }
+
+  .chart-grid-stage.is-multi[data-topology='2x2'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+
+  .chart-grid-stage.is-multi[data-topology='2x3'] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+
+  .chart-grid-stage.is-multi[data-topology='2x4'] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+
+  .chart-main.is-grid-focused {
+    border: 1px solid var(--klc-color-ui-accent);
+    box-sizing: border-box;
+  }
+
+  .primary-sync-crosshair {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 0;
+    border-left: 1px dashed var(--klc-color-ui-accent);
+    opacity: 0.72;
+    pointer-events: none;
+    z-index: var(--klc-z-index-chart-overlay);
   }
 
 </style>
