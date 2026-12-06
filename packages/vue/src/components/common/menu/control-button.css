@@ -75,7 +75,7 @@
   --control-button-inline-padding: var(--klc-space-12, 12px);
   --control-button-justify: space-between;
   --control-button-radius: var(--klc-radius-sm, 6px);
-  --control-button-font-size: var(--klc-text-13-font-size, 13px);
+  --control-button-font-size: var(--klc-text-copy-12-font-size, 12px);
   --control-button-line-height: normal;
   --control-button-active-background: var(--klc-color-ui-hover);
   --control-button-focus-background: var(--klc-color-ui-hover);
@@ -84,7 +84,7 @@
 }
 
 /* 展开时加深边框，和悬停底色一起提示当前控件正在使用。 */
-.control-button.control-button--field[aria-expanded='true'] {
+.control-button.control-button--field[aria-expanded="true"] {
   border-color: var(--klc-color-ui-border-strong);
 }
 

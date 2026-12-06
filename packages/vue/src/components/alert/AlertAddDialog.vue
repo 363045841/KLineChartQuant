@@ -9,7 +9,6 @@
     body="list"
     :open="open"
     size="sm"
-    footer-align="flex-end"
     @update:open="!$event && emit('update:open', false)"
   >
     <template #title>
@@ -61,7 +60,7 @@
       @select="selectScript"
     />
 
-    <template #footer>
+    <template #footer-end>
       <BaseButton @click="close">取消</BaseButton>
       <BaseButton variant="primary" :disabled="!canAdd" @click="submit">添加</BaseButton>
     </template>
@@ -69,11 +68,8 @@
 </template>
 
 <script setup lang="ts">
-  import type {
-    AlertService,
-    DefinitionRegistry,
-  } from '@363045841yyt/klinechart-core/controllers'
   import type { SymbolSpec } from '@363045841yyt/klinechart-core'
+  import type { AlertService, DefinitionRegistry } from '@363045841yyt/klinechart-core/controllers'
   import AlertScriptSelector from '@vue-src/components/alert/AlertScriptSelector.vue'
   import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import BaseModal from '@vue-src/components/common/dialog/BaseModal.vue'
@@ -143,8 +139,8 @@
 
 <style scoped>
   .alert-draft__dialog-title {
-    font-size: var(--klc-text-label-13-font-size, 13px);
-    line-height: var(--klc-text-label-13-line-height, 18px);
+    font-size: var(--klc-text-label-12-font-size, 12px);
+    line-height: var(--klc-text-label-12-line-height, 16px);
   }
 
   .alert-draft__error {

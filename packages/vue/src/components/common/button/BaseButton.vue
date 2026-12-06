@@ -63,7 +63,7 @@
     padding: 0 var(--base-button-inline-padding);
     border: 1px solid transparent;
     border-radius: var(--klc-radius-xs, 4px);
-    font-size: var(--klc-text-label-13-font-size, 13px);
+    font-size: var(--base-button-font-size, var(--klc-text-label-13-font-size, 13px));
     line-height: 1.2;
     white-space: nowrap;
     cursor: pointer;

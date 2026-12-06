@@ -63,7 +63,7 @@ function createObjectTreeController() {
     selectedDrawingIds,
     setSelectedDrawingIds,
     getFullDrawings: () => drawings.peek(),
-    updateBatch: vi.fn(() => []),
+    applyDrawingSettings: vi.fn(() => []),
     copyDrawingsToClipboard: vi.fn(() => true),
     copyDrawings: vi.fn(() => []),
     removeBatch: vi.fn(() => true),

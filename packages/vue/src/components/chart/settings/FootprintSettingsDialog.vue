@@ -3,29 +3,24 @@
   <BaseModal
     :open="open"
     title="足迹图设置"
-    footer-align="space-between"
     @update:open="emit('update:open', $event)"
   >
     <div class="settings-body">
-      <SettingsItemRow
+      <SettingsFieldRow
         v-for="item in items"
-        :key="item.key"
-        :label="item.label"
-        :type="item.type"
-        :value="readSetting(settings, item.key)"
-        :options="item.options"
-        :min="item.min"
-        :max="item.max"
-        :step="item.step"
-        @update="writeSetting(settings, item.key, $event)"
+        :key="item.path"
+        :field="item"
+        :value="readSetting(settings, item.path)"
+        :mixed="false"
+        @update="writeSetting(settings, item.path, $event)"
       />
     </div>
-    <template #footer>
+    <template #footer-start>
       <BaseButton @click="reset">重置</BaseButton>
-      <div class="footer-right">
-        <BaseButton @click="emit('update:open', false)">取消</BaseButton>
-        <BaseButton @click="emit('confirm', snapshot())">确定</BaseButton>
-      </div>
+    </template>
+    <template #footer-end>
+      <BaseButton @click="emit('update:open', false)">取消</BaseButton>
+      <BaseButton variant="primary" @click="emit('confirm', snapshot())">确定</BaseButton>
     </template>
   </BaseModal>
 </template>
@@ -37,8 +32,8 @@
   import { readSetting, writeSetting } from '@363045841yyt/klinechart-core/config'
   import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import BaseModal from '@vue-src/components/common/dialog/BaseModal.vue'
+  import SettingsFieldRow from '@vue-src/components/settings/impl/SettingsFieldRow.vue'
   import { useFootprintSettings } from '@vue-src/composables/chart/useFootprintSettings.js'
-  import SettingsItemRow from './SettingsItemRow.vue'
 
   const props = defineProps<{ open: boolean; initialSettings: ChartSettings }>()
   const emit = defineEmits<{

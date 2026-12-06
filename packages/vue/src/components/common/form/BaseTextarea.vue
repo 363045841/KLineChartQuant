@@ -109,8 +109,14 @@
     background: var(--klc-color-ui-input, transparent);
     color: var(--klc-color-ui-text);
     font: inherit;
-    font-size: var(--klc-text-copy-13-font-size, 13px);
-    line-height: var(--klc-text-copy-13-line-height, 18px);
+    font-size: var(
+      --base-textarea-font-size,
+      var(--klc-text-copy-13-font-size, 13px)
+    );
+    line-height: var(
+      --base-textarea-line-height,
+      var(--klc-text-copy-13-line-height, 18px)
+    );
     /* 聚焦不画边框或焦点环，光标即提示。 */
     outline: none;
   }

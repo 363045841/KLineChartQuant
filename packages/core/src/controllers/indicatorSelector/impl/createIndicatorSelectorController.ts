@@ -37,11 +37,11 @@ function buildDefaultParams(definition: IndicatorDefinition): ParamRecord {
   const out: Record<string, ParamValue> = {}
   for (const p of definition.inputs) {
     if (p.default !== undefined) {
-      out[p.key] = p.default
+      out[p.path] = p.default
     } else if (typeof p.min === 'number') {
-      out[p.key] = p.min
+      out[p.path] = p.min
     } else {
-      out[p.key] = 0
+      out[p.path] = 0
     }
   }
   return out

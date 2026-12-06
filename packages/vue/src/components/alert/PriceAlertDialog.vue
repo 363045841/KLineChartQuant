@@ -124,7 +124,7 @@
       />
     </div>
 
-    <template #footer>
+    <template #footer-end>
       <BaseButton @click="emit('close')">取消</BaseButton>
       <BaseButton variant="primary" @click="save">{{ editing ? '保存' : '创建' }}</BaseButton>
     </template>
@@ -138,10 +138,14 @@
   } from '@363045841yyt/klinechart-core/controllers'
   import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import BaseModal from '@vue-src/components/common/dialog/BaseModal.vue'
-  import BaseField from '@vue-src/components/common/form/BaseField.vue'
   import BaseDateTimeInput from '@vue-src/components/common/form/BaseDateTimeInput.vue'
+  import BaseField from '@vue-src/components/common/form/BaseField.vue'
   import BaseInput from '@vue-src/components/common/form/BaseInput.vue'
-  import { type PriceAlertTarget, type AlertPreviewBar, usePriceAlertForm } from '@vue-src/composables/alerts/usePriceAlertForm.js'
+  import {
+    type AlertPreviewBar,
+    type PriceAlertTarget,
+    usePriceAlertForm,
+  } from '@vue-src/composables/alerts/usePriceAlertForm.js'
   import { useToast } from '@vue-src/composables/toast/useToast.js'
   import AlertMessageField from './AlertMessageField.vue'
   import AlertSelectField from './AlertSelectField.vue'
@@ -157,13 +161,30 @@
   const toast = useToast()
   const editing = props.target.mode === 'edit'
   const {
-    draft, name, conditions, sessions, periodOptions,
-    frequencies, weekdays, channels, placeholders, preview,
-    expirationMin, expirationPresets, setExpiration,
-    input, selectCondition, selectFrequency, toggle, submit,
+    draft,
+    name,
+    conditions,
+    sessions,
+    periodOptions,
+    frequencies,
+    weekdays,
+    channels,
+    placeholders,
+    preview,
+    expirationMin,
+    expirationPresets,
+    setExpiration,
+    input,
+    selectCondition,
+    selectFrequency,
+    toggle,
+    submit,
   } = usePriceAlertForm(props.alerts, props.script, props.target, { sample: props.sample })
 
-  const expirationOptions = [{ id: 'never', label: '永不' }, { id: 'date', label: '指定时间' }]
+  const expirationOptions = [
+    { id: 'never', label: '永不' },
+    { id: 'date', label: '指定时间' },
+  ]
 
   /** 校验失败保留表单并投递原因，成功后关闭弹窗。 */
   function save(): void {
@@ -171,7 +192,10 @@
       submit()
       emit('close')
     } catch (cause) {
-      toast.show({ message: cause instanceof Error ? cause.message : String(cause), tone: 'danger' })
+      toast.show({
+        message: cause instanceof Error ? cause.message : String(cause),
+        tone: 'danger',
+      })
     }
   }
 </script>

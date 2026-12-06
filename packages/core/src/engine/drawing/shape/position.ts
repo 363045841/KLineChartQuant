@@ -27,6 +27,7 @@ import {
   pointSlot,
   projectPoint,
 } from './base.js'
+import { DRAWING_SETTING_TAB } from './settings.js'
 import type {
   AnchorSlot,
   AnchorSpec,
@@ -77,10 +78,39 @@ const POSITION_PARAMS: TypedParamsCodec<PositionParams> = {
     showLabels: parseBooleanParam('position', raw, 'showLabels', true),
   }),
   fields: () => [
-    { key: 'accountBalance', label: '账户余额', kind: 'number', min: 0, step: 100 },
-    { key: 'riskPercent', label: '风险百分比', kind: 'number', min: 0, max: 100, step: 0.1 },
-    { key: 'showPrices', label: '显示价格', kind: 'boolean' },
-    { key: 'showLabels', label: '显示读数', kind: 'boolean' },
+    {
+      path: 'params.accountBalance',
+      label: '账户余额',
+      kind: 'number',
+      min: 0,
+      step: 100,
+      tab: DRAWING_SETTING_TAB.params,
+      group: '仓位',
+    },
+    {
+      path: 'params.riskPercent',
+      label: '风险百分比',
+      kind: 'number',
+      min: 0,
+      max: 100,
+      step: 0.1,
+      tab: DRAWING_SETTING_TAB.params,
+      group: '仓位',
+    },
+    {
+      path: 'params.showPrices',
+      label: '显示价格',
+      kind: 'boolean',
+      tab: DRAWING_SETTING_TAB.params,
+      group: '读数',
+    },
+    {
+      path: 'params.showLabels',
+      label: '显示读数',
+      kind: 'boolean',
+      tab: DRAWING_SETTING_TAB.params,
+      group: '读数',
+    },
   ],
 }
 

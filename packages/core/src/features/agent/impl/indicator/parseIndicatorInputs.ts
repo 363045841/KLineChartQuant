@@ -34,7 +34,7 @@ export function parseIndicatorInputs(
   input: Readonly<Record<string, unknown>>,
   options: ParseIndicatorInputsOptions = {},
 ): IndicatorInputsResult {
-  const byKey = new Map(defs.map((def) => [def.key, def]))
+  const byKey = new Map(defs.map((def) => [def.path, def]))
   const issues: IndicatorInputIssue[] = []
   const params: Record<string, unknown> = {}
 
@@ -55,8 +55,8 @@ export function parseIndicatorInputs(
 
   if (options.requireComplete === true) {
     for (const def of defs) {
-      if (def.key in params) continue
-      issues.push({ key: def.key, reason: 'missing', expected: describeConstraint(def) })
+      if (def.path in params) continue
+      issues.push({ key: def.path, reason: 'missing', expected: describeConstraint(def) })
     }
   }
 
@@ -68,7 +68,7 @@ function checkValue(
   def: IndicatorInputDef,
   raw: unknown,
 ): { readonly value: unknown } | { readonly issue: IndicatorInputIssue } {
-  switch (def.type) {
+  switch (def.kind) {
     case 'number': {
       const value = typeof raw === 'string' && raw.trim() !== '' ? Number(raw) : raw
       if (typeof value !== 'number' || !Number.isFinite(value))
@@ -97,23 +97,23 @@ function invalid(
   reason: 'type' | 'range' | 'option',
   received: unknown,
 ): IndicatorInputIssue {
-  return { key: def.key, reason, expected: describeConstraint(def), received }
+  return { key: def.path, reason, expected: describeConstraint(def), received }
 }
 
 /** 把参数声明压成一行可读约束，供错误文案列出合法参数。 */
 export function describeParam(def: IndicatorInputDef): string {
-  return `${def.key} (${describeConstraint(def)})`
+  return `${def.path} (${describeConstraint(def)})`
 }
 
 /** 只描述约束本身，供“must be …”句式使用，不重复键名。 */
 function describeConstraint(def: IndicatorInputDef): string {
   const constraints: string[] = []
-  if (def.type === 'number') {
+  if (def.kind === 'number') {
     if (def.min !== undefined) constraints.push(`min ${def.min}`)
     if (def.max !== undefined) constraints.push(`max ${def.max}`)
   }
   if (def.options !== undefined && def.options.length > 0)
     constraints.push(`one of ${def.options.map((option) => option.value).join('|')}`)
   const suffix = constraints.length > 0 ? `, ${constraints.join(', ')}` : ''
-  return `${def.type}${suffix}, default ${JSON.stringify(def.default)}`
+  return `${def.kind}${suffix}, default ${JSON.stringify(def.default)}`
 }

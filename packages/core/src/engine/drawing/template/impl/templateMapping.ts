@@ -1,91 +1,39 @@
 /**
- * 绘图模板与图元之间的映射：可保存字段解析、模板抓取与应用。
+ * 模板与图元之间的映射：抓取 schema 中可持久化的设置，应用时再按当前 schema 过滤。
  */
 
-import { drawingLabelTargets } from '../../model/impl/drawingLabels.js'
-import type { DrawingStyleKey } from '../../model/types.js'
+import type { SettingsPatch, SettingsSchema } from '@/foundation/settings/index.js'
+import {
+  persistableDrawingSettings,
+  readDrawingSettings,
+} from '../../model/impl/drawingSettings.js'
 import type { DrawingObject } from '../../types.js'
-import type { DrawingTemplate, TemplateStyle, TemplateStyleKey } from '../types.js'
+import type { DrawingTemplate } from '../types.js'
 
-/** 模板可承载的全部样式字段。 */
-export const TEMPLATE_STYLE_KEYS: readonly TemplateStyleKey[] = [
-  'stroke',
-  'fill',
-  'strokeWidth',
-  'strokeStyle',
-]
-
-/** 从 Core 确认的可编辑字段中筛出模板可保存的字段。 */
-export function templateStyleFields(editable: ReadonlyArray<DrawingStyleKey>): TemplateStyleKey[] {
-  return TEMPLATE_STYLE_KEYS.filter((key) => editable.includes(key))
-}
-
-/** 从图元抓取模板样式；颜色缺失时回退到线条色，保证模板始终可用。 */
-export function captureTemplateStyle(
-  drawing: DrawingObject,
-  fields: ReadonlyArray<TemplateStyleKey>,
-): TemplateStyle {
-  const style: TemplateStyle = {}
-  if (fields.includes('stroke')) style.stroke = drawing.style.stroke
-  if (fields.includes('fill')) style.fill = drawing.style.fill ?? drawing.style.stroke
-  if (fields.includes('strokeWidth') && drawing.style.strokeWidth !== undefined)
-    style.strokeWidth = drawing.style.strokeWidth
-  if (fields.includes('strokeStyle') && drawing.style.strokeStyle !== undefined)
-    style.strokeStyle = drawing.style.strokeStyle
-  return style
-}
-
-/** 从模板中取出允许写入的样式字段；模板缺字段时跳过。 */
-export function subsetTemplateStyle(
+/**
+ * 模板中与目标 schema 兼容的字段。
+ *
+ * 旧模板可能来自更早的图元形状；只取当前声明里仍可持久化的路径。
+ */
+export function templateSettingsFor(
   template: DrawingTemplate,
-  fields: ReadonlyArray<TemplateStyleKey>,
-): TemplateStyle {
-  const style: TemplateStyle = {}
-  if (fields.includes('stroke') && template.style.stroke !== undefined)
-    style.stroke = template.style.stroke
-  if (fields.includes('fill') && template.style.fill !== undefined) style.fill = template.style.fill
-  if (fields.includes('strokeWidth') && template.style.strokeWidth !== undefined)
-    style.strokeWidth = template.style.strokeWidth
-  if (fields.includes('strokeStyle') && template.style.strokeStyle !== undefined)
-    style.strokeStyle = template.style.strokeStyle
-  return style
-}
-
-export function resolveTemplateStyle(
-  template: DrawingTemplate,
-  fields: ReadonlyArray<TemplateStyleKey>,
-): TemplateStyle {
-  return subsetTemplateStyle(template, fields)
-}
-
-export function resolveTemplateLabel(template: DrawingTemplate, drawing: DrawingObject) {
-  const label = drawingTemplateLabel(drawing)
-  return template.labelPosition && label
-    ? { target: label.target, text: label.label.text, position: template.labelPosition }
-    : null
-}
-
-/** 读取图元序号 0 的附属文本；模板只跟随已存在的文本位置。 */
-export function drawingTemplateLabel(drawing: DrawingObject) {
-  for (const target of drawingLabelTargets(drawing.kind, drawing.params)) {
-    const label = drawing.labels?.[target]
-    if (label) return { target, label }
+  schema: SettingsSchema,
+): SettingsPatch {
+  const allowed = new Set(
+    schema.fields.filter((field) => field.persistable !== false).map((field) => field.path),
+  )
+  const patch: Record<string, unknown> = {}
+  for (const [path, value] of Object.entries(template.settings)) {
+    if (allowed.has(path)) patch[path] = value
   }
-  return null
+  return patch
 }
 
-/** 把图元抓取成一份命名模板。 */
+/** 把图元当前设置抓取成一份命名模板；没有可保存字段时返回 null。 */
 export function captureDrawingTemplate(
   name: string,
   drawing: DrawingObject,
-  fields: ReadonlyArray<TemplateStyleKey>,
 ): DrawingTemplate | null {
-  const style = captureTemplateStyle(drawing, fields)
-  if (Object.keys(style).length === 0) return null
-  const label = drawingTemplateLabel(drawing)?.label
-  return {
-    name,
-    style,
-    ...(label ? { labelPosition: label.position } : {}),
-  }
+  const settings = persistableDrawingSettings(readDrawingSettings([drawing]))
+  return Object.keys(settings).length > 0 ? { name, settings } : null
 }

@@ -34,7 +34,7 @@ export function useFootprintSettings(open: () => boolean, initialSettings: () =>
     settings.value = {
       ...settings.value,
       ...Object.fromEntries(
-        footprintSettings.map((item) => [item.key, resolveSettingDefault(item.default)]),
+        footprintSettings.map((item) => [item.path, resolveSettingDefault(item.default)]),
       ),
     }
   }
@@ -42,7 +42,7 @@ export function useFootprintSettings(open: () => boolean, initialSettings: () =>
   /** 提交全部足迹参数（包括暂时隐藏的参数），不覆盖其他图表设置。 */
   function snapshot(): ChartSettings {
     return Object.fromEntries(
-      footprintSettings.map((item) => [item.key, readSetting(settings.value, item.key)]),
+      footprintSettings.map((item) => [item.path, readSetting(settings.value, item.path)]),
     )
   }
 

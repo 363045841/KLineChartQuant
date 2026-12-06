@@ -8,7 +8,6 @@
  */
 
 export type {
-  BatchDrawingPatch,
   ChartController,
   ChartMountOptions,
   ChartViewport,
@@ -21,5 +20,6 @@ export type {
   KLineData,
   PaneLayoutInfo,
   PaneSpec,
+  SettingsReading,
   SymbolInfo,
 } from '../types.js'

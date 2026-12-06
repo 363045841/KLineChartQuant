@@ -11,7 +11,6 @@
 import type { Bar, IndicatorMarketContext } from '@363045841yyt/klinechart-plot-contracts'
 import type { SymbolSpec } from '@/data/symbolSpec.js'
 import type { InstrumentCapabilities, InstrumentType, KLinePeriod } from '../data/provider/types.js'
-import type { KLineData } from '../foundation/types/bar.js'
 import type {
   IndicatorInstance,
   IndicatorRole,
@@ -19,18 +18,32 @@ import type {
   SubPaneInfo,
 } from '../engine/chart/index.js'
 import type {
-  BatchDrawingPatch,
   CreateDrawingInput,
   DrawingLabelPosition,
   DrawingLabelTarget,
   DrawingObject,
   DrawingStyle,
-  DrawingStyleKey,
   DrawingTimeframeVisibility,
   DrawingToolId,
   PersistedDrawingAnchor,
   UpdateDrawingPatch,
 } from '../engine/drawing/index.js'
+import type {
+  SettingField,
+  SettingsPatch,
+  SettingsReading,
+  SettingValue,
+} from '../foundation/settings/index.js'
+import type { KLineData } from '../foundation/types/bar.js'
+
+export type {
+  SettingField,
+  SettingsPatch,
+  SettingsReading,
+  SettingValue,
+} from '../foundation/settings/index.js'
+
+import type { CoverageResult } from '../data/buffer/types.js'
 import type { IndicatorTemplateApi } from '../engine/indicatorTemplate/types.js'
 import type { LayoutApi } from '../engine/layout/types.js'
 import type {
@@ -43,7 +56,6 @@ import type {
 import { INDICATOR_ROLE } from '../engine/state/indicatorRole.js'
 import type { IndicatorInstancePatch } from '../engine/state/indicatorState.js'
 import type { RangePreset, RangeWindow } from '../engine/viewport/rangePreset.js'
-import type { CoverageResult } from '../data/buffer/types.js'
 import type { ChartAgentController, ChartAgentScripts } from '../features/agent/types.js'
 import type { ChartSettings } from '../foundation/config/chartSettings.js'
 import type { Plugin, PluginConfig } from '../foundation/plugin/types.js'
@@ -51,21 +63,16 @@ import type { ReadonlySignal } from '../foundation/reactivity/index.js'
 import type { ChartDataView } from '../foundation/types/chartView.js'
 import type { ChartRendererAccess } from './renderers/index.js'
 
-export type { KLineData }
-
-
-export type { RangePreset, RangeWindow } from '../engine/viewport/rangePreset.js'
-
-
 export type { CoverageResult } from '../data/buffer/types.js'
 
-
+export type { RangePreset, RangeWindow } from '../engine/viewport/rangePreset.js'
 export {
   FIVE_DAY_TIME_SHARE_DAYS,
   FIVE_DAY_TIME_SHARE_PERIOD,
   isTimeSharePeriod,
   TIME_SHARE_PERIOD,
 } from '../foundation/types/chartPeriod.js'
+export type { KLineData }
 
 // Controller-owned public surface. Legacy engine types may mirror these
 // shapes internally, but adapters depend only on core-defined contracts.
@@ -94,7 +101,6 @@ export interface ChartIndicatorConfig {
 }
 
 export type {
-  BatchDrawingPatch,
   CreateDrawingInput,
   DrawingLabelPosition,
   DrawingLabelTarget,
@@ -137,16 +143,9 @@ export interface SymbolInfo {
 // Indicator metadata
 // ---------------------------------------------------------------------------
 
-export interface IndicatorInputDef {
-  key: string
-  label: string
-  type: 'number' | 'string' | 'boolean' | 'color' | 'select'
-  default: number | string | boolean
-  min?: number
-  max?: number
-  step?: number
-  options?: ReadonlyArray<{ value: string; label: string }>
-  visibleWhen?: { key: string; values: readonly (number | string | boolean)[] }
+export interface IndicatorInputDef extends Omit<SettingField, 'kind'> {
+  readonly kind: 'number' | 'select' | 'boolean' | 'color' | 'text'
+  readonly default: SettingValue
 }
 
 export interface IndicatorDefinition {
@@ -214,10 +213,26 @@ export interface DrawingDocumentPort {
   commitDrawingDrags(
     updates: ReadonlyArray<{ id: string; anchors: ReadonlyArray<PersistedDrawingAnchor> }>,
   ): ReadonlyArray<DrawingObject>
-  /** 原子更新一批图元的公共属性。 */
-  updateBatch(ids: ReadonlyArray<string>, patch: BatchDrawingPatch): ReadonlyArray<DrawingObject>
-  /** 返回一批图元共同拥有的样式字段。 */
-  getBatchStyleKeys(ids: ReadonlyArray<string>): ReadonlyArray<DrawingStyleKey>
+  /** 读取一批图元的设置声明、当前值与混合字段。 */
+  getDrawingSettings(ids: ReadonlyArray<string>): SettingsReading
+  /** 原子应用一份设置 patch；UI 不再直接拼整快照。 */
+  applyDrawingSettings(
+    ids: ReadonlyArray<string>,
+    patch: SettingsPatch,
+  ): ReadonlyArray<DrawingObject>
+  /** 开始图元设置预览；预览期间实时写文档但不记历史。 */
+  beginDrawingSettingsPreview(): void
+  /** 预览期间实时应用设置 patch。 */
+  previewDrawingSettings(
+    ids: ReadonlyArray<string>,
+    patch: SettingsPatch,
+  ): ReadonlyArray<DrawingObject>
+  /** 提交预览：全部改动合并为一步历史。 */
+  commitDrawingSettingsPreview(): void
+  /** 取消预览：恢复打开前快照。 */
+  cancelDrawingSettingsPreview(): void
+  /** 当前是否处于图元设置预览事务。 */
+  isDrawingSettingsPreviewing(): boolean
   /** 移除一个已确认图元。 */
   removeDrawing(drawingId: string): boolean
   /** 原子移除一批图元。 */
@@ -614,8 +629,19 @@ export interface ChartController
   clearDrawings(): void
   createDrawing(input: CreateDrawingInput): DrawingObject
   updateDrawing(drawing: DrawingObject): DrawingObject | null
-  updateBatch(ids: ReadonlyArray<string>, patch: BatchDrawingPatch): ReadonlyArray<DrawingObject>
-  getBatchStyleKeys(ids: ReadonlyArray<string>): ReadonlyArray<DrawingStyleKey>
+  getDrawingSettings(ids: ReadonlyArray<string>): SettingsReading
+  applyDrawingSettings(
+    ids: ReadonlyArray<string>,
+    patch: SettingsPatch,
+  ): ReadonlyArray<DrawingObject>
+  beginDrawingSettingsPreview(): void
+  previewDrawingSettings(
+    ids: ReadonlyArray<string>,
+    patch: SettingsPatch,
+  ): ReadonlyArray<DrawingObject>
+  commitDrawingSettingsPreview(): void
+  cancelDrawingSettingsPreview(): void
+  isDrawingSettingsPreviewing(): boolean
   removeDrawing(drawingId: string): boolean
   removeBatch(ids: ReadonlyArray<string>): boolean
   /** 外部权威文档同步：替换并重设撤回历史基线。 */

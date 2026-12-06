@@ -21,13 +21,13 @@ import {
 } from '@/engine/drawing/index.js'
 import { CANDLE_LAYER_ID } from '@/engine/renderers/rendererIds.js'
 import { computed, createSignal } from '@/foundation/reactivity/index.js'
+import type { SettingsPatch } from '@/foundation/settings/index.js'
 import { ChartWorkspaceId } from '@/foundation/types/chartView.js'
 import type {
-  BatchDrawingPatch,
   CreateDrawingInput,
   DrawingObject,
-  DrawingStyleKey,
   PaneLayoutInfo,
+  SettingsReading,
 } from '../types.js'
 
 /**
@@ -37,7 +37,11 @@ import type {
  * @param isDisposed 查询控制器是否已销毁
  * @returns 全部绘图文档 / 视口方法，供 ChartController 返回对象展开
  */
-export function createDrawingMethods(chart: Chart, isDisposed: () => boolean) {
+export function createDrawingMethods(
+  chart: Chart,
+  isDisposed: () => boolean,
+  onSettingsPreviewSettled: () => void = () => {},
+) {
   const drawingDocument = chart.drawingDocument
   const drawingCommands = chart.drawingCommands
   /** 内部剪贴板快照；只存模型，不随原图元删除而失效。 */
@@ -210,19 +214,53 @@ export function createDrawingMethods(chart: Chart, isDisposed: () => boolean) {
     return drawingCommands.commitDrags(updates)
   }
 
-  /** 原子更新一批图元的公共属性。 */
-  function updateBatch(
-    ids: ReadonlyArray<string>,
-    patch: BatchDrawingPatch,
-  ): ReadonlyArray<DrawingObject> {
-    if (isDisposed()) return []
-    return drawingCommands.updateBatch(ids, patch)
+  /** 读取一批图元的设置声明、当前值与混合字段。 */
+  function getDrawingSettings(ids: ReadonlyArray<string>): SettingsReading {
+    if (isDisposed()) return { schema: { fields: [] }, values: {}, mixed: new Set() }
+    return drawingCommands.readSettings(ids)
   }
 
-  /** 返回一批图元共同拥有的样式字段。 */
-  function getBatchStyleKeys(ids: ReadonlyArray<string>): ReadonlyArray<DrawingStyleKey> {
+  /** 原子应用一份设置 patch；UI 不再直接拼整快照。 */
+  function applyDrawingSettings(
+    ids: ReadonlyArray<string>,
+    patch: SettingsPatch,
+  ): ReadonlyArray<DrawingObject> {
     if (isDisposed()) return []
-    return drawingDocument.getBatchStyleKeys(ids)
+    return drawingCommands.applySettings(ids, patch)
+  }
+
+  /** 开始图元设置预览；预览期间实时写文档但不记历史。 */
+  function beginDrawingSettingsPreview(): void {
+    if (isDisposed()) return
+    drawingCommands.beginSettingsPreview()
+  }
+
+  /** 预览期间实时应用设置 patch。 */
+  function previewDrawingSettings(
+    ids: ReadonlyArray<string>,
+    patch: SettingsPatch,
+  ): ReadonlyArray<DrawingObject> {
+    if (isDisposed()) return []
+    return drawingCommands.previewSettings(ids, patch)
+  }
+
+  /** 提交预览：全部改动合并为一步历史，并触发一次自动保存。 */
+  function commitDrawingSettingsPreview(): void {
+    if (isDisposed()) return
+    drawingCommands.commitSettingsPreview()
+    onSettingsPreviewSettled()
+  }
+
+  /** 取消预览：恢复打开前快照，并触发一次自动保存。 */
+  function cancelDrawingSettingsPreview(): void {
+    if (isDisposed()) return
+    drawingCommands.cancelSettingsPreview()
+    onSettingsPreviewSettled()
+  }
+
+  /** 当前是否处于图元设置预览事务。 */
+  function isDrawingSettingsPreviewing(): boolean {
+    return !isDisposed() && drawingCommands.isSettingsPreviewing()
   }
 
   /** 移除一个已确认图元。 */
@@ -442,8 +480,13 @@ export function createDrawingMethods(chart: Chart, isDisposed: () => boolean) {
     updateDrawing,
     commitDrawingDrag,
     commitDrawingDrags,
-    updateBatch,
-    getBatchStyleKeys,
+    getDrawingSettings,
+    applyDrawingSettings,
+    beginDrawingSettingsPreview,
+    previewDrawingSettings,
+    commitDrawingSettingsPreview,
+    cancelDrawingSettingsPreview,
+    isDrawingSettingsPreviewing,
     removeDrawing,
     removeBatch,
     replaceDrawings,

@@ -29,6 +29,7 @@ import {
   pointSlot,
   projectPoints,
 } from './base.js'
+import { DRAWING_EXTEND_OPTIONS, DRAWING_SETTING_TAB } from './settings.js'
 import type {
   AnchorSlot,
   AnchorSpec,
@@ -57,7 +58,16 @@ const PARALLEL_CHANNEL_PARAMS: TypedParamsCodec<ParallelChannelParams> = {
       },
     )
   },
-  fields: () => [],
+  fields: () => [
+    {
+      path: 'params.extend',
+      label: '延伸',
+      kind: 'select',
+      options: DRAWING_EXTEND_OPTIONS,
+      tab: DRAWING_SETTING_TAB.params,
+      group: '线段',
+    },
+  ],
 }
 
 /** 回归通道参数：标准差倍数。 */
@@ -78,7 +88,18 @@ const REGRESSION_CHANNEL_PARAMS: TypedParamsCodec<RegressionChannelParams> = {
       },
     )
   },
-  fields: () => [],
+  fields: () => [
+    {
+      path: 'params.sigma',
+      label: '标准差倍数',
+      kind: 'number',
+      min: 0.1,
+      max: 10,
+      step: 0.1,
+      tab: DRAWING_SETTING_TAB.params,
+      group: '拟合',
+    },
+  ],
 }
 
 /**

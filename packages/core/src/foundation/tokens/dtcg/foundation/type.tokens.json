@@ -173,6 +173,15 @@
       "$description": "Label role: single-line UI text aligned with icons (Geist Label 12/13/14/16/18/20, S4; CP 18). Sizes outside the scale (18) are dropped."
     },
     "copy": {
+      "12": {
+        "fontSize": { "$type": "dimension", "$value": "{text.12.fontSize}" },
+        "lineHeight": { "$type": "dimension", "$value": "{text.12.lineHeight}" },
+        "letterSpacing": {
+          "$type": "number",
+          "$value": "{text.12.letterSpacing}",
+          "$extensions": { "io.github.363045841.kcq": { "unit": "em" } }
+        }
+      },
       "13": {
         "fontSize": { "$type": "dimension", "$value": "{text.13.fontSize}" },
         "lineHeight": { "$type": "dimension", "$value": "{text.13.lineHeight}" },

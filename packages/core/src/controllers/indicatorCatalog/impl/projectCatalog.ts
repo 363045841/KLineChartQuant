@@ -18,11 +18,11 @@ function isParamValue(value: unknown): value is number | string | boolean {
 function paramType(
   value: number | string | boolean,
   hasOptions: boolean,
-): IndicatorInputDef['type'] {
+): IndicatorInputDef['kind'] {
   if (hasOptions) return 'select'
   if (typeof value === 'number') return 'number'
   if (typeof value === 'boolean') return 'boolean'
-  return 'string'
+  return 'text'
 }
 
 /** 把声明里的字符串候选补成统一的 value/label 结构。 */
@@ -44,13 +44,13 @@ function toParamDef(
   if (!isParamValue(value)) return undefined
   const options = toOptions(input)
   return {
-    key,
+    path: key,
     label: input?.title ?? key,
-    type: paramType(value, options !== undefined),
+    kind: paramType(value, options !== undefined),
     default: value,
-    min: input?.min,
-    max: input?.max,
-    step: input?.step,
+    ...(input?.min === undefined ? {} : { min: input.min }),
+    ...(input?.max === undefined ? {} : { max: input.max }),
+    ...(input?.step === undefined ? {} : { step: input.step }),
     ...(options === undefined ? {} : { options }),
   }
 }

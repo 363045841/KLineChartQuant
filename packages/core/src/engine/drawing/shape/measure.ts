@@ -15,6 +15,7 @@ import {
   pointAnchorSpec,
   projectPoints,
 } from './base.js'
+import { DRAWING_SETTING_TAB } from './settings.js'
 import type {
   AnchorSpec,
   DrawingProjection,
@@ -38,8 +39,20 @@ const MEASURE_PARAMS: TypedParamsCodec<MeasureParams> = {
     showDate: parseBooleanParam('date-price-range', raw, 'showDate', true),
   }),
   fields: () => [
-    { key: 'showPrice', label: '显示价格', kind: 'boolean' },
-    { key: 'showDate', label: '显示时间', kind: 'boolean' },
+    {
+      path: 'params.showPrice',
+      label: '显示价格',
+      kind: 'boolean',
+      tab: DRAWING_SETTING_TAB.params,
+      group: '读数',
+    },
+    {
+      path: 'params.showDate',
+      label: '显示时间',
+      kind: 'boolean',
+      tab: DRAWING_SETTING_TAB.params,
+      group: '读数',
+    },
   ],
 }
 

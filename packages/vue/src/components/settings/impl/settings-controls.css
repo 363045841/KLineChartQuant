@@ -1,0 +1,21 @@
+/* 设置表单的基础控件：数字、文本与文本域共享宽度和收缩规则。 */
+.settings-number {
+  width: 120px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 4px;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.settings-number::-webkit-inner-spin-button,
+.settings-number::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.settings-text,
+.settings-textarea {
+  flex: 1;
+  min-inline-size: 0;
+}

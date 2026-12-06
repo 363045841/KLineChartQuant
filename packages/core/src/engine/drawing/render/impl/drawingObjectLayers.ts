@@ -59,8 +59,8 @@ export function createDrawingObjectLayers(deps: DrawingObjectLayerDependencies) 
         lockable: true,
       },
       commands: {
-        setVisible: (visible) => deps.commands.updateBatch([drawing.id], { visible }).length > 0,
-        setLocked: (locked) => deps.commands.updateBatch([drawing.id], { locked }).length > 0,
+        setVisible: (visible) => deps.commands.applySettings([drawing.id], { visible }).length > 0,
+        setLocked: (locked) => deps.commands.applySettings([drawing.id], { locked }).length > 0,
         move: (target) =>
           target.kind === 'pane' &&
           target.paneId === drawing.paneId &&

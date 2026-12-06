@@ -103,14 +103,14 @@
 
 .modal-list-description__title {
   margin: 0 0 var(--klc-space-4, 4px);
-  font-size: var(--klc-text-label-13-font-size, 13px);
+  font-size: var(--klc-text-label-12-font-size, 12px);
   color: var(--klc-color-ui-text);
 }
 
 .modal-list-description {
   margin: 0;
-  font-size: var(--klc-text-copy-13-font-size, 13px);
-  line-height: 1.65;
+  font-size: var(--klc-text-copy-12-font-size, 12px);
+  line-height: var(--klc-text-copy-12-line-height, 16px);
   color: var(--klc-color-axis-text);
 }
 

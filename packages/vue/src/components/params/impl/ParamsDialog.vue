@@ -1,10 +1,9 @@
-<!-- 定义参数弹窗：按草稿中的模式选择显示适用参数；指标与警报共用。 -->
+<!-- 定义参数弹窗：指标与警报共用通用 SettingsForm，不再手写控件分支。 -->
 <template>
   <BaseModal
     :open="visible"
     :title="dialogTitle"
     size="xs"
-    footer-align="space-between"
     @update:open="!$event && emit('close')"
   >
     <template #header-extra>
@@ -27,23 +26,20 @@
       </div>
     </Transition>
 
-    <div class="params-body">
-      <ParamItem
-        v-for="param in visibleParams"
-        :key="param.key"
-        :param="param"
-        :value="localValues[param.key]"
-        @update="setValue(param.key, $event)"
-      />
-    </div>
+    <SettingsForm
+      class="params-body"
+      :fields="visibleParams"
+      :values="localValues"
+      @update="setValue"
+    />
     <slot name="after-params" />
 
-    <template #footer>
+    <template #footer-start>
       <BaseButton @click="reset">重置</BaseButton>
-      <div class="footer-right">
-        <BaseButton @click="emit('close')">取消</BaseButton>
-        <BaseButton variant="primary" @click="onConfirm">确定</BaseButton>
-      </div>
+    </template>
+    <template #footer-end>
+      <BaseButton @click="emit('close')">取消</BaseButton>
+      <BaseButton variant="primary" @click="onConfirm">确定</BaseButton>
     </template>
   </BaseModal>
 </template>
@@ -53,10 +49,10 @@
   import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
   import BaseModal from '@vue-src/components/common/dialog/BaseModal.vue'
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
+  import SettingsForm from '@vue-src/components/settings/impl/SettingsForm.vue'
   import { computed } from 'vue'
   import IconTablerHelpCircle from '~icons/tabler/help-circle'
   import type { ParamsDialogProps, ParamValues } from '../types.js'
-  import ParamItem from './ParamItem.vue'
   import { useParams } from './useParams.js'
 
   const props = defineProps<ParamsDialogProps>()
@@ -72,25 +68,23 @@
 
   const { localValues, visibleParams, showDescription, setValue, onReset } = useParams(props)
 
-  function reset() {
+  function reset(): void {
     onReset()
     emit('reset')
   }
 
   /** 提交参数草稿并关闭弹窗。 */
-  function onConfirm() {
+  function onConfirm(): void {
     emit('confirm', { ...localValues.value })
   }
 </script>
 
 <style scoped>
-  /* ── 参数列表 ── */
   .params-body {
     display: flex;
     flex-direction: column;
   }
 
-  /* ── 定义说明 ── */
   .definition-description {
     margin-bottom: var(--klc-space-8);
     margin-inline: var(--base-modal-content-inset);
@@ -107,7 +101,6 @@
     color: var(--klc-color-ui-muted);
   }
 
-  /* ── 描述切换按钮 ── */
   .toggle-desc-btn {
     --base-icon-button-size: var(--base-modal-header-action-size);
     --base-icon-button-radius: var(--klc-radius-md, 8px);
@@ -119,14 +112,6 @@
     --base-icon-button-hover-bg: var(--klc-color-ui-hover);
   }
 
-  /* ── 底部 ── */
-  .footer-right {
-    display: flex;
-    align-items: center;
-    gap: var(--klc-space-8);
-  }
-
-  /* ── 定义的展开/收起动画 ── */
   .slide-enter-active,
   .slide-leave-active {
     transition:
@@ -144,5 +129,4 @@
     margin-top: 0;
     margin-bottom: 0;
   }
-
 </style>

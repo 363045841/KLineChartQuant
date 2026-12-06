@@ -3,8 +3,8 @@ import { type ChartSettings, DEFAULT_SETTINGS } from '../../../foundation/config
 
 /** 只复制已声明的图表设置和颜色预设，排除扩展业务字段。 */
 export function selectLayoutSettings(settings: Partial<ChartSettings>): Partial<ChartSettings> {
-  const entries = DEFAULT_SETTINGS.filter(({ key }) => settings[key] !== undefined).map(
-    ({ key }) => [key, settings[key]],
+  const entries = DEFAULT_SETTINGS.filter(({ path }) => settings[path] !== undefined).map(
+    ({ path }) => [path, settings[path]],
   )
   return {
     ...Object.fromEntries(entries),

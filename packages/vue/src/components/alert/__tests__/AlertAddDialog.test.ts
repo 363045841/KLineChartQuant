@@ -1,11 +1,12 @@
 /** 新建警报弹窗：脚本入口打开独立选择器，选择结果写回草稿。 */
+
+import { mount } from '@vue/test-utils'
 import AlertAddDialog from '@vue-src/components/alert/AlertAddDialog.vue'
 import {
   type AlertTestContext,
-  createRegisteredAlertTestContext,
   CURRENT,
+  createRegisteredAlertTestContext,
 } from '@vue-src/composables/alerts/__tests__/helpers/alertTestKit.js'
-import { mount } from '@vue/test-utils'
 import { beforeEach, expect, it } from 'vitest'
 
 let context: AlertTestContext
@@ -19,11 +20,10 @@ const BaseModalStub = {
     open: Boolean,
     body: String,
     size: String,
-    footerAlign: String,
   },
   emits: ['update:open'],
   template:
-    '<div v-if="open"><slot name="title" /><slot name="tabs" /><slot /><slot name="footer" /></div>',
+    '<div v-if="open"><slot name="title" /><slot name="tabs" /><slot /><slot name="footer-start" /><slot name="footer-end" /></div>',
 }
 
 /** 品种选择器依赖行情源上下文，这里只隔离脚本入口的接线。 */

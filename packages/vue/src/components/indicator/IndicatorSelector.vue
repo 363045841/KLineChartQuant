@@ -218,8 +218,8 @@
 
   import {
     type ChartController,
-    createIndicatorSelectorController,
     createIndicatorCatalog,
+    createIndicatorSelectorController,
     findIndicatorDefinition as findFromRegistry,
     INDICATOR_ROLE,
     type IndicatorRole,
@@ -329,7 +329,7 @@
   const visibility = computed(() => {
     const session = paramsSession.value
     return session?.kind === 'instance'
-      ? session.visibilityDraft ?? session.entry.timeframeVisibility
+      ? (session.visibilityDraft ?? session.entry.timeframeVisibility)
       : undefined
   })
   const visibilityLabel = computed(() => {
@@ -383,7 +383,9 @@
     onPointerOver: onListPointerOver,
     onFocusIn: onListFocusIn,
     hide: hideListHighlight,
-  } = useSlidingHighlight(listHighlight, (target) => target.closest<HTMLElement>('.modal-list-entry'))
+  } = useSlidingHighlight(listHighlight, (target) =>
+    target.closest<HTMLElement>('.modal-list-entry'),
+  )
 
   // 收藏、分区或搜索让当前行消失时指针不会移动，高亮块会停在旧位置，这里主动收起。
   watch(filteredIndicators, () => hideListHighlight())
@@ -493,7 +495,7 @@
     const defaultInputs: Record<string, number | string | boolean> = {}
     for (const p of indicator.inputs) {
       // 选项参数缺少默认值时回退到首个选项，避免非数值默认写入枚举参数。
-      defaultInputs[p.key] = p.default ?? p.options?.[0]?.value ?? p.min ?? 1
+      defaultInputs[p.path] = p.default ?? p.options?.[0]?.value ?? p.min ?? 1
     }
 
     const session = paramsSession.value
@@ -591,7 +593,7 @@
     background: transparent;
     color: var(--klc-color-ui-muted);
     font: inherit;
-    font-size: var(--klc-text-label-13-font-size, 13px);
+    font-size: var(--klc-text-label-12-font-size, 12px);
     text-align: left;
     cursor: pointer;
   }

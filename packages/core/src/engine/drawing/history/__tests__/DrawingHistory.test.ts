@@ -76,6 +76,54 @@ describe('drawing history', () => {
     expect(state.readonly.selectedDrawingIds.peek()).toEqual(copies.map((drawing) => drawing.id))
   })
 
+  it('previews settings without history, then commits them as one undo step', () => {
+    const { commands, document } = fixture()
+    const line = addLine(commands)
+    const before = document.listDrawings()
+    commands.beginSettingsPreview()
+    expect(commands.isSettingsPreviewing()).toBe(true)
+    expect(commands.history.undo()).toBe(false)
+    expect(() =>
+      commands.create({
+        kind: 'horizontal-line',
+        paneId: 'main',
+        anchors: [{ price: 20 }],
+        style: { stroke: '#2962ff' },
+      }),
+    ).toThrow()
+    commands.previewSettings([line.id], { 'style.stroke': '#f00' })
+    commands.previewSettings([line.id], { 'style.strokeWidth': 3 })
+    expect(document.listDrawings()[0]?.style).toMatchObject({ stroke: '#f00', strokeWidth: 3 })
+    expect(commands.history.undo()).toBe(false)
+    commands.commitSettingsPreview()
+    expect(commands.isSettingsPreviewing()).toBe(false)
+    expect(commands.history.undo()).toBe(true)
+    expect(document.listDrawings()).toEqual(before)
+  })
+
+  it('cancels settings preview by restoring the opening snapshot without history', () => {
+    const { commands, document } = fixture()
+    const line = addLine(commands)
+    const before = document.listDrawings()
+    commands.beginSettingsPreview()
+    commands.previewSettings([line.id], { 'style.stroke': '#f00' })
+    commands.cancelSettingsPreview()
+    expect(commands.isSettingsPreviewing()).toBe(false)
+    expect(document.listDrawings()).toEqual(before)
+    expect(commands.history.undo()).toBe(true)
+    expect(document.listDrawings()).toEqual([])
+  })
+
+  it('rejects a second preview and mutations during preview', () => {
+    const { commands } = fixture()
+    const line = addLine(commands)
+    commands.beginSettingsPreview()
+    expect(() => commands.beginSettingsPreview()).toThrow()
+    expect(() => commands.applySettings([line.id], { visible: false })).toThrow()
+    expect(() => commands.commitDrag(line.id, line.anchors)).toThrow()
+    commands.cancelSettingsPreview()
+  })
+
   it('rejects the entire clone when a source or placement is invalid', () => {
     const { commands, document, state } = fixture()
     const a = addLine(commands)
@@ -116,7 +164,7 @@ describe('drawing history', () => {
     const b = addLine(commands, 20)
     state.actions.setSelectedDrawingIds([a.id, b.id])
 
-    commands.updateBatch([a.id], { visible: false })
+    commands.applySettings([a.id], { visible: false })
     expect(document.listDrawings().map((drawing) => drawing.visible)).toEqual([false, true])
     expect(state.readonly.selectedDrawingIds.peek()).toEqual([b.id])
     expect(commands.history.undo()).toBe(true)
@@ -125,10 +173,10 @@ describe('drawing history', () => {
     expect(commands.history.redo()).toBe(true)
     expect(state.readonly.selectedDrawingIds.peek()).toEqual([b.id])
 
-    commands.updateBatch([b.id], { visible: false })
+    commands.applySettings([b.id], { visible: false })
     expect(document.listDrawings().every((drawing) => !drawing.visible)).toBe(true)
     expect(state.readonly.selectedDrawingIds.peek()).toEqual([])
-    commands.updateBatch([a.id, b.id], { visible: true })
+    commands.applySettings([a.id, b.id], { visible: true })
     expect(document.listDrawings().every((drawing) => drawing.visible)).toBe(true)
     expect(commands.history.undo()).toBe(true)
     expect(document.listDrawings().every((drawing) => !drawing.visible)).toBe(true)
@@ -153,12 +201,12 @@ describe('drawing history', () => {
     const { commands, document } = fixture()
     const a = addLine(commands)
     const b = addLine(commands, 20)
-    commands.updateBatch([a.id, b.id], { locked: true, style: { strokeWidth: 3 } })
+    commands.applySettings([a.id, b.id], { locked: true, 'style.strokeWidth': 3 })
     expect(commands.history.undo()).toBe(true)
     expect(document.listDrawings().map((drawing) => drawing.style.strokeWidth)).toEqual([1, 1])
     expect(commands.history.redo()).toBe(true)
     expect(document.listDrawings().every((drawing) => drawing.locked)).toBe(true)
-    commands.updateBatch([a.id, b.id], { locked: false })
+    commands.applySettings([a.id, b.id], { locked: false })
     commands.commitDrags([
       { id: a.id, anchors: [shiftAnchorPrice(a.anchors[0]!, 20)] },
       { id: b.id, anchors: [shiftAnchorPrice(b.anchors[0]!, 20)] },
@@ -199,7 +247,7 @@ describe('drawing history', () => {
     commands.clear()
     expect(requestDraw).not.toHaveBeenCalled()
     const a = addLine(commands)
-    commands.updateBatch([a.id], { locked: true })
+    commands.applySettings([a.id], { locked: true })
     const count = requestDraw.mock.calls.length
     expect(
       commands.commitDrag(a.id, [{ id: a.anchors[0]!.id, type: 'horizontal', price: 99 }]),

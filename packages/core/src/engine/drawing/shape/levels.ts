@@ -5,9 +5,11 @@
  * 在导入边界一次性迁移。几何与标签层不再兼容历史形状。
  */
 
+import type { SettingField } from '@/foundation/settings/index.js'
 import { DRAWING_LEVEL_PALETTE } from '@/foundation/tokens/index.js'
 import { invalidDrawingParams } from './base.js'
-import type { ParamField, TypedParamsCodec } from './types.js'
+import { DRAWING_SETTING_TAB } from './settings.js'
+import type { TypedParamsCodec } from './types.js'
 
 /** 一个可编辑档位。 */
 export type DrawingLevel = {
@@ -91,10 +93,12 @@ function parseLevel(kind: string, value: unknown, index: number): DrawingLevel {
 export function createLevelListCodec(options: LevelListOptions): TypedParamsCodec<LevelListParams> {
   const { kind, defaults } = options
   const cloneDefaults = (): LevelListParams => ({ levels: cloneLevels(defaults) })
-  const field: ParamField = {
-    key: 'levels',
+  const field: SettingField = {
+    path: 'params.levels',
     label: '档位',
     kind: 'levelList',
+    tab: DRAWING_SETTING_TAB.params,
+    group: '档位',
     ratioEditable: options.ratioEditable !== false,
   }
 

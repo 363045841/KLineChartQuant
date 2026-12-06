@@ -7,6 +7,7 @@ import type {
 } from '@363045841yyt/klinechart-plot-contracts'
 import { GENERIC_ERROR_CODES, KLineChartError } from '@/errors.js'
 import type { Point } from '@/foundation/geometry/index.js'
+import type { SettingField, SettingsSchema } from '@/foundation/settings/index.js'
 import { DEFAULT_DRAWING_STROKE } from '@/foundation/tokens/index.js'
 import { anchorExtent } from '../geometry/impl/drawingExtent.js'
 import type { MovingAnchor } from '../interaction/types.js'
@@ -19,12 +20,12 @@ import type {
   ResolvedDrawingAnchor,
   ResolvedDrawingObject,
 } from '../types.js'
+import { labelsField, pointsField, styleSettings, visibilityFields } from './settings.js'
 import type {
   AnchorSlot,
   AnchorSpec,
   DrawingGroupId,
   DrawingProjection,
-  DrawingStyleKey,
   DrawingType,
   ParamsCodec,
   ShapeGeometry,
@@ -84,15 +85,15 @@ const BASE_DRAWING_STYLE: DrawingStyle = Object.freeze({
   strokeStyle: 'solid',
 })
 
-/** 构造样式声明：默认样式 + 用户可编辑字段。 */
+/** 构造样式声明：默认样式 + 描边/填充/文字能力。 */
 export function defaultStyleSpec(
-  options: { fill?: boolean; editable?: readonly DrawingStyleKey[] } = {},
+  options: { stroke?: boolean; fill?: boolean; text?: boolean } = {},
 ): StyleSpec {
-  const editable: readonly DrawingStyleKey[] =
-    options.editable ?? (options.fill ? ['fill', 'stroke'] : ['stroke'])
   return {
     defaults: () => ({ ...BASE_DRAWING_STYLE }),
-    editable: () => editable,
+    stroke: options.stroke ?? true,
+    fill: options.fill ?? false,
+    text: options.text ?? true,
   }
 }
 
@@ -100,7 +101,7 @@ export function defaultStyleSpec(
 const EMPTY_PARAMS_CODEC: TypedParamsCodec<Record<string, unknown>> = Object.freeze({
   defaults: () => ({}),
   parse: () => ({}),
-  fields: () => [],
+  fields: (): readonly SettingField[] => [],
 })
 
 /** 非法参数统一按领域错误抛出，避免静默回到默认值。 */
@@ -168,6 +169,22 @@ export abstract class BaseDrawingType implements DrawingType {
   /** 缺省样式：单描边、用户可改线条色。 */
   styleSpec(): StyleSpec {
     return defaultStyleSpec()
+  }
+
+  /** 全部可编辑设置：样式 + 参数 + 标签 + 点位 + 可见性。 */
+  settings(): SettingsSchema {
+    const spec = this.styleSpec()
+    const hasLabels =
+      this.labelTargets(this.params.defaults()).length > 0 || this.defaultLabels() !== undefined
+    return {
+      fields: [
+        ...styleSettings(spec),
+        ...this.params.fields(),
+        ...(hasLabels ? [labelsField()] : []),
+        pointsField(),
+        ...visibilityFields(),
+      ],
+    }
   }
 
   /** 可编辑标签目标。 */

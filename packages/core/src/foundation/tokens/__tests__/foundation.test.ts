@@ -77,7 +77,8 @@ describe('foundation tokens: values (craft-principles §4, design §3.3)', () =>
       expect(f.text.label[s]).toEqual({ ...f.text[s], fontWeight: 500 })
     }
     for (const s of [14, 16, 20] as const) expect(f.text.label[s].fontWeight).toBeUndefined()
-    for (const s of [13, 14, 16, 20, 24] as const) expect(f.text.copy[s].fontWeight).toBeUndefined()
+    for (const s of [12, 13, 14, 16, 20, 24] as const)
+      expect(f.text.copy[s].fontWeight).toBeUndefined()
   })
 
   it('space follows Carbon 2..160 (S28)', () => {

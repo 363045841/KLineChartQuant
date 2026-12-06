@@ -5,8 +5,9 @@
  */
 
 import type { DrawingStyle } from '@/foundation/plugin/index.js'
+import type { SettingsSchema } from '@/foundation/settings/index.js'
 import { BUILTIN_DRAWING_TYPES, requireDrawingType } from '../../shape/registry.js'
-import type { AnchorStorage, DrawingStyleKey, ParamField } from '../../shape/types.js'
+import type { AnchorStorage } from '../../shape/types.js'
 import type { DrawingKind, DrawingObject } from '../../types.js'
 
 /** 全部种类，顺序即内置形状注册顺序。 */
@@ -28,7 +29,7 @@ export function resolveDrawingLabel(drawing: DrawingObject): string {
 
 /** 是否支持填充：由样式声明决定，不再单独维护 filled 布尔。 */
 export function drawingSupportsFill(kind: DrawingKind): boolean {
-  return requireDrawingType(kind).styleSpec().editable().includes('fill')
+  return requireDrawingType(kind).styleSpec().fill
 }
 
 /** 锚点投影到哪些轴。 */
@@ -41,14 +42,9 @@ export function drawingKindDefaultStyle(kind: DrawingKind): DrawingStyle {
   return requireDrawingType(kind).styleSpec().defaults()
 }
 
-/** 设置面板可编辑的样式字段。 */
-export function drawingKindStyleFields(kind: DrawingKind): readonly DrawingStyleKey[] {
-  return requireDrawingType(kind).styleSpec().editable()
-}
-
-/** 设置面板可编辑的参数声明。 */
-export function drawingKindParamFields(kind: DrawingKind): readonly ParamField[] {
-  return requireDrawingType(kind).params.fields()
+/** 设置面板的完整声明；UI 只消费这一份，不再按 kind 拼字段。 */
+export function drawingKindSettings(kind: DrawingKind): SettingsSchema {
+  return requireDrawingType(kind).settings()
 }
 
 /** 导入边界：把历史参数迁移为当前形状；普通读写必须走形状的 params.parse。 */

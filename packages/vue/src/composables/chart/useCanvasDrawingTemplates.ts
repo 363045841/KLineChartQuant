@@ -1,41 +1,25 @@
-// 画布浮条的模板门面：在共享模板 CRUD 之上叠加选区字段交集与样式/文字写入。
-
-import type {
-  DrawingLabelPosition,
-  DrawingLabelTarget,
-  DrawingObject,
-  DrawingStyle,
-} from '@363045841yyt/klinechart-core/controllers'
+// 画布浮条的模板门面：在共享模板 CRUD 之上，用同一份设置 schema 应用与抓取。
+import type { SettingsPatch } from '@363045841yyt/klinechart-core'
+import type { DrawingObject } from '@363045841yyt/klinechart-core/controllers'
 import type { DrawingTemplateStore } from '@363045841yyt/klinechart-core/engine/drawing'
 import {
   captureDrawingTemplate,
-  resolveTemplateLabel,
-  resolveTemplateStyle,
-  templateStyleFields,
+  drawingSettingsSchemaFor,
+  templateSettingsFor,
 } from '@363045841yyt/klinechart-core/engine/drawing'
-import type { Ref } from 'vue'
-import { computed, ref, watch } from 'vue'
-
+import { computed, type Ref, ref, watch } from 'vue'
 import { useDrawingTemplates } from './useDrawingTemplates.js'
 
 /**
- * 画布浮条的模板能力：模板名列表、保存弹窗状态与保存/应用/删除动作。
- * @param selectedDrawings 当前选中图元
- * @param editableStyleKeys Core 对当前选区确认的可编辑样式字段
- * @param updateStyle 样式写入回调
- * @param updateLabel 文本位置写入回调
+ * 画布浮条的模板 CRUD 与设置写入。
+ *
+ * @param selectedDrawings 当前选区；模板只针对首个 kind
+ * @param applySettings 设置写入；一次应用只产生一个 patch
  * @param store 模板仓库，默认 IndexedDB 实现，测试可注入替身
  */
 export function useCanvasDrawingTemplates(
   selectedDrawings: Readonly<Ref<ReadonlyArray<DrawingObject>>>,
-  editableStyleKeys: Readonly<Ref<ReadonlyArray<keyof DrawingStyle>>>,
-  updateStyle: (style: Partial<DrawingStyle>) => void,
-  updateLabel: (
-    id: string,
-    target: DrawingLabelTarget,
-    text: string,
-    position: DrawingLabelPosition,
-  ) => void,
+  applySettings: (patch: SettingsPatch) => void,
   store?: DrawingTemplateStore,
 ) {
   const scopeKind = computed(() => selectedDrawings.value[0]?.kind)
@@ -52,9 +36,9 @@ export function useCanvasDrawingTemplates(
   } = useDrawingTemplates(scopeKind, store)
   const showSave = ref(false)
 
-  /** Core 已按当前选区算好可编辑字段交集，这里只需筛出模板字段。 */
-  const fields = computed(() => templateStyleFields(editableStyleKeys.value))
-  const canUse = computed(() => fields.value.length > 0)
+  /** 当前选区共有的设置声明；模板只应用其中仍可持久化的字段。 */
+  const schema = computed(() => drawingSettingsSchemaFor(selectedDrawings.value))
+  const canUse = computed(() => schema.value.fields.some((field) => field.persistable !== false))
 
   function openSave() {
     if (selectedDrawings.value.length !== 1) return
@@ -62,29 +46,25 @@ export function useCanvasDrawingTemplates(
     showSave.value = true
   }
 
-  /** 应用模板：先写已有多段文本的位置，再整体写样式，避免样式被旧快照覆盖。 */
+  /** 应用模板：模板本身就是设置快照，直接作为一次 patch 提交。 */
   function apply(name: string) {
     const template = templates.value.find((item) => item.name === name)
     if (!template || selectedDrawings.value.length === 0) return
-    const style = resolveTemplateStyle(template, fields.value)
-    for (const drawing of selectedDrawings.value) {
-      const label = resolveTemplateLabel(template, drawing)
-      if (label) updateLabel(drawing.id, label.target, label.text, label.position)
-    }
-    if (Object.keys(style).length) updateStyle(style)
+    const patch = templateSettingsFor(template, schema.value)
+    if (Object.keys(patch).length > 0) applySettings(patch)
   }
 
   async function save(name: string) {
     const drawing = selectedDrawings.value[0]
     if (selectedDrawings.value.length !== 1 || !drawing) return
-    const template = captureDrawingTemplate(name, drawing, fields.value)
+    const template = captureDrawingTemplate(name, drawing)
     if (await persist(template)) showSave.value = false
   }
 
   async function saveExisting(name: string) {
     const drawing = selectedDrawings.value[0]
     if (selectedDrawings.value.length !== 1 || !drawing) return
-    const template = captureDrawingTemplate(name, drawing, fields.value)
+    const template = captureDrawingTemplate(name, drawing)
     await persist(template, true)
   }
 

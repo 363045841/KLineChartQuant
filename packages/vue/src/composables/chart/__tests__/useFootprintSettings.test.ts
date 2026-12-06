@@ -21,9 +21,9 @@ it('isolates footprint edits, restores cancelled drafts and resets only footprin
         () => initial,
       ),
     )!
-    expect(editor.items.value.map((item) => item.key)).toContain('footprintTicksPerRow')
-    expect(editor.items.value.map((item) => item.key)).not.toContain('footprintRowPeriod')
-    expect(editor.items.value.map((item) => item.key)).not.toContain('displayTimeZone')
+    expect(editor.items.value.map((item) => item.path)).toContain('footprintTicksPerRow')
+    expect(editor.items.value.map((item) => item.path)).not.toContain('footprintRowPeriod')
+    expect(editor.items.value.map((item) => item.path)).not.toContain('displayTimeZone')
 
     editor.settings.value.footprintTicksPerRow = 700
     expect(editor.snapshot().footprintTicksPerRow).toBe(700)
@@ -40,8 +40,8 @@ it('isolates footprint edits, restores cancelled drafts and resets only footprin
     editor.reset()
     expect(editor.settings.value.displayTimeZone).toBe('local')
     expect(editor.settings.value.klineShape).toBe(FOOTPRINT_SHAPE)
-    expect(editor.items.value.map((item) => item.key)).toContain('footprintRowPeriod')
-    expect(editor.items.value.map((item) => item.key)).not.toContain('footprintTicksPerRow')
+    expect(editor.items.value.map((item) => item.path)).toContain('footprintRowPeriod')
+    expect(editor.items.value.map((item) => item.path)).not.toContain('footprintTicksPerRow')
   } finally {
     scope.stop()
   }

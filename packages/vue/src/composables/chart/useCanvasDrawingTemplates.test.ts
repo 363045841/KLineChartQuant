@@ -1,6 +1,6 @@
-/** 画布浮条模板门面用例：选区字段交集、应用写入与仅单选可保存。 */
+/** 画布浮条模板门面用例：schema 过滤、应用写入与仅单选可保存。 */
 
-import type { DrawingStyle } from '@363045841yyt/klinechart-core/controllers'
+import type { SettingsPatch } from '@363045841yyt/klinechart-core'
 import type { DrawingTemplate } from '@363045841yyt/klinechart-core/engine/drawing'
 import { describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick, ref } from 'vue'
@@ -10,40 +10,38 @@ import { useCanvasDrawingTemplates } from './useCanvasDrawingTemplates.js'
 
 function setup(seed: Record<string, DrawingTemplate[]> = {}) {
   const selection = ref([createDrawingObject('first')])
-  const editable = ref<ReadonlyArray<keyof DrawingStyle>>(['stroke'])
-  const updateStyle = vi.fn<(style: Partial<DrawingStyle>) => void>()
-  const updateLabel = vi.fn()
+  const applySettings = vi.fn<(patch: SettingsPatch) => void>()
   const { store } = createMemoryTemplateStore(seed)
   const scope = effectScope()
   const actions = scope.run(() =>
-    useCanvasDrawingTemplates(selection, editable, updateStyle, updateLabel, store),
+    useCanvasDrawingTemplates(selection, applySettings, store),
   )!
-  return { selection, editable, updateStyle, updateLabel, actions, stop: () => scope.stop() }
+  return { selection, applySettings, actions, stop: () => scope.stop() }
 }
 
 describe('canvas drawing templates', () => {
-  it('按可编辑字段交集应用样式与已有文本位置', async () => {
+  it('按当前 schema 过滤模板字段并一次提交 patch', async () => {
     const template = {
       name: 'saved',
-      style: { stroke: '#123456', fill: '#654321', strokeWidth: 3, strokeStyle: 'dashed' as const },
-      labelPosition: 'end' as const,
+      settings: {
+        'style.stroke': '#123456',
+        'style.strokeWidth': 3,
+        'style.strokeStyle': 'dashed',
+        'style.fill': '#654321',
+        'params.unknown': 1,
+      },
     }
     const fixture = setup({ 'trend-line': [template] })
     try {
-      fixture.editable.value = ['stroke', 'strokeWidth', 'strokeStyle']
-      fixture.selection.value[0]!.labels = {
-        line: { text: 'note', position: 'start' },
-      }
       await fixture.actions.reload()
       expect(fixture.actions.names.value).toEqual(['saved'])
 
       fixture.actions.apply('saved')
-      expect(fixture.updateStyle).toHaveBeenCalledWith({
-        stroke: '#123456',
-        strokeWidth: 3,
-        strokeStyle: 'dashed',
+      expect(fixture.applySettings).toHaveBeenCalledWith({
+        'style.stroke': '#123456',
+        'style.strokeWidth': 3,
+        'style.strokeStyle': 'dashed',
       })
-      expect(fixture.updateLabel).toHaveBeenCalledWith('first', 'line', 'note', 'end')
     } finally {
       fixture.stop()
     }
@@ -52,7 +50,6 @@ describe('canvas drawing templates', () => {
   it('保存与同名更新写回列表，多选不提供保存', async () => {
     const fixture = setup()
     try {
-      fixture.editable.value = ['stroke', 'strokeWidth']
       fixture.selection.value[0]!.style = { stroke: '#abcdef', strokeWidth: 2 }
       await fixture.actions.reload()
       await fixture.actions.save('新模板')
@@ -75,7 +72,9 @@ describe('canvas drawing templates', () => {
   })
 
   it('删除模板后列表同步移除', async () => {
-    const fixture = setup({ 'trend-line': [{ name: '一', style: { stroke: '#123456' } }] })
+    const fixture = setup({
+      'trend-line': [{ name: '一', settings: { 'style.stroke': '#123456' } }],
+    })
     try {
       await fixture.actions.reload()
       await fixture.actions.remove('一')

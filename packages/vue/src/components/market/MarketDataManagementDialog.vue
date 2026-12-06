@@ -280,8 +280,8 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     color: var(--klc-color-ui-text);
-    font-size: var(--klc-text-label-13-font-size, 13px);
-    letter-spacing: 0.01em;
+    font-size: var(--klc-text-label-12-font-size, 12px);
+    letter-spacing: var(--klc-text-label-12-letter-spacing, 0);
   }
 
   /* ── 连接地址 ── */

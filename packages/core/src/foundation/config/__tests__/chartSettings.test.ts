@@ -31,7 +31,7 @@ describe('resolveSettingDefault', () => {
   })
 
   it('rendererBackend 默认值按能力探测惰性求值', () => {
-    const item = DEFAULT_SETTINGS.find((setting) => setting.key === 'rendererBackend')
+    const item = DEFAULT_SETTINGS.find((setting) => setting.path === 'rendererBackend')
     expect(typeof item?.default).toBe('function')
     // Node 无 document/navigator.gpu，探测为 none，回退 webgl
     expect(resolveSettingDefault(item!.default)).toBe('webgl')

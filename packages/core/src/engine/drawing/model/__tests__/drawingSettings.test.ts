@@ -1,0 +1,106 @@
+/** 图元设置契约：schema 声明、路径读取、原子 patch 与多选混合值。 */
+import { describe, expect, it } from 'vitest'
+
+import { createDrawingObject } from '../../__tests__/helpers/drawingTestKit.js'
+import { drawingKindSettings } from '../impl/drawingKindSpecs.js'
+import {
+  applyDrawingSettings,
+  persistableDrawingSettings,
+  readDrawingSettings,
+} from '../impl/drawingSettings.js'
+
+describe('drawing settings schema', () => {
+  it('参数与根字段都进入同一份 schema，不再有隐藏字段', () => {
+    const channel = drawingKindSettings('parallel-channel').fields
+    const line = drawingKindSettings('trend-line').fields
+    expect(channel).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ path: 'params.extend', kind: 'select' }),
+        expect.objectContaining({ path: 'style.fill', kind: 'color' }),
+      ]),
+    )
+    expect(line).toEqual(
+      expect.arrayContaining([expect.objectContaining({ path: 'extend', kind: 'select' })]),
+    )
+  })
+})
+
+describe('applyDrawingSettings', () => {
+  it('一次 patch 同时写样式、参数与根字段', () => {
+    const drawing = createDrawingObject({
+      id: 'range',
+      kind: 'date-price-range',
+      params: { showPrice: true, showDate: true },
+    })
+    const next = applyDrawingSettings(drawing, {
+      'style.strokeWidth': 4,
+      'params.showPrice': false,
+      visible: false,
+    })
+    expect(next.style.strokeWidth).toBe(4)
+    expect(next.params.showPrice).toBe(false)
+    expect(next.visible).toBe(false)
+    expect(drawing.params.showPrice).toBe(true)
+  })
+
+  it('标签与参数在同一 patch 中先落参数再校验标签目标', () => {
+    const drawing = createDrawingObject({
+      id: 'fib',
+      kind: 'fib-retracement',
+      params: {
+        levels: [
+          { ratio: 0.5, color: '#26a69a', enabled: true, label: '0.5' },
+          { ratio: 0.618, color: '#ef5350', enabled: true, label: '0.618' },
+        ],
+      },
+    })
+    const next = applyDrawingSettings(drawing, {
+      'params.levels': [
+        { ratio: 0.25, color: '#26a69a', enabled: true, label: '0.25' },
+        { ratio: 0.5, color: '#ef5350', enabled: true, label: '0.5' },
+      ],
+      labels: { 'level:0.5': { text: 'middle', position: 'start' } },
+    })
+    expect(next.labels?.['level:0.5']?.text).toBe('middle')
+  })
+
+  it('非法路径直接报错，不静默丢弃', () => {
+    const drawing = createDrawingObject({ id: 'line', kind: 'trend-line' })
+    expect(() => applyDrawingSettings(drawing, { unknown: 1 })).toThrow()
+    expect(() =>
+      applyDrawingSettings(drawing, { labels: { 'level:0.5': { text: 'x', position: 'start' } } }),
+    ).toThrow()
+  })
+})
+
+describe('readDrawingSettings', () => {
+  it('多选只保留共有字段，并把不一致的当前值标为混合', () => {
+    const first = createDrawingObject({
+      id: 'a',
+      kind: 'trend-line',
+      style: { stroke: '#111111' },
+    })
+    const second = createDrawingObject({
+      id: 'b',
+      kind: 'trend-line',
+      style: { stroke: '#222222' },
+    })
+    const reading = readDrawingSettings([first, second])
+    expect(reading.mixed.has('style.stroke')).toBe(true)
+    expect(reading.schema.fields.some((field) => field.path === 'labels')).toBe(false)
+  })
+
+  it('模板快照只包含 persistable 字段', () => {
+    const drawing = createDrawingObject({
+      id: 'line',
+      kind: 'trend-line',
+      style: { stroke: '#123456', strokeWidth: 2 },
+      labels: { line: { text: 'note', position: 'end' } },
+    })
+    const settings = persistableDrawingSettings(readDrawingSettings([drawing]))
+    expect(settings).toMatchObject({ 'style.stroke': '#123456', 'style.strokeWidth': 2 })
+    expect(settings).not.toHaveProperty('labels')
+    expect(settings).not.toHaveProperty('anchors')
+    expect(settings).not.toHaveProperty('visible')
+  })
+})

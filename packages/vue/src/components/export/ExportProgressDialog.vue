@@ -3,7 +3,6 @@
     title="导出数据"
     :open="!!progress"
     dismiss="explicit"
-    footer-align="center"
     @update:open="!$event && emit('close')"
   >
     <div class="export-body">
@@ -13,8 +12,12 @@
       </div>
       <div class="export-counter">{{ progress?.current ?? 0 }} / {{ progress?.total ?? 0 }}</div>
     </div>
-    <template #footer>
-      <BaseButton v-if="progress && progress.current === progress.total" @click="emit('close')">
+    <template #footer-end>
+      <BaseButton
+        v-if="progress && progress.current === progress.total"
+        variant="primary"
+        @click="emit('close')"
+      >
         完成
       </BaseButton>
     </template>

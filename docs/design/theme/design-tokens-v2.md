@@ -57,7 +57,7 @@ Style Dictionary 尚未支持 Resolver（style-dictionary#1590），由 `package
 | 圆角 | `--klc-radius-{0,xs,sm,md,lg,xl,full}` | 0 / 4 / 6 / 8 / 12 / 16 / 9999px | craft-principles §4.1；xs 为同心推导 6−2 [derived] |
 | 字阶 | `--klc-text-{12,13,14,16,20,24,32,48,72}-{font-size,line-height,letter-spacing,font-weight}` | 见 §4.2 表；12–16 行高 [derived] | §4.2；10px 移除 |
 | 等宽 | `--klc-text-11-mono-*` | 11/16，仅限等宽/表格数字 | §4.2、design §3.3 |
-| 角色 | `--klc-text-label-{12,13,14,16,20}-*`、`--klc-text-copy-{13,14,16,20,24}-*` | 引用字阶；已有字重字段引用 UI 字重 | 单行标签与多行正文 |
+| 角色 | `--klc-text-label-{12,13,14,16,20}-*`、`--klc-text-copy-{12,13,14,16,20,24}-*` | 引用字阶；已有字重字段引用 UI 字重 | 单行标签与多行正文 |
 | 数字 | `--klc-text-numeric` | `tabular-nums` | CP 19、ADR 0004 |
 | 间距 | `--klc-space-{2…160}` | Carbon 2–160 | §4.3（S28） |
 | 密度 | `--klc-density-{compact,default,comfortable,touch,hit-target,hit-target-touch}` | 24 / 32 / 40 / 48 / 24 / 44 | §4.3、CP 27 |

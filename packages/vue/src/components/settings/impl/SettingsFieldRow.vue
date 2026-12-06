@@ -1,0 +1,36 @@
+<!-- 通用设置单行：控件与布局都由注册表决定，渲染层不再按具体 kind 分支。 -->
+<template>
+  <SettingsRow
+    :label="field.label"
+    :title="field.tooltip"
+    :layout="control.layout"
+    :mixed="mixed"
+  >
+    <component
+      :is="control.component"
+      :field="field"
+      :value="value"
+      :drawing="drawing"
+      @update="(next: unknown) => emit('update', next)"
+    />
+  </SettingsRow>
+</template>
+
+<script setup lang="ts">
+  import type { SettingField } from '@363045841yyt/klinechart-core'
+  import type { DrawingObject } from '@363045841yyt/klinechart-core/controllers'
+  import { computed } from 'vue'
+  import { SETTINGS_CONTROLS } from './controls.js'
+  import SettingsRow from './SettingsRow.vue'
+
+  const props = defineProps<{
+    field: SettingField
+    value: unknown
+    mixed?: boolean
+    drawing?: DrawingObject
+  }>()
+
+  const emit = defineEmits<{ update: [value: unknown] }>()
+
+  const control = computed(() => SETTINGS_CONTROLS[props.field.kind])
+</script>

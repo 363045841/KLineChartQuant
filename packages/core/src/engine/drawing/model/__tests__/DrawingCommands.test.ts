@@ -20,7 +20,7 @@ describe('DrawingCommands', () => {
     })
 
     commands.update({ ...drawing, style: { ...drawing.style, strokeWidth: 2 } })
-    commands.updateBatch([drawing.id], { style: { stroke: '#f00' } })
+    commands.applySettings([drawing.id], { 'style.stroke': '#f00' })
     commands.removeBatch([drawing.id])
     commands.clear()
     commands.syncExternalDrawings([])
@@ -43,7 +43,7 @@ describe('DrawingCommands', () => {
         style: { stroke: '#2962ff' },
       }),
     ).toBeNull()
-    expect(commands.updateBatch(['missing'], { visible: false })).toEqual([])
+    expect(commands.applySettings(['missing'], { visible: false })).toEqual([])
     expect(commands.remove('missing')).toBe(false)
     expect(commands.removeBatch(['missing'])).toBe(false)
     expect(requestDraw).not.toHaveBeenCalled()

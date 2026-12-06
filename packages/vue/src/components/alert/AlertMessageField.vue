@@ -40,9 +40,9 @@
 </template>
 
 <script setup lang="ts">
-  import type { AlertPlaceholder } from '@vue-src/composables/alerts/placeholders.js'
   import BaseTextarea from '@vue-src/components/common/form/BaseTextarea.vue'
   import DropMenu, { type DropMenuGroup } from '@vue-src/components/common/menu/DropMenu.vue'
+  import type { AlertPlaceholder } from '@vue-src/composables/alerts/placeholders.js'
   import { computed, useTemplateRef } from 'vue'
   import IconChevronDown from '~icons/tabler/chevron-down'
 
@@ -88,9 +88,9 @@
   }
 
   .alert-message__label {
-    font-size: var(--klc-text-label-13-font-size);
-    font-weight: var(--klc-text-label-13-font-weight);
-    line-height: var(--klc-text-label-13-line-height);
+    font-size: var(--klc-text-label-12-font-size);
+    font-weight: var(--klc-text-label-12-font-weight);
+    line-height: var(--klc-text-label-12-line-height);
   }
 
   .alert-message__chevron {
@@ -153,8 +153,8 @@
 
   .alert-message__preview-text {
     margin: 0;
-    font-size: var(--klc-text-copy-13-font-size);
-    line-height: var(--klc-text-copy-13-line-height);
+    font-size: var(--klc-text-copy-12-font-size);
+    line-height: var(--klc-text-copy-12-line-height);
     overflow-wrap: anywhere;
   }
 </style>

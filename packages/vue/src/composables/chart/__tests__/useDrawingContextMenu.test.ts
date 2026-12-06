@@ -33,8 +33,8 @@ function createFixture() {
   const selectedDrawingIds = createSignal<ReadonlyArray<string>>([])
   const copyDrawingsToClipboard = vi.fn(() => true)
   const copyDrawings = vi.fn((): ReadonlyArray<DrawingObject> => [])
-  const updateBatch = vi.fn(
-    (ids: ReadonlyArray<string>, patch: Partial<DrawingObject>): ReadonlyArray<DrawingObject> => {
+  const applyDrawingSettings = vi.fn(
+    (ids: ReadonlyArray<string>, patch: Readonly<Record<string, unknown>>): ReadonlyArray<DrawingObject> => {
       const target = new Set(ids)
       const next = drawings
         .peek()
@@ -47,7 +47,7 @@ function createFixture() {
   const setSelectedDrawingIds = vi.fn((ids: ReadonlyArray<string>) => selectedDrawingIds.set(ids))
   const controller = {
     getFullDrawings: () => drawings.peek(),
-    updateBatch,
+    applyDrawingSettings,
     copyDrawingsToClipboard,
     copyDrawings,
     removeBatch,
@@ -86,7 +86,7 @@ function createFixture() {
     currentPeriod,
     copyDrawingsToClipboard,
     copyDrawings,
-    updateBatch,
+    applyDrawingSettings,
     removeBatch,
     setSelectedDrawingIds,
   }
@@ -162,27 +162,27 @@ describe('绘图图元右键菜单', () => {
   })
 
   it('选择规则时按当前周期写入同一份快照', () => {
-    const { menu, updateBatch } = createFixture()
+    const { menu, applyDrawingSettings } = createFixture()
     menu.capture('a')
 
     menu.select('above', DRAWING_CONTEXT_MENU_ITEM.PERIOD_VISIBILITY)
-    expect(updateBatch).toHaveBeenCalledWith(['a'], {
+    expect(applyDrawingSettings).toHaveBeenCalledWith(['a'], {
       timeframeVisibility: { mode: 'above', period: 'D' },
     })
     expect(timeframeItems(menu).map((item) => item.checked)).toEqual([true, false, false, false])
   })
 
   it('跨周期打开菜单时按已保存的模式勾选，重新选择时才更新参考周期', () => {
-    const { menu, currentPeriod, updateBatch, drawings } = createFixture()
+    const { menu, currentPeriod, applyDrawingSettings, drawings } = createFixture()
     drawings.set([drawing('a', { timeframeVisibility: { mode: 'current', period: 'D' } })])
     currentPeriod.value = '240'
     menu.capture('a')
 
     expect(timeframeItems(menu).find((item) => item.checked)?.id).toBe('current')
-    expect(updateBatch).not.toHaveBeenCalled()
+    expect(applyDrawingSettings).not.toHaveBeenCalled()
 
     menu.select('current', DRAWING_CONTEXT_MENU_ITEM.PERIOD_VISIBILITY)
-    expect(updateBatch).toHaveBeenCalledWith(['a'], {
+    expect(applyDrawingSettings).toHaveBeenCalledWith(['a'], {
       timeframeVisibility: { mode: 'current', period: '240' },
     })
   })
@@ -211,7 +211,7 @@ describe('绘图图元右键菜单', () => {
       setSelectedDrawingIds,
       copyDrawingsToClipboard,
       copyDrawings,
-      updateBatch,
+      applyDrawingSettings,
       removeBatch,
     } = createFixture()
     selectedDrawingIds.set(['a', 'b'])
@@ -223,22 +223,22 @@ describe('绘图图元右键菜单', () => {
     menu.select(DRAWING_CONTEXT_MENU_ITEM.CLONE)
     expect(copyDrawings).toHaveBeenCalledWith(['a', 'b'])
     menu.select(DRAWING_CONTEXT_MENU_ITEM.LOCK)
-    expect(updateBatch).toHaveBeenCalledWith(['a', 'b'], { locked: true })
+    expect(applyDrawingSettings).toHaveBeenCalledWith(['a', 'b'], { locked: true })
     menu.select(DRAWING_CONTEXT_MENU_ITEM.HIDE)
-    expect(updateBatch).toHaveBeenCalledWith(['a', 'b'], { visible: false })
+    expect(applyDrawingSettings).toHaveBeenCalledWith(['a', 'b'], { visible: false })
     menu.select(DRAWING_CONTEXT_MENU_ITEM.REMOVE)
     expect(removeBatch).toHaveBeenCalledWith(['a', 'b'])
   })
 
   it('全部锁定时切换为解锁并禁用移除；混合锁定仍执行锁定', () => {
-    const { menu, updateBatch, drawings, selectedDrawingIds } = createFixture()
+    const { menu, applyDrawingSettings, drawings, selectedDrawingIds } = createFixture()
     drawings.set([drawing('a', { locked: true })])
     menu.capture('a')
 
     expect(items(menu)[3]?.label).toBe('解锁')
     expect(items(menu)[5]?.disabled).toBe(true)
     menu.select(DRAWING_CONTEXT_MENU_ITEM.LOCK)
-    expect(updateBatch).toHaveBeenCalledWith(['a'], { locked: false })
+    expect(applyDrawingSettings).toHaveBeenCalledWith(['a'], { locked: false })
 
     drawings.set([drawing('a', { locked: true }), drawing('b')])
     selectedDrawingIds.set(['a', 'b'])
@@ -246,7 +246,7 @@ describe('绘图图元右键菜单', () => {
     expect(items(menu)[3]?.label).toBe('锁定')
     expect(items(menu)[5]?.disabled).toBe(false)
     menu.select(DRAWING_CONTEXT_MENU_ITEM.LOCK)
-    expect(updateBatch).toHaveBeenLastCalledWith(['a', 'b'], { locked: true })
+    expect(applyDrawingSettings).toHaveBeenLastCalledWith(['a', 'b'], { locked: true })
   })
 
   it('动作只认打开瞬间的快照，不随之后选中变化', () => {

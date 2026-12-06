@@ -5,14 +5,14 @@ import { parseIndicatorInputs } from '../parseIndicatorInputs'
 
 /** 覆盖四类输入声明的最小表。 */
 const DEFS: ReadonlyArray<IndicatorInputDef> = [
-  { key: 'period', label: '周期', type: 'number', default: 20, min: 1, max: 500 },
-  { key: 'multiplier', label: '倍数', type: 'number', default: 2, step: 0.1 },
-  { key: 'enabled', label: '启用', type: 'boolean', default: true },
-  { key: 'label', label: '名称', type: 'string', default: 'MA' },
+  { path: 'period', label: '周期', kind: 'number', default: 20, min: 1, max: 500 },
+  { path: 'multiplier', label: '倍数', kind: 'number', default: 2, step: 0.1 },
+  { path: 'enabled', label: '启用', kind: 'boolean', default: true },
+  { path: 'label', label: '名称', kind: 'text', default: 'MA' },
   {
-    key: 'mode',
+    path: 'mode',
     label: '模式',
-    type: 'select',
+    kind: 'select',
     default: 'a',
     options: [
       { value: 'a', label: 'A' },

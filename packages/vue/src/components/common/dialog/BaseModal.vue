@@ -82,8 +82,16 @@
           <slot />
         </div>
 
-        <div v-if="slots.footer" class="base-footer" :style="{ justifyContent: footerAlign }">
-          <slot name="footer" />
+        <div
+          v-if="slots['footer-start'] || slots['footer-end']"
+          class="base-footer"
+        >
+          <div v-if="slots['footer-start']" class="base-footer__start">
+            <slot name="footer-start" />
+          </div>
+          <div v-if="slots['footer-end']" class="base-footer__end">
+            <slot name="footer-end" />
+          </div>
         </div>
       </div>
 
@@ -132,7 +140,6 @@
       minWidth?: string
       /** 表单正文自带内边距，列表正文把滚动交给内容区。 */
       body?: 'scroll' | 'form' | 'list' | 'fixed-form'
-      footerAlign?: 'flex-end' | 'center' | 'space-between'
       /** locked 禁止用户触发关闭，explicit 保留关闭按钮与 Escape。 */
       dismiss?: 'auto' | 'explicit' | 'locked'
       /** 无标题时的可访问名称。 */
@@ -146,7 +153,6 @@
       width: '',
       minWidth: '',
       body: 'scroll',
-      footerAlign: 'flex-end',
       dismiss: 'auto',
       ariaLabel: '',
       closeLabel: '关闭',
@@ -301,6 +307,14 @@
   .base-modal {
     /* 弹窗内容横向内边距的唯一来源：Tab 文字、搜索框、正文与正文内滚动区都跟随它。 */
     --base-modal-content-inset: var(--klc-space-24, 24px);
+    /* 弹窗正文的默认字号；控件通过组件变量跟随，不扩散到弹窗外。 */
+    --base-button-font-size: var(--klc-text-copy-12-font-size, 12px);
+    --form-control-font-size: var(--klc-text-copy-12-font-size, 12px);
+    --base-textarea-font-size: var(--klc-text-copy-12-font-size, 12px);
+    --base-textarea-line-height: var(--klc-text-copy-12-line-height, 16px);
+    font-size: var(--klc-text-copy-12-font-size, 12px);
+    line-height: var(--klc-text-copy-12-line-height, 16px);
+    letter-spacing: var(--klc-text-copy-12-letter-spacing, 0);
     /* UA 的 modal 居中（inset: 0; margin: auto），静止时没有 transform，
        内部 position: fixed 的元素仍相对视口定位。 */
     margin: auto;
@@ -503,10 +517,21 @@
     position: relative;
     display: flex;
     align-items: center;
-    justify-content: flex-end;
     gap: var(--klc-space-8, 8px);
     padding: 0 var(--klc-space-12, 12px);
     flex-shrink: 0;
+  }
+
+  .base-footer__start,
+  .base-footer__end {
+    display: flex;
+    align-items: center;
+    gap: var(--klc-space-8, 8px);
+  }
+
+  /* 只有主操作组时自动靠右；有左侧次级动作时自然两端分开。 */
+  .base-footer__end {
+    margin-inline-start: auto;
   }
 
 

@@ -99,6 +99,11 @@ const shared = {
       },
     },
     copy: {
+      12: {
+        fontSize: '12px',
+        lineHeight: '16px',
+        letterSpacing: '0',
+      },
       13: {
         fontSize: '13px',
         lineHeight: '18px',

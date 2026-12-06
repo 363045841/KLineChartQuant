@@ -112,7 +112,7 @@ export type DrawingContextMenuController = Pick<
   | 'selectedDrawingIds'
   | 'setSelectedDrawingIds'
   | 'getFullDrawings'
-  | 'updateBatch'
+  | 'applyDrawingSettings'
   | 'copyDrawingsToClipboard'
   | 'copyDrawings'
   | 'removeBatch'
@@ -163,7 +163,7 @@ export function useDrawingContextMenu(options: DrawingContextMenuOptions) {
       targets.length === ids.length ? targets.map((drawing) => drawing.timeframeVisibility) : [],
       (timeframeVisibility) => {
         if (!controller || controller !== options.controller.value) return
-        const updated = controller.updateBatch(ids, { timeframeVisibility })
+        const updated = controller.applyDrawingSettings(ids, { timeframeVisibility })
         if (updated.length > 0) return updated.map((drawing) => drawing.timeframeVisibility)
       },
     )
@@ -222,11 +222,11 @@ export function useDrawingContextMenu(options: DrawingContextMenuOptions) {
       return
     }
     if (itemId === DRAWING_CONTEXT_MENU_ITEM.LOCK) {
-      controller.updateBatch(ids, { locked: !allLocked.value })
+      controller.applyDrawingSettings(ids, { locked: !allLocked.value })
       return
     }
     if (itemId === DRAWING_CONTEXT_MENU_ITEM.HIDE) {
-      controller.updateBatch(ids, { visible: false })
+      controller.applyDrawingSettings(ids, { visible: false })
       return
     }
     if (itemId === DRAWING_CONTEXT_MENU_ITEM.REMOVE) controller.removeBatch(ids)

@@ -389,14 +389,14 @@ describe('DrawingDocument', () => {
       },
     ])
 
-    expect(document.getBatchStyleKeys(['a', 'b'])).toEqual(['stroke'])
-    expect(document.updateBatch(['a', 'b'], { style: { strokeWidth: 3 } })).toEqual([])
-    expect(document.listDrawings().map((drawing) => drawing.style.strokeWidth)).toEqual([
-      1,
-      undefined,
-    ])
+    const paths = document
+      .readSettings(['a', 'b'])
+      .schema.fields.map((field) => field.path)
+    expect(paths).toContain('style.stroke')
+    expect(document.applySettings(['a', 'b'], { 'style.strokeWidth': 3 })).toHaveLength(2)
+    expect(document.listDrawings().map((drawing) => drawing.style.strokeWidth)).toEqual([3, 3])
 
-    expect(document.updateBatch(['a', 'b'], { style: { stroke: '#0f0' } })).toHaveLength(2)
+    expect(document.applySettings(['a', 'b'], { 'style.stroke': '#0f0' })).toHaveLength(2)
     expect(document.listDrawings().map((drawing) => drawing.style.stroke)).toEqual(['#0f0', '#0f0'])
   })
 
@@ -432,18 +432,18 @@ describe('DrawingDocument', () => {
       },
     ])
 
-    // 全通道类集合：fill 可批量修改，style 上无需显式存在该键。
-    expect(document.getBatchStyleKeys(['rect', 'channel'])).toContain('fill')
-    expect(document.updateBatch(['rect', 'channel'], { style: { fill: '#ff0' } })).toHaveLength(2)
+    // 两种支持填充的图元共享 fill 字段。
+    expect(document.applySettings(['rect', 'channel'], { 'style.fill': '#ff0' })).toHaveLength(2)
     expect(document.listDrawings().map((drawing) => drawing.style.fill)).toEqual([
       '#ff0',
       undefined,
       '#ff0',
     ])
 
-    // 通道类与线类混合集合：线类渲染端不消费 fill，维持交集守卫拒绝。
-    expect(document.getBatchStyleKeys(['rect', 'line'])).not.toContain('fill')
-    expect(document.updateBatch(['rect', 'line'], { style: { fill: '#fff' } })).toEqual([])
+    // 通道类与线类混合集合：线类没有 fill 声明，整批拒绝。
+    expect(() =>
+      document.applySettings(['rect', 'line'], { 'style.fill': '#fff' }),
+    ).toThrow()
   })
 
   it('removes a batch and clears every removed id from the selection', () => {
@@ -494,8 +494,8 @@ describe('DrawingDocument', () => {
     expect(
       document.updateDrawingFromInput(drawing.id, { style: { stroke: '#f00' } }),
     ).not.toBeNull()
-    expect(document.updateBatch([drawing.id], { visible: false })[0]?.visible).toBe(false)
-    expect(document.updateBatch([drawing.id], { zIndex: 3 })[0]?.zIndex).toBe(3)
+    expect(document.applySettings([drawing.id], { visible: false })[0]?.visible).toBe(false)
+    expect(document.applySettings([drawing.id], { zIndex: 3 })[0]?.zIndex).toBe(3)
 
     // 锚点未变时全量快照可写（标签编辑走该路径），锚点一变即拒绝。
     const current = document.getDrawing(drawing.id)!
@@ -514,7 +514,7 @@ describe('DrawingDocument', () => {
     expect(document.commitDrawingDrag(drawing.id, [withPrice(current.anchors[0]!, 11)])).toBeNull()
     expect(document.removeDrawing(drawing.id)).toBe(false)
 
-    expect(document.updateBatch([drawing.id], { locked: false })).toHaveLength(1)
+    expect(document.applySettings([drawing.id], { locked: false })).toHaveLength(1)
     expect(document.getDrawing(drawing.id)?.locked).toBe(false)
   })
 
@@ -532,11 +532,11 @@ describe('DrawingDocument', () => {
       paneId: 'main',
       anchors: [{ price: 11 }],
     })
-    document.updateBatch([locked.id], { locked: true })
+    document.applySettings([locked.id], { locked: true })
 
-    expect(document.updateBatch([locked.id, free.id], { style: { stroke: '#f00' } })).toHaveLength(
-      2,
-    )
+    expect(
+      document.applySettings([locked.id, free.id], { 'style.stroke': '#f00' }),
+    ).toHaveLength(2)
     expect(document.getDrawing(locked.id)?.style.stroke).toBe('#f00')
     expect(document.getDrawing(free.id)?.style.stroke).toBe('#f00')
   })
@@ -557,7 +557,7 @@ describe('DrawingDocument', () => {
     expect(
       document.updateDrawingFromInput(drawing.id, { style: { stroke: '#f00' } }),
     ).not.toBeNull()
-    expect(document.updateBatch([drawing.id], { visible: false })[0]?.visible).toBe(false)
+    expect(document.applySettings([drawing.id], { visible: false })[0]?.visible).toBe(false)
     expect(
       document.updateDrawing({ ...current, style: { ...current.style, strokeWidth: 2 } }),
     ).not.toBeNull()

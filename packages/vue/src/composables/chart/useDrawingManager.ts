@@ -11,9 +11,11 @@ import {
   type DrawingLabelTarget,
   type DrawingObject,
   type DrawingStyle,
+  type DrawingStyleKey,
   type DrawingToolId,
   type MagnetMode,
 } from '@363045841yyt/klinechart-core/controllers'
+import { drawingSettingsSchemaFor } from '@363045841yyt/klinechart-core/engine/drawing'
 import { computed, type Ref, shallowRef } from 'vue'
 import { useControllerSignal } from './useControllerSignal.js'
 
@@ -35,10 +37,12 @@ export function useDrawingManager(ctrl: Ref<ChartController | null>) {
     const selectedIds = new Set(selectedDrawingIds.value)
     return drawings.value.filter((drawing) => selectedIds.has(drawing.id))
   })
-  const selectedDrawingStyleKeys = computed(() => {
-    drawings.value
-    return ctrl.value?.getBatchStyleKeys(selectedDrawingIds.value) ?? []
-  })
+  /** 快捷栏只展示 schema 中声明为样式的字段；多选取交集。 */
+  const selectedDrawingStyleKeys = computed<ReadonlyArray<DrawingStyleKey>>(() =>
+    drawingSettingsSchemaFor(selectedDrawings.value).fields.flatMap((field) =>
+      field.path.startsWith('style.') ? [field.path.slice('style.'.length) as DrawingStyleKey] : [],
+    ),
+  )
   const globalDrawingLock = useControllerSignal(
     ctrl,
     (chart) => chart.globalDrawingLock,
@@ -63,10 +67,12 @@ export function useDrawingManager(ctrl: Ref<ChartController | null>) {
   function onUpdateDrawingStyle(style: Partial<DrawingStyle>) {
     const ids = selectedDrawingIds.value
     if (ids.length === 0) return
-    ctrl.value?.updateBatch(ids, { style })
+    const patch: Record<string, unknown> = {}
+    for (const [key, value] of Object.entries(style)) patch[`style.${key}`] = value
+    ctrl.value?.applyDrawingSettings(ids, patch)
   }
 
-  /** 原子替换指定图元的完整文本模型快照。 */
+  /** 文本写入同样走设置 patch；完整标签映射一次提交。 */
   function updateDrawingLabel(
     drawingId: string,
     target: DrawingLabelTarget,
@@ -78,7 +84,7 @@ export function useDrawingManager(ctrl: Ref<ChartController | null>) {
     const labels = { ...drawing.labels }
     if (label.trim() === '') delete labels[target]
     else labels[target] = { text: label, position }
-    ctrl.value?.updateDrawing({ ...drawing, labels })
+    ctrl.value?.applyDrawingSettings([drawingId], { labels })
   }
 
   function onDeleteDrawing() {
@@ -101,7 +107,7 @@ export function useDrawingManager(ctrl: Ref<ChartController | null>) {
   function onToggleDrawingLock(locked: boolean) {
     const ids = selectedDrawingIds.value
     if (ids.length === 0) return
-    ctrl.value?.updateBatch(ids, { locked })
+    ctrl.value?.applyDrawingSettings(ids, { locked })
   }
 
   /** 隐藏选中图元；Core 同步移除其选中状态。 */
@@ -109,7 +115,7 @@ export function useDrawingManager(ctrl: Ref<ChartController | null>) {
     const ids = selectedDrawingIds.value.filter((id) =>
       drawings.value.some((drawing) => drawing.id === id && drawing.visible),
     )
-    if (ids.length > 0) ctrl.value?.updateBatch(ids, { visible: false })
+    if (ids.length > 0) ctrl.value?.applyDrawingSettings(ids, { visible: false })
   }
 
   /** 一次事务设置整张图表的图元可见性。 */
@@ -117,7 +123,7 @@ export function useDrawingManager(ctrl: Ref<ChartController | null>) {
     const ids = drawings.value
       .filter((drawing) => drawing.visible !== visible)
       .map((drawing) => drawing.id)
-    if (ids.length > 0) ctrl.value?.updateBatch(ids, { visible })
+    if (ids.length > 0) ctrl.value?.applyDrawingSettings(ids, { visible })
   }
 
   /** 切换全局绘图锁定；只冻结移动，不改写各图元自身 locked。 */

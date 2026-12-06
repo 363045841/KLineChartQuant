@@ -45,7 +45,8 @@ function createTemplateController(templates: ReadonlyArray<IndicatorTemplateSumm
 const MODAL_STUB = {
   BaseModal: {
     props: ['open'],
-    template: '<section v-if="open"><slot name="tabs" /><slot /><slot name="footer" /></section>',
+    template:
+      '<section v-if="open"><slot name="tabs" /><slot /><slot name="footer-start" /><slot name="footer-end" /></section>',
   },
 }
 

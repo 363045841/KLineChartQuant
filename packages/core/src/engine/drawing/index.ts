@@ -73,8 +73,7 @@ export {
   drawingKindDefaultLabels,
   drawingKindDefaultStyle,
   drawingKindName,
-  drawingKindParamFields,
-  drawingKindStyleFields,
+  drawingKindSettings,
   drawingSlotAxes,
   drawingSupportsFill,
   migrateDrawingParams,
@@ -87,6 +86,12 @@ export {
 } from './model/impl/drawingLabels.js'
 export { normalizeImportedDrawing } from './model/impl/drawingNormalization.js'
 export { filterDrawingsInScope, isDrawingInScope } from './model/impl/drawingScope.js'
+export {
+  applyDrawingSettings,
+  drawingSettingsSchemaFor,
+  persistableDrawingSettings,
+  readDrawingSettings,
+} from './model/impl/drawingSettings.js'
 export { isDrawingVisibleInPeriod } from './model/impl/drawingTimeframeVisibility.js'
 export type {
   DrawingToolbarGroup,
@@ -97,7 +102,6 @@ export type {
 export { resolveDrawingToolbar } from './model/impl/drawingToolbar.js'
 export { getDrawingInputAnchorCount } from './model/impl/materializeAnchors.js'
 export type {
-  BatchDrawingPatch,
   CreateDrawingInput,
   DrawingAnchorCommandInput,
   DrawingCommandsDependencies,
@@ -136,6 +140,7 @@ export {
   registerBuiltinDrawingTypes,
   requireDrawingType,
 } from './shape/registry.js'
+export { DRAWING_LINE_STYLE_OPTIONS } from './shape/settings.js'
 export type {
   DrawingGroupId,
   DrawingProjection,
@@ -147,15 +152,9 @@ export type {
 export { createDrawingTemplateStore } from './template/impl/indexedDbTemplateStore.js'
 export {
   captureDrawingTemplate,
-  resolveTemplateLabel,
-  resolveTemplateStyle,
-  templateStyleFields,
+  templateSettingsFor,
 } from './template/impl/templateMapping.js'
-export type {
-  DrawingTemplate,
-  DrawingTemplateStore,
-  TemplateStyle,
-} from './template/types.js'
+export type { DrawingTemplate, DrawingTemplateStore } from './template/types.js'
 
 /** 图元领域模型契约。 */
 export type {

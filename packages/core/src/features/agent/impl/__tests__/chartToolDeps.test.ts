@@ -76,8 +76,8 @@ function drawing(
 describe('indicator commands', () => {
   /** 测试用输入声明：两个数值键，用于验证 resolveDefinition 带回声明。 */
   const MA_INPUTS: ReadonlyArray<IndicatorInputDef> = [
-    { key: 'period1', label: '周期 1', type: 'number', default: 5, min: 1 },
-    { key: 'period2', label: '周期 2', type: 'number', default: 10, min: 1 },
+    { path: 'period1', label: '周期 1', kind: 'number', default: 5, min: 1 },
+    { path: 'period2', label: '周期 2', kind: 'number', default: 10, min: 1 },
   ]
 
   /** 一份可读的列数据，供 series 投影使用。 */

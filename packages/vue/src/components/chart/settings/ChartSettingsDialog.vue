@@ -5,7 +5,6 @@
     :open="open"
     title="图表设置"
     size="sm"
-    footer-align="space-between"
     @update:open="emit('update:open', $event)"
   >
     <template #tabs>
@@ -54,19 +53,15 @@
           :effective-theme="effectiveTheme"
           @update:settings="onThemePresetChange"
         />
-        <template v-for="item in sectionItems" :key="item.key">
-          <SettingsItemRow
-            :label="item.label"
-            :type="item.type"
-            :value="readSetting(settings, item.key)"
-             :options="optionsFor(item)"
-             :min="item.min"
-             :max="item.max"
-             :step="item.step"
-            @update="writeSetting(settings, item.key, $event)"
+        <template v-for="item in sectionItems" :key="item.path">
+          <SettingsFieldRow
+            :field="item"
+            :value="readSetting(settings, item.path)"
+            :mixed="false"
+            @update="writeSetting(settings, item.path, $event)"
           />
           <div
-            v-if="item.key === 'rendererBackend' && runtimeHint"
+            v-if="item.path === 'rendererBackend' && runtimeHint"
             class="settings-item runtime-hint"
           >
             <span>{{ runtimeHint }}</span>
@@ -78,12 +73,12 @@
       </template>
     </div>
 
-    <template #footer>
+    <template #footer-start>
       <BaseButton @click="resetSettings">重置</BaseButton>
-      <div class="footer-right">
-        <BaseButton @click="closeSettings">取消</BaseButton>
-        <BaseButton @click="confirmSettings">确定</BaseButton>
-      </div>
+    </template>
+    <template #footer-end>
+      <BaseButton @click="closeSettings">取消</BaseButton>
+      <BaseButton variant="primary" @click="confirmSettings">确定</BaseButton>
     </template>
   </BaseModal>
 
@@ -102,7 +97,6 @@
     v-model:open="showColorPresetModal"
     title="颜色预设"
     size="sm"
-    footer-align="space-between"
   >
     <template #tabs>
       <BaseTabs v-model="colorPresetTheme" :tabs="colorThemeOptions" aria-label="颜色主题" />
@@ -114,9 +108,11 @@
       :is-asia-market="settings.isAsiaMarket"
       @update:color-preset-settings="settings = { ...settings, colorPresetSettings: $event }"
     />
-    <template #footer>
-      <BaseButton @click="colorPresetPanelRef?.resetCurrentThemeColors()"> 重置颜色 </BaseButton>
-      <BaseButton @click="showColorPresetModal = false">确认</BaseButton>
+    <template #footer-start>
+      <BaseButton @click="colorPresetPanelRef?.resetCurrentThemeColors()">重置颜色</BaseButton>
+    </template>
+    <template #footer-end>
+      <BaseButton variant="primary" @click="showColorPresetModal = false">确认</BaseButton>
     </template>
   </BaseModal>
 </template>
@@ -145,12 +141,12 @@
   import DropMenu, { type DropMenuGroup } from '@vue-src/components/common/menu/DropMenu.vue'
   import BaseTabs from '@vue-src/components/common/tabs/BaseTabs.vue'
   import MarketDataManagementDialog from '@vue-src/components/market/MarketDataManagementDialog.vue'
+  import SettingsFieldRow from '@vue-src/components/settings/impl/SettingsFieldRow.vue'
   import ShortcutSettings from '@vue-src/components/shortcut/settings/ShortcutSettings.vue'
   import ThemePresetPanel from '@vue-src/components/theme/ThemePresetPanel.vue'
   import { computed, ref, watch } from 'vue'
   import IconChevronDown from '~icons/tabler/chevron-down'
   import IconTablerTrash from '~icons/tabler/trash'
-  import SettingsItemRow from './SettingsItemRow.vue'
   import SettingsNavRow from './SettingsNavRow.vue'
 
   const props = withDefaults(
@@ -178,34 +174,14 @@
   }>()
 
   const mainSettings = computed<ReadonlyArray<SettingItem>>(() =>
-    DEFAULT_SETTINGS.filter((s) => s.key !== 'theme' && s.group === 'main'),
+    DEFAULT_SETTINGS.filter((s) => s.path !== 'theme' && s.group === 'main'),
   )
 
-  const localTimeZone = resolveLocalTimeZone()
-
-  function optionsFor(
-    item: SettingItem,
-  ): ReadonlyArray<{ readonly value: string; readonly label: string }> {
-    if (item.key !== 'displayTimeZone') return item.options ?? []
-    return (item.options ?? []).map((option) =>
-      option.value === 'local'
-        ? { ...option, label: `${option.label}（${localTimeZone}）` }
-        : option,
-    )
-  }
-
-  function resolveLocalTimeZone(): string {
-    try {
-      return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
-    } catch {
-      return 'UTC'
-    }
-  }
   const experimentalSettings = computed<ReadonlyArray<SettingItem>>(() =>
     DEFAULT_SETTINGS.filter((s) => s.group === 'experimental'),
   )
   const styleSettings = computed<ReadonlyArray<SettingItem>>(() =>
-    DEFAULT_SETTINGS.filter((s) => s.key !== 'theme' && s.group === 'style'),
+    DEFAULT_SETTINGS.filter((s) => s.path !== 'theme' && s.group === 'style'),
   )
   const cacheLimitGroups = computed<ReadonlyArray<DropMenuGroup>>(() => [
     {
@@ -296,7 +272,7 @@
   function resetSettings() {
     const defaults: ChartSettings = {}
     DEFAULT_SETTINGS.forEach((item) => {
-      ;(defaults as Record<string, unknown>)[item.key] = resolveSettingDefault(item.default)
+      ;(defaults as Record<string, unknown>)[item.path] = resolveSettingDefault(item.default)
     })
     defaults.colorPresetSettings = {}
     settings.value = defaults
@@ -338,13 +314,6 @@
     align-items: center;
     gap: var(--klc-spacing-sm);
     white-space: nowrap;
-  }
-
-  /* 底部按钮 */
-  .footer-right {
-    display: flex;
-    gap: var(--klc-spacing-sm);
-    justify-content: flex-end;
   }
 
   @media (max-width: 480px) {

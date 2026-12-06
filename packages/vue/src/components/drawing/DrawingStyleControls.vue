@@ -35,9 +35,10 @@
   import '@vue-src/components/common/menu/selection-menu.css'
 
   import type { DrawingObject, DrawingStyle } from '@363045841yyt/klinechart-core/controllers'
+  import { DRAWING_LINE_STYLE_OPTIONS } from '@363045841yyt/klinechart-core/engine/drawing'
   import ColorPicker from '@vue-src/components/color/impl/ColorPicker.vue'
-  import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
   import DropMenu, { type DropMenuGroup } from '@vue-src/components/common/menu/DropMenu.vue'
+  import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
   import { computed } from 'vue'
   import IconChevronDown from '~icons/tabler/chevron-down'
 
@@ -57,11 +58,7 @@
     { label: '4px', value: '4' },
   ]
 
-  const styleOptions = [
-    { label: '实线', value: 'solid' },
-    { label: '虚线', value: 'dashed' },
-    { label: '点线', value: 'dotted' },
-  ] as const
+  const styleOptions = DRAWING_LINE_STYLE_OPTIONS
 
   /** 批量编辑展示首个图元的当前值；写入仅限 Core 确认的字段交集。 */
   const style = computed(() => props.drawings[0]?.style ?? null)
@@ -100,7 +97,9 @@
   /** 从菜单选项中解析线型，再提交类型明确的样式变更。 */
   function selectLineStyle(_groupId: string, value: string): void {
     const option = styleOptions.find((option) => option.value === value)
-    if (option) onLineStyleChange(option.value)
+    if (option?.value === 'solid' || option?.value === 'dashed' || option?.value === 'dotted') {
+      onLineStyleChange(option.value)
+    }
   }
 
   function canEdit(key: keyof DrawingStyle): boolean {

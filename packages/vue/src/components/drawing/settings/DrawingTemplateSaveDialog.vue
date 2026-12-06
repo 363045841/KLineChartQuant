@@ -20,18 +20,20 @@
         />
       </BaseField>
     </form>
-    <template #footer>
+    <template #footer-end>
       <BaseButton :disabled="busy" @click="emit('close')">取消</BaseButton>
-      <BaseButton type="submit" :form="formId" :disabled="!name.trim() || busy">保存</BaseButton>
+      <BaseButton variant="primary" type="submit" :form="formId" :disabled="!name.trim() || busy">
+        保存
+      </BaseButton>
     </template>
   </BaseModal>
 </template>
 
 <script setup lang="ts">
   import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
+  import BaseModal from '@vue-src/components/common/dialog/BaseModal.vue'
   import BaseField from '@vue-src/components/common/form/BaseField.vue'
   import BaseInput from '@vue-src/components/common/form/BaseInput.vue'
-  import BaseModal from '@vue-src/components/common/dialog/BaseModal.vue'
   import { ref, useId, watch } from 'vue'
 
   const props = defineProps<{ show: boolean; busy: boolean; error: string }>()

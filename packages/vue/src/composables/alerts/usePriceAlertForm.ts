@@ -102,7 +102,7 @@ export function usePriceAlertForm(
 ) {
   const rule = target.mode === 'edit' ? target.rule : undefined
   const spec = target.mode === 'edit' ? target.rule : target.spec
-  const inputs = new Map(script.inputs.map((input) => [input.key, input]))
+  const inputs = new Map(script.inputs.map((input) => [input.path, input]))
   /** 内置表单与脚本声明同时发布，缺字段时报告具体的契约错误。 */
   function input(key: string) {
     const definition = inputs.get(key)

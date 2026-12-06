@@ -1,22 +1,14 @@
 /**
- * 绘图模板契约层：模板数据形状、可持久化样式字段与 CRUD 依赖接口；实现位于 impl/。
+ * 绘图模板契约层：模板就是一份可复用的设置快照；字段由图元 schema 的 persistable 决定。
  */
 
-import type { DrawingLabelPosition, DrawingStyle } from '@/foundation/plugin/index.js'
-
 import type { DrawingKind } from '../types.js'
-
-/** 模板持久化的样式字段；文本位置单独存放，不混入样式。 */
-export type TemplateStyleKey = 'stroke' | 'fill' | 'strokeWidth' | 'strokeStyle'
-
-/** 模板样式是图元样式的子集，只保存可复用的字段。 */
-export type TemplateStyle = Partial<Pick<DrawingStyle, TemplateStyleKey>>
 
 /** 一份可复用的图元模板。 */
 export type DrawingTemplate = {
   readonly name: string
-  readonly style: TemplateStyle
-  readonly labelPosition?: DrawingLabelPosition
+  /** 设置路径 → 值；只包含 schema 标记为 persistable 的字段。 */
+  readonly settings: Readonly<Record<string, unknown>>
 }
 
 /** 模板 CRUD 契约：调用方只依赖它，不关心存储介质。 */

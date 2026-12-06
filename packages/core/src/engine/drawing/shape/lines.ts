@@ -6,6 +6,7 @@
 
 import type { DrawingLabelTarget, LineExtend } from '@363045841yyt/klinechart-plot-contracts'
 import type { Point } from '@/foundation/geometry/index.js'
+import type { SettingsSchema } from '@/foundation/settings/index.js'
 import { UNBOUNDED_DRAWING_EXTENT } from '../geometry/impl/drawingExtent.js'
 import { LINE_LABEL_BASELINE } from '../geometry/impl/labelLayout.js'
 import type { DrawingHorizontalExtent, DrawingKind, ResolvedDrawingObject } from '../types.js'
@@ -18,6 +19,7 @@ import {
   projectPoints,
   segment,
 } from './base.js'
+import { extendField } from './settings.js'
 import type { AnchorSpec, DrawingGroupId, DrawingProjection, ShapeGeometry } from './types.js'
 
 /** 正数显式加 `+`；非有限值按 0 输出。 */
@@ -67,6 +69,10 @@ export class TrendLineType extends TwoPointShape {
   override labelTargets(): readonly DrawingLabelTarget[] {
     return ['line']
   }
+  override settings(): SettingsSchema {
+    const schema = super.settings()
+    return { fields: [...schema.fields, extendField()] }
+  }
 }
 
 /** 射线。 */
@@ -77,6 +83,10 @@ export class RayType extends TwoPointShape {
   override labelTargets(): readonly DrawingLabelTarget[] {
     return ['line']
   }
+  override settings(): SettingsSchema {
+    const schema = super.settings()
+    return { fields: [...schema.fields, extendField()] }
+  }
 }
 
 /** 延长线。 */
@@ -86,6 +96,10 @@ export class ExtendedLineType extends TwoPointShape {
   override readonly defaultExtend: LineExtend = 'both'
   override labelTargets(): readonly DrawingLabelTarget[] {
     return ['line']
+  }
+  override settings(): SettingsSchema {
+    const schema = super.settings()
+    return { fields: [...schema.fields, extendField()] }
   }
 }
 
@@ -133,6 +147,10 @@ export class TrendAngleType extends TwoPointShape {
   override readonly defaultExtend: LineExtend = 'right'
   override labelTargets(): readonly DrawingLabelTarget[] {
     return ['line']
+  }
+  override settings(): SettingsSchema {
+    const schema = super.settings()
+    return { fields: [...schema.fields, extendField()] }
   }
 
   override geometry(

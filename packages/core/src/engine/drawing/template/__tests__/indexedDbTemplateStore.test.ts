@@ -33,24 +33,29 @@ afterEach(async () => {
 
 describe('createDrawingTemplateStore', () => {
   it('按图元类型完成新增、同名替换与删除，且不影响其他类型', async () => {
-    const rectangle = { name: '红框', style: { fill: '#ff0000', stroke: '#000000' } }
+    const rectangle = {
+      name: '红框',
+      settings: { 'style.fill': '#ff0000', 'style.stroke': '#000000' },
+    }
     const dashed = {
       name: '虚线',
-      style: { stroke: '#abcdef', strokeWidth: 3, strokeStyle: 'dashed' as const },
-      labelPosition: 'end' as const,
+      settings: {
+        'style.stroke': '#abcdef',
+        'style.strokeWidth': 3,
+        'style.strokeStyle': 'dashed',
+      },
     }
     await store.upsert('rectangle', rectangle)
     expect(await store.upsert('rectangle', dashed)).toEqual([rectangle, dashed])
     expect(await store.list('trend-line')).toEqual([])
 
-    const original = { name: '样式', style: { stroke: '#123456' } }
-    const other = { name: '其它', style: { stroke: '#abcdef' } }
+    const original = { name: '样式', settings: { 'style.stroke': '#123456' } }
+    const other = { name: '其它', settings: { 'style.stroke': '#abcdef' } }
     await store.upsert('trend-line', original)
     await store.upsert('trend-line', other)
     const replacement = {
       name: '样式',
-      style: { stroke: '#fedcba', strokeWidth: 2 },
-      labelPosition: 'start' as const,
+      settings: { 'style.stroke': '#fedcba', 'style.strokeWidth': 2 },
     }
     expect(await store.upsert('trend-line', replacement)).toEqual([replacement, other])
     expect(await store.remove('trend-line', '不存在')).toEqual([replacement, other])
@@ -59,16 +64,18 @@ describe('createDrawingTemplateStore', () => {
   })
 
   it('读取时丢弃非法持久化数据', async () => {
-    await store.upsert('trend-line', { name: '有效', style: { stroke: '#123456' } })
-    // 绕过写校验直接放入脏数据，验证读取过滤。
-    await store.upsert('trend-line', { name: '无效', style: { stroke: 'not-a-color' } })
+    await store.upsert('trend-line', { name: '有效', settings: { 'style.stroke': '#123456' } })
+    // 名称为空视为脏数据，读取时被过滤。
+    await store.upsert('trend-line', { name: '', settings: { 'style.stroke': '#123456' } })
     expect((await store.list('trend-line')).map((item) => item.name)).toEqual(['有效'])
   })
 
   it('IndexedDB 不可用时写操作抛出类型化错误', async () => {
     vi.stubGlobal('indexedDB', undefined)
     try {
-      await expect(store.upsert('trend-line', { name: 'x', style: {} })).rejects.toMatchObject({
+      await expect(
+        store.upsert('trend-line', { name: 'x', settings: {} }),
+      ).rejects.toMatchObject({
         code: 'PERSISTENCE_UNAVAILABLE',
       })
     } finally {

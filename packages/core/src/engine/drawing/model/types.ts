@@ -8,10 +8,10 @@
 import type {
   DrawingLabels,
   DrawingPatch,
-  DrawingStyleKey,
   DrawingTimeframeVisibility,
 } from '@363045841yyt/klinechart-plot-contracts'
 import type { DrawingStyle } from '@/foundation/plugin/index.js'
+import type { SettingsPatch, SettingsReading } from '@/foundation/settings/index.js'
 import type { DrawingStateModule } from '../../state/drawingState.js'
 import type { DrawingHistoryDocumentPort } from '../history/types.js'
 import type {
@@ -72,12 +72,6 @@ export interface UpdateDrawingPatch extends Omit<DrawingPatch, 'anchors'> {
   readonly anchors?: ReadonlyArray<DrawingAnchorCommandInput> | undefined
 }
 
-/** 可同时应用到多个图元的公共属性。 */
-export type BatchDrawingPatch = Pick<
-  DrawingPatch,
-  'style' | 'visible' | 'timeframeVisibility' | 'locked' | 'zIndex'
->
-
 /** DrawingStyle 的字段名；由公共契约统一拥有。 */
 export type { DrawingStyleKey } from '@363045841yyt/klinechart-plot-contracts'
 
@@ -114,7 +108,10 @@ export interface DrawingCommandsDocumentPort extends DrawingHistoryDocumentPort 
   commitDrawingDrags(
     updates: ReadonlyArray<{ id: string; anchors: ReadonlyArray<PersistedDrawingAnchor> }>,
   ): ReadonlyArray<DrawingObject>
-  updateBatch(ids: ReadonlyArray<string>, patch: BatchDrawingPatch): ReadonlyArray<DrawingObject>
+  /** 读取一批图元的设置声明、当前值与混合字段。 */
+  readSettings(ids: ReadonlyArray<string>): SettingsReading
+  /** 原子应用一份设置 patch；路径必须属于这批图元共有的设置声明。 */
+  applySettings(ids: ReadonlyArray<string>, patch: SettingsPatch): ReadonlyArray<DrawingObject>
   /** 当前标的的图元；命令决定排序时与文档使用同一口径。 */
   listCurrentDrawings(): ReadonlyArray<DrawingObject>
   reorderDrawings(paneId: string, orderedIds: ReadonlyArray<string>): boolean

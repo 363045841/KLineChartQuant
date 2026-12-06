@@ -1,16 +1,18 @@
 <!-- 图元模板菜单：普通按钮作为锚点，保存与应用模板共用同一面板。 -->
 <template>
   <BaseTooltip :content="label" placement="top" trigger-display="contents" :disabled="disabled">
-    <button
-      v-bind="menu.buttonProps.value"
-      type="button"
-      class="control-button"
-      :class="buttonClass"
-      :aria-label="label"
-      :disabled="disabled"
-    >
-      <slot>{{ label }}</slot>
-    </button>
+    <slot name="trigger" :button-props="menu.buttonProps.value">
+      <button
+        v-bind="menu.buttonProps.value"
+        type="button"
+        class="control-button"
+        :class="buttonClass"
+        :aria-label="label"
+        :disabled="disabled"
+      >
+        <slot>{{ label }}</slot>
+      </button>
+    </slot>
   </BaseTooltip>
   <MenuSurface
     v-bind="menu.menuProps.value"
@@ -49,10 +51,10 @@
 <script setup lang="ts">
   import '@vue-src/components/common/menu/control-button.css'
 
-  import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
   import type { DropMenuGroup } from '@vue-src/components/common/menu/DropMenu.vue'
   import MenuSurface from '@vue-src/components/common/menu/MenuSurface.vue'
   import { useMenuButton } from '@vue-src/components/common/menu/useMenuButton.js'
+  import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
   import { computed } from 'vue'
   import IconTablerCheck from '~icons/tabler/check'
   import IconTablerDeviceFloppy from '~icons/tabler/device-floppy'

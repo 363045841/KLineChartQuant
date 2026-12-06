@@ -16,7 +16,7 @@ const fixtureCatalog: ReadonlyArray<IndicatorDefinition> = [
     name: 'Moving Average',
     role: 'main',
     inputs: [
-      { key: 'period', label: 'Period', type: 'number', default: 20, min: 2, max: 200, step: 1 },
+      { path: 'period', label: 'Period', kind: 'number', default: 20, min: 2, max: 200, step: 1 },
     ],
   },
   {
@@ -25,11 +25,11 @@ const fixtureCatalog: ReadonlyArray<IndicatorDefinition> = [
     name: 'Bollinger Bands',
     role: 'main',
     inputs: [
-      { key: 'period', label: 'Period', type: 'number', default: 20, min: 2, max: 100, step: 1 },
+      { path: 'period', label: 'Period', kind: 'number', default: 20, min: 2, max: 100, step: 1 },
       {
-        key: 'multiplier',
+        path: 'multiplier',
         label: 'Multiplier',
-        type: 'number',
+        kind: 'number',
         default: 2,
         min: 0.1,
         max: 5,
@@ -43,8 +43,8 @@ const fixtureCatalog: ReadonlyArray<IndicatorDefinition> = [
     name: 'Exponential MA',
     role: 'main',
     inputs: [
-      { key: 'fastPeriod', label: 'Fast', type: 'number', default: 12, min: 2, max: 100, step: 1 },
-      { key: 'slowPeriod', label: 'Slow', type: 'number', default: 50, min: 2, max: 200, step: 1 },
+      { path: 'fastPeriod', label: 'Fast', kind: 'number', default: 12, min: 2, max: 100, step: 1 },
+      { path: 'slowPeriod', label: 'Slow', kind: 'number', default: 50, min: 2, max: 200, step: 1 },
     ],
   },
   {
@@ -53,7 +53,7 @@ const fixtureCatalog: ReadonlyArray<IndicatorDefinition> = [
     name: 'Stochastic KDJ',
     role: 'sub',
     inputs: [
-      { key: 'period', label: 'Period', type: 'number', default: 9, min: 2, max: 100, step: 1 },
+      { path: 'period', label: 'Period', kind: 'number', default: 9, min: 2, max: 100, step: 1 },
     ],
   },
   {
@@ -62,9 +62,9 @@ const fixtureCatalog: ReadonlyArray<IndicatorDefinition> = [
     name: 'MACD',
     role: 'sub',
     inputs: [
-      { key: 'fast', label: 'Fast', type: 'number', default: 12, min: 2, max: 100, step: 1 },
-      { key: 'slow', label: 'Slow', type: 'number', default: 26, min: 2, max: 200, step: 1 },
-      { key: 'signal', label: 'Signal', type: 'number', default: 9, min: 2, max: 50, step: 1 },
+      { path: 'fast', label: 'Fast', kind: 'number', default: 12, min: 2, max: 100, step: 1 },
+      { path: 'slow', label: 'Slow', kind: 'number', default: 26, min: 2, max: 200, step: 1 },
+      { path: 'signal', label: 'Signal', kind: 'number', default: 9, min: 2, max: 50, step: 1 },
     ],
   },
   {
@@ -73,7 +73,7 @@ const fixtureCatalog: ReadonlyArray<IndicatorDefinition> = [
     name: 'Relative Strength Index',
     role: 'sub',
     inputs: [
-      { key: 'period', label: 'Period', type: 'number', default: 14, min: 2, max: 100, step: 1 },
+      { path: 'period', label: 'Period', kind: 'number', default: 14, min: 2, max: 100, step: 1 },
     ],
   },
 ]

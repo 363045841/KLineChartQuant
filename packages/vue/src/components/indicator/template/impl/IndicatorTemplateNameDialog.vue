@@ -37,20 +37,22 @@
         </div>
       </div>
     </form>
-    <template #footer>
+    <template #footer-end>
       <BaseButton :disabled="busy" @click="emit('close')">取消</BaseButton>
-      <BaseButton type="submit" :form="formId" :disabled="!name.trim() || busy">保存</BaseButton>
+      <BaseButton variant="primary" type="submit" :form="formId" :disabled="!name.trim() || busy">
+        保存
+      </BaseButton>
     </template>
   </BaseModal>
 </template>
 
 <script setup lang="ts">
   import type { IndicatorTemplateIndicator } from '@363045841yyt/klinechart-core/controllers'
-  import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import BaseChip from '@vue-src/components/common/BaseChip.vue'
+  import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
+  import BaseModal from '@vue-src/components/common/dialog/BaseModal.vue'
   import BaseField from '@vue-src/components/common/form/BaseField.vue'
   import BaseInput from '@vue-src/components/common/form/BaseInput.vue'
-  import BaseModal from '@vue-src/components/common/dialog/BaseModal.vue'
   import { computed, ref, useId, watch } from 'vue'
 
   const props = defineProps<{

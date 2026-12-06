@@ -1,0 +1,97 @@
+/* 通用设置表单：容器负责首尾留白，标题与普通行共用 40px 行高。 */
+.settings-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding-block: var(--klc-space-8, 8px);
+}
+
+/* 分组标题是普通行的一种：同高、居中，只改颜色。 */
+.settings-form__heading {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  min-block-size: var(--klc-density-comfortable, 40px);
+  padding: 0 var(--base-modal-content-inset);
+  color: var(--klc-color-ui-muted);
+}
+
+.settings-form__empty {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  min-block-size: var(--klc-density-comfortable, 40px);
+  margin: 0;
+  padding: 0 var(--base-modal-content-inset);
+  color: var(--klc-color-ui-muted);
+}
+
+/* 档位列表：四列固定节奏，所有输入允许收缩。 */
+.level-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--klc-space-8, 8px);
+  min-inline-size: 0;
+}
+
+.level-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 90px auto;
+  align-items: center;
+  gap: var(--klc-space-8, 8px);
+  min-inline-size: 0;
+}
+
+.level-row__label,
+.level-row__ratio {
+  min-inline-size: 0;
+}
+
+/* 标签编辑器：目标、文本、位置三行共用设置行。 */
+.labels-field,
+.points-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--klc-space-8, 8px);
+  min-inline-size: 0;
+}
+
+/* 周期可见性：模式下拉与参考周期并排一行。 */
+.timeframe-field {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--klc-space-8, 8px);
+  min-inline-size: 0;
+}
+
+.timeframe-field__mode {
+  flex: 1;
+  min-inline-size: 120px;
+}
+
+.labels-field__text {
+  width: 100%;
+}
+
+/* 点位：锚点序号 + 价格 + 时间；所有单元格允许缩小，避免 datetime-local 撑破弹窗。 */
+.points-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.2fr);
+  align-items: center;
+  gap: var(--klc-space-8, 8px);
+  min-inline-size: 0;
+}
+
+.points-row__index {
+  color: var(--klc-color-ui-muted);
+}
+
+.points-row__cell .form-control {
+  min-inline-size: 0;
+}
+
+.timeframe-field__period {
+  flex: 1;
+  min-inline-size: 100px;
+}

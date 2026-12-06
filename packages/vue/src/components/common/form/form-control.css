@@ -11,7 +11,7 @@
   color: var(--klc-color-ui-text);
   background: var(--klc-color-ui-input-background);
   font: inherit;
-  font-size: var(--klc-text-13-font-size, 13px);
+  font-size: var(--form-control-font-size, var(--klc-text-13-font-size, 13px));
   transition:
     background-color var(--klc-motion-dur-fast) var(--klc-motion-ease-out),
     border-color var(--klc-motion-dur-fast) var(--klc-motion-ease-out);

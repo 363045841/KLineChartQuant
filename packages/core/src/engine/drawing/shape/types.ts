@@ -11,10 +11,10 @@
 import type {
   DrawingLabelTarget,
   DrawingStyle,
-  DrawingStyleKey,
   LineExtend,
 } from '@363045841yyt/klinechart-plot-contracts'
 import type { Point } from '@/foundation/geometry/index.js'
+import type { SettingField, SettingsSchema } from '@/foundation/settings/index.js'
 import type { KLineData } from '@/foundation/types/price.js'
 import type { DrawingLine } from '../geometry/types.js'
 import type { MovingAnchor } from '../interaction/types.js'
@@ -82,29 +82,6 @@ export interface AnchorSpec {
   ): PersistedDrawingAnchor[]
 }
 
-/** 设置面板可渲染的参数控件声明；参数语义归形状层，控件实现归 UI 层。 */
-export type ParamField =
-  | {
-      readonly key: string
-      readonly label: string
-      readonly kind: 'levelList'
-      /** 比例是否可编辑；按 ratio 作为标签身份的 Fib 档位为 false。 */
-      readonly ratioEditable: boolean
-    }
-  | {
-      readonly key: string
-      readonly label: string
-      readonly kind: 'number'
-      readonly min?: number
-      readonly max?: number
-      readonly step?: number
-    }
-  | {
-      readonly key: string
-      readonly label: string
-      readonly kind: 'boolean'
-    }
-
 /** 形状层内部的类型化参数 codec：默认值、严格解析与可编辑字段同源。 */
 export interface TypedParamsCodec<TParams extends Record<string, unknown>> {
   defaults(): Readonly<TParams>
@@ -112,7 +89,8 @@ export interface TypedParamsCodec<TParams extends Record<string, unknown>> {
   parse(raw: Readonly<Record<string, unknown>>): TParams
   /** 导入边界使用的历史参数迁移；未声明历史形状时不存在迁移入口。 */
   migrate?(raw: Readonly<Record<string, unknown>>): TParams
-  fields(): readonly ParamField[]
+  /** 参数的可编辑字段；path 已带 `params.` 前缀，由形状层统一拼装。 */
+  fields(): readonly SettingField[]
 }
 
 /** 文档层消费的非泛型参数 codec，避免把每个 kind 的参数类型塞进公共联合。 */
@@ -121,13 +99,18 @@ export interface ParamsCodec {
   parse(raw: Readonly<Record<string, unknown>>): Record<string, unknown>
   /** 导入边界使用：把历史参数迁移为当前形状；普通读写必须用 parse。 */
   migrate(raw: Readonly<Record<string, unknown>>): Record<string, unknown>
-  fields(): readonly ParamField[]
+  fields(): readonly SettingField[]
 }
 
-/** 每个 kind 的默认样式与用户可编辑字段。 */
+/** 每个 kind 的默认样式与可编辑能力；具体字段由通用设置契约统一生成。 */
 export interface StyleSpec {
   defaults(): DrawingStyle
-  editable(): readonly DrawingStyleKey[]
+  /** 是否绘制并允许编辑描边。 */
+  readonly stroke: boolean
+  /** 是否绘制并允许编辑填充。 */
+  readonly fill: boolean
+  /** 是否使用并允许编辑文字颜色/字号。 */
+  readonly text: boolean
 }
 
 /** 形状计算只需要的最小帧投影；各轴独立解析，缺失轴由形状自己决定是否使用。 */
@@ -233,8 +216,10 @@ export interface DrawingType {
   anchorSpec(): AnchorSpec
   /** 类型化参数的默认值、严格解析与可编辑声明。 */
   readonly params: ParamsCodec
-  /** 默认样式与用户可编辑字段。 */
+  /** 默认样式与可编辑能力。 */
   styleSpec(): StyleSpec
+  /** 该 kind 的全部可编辑设置；由样式、参数、标签、点位与可见性统一拼装。 */
+  settings(): SettingsSchema
   /** 该图元可编辑的标签目标。 */
   labelTargets(params: Readonly<Record<string, unknown>>): readonly DrawingLabelTarget[]
   /** 新图元自带的标签（文本工具需要一段可见文字）。 */

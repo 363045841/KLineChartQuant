@@ -1,9 +1,9 @@
 /** 已确认图元的唯一写命令入口，统一提交历史与请求重绘。 */
 
+import type { SettingsPatch, SettingsReading } from '@/foundation/settings/index.js'
 import { DrawingHistory } from '../../history/impl/DrawingHistory.js'
 import type { DrawingObject, PersistedDrawingAnchor } from '../../types.js'
 import type {
-  BatchDrawingPatch,
   CreateDrawingInput,
   DrawingCommandsDependencies,
   DrawingDuplicatePlacement,
@@ -24,9 +24,7 @@ export class DrawingCommands {
   }
 
   /** 按源快照克隆整组图元；复制、粘贴与拖拽复制共用，新增与选择变化为一步历史。 */
-  duplicate(
-    placements: ReadonlyArray<DrawingDuplicatePlacement>,
-  ): ReadonlyArray<DrawingObject> {
+  duplicate(placements: ReadonlyArray<DrawingDuplicatePlacement>): ReadonlyArray<DrawingObject> {
     return this.history.run(() => this.dependencies.document.duplicateDrawings(placements))
   }
 
@@ -52,9 +50,42 @@ export class DrawingCommands {
     return this.history.run(() => this.dependencies.document.commitDrawingDrags(updates))
   }
 
-  /** 原子更新一批图元的公共属性。 */
-  updateBatch(ids: ReadonlyArray<string>, patch: BatchDrawingPatch): ReadonlyArray<DrawingObject> {
-    return this.history.run(() => this.dependencies.document.updateBatch(ids, patch))
+  /** 读取一批图元的设置声明、当前值与混合字段。 */
+  readSettings(ids: ReadonlyArray<string>): SettingsReading {
+    return this.dependencies.document.readSettings(ids)
+  }
+
+  /** 原子应用一份设置 patch，作为一步历史提交。 */
+  applySettings(ids: ReadonlyArray<string>, patch: SettingsPatch): ReadonlyArray<DrawingObject> {
+    return this.history.run(() => this.dependencies.document.applySettings(ids, patch))
+  }
+
+  /** 开始设置预览：文档实时变化，但历史与自动保存要等提交。 */
+  beginSettingsPreview(): void {
+    this.history.beginPreview()
+  }
+
+  /** 预览期间直接写文档，不产生历史记录。 */
+  previewSettings(ids: ReadonlyArray<string>, patch: SettingsPatch): ReadonlyArray<DrawingObject> {
+    if (!this.history.isPreviewing()) {
+      throw new Error('Drawing settings preview is not active')
+    }
+    return this.dependencies.document.applySettings(ids, patch)
+  }
+
+  /** 结束设置预览并把全部改动合并成一步历史。 */
+  commitSettingsPreview(): void {
+    this.history.commitPreview()
+  }
+
+  /** 丢弃设置预览并恢复打开前快照。 */
+  cancelSettingsPreview(): void {
+    this.history.cancelPreview()
+  }
+
+  /** 当前是否处于设置预览事务。 */
+  isSettingsPreviewing(): boolean {
+    return this.history.isPreviewing()
   }
 
   /**

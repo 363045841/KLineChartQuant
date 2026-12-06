@@ -2,8 +2,9 @@
 
 import type { DrawingObjectInput } from '@363045841yyt/klinechart-plot-contracts'
 import { applyDrawingPatch, createDrawingObjectApi } from '@363045841yyt/klinechart-plot-contracts'
-import { DRAWING_ERROR_CODES, KLineChartError } from '@/errors.js'
+import { DRAWING_ERROR_CODES, GENERIC_ERROR_CODES, KLineChartError } from '@/errors.js'
 import { batch } from '@/foundation/reactivity/signal.js'
+import type { SettingsPatch, SettingsReading } from '@/foundation/settings/index.js'
 import { DEFAULT_DRAWING_FILL_OPACITY } from '@/foundation/tokens/index.js'
 import { generateUUID } from '@/foundation/utils/uuid.js'
 import type { DrawingDocumentSnapshot } from '../../history/types.js'
@@ -12,31 +13,24 @@ import { requireDrawingType } from '../../shape/registry.js'
 import type { AnchorStorage } from '../../shape/types.js'
 import type { DrawingKind, DrawingObject, PersistedDrawingAnchor } from '../../types.js'
 import type {
-  BatchDrawingPatch,
   CreateDrawingInput,
   DrawingAnchorCommandInput,
   DrawingDocumentDependencies,
   DrawingDuplicatePlacement,
-  DrawingStyleKey,
   UpdateDrawingPatch,
 } from '../types.js'
+import { isAnchorStorageValid } from './anchorValidation.js'
 import { areAnchorsIdentical, isDrawingLocked, isDrawingMovementLocked } from './drawingAccess.js'
 import { drawingKindDefaultLabels, drawingSupportsFill } from './drawingKindSpecs.js'
 import { normalizeCurrentDrawing, normalizeImportedDrawing } from './drawingNormalization.js'
 import { belongsToDrawingSymbol, bindDrawingSymbol } from './drawingScope.js'
+import {
+  applyDrawingSettings,
+  drawingSettingsSchemaFor,
+  readDrawingSettings,
+} from './drawingSettings.js'
 import { materializeDrawingAnchors } from './materializeAnchors.js'
 
-/** 可批量修改的样式字段全集 */
-const DRAWING_STYLE_KEYS: ReadonlyArray<DrawingStyleKey> = [
-  'stroke',
-  'strokeWidth',
-  'strokeStyle',
-  'fill',
-  'fillOpacity',
-  'pointRadius',
-  'textColor',
-  'fontSize',
-]
 /** 已确认图元的唯一 CRUD 入口。 */
 /** 水平线锚点只保存价格。 */
 function resolveHorizontalAnchor(input: DrawingAnchorCommandInput): PersistedDrawingAnchor {
@@ -45,22 +39,6 @@ function resolveHorizontalAnchor(input: DrawingAnchorCommandInput): PersistedDra
     type: 'horizontal',
     price: requireAnchorPrice(input.price),
   }
-}
-
-/** 按锚点槽位的存储语义校验坐标，不在文档层按 kind 分派。 */
-function isAnchorStorageValid(anchor: PersistedDrawingAnchor, storage: AnchorStorage): boolean {
-  if (storage === 'horizontal') {
-    return anchor.type === 'horizontal' && Number.isFinite(anchor.price)
-  }
-  if (storage === 'vertical') {
-    return anchor.type === 'vertical' && Number.isFinite(Number(anchor.time))
-  }
-  return (
-    anchor.type !== 'horizontal' &&
-    anchor.type !== 'vertical' &&
-    Number.isFinite(anchor.price) &&
-    Number.isFinite(Number(anchor.time))
-  )
 }
 
 /** 校验锚点价格为有限数；缺失与非有限值都按同一种领域错误处理。 */
@@ -280,37 +258,25 @@ export class DrawingDocument {
     return anchors.every((anchor, index) => isAnchorStorageValid(anchor, slots[index]!.storage))
   }
 
-  /** 返回一批图元共同拥有的样式字段。 */
-  getBatchStyleKeys(ids: ReadonlyArray<string>): ReadonlyArray<DrawingStyleKey> {
-    const drawings = this.getDrawingsByIds(ids)
-    if (drawings.length === 0) return Object.freeze([])
-    // 通道类的填充能力由 kind 固有（渲染端必有 area 图元，fill 缺省时从 stroke 派生），
-    // 因此全通道类集合的 fill 总是可批量修改，不依赖 style 上是否显式存在该键。
-    const fillSupported = drawings.every((drawing) => drawingSupportsFill(drawing.kind))
-    return Object.freeze(
-      DRAWING_STYLE_KEYS.filter(
-        (key) =>
-          (key === 'fill' && fillSupported) ||
-          drawings.every((drawing) => drawing.style[key] !== undefined),
-      ),
-    )
+  /** 读取一批图元的设置声明、当前值与混合字段。 */
+  readSettings(ids: ReadonlyArray<string>): SettingsReading {
+    return readDrawingSettings(this.getDrawingsByIds(ids))
   }
 
-  /** 原子更新多个图元的公共属性；样式字段不合法时整批不写，锁定图元同样接受。 */
-  updateBatch(ids: ReadonlyArray<string>, patch: BatchDrawingPatch): ReadonlyArray<DrawingObject> {
+  /** 原子应用一份设置 patch；路径必须属于这批图元共有的设置声明。 */
+  applySettings(ids: ReadonlyArray<string>, patch: SettingsPatch): ReadonlyArray<DrawingObject> {
     const drawings = this.getDrawingsByIds(ids)
     if (drawings.length === 0) return Object.freeze([])
-
-    const style = patch.style
-    const supportedStyleKeys = new Set(this.getBatchStyleKeys(ids))
-    if (
-      style !== undefined &&
-      Object.keys(style).some((key) => !supportedStyleKeys.has(key as DrawingStyleKey))
-    ) {
-      return Object.freeze([])
+    const allowed = new Set(drawingSettingsSchemaFor(drawings).fields.map((field) => field.path))
+    const unknown = Object.keys(patch).find((path) => !allowed.has(path))
+    if (unknown !== undefined) {
+      throw new KLineChartError(
+        GENERIC_ERROR_CODES.INVALID_PARAM,
+        `Setting '${unknown}' is not available for this selection.`,
+        { details: { path: unknown } },
+      )
     }
-
-    return this.objects.updateMany(drawings.map((drawing) => applyDrawingPatch(drawing, patch)))
+    return this.objects.updateMany(drawings.map((drawing) => applyDrawingSettings(drawing, patch)))
   }
 
   /**

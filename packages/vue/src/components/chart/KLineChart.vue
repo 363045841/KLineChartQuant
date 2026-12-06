@@ -344,12 +344,10 @@
     <DrawingSettingsDialog
       v-if="editingDrawing"
       :show="showDrawingSettingsDialog"
-      :drawing="editingDrawing"
-      :editable-style-keys="editingDrawingStyleKeys"
-      @update-style="onUpdateEditingDrawingStyle"
-      @update-text="onUpdateEditingDrawingText"
-      @update-params="onUpdateEditingDrawingParams"
-      @close="showDrawingSettingsDialog = false"
+      :drawings="editingDrawing ? [editingDrawing] : []"
+      @preview="onPreviewEditingDrawingSettings"
+      @confirm="onConfirmEditingDrawingSettings"
+      @cancel="onCancelEditingDrawingSettings"
     />
     <DrawingTemplateSaveDialog
       :show="showCanvasTemplateSave"
@@ -462,13 +460,10 @@
     type LegendTemplateContext,
     MAIN_PANE_ID,
     type RendererBackendRuntime,
+    type SettingsPatch,
     TIME_SHARE_PERIOD,
   } from '@363045841yyt/klinechart-core/controllers'
   import { bindChartInput, type ChartInputHooks } from '@363045841yyt/klinechart-core/input'
-  import AlertLinesOverlay from '@vue-src/components/alert/AlertLinesOverlay.vue'
-  import AlertRuleEditor from '@vue-src/components/alert/AlertRuleEditor.vue'
-  import PriceAlertDialog from '@vue-src/components/alert/PriceAlertDialog.vue'
-  import { useChartAlerts } from '@vue-src/composables/alerts/useChartAlerts.js'
   import {
     isKLineAdjustment,
     KLINE_PERIODS,
@@ -476,6 +471,10 @@
     KLinePeriod,
   } from '@363045841yyt/klinechart-core/market-data'
   import { BRAND_MARK_PATH, BRAND_MARK_VIEWBOX, BRAND_NAME } from '@vue-src/brandMark.js'
+  import AlertLinesOverlay from '@vue-src/components/alert/AlertLinesOverlay.vue'
+  import AlertRuleEditor from '@vue-src/components/alert/AlertRuleEditor.vue'
+  import PriceAlertDialog from '@vue-src/components/alert/PriceAlertDialog.vue'
+  import { useChartAlerts } from '@vue-src/composables/alerts/useChartAlerts.js'
   import { useAggregationSources } from '@vue-src/composables/market/useAggregationSources.js'
   import { provideMarketDataContext } from '@vue-src/composables/market/useMarketDataContext.js'
   import { useMarketDataSourceCatalog } from '@vue-src/composables/market/useMarketDataSourceCatalog.js'
@@ -714,7 +713,11 @@
   )
   /** 主品种是否已选定；没有品种时导航按钮没有可操作对象。 */
   const hasPrimarySymbol = computed(() => controllerSymbols.value.length > 0)
-  const layoutSaveError = useControllerSignal(controller, (ctrl) => ctrl.layoutSaveError, () => null)
+  const layoutSaveError = useControllerSignal(
+    controller,
+    (ctrl) => ctrl.layoutSaveError,
+    () => null,
+  )
 
   const symbolCatalog = useControllerSignal(
     controller,
@@ -1059,8 +1062,8 @@
     closeEditor: closeAlertEditor,
   } = useChartAlerts(
     controller,
-    () => isTimeShareView.value ? undefined : controllerSymbols.value[0],
-    () => appRuntime ? appRuntime.alerts.value : null,
+    () => (isTimeShareView.value ? undefined : controllerSymbols.value[0]),
+    () => (appRuntime ? appRuntime.alerts.value : null),
     props.runtime.definitions,
     () => controller.value?.data.peek().at(-1),
   )
@@ -1231,6 +1234,7 @@
     setMagnetMode,
     continuousDrawing,
     setContinuousDrawing,
+    selectedDrawingIds,
     selectedDrawings,
     selectedDrawingStyleKeys,
     drawings,
@@ -1267,42 +1271,47 @@
     openSave: openCanvasTemplateSave,
     save: saveCanvasTemplate,
     saveExisting: saveCanvasTemplateExisting,
-  } = useCanvasDrawingTemplates(
-    selectedDrawings,
-    selectedDrawingStyleKeys,
-    onUpdateDrawingStyle,
-    updateDrawingLabel,
-  )
+  } = useCanvasDrawingTemplates(selectedDrawings, onApplyDrawingSettings)
   const editingDrawing = computed(() =>
     drawings.value.find((drawing) => drawing.id === editingDrawingId.value),
   )
-  const editingDrawingStyleKeys = computed(() =>
-    editingDrawingId.value
-      ? (controller.value?.getBatchStyleKeys([editingDrawingId.value]) ?? [])
-      : [],
-  )
 
-  function onUpdateEditingDrawingStyle(style: Partial<DrawingStyle>) {
-    if (editingDrawing.value) controller.value?.updateBatch([editingDrawing.value.id], { style })
+  /** 所有图元设置走同一个 patch 入口；样式、参数、文本、点位不再分路。 */
+  function onApplyDrawingSettings(patch: SettingsPatch) {
+    const ids = selectedDrawingIds.value
+    if (ids.length === 0) return
+    controller.value?.applyDrawingSettings(ids, patch)
   }
-  function onUpdateEditingDrawingParams(params: Record<string, unknown>) {
+
+  /** 设置弹窗的每次编辑先实时写 Core，取消时由 History 恢复快照。 */
+  function onPreviewEditingDrawingSettings(patch: SettingsPatch) {
     const drawing = editingDrawing.value
     if (!drawing) return
-    controller.value?.updateDrawing({ ...drawing, params })
+    controller.value?.previewDrawingSettings([drawing.id], patch)
+  }
+  function onConfirmEditingDrawingSettings() {
+    controller.value?.commitDrawingSettingsPreview()
+    showDrawingSettingsDialog.value = false
+  }
+  function onCancelEditingDrawingSettings() {
+    controller.value?.cancelDrawingSettingsPreview()
+    showDrawingSettingsDialog.value = false
   }
   function openDrawingSettings(drawingId: string) {
+    const ctrl = controller.value
+    if (!ctrl || !drawings.value.some((drawing) => drawing.id === drawingId)) return
+    if (ctrl.isDrawingSettingsPreviewing()) ctrl.cancelDrawingSettingsPreview()
+    ctrl.beginDrawingSettingsPreview()
     editingDrawingId.value = drawingId
     showDrawingSettingsDialog.value = true
   }
-  function onUpdateEditingDrawingText(
-    target: DrawingLineLabelTarget['target'],
-    text: string,
-    position: 'start' | 'center' | 'end',
-  ) {
-    const drawing = editingDrawing.value
-    if (!drawing) return
-    updateDrawingLabel(drawing.id, target, text, position)
-  }
+
+  watch(editingDrawing, (drawing) => {
+    if (!drawing && showDrawingSettingsDialog.value) {
+      controller.value?.cancelDrawingSettingsPreview()
+      showDrawingSettingsDialog.value = false
+    }
+  })
   const lineLabelTarget = shallowRef<DrawingLineLabelTarget | null>(null)
   const lineLabelInput = ref<HTMLInputElement | null>(null)
   const lineLabelDraft = ref('')
@@ -1645,9 +1654,10 @@
       const y = event.clientY - rect.top
       const pane = paneAxisItems.value.find((item) => item.id === MAIN_PANE_ID)
       const chart = controller.value
-      const price = chart && pane && y >= pane.top && y < pane.top + pane.height
-        ? chart.yToPrice(MAIN_PANE_ID, y - pane.top)
-        : null
+      const price =
+        chart && pane && y >= pane.top && y < pane.top + pane.height
+          ? chart.yToPrice(MAIN_PANE_ID, y - pane.top)
+          : null
       captureContextMenuPrice(price)
     }
     chartMenu.anchorAt(event.clientX, event.clientY)
@@ -1941,6 +1951,7 @@
     applyLegendRenderMode(controller.value, false)
     const ctrl = controller.value
     if (ctrl) {
+      if (ctrl.isDrawingSettingsPreviewing()) ctrl.cancelDrawingSettingsPreview()
       controller.value = null
       ctrl.dispose()
     }

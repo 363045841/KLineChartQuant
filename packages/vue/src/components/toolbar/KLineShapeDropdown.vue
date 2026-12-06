@@ -33,7 +33,7 @@
   // Core 设置 key；分组标题与触发器提示都取自该定义，避免与 Core 文案重复维护。
   const KLINE_SHAPE_SETTING_KEY = 'klineShape'
   const klineShapeSetting = DEFAULT_SETTINGS.find(
-    (setting) => setting.key === KLINE_SHAPE_SETTING_KEY,
+    (setting) => setting.path === KLINE_SHAPE_SETTING_KEY,
   )
   // Core 未注册该设置时保持空态，不以非空断言掩盖契约漂移。
   const settingLabel = klineShapeSetting?.label ?? ''

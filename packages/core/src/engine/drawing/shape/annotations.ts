@@ -134,7 +134,7 @@ export class LabelType extends BaseDrawingType {
   readonly group = 'annotations'
 
   override styleSpec() {
-    return defaultStyleSpec({ editable: [] })
+    return defaultStyleSpec({ stroke: false, text: true })
   }
 
   override anchorSpec(): AnchorSpec {

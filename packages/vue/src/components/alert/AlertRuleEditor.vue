@@ -55,7 +55,7 @@
   )
   const scriptValues = computed<ParamValues>(() => {
     const values: ParamValues = {}
-    for (const input of props.editor.script.inputs) values[input.key] = input.default
+    for (const input of props.editor.script.inputs) values[input.path] = input.default
     for (const [key, value] of Object.entries(props.editor.rule.inputs)) {
       if (typeof value === 'number' || typeof value === 'string' || typeof value === 'boolean') values[key] = value
     }

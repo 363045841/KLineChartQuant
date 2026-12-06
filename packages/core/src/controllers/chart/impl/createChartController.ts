@@ -201,7 +201,8 @@ export async function createChartController(opts: ChartMountOptions): Promise<Ch
   let disposed = false
   const isDisposed = () => disposed
   const dataMethods = createDataMethods(chart, isDisposed)
-  const drawingMethods = createDrawingMethods(chart, isDisposed)
+  let scheduleSettingsAutoSave = () => {}
+  const drawingMethods = createDrawingMethods(chart, isDisposed, () => scheduleSettingsAutoSave())
   const chartMethods = createChartMethods(chart, runtime.definitions, isDisposed)
   let mountSymbol = opts.symbols?.[0]
   const layoutManager = new LayoutManager(
@@ -212,11 +213,16 @@ export async function createChartController(opts: ChartMountOptions): Promise<Ch
       // 布局只提交状态；指标定义异步加载，行情与视口由图表层自行补齐。
       applyLayout: (document) => {
         if (isDisposed()) throw new Error('图表已销毁')
+        drawingMethods.cancelDrawingSettingsPreview()
         const initialSymbol = mountSymbol
         mountSymbol = undefined
         void chart.applyLayout(
           initialSymbol
-            ? { ...document, currentSymbol: layoutSymbolFromSpec(initialSymbol), unreadableSymbol: undefined }
+            ? {
+                ...document,
+                currentSymbol: layoutSymbolFromSpec(initialSymbol),
+                unreadableSymbol: undefined,
+              }
             : document,
           initialSymbol,
         )
@@ -235,6 +241,7 @@ export async function createChartController(opts: ChartMountOptions): Promise<Ch
       legacyLayoutSymbol: opts.legacyLayoutSymbol,
     },
   )
+  scheduleSettingsAutoSave = () => layoutManager.scheduleAutoSave()
   await layoutManager.initialize()
   if (mountSymbol) {
     const initialSymbol = mountSymbol
@@ -264,9 +271,13 @@ export async function createChartController(opts: ChartMountOptions): Promise<Ch
       chart.layoutInputs.favoriteIndicatorIds,
       chart.layoutInputs.paneWorkspaces,
       chart.layoutInputs.settings,
-      chart.layoutInputs.drawings,
       chart.layoutInputs.systemObjects,
     ].map((signal) => signal.subscribe(() => layoutManager.scheduleAutoSave())),
+    // 设置预览会逐次写图元；事务结束才允许自动保存，避免中间态落盘。
+    chart.layoutInputs.drawings.subscribe(() => {
+      if (drawingMethods.isDrawingSettingsPreviewing()) return
+      layoutManager.scheduleAutoSave()
+    }),
     // 价格轴与视口在手势内逐帧变化：静止后先记录当前视口，再比较布局。
     ...[chart.uiState.paneRanges, chart.navigation].map((signal) =>
       signal.subscribe(() => layoutManager.scheduleCoalescedAutoSave()),

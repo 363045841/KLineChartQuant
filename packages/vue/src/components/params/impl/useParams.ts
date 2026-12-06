@@ -1,4 +1,5 @@
-/** 参数编辑草稿：维护草稿值、可见参数与重置。 */
+/** 参数编辑草稿：维护草稿值、可见参数与重置；可见性走通用设置条件。 */
+import { settingVisible } from '@363045841yyt/klinechart-core'
 import { computed, ref, watch } from 'vue'
 import type { ParamsDraftInput, ParamValues } from '../types.js'
 
@@ -8,12 +9,7 @@ export function useParams(props: ParamsDraftInput) {
   const showDescription = ref(true)
   // 使用草稿值推导可见项，切换模式立即生效，并保留隐藏参数的编辑值。
   const visibleParams = computed(() =>
-    props.params.filter((param) => {
-      const condition = param.visibleWhen
-      if (!condition) return true
-      const value = localValues.value[condition.key]
-      return value !== undefined && condition.values.includes(value)
-    }),
+    props.params.filter((param) => settingVisible(param, localValues.value)),
   )
 
   watch(
@@ -30,18 +26,17 @@ export function useParams(props: ParamsDraftInput) {
     },
   )
 
-  /** 写入单个参数的草稿值。 */
-  function setValue(key: string, value: number | string | boolean): void {
-    localValues.value[key] = value
+  /** 写入单个参数的草稿值；非标量由领域校验拒绝，这里只收窄类型。 */
+  function setValue(path: string, value: unknown): void {
+    if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+      localValues.value[path] = value
+    }
   }
 
-  /** 将全部参数恢复为定义默认值；没有默认值也没有当前值的参数保持缺省。 */
+  /** 将全部参数恢复为定义默认值。 */
   function onReset(): void {
     const defaults: ParamValues = {}
-    for (const param of props.params) {
-      const value = param.default ?? props.values[param.key]
-      if (value !== undefined) defaults[param.key] = value
-    }
+    for (const param of props.params) defaults[param.path] = param.default
     localValues.value = defaults
   }
 

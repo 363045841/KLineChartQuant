@@ -34,8 +34,8 @@ import type { ChartToolDefinition } from '../types.js'
 const MA_DEFINITION: ChartAgentIndicatorDefinition = {
   indicator: 'MA',
   inputs: [
-    { key: 'period1', label: '周期 1', type: 'number', default: 5, min: 1 },
-    { key: 'period2', label: '周期 2', type: 'number', default: 10, min: 1 },
+    { path: 'period1', label: '周期 1', kind: 'number', default: 5, min: 1 },
+    { path: 'period2', label: '周期 2', kind: 'number', default: 10, min: 1 },
   ],
 }
 

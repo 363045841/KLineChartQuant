@@ -20,17 +20,17 @@
         v-bind="controlAttrs"
       />
     </BaseField>
-    <template #footer>
+    <template #footer-end>
       <BaseButton @click="emit('close')">取消</BaseButton>
-      <BaseButton :disabled="codes.length === 0" @click="onApply">应用</BaseButton>
+      <BaseButton variant="primary" :disabled="codes.length === 0" @click="onApply">应用</BaseButton>
     </template>
   </BaseModal>
 </template>
 
 <script setup lang="ts">
   import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
-  import BaseField from '@vue-src/components/common/form/BaseField.vue'
   import BaseModal from '@vue-src/components/common/dialog/BaseModal.vue'
+  import BaseField from '@vue-src/components/common/form/BaseField.vue'
   import BaseTextarea from '@vue-src/components/common/form/BaseTextarea.vue'
   import { computed, ref } from 'vue'
 

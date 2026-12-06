@@ -5,7 +5,7 @@ import {
   AGENT_DRAWING_KINDS,
   DRAWING_KIND_VALUES,
   drawingKindName,
-  drawingKindParamFields,
+  drawingKindSettings,
   drawingSupportsFill,
 } from '../impl/drawingKindSpecs'
 import { getDrawingInputAnchorCount, materializeDrawingAnchors } from '../impl/materializeAnchors'
@@ -57,16 +57,22 @@ describe('drawing kind specs', () => {
     ])
   })
 
-  it('参数声明由形状 codec 派生', () => {
-    expect(drawingKindParamFields('gann-box')).toEqual([
-      { key: 'levels', label: '档位', kind: 'levelList', ratioEditable: true },
+  it('参数声明由形状 codec 派生，并统一使用 params 路径', () => {
+    const paramsOf = (kind: Parameters<typeof drawingKindSettings>[0]) =>
+      drawingKindSettings(kind).fields.filter((field) => field.path.startsWith('params.'))
+    expect(paramsOf('gann-box')).toEqual([
+      expect.objectContaining({
+        path: 'params.levels',
+        kind: 'levelList',
+        ratioEditable: true,
+      }),
     ])
-    expect(drawingKindParamFields('trend-line')).toEqual([])
-    expect(drawingKindParamFields('date-price-range')).toEqual([
-      { key: 'showPrice', label: '显示价格', kind: 'boolean' },
-      { key: 'showDate', label: '显示时间', kind: 'boolean' },
+    expect(paramsOf('trend-line')).toEqual([])
+    expect(paramsOf('date-price-range').map((field) => [field.path, field.kind])).toEqual([
+      ['params.showPrice', 'boolean'],
+      ['params.showDate', 'boolean'],
     ])
-    expect(drawingKindParamFields('position').map((field) => field.kind)).toEqual([
+    expect(paramsOf('position').map((field) => field.kind)).toEqual([
       'number',
       'number',
       'boolean',

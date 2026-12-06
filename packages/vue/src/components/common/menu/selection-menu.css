@@ -26,7 +26,7 @@
   --control-button-height: var(--klc-space-24, 24px);
   --control-button-inline-padding: calc(var(--klc-space-8, 8px) + var(--klc-space-2, 2px));
   --control-button-radius: var(--klc-radius-xs, 4px);
-  --control-button-font-size: var(--klc-typography-font-size-md);
+  --control-button-font-size: var(--klc-text-copy-12-font-size, 12px);
   --control-button-justify: space-between;
   --control-button-active-background: var(--klc-color-ui-hover);
   --control-button-focus-shadow: none;

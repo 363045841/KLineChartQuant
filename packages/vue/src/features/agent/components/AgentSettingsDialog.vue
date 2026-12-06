@@ -89,60 +89,13 @@
           </aside>
 
           <div class="provider__detail">
-            <!-- 连接 -->
+            <!-- 连接：字段声明与控件渲染都走通用设置契约。 -->
             <section class="card connection">
-              <label class="field">
-                <span class="field__label">{{ text.apiProtocol }}</span>
-                <DropMenu
-                  :label="text.apiProtocol"
-                  :groups="protocolGroups"
-                  class="protocol-control"
-                  fill
-                  @select="selectProtocol"
-                >
-                  <template #trigger>
-                    <span class="selection-menu__value">{{ selectedProtocolLabel }}</span>
-                    <IconChevronDown class="selection-menu__chevron" aria-hidden="true" />
-                  </template>
-                </DropMenu>
-              </label>
-              <label class="field">
-                <span class="field__label">{{ text.baseUrl }}</span>
-                <BaseInput
-                  v-model="providerSettings.draft.baseUrl"
-                  variant="underline"
-                  autocomplete="off"
-                  spellcheck="false"
-                  @blur="providerSettings.saveConnection()"
-                />
-              </label>
-              <label class="field">
-                <span class="field__label">{{ text.apiKey }}</span>
-                <BaseInput
-                  v-model="providerSettings.draft.apiKey"
-                  type="password"
-                  variant="underline"
-                  autocomplete="new-password"
-                  :placeholder="
-                    providerSettings.snapshot?.credentialPresent
-                      ? MASKED_SECRET_PLACEHOLDER
-                      : text.apiKeyPlaceholder
-                  "
-                  @blur="providerSettings.saveConnection()"
-                />
-              </label>
-              <label class="field">
-                <span class="field__label">{{ text.additionalHeaders }}</span>
-                <BaseTextarea
-                  v-model="providerSettings.draft.headers"
-                  class="field__mono"
-                  variant="underline"
-                  size="sm"
-                  spellcheck="false"
-                  :placeholder="text.additionalHeadersPlaceholder"
-                  @blur="providerSettings.saveConnection()"
-                />
-              </label>
+              <SettingsForm
+                :fields="connectionFields"
+                :values="connectionValues"
+                @update="updateConnectionField"
+              />
             </section>
 
             <!-- 模型 -->
@@ -336,6 +289,7 @@
   import { useTabPanel } from '@vue-src/components/common/tabs/useTabPanel.js'
   import '@vue-src/components/common/menu/selection-menu.css'
 
+  import type { SettingField } from '@363045841yyt/klinechart-core'
   import BaseChip from '@vue-src/components/common/BaseChip.vue'
   import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
@@ -347,6 +301,7 @@
   import DropMenu, { type DropMenuGroup } from '@vue-src/components/common/menu/DropMenu.vue'
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
   import BaseTabs from '@vue-src/components/common/tabs/BaseTabs.vue'
+  import SettingsForm from '@vue-src/components/settings/impl/SettingsForm.vue'
   import { computed, ref, watch } from 'vue'
   import IconAlertTriangle from '~icons/tabler/alert-triangle'
   import IconChevronDown from '~icons/tabler/chevron-down'
@@ -426,20 +381,59 @@
   const profileNameDialogError = computed(
     () => props.providerSettings.profileNameError?.message ?? '',
   )
-  /** 协议选项不需要分组标题，空 label 让 DropMenu 省略分组行。 */
-  const protocolGroups = computed<DropMenuGroup[]>(() => [
+  /** 连接表单的声明：控件、密钥与提交时机都由字段自带。 */
+  const connectionFields = computed<readonly SettingField[]>(() => [
     {
-      id: 'protocol',
-      label: '',
-      items: PROVIDER_API_PROTOCOLS.map((protocol) => ({
-        id: protocol,
+      path: 'protocol',
+      label: text.value.apiProtocol,
+      kind: 'select',
+      options: PROVIDER_API_PROTOCOLS.map((protocol) => ({
+        value: protocol,
         label: protocolLabel(protocol),
-        checked: protocol === props.providerSettings.draft.protocol,
-        selection: 'radio',
       })),
     },
+    {
+      path: 'baseUrl',
+      label: text.value.baseUrl,
+      kind: 'text',
+      commit: 'blur',
+      placeholder: 'https://api.example.com/v1',
+    },
+    {
+      path: 'apiKey',
+      label: text.value.apiKey,
+      kind: 'text',
+      secret: true,
+      commit: 'blur',
+      placeholder: props.providerSettings.snapshot?.credentialPresent
+        ? MASKED_SECRET_PLACEHOLDER
+        : text.value.apiKeyPlaceholder,
+    },
+    {
+      path: 'headers',
+      label: text.value.additionalHeaders,
+      kind: 'textarea',
+      commit: 'blur',
+      placeholder: text.value.additionalHeadersPlaceholder,
+    },
   ])
-  const selectedProtocolLabel = computed(() => protocolLabel(props.providerSettings.draft.protocol))
+
+  const connectionValues = computed(() => ({
+    protocol: props.providerSettings.draft.protocol,
+    baseUrl: props.providerSettings.draft.baseUrl,
+    apiKey: props.providerSettings.draft.apiKey,
+    headers: props.providerSettings.draft.headers,
+  }))
+
+  /** 单字段写入后沿用原有保存时机：协议立即保存，文本在失焦时保存。 */
+  function updateConnectionField(path: string, value: unknown): void {
+    const draft = props.providerSettings.draft
+    if (path === 'protocol') props.providerSettings.setProtocol(String(value))
+    else if (path === 'baseUrl') draft.baseUrl = String(value)
+    else if (path === 'apiKey') draft.apiKey = String(value)
+    else if (path === 'headers') draft.headers = String(value)
+    void props.providerSettings.saveConnection()
+  }
   const profileOptions = computed(() =>
     props.providerSettings.profiles.map((profile) => ({
       value: profile.id,
@@ -487,17 +481,6 @@
       'openai-completions': text.value.openAiCompletions,
       'openai-responses': text.value.openAiResponses,
     }[protocol]
-  }
-
-  /** 更新协议并立即保存连接，避免协议草稿与已保存连接不一致。 */
-  function updateProtocol(value: string): void {
-    props.providerSettings.setProtocol(value)
-    void props.providerSettings.saveConnection()
-  }
-
-  /** 菜单选中协议；值域由 PROVIDER_API_PROTOCOLS 保证，草稿校验仍在 store 内完成。 */
-  function selectProtocol(_groupId: string, itemId: string): void {
-    updateProtocol(itemId)
   }
 
   /** 判断下拉返回的字符串是否为受支持的界面语言。 */
@@ -944,7 +927,7 @@
   }
 
   .tool__text strong {
-    font-size: var(--klc-text-copy-13-font-size, 13px);
+    font-size: var(--klc-text-copy-12-font-size, 12px);
   }
 
   .tool__text small {

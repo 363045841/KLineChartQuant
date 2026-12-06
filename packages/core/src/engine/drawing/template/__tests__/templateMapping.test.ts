@@ -1,76 +1,52 @@
 /**
- * 模板字段映射用例：可保存字段解析、抓取与应用。
+ * 模板字段映射用例：模板就是 schema 的 persistable 设置快照。
  */
 
 import { describe, expect, it } from 'vitest'
 
 import { createDrawingObject } from '../../__tests__/helpers/drawingTestKit.js'
-import {
-  captureDrawingTemplate,
-  captureTemplateStyle,
-  drawingTemplateLabel,
-  resolveTemplateLabel,
-  resolveTemplateStyle,
-  subsetTemplateStyle,
-  templateStyleFields,
-} from '../impl/templateMapping.js'
+import { drawingKindSettings } from '../../model/impl/drawingKindSpecs.js'
+import { captureDrawingTemplate, templateSettingsFor } from '../impl/templateMapping.js'
 
 describe('templateMapping', () => {
-  it('可保存字段取 Core 可编辑字段与模板字段的交集', () => {
-    expect(templateStyleFields(['stroke', 'fill', 'strokeWidth'])).toEqual([
-      'stroke',
-      'fill',
-      'strokeWidth',
-    ])
-    // fillOpacity / fontSize 等非模板字段被过滤。
-    expect(templateStyleFields(['stroke', 'fillOpacity', 'fontSize'])).toEqual(['stroke'])
+  it('抓取 schema 标记为可持久化的设置，不保存文字、点位与可见性', () => {
+    const drawing = createDrawingObject({
+      id: 'range',
+      kind: 'date-price-range',
+      params: { showPrice: false, showDate: true },
+      labels: { line: { text: '区间', position: 'end' } },
+      style: { stroke: '#123456', strokeWidth: 2 },
+    })
+    const template = captureDrawingTemplate('命名', drawing)
+    expect(template?.name).toBe('命名')
+    expect(template?.settings).toMatchObject({
+      'style.stroke': '#123456',
+      'style.strokeWidth': 2,
+      'params.showPrice': false,
+      'params.showDate': true,
+    })
+    expect(template?.settings).not.toHaveProperty('labels')
+    expect(template?.settings).not.toHaveProperty('anchors')
+    expect(template?.settings).not.toHaveProperty('visible')
   })
 
-  it('抓取时颜色缺失回退到线条色', () => {
-    const drawing = createDrawingObject({ id: 'a', style: { stroke: '#123456', strokeWidth: 2 } })
-    expect(captureDrawingTemplate('命名', drawing, ['stroke', 'fill', 'strokeWidth'])).toEqual({
-      name: '命名',
-      style: { stroke: '#123456', fill: '#123456', strokeWidth: 2 },
+  it('应用模板时只保留当前 schema 可持久化的字段', () => {
+    const schema = drawingKindSettings('date-price-range')
+    const patch = templateSettingsFor(
+      {
+        name: 't',
+        settings: {
+          'style.stroke': '#111111',
+          'params.showPrice': false,
+          labels: { line: { text: '不应进入', position: 'start' } },
+          unknown: 1,
+        },
+      },
+      schema,
+    )
+    expect(patch).toEqual({
+      'style.stroke': '#111111',
+      'params.showPrice': false,
     })
-    expect(captureTemplateStyle(drawing, ['fill'])).toEqual({ fill: '#123456' })
-  })
-
-  it('只取允许写入的字段，缺失字段跳过', () => {
-    const template = { name: 't', style: { stroke: '#111111', strokeWidth: 4 } }
-    expect(subsetTemplateStyle(template, ['stroke', 'strokeWidth'])).toEqual({
-      stroke: '#111111',
-      strokeWidth: 4,
-    })
-    expect(subsetTemplateStyle(template, ['fill', 'strokeStyle'])).toEqual({})
-  })
-
-  it('文本目标由图元已存在的标签决定，不依赖 UI 配置', () => {
-    const areaLabeled = createDrawingObject({
-      id: 'rectangle',
-      kind: 'rectangle',
-      labels: { inside: { text: '区域', position: 'end' } },
-    })
-    expect(drawingTemplateLabel(areaLabeled)).toEqual({
-      target: 'inside',
-      label: { text: '区域', position: 'end' },
-    })
-    expect(drawingTemplateLabel(createDrawingObject({ id: 'empty' }))).toBeNull()
-  })
-
-  it('应用模板时同步已有文本的位置，没有文本则不动', () => {
-    const template = { name: 't', style: { stroke: '#111111' }, labelPosition: 'end' as const }
-    const withText = createDrawingObject({
-      id: 'trend',
-      labels: { line: { text: '注记', position: 'start' } },
-    })
-    expect(resolveTemplateStyle(template, ['stroke'])).toEqual({ stroke: '#111111' })
-    expect(resolveTemplateLabel(template, withText)).toEqual({
-      target: 'line',
-      text: '注记',
-      position: 'end',
-    })
-
-    const withoutText = createDrawingObject({ id: 'plain' })
-    expect(resolveTemplateLabel(template, withoutText)).toBeNull()
   })
 })

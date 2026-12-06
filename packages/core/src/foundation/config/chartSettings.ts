@@ -11,6 +11,8 @@ import {
   FOOTPRINT_TEXT_MODES,
   FOOTPRINT_TEXT_OPTIONS,
 } from '../../components/footprint/types.js'
+import type { SettingField, SettingValue } from '../settings/index.js'
+import { settingVisible } from '../settings/index.js'
 import { AXIS_TYPE_NONE, ScaleType } from '../types/scaleType.js'
 
 export { ScaleType } from '../types/scaleType.js'
@@ -23,22 +25,10 @@ export {
 } from './priceAxisRangeMode.js'
 export type { AutoPriceAxisRangeMode } from './priceAxisRangeMode.js'
 
-export interface SettingItem {
-  key: string
-  label: string
-  type: 'boolean' | 'select' | 'number'
+export interface SettingItem extends Omit<SettingField, 'kind'> {
+  readonly kind: 'boolean' | 'select' | 'number'
   /** 默认值；可为函数以惰性求值（如 rendererBackend 由能力探测提供）。 */
-  default: boolean | string | number | (() => boolean | string | number)
-  group?: string
-  options?: readonly { readonly value: string; readonly label: string }[]
-  min?: number
-  max?: number
-  step?: number
-  /** 所有条件满足时显示该设置；只控制编辑入口。 */
-  visibleWhen?: readonly {
-    readonly key: string
-    readonly values: readonly (string | number | boolean)[]
-  }[]
+  readonly default: SettingValue | (() => SettingValue)
 }
 
 export { getDeviceEnvironment, getDeviceType } from '../device/impl/deviceEnvironment.js'
@@ -108,14 +98,14 @@ export function resolveKLineGapRatio(density: KLineDensity | undefined): number 
 }
 
 /** 默认设置配置 */
-const FOOTPRINT_VISIBLE_WHEN = [{ key: 'klineShape', values: [FOOTPRINT_SHAPE] }]
+const FOOTPRINT_VISIBLE_WHEN = [{ path: 'klineShape', in: [FOOTPRINT_SHAPE] }]
 
 /** 默认设置配置；工具栏、设置面板与持久化共用。 */
 export const DEFAULT_SETTINGS = [
   {
-    key: 'klineShape',
+    path: 'klineShape',
     label: 'K 线形态',
-    type: 'select',
+    kind: 'select',
     default: 'candlestick',
     group: 'toolbar',
     // 哪些形态画成空心主体由 HOLLOW_BODY_KLINE_SHAPES 声明，不在选项里就地表达。
@@ -130,92 +120,92 @@ export const DEFAULT_SETTINGS = [
     ],
   },
   {
-    key: 'footprintRowMode',
+    path: 'footprintRowMode',
     label: '分行方式',
-    type: 'select',
+    kind: 'select',
     group: 'footprint',
     default: FOOTPRINT_DEFAULT_PARAMS.rowMode,
     options: FOOTPRINT_ROW_MODE_OPTIONS,
-    visibleWhen: FOOTPRINT_VISIBLE_WHEN,
+    when: FOOTPRINT_VISIBLE_WHEN,
   },
   {
-    key: 'footprintRowPeriod',
+    path: 'footprintRowPeriod',
     label: '振幅周期',
-    type: 'number',
+    kind: 'number',
     group: 'footprint',
     default: FOOTPRINT_DEFAULT_PARAMS.rowPeriod,
     min: 1,
     step: 1,
-    visibleWhen: [
+    when: [
       ...FOOTPRINT_VISIBLE_WHEN,
       {
-        key: 'footprintRowMode',
-        values: [FOOTPRINT_ROW_MODES.AverageRange, FOOTPRINT_ROW_MODES.ATR],
+        path: 'footprintRowMode',
+        in: [FOOTPRINT_ROW_MODES.AverageRange, FOOTPRINT_ROW_MODES.ATR],
       },
     ],
   },
   {
-    key: 'footprintTargetRows',
+    path: 'footprintTargetRows',
     label: '目标行数',
-    type: 'number',
+    kind: 'number',
     group: 'footprint',
     default: FOOTPRINT_DEFAULT_PARAMS.targetRows,
     step: 1,
-    visibleWhen: [
+    when: [
       ...FOOTPRINT_VISIBLE_WHEN,
       {
-        key: 'footprintRowMode',
-        values: [FOOTPRINT_ROW_MODES.AverageRange, FOOTPRINT_ROW_MODES.ATR],
+        path: 'footprintRowMode',
+        in: [FOOTPRINT_ROW_MODES.AverageRange, FOOTPRINT_ROW_MODES.ATR],
       },
     ],
   },
   {
-    key: 'footprintTicksPerRow',
+    path: 'footprintTicksPerRow',
     label: '每行跳数',
-    type: 'number',
+    kind: 'number',
     group: 'footprint',
     default: FOOTPRINT_DEFAULT_PARAMS.ticksPerRow,
     min: 1,
     max: 100000,
     step: 1,
-    visibleWhen: [
+    when: [
       ...FOOTPRINT_VISIBLE_WHEN,
-      { key: 'footprintRowMode', values: [FOOTPRINT_ROW_MODES.Fixed] },
+      { path: 'footprintRowMode', in: [FOOTPRINT_ROW_MODES.Fixed] },
     ],
   },
   {
-    key: 'footprintImbalanceRatio',
+    path: 'footprintImbalanceRatio',
     label: '不平衡倍数',
-    type: 'number',
+    kind: 'number',
     group: 'footprint',
     default: FOOTPRINT_DEFAULT_PARAMS.imbalanceRatio,
     min: 1,
     max: 100,
     step: 1,
-    visibleWhen: FOOTPRINT_VISIBLE_WHEN,
+    when: FOOTPRINT_VISIBLE_WHEN,
   },
   {
-    key: 'footprintMetric',
+    path: 'footprintMetric',
     label: '数值口径',
-    type: 'select',
+    kind: 'select',
     group: 'footprint',
     default: FOOTPRINT_DEFAULT_PARAMS.metric,
     options: FOOTPRINT_METRIC_OPTIONS,
-    visibleWhen: FOOTPRINT_VISIBLE_WHEN,
+    when: FOOTPRINT_VISIBLE_WHEN,
   },
   {
-    key: 'footprintTextMode',
+    path: 'footprintTextMode',
     label: '文字模式',
-    type: 'select',
+    kind: 'select',
     group: 'footprint',
     default: FOOTPRINT_TEXT_MODES.BidAsk,
     options: FOOTPRINT_TEXT_OPTIONS,
-    visibleWhen: FOOTPRINT_VISIBLE_WHEN,
+    when: FOOTPRINT_VISIBLE_WHEN,
   },
   {
-    key: 'displayTimeZone',
+    path: 'displayTimeZone',
     label: '显示时区',
-    type: 'select',
+    kind: 'select',
     default: 'UTC',
     group: 'main',
     options: [
@@ -223,18 +213,18 @@ export const DEFAULT_SETTINGS = [
       { value: 'local', label: '本地' },
     ],
   },
-  { key: 'showGridLines', label: '显示网格', type: 'boolean', default: true, group: 'main' },
+  { path: 'showGridLines', label: '显示网格', kind: 'boolean', default: true, group: 'main' },
   {
-    key: 'showLastPriceCountdown',
+    path: 'showLastPriceCountdown',
     label: 'K线倒计时',
-    type: 'boolean',
+    kind: 'boolean',
     default: true,
     group: 'main',
   },
   {
-    key: 'mainRightAxisTypeSetting',
+    path: 'mainRightAxisTypeSetting',
     label: '主图右轴类型',
-    type: 'select',
+    kind: 'select',
     default: ScaleType.Linear,
     group: 'priceAxis',
     options: [
@@ -245,9 +235,9 @@ export const DEFAULT_SETTINGS = [
     ],
   },
   {
-    key: 'priceAxisPosition',
+    path: 'priceAxisPosition',
     label: '价格轴位置',
-    type: 'select',
+    kind: 'select',
     default: 'right',
     group: 'priceAxis',
     options: [
@@ -256,9 +246,9 @@ export const DEFAULT_SETTINGS = [
     ],
   },
   {
-    key: 'mainLeftAxisDisplaySetting',
+    path: 'mainLeftAxisDisplaySetting',
     label: '左轴显示',
-    type: 'select',
+    kind: 'select',
     default: 'none',
     group: 'priceAxis',
     options: [
@@ -268,9 +258,9 @@ export const DEFAULT_SETTINGS = [
     ],
   },
   {
-    key: 'klineDensity',
+    path: 'klineDensity',
     label: 'K 线密度',
-    type: 'select',
+    kind: 'select',
     default: KLINE_DENSITY.Standard,
     group: 'style',
     options: [
@@ -281,23 +271,23 @@ export const DEFAULT_SETTINGS = [
   },
   {
     // 只在日线以下周期生效；交易日归属由市场会话的 tradingDayStartMinute 决定。
-    key: 'showTradingDaySeparator',
+    path: 'showTradingDaySeparator',
     label: '交易日间隔',
-    type: 'boolean',
+    kind: 'boolean',
     default: true,
     group: 'style',
   },
   {
-    key: 'isAsiaMarket',
+    path: 'isAsiaMarket',
     label: '亚洲市场颜色（红涨绿跌）',
-    type: 'boolean',
+    kind: 'boolean',
     default: false,
     group: 'style',
   },
   {
-    key: 'rendererBackend',
+    path: 'rendererBackend',
     label: '渲染后端',
-    type: 'select',
+    kind: 'select',
     default: defaultRendererBackend,
     group: 'main',
     options: [
@@ -307,9 +297,9 @@ export const DEFAULT_SETTINGS = [
     ],
   },
   {
-    key: 'theme',
+    path: 'theme',
     label: '明暗模式',
-    type: 'select',
+    kind: 'select',
     default: 'dark',
     group: 'style',
     options: [
@@ -319,16 +309,16 @@ export const DEFAULT_SETTINGS = [
     ],
   },
   {
-    key: 'enableCanvasProfiler',
+    path: 'enableCanvasProfiler',
     label: 'Canvas 性能分析插桩',
-    type: 'boolean',
+    kind: 'boolean',
     default: false,
     group: 'experimental',
   },
   {
-    key: 'marketDataCacheMaxMiB',
+    path: 'marketDataCacheMaxMiB',
     label: '行情缓存上限（MiB）',
-    type: 'number',
+    kind: 'number',
     default: 50,
     min: 5,
     max: 512,
@@ -336,9 +326,9 @@ export const DEFAULT_SETTINGS = [
     group: 'datasource',
   },
   {
-    key: 'tooltipPosition',
+    path: 'tooltipPosition',
     label: '数据悬浮框',
-    type: 'select',
+    kind: 'select',
     default: TOOLTIP_POSITION_NONE,
     group: 'main',
     options: [
@@ -352,14 +342,14 @@ export const DEFAULT_SETTINGS = [
 type _SettingTuple = typeof DEFAULT_SETTINGS
 
 /** 已声明的设置键；DEFAULT_SETTINGS 是唯一清单。 */
-export type SettingKey = _SettingTuple[number]['key']
+export type SettingKey = _SettingTuple[number]['path']
 
 type _SettingByKey = {
-  [Item in _SettingTuple[number] as Item['key']]: Item['type'] extends 'boolean'
+  [Item in _SettingTuple[number] as Item['path']]: Item['kind'] extends 'boolean'
     ? boolean
-    : Item['type'] extends 'number'
+    : Item['kind'] extends 'number'
       ? number
-      : Item extends { type: 'select'; options: ReadonlyArray<{ value: infer V }> }
+      : Item extends { kind: 'select'; options: ReadonlyArray<{ value: infer V }> }
         ? V
         : string
 }
@@ -408,12 +398,7 @@ export function writeSetting(settings: Partial<ChartSettings>, key: string, valu
 
 /** 设置显示条件只影响编辑入口，隐藏时仍保存用户参数。 */
 export function isSettingVisible(item: SettingItem, settings: ChartSettings): boolean {
-  return (
-    item.visibleWhen === undefined ||
-    item.visibleWhen.every((condition) =>
-      condition.values.some((value) => readSetting(settings, condition.key) === value),
-    )
-  )
+  return settingVisible(item, settings as Record<string, unknown>)
 }
 
 /** K 线形态取值；与 DEFAULT_SETTINGS 的 klineShape 选项共用同一份推论类型。 */
@@ -451,8 +436,8 @@ export function normalizeSettings(partial?: Partial<ChartSettings>): ChartSettin
     // 用 ?? 而非 ||，确保显式传入 false / '' 不会被默认值覆盖
     writeSetting(
       result,
-      item.key,
-      readSetting(source ?? {}, item.key) ?? resolveSettingDefault(item.default),
+      item.path,
+      readSetting(source ?? {}, item.path) ?? resolveSettingDefault(item.default),
     )
   })
   result.colorPresetSettings = normalizeColorPresetSettings(source?.colorPresetSettings)

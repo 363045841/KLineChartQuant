@@ -64,9 +64,9 @@ describe('Script selector catalog', () => {
     const definition = controller.catalog.peek().find((item) => item.id === created.id)!
     expect(definition.source).toBe('script')
     expect(definition.inputs).toEqual([
-      { key: 'period', label: 'period', type: 'number', default: 5 },
-      { key: 'text', label: 'text', type: 'string', default: 'close' },
-      { key: 'enabled', label: 'enabled', type: 'boolean', default: false },
+      { path: 'period', label: 'period', kind: 'number', default: 5 },
+      { path: 'text', label: 'text', kind: 'text', default: 'close' },
+      { path: 'enabled', label: 'enabled', kind: 'boolean', default: false },
     ])
     const available = scope.run(() => coreSignalToVueRef(createIndicatorCatalog(definitions)))!
     const groups = scope.run(() =>
@@ -98,7 +98,7 @@ describe('Script selector catalog', () => {
       label: 'input() 的 title 作为参数显示名',
       source: `defineIndicator({ version: 2, name: 'TitledInputScript', position: Position.sub,
         onBar() { const n = input.float(2, { title: '除数' }); plot.Line(close, 'close') } })`,
-      params: [{ key: 'n', label: '除数', type: 'number', default: 2 }],
+      params: [{ path: 'n', label: '除数', kind: 'number', default: 2 }],
     },
     {
       label: 'input() 的 options 成为下拉参数',
@@ -107,9 +107,9 @@ describe('Script selector catalog', () => {
       } })`,
       params: [
         {
-          key: 'type',
+          path: 'type',
           label: '算法',
-          type: 'select',
+          kind: 'select',
           default: 'SMA',
           options: [
             { value: 'SMA', label: 'SMA' },
@@ -128,7 +128,7 @@ describe('Script selector catalog', () => {
       `defineIndicator({ version: 2, name: 'UpdatableScript', position: Position.sub, onBar() { const period = input.float(3) } })`,
     )
     expect(findIndicatorDefinition(definitions, 'UpdatableScript')!.inputs).toEqual([
-      { key: 'period', label: 'period', type: 'number', default: 3 },
+      { path: 'period', label: 'period', kind: 'number', default: 3 },
     ])
 
     await scripts.update(
@@ -143,8 +143,8 @@ describe('Script selector catalog', () => {
       label: 'RenamedUpdatableScript',
     })
     expect(findIndicatorDefinition(definitions, created.id)!.inputs).toEqual([
-      { key: 'period', label: 'period', type: 'number', default: 7 },
-      { key: 'label', label: '名称', type: 'string', default: 'ma' },
+      { path: 'period', label: 'period', kind: 'number', default: 7 },
+      { path: 'label', label: '名称', kind: 'text', default: 'ma' },
     ])
   })
 

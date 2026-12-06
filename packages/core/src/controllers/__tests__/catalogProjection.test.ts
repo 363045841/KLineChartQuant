@@ -24,6 +24,6 @@ it('projects alerts and indicators into their own selection catalogs', () => {
   expect(findIndicatorDefinition(definitions, 'PriceCross')).toBeUndefined()
   expect(createAlertCatalog(definitions)()).toEqual([{
     id: 'PriceCross', label: 'PriceCross', name: 'PriceCross',
-    inputs: [{ key: 'price', label: 'price', type: 'number', default: 100 }],
+    inputs: [{ path: 'price', label: 'price', kind: 'number', default: 100 }],
   }])
 })
