@@ -34,7 +34,7 @@ function barResponse(instrumentId, bar) {
       instrumentId,
       period: 'D',
       adjustment: 'none',
-      barAggregation: 'original',
+      aggregation: 'original',
       timezone: 'Asia/Shanghai',
       items: [bar],
       olderData: 'exhausted',
@@ -65,7 +65,7 @@ test('reads directory scripts, serves bars and computes indicators through HTTP'
     name: '600519',
     instrumentType: 'stock',
     exchange: 'SH',
-    sessionId: 'CN',
+    marketModelId: 'CN',
     capabilities: sourceCapabilities,
   }
   const listedInstrument = {
@@ -75,7 +75,7 @@ test('reads directory scripts, serves bars and computes indicators through HTTP'
     name: instrument.name,
     instrumentType: instrument.instrumentType,
     exchange: instrument.exchange,
-    sessionId: instrument.sessionId,
+    marketModelId: instrument.marketModelId,
     capabilities: instrumentCapabilities,
   }
   const rule = {

@@ -1,11 +1,6 @@
 /** 确定性行情：只依赖包的公开类型，不 import 仓库内任何模块。 */
 
-import type {
-  BarsObserver,
-  DataSourceInstrument,
-  KLineData,
-  MarketDataSource,
-} from '@363045841yyt/klinechart'
+import type { DataSourceInstrument, KLineData, MarketDataSource } from '@363045841yyt/klinechart'
 import { InstrumentType, KLineAdjustment, KLinePeriod } from '@363045841yyt/klinechart'
 
 /** 生成固定 160 根日线，保证截图与断言可复现。 */
@@ -36,17 +31,22 @@ function createChartData(): KLineData[] {
   return data
 }
 
-/** 固定行情通过注册数据源查询；页面只消费公开的行情契约。 */
+/**
+ * 固定行情通过注册数据源查询；历史只由 bars.fetch 提供。
+ * 实时连接只上报连接事实与 hello 帧，不改写历史，避免影响 160 根的可复现断言。
+ */
 export function createMockDataSource(onSubscriptionChange?: (active: number) => void) {
   const bars = createChartData()
-  const observers = new Set<BarsObserver>()
+  let seq = 0
+  /** 每条传输一个独立条目，close 幂等，不重复扣减连接数。 */
+  const streams = new Set<object>()
   const instrument: DataSourceInstrument = {
     id: 'BTCUSDT',
     symbol: 'BTCUSDT',
     name: 'Bitcoin / Tether consumer fixture',
     exchange: 'MOCK',
     instrumentType: InstrumentType.Crypto,
-    sessionId: 'CN',
+    marketModelId: 'CN',
     timezone: 'Asia/Shanghai',
     capabilities: {
       bars: { periods: [KLinePeriod.Daily], adjustments: [KLineAdjustment.None] },
@@ -86,15 +86,27 @@ export function createMockDataSource(onSubscriptionChange?: (active: number) => 
           olderData: available.length > request.limit ? 'available' : 'exhausted',
         }
       },
-      subscribe(_request, observer) {
-        observers.add(observer)
-        onSubscriptionChange?.(observers.size)
-        observer.status('connected')
-        return () => {
-          observers.delete(observer)
-          onSubscriptionChange?.(observers.size)
-        }
-      },
+    },
+    stream(request, handlers) {
+      const entry = {}
+      return {
+        open() {
+          streams.add(entry)
+          onSubscriptionChange?.(streams.size)
+          handlers.onOpen()
+          handlers.onFrame({
+            seq: seq++,
+            ts: Date.now(),
+            type: 'hello',
+            instruments: request.instrumentIds,
+            snapshotSize: 0,
+          })
+        },
+        close() {
+          if (!streams.delete(entry)) return
+          onSubscriptionChange?.(streams.size)
+        },
+      }
     },
   }
   return { source, instrument: { source: source.id, id: instrument.id } }

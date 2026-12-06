@@ -7,4 +7,4 @@ allowBuilds:
   '@google/genai': false
   protobufjs: false
 minimumReleaseAgeExclude:
-  - '@363045841yyt/klinechart@0.11.0-alpha.11'
+  - '@363045841yyt/klinechart@0.11.0-alpha.11 || 0.11.1'
