@@ -2,13 +2,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MarketSessionRegistry } from '@/foundation/config/marketSession/marketSessionRegistry.js'
 import { systemClock } from '@/foundation/utils/clock.js'
-import {
-  createMockDataSource,
-} from '../../provider/impl/sources/index.js'
 import { createMarketDataHost, type MarketDataContext } from '../../management/context.js'
-import { KLineAdjustment, KLinePeriod, ORIGINAL_BAR_AGGREGATION } from '../../provider/types.js'
-import { createMarketDataService, type BarsOptions, type MarketDataService } from '../index.js'
 import { createDataSourceFixture } from '../../provider/__tests__/helpers/providerTestKit.js'
+import { createMockDataSource } from '../../provider/impl/sources/index.js'
+import { KLineAdjustment, KLinePeriod, ORIGINAL_BAR_AGGREGATION } from '../../provider/types.js'
+import { type BarsOptions, createMarketDataService, type MarketDataService } from '../index.js'
 
 const PAGE = 50
 let context: MarketDataContext | null = null
@@ -25,15 +23,22 @@ afterEach(() => {
 function startService() {
   context = createMarketDataHost()
   service = createMarketDataService({
-    health: context.health, registry: context.registry, stream: context.stream,
-    marketSessions: new MarketSessionRegistry(), clock: systemClock,
+    health: context.health,
+    registry: context.registry,
+    stream: context.stream,
+    marketSessions: new MarketSessionRegistry(),
+    clock: systemClock,
   })
   return { context, service }
 }
 
 async function setup(): Promise<{
   service: MarketDataService
-  spec: { instrument: Awaited<ReturnType<MarketDataContext['resolveInstrument']>>; period: string; adjust: string }
+  spec: {
+    instrument: Awaited<ReturnType<MarketDataContext['resolveInstrument']>>
+    period: string
+    adjust: string
+  }
 }> {
   const started = startService()
   started.context.registerDataSource(createMockDataSource())
@@ -51,9 +56,14 @@ describe('market data service', () => {
     const fixture = createDataSourceFixture([bar])
     context.registerDataSource(fixture.source)
     const instrument = await context.resolveInstrument('test', 'A')
-    const series = service.bars({ instrument, period: 'D', adjust: 'none' }, {
-      aggregation: 'original', initialBars: 1, deferLive: true,
-    })
+    const series = service.bars(
+      { instrument, period: 'D', adjust: 'none' },
+      {
+        aggregation: 'original',
+        initialBars: 1,
+        deferLive: true,
+      },
+    )
 
     await series.initialHistory
     expect(series.getRawData()).toEqual([bar])
@@ -70,9 +80,14 @@ describe('market data service', () => {
     const fixture = createDataSourceFixture(bars)
     context.registerDataSource(fixture.source)
     const instrument = await context.resolveInstrument('test', 'A')
-    const series = service.bars({ instrument, period: 'D', adjust: 'none' }, {
-      aggregation: 'original', initialBars: 2, deferLive: true,
-    })
+    const series = service.bars(
+      { instrument, period: 'D', adjust: 'none' },
+      {
+        aggregation: 'original',
+        initialBars: 2,
+        deferLive: true,
+      },
+    )
     try {
       await series.initialHistory
       expect(fixture.requests).toHaveLength(1)
@@ -89,12 +104,56 @@ describe('market data service', () => {
     }
   })
 
+  it('preserves initial history error when the live stream opens on an empty buffer until bars arrive', async () => {
+    vi.useFakeTimers()
+    const { context, service } = startService()
+    const bars = [{ timestamp: 1, open: 1, high: 2, low: 1, close: 1 }]
+    const fixture = createDataSourceFixture(bars)
+    context.registerDataSource({
+      ...fixture.source,
+      bars: {
+        async fetch() {
+          throw new Error('history unavailable')
+        },
+      },
+    })
+    const instrument = await context.resolveInstrument('test', 'A')
+    const series = service.bars(
+      { instrument, period: 'D', adjust: 'none' },
+      { aggregation: 'original', initialBars: 1, deferLive: true },
+    )
+    try {
+      const ready = series.initialHistory
+      await vi.runAllTimersAsync()
+      await ready
+      expect(series.getRawData()).toHaveLength(0)
+      expect(series.lastError.peek()).toContain('history unavailable')
+
+      series.startLive()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(fixture.streams.size).toBe(1)
+      expect(series.lastError.peek()).toContain('history unavailable')
+
+      const stream = [...fixture.streams][0]!
+      stream.onFrame({ type: 'snapshot', instrumentId: 'A', seq: 1, ts: 1, bars })
+      expect(series.getRawData()).toEqual(bars)
+      expect(series.lastError.peek()).toBeNull()
+    } finally {
+      series.dispose()
+      vi.useRealTimers()
+    }
+  })
+
   it('publishes upstream close timestamps and exposes live revisions through historical queries', async () => {
     const { context, service } = startService()
     const bars = [1, 2].map((timestamp) => ({ timestamp, open: 1, high: 2, low: 1, close: 1 }))
     const fixture = createDataSourceFixture(bars)
     context.registerDataSource(fixture.source)
-    const spec = { instrument: await context.resolveInstrument('test', 'A'), period: 'D', adjust: 'none' }
+    const spec = {
+      instrument: await context.resolveInstrument('test', 'A'),
+      period: 'D',
+      adjust: 'none',
+    }
     const updates = vi.fn<Parameters<MarketDataService['subscribeBars']>[0]>()
     const unsubscribe = service.subscribeBars(updates)
     const series = service.bars(spec, { aggregation: 'original', initialBars: 2 })
@@ -106,9 +165,18 @@ describe('market data service', () => {
       const stream = [...fixture.streams][0]!
       stream.onFrame({ type: 'snapshot', instrumentId: 'A', seq: 1, ts: 1, bars })
       expect(updates.mock.lastCall?.[1]?.realtime).toBeUndefined()
-      stream.onFrame({ type: 'bar', instrumentId: 'A', seq: 2, ts: 2, state: 'closed', bar: { ...bars[0]!, close: 2 } })
+      stream.onFrame({
+        type: 'bar',
+        instrumentId: 'A',
+        seq: 2,
+        ts: 2,
+        state: 'closed',
+        bar: { ...bars[0]!, close: 2 },
+      })
       expect(updates.mock.lastCall?.[1]?.realtime).toMatchObject({ barTime: 1, closed: true })
-      expect((await service.read({ spec, aggregation: 'original', limit: 2 })).data).toEqual(series.getRawData())
+      expect((await service.read({ spec, aggregation: 'original', limit: 2 })).data).toEqual(
+        series.getRawData(),
+      )
     } finally {
       unsubscribe()
       series.dispose()
@@ -168,14 +236,20 @@ describe('market data service', () => {
   it.each([
     ['period', { period: 'nope' }, /invalid K-line period/],
     ['adjustment', { adjust: 'nope' }, /invalid K-line adjustment/],
-  ] as const)('rejects an invalid %s before acquiring a sequence', async (_field, invalid, error) => {
-    const { service: data, spec } = await setup()
+  ] as const)(
+    'rejects an invalid %s before acquiring a sequence',
+    async (_field, invalid, error) => {
+      const { service: data, spec } = await setup()
 
-    expect(() =>
-      data.bars({ ...spec, ...invalid }, {
-        aggregation: ORIGINAL_BAR_AGGREGATION,
-        initialBars: PAGE,
-      }),
-    ).toThrow(error)
-  })
+      expect(() =>
+        data.bars(
+          { ...spec, ...invalid },
+          {
+            aggregation: ORIGINAL_BAR_AGGREGATION,
+            initialBars: PAGE,
+          },
+        ),
+      ).toThrow(error)
+    },
+  )
 })
