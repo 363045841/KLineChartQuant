@@ -465,10 +465,6 @@
     TIME_SHARE_PERIOD,
   } from '@363045841yyt/klinechart-core/controllers'
   import { bindChartInput, type ChartInputHooks } from '@363045841yyt/klinechart-core/input'
-  import AlertLinesOverlay from '@vue-src/components/alert/AlertLinesOverlay.vue'
-  import AlertRuleEditor from '@vue-src/components/alert/AlertRuleEditor.vue'
-  import PriceAlertDialog from '@vue-src/components/alert/PriceAlertDialog.vue'
-  import { useChartAlerts } from '@vue-src/composables/alerts/useChartAlerts.js'
   import {
     isKLineAdjustment,
     KLINE_PERIODS,
@@ -476,6 +472,10 @@
     KLinePeriod,
   } from '@363045841yyt/klinechart-core/market-data'
   import { BRAND_MARK_PATH, BRAND_MARK_VIEWBOX, BRAND_NAME } from '@vue-src/brandMark.js'
+  import AlertLinesOverlay from '@vue-src/components/alert/AlertLinesOverlay.vue'
+  import AlertRuleEditor from '@vue-src/components/alert/AlertRuleEditor.vue'
+  import PriceAlertDialog from '@vue-src/components/alert/PriceAlertDialog.vue'
+  import { useChartAlerts } from '@vue-src/composables/alerts/useChartAlerts.js'
   import { useAggregationSources } from '@vue-src/composables/market/useAggregationSources.js'
   import { provideMarketDataContext } from '@vue-src/composables/market/useMarketDataContext.js'
   import { useMarketDataSourceCatalog } from '@vue-src/composables/market/useMarketDataSourceCatalog.js'
@@ -714,7 +714,11 @@
   )
   /** 主品种是否已选定；没有品种时导航按钮没有可操作对象。 */
   const hasPrimarySymbol = computed(() => controllerSymbols.value.length > 0)
-  const layoutSaveError = useControllerSignal(controller, (ctrl) => ctrl.layoutSaveError, () => null)
+  const layoutSaveError = useControllerSignal(
+    controller,
+    (ctrl) => ctrl.layoutSaveError,
+    () => null,
+  )
 
   const symbolCatalog = useControllerSignal(
     controller,
@@ -752,6 +756,8 @@
   // Local feedback describes rejected/pending UI commands, not a copy of Core loading state.
   const localSymbolStatus = ref<'loading' | 'error' | null>(null)
   const localSymbolError = ref<string | null>(null)
+  let symbolSwitchSeq = 0
+  let symbolSwitchPending = false
   const symbolStatus = computed(
     () =>
       localSymbolStatus.value ??
@@ -767,6 +773,8 @@
   watch(
     [data, dataLoading, dataError],
     () => {
+      // 新主品种仍在后台准备首屏历史时，旧品种的实时增量不能提前冲掉切换中的 loading 状态。
+      if (symbolSwitchPending) return
       localSymbolStatus.value = null
       localSymbolError.value = null
     },
@@ -849,15 +857,30 @@
     ) {
       return
     }
+    const seq = ++symbolSwitchSeq
+    symbolSwitchPending = true
     localSymbolStatus.value = 'loading'
     localSymbolError.value = null
     try {
-      switchChartSymbol(ctrl, item, {
+      void switchChartSymbol(ctrl, item, {
         period: kLineLevel.value,
         adjust: kLineAdjust.value,
         bounds: props.symbols?.[0],
       })
+        .catch((error: unknown) => {
+          if (seq !== symbolSwitchSeq) return
+          localSymbolStatus.value = 'error'
+          localSymbolError.value = formatUnsupportedSymbolMessage(item, error)
+        })
+        .finally(() => {
+          if (seq !== symbolSwitchSeq) return
+          symbolSwitchPending = false
+          if (localSymbolStatus.value === 'loading') {
+            localSymbolStatus.value = null
+          }
+        })
     } catch (error) {
+      symbolSwitchPending = false
       localSymbolStatus.value = 'error'
       localSymbolError.value = formatUnsupportedSymbolMessage(item, error)
     }
@@ -1059,8 +1082,8 @@
     closeEditor: closeAlertEditor,
   } = useChartAlerts(
     controller,
-    () => isTimeShareView.value ? undefined : controllerSymbols.value[0],
-    () => appRuntime ? appRuntime.alerts.value : null,
+    () => (isTimeShareView.value ? undefined : controllerSymbols.value[0]),
+    () => (appRuntime ? appRuntime.alerts.value : null),
     props.runtime.definitions,
     () => controller.value?.data.peek().at(-1),
   )
@@ -1645,9 +1668,10 @@
       const y = event.clientY - rect.top
       const pane = paneAxisItems.value.find((item) => item.id === MAIN_PANE_ID)
       const chart = controller.value
-      const price = chart && pane && y >= pane.top && y < pane.top + pane.height
-        ? chart.yToPrice(MAIN_PANE_ID, y - pane.top)
-        : null
+      const price =
+        chart && pane && y >= pane.top && y < pane.top + pane.height
+          ? chart.yToPrice(MAIN_PANE_ID, y - pane.top)
+          : null
       captureContextMenuPrice(price)
     }
     chartMenu.anchorAt(event.clientX, event.clientY)
