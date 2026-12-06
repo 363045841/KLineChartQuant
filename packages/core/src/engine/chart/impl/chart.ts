@@ -1,7 +1,7 @@
 import type { Bar, IndicatorMarketContext } from '@363045841yyt/klinechart-plot-contracts'
 import type { SymbolSpec } from '@/data/symbolSpec.js'
-import type { FootprintController } from '@/engine/footprint/index.js'
 import { symbolSpecIdentityKey } from '@/engine/data/symbolIdentity.js'
+import type { FootprintController } from '@/engine/footprint/index.js'
 import type { ObjectAxesApi } from '@/engine/pane/axisTypes.js'
 import { PRICE_SERIES_AXIS_ID } from '@/engine/renderers/rendererIds.js'
 import { RuntimeProjectionCoordinator } from '@/engine/runtimeProjection/impl/runtimeProjectionCoordinator.js'
@@ -12,29 +12,52 @@ import type { CoverageResult } from '../../../data/buffer/types.js'
 import type { KLinePeriod } from '../../../data/provider/types.js'
 import type { MarketDataService } from '../../../data/service/index.js'
 import { GENERIC_ERROR_CODES, KLineChartError } from '../../../errors.js'
-import { type ChartSettings, resolvePriceScaleTypeSetting } from '../../../foundation/config/chartSettings.js'
+import {
+  type ChartSettings,
+  resolvePriceScaleTypeSetting,
+} from '../../../foundation/config/chartSettings.js'
 import { MarketSessionRegistry } from '../../../foundation/config/marketSession/marketSessionRegistry.js'
 import type { PriceAxisRangeMode } from '../../../foundation/config/priceAxisRangeMode.js'
 import type { RenderContext } from '../../../foundation/plugin/index.js'
 import { type PluginHostImpl } from '../../../foundation/plugin/index.js'
-import { batch, computed, createSignal, type ReadonlySignal } from '../../../foundation/reactivity/signal.js'
+import {
+  batch,
+  computed,
+  createSignal,
+  type ReadonlySignal,
+} from '../../../foundation/reactivity/signal.js'
 import { resolveDisplayTimeZone } from '../../../foundation/time/index.js'
 import type { KLineData } from '../../../foundation/types/price.js'
 import { AXIS_TYPE_NONE, ScaleType } from '../../../foundation/types/scaleType.js'
 import { type RendererHost } from '../../../rendering/render/index.js'
-import type { Layer, RenderObjectCommands, RenderObjectMoveTarget } from '../../../rendering/scene/types.js'
+import type {
+  Layer,
+  RenderObjectCommands,
+  RenderObjectMoveTarget,
+} from '../../../rendering/scene/types.js'
 import { ChartAxisColumns } from '../../axisWidth/chartAxisColumns.js'
-import { ChartDataViewId, type ChartModeHandler, isTimeShareDataView, KLineMode, TimeShareMode } from '../../chartModel/index.js'
+import {
+  ChartDataViewId,
+  type ChartModeHandler,
+  isTimeShareDataView,
+  KLineMode,
+  TimeShareMode,
+} from '../../chartModel/index.js'
 import { InteractionController, type InteractionSnapshot } from '../../controller/interaction.js'
 import { ChartDataManager } from '../../data/chartDataManager.js'
 import { ComparisonCommands } from '../../data/comparisonCommands.js'
-import { createDrawingObjectLayers, DrawingCommands, DrawingDocument, type DrawingInteractionController } from '../../drawing/index.js'
+import {
+  createDrawingObjectLayers,
+  DrawingCommands,
+  DrawingDocument,
+  type DrawingInteractionController,
+} from '../../drawing/index.js'
 import { ChartRenderer } from '../../frame/index.js'
 import { ChartIndicatorManager } from '../../indicators/chartIndicatorManager.js'
 import { toPlotBar } from '../../indicators/plotBars.js'
 import type { DefinitionRegistry } from '../../indicators/registry/index.js'
-import type { LayoutDocument } from '../../layout/index.js'
 import type { TemplateWorkspaces } from '../../indicatorTemplate/index.js'
+import type { LayoutDocument } from '../../layout/index.js'
 import { LegendManager } from '../../legend/impl/LegendManager.js'
 import { createSystemObjects } from '../../objects/impl/systemObjects.js'
 import type { ObjectTree } from '../../objects/types.js'
@@ -42,40 +65,41 @@ import { ChartPaneLayout, type PaneRenderer, runInNewPane, UpdateLevel } from '.
 import { INSTANCE_MOVE_KIND, type PaneSpec } from '../../pane/types.js'
 import { ChartStateKernel } from '../../state/chartStateKernel.js'
 import type { RangeSelectionState } from '../../state/interactionState.js'
-import { observeViewport } from '../../viewport/observeViewport.js'
-import { IncrementalLoadHint } from '../../viewport/incrementalLoadHint.js'
+import { ChartTimeNavigation } from '../../viewport/chartTimeNavigation.js'
 import { ChartZoomController } from '../../viewport/chartZoomController.js'
+import { IncrementalLoadHint } from '../../viewport/incrementalLoadHint.js'
+import type { PlotNavigation } from '../../viewport/navigation.js'
+import { observeViewport } from '../../viewport/observeViewport.js'
 import {
   coarsestPeriod,
   matchActiveRangePreset,
   pickRangePeriod,
-  rangeBarCapacity,
   type RangePreset,
   type RangeWindow,
+  rangeBarCapacity,
   resolveRangeWindow,
 } from '../../viewport/rangePreset.js'
 import { ViewportScrollBridge } from '../../viewport/viewportScrollBridge.js'
-import { ChartTimeNavigation } from '../../viewport/chartTimeNavigation.js'
-import type { PlotNavigation } from '../../viewport/navigation.js'
 import { ChartDrawingFacade } from '../facade/chartDrawingFacade.js'
 import { ChartIndicatorFacade } from '../facade/chartIndicatorFacade.js'
 import { ChartPaneFacade } from '../facade/chartPaneFacade.js'
 import { ChartThemeFacade } from '../facade/chartThemeFacade.js'
 import { ChartZoomFacade } from '../facade/chartZoomFacade.js'
 import type { ChartDom, ChartOptions, Viewport, ViewportState } from '../types.js'
+
 export type { InteractionSnapshot }
 
-import { ChartInputSurface, type DrawingPointerController } from './input.js'
-import { ChartMarketCommands } from './market.js'
-import { createChartServices } from './graph.js'
-import type { ChartRuntime } from './runtime.js'
-import { captureChartProjection } from './projection.js'
-import { projectChartSettings } from './settingsProjection.js'
-import { installLayerVisibilityProjection } from './layerVisibility.js'
-import { buildIndicatorObjectCommands } from './indicatorObjects.js'
-import { ChartViewportCommands } from './viewportCommands.js'
-import { ChartDrawingSessionCommands } from './drawingSessionCommands.js'
 import type { AxisWidths } from '../../axisWidth/types.js'
+import { ChartDrawingSessionCommands } from './drawingSessionCommands.js'
+import { createChartServices } from './graph.js'
+import { buildIndicatorObjectCommands } from './indicatorObjects.js'
+import { ChartInputSurface, type DrawingPointerController } from './input.js'
+import { installLayerVisibilityProjection } from './layerVisibility.js'
+import { ChartMarketCommands } from './market.js'
+import { captureChartProjection } from './projection.js'
+import type { ChartRuntime } from './runtime.js'
+import { projectChartSettings } from './settingsProjection.js'
+import { ChartViewportCommands } from './viewportCommands.js'
 
 function resolveInitialZoomLevel(opt: ChartOptions): number {
   return opt.initialZoomLevel ?? 1
@@ -326,8 +350,7 @@ export class Chart {
       },
       wheelZoom: (deltaY, viewportX, deltaMode, ctrlKey) =>
         this.zoomController.handleWheel(deltaY, viewportX, deltaMode, ctrlKey),
-      pinchZoom: (delta, centerClientX) =>
-        this.zoomController.handlePinch(delta, centerClientX),
+      pinchZoom: (delta, centerClientX) => this.zoomController.handlePinch(delta, centerClientX),
     })
     this.market = new ChartMarketCommands({
       kernel: this.kernel,
@@ -507,10 +530,6 @@ export class Chart {
     })
   }
 
-  
-
-  
-
   /**
    * 将用户坐标偏好写入 paneScaleTypes。
    * 分时覆盖期间保留用户 Setting，由 dataView 返回 K 线时重新派生生效刻度。
@@ -640,6 +659,26 @@ export class Chart {
   /** 获取当前数据源（供 renderers 和 interaction 使用） */
   getData(): readonly KLineData[] {
     return this.dataManager.getData()
+  }
+
+  /** 回放截断时间戳信号；为 null 时处于实时与完整历史模式。 */
+  get replayCutoff(): ReadonlySignal<number | null> {
+    return this.dataManager.replayCutoff
+  }
+
+  /** 读取未经回放截断的底层完整已缓存 K 线序列。 */
+  getRawData(): readonly KLineData[] {
+    return this.dataManager.getRawData()
+  }
+
+  /** 设置或退出历史回放截断点。 */
+  setReplayCutoff(timestamp: number | null): void {
+    this.dataManager.setReplayCutoff(timestamp)
+  }
+
+  /** 在底层缓存上按根数推进或回退回放截断点。 */
+  stepReplay(stepBars = 1): number | null {
+    return this.dataManager.stepReplay(stepBars)
   }
 
   /** 返回图表与 Agent 共用的实例级行情缓存。 */
@@ -990,7 +1029,9 @@ export class Chart {
   }
 
   /** 当前活动行情快照，供 Agent 与宿主读取。 */
-  get activeBuffer(): ReadonlySignal<ReturnType<ChartStateKernel['data']['readonly']['activeBuffer']>> {
+  get activeBuffer(): ReadonlySignal<
+    ReturnType<ChartStateKernel['data']['readonly']['activeBuffer']>
+  > {
     return this.kernel.data.readonly.activeBuffer
   }
 

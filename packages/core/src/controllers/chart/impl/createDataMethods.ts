@@ -6,10 +6,10 @@
 
 import type { CoverageResult } from '@/data/buffer/types.js'
 import type { KLinePeriod } from '@/data/provider/types.js'
+import type { SymbolSpec } from '@/data/symbolSpec.js'
 import type { Chart } from '@/engine/chart/index.js'
 import type { RangePreset, RangeWindow } from '@/engine/viewport/rangePreset.js'
 import type { KLineData, SymbolInfo } from '../types.js'
-import type { SymbolSpec } from '@/data/symbolSpec.js'
 
 /**
  * 创建数据与视图定位的委托方法集。
@@ -110,6 +110,24 @@ export function createDataMethods(chart: Chart, isDisposed: () => boolean) {
     return chart.getData()
   }
 
+  /** 读取未经回放截断的底层完整已缓存 K 线序列。 */
+  function getRawData(): ReadonlyArray<KLineData> {
+    if (isDisposed()) return []
+    return chart.getRawData()
+  }
+
+  /** 设置或清除历史回放截断时间戳。 */
+  function setReplayCutoff(timestamp: number | null): void {
+    if (isDisposed()) return
+    chart.setReplayCutoff(timestamp)
+  }
+
+  /** 按根数推进或回退回放截断点。 */
+  function stepReplay(stepBars = 1): number | null {
+    if (isDisposed()) return null
+    return chart.stepReplay(stepBars)
+  }
+
   return {
     methods: {
       setPrimaryMarket,
@@ -129,6 +147,9 @@ export function createDataMethods(chart: Chart, isDisposed: () => boolean) {
       setRangeSelection,
       clearRangeSelection,
       getData,
+      getRawData,
+      setReplayCutoff,
+      stepReplay,
     },
   }
 }

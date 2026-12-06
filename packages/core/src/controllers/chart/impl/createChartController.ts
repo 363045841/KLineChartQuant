@@ -4,6 +4,10 @@ import type { MarketDataProviderRegistry } from '@/data/provider/registry.js'
 import type { MarketDataProvider, SourceCapabilities } from '@/data/provider/types.js'
 import type { ChartOptions, ViewportState as EngineViewportState } from '@/engine/chart/index.js'
 import { Chart } from '@/engine/chart/index.js'
+import {
+  createIndicatorTimelineProjection,
+  projectIndicatorSeries,
+} from '@/engine/indicators/projection/impl/indicatorTimelineProjection.js'
 import { loadBuiltinIndicators } from '@/engine/indicators/registerBuiltins.js'
 import { extractTemplate } from '@/engine/indicatorTemplate/impl/templateExtract.js'
 import { IndicatorTemplateManager } from '@/engine/indicatorTemplate/impl/templateManager.js'
@@ -11,6 +15,7 @@ import { collectLayoutIndicatorIds } from '@/engine/layout/impl/layoutIndicators
 import { LayoutManager } from '@/engine/layout/impl/layoutManager.js'
 import { layoutSymbolFromSpec } from '@/engine/layout/impl/layoutSymbol.js'
 import { MAIN_PANE_ID } from '@/engine/pane/types.js'
+import { isIndicatorSeries } from '@/engine/plots/impl/readPlotState.js'
 import { CONTROLLER_ERROR_CODES, KLineChartError } from '@/errors.js'
 import { formatDrawingAnchorTime } from '@/features/agent/impl/drawingAnchorTime.js'
 import {
@@ -216,7 +221,11 @@ export async function createChartController(opts: ChartMountOptions): Promise<Ch
         mountSymbol = undefined
         void chart.applyLayout(
           initialSymbol
-            ? { ...document, currentSymbol: layoutSymbolFromSpec(initialSymbol), unreadableSymbol: undefined }
+            ? {
+                ...document,
+                currentSymbol: layoutSymbolFromSpec(initialSymbol),
+                unreadableSymbol: undefined,
+              }
             : document,
           initialSymbol,
         )
@@ -291,9 +300,94 @@ export async function createChartController(opts: ChartMountOptions): Promise<Ch
   })
   const formatAnchorTime = (timestamp: number): string =>
     formatDrawingAnchorTime(timestamp, chartTimezone())
+  const rawMarket = chart.getMarketData()
+  // 回放激活期间拦截 Agent 行情与指标序列查询，避免泄露截断点之后的未来数据。
+  const replayGuardedMarket: Pick<
+    typeof rawMarket,
+    'queryBarsWindow' | 'queryTimeShare' | 'queryTimeShareRange'
+  > = {
+    queryBarsWindow: async (request) => {
+      const result = await rawMarket.queryBarsWindow(request)
+      const cutoff = chart.replayCutoff.peek()
+      if (cutoff === null) return result
+      return {
+        ...result,
+        series: {
+          ...result.series,
+          data: result.series.data.filter((bar) => bar.timestamp <= cutoff),
+        },
+      }
+    },
+    queryTimeShare: async (request) => {
+      const result = await rawMarket.queryTimeShare(request)
+      const cutoff = chart.replayCutoff.peek()
+      if (cutoff === null) return result
+      return {
+        ...result,
+        series: {
+          ...result.series,
+          data: result.series.data.filter((point) => point.timestamp <= cutoff),
+        },
+      }
+    },
+    queryTimeShareRange: async (request) => {
+      const result = await rawMarket.queryTimeShareRange(request)
+      const cutoff = chart.replayCutoff.peek()
+      if (cutoff === null) return result
+      return {
+        ...result,
+        range: {
+          ...result.range,
+          days: result.range.days.map((day) => ({
+            ...day,
+            data: day.data.filter((point) => point.timestamp <= cutoff),
+          })),
+        },
+      }
+    },
+  }
+  const replayGuardedIndicatorFacade = {
+    add: (
+      definitionId: string,
+      inputs?: Readonly<Record<string, unknown>>,
+      placement?: import('@/engine/pane/types.js').IndicatorPlacement,
+    ) => chart.indicators.add(definitionId, inputs, placement),
+    update: (
+      instanceId: string,
+      patch: {
+        indicatorId?: string
+        params?: Readonly<Record<string, unknown>>
+        hidden?: boolean
+      },
+    ) => chart.indicators.update(instanceId, patch),
+    move: (instanceId: string, target: { kind: 'pane'; paneId: string; index?: number }) =>
+      chart.indicators.move(instanceId, target),
+    remove: (instanceId: string) => chart.indicators.remove(instanceId),
+    instances: chart.indicators.instances,
+    readSeries: async (
+      request: {
+        readonly definitionId: string
+        readonly inputs?: Readonly<Record<string, unknown>>
+      },
+      signal: AbortSignal,
+    ) => {
+      const res = await chart.indicators.readSeries(request, signal)
+      const cutoff = chart.replayCutoff.peek()
+      if (cutoff === null) return res
+      const timestamps = res.timestamps.filter((ts) => ts <= cutoff)
+      const timeline = createIndicatorTimelineProjection(res.timestamps, timestamps, false)
+      const series = isIndicatorSeries(res.series)
+        ? {
+            ...projectIndicatorSeries(res.series, timeline),
+            ...(res.series.hlines === undefined ? {} : { hlines: res.series.hlines }),
+          }
+        : res.series
+      return { ...res, timestamps, series }
+    },
+  }
   const agentTools = createChartAgentToolDeps({
     indicators: createChartAgentIndicatorCommands({
-      facade: chart.indicators,
+      facade: replayGuardedIndicatorFacade,
       panes: chart.panes,
       loadIndicators: (indicatorIds) => runtime.definitions.load(indicatorIds),
       resolveCanonicalId: (indicatorId) => {
@@ -335,8 +429,8 @@ export async function createChartController(opts: ChartMountOptions): Promise<Ch
           ...(input.sources === undefined ? {} : { sources: input.sources }),
           ...(input.signal === undefined ? {} : { signal: input.signal }),
         }),
-      market: chart.getMarketData(),
-      now: Date.now,
+      market: replayGuardedMarket,
+      now: () => chart.replayCutoff.peek() ?? Date.now(),
       formatter: marketFormatter,
     }),
     // 参考正文随脚本包发布，由宿主注入；未注入时工具仍在清单里，调用会明确失败。
@@ -349,6 +443,7 @@ export async function createChartController(opts: ChartMountOptions): Promise<Ch
     selectedRange: chart.selectedRange,
     drawings: chart.drawing.drawings,
     selectedDrawingIds: chart.drawing.selectedIds,
+    replayCutoff: chart.replayCutoff,
     readPaneRow,
     formatAnchorTime,
     tools: agentTools,
@@ -415,6 +510,7 @@ export async function createChartController(opts: ChartMountOptions): Promise<Ch
     rightAxisEffectiveWidth: chart.rightAxisEffectiveWidth,
     leftAxisEffectiveWidth: chart.leftAxisEffectiveWidth,
     data: chart.data,
+    replayCutoff: chart.replayCutoff,
     withIndicatorData: (compute) => chart.withIndicatorData(compute),
     dataLoading: chart.loading,
     dataError: chart.dataError,
