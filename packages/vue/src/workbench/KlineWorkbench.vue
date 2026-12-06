@@ -12,7 +12,13 @@
         <slot name="cloud-alerts" v-bind="slotProps" />
       </template>
       <template v-if="$slots['extra-panel']" #extra-panel="slotProps">
-        <slot name="extra-panel" v-bind="slotProps" />
+        <slot
+          name="extra-panel"
+          :id="slotProps.id"
+          :controller="slotProps.controller"
+          :side="(slotProps.side as SidePanelSide)"
+          :close="slotProps.close"
+        />
       </template>
     </WorkbenchContent>
   </div>
@@ -21,6 +27,7 @@
 <script setup lang="ts">
   import type { ChartController } from '@363045841yyt/klinechart-core/controllers'
   import { onErrorCaptured, shallowRef } from 'vue'
+  import type { SidePanelSide } from '../features/side-panel/types.js'
   import WorkbenchContent from './impl/WorkbenchContent.vue'
   import type { KlineWorkbenchHandle, KlineWorkbenchProps } from './types.js'
 
