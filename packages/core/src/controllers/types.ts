@@ -10,8 +10,8 @@
 
 import type { Bar, IndicatorMarketContext } from '@363045841yyt/klinechart-plot-contracts'
 import type { SymbolSpec } from '@/data/symbolSpec.js'
+import type { CoverageResult } from '../data/buffer/types.js'
 import type { InstrumentCapabilities, InstrumentType, KLinePeriod } from '../data/provider/types.js'
-import type { KLineData } from '../foundation/types/bar.js'
 import type {
   IndicatorInstance,
   IndicatorRole,
@@ -43,29 +43,24 @@ import type {
 import { INDICATOR_ROLE } from '../engine/state/indicatorRole.js'
 import type { IndicatorInstancePatch } from '../engine/state/indicatorState.js'
 import type { RangePreset, RangeWindow } from '../engine/viewport/rangePreset.js'
-import type { CoverageResult } from '../data/buffer/types.js'
 import type { ChartAgentController, ChartAgentScripts } from '../features/agent/types.js'
 import type { ChartSettings } from '../foundation/config/chartSettings.js'
 import type { Plugin, PluginConfig } from '../foundation/plugin/types.js'
 import type { ReadonlySignal } from '../foundation/reactivity/index.js'
+import type { KLineData } from '../foundation/types/bar.js'
 import type { ChartDataView } from '../foundation/types/chartView.js'
 import type { ChartRendererAccess } from './renderers/index.js'
 
-export type { KLineData }
-
-
-export type { RangePreset, RangeWindow } from '../engine/viewport/rangePreset.js'
-
-
 export type { CoverageResult } from '../data/buffer/types.js'
 
-
+export type { RangePreset, RangeWindow } from '../engine/viewport/rangePreset.js'
 export {
   FIVE_DAY_TIME_SHARE_DAYS,
   FIVE_DAY_TIME_SHARE_PERIOD,
   isTimeSharePeriod,
   TIME_SHARE_PERIOD,
 } from '../foundation/types/chartPeriod.js'
+export type { KLineData }
 
 // Controller-owned public surface. Legacy engine types may mirror these
 // shapes internally, but adapters depend only on core-defined contracts.
@@ -424,6 +419,8 @@ export interface ChartController
   readonly rightAxisEffectiveWidth: ReadonlySignal<number>
   readonly leftAxisEffectiveWidth: ReadonlySignal<number>
   readonly data: ReadonlySignal<ReadonlyArray<KLineData>>
+  /** 历史回放截断时间戳（ms）；为 null 时展示完整序列并跟随实时流。 */
+  readonly replayCutoff: ReadonlySignal<number | null>
   readonly dataLoading: ReadonlySignal<boolean>
   /** 主品种最近一次显式拉取失败原因；成功或重置后为 null */
   readonly dataError: ReadonlySignal<string | null>
@@ -532,6 +529,12 @@ export interface ChartController
   /** 清除当前图表实例的行情缓存。 */
   clearMarketDataCache(): void
   getData(): ReadonlyArray<KLineData>
+  /** 读取未经回放截断的底层完整已缓存 K 线序列。 */
+  getRawData(): ReadonlyArray<KLineData>
+  /** 设置或清除历史回放截断时间戳（ms）。 */
+  setReplayCutoff(timestamp: number | null): void
+  /** 在已缓存历史序列上按根数推进或回退回放截断点，返回更新后的时间戳。 */
+  stepReplay(stepBars?: number): number | null
   /** 返回 K 线逻辑索引对应的时间戳，供双击切换分时等 UI 操作使用。 */
   getTimestampAtLogicalIndex(index: number): number | null
   getZoomLevelCount(): number

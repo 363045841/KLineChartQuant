@@ -96,11 +96,13 @@ class ChartAgentControllerImpl implements ChartAgentController {
     visibleRange: ChartAgentTimeRange | null,
   ): string | null {
     if (activeBuffer.kind !== ACTIVE_BUFFER_KIND.bars || !symbol || !visibleRange) return null
+    const cutoff = this.dependencies.replayCutoff?.() ?? null
+    const effectiveTo = cutoff === null ? visibleRange.to : Math.min(visibleRange.to, cutoff)
     const data = activeBuffer.data.filter(
-      (item) => item.timestamp >= visibleRange.from && item.timestamp <= visibleRange.to,
+      (item) => item.timestamp >= visibleRange.from && item.timestamp <= effectiveTo,
     )
     if (data.length === 0) return null
-    return this.marketDataTextFormatter.formatChartBars({
+    const baseText = this.marketDataTextFormatter.formatChartBars({
       source: activeBuffer.selection.source,
       symbol,
       period: activeBuffer.selection.period,
@@ -109,6 +111,8 @@ class ChartAgentControllerImpl implements ChartAgentController {
       data,
       olderData: null,
     })
+    if (cutoff === null) return baseText
+    return `${baseText}\n[Bar Replay Active: Historical cutoff = ${this.dependencies.formatAnchorTime(cutoff)}. Future bars beyond this timestamp are strictly masked (Zero Look-Ahead Bias).]`
   }
 
   /** 返回当前完整图表上下文；无行情数据时抛出领域错误。 */
