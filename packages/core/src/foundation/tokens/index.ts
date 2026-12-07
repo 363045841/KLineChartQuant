@@ -42,6 +42,7 @@ export { findThemePreset, THEME_PRESETS } from './presets/impl/themePresets.js'
 export { DEFAULT_THEME_PRESET, type ThemePreset, type ThemePresetId } from './presets/types.js'
 export {
   createScriptColorResolver,
+  scriptColorTokenCssVar,
   type ScriptColorResolver,
 } from './scriptColorResolver.js'
 export { resolveTheme, resolveThemeColors, withAsiaMarketColors } from './theme-china.js'

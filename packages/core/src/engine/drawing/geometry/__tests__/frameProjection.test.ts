@@ -16,7 +16,7 @@ import {
 } from '@/foundation/plugin'
 import { wrapPaneInfo } from '@/foundation/plugin/impl/wrapPaneInfo.js'
 import { createSignal } from '@/foundation/reactivity/signal'
-import { lightTheme } from '@/foundation/tokens/index.js'
+import { darkTheme, lightTheme } from '@/foundation/tokens/index.js'
 import { createDrawingObject } from '../../__tests__/helpers/drawingTestKit'
 import { createDrawingFrame } from '../../__tests__/helpers/drawingTestKit.js'
 import { DrawingStore } from '../../render/impl/DrawingStore'
@@ -352,6 +352,43 @@ describe('projectDrawingsForFrame', () => {
     // 文字颜色和字号只来自样式，别名在这里统一解析成主题色值。
     expect(primitive?.style.textColor).toBe(lightTheme.colors.scriptPalette.red)
     expect(primitive?.style.fontSize).toBe(11)
+  })
+  it('resolves theme token colors in drawing params through the active theme', () => {
+    const drawing = createDrawingObject({
+      id: 'frvp',
+      kind: 'fixed-range-vp',
+      anchors: [
+        { id: 'a', type: 'vertical', time: 1_000 },
+        { id: 'b', type: 'vertical', time: 2_000 },
+      ],
+      params: {
+        rows: 2,
+        valueAreaPct: 100,
+        widthPct: 100,
+        vahColor: '@token:text.secondary',
+        valColor: '@token:text.secondary',
+        pocColor: '@token:foreground',
+      },
+    })
+    const data = [
+      { timestamp: 1_000, open: 10, high: 12, low: 8, close: 11, volume: 100 },
+      { timestamp: 2_000, open: 11, high: 12, low: 9, close: 9, volume: 50 },
+    ]
+    const strokes = (theme: 'light' | 'dark') =>
+      linePrimitives(
+        projectSingleDrawing(
+          drawing,
+          false,
+          createContext({ theme, data, range: { start: 0, end: 2 } }),
+        ).primitives,
+      ).map((primitive) => primitive.style.stroke)
+    // 参数颜色和样式颜色走同一个主题解析边界，切换主题后三条线跟着变。
+    expect(strokes('light')).toEqual(
+      expect.arrayContaining([lightTheme.colors.foreground, lightTheme.colors.text.secondary]),
+    )
+    expect(strokes('dark')).toEqual(
+      expect.arrayContaining([darkTheme.colors.foreground, darkTheme.colors.text.secondary]),
+    )
   })
   it('projects indicator index anchors with no handles even if selected', () => {
     const drawing = createTrendDrawing({

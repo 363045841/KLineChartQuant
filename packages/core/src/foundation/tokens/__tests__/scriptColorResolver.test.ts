@@ -9,7 +9,7 @@
 import { SCRIPT_COLOR_ALIASES } from '@363045841yyt/klinechart-plot-contracts'
 import { describe, expect, it } from 'vitest'
 import { darkTheme, lightTheme } from '../index.js'
-import { createScriptColorResolver } from '../scriptColorResolver.js'
+import { createScriptColorResolver, scriptColorTokenCssVar } from '../scriptColorResolver.js'
 
 const light = createScriptColorResolver(lightTheme.colors)
 const dark = createScriptColorResolver(darkTheme.colors)
@@ -42,5 +42,18 @@ describe('createScriptColorResolver', () => {
     expect(() => light('@chartreuse')).toThrow(TypeError)
     expect(() => light('@red8')).toThrow(TypeError)
     expect(() => light('@')).toThrow(TypeError)
+  })
+})
+
+describe('scriptColorTokenCssVar', () => {
+  it('maps theme token paths to CSS variables and ignores other colors', () => {
+    expect(scriptColorTokenCssVar('@token:foreground')).toBe('var(--klc-color-foreground)')
+    expect(scriptColorTokenCssVar('@token:text.primary')).toBe('var(--klc-color-text-primary)')
+    expect(scriptColorTokenCssVar('@token:volumeProfile.pointOfControl')).toBe(
+      'var(--klc-color-volume-profile-point-of-control)',
+    )
+    expect(scriptColorTokenCssVar('@teal')).toBeNull()
+    expect(scriptColorTokenCssVar('#123456')).toBeNull()
+    expect(scriptColorTokenCssVar('@token:')).toBeNull()
   })
 })

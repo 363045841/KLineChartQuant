@@ -48,11 +48,14 @@ export function useColorPicker(props: ColorPickerProps, emitColor: (color: strin
     disabled: () => props.disabled === true,
     maxHeight: () => 'min(420px, calc(100vh - 24px))',
     onOpen: () => {
-      draft.value = props.modelValue
       invalid.value = false
       screenError.value = ''
       const preview = triggerRef.value?.querySelector<HTMLElement>('.color-picker__preview')
-      if (preview) syncColor(getComputedStyle(preview).backgroundColor)
+      const background = preview ? getComputedStyle(preview).backgroundColor : ''
+      // 主题 Token 以 CSS 变量预览；草稿只显示实际色值，避免把变量写回文档。
+      const usesTokenVar = props.modelValue.trimStart().startsWith('var(')
+      draft.value = usesTokenVar && background.length > 0 ? background : props.modelValue
+      if (preview) syncColor(background)
       // 浏览器支持时才展示额外的屏幕取色入口。
       if (window.EyeDropper) eyeDropper.value = new window.EyeDropper()
       void nextTick(() => {

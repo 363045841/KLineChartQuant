@@ -9,6 +9,7 @@
 import { parseScriptColor } from '@363045841yyt/klinechart-plot-contracts'
 
 import type { ColorTokens } from './types.js'
+import { camelToKebab } from './themeToCssVars.js'
 
 /** 把脚本颜色（别名或 CSS 字面量）解析成渲染可用的颜色字符串。 */
 export type ScriptColorResolver = (value: string) => string
@@ -35,4 +36,20 @@ export function createScriptColorResolver(colors: ColorTokens): ScriptColorResol
     if (parsed.kind === 'css') return parsed.value
     return `${colors.scriptPalette[parsed.alias]}${parsed.alpha}`
   }
+}
+
+/**
+ * 把脚本颜色 Token（`@token:a.b`）转成当前主题的 CSS 变量引用。
+ *
+ * 画布由 {@link createScriptColorResolver} 解析成实际色值；设置面板只需要把同一条
+ * Token 路径映射成主题 CSS 变量，两个入口共用同一份命名规则。
+ *
+ * @param value 颜色值；不是 Token 时返回 null
+ * @returns 形如 `var(--klc-color-text-primary)` 的引用，或 null
+ */
+export function scriptColorTokenCssVar(value: string): string | null {
+  if (!value.startsWith('@token:')) return null
+  const path = value.slice('@token:'.length)
+  if (path.length === 0) return null
+  return `var(--klc-color-${path.split('.').map(camelToKebab).join('-')})`
 }

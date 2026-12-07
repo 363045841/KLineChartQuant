@@ -145,6 +145,24 @@ function resolveDrawingStyle(style: DrawingStyle, resolve: ScriptColorResolver):
   }
 }
 
+/** 解析参数里的颜色：与样式颜色共用同一份主题别名解析器，只在颜色字段上复制。 */
+function resolveDrawingParams(
+  kind: DrawingKind,
+  params: Record<string, unknown>,
+  resolve: ScriptColorResolver,
+): Record<string, unknown> {
+  let next: Record<string, unknown> | null = null
+  for (const field of requireDrawingType(kind).params.fields()) {
+    if (field.kind !== 'color' || !field.path.startsWith('params.')) continue
+    const key = field.path.slice('params.'.length)
+    const value = params[key]
+    if (typeof value !== 'string' || !value.startsWith('@')) continue
+    next ??= { ...params }
+    next[key] = resolve(value)
+  }
+  return next ?? params
+}
+
 /** 手柄点：锚点圆点与线段平移方块，两者都只在选中态可见。 */
 function isHandlePoint(primitive: DrawingPrimitive): boolean {
   return (
@@ -428,15 +446,14 @@ function resolveStoredDrawing(
   storedDrawing: DrawingObject,
 ): ResolvedDrawingObject {
   const frameDrawing = resolveDrawingForFrame(storedDrawing, context)
-  // 图元颜色可能是脚本别名，投影成当前主题色值后再交给几何与渲染。
+  // 图元颜色可能是脚本别名或主题 Token，投影成当前主题色值后再交给几何与渲染。
+  const resolve = createScriptColorResolver(
+    resolveThemeColors(context.theme, context.isAsiaMarket, context.colorPresetSettings),
+  )
   const resolved: ResolvedDrawingObject = {
     ...frameDrawing,
-    style: resolveDrawingStyle(
-      frameDrawing.style,
-      createScriptColorResolver(
-        resolveThemeColors(context.theme, context.isAsiaMarket, context.colorPresetSettings),
-      ),
-    ),
+    style: resolveDrawingStyle(frameDrawing.style, resolve),
+    params: resolveDrawingParams(frameDrawing.kind, frameDrawing.params, resolve),
   }
   return resolved
 }

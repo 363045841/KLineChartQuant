@@ -22,6 +22,8 @@
 
 日期范围的涨跌方向色是计算值，不再暴露无效的 fill/textColor 控件；多空计划的盈利区/亏损区颜色是 `params.profitColor` / `params.lossColor`。几何不再覆盖用户可编辑的 style 字段。
 
+params 里的平铺颜色字段与 style 颜色在 `projectDrawingsForFrame` 用同一个 `ScriptColorResolver` 解析：脚本别名 `@teal` 和主题 Token `@token:foreground` 都不会原样进入几何或 canvas。
+
 ### 4. 边界归一化，消费层不兜底
 
 创建/导入时一次性解析 params、补齐 style 与默认延伸；渲染与几何只读归一化结果。延伸统一为 `drawing.extend`，平行通道的 `params.extend` 删除。

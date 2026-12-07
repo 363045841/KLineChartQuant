@@ -1,17 +1,22 @@
 /** Scalar drawing parameters derive their defaults, validation and editor from one declaration. */
+import type { DrawingStrokeStyle } from '@363045841yyt/klinechart-plot-contracts'
+import { DRAWING_STROKE_STYLES } from '@363045841yyt/klinechart-plot-contracts'
 import type { SettingField } from '@/foundation/settings/index.js'
 import { invalidDrawingParams } from './base.js'
 import { DRAWING_SETTING_TAB } from './settings.js'
+import { DRAWING_LINE_STYLE_OPTIONS } from './style.js'
 import type { TypedParamsCodec } from './types.js'
 
 type Field = Omit<SettingField, 'path' | 'kind'>
 type ScalarParam = Field & (
   | { kind: 'number'; defaultValue: number; integer?: boolean; exclusiveMin?: number }
   | { kind: 'boolean'; defaultValue: boolean }
+  | { kind: 'lineStyle'; defaultValue: DrawingStrokeStyle }
   | { kind: 'color' | 'text' | 'select'; defaultValue: string }
 )
 type ParamValues<T extends Record<string, ScalarParam>> = {
   -readonly [K in keyof T]: T[K] extends { kind: 'select'; options: readonly { value: infer V }[] } ? V :
+    T[K] extends { kind: 'lineStyle' } ? DrawingStrokeStyle :
     T[K]['defaultValue'] extends number ? number :
     T[K]['defaultValue'] extends boolean ? boolean : string
 }
@@ -24,7 +29,13 @@ export function defineParams<const T extends Record<string, ScalarParam>>(
   const defaults = () => Object.fromEntries(entries.map(([key, field]) => [key, field.defaultValue])) as ParamValues<T>
   const fields = entries.map(([key, { defaultValue: _default, ...field }]) => {
     const { integer: _integer, exclusiveMin: _exclusiveMin, ...setting } = field as typeof field & { integer?: boolean; exclusiveMin?: number }
-    return { path: `params.${key}`, tab: DRAWING_SETTING_TAB.params, ...setting } as SettingField
+    return {
+      path: `params.${key}`,
+      tab: DRAWING_SETTING_TAB.params,
+      ...setting,
+      // 线型没有逐字段选项：面板与校验共用样式目录里的同一份值表。
+      ...(setting.kind === 'lineStyle' ? { options: DRAWING_LINE_STYLE_OPTIONS } : {}),
+    } as SettingField
   })
   return {
     defaults,
@@ -42,6 +53,9 @@ export function defineParams<const T extends Record<string, ScalarParam>>(
               (!field.integer || Number.isInteger(value))
             break
           case 'boolean': valid = typeof value === 'boolean'; break
+          case 'lineStyle':
+            valid = typeof value === 'string' && DRAWING_STROKE_STYLES.some((style) => style === value)
+            break
           case 'select': valid = field.options?.some((option) => option.value === value) === true; break
           case 'color': valid = typeof value === 'string' && value.length > 0; break
           case 'text': valid = typeof value === 'string'; break

@@ -24,6 +24,7 @@ import {
   projectPoints,
 } from './base.js'
 import { defineParams } from './params.js'
+import { FixedRangeVpType } from './volumeProfile.js'
 import type {
   AnchorSpec,
   DrawingProjection,
@@ -863,87 +864,6 @@ class AnchoredVwapType extends BaseDrawingType {
       // 手柄落在数据算出的中轨起点，而不是用户指定的 Y。
       handles: [{ point: mid[0]!, anchorIndex: 0 }],
       ...(Number.isFinite(min) && Number.isFinite(max) ? { priceRange: { min, max } } : {}),
-    }
-  }
-}
-
-/** 固定区间成交量分布：按高低范围分桶，输出 POC/VAH/VAL 与柱状区域。 */
-class FixedRangeVpType extends BaseDrawingType {
-  readonly kind = 'fixed-range-vp' as const
-  readonly label = '固定区间成交量分布'
-  readonly group = 'measure'
-  private codec: TypedParamsCodec<Record<string, unknown>> | null = null
-
-  protected override paramsCodec() {
-    this.codec ??= defineParams(this.kind, {
-      rows: { label: '行数', kind: 'number', defaultValue: 24, min: 1, max: 500, step: 1, integer: true, group: '分布' },
-      valueAreaPct: { label: '价值区', kind: 'number', defaultValue: 70, min: 0, max: 100, step: 1, group: '分布' },
-    })
-    return this.codec
-  }
-
-  override anchorSpec(): AnchorSpec {
-    return pointAnchorSpec(2)
-  }
-
-  override geometry(drawing: ResolvedDrawingObject, projection: DrawingProjection): ShapeGeometry | null {
-    const anchors = pointAnchors(drawing, 2)
-    if (!anchors) return null
-    const from = Math.min(anchors[0].price, anchors[1].price)
-    const to = Math.max(anchors[0].price, anchors[1].price)
-    const { params } = drawing
-    const rows = Math.max(1, Number(params.rows))
-    const step = (to - from) / rows
-    if (!Number.isFinite(step) || step <= 0) return null
-    const buckets = new Array<number>(rows).fill(0)
-    const start = Math.max(0, Math.ceil(Math.min(anchors[0].index, anchors[1].index)))
-    const end = Math.min(projection.seriesData.length - 1, Math.floor(Math.max(anchors[0].index, anchors[1].index)))
-    for (let barIndex = start; barIndex <= end; barIndex++) {
-      const bar = projection.seriesData[barIndex]!
-      if (bar.close < from || bar.close > to) continue
-      const index = Math.min(rows - 1, Math.floor((bar.close - from) / step))
-      const volume = 'volume' in bar && typeof bar.volume === 'number' ? bar.volume : 1
-      buckets[index] = (buckets[index] ?? 0) + volume
-    }
-    const max = Math.max(...buckets)
-    if (max <= 0) return null
-    const total = buckets.reduce((sum, value) => sum + value, 0)
-    const target = total * (Number(params.valueAreaPct) / 100)
-    const poc = buckets.indexOf(max)
-    let low = poc
-    let high = poc
-    let accumulated = buckets[poc] ?? 0
-    while (accumulated < target && (low > 0 || high < rows - 1)) {
-      const below = buckets[low - 1] ?? -1
-      const above = buckets[high + 1] ?? -1
-      if (above > below) {
-        high += 1
-        accumulated += above
-      } else {
-        low -= 1
-        accumulated += below
-      }
-    }
-    const left = Math.min(projection.xOf(anchors[0].index), projection.xOf(anchors[1].index))
-    const right = Math.max(projection.xOf(anchors[0].index), projection.xOf(anchors[1].index))
-    const areas = buckets.map((value, index) => ({
-      points: [
-        { x: left, y: projection.yOf(from + (index + 1) * step) },
-        { x: left + (right - left) * (value / max), y: projection.yOf(from + (index + 1) * step) },
-        { x: left + (right - left) * (value / max), y: projection.yOf(from + index * step) },
-        { x: left, y: projection.yOf(from + index * step) },
-      ],
-      role: 'fill' as const,
-      style: { fill: withAlpha(index >= low && index <= high ? DRAWING_LEVEL_COLORS.teal : DRAWING_LEVEL_COLORS.blue, 0.5) },
-    }))
-    return {
-      areas,
-      texts: [{
-        value: `POC ${from + (poc + 0.5) * step}`,
-        point: { x: right, y: projection.yOf(from + (poc + 0.5) * step) },
-        align: 'right',
-        baseline: 'middle',
-      }],
     }
   }
 }

@@ -194,6 +194,7 @@ export function defaultStyleSpec(
     arrow?: boolean
     arrowDefault?: DrawingArrow
     strokeColor?: boolean
+    strokeStyle?: boolean
     textColor?: boolean
     fontSize?: boolean
   } = {},
@@ -201,7 +202,8 @@ export function defaultStyleSpec(
   const paths: DrawingStyleFieldPath[] = []
   if (options.stroke ?? true) {
     if (options.strokeColor !== false) paths.push('stroke')
-    paths.push('strokeWidth', 'strokeStyle')
+    paths.push('strokeWidth')
+    if (options.strokeStyle !== false) paths.push('strokeStyle')
     if (options.arrow) paths.push('arrow')
   }
   if (options.fill) paths.push('fill')

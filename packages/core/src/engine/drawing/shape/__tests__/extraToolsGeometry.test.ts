@@ -64,21 +64,6 @@ describe('rewritten extra tools', () => {
     expect(geometry?.priceRange?.max).toBeCloseTo(14.5 + Math.sqrt(6.75))
   })
 
-  it('FRVP 只统计两个锚点之间的成交，并在 POC 位于边缘时继续扩展价值区', () => {
-    const drawing = createResolvedDrawing('fixed-range-vp', [
-      { ...TWO[0]!, index: 1, price: 100 }, { ...TWO[1]!, index: 2, price: 130 },
-    ], { rows: 3, valueAreaPct: 100 })
-    const data = seriesProjection().seriesData.slice(0, 4).map((bar, index) => ({
-      ...bar, close: [125, 105, 115, 125][index]!, volume: [1000, 4, 2, 1000][index]!,
-    }))
-    const geometry = resolveShapeGeometry(requireDrawingType('fixed-range-vp'), drawing, {
-      ...createLinearProjection(), seriesData: data,
-    })
-    expect(geometry?.texts?.[0]?.value).toBe('POC 105')
-    expect(geometry?.areas?.[0]?.style?.fill).toBe(geometry?.areas?.[1]?.style?.fill)
-    expect(geometry?.areas?.[2]?.points.map((point) => point.x)).toEqual([10, 10, 10, 10])
-  })
-
   it('FibFan 的 ratio=1 射线在第二锚点 x 处经过第二锚点 y', () => {
     const drawing = createResolvedDrawing('fib-fan', TWO)
     const projection = createLinearProjection()
@@ -160,7 +145,6 @@ describe('rewritten extra tools', () => {
         'golden-sonic',
         'golden-supersonic',
         'anchored-vwap',
-        'fixed-range-vp',
         'magnifier',
       ].includes(kind),
     )
