@@ -71,6 +71,23 @@
         @toggle-indicator="emit('toggleIndicator')"
       />
       <BaseTooltip
+        v-if="!showBackButton"
+        content="K 线历史回放 (无未来函数)"
+        placement="bottom"
+      >
+        <button
+          type="button"
+          class="control-button top-toolbar__item replay-trigger"
+          :class="{ 'is-active': replayActive }"
+          :aria-pressed="!!replayActive"
+          aria-label="历史回放"
+          @click="emit('toggleReplay')"
+        >
+          <IconTablerRewindBackward10 class="replay-trigger__icon" aria-hidden="true" />
+          <span>回放</span>
+        </button>
+      </BaseTooltip>
+      <BaseTooltip
         v-if="!showBackButton && kLineShape === FOOTPRINT_SHAPE"
         content="足迹图设置"
         placement="bottom"
@@ -175,12 +192,12 @@
   import type { ChartSettings } from '@363045841yyt/klinechart-core/config'
   import type { ChartController } from '@363045841yyt/klinechart-core/controllers'
   import type { KLinePeriod } from '@363045841yyt/klinechart-core/market-data'
-  import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
-  import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
   import CommandTooltip from '@vue-src/components/commands/CommandTooltip.vue'
+  import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
   import type { DropMenuGroup } from '@vue-src/components/common/menu/DropMenu.vue'
   import MenuSurface from '@vue-src/components/common/menu/MenuSurface.vue'
   import { useMenuButton } from '@vue-src/components/common/menu/useMenuButton.js'
+  import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
   import IndicatorTemplateMenu from '@vue-src/components/indicator/template/impl/IndicatorTemplateMenu.vue'
   import LayoutMenu from '@vue-src/components/layout/LayoutMenu.vue'
   import MarketDataManagementDialog from '@vue-src/components/market/MarketDataManagementDialog.vue'
@@ -203,6 +220,7 @@
   import IconTablerDownload from '~icons/tabler/download'
   import IconTablerMaximize from '~icons/tabler/maximize'
   import IconTablerMinimize from '~icons/tabler/minimize'
+  import IconTablerRewindBackward10 from '~icons/tabler/rewind-backward-10'
   import IconTablerSettings from '~icons/tabler/settings'
   import KLineAdjustmentDropdown, { type KLineAdjustment } from './KLineAdjustmentDropdown.vue'
   import KLineLevelDropdown from './KLineLevelDropdown.vue'
@@ -299,6 +317,7 @@
       kLineLevel?: string
       kLineAdjust?: string
       kLineShape?: ChartSettings['klineShape']
+      replayActive?: boolean
       /** 当前品种不支持、需要在形态菜单中置灰的取值。 */
       kLineShapeDisabled?: readonly string[]
       symbols?: SymbolItem[]
@@ -343,6 +362,7 @@
     (e: 'toggleFullscreen'): void
     (e: 'footprintSettings'): void
     (e: 'toggleIndicator'): void
+    (e: 'toggleReplay'): void
     (e: 'screenshot', action: ChartScreenshotAction): void
   }>()
 
@@ -538,5 +558,21 @@
   .screenshot-message {
     color: var(--klc-color-ui-text);
     font-size: 12px;
+  }
+
+  .replay-trigger {
+    gap: var(--klc-space-4, 4px);
+    padding: 0 var(--klc-space-8, 8px);
+  }
+
+  .replay-trigger.is-active {
+    color: var(--klc-color-ui-accent);
+    background: var(--klc-color-ui-hover);
+  }
+
+  .replay-trigger__icon {
+    width: var(--klc-space-16, 16px);
+    height: var(--klc-space-16, 16px);
+    flex: 0 0 auto;
   }
 </style>

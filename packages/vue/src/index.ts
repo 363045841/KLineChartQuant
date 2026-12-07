@@ -87,10 +87,13 @@ export {
 export { default as ColorPicker } from '@vue-src/components/color/impl/ColorPicker.vue'
 export type { ColorPickerProps } from '@vue-src/components/color/types.js'
 export type {
+  BarReplayController,
   KlineTooltipSlotProps,
   LegendSlotProps,
+  ReplayUiMode,
 } from '@vue-src/components/index.js'
 export {
+  BarReplayOverlay,
   DrawingStyleToolbar,
   IndicatorSelector,
   KLineTooltip,

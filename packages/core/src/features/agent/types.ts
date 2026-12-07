@@ -441,6 +441,8 @@ export interface ChartAgentControllerDependencies {
   readonly selectedRange: ReadonlySignal<ChartAgentTimeRange | null>
   readonly drawings: ReadonlySignal<ReadonlyArray<DrawingObject>>
   readonly selectedDrawingIds: ReadonlySignal<ReadonlyArray<string>>
+  /** 历史回放截断时间戳；非空时严格屏蔽截断点之后的未来 K 线并注入无未来函数标记。 */
+  readonly replayCutoff?: ReadonlySignal<number | null>
   /** 把 Pane 反向投影为显示行；不在图表布局内时返回 null。 */
   readonly readPaneRow: (paneId: string) => number | null
   /** 绝对时间戳 → RFC 3339（图表时区）。 */

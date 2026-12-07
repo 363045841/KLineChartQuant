@@ -3,8 +3,8 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import type { IndicatorInstance } from '@/controllers/types'
-import type { SymbolSpec } from '@/data/symbolSpec.js'
 import { SERIES_SELECTION_KIND } from '@/data/buffer/seriesSelection'
+import type { SymbolSpec } from '@/data/symbolSpec.js'
 import { makeSymbolSpec } from '@/engine/data/__tests__/helpers/symbolSpecFixture'
 import type { DrawingObject } from '@/engine/drawing/index'
 import { ACTIVE_BUFFER_KIND, createDataState } from '@/engine/state/dataState'
@@ -95,6 +95,10 @@ function createFixture() {
   const selectedRange = createSignal<{ from: number; to: number } | null>(null)
   const drawings = createSignal<ReadonlyArray<DrawingObject>>([])
   const selectedDrawingIds = createSignal<ReadonlyArray<string>>([])
+  const replayCutoff = createSignal<number | null>(null)
+  const formatChartBars = vi.fn(({ data }: { readonly data: ReadonlyArray<KLineData> }) =>
+    data.map((bar) => String(bar.timestamp)).join(','),
+  )
   const controller = createChartAgentController({
     activeBuffer: dataState.readonly.activeBuffer,
     currentSpec: createSignal<SymbolSpec | null>(
@@ -112,17 +116,26 @@ function createFixture() {
     selectedRange,
     drawings,
     selectedDrawingIds,
+    replayCutoff,
     readPaneRow: (paneId) => (paneId === 'main' ? 0 : paneId === 'pane-a' ? 1 : null),
     formatAnchorTime: (timestamp) => `t:${timestamp}`,
     tools: stubTools(),
     marketDataTextFormatter: {
       formatBars: () => '',
-      formatChartBars: () => 'chart bars text',
+      formatChartBars,
       formatInstrumentLookup: () => '',
       formatTimeShareDays: () => '',
     },
   })
-  return { controller, dataState, selectedRange, drawings, selectedDrawingIds }
+  return {
+    controller,
+    dataState,
+    selectedRange,
+    drawings,
+    selectedDrawingIds,
+    replayCutoff,
+    formatChartBars,
+  }
 }
 
 /** 发布一段可读的 K 线快照。 */
@@ -165,9 +178,26 @@ describe('chart agent context', () => {
 
   it('选定范围存在时附带已加载 K 线文本', () => {
     const { controller, dataState, selectedRange } = createFixture()
-    publishBars(dataState)
+    const bars = createBars()
+    publishBars(dataState, bars)
     selectedRange.set({ from: Date.parse('2026-09-01'), to: Date.parse('2026-09-03') })
-    expect(controller.getContext().selectedKLineBars).toBe('chart bars text')
+    expect(controller.getContext().selectedKLineBars).toBe(
+      bars.map((bar) => String(bar.timestamp)).join(','),
+    )
+  })
+
+  it('历史回放激活时严格截断选定范围未来的 K 线并注入无未来函数标记', () => {
+    const { controller, dataState, selectedRange, replayCutoff } = createFixture()
+    const bars = createBars()
+    publishBars(dataState, bars)
+    selectedRange.set({ from: Date.parse('2026-09-01'), to: Date.parse('2026-09-03') })
+    const cutoff = Date.parse('2026-09-02')
+    replayCutoff.set(cutoff)
+
+    const text = controller.getContext().selectedKLineBars
+    expect(text).toBe(
+      `${bars[0]!.timestamp},${bars[1]!.timestamp}\n[Bar Replay Active: Historical cutoff = t:${cutoff}. Future bars beyond this timestamp are strictly masked (Zero Look-Ahead Bias).]`,
+    )
   })
 
   it('选中图元按落点投影，无法寻址的容器保留为 null', () => {

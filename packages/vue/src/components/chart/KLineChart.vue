@@ -23,6 +23,7 @@
         :k-line-level="kLineLevel"
         :k-line-adjust="kLineAdjust"
         :k-line-shape="kLineShape"
+        :replay-active="replayOpen"
         :k-line-shape-disabled="kLineShapeDisabled"
         :symbol-loading="symbolStatus === 'loading'"
         :symbol-error="symbolStatus === 'error'"
@@ -44,6 +45,7 @@
         @k-line-level-change="onKLineLevelChange"
         @k-line-adjust-change="onKLineAdjustChange"
         @k-line-shape-change="onKLineShapeChange"
+        @toggle-replay="replayOpen = !replayOpen"
         @symbol-change="onSymbolChange"
         @add-watchlist="addWatchlistItem"
         @back="onBackFromTimeShare"
@@ -330,6 +332,7 @@
                 @settings-change="handleSettingsChange"
               />
             </div>
+            <BarReplayOverlay v-model:active="replayOpen" :controller="controller" />
           </div>
           <RangePresetBar :controller="controller" :supported-periods="supportedPeriods" />
         </div>
@@ -518,6 +521,7 @@
   import ExportProgressDialog from '@vue-src/components/export/ExportProgressDialog.vue'
   import RangeSelectionExport from '@vue-src/components/export/RangeSelectionExport.vue'
   import IndicatorSelector from '@vue-src/components/indicator/IndicatorSelector.vue'
+  import BarReplayOverlay from '@vue-src/components/replay/BarReplayOverlay.vue'
   import CanvasToolbarStack from './CanvasToolbarStack.vue'
 
   const ScriptEditorHost = defineAsyncComponent(
@@ -696,6 +700,7 @@
   // ── Symbol / Comparison State ──
 
   const controller = shallowRef<ChartController | null>(null)
+  const replayOpen = ref(false)
   const chartState = useChartState(controller)
   const {
     data,

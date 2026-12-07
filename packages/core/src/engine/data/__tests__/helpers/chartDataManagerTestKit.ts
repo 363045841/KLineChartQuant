@@ -8,13 +8,7 @@
  */
 import { JSDOM } from 'jsdom'
 import { vi } from 'vitest'
-import type { KLineData } from '@/foundation/types/bar.js'
-import type { SymbolSpec } from '@/data/symbolSpec.js'
-import type { StreamHub } from '@/data/stream/types.js'
 import { MarketDataProviderRegistry } from '@/data/provider/registry'
-import { createMarketDataService } from '@/data/service/index'
-import { MarketSessionRegistry } from '@/foundation/config/marketSession/marketSessionRegistry'
-import { systemClock } from '@/foundation/utils/clock'
 import type {
   BarAggregation,
   BarCapability,
@@ -23,6 +17,9 @@ import type {
   OlderDataStatus,
   TimeShareRange,
 } from '@/data/provider/types'
+import { createMarketDataService } from '@/data/service/index'
+import type { StreamHub } from '@/data/stream/types.js'
+import type { SymbolSpec } from '@/data/symbolSpec.js'
 import type { ChartDom } from '@/engine/chart/index'
 import { createComparisonState } from '@/engine/chartModel'
 import { ChartDataManager, type DataDependencies } from '@/engine/data/chartDataManager'
@@ -32,11 +29,12 @@ import {
 } from '@/engine/state/dataManagerState'
 import { createDataState, type DataStateModule } from '@/engine/state/dataState'
 import type { ViewportStateModule } from '@/engine/state/viewportState'
+import { MarketSessionRegistry } from '@/foundation/config/marketSession/marketSessionRegistry'
 import { computed, createSignal } from '@/foundation/reactivity/signal'
+import type { KLineData } from '@/foundation/types/bar.js'
 import type { TimeShareData } from '@/foundation/types/price'
+import { systemClock } from '@/foundation/utils/clock'
 import { makeSymbolSpec, type SymbolSpecInput } from './symbolSpecFixture'
-
-
 
 /** 不声明实时能力的用例禁止隐式创建网络连接。 */
 export const inactiveStreamHub: StreamHub = {
@@ -128,6 +126,8 @@ export interface MockDataDependenciesOptions {
   scheduleDraw?: () => void
   /** 数据变更后的交互重置回调；用例用它断言重置时机。 */
   resetInteraction?: () => void
+  /** 指标投影回调；用于验证展示时间轴同步下发。 */
+  projectIndicatorFeed?: DataDependencies['projectIndicatorFeed']
 }
 
 /** 构造最小可用的 DataDependencies，只声明用例关心的差异。 */
@@ -136,10 +136,7 @@ function createMockDataDependencies(
   publishSymbols: (symbols: ReadonlyArray<SymbolSpec>) => void,
   options: MockDataDependenciesOptions = {},
 ): DataDependencies {
-  const {
-    scheduleDraw = () => {},
-    resetInteraction = () => {},
-  } = options
+  const { scheduleDraw = () => {}, resetInteraction = () => {} } = options
   return {
     data:
       options.data ??
@@ -152,12 +149,13 @@ function createMockDataDependencies(
       }),
     marketSessions: new MarketSessionRegistry(),
     viewport: mockViewport,
-    preserveViewOnPrepend: (previous, count) => mockViewport.actions.commitScroll(previous + count * 10),
+    preserveViewOnPrepend: (previous, count) =>
+      mockViewport.actions.commitScroll(previous + count * 10),
     showHistoryPrepend: () => {},
     comparison: createComparisonState(),
     scheduleDraw,
     resetInteraction,
-    projectIndicatorFeed: () => {},
+    projectIndicatorFeed: options.projectIndicatorFeed ?? (() => {}),
     publishSymbols,
   }
 }
@@ -253,7 +251,9 @@ export function createTestChartDataManager(
   options: MockDataDependenciesOptions = {},
 ): TestChartDataManagerHarness {
   const dataState = createDataState()
-  const dataManagerState = createDataManagerState(computed(() => dataState.readonly.symbols()[0] ?? null))
+  const dataManagerState = createDataManagerState(
+    computed(() => dataState.readonly.symbols()[0] ?? null),
+  )
   const mockViewport = createMockViewport(options.viewport).viewport
   const deps = createMockDataDependencies(
     mockViewport,
