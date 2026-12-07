@@ -331,7 +331,30 @@
               />
             </div>
           </div>
-          <RangePresetBar :controller="controller" :supported-periods="supportedPeriods" />
+          <MarketScreenerDrawer
+            v-if="screenerOpen"
+            :runtime="props.runtime"
+            :active-symbol="currentSymbolCode"
+            :pending-symbol="symbolStatus === 'loading' ? currentSymbolCode || null : null"
+            :active-period="kLineLevel"
+            :active-adjust="kLineAdjust"
+            @close="screenerOpen = false"
+            @select-symbol="onSymbolChange"
+          />
+          <RangePresetBar :controller="controller" :supported-periods="supportedPeriods">
+            <template #end>
+              <BaseButton
+                size="sm"
+                variant="chip"
+                :aria-pressed="screenerOpen"
+                aria-label="跨市场标的筛选器与热图"
+                @click="screenerOpen = !screenerOpen"
+              >
+                <IconTablerRadar2 class="screener-trigger-icon" aria-hidden="true" />
+                <span>筛选器</span>
+              </BaseButton>
+            </template>
+          </RangePresetBar>
         </div>
       </div>
     </div>
@@ -508,6 +531,7 @@
   import FootprintSettingsDialog from '@vue-src/components/chart/settings/FootprintSettingsDialog.vue'
   import PaneAxisControls from '@vue-src/components/chart/settings/PaneAxisControls.vue'
   import CommandPalette from '@vue-src/components/commands/CommandPalette.vue'
+  import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import ToastViewport from '@vue-src/components/common/feedback/ToastViewport.vue'
   import type { MenuAnchor } from '@vue-src/components/common/menu/dropMenuTypes.js'
   import MenuSurface from '@vue-src/components/common/menu/MenuSurface.vue'
@@ -518,6 +542,8 @@
   import ExportProgressDialog from '@vue-src/components/export/ExportProgressDialog.vue'
   import RangeSelectionExport from '@vue-src/components/export/RangeSelectionExport.vue'
   import IndicatorSelector from '@vue-src/components/indicator/IndicatorSelector.vue'
+  import MarketScreenerDrawer from '@vue-src/components/screener/MarketScreenerDrawer.vue'
+  import IconTablerRadar2 from '~icons/tabler/radar-2'
   import CanvasToolbarStack from './CanvasToolbarStack.vue'
 
   const ScriptEditorHost = defineAsyncComponent(
@@ -696,6 +722,7 @@
   // ── Symbol / Comparison State ──
 
   const controller = shallowRef<ChartController | null>(null)
+  const screenerOpen = ref(false)
   const chartState = useChartState(controller)
   const {
     data,
@@ -2322,6 +2349,12 @@
     inset: 0;
     pointer-events: none;
     z-index: 30;
+  }
+
+  .screener-trigger-icon {
+    width: 13px;
+    height: 13px;
+    flex: 0 0 auto;
   }
 
 </style>
