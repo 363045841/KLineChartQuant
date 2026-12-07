@@ -22,6 +22,20 @@
       <template v-if="$slots['chart-overlay']" #chart-overlay>
         <slot name="chart-overlay" :tab="tab" :active="tab.id === activeTabId" />
       </template>
+      <template v-if="$slots['cloud-alerts']" #cloud-alerts="slotProps">
+        <slot name="cloud-alerts" v-bind="slotProps" :tab="tab" :active="tab.id === activeTabId" />
+      </template>
+      <template v-if="$slots['extra-panel']" #extra-panel="slotProps">
+        <slot
+          name="extra-panel"
+          :id="slotProps.id"
+          :controller="slotProps.controller"
+          :side="(slotProps.side as SidePanelSide)"
+          :close="slotProps.close"
+          :tab="tab"
+          :active="tab.id === activeTabId"
+        />
+      </template>
     </KlineWorkbench>
   </div>
 </template>
@@ -30,6 +44,7 @@
   import type { ChartSettings } from '@363045841yyt/klinechart-core/config'
   import type { ChartController } from '@363045841yyt/klinechart-core/controllers'
   import { computed } from 'vue'
+  import type { SidePanelSide } from '../features/side-panel/types.js'
   import KlineWorkbench from '../workbench/KlineWorkbench.vue'
   import type { KlineWorkbenchProps } from '../workbench/types.js'
   import { useWorkspaceCharts } from './impl/useWorkspaceCharts.js'

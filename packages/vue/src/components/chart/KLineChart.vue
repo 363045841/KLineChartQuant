@@ -331,7 +331,23 @@
               />
             </div>
           </div>
-          <RangePresetBar :controller="controller" :supported-periods="supportedPeriods" />
+          <StrategyTesterDrawer
+            v-if="strategyTesterOpen"
+            :controller="controller"
+            @close="strategyTesterOpen = false"
+          />
+          <RangePresetBar :controller="controller" :supported-periods="supportedPeriods">
+            <template #end>
+              <BaseButton
+                variant="chip"
+                :aria-pressed="strategyTesterOpen"
+                @click="strategyTesterOpen = !strategyTesterOpen"
+              >
+                <IconTablerChartArrowsVertical class="tester-trigger-icon" aria-hidden="true" />
+                <span>策略测试器</span>
+              </BaseButton>
+            </template>
+          </RangePresetBar>
         </div>
       </div>
     </div>
@@ -508,7 +524,9 @@
   import FootprintSettingsDialog from '@vue-src/components/chart/settings/FootprintSettingsDialog.vue'
   import PaneAxisControls from '@vue-src/components/chart/settings/PaneAxisControls.vue'
   import CommandPalette from '@vue-src/components/commands/CommandPalette.vue'
+  import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import ToastViewport from '@vue-src/components/common/feedback/ToastViewport.vue'
+  import IconTablerChartArrowsVertical from '~icons/tabler/chart-arrows-vertical'
   import type { MenuAnchor } from '@vue-src/components/common/menu/dropMenuTypes.js'
   import MenuSurface from '@vue-src/components/common/menu/MenuSurface.vue'
   import { useMenuAnchor } from '@vue-src/components/common/menu/useMenuAnchor.js'
@@ -523,6 +541,10 @@
   const ScriptEditorHost = defineAsyncComponent(
     () => import('@vue-src/components/script/ScriptEditorHost.vue'),
   )
+  const StrategyTesterDrawer = defineAsyncComponent(
+    () => import('@vue-src/components/backtest/StrategyTesterDrawer.vue'),
+  )
+  const strategyTesterOpen = ref(false)
 
   import BatchStockDialog from '@vue-src/components/symbol/BatchStockDialog.vue'
   import LeftToolbar from '@vue-src/components/toolbar/LeftToolbar.vue'
@@ -2322,6 +2344,12 @@
     inset: 0;
     pointer-events: none;
     z-index: 30;
+  }
+
+  .tester-trigger-icon {
+    width: 13px;
+    height: 13px;
+    flex: 0 0 auto;
   }
 
 </style>
