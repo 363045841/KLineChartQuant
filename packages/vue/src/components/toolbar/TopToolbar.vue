@@ -175,12 +175,12 @@
   import type { ChartSettings } from '@363045841yyt/klinechart-core/config'
   import type { ChartController } from '@363045841yyt/klinechart-core/controllers'
   import type { KLinePeriod } from '@363045841yyt/klinechart-core/market-data'
-  import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
-  import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
   import CommandTooltip from '@vue-src/components/commands/CommandTooltip.vue'
+  import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
   import type { DropMenuGroup } from '@vue-src/components/common/menu/DropMenu.vue'
   import MenuSurface from '@vue-src/components/common/menu/MenuSurface.vue'
   import { useMenuButton } from '@vue-src/components/common/menu/useMenuButton.js'
+  import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
   import IndicatorTemplateMenu from '@vue-src/components/indicator/template/impl/IndicatorTemplateMenu.vue'
   import LayoutMenu from '@vue-src/components/layout/LayoutMenu.vue'
   import MarketDataManagementDialog from '@vue-src/components/market/MarketDataManagementDialog.vue'
@@ -194,16 +194,18 @@
   } from '@vue-src/composables/chart/useChartScreenshot.js'
   import type { AggregationSourceDefinition } from '@vue-src/composables/market/useAggregationSources.js'
   import type { SymbolSearchFn } from '@vue-src/composables/symbol/useSymbolSearch.js'
+  import {
+    IconArrowBackUp as IconTablerArrowBackUp,
+    IconArrowForwardUp as IconTablerArrowForwardUp,
+    IconArrowLeft as IconTablerArrowLeft,
+    IconCamera as IconTablerCamera,
+    IconClipboard as IconTablerClipboard,
+    IconDownload as IconTablerDownload,
+    IconMaximize as IconTablerMaximize,
+    IconMinimize as IconTablerMinimize,
+    IconSettings as IconTablerSettings,
+  } from '@vue-src/icons/index.js'
   import { computed, ref } from 'vue'
-  import IconTablerArrowBackUp from '~icons/tabler/arrow-back-up'
-  import IconTablerArrowForwardUp from '~icons/tabler/arrow-forward-up'
-  import IconTablerArrowLeft from '~icons/tabler/arrow-left'
-  import IconTablerCamera from '~icons/tabler/camera'
-  import IconTablerClipboard from '~icons/tabler/clipboard'
-  import IconTablerDownload from '~icons/tabler/download'
-  import IconTablerMaximize from '~icons/tabler/maximize'
-  import IconTablerMinimize from '~icons/tabler/minimize'
-  import IconTablerSettings from '~icons/tabler/settings'
   import KLineAdjustmentDropdown, { type KLineAdjustment } from './KLineAdjustmentDropdown.vue'
   import KLineLevelDropdown from './KLineLevelDropdown.vue'
   import KLineShapeDropdown from './KLineShapeDropdown.vue'

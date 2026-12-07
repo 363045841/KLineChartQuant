@@ -303,14 +303,16 @@
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
   import BaseTabs from '@vue-src/components/common/tabs/BaseTabs.vue'
   import SettingsForm from '@vue-src/components/settings/impl/SettingsForm.vue'
+  import {
+    IconAlertTriangle,
+    IconChevronDown,
+    IconPencil,
+    IconPlus,
+    IconRefresh,
+    IconStack2 as IconStack,
+    IconTrash,
+  } from '@vue-src/icons/index.js'
   import { computed, ref, watch } from 'vue'
-  import IconAlertTriangle from '~icons/tabler/alert-triangle'
-  import IconChevronDown from '~icons/tabler/chevron-down'
-  import IconPencil from '~icons/tabler/pencil'
-  import IconPlus from '~icons/tabler/plus'
-  import IconRefresh from '~icons/tabler/refresh'
-  import IconStack from '~icons/tabler/stack-2'
-  import IconTrash from '~icons/tabler/trash'
   import { PROVIDER_API_PROTOCOLS, type ProviderApiProtocol } from '../agent-contracts.js'
   import { AGENT_LOCALE_OPTIONS, type AgentLocale, getAgentCopy } from '../agent-copy/index.js'
   import type { AgentProviderSettingsStore } from '../browser-agent/provider-settings/types.js'

@@ -62,10 +62,12 @@
 
   .base-icon-button--xs {
     --base-icon-button-size: var(--klc-space-16, 16px);
+    --base-icon-button-icon-size: 12px;
   }
 
   .base-icon-button--sm {
     --base-icon-button-size: calc(var(--klc-space-16, 16px) + var(--klc-space-4, 4px));
+    --base-icon-button-icon-size: 16px;
   }
 
   .base-icon-button--lg {
@@ -94,7 +96,7 @@
   }
 
   .base-icon-button :slotted(svg) {
-    width: var(--base-icon-button-icon-size, 16px);
-    height: var(--base-icon-button-icon-size, 16px);
+    width: var(--base-icon-button-icon-size, 18px);
+    height: var(--base-icon-button-icon-size, 18px);
   }
 </style>

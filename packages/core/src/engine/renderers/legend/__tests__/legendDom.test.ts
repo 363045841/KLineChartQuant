@@ -1,7 +1,5 @@
 // @vitest-environment jsdom
 /** DOM Legend 的差量更新、行几何、收起与操作身份测试。 */
-import eye from '@iconify-icons/tabler/eye'
-import eyeOff from '@iconify-icons/tabler/eye-off'
 import { describe, expect, it, vi } from 'vitest'
 import { makeSymbolSpec } from '@/engine/data/__tests__/helpers/symbolSpecFixture'
 import { LEGEND_COLLAPSE_HEIGHT_PX } from '@/engine/legend/impl/legendGeometry.js'

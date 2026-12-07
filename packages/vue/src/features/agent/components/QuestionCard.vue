@@ -77,10 +77,8 @@
   import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import BaseInput from '@vue-src/components/common/form/BaseInput.vue'
   import './agent-surface.css'
+  import { IconArrowUp, IconCheck, IconHelp } from '@vue-src/icons/index.js'
   import { computed, ref } from 'vue'
-  import IconArrowUp from '~icons/tabler/arrow-up'
-  import IconCheck from '~icons/tabler/check'
-  import IconHelp from '~icons/tabler/help'
   import type { QuestionAnswerView, QuestionView } from '../agent-contracts.js'
   import { type AgentLocale, getAgentCopy } from '../agent-copy/index.js'
 

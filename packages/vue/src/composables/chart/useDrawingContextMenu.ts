@@ -7,14 +7,16 @@ import {
   type MenuItemDeclaration,
   menuShortcut,
 } from '@vue-src/components/common/menu/menuItems.js'
+import {
+  IconCopy as IconTablerCopy,
+  IconCopyPlus as IconTablerCopyPlus,
+  IconEyeOff as IconTablerEyeOff,
+  IconLock as IconTablerLock,
+  IconLockOpen as IconTablerLockOpen,
+  IconTrash as IconTablerTrash,
+} from '@vue-src/icons/index.js'
 import type { Component } from 'vue'
 import { computed, type Ref, shallowRef } from 'vue'
-import IconTablerCopy from '~icons/tabler/copy'
-import IconTablerCopyPlus from '~icons/tabler/copy-plus'
-import IconTablerEyeOff from '~icons/tabler/eye-off'
-import IconTablerLock from '~icons/tabler/lock'
-import IconTablerLockOpen from '~icons/tabler/lock-open'
-import IconTablerTrash from '~icons/tabler/trash'
 import {
   TIMEFRAME_VISIBILITY_ITEM,
   TIMEFRAME_VISIBILITY_LABEL,

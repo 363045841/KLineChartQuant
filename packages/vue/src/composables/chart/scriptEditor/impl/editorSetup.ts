@@ -33,8 +33,8 @@ import {
   lineNumbers,
   rectangularSelection,
 } from '@codemirror/view'
+import { IconTool } from '@vue-src/icons/index.js'
 import { h, render } from 'vue'
-import IconTool from '~icons/tabler/tool'
 
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg'
 

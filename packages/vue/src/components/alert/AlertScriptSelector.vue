@@ -105,10 +105,12 @@
   import SlidingHighlight from '@vue-src/components/common/SlidingHighlight.vue'
   import type { AlertScriptSelection } from '@vue-src/composables/alerts/useAlertDraft.js'
   import { useSlidingHighlight } from '@vue-src/composables/ui/useSlidingHighlight.js'
+  import {
+    IconCheck as IconTablerCheck,
+    IconInfoCircle as IconTablerInfoCircle,
+  } from '@vue-src/icons/index.js'
   import { coreSignalToVueRef } from '@vue-src/utils/signalBridge.js'
   import { computed, ref, watch } from 'vue'
-  import IconTablerCheck from '~icons/tabler/check'
-  import IconTablerInfoCircle from '~icons/tabler/info-circle'
 
   const props = defineProps<{
     open: boolean
@@ -145,7 +147,9 @@
     onPointerOver,
     onFocusIn,
     hide: hideHighlight,
-  } = useSlidingHighlight(listHighlight, (target) => target.closest<HTMLElement>('.modal-list-entry'))
+  } = useSlidingHighlight(listHighlight, (target) =>
+    target.closest<HTMLElement>('.modal-list-entry'),
+  )
 
   // 搜索让当前行消失时指针不会移动，高亮块会停在旧位置，这里主动收起。
   watch(filteredScripts, () => hideHighlight())

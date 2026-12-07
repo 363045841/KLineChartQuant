@@ -5,23 +5,13 @@
 <template>
   <button type="button" class="settings-item nav-item" @click="emit('select')">
     <span><slot /></span>
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="2"
-      width="16"
-      height="16"
-      class="nav-arrow"
-      aria-hidden="true"
-    >
-      <path d="M9 18l6-6-6-6" />
-    </svg>
+    <IconChevronRight class="nav-arrow" aria-hidden="true" />
   </button>
 </template>
 
 <script setup lang="ts">
   import '@vue-src/components/common/settings-item.css'
+  import { IconChevronRight } from '@vue-src/icons/index.js'
 
   const emit = defineEmits<{ select: [] }>()
 </script>
@@ -54,6 +44,8 @@
   }
 
   .nav-arrow {
+    width: 16px;
+    height: 16px;
     color: var(--klc-color-ui-muted);
     transition: transform var(--klc-motion-dur-fast) var(--klc-motion-ease-standard);
     flex-shrink: 0;

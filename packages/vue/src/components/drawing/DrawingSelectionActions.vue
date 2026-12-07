@@ -62,15 +62,17 @@
 
 <script setup lang="ts">
   import type { DrawingObject } from '@363045841yyt/klinechart-core/controllers'
-  import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
-  import CommandTooltip from '@vue-src/components/commands/CommandTooltip.vue'
   import DeleteIcon from '@vue-src/components/chart/DeleteIcon.vue'
+  import CommandTooltip from '@vue-src/components/commands/CommandTooltip.vue'
+  import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
+  import {
+    IconCopy as IconTablerCopy,
+    IconCopyPlus as IconTablerCopyPlus,
+    IconEyeOff as IconTablerEyeOff,
+    IconLock as IconTablerLock,
+    IconLockOpen as IconTablerLockOpen,
+  } from '@vue-src/icons/index.js'
   import { computed } from 'vue'
-  import IconTablerCopy from '~icons/tabler/copy'
-  import IconTablerCopyPlus from '~icons/tabler/copy-plus'
-  import IconTablerEyeOff from '~icons/tabler/eye-off'
-  import IconTablerLock from '~icons/tabler/lock'
-  import IconTablerLockOpen from '~icons/tabler/lock-open'
 
   const props = defineProps<{ drawings: ReadonlyArray<DrawingObject> }>()
 

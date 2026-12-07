@@ -136,22 +136,24 @@
 <script setup lang="ts">
   import type { PaneObjectRow, RenderObjectKind } from '@363045841yyt/klinechart-core'
   import type { ChartController } from '@363045841yyt/klinechart-core/controllers'
-  import BaseEmptyState from '@vue-src/components/common/feedback/BaseEmptyState.vue'
   import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
-  import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
+  import BaseEmptyState from '@vue-src/components/common/feedback/BaseEmptyState.vue'
   import MenuSurface from '@vue-src/components/common/menu/MenuSurface.vue'
   import { useMenuAnchor } from '@vue-src/components/common/menu/useMenuAnchor.js'
+  import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
   import SlidingHighlight from '@vue-src/components/common/SlidingHighlight.vue'
   import { useSlidingHighlight } from '@vue-src/composables/ui/useSlidingHighlight.js'
+  import {
+    IconChartLine as IconTablerChartLine,
+    IconEye as IconTablerEye,
+    IconEyeOff as IconTablerEyeOff,
+    IconLock as IconTablerLock,
+    IconLockOpen as IconTablerLockOpen,
+    IconPencil as IconTablerPencil,
+    IconStack2 as IconTablerStack2,
+    IconTrash as IconTablerTrash,
+  } from '@vue-src/icons/index.js'
   import { type Component, computed, ref, toRef } from 'vue'
-  import IconTablerChartLine from '~icons/tabler/chart-line'
-  import IconTablerEye from '~icons/tabler/eye'
-  import IconTablerEyeOff from '~icons/tabler/eye-off'
-  import IconTablerLock from '~icons/tabler/lock'
-  import IconTablerLockOpen from '~icons/tabler/lock-open'
-  import IconTablerPencil from '~icons/tabler/pencil'
-  import IconTablerStack2 from '~icons/tabler/stack-2'
-  import IconTablerTrash from '~icons/tabler/trash'
   import SidePanelHeader from '../side-panel/SidePanelHeader.vue'
   import { useObjectTreeContextMenu } from './impl/useObjectTreeContextMenu.js'
   import { useObjectTreePanel } from './impl/useObjectTreePanel.js'

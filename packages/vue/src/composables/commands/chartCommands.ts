@@ -4,21 +4,23 @@
  */
 import type { CommandDef } from '@363045841yyt/klinechart-core'
 import type { ChartController } from '@363045841yyt/klinechart-core/controllers'
+import {
+  IconArrowBackUp as IconTablerArrowBackUp,
+  IconArrowForwardUp as IconTablerArrowForwardUp,
+  IconCamera as IconTablerCamera,
+  IconChevronLeft as IconTablerChevronLeft,
+  IconChevronRight as IconTablerChevronRight,
+  IconClipboard as IconTablerClipboard,
+  IconCommand as IconTablerCommand,
+  IconCopy as IconTablerCopy,
+  IconCopyPlus as IconTablerCopyPlus,
+  IconMaximize as IconTablerMaximize,
+  IconMinus as IconTablerMinus,
+  IconPlus as IconTablerPlus,
+  IconRefresh as IconTablerRefresh,
+  IconSettings as IconTablerSettings,
+} from '@vue-src/icons/index.js'
 import type { Component } from 'vue'
-import IconTablerArrowBackUp from '~icons/tabler/arrow-back-up'
-import IconTablerArrowForwardUp from '~icons/tabler/arrow-forward-up'
-import IconTablerCamera from '~icons/tabler/camera'
-import IconTablerChevronLeft from '~icons/tabler/chevron-left'
-import IconTablerChevronRight from '~icons/tabler/chevron-right'
-import IconTablerClipboard from '~icons/tabler/clipboard'
-import IconTablerCommand from '~icons/tabler/command'
-import IconTablerCopy from '~icons/tabler/copy'
-import IconTablerCopyPlus from '~icons/tabler/copy-plus'
-import IconTablerMaximize from '~icons/tabler/maximize'
-import IconTablerMinus from '~icons/tabler/minus'
-import IconTablerPlus from '~icons/tabler/plus'
-import IconTablerRefresh from '~icons/tabler/refresh'
-import IconTablerSettings from '~icons/tabler/settings'
 import { type ChartScreenshotAction, chartScreenshotActions } from '../chart/useChartScreenshot.js'
 
 /** 命令 id 到功能图标的映射；快捷键设置等界面据此展示命令图标。 */

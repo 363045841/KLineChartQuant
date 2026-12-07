@@ -40,8 +40,8 @@
   import ColorPicker from '@vue-src/components/color/impl/ColorPicker.vue'
   import DropMenu, { type DropMenuGroup } from '@vue-src/components/common/menu/DropMenu.vue'
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
+  import { IconChevronDown } from '@vue-src/icons/index.js'
   import { computed } from 'vue'
-  import IconChevronDown from '~icons/tabler/chevron-down'
 
   const props = defineProps<{
     drawings: ReadonlyArray<DrawingObject>
@@ -64,9 +64,7 @@
 
   /** 批量编辑展示首个图元的当前值；写入仅限 Core 确认的字段交集。 */
   const style = computed(() => props.drawings[0]?.style ?? null)
-  const currentWidth = computed(
-    () => style.value?.strokeWidth ?? DEFAULT_DRAWING_STROKE_WIDTH,
-  )
+  const currentWidth = computed(() => style.value?.strokeWidth ?? DEFAULT_DRAWING_STROKE_WIDTH)
 
   const widthGroups = computed<DropMenuGroup[]>(() => [
     {

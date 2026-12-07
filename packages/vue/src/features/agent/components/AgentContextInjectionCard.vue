@@ -30,8 +30,8 @@
 
 <script setup lang="ts">
   import BasePopover from '@vue-src/components/common/overlay/BasePopover.vue'
+  import { IconEye } from '@vue-src/icons/index.js'
   import { computed } from 'vue'
-  import IconEye from '~icons/tabler/eye'
   import type { AgentContextItem } from '../agent-contracts.js'
   import { type AgentLocale, getAgentCopy } from '../agent-copy/index.js'
   import './agent-surface.css'

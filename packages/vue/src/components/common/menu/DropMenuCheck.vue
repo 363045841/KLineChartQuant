@@ -7,7 +7,7 @@
 
 <script setup lang="ts">
   import './drop-menu-item.css'
-  import IconTablerCheck from '~icons/tabler/check'
+  import { IconCheck as IconTablerCheck } from '@vue-src/icons/index.js'
 
   defineProps<{
     /** 勾选状态；undefined 表示该行没有选中语义，不渲染槽位。 */

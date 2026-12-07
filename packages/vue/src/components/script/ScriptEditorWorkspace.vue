@@ -101,8 +101,8 @@
 
 <script setup lang="ts">
   import type { LogEvent } from '@363045841yyt/klinechart-plot-contracts'
-  import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
   import LoadingSpinner from '@vue-src/components/common/feedback/LoadingSpinner.vue'
+  import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
   import type {
     ScriptEditorDocument,
     ScriptEditorFolder,
@@ -112,15 +112,17 @@
     ScriptTreeAction,
   } from '@vue-src/composables/chart/scriptEditor/types.js'
   import { useCodeMirror } from '@vue-src/composables/chart/useCodeMirror.js'
+  import {
+    IconCheck as IconTablerCheck,
+    IconDeviceFloppy as IconTablerDeviceFloppy,
+    IconLayoutSidebar as IconTablerLayoutSidebar,
+    IconPlayerPlay as IconTablerPlayerPlay,
+    IconPlus as IconTablerPlus,
+    IconSearch as IconTablerSearch,
+    IconShield as IconTablerShield,
+    IconWindowMaximize as IconTablerWindowMaximize,
+  } from '@vue-src/icons/index.js'
   import { computed, ref, useId, useTemplateRef } from 'vue'
-  import IconTablerCheck from '~icons/tabler/check'
-  import IconTablerDeviceFloppy from '~icons/tabler/device-floppy'
-  import IconTablerLayoutSidebar from '~icons/tabler/layout-sidebar'
-  import IconTablerPlayerPlay from '~icons/tabler/player-play'
-  import IconTablerPlus from '~icons/tabler/plus'
-  import IconTablerSearch from '~icons/tabler/search'
-  import IconTablerShield from '~icons/tabler/shield'
-  import IconTablerWindowMaximize from '~icons/tabler/window-maximize'
   import ScriptContextMenu from './ScriptContextMenu.vue'
   import ScriptEditorPanels from './ScriptEditorPanels.vue'
   import ScriptFileTree from './ScriptFileTree.vue'

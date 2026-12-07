@@ -45,9 +45,8 @@
   import './agent-entry.css'
   import '../render-agent-markdown/impl/agent-markdown.css'
 
+  import { IconBrain, IconLoader2 } from '@vue-src/icons/index.js'
   import { computed } from 'vue'
-  import IconBrain from '~icons/tabler/brain'
-  import IconLoader2 from '~icons/tabler/loader-2'
   import type {
     QuestionAnswerView,
     QuestionView,

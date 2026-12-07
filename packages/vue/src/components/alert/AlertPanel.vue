@@ -146,10 +146,8 @@
 </template>
 
 <script setup lang="ts">
-  import type {
-    ChartController,
-  } from '@363045841yyt/klinechart-core/controllers'
   import type { SymbolSpec } from '@363045841yyt/klinechart-core'
+  import type { ChartController } from '@363045841yyt/klinechart-core/controllers'
   import AlertAddDialog from '@vue-src/components/alert/AlertAddDialog.vue'
   import AlertRuleEditor from '@vue-src/components/alert/AlertRuleEditor.vue'
   import PriceAlertDialog from '@vue-src/components/alert/PriceAlertDialog.vue'
@@ -160,19 +158,21 @@
   import type { SymbolItem } from '@vue-src/components/symbol/SymbolSelector.vue'
   import { useAlertPanel } from '@vue-src/composables/alerts/useAlertPanel.js'
   import { useAlertTemplateDraft } from '@vue-src/composables/alerts/useAlertTemplateDraft.js'
-  import { useAppRuntime } from '@vue-src/composables/runtime/useAppRuntime.js'
   import { useControllerSignal } from '@vue-src/composables/chart/useControllerSignal.js'
   import type { AggregationSourceDefinition } from '@vue-src/composables/market/useAggregationSources.js'
+  import { useAppRuntime } from '@vue-src/composables/runtime/useAppRuntime.js'
   import { fromSymbolInfo } from '@vue-src/composables/symbol/symbolSpec.js'
   import type { SymbolSearchFn } from '@vue-src/composables/symbol/useSymbolSearch.js'
   import SidePanelHeader from '@vue-src/features/side-panel/SidePanelHeader.vue'
+  import {
+    IconChevronDown,
+    IconAlertTriangle as IconTablerAlertTriangle,
+    IconFileCode as IconTablerFileCode,
+    IconSettings as IconTablerSettings,
+    IconTemplate as IconTablerTemplate,
+    IconTrash as IconTablerTrash,
+  } from '@vue-src/icons/index.js'
   import { computed, ref, toRef, watch } from 'vue'
-  import IconTablerAlertTriangle from '~icons/tabler/alert-triangle'
-  import IconChevronDown from '~icons/tabler/chevron-down'
-  import IconTablerFileCode from '~icons/tabler/file-code'
-  import IconTablerSettings from '~icons/tabler/settings'
-  import IconTablerTemplate from '~icons/tabler/template'
-  import IconTablerTrash from '~icons/tabler/trash'
 
   const props = defineProps<{
     controller: ChartController | null
@@ -189,9 +189,21 @@
   const runtime = useAppRuntime()
   const controllerRef = toRef(props, 'controller')
   // 当前品种与本地品种池都从控制器派生，新建规则默认沿用图表的品种、周期与复权。
-  const symbols = useControllerSignal(controllerRef, (ctrl) => ctrl.symbols, () => [])
-  const symbolCatalog = useControllerSignal(controllerRef, (ctrl) => ctrl.symbolCatalog, () => [])
-  const data = useControllerSignal(controllerRef, (ctrl) => ctrl.data, () => [])
+  const symbols = useControllerSignal(
+    controllerRef,
+    (ctrl) => ctrl.symbols,
+    () => [],
+  )
+  const symbolCatalog = useControllerSignal(
+    controllerRef,
+    (ctrl) => ctrl.symbolCatalog,
+    () => [],
+  )
+  const data = useControllerSignal(
+    controllerRef,
+    (ctrl) => ctrl.data,
+    () => [],
+  )
   const currentSpec = computed<SymbolSpec | null>(() => symbols.value[0] ?? null)
   /** 消息模板预览使用图表末根 K 线；没有行情时 undefined。 */
   const sample = computed(() => data.value.at(-1))

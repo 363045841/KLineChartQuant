@@ -30,7 +30,7 @@
 <script setup lang="ts">
   import type { ChartSettings } from '@363045841yyt/klinechart-core/config'
   import { useThemePresets } from '@vue-src/composables/theme/useThemePresets.js'
-  import IconTablerCheck from '~icons/tabler/check'
+  import { IconCheck as IconTablerCheck } from '@vue-src/icons/index.js'
 
   const props = defineProps<{
     settings: ChartSettings

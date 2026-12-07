@@ -85,14 +85,16 @@
     DrawingObject,
     DrawingStyle,
   } from '@363045841yyt/klinechart-core/controllers'
-  import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
   import CanvasToolbar from '@vue-src/components/chart/CanvasToolbar.vue'
+  import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
+  import {
+    IconAlignCenter as IconTablerAlignCenter,
+    IconAlignLeft as IconTablerAlignLeft,
+    IconAlignRight as IconTablerAlignRight,
+    IconBookmarks as IconTablerBookmarks,
+    IconSettings as IconTablerSettings,
+  } from '@vue-src/icons/index.js'
   import { onMounted, onUnmounted } from 'vue'
-  import IconTablerAlignCenter from '~icons/tabler/align-center'
-  import IconTablerAlignLeft from '~icons/tabler/align-left'
-  import IconTablerAlignRight from '~icons/tabler/align-right'
-  import IconTablerBookmarks from '~icons/tabler/bookmarks'
-  import IconTablerSettings from '~icons/tabler/settings'
   import DrawingSelectionActions from './DrawingSelectionActions.vue'
   import DrawingStyleControls from './DrawingStyleControls.vue'
   import DrawingTemplateMenu from './DrawingTemplateMenu.vue'

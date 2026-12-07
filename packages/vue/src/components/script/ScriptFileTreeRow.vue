@@ -42,11 +42,13 @@
 
 <script setup lang="ts">
   import type { ScriptTreeRow } from '@vue-src/composables/chart/scriptEditor/types.js'
-  import IconTablerChevronDown from '~icons/tabler/chevron-down'
-  import IconTablerChevronRight from '~icons/tabler/chevron-right'
-  import IconTablerFolder from '~icons/tabler/folder'
-  import IconTablerLock from '~icons/tabler/lock'
-  import IconTablerPlus from '~icons/tabler/plus'
+  import {
+    IconChevronDown as IconTablerChevronDown,
+    IconChevronRight as IconTablerChevronRight,
+    IconFolder as IconTablerFolder,
+    IconLock as IconTablerLock,
+    IconPlus as IconTablerPlus,
+  } from '@vue-src/icons/index.js'
   import ScriptDirtyIndicator from './ScriptDirtyIndicator.vue'
 
   defineProps<{

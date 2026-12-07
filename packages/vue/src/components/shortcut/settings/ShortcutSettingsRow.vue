@@ -48,8 +48,8 @@
 
   import type { CommandTitle } from '@363045841yyt/klinechart-core'
   import ShortcutKeys from '@vue-src/components/common/ShortcutKeys.vue'
+  import { IconX as IconTablerX } from '@vue-src/icons/index.js'
   import type { Component } from 'vue'
-  import IconTablerX from '~icons/tabler/x'
 
   defineProps<{
     /** 命令 id，作为录入按钮的定位标识。 */

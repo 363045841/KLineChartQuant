@@ -75,6 +75,10 @@
       "types": "./dist/foundation/config/chartSettings.d.ts",
       "import": "./dist/foundation/config/chartSettings.js"
     },
+    "./icons": {
+      "types": "./dist/foundation/icons/index.d.ts",
+      "import": "./dist/foundation/icons/index.js"
+    },
     "./input": {
       "types": "./dist/features/input/index.d.ts",
       "import": "./dist/features/input/index.js"

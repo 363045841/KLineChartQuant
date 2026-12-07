@@ -54,15 +54,7 @@
               :label="closeLabel"
               @click="requestClose"
             >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                aria-hidden="true"
-              >
-                <path d="M18 6L6 18M6 6l12 12" />
-              </svg>
+              <IconX aria-hidden="true" />
             </BaseIconButton>
           </div>
         </div>
@@ -111,6 +103,7 @@
   } from '@vue-src/composables/ui/useFullscreenTeleportTarget.js'
   import { useModalDrag } from '@vue-src/composables/ui/useModalDrag.js'
   import { useModalResize } from '@vue-src/composables/ui/useModalResize.js'
+  import { IconX } from '@vue-src/icons/index.js'
   import {
     computed,
     nextTick,

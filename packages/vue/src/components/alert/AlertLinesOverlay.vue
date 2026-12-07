@@ -51,9 +51,8 @@
   import type { AlertRuleId } from '@363045841yyt/klinechart-core/controllers'
   import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
   import type { ChartAlertLine } from '@vue-src/composables/alerts/useChartAlerts.js'
+  import { IconBell as IconTablerBell, IconX as IconTablerX } from '@vue-src/icons/index.js'
   import { useTemplateRef } from 'vue'
-  import IconTablerBell from '~icons/tabler/bell'
-  import IconTablerX from '~icons/tabler/x'
 
   defineProps<{ lines: readonly ChartAlertLine[] }>()
   const emit = defineEmits<{
@@ -66,11 +65,13 @@
   const overlay = useTemplateRef<HTMLElement>('overlay')
 
   const DRAG_THRESHOLD = 4
-  let gesture: {
-    readonly start: PointerEvent
-    readonly line: ChartAlertLine
-    phase: 'click' | 'moved' | 'dragging'
-  } | undefined
+  let gesture:
+    | {
+        readonly start: PointerEvent
+        readonly line: ChartAlertLine
+        phase: 'click' | 'moved' | 'dragging'
+      }
+    | undefined
 
   /** 由图层捕获指针，参考线移出可见区后仍能结束手势。 */
   function startGesture(event: PointerEvent, line: ChartAlertLine): void {
@@ -89,7 +90,9 @@
       if (Math.abs(delta) >= DRAG_THRESHOLD && current.line.draggable && overlay.value) {
         current.phase = 'dragging'
         emit('dragStart', current.line.key, overlay.value)
-      } else if (Math.max(Math.abs(delta), Math.abs(event.clientX - current.start.clientX)) >= DRAG_THRESHOLD) {
+      } else if (
+        Math.max(Math.abs(delta), Math.abs(event.clientX - current.start.clientX)) >= DRAG_THRESHOLD
+      ) {
         current.phase = 'moved'
       }
     }

@@ -144,10 +144,12 @@
   import SlidingHighlight from '@vue-src/components/common/SlidingHighlight.vue'
   import { useMarketDataManagement } from '@vue-src/composables/market/useMarketDataManagement.js'
   import type { SlidingHighlightHandle } from '@vue-src/composables/ui/useSlidingHighlight.js'
+  import {
+    IconLink as IconTablerLink,
+    IconRefresh as IconTablerRefresh,
+    IconSearch as IconTablerSearch,
+  } from '@vue-src/icons/index.js'
   import { ref, watch } from 'vue'
-  import IconTablerLink from '~icons/tabler/link'
-  import IconTablerRefresh from '~icons/tabler/refresh'
-  import IconTablerSearch from '~icons/tabler/search'
 
   const props = defineProps<{ show: boolean }>()
   const emit = defineEmits<{ close: [] }>()

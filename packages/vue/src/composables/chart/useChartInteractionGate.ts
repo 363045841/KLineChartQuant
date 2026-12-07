@@ -6,12 +6,12 @@
  */
 
 import {
-  CURSOR_DRAWING_TOOL_ID,
   type ChartController,
+  CURSOR_DRAWING_TOOL_ID,
 } from '@363045841yyt/klinechart-core/controllers'
 import type { ReadonlySignal } from '@363045841yyt/klinechart-core/reactivity'
 import { useSignalSource } from '@vue-src/utils/signalBridge.js'
-import { computed, type ComputedRef, type Ref } from 'vue'
+import { type ComputedRef, computed, type Ref } from 'vue'
 import { useControllerSignalValue } from './useControllerSignal.js'
 
 /** 门只依赖控制器里的交互快照；测试可以传最小替身。 */
@@ -45,7 +45,9 @@ export interface ChartInteractionGate {
  * @param options core 控制器、绘图工具与区间选择模式
  * @returns 只读 busy 结论
  */
-export function useChartInteractionGate(options: ChartInteractionGateOptions): ChartInteractionGate {
+export function useChartInteractionGate(
+  options: ChartInteractionGateOptions,
+): ChartInteractionGate {
   const isDragging = useControllerSignalValue(
     options.controller,
     (chart) => chart.interactionState,

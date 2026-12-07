@@ -103,10 +103,8 @@
   import BaseTextarea from '@vue-src/components/common/form/BaseTextarea.vue'
   import DropMenu, { type DropMenuGroup } from '@vue-src/components/common/menu/DropMenu.vue'
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
+  import { IconArrowUp, IconChevronDown, IconPlayerStopFilled } from '@vue-src/icons/index.js'
   import { computed } from 'vue'
-  import IconArrowUp from '~icons/tabler/arrow-up'
-  import IconChevronDown from '~icons/tabler/chevron-down'
-  import IconPlayerStopFilled from '~icons/tabler/player-stop-filled'
   import type { ProviderModelView, ProviderSnapshot } from '../agent-contracts.js'
   import { type AgentLocale, getAgentCopy } from '../agent-copy/index.js'
 

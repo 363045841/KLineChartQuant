@@ -396,6 +396,18 @@ export type {
   SymbolLogoDirectory,
   SymbolLogoInput,
 } from './components/symbol/logo/types.js'
+export {
+  getKlcIconComponent,
+  getKlcIconSpec,
+  KLC_ALL_ICON_SPECS,
+  KLC_ICONS,
+  KlcIcon,
+  type KlcIconCategory,
+  type KlcIconGrid,
+  type KlcIconSpec,
+  requireKlcIconComponent,
+  requireKlcIconSpec,
+} from './icons/index.js'
 export { useWorkspaceAppearance } from './workspace/impl/useWorkspaceAppearance.js'
 export { useWorkspaceTabs } from './workspace/impl/useWorkspaceTabs.js'
 export {

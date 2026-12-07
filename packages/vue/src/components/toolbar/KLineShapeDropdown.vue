@@ -1,7 +1,8 @@
-<!-- K 线形态选择：选项复用 Core 设置定义，状态由图表设置提供；不支持的形态由能力置灰。 -->
+<!-- K 线形态选择：触发器与菜单项均以原生 18×18 KCQ Hairline Precision 图标领航，状态与文案复用 Core 设置定义。 -->
 <template>
   <DropMenu :label="settingLabel" :groups="groups" tooltip-placement="bottom" @select="select">
     <template #trigger>
+      <component :is="selectedIcon" class="kline-shape-glyph" aria-hidden="true" />
       <span class="selection-menu__value">{{ selectedLabel }}</span>
       <IconChevronDown class="selection-menu__chevron" aria-hidden="true" />
     </template>
@@ -13,8 +14,8 @@
 
   import { type ChartSettings, DEFAULT_SETTINGS } from '@363045841yyt/klinechart-core/config'
   import DropMenu, { type DropMenuGroup } from '@vue-src/components/common/menu/DropMenu.vue'
+  import { getKlcIconComponent, IconCandlestick, IconChevronDown } from '@vue-src/icons/index.js'
   import { computed } from 'vue'
-  import IconChevronDown from '~icons/tabler/chevron-down'
 
   type KLineShape = NonNullable<ChartSettings['klineShape']>
   const props = withDefaults(
@@ -35,10 +36,13 @@
   const klineShapeSetting = DEFAULT_SETTINGS.find(
     (setting) => setting.path === KLINE_SHAPE_SETTING_KEY,
   )
-  // Core 未注册该设置时保持空态，不以非空断言掩盖契约漂移。
   const settingLabel = klineShapeSetting?.label ?? ''
   const options = klineShapeSetting?.options ?? []
-  // 能力变化（切换品种）后置灰状态必须跟着更新，故不缓存为普通数组。
+
+  function resolveShapeIcon(shape: string) {
+    return getKlcIconComponent(shape) ?? IconCandlestick
+  }
+
   const groups = computed<DropMenuGroup[]>(() => [
     {
       id: KLINE_SHAPE_SETTING_KEY,
@@ -46,12 +50,14 @@
       items: options.map((option) => ({
         id: option.value,
         label: option.label,
+        icon: resolveShapeIcon(option.value),
         disabled: props.disabledValues.includes(option.value),
         checked: option.value === props.modelValue,
         selection: 'radio',
       })),
     },
   ])
+  const selectedIcon = computed(() => resolveShapeIcon(props.modelValue))
   const selectedLabel = computed(
     () => options.find((option) => option.value === props.modelValue)?.label,
   )
@@ -61,3 +67,10 @@
   }
 </script>
 
+<style scoped>
+  .kline-shape-glyph {
+    width: 18px;
+    height: 18px;
+    flex: 0 0 auto;
+  }
+</style>

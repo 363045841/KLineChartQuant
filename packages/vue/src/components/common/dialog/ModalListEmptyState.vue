@@ -12,7 +12,7 @@
 
 <script setup lang="ts">
   import BaseEmptyState from '@vue-src/components/common/feedback/BaseEmptyState.vue'
-  import IconTablerSearch from '~icons/tabler/search'
+  import { IconSearch as IconTablerSearch } from '@vue-src/icons/index.js'
 
   defineProps<{
     /** 空态标题；由调用方按分区与搜索状态决定。 */

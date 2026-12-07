@@ -37,11 +37,13 @@
 
 <script setup lang="ts">
   import type { ChartSettings } from '@363045841yyt/klinechart-core/config'
-  import { computed, useId } from 'vue'
-  import IconTablerDeviceDesktop from '~icons/tabler/device-desktop'
-  import IconTablerMoon from '~icons/tabler/moon'
-  import IconTablerSun from '~icons/tabler/sun'
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
+  import {
+    IconDeviceDesktop as IconTablerDeviceDesktop,
+    IconMoon as IconTablerMoon,
+    IconSun as IconTablerSun,
+  } from '@vue-src/icons/index.js'
+  import { computed, useId } from 'vue'
 
   const props = defineProps<{ modelValue: ChartSettings['theme']; label: string }>()
   const emit = defineEmits<{ 'update:modelValue': [value: ChartSettings['theme']] }>()

@@ -1,30 +1,17 @@
 <!-- 商品搜索空状态：无结果与请求失败共用同一图标与文案布局。 -->
 <template>
   <div :class="emptyClass">
-    <svg
-      width="32"
-      height="32"
-      viewBox="0 0 32 32"
-      fill="none"
-      style="margin-bottom: 8px; opacity: 0.35"
-    >
-      <circle cx="13" cy="13" r="10" stroke="currentColor" stroke-width="2" />
-      <line
-        x1="21"
-        y1="21"
-        x2="29"
-        y2="29"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-      />
-    </svg>
+    <IconSearch
+      class="symbol-search-empty__icon"
+      aria-hidden="true"
+    />
     <span>{{ error ? '搜索失败' : '未找到相关商品' }}</span>
   </div>
 </template>
 
 <script setup lang="ts">
   import './symbol-list.css'
+  import { IconSearch } from '@vue-src/icons/index.js'
 
   withDefaults(
     defineProps<{
@@ -35,4 +22,13 @@
     { error: false, emptyClass: 'symbol-list__empty' },
   )
 </script>
+
+<style scoped>
+  .symbol-search-empty__icon {
+    width: 32px;
+    height: 32px;
+    margin-bottom: var(--klc-space-8, 8px);
+    opacity: 0.42;
+  }
+</style>
 

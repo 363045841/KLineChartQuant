@@ -24,8 +24,8 @@
   import DropMenu, { type DropMenuGroup } from '@vue-src/components/common/menu/DropMenu.vue'
   import type { DropMenuItem } from '@vue-src/components/common/menu/dropMenuTypes.js'
   import '@vue-src/components/common/menu/selection-menu.css'
+  import { IconChevronDown } from '@vue-src/icons/index.js'
   import { computed } from 'vue'
-  import IconChevronDown from '~icons/tabler/chevron-down'
 
   const props = withDefaults(
     defineProps<{
@@ -59,9 +59,7 @@
           ...(option.disabled === undefined ? {} : { disabled: option.disabled }),
           checked: chosen.value.includes(option.id),
         }
-        return props.multiple
-          ? { ...item, selection: 'checkbox' }
-          : { ...item, selection: 'radio' }
+        return props.multiple ? { ...item, selection: 'checkbox' } : { ...item, selection: 'radio' }
       }),
     },
   ])

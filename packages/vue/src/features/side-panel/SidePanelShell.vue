@@ -113,10 +113,12 @@
 <script setup lang="ts">
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
   import SlidingHighlight from '@vue-src/components/common/SlidingHighlight.vue'
+  import {
+    IconLayoutSidebarLeftExpand24 as IconLayoutSidebarLeftExpand,
+    IconLayoutSidebarRightExpand24 as IconLayoutSidebarRightExpand,
+  } from '@vue-src/icons/index.js'
   import type { Component } from 'vue'
   import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
-  import IconLayoutSidebarLeftExpand from '~icons/tabler/layout-sidebar-left-expand'
-  import IconLayoutSidebarRightExpand from '~icons/tabler/layout-sidebar-right-expand'
   import { useSlidingHighlight } from '../../composables/ui/useSlidingHighlight.js'
   import type {
     SidePanelDefinition,
@@ -328,7 +330,7 @@
 
 <style scoped>
   .side-panel-shell {
-    --side-panel-rail-width: 40px;
+    --side-panel-rail-width: 44px;
     /* 面板轨道宽度：开启时等于面板宽度，关闭与紧凑模式下收为 0。 */
     --side-panel-track: 0px;
 
@@ -460,14 +462,14 @@
   .side-panel-shell__rail-button {
     position: relative;
     z-index: 1;
-    width: 28px;
-    height: 28px;
+    width: 34px;
+    height: 34px;
     box-sizing: border-box;
     display: inline-grid;
     place-items: center;
     padding: 0;
     border: 1px solid transparent;
-    border-radius: var(--klc-radius-xs, 4px);
+    border-radius: var(--klc-radius-sm, 6px);
     background: transparent;
     color: var(--klc-color-ui-muted);
     cursor: pointer;
@@ -480,18 +482,17 @@
   }
 
   .side-panel-shell__rail-button.is-active {
-    /* 选中态图标跟随按钮文字色，不参与悬停提亮。 */
     --klc-icon-feedback-color: currentColor;
     --klc-icon-feedback-hover-color: currentColor;
-    /* 面板导航的当前项：保持低强调选中层，不与控件开关的 active 混用。 */
+    border-color: color-mix(in srgb, var(--klc-color-ui-accent) 26%, transparent);
     background: var(--klc-color-ui-selected);
     color: var(--klc-color-ui-text);
   }
 
-  /* 尺寸由菜单栏决定；图标反馈（提亮 + 轻微放大）由 .klc-motion-icon-feedback 统一提供。 */
+  /* 原生 24×24 1:1 物理像素网格渲染，零非整数缩放锯齿。 */
   .side-panel-shell__rail-button svg {
-    width: 16px;
-    height: 16px;
+    width: 24px;
+    height: 24px;
   }
 
   .side-panel-shell__backdrop {

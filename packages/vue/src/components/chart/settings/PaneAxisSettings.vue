@@ -28,12 +28,12 @@
 
   import type { ChartSettings } from '@363045841yyt/klinechart-core/config'
   import type { ChartController } from '@363045841yyt/klinechart-core/controllers'
-  import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
   import MenuSurface from '@vue-src/components/common/menu/MenuSurface.vue'
   import { useMenuButton } from '@vue-src/components/common/menu/useMenuButton.js'
+  import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
   import { usePriceAxisMenu } from '@vue-src/composables/chart/usePriceAxisMenu.js'
+  import { IconSettings as IconTablerSettings } from '@vue-src/icons/index.js'
   import { toRef } from 'vue'
-  import IconTablerSettings from '~icons/tabler/settings'
 
   const props = defineProps<{
     controller: ChartController | null

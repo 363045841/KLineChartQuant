@@ -5,18 +5,7 @@
 <template>
   <div class="search-field" :class="[`search-field--${variant}`, { 'search-field--disabled': disabled }]">
     <span class="search-field__icon" aria-hidden="true">
-      <svg viewBox="0 0 16 16" fill="none">
-        <circle cx="6.5" cy="6.5" r="5" stroke="currentColor" stroke-width="1.6" />
-        <line
-          x1="10.5"
-          y1="10.5"
-          x2="14.5"
-          y2="14.5"
-          stroke="currentColor"
-          stroke-width="1.6"
-          stroke-linecap="round"
-        />
-      </svg>
+      <IconSearch />
     </span>
     <input
       ref="inputRef"
@@ -37,24 +26,14 @@
       aria-label="清空搜索"
       @click="clear"
     >
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-      >
-        <path d="M18 6L6 18" />
-        <path d="M6 6l12 12" />
-      </svg>
+      <IconX aria-hidden="true" />
     </button>
   </div>
 </template>
 
 <script setup lang="ts">
   /** 受控搜索框：通过 v-model 读写值，清空与聚焦由组件内部处理。 */
+  import { IconSearch, IconX } from '@vue-src/icons/index.js'
   import { useTemplateRef } from 'vue'
 
   withDefaults(

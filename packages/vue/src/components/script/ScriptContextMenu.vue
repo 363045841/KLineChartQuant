@@ -69,16 +69,7 @@
             title="关闭声明预览 (Esc)"
             @click="model.close()"
           >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.5"
-              stroke-linecap="round"
-              aria-hidden="true"
-            >
-              <path d="M6 6l12 12M6 18L18 6" />
-            </svg>
+            <IconX aria-hidden="true" />
           </button>
         </div>
         <ScriptDefinitionPreview :preview="content.preview" :theme="theme" />
@@ -92,6 +83,7 @@
   import AnchoredDialog from '@vue-src/components/common/overlay/AnchoredDialog.vue'
   import type { ScriptMenuModel } from '@vue-src/composables/chart/scriptEditor/impl/scriptMenuModel.js'
   import { useScriptMenuPanel } from '@vue-src/composables/chart/scriptEditor/impl/useScriptMenuPanel.js'
+  import { IconX } from '@vue-src/icons/index.js'
   import { vAutoFocus } from '@vue-src/utils/autoFocus.js'
   import ScriptDefinitionPreview from './ScriptDefinitionPreview.vue'
   import ScriptMenuInput from './ScriptMenuInput.vue'
