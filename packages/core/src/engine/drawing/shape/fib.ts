@@ -1,20 +1,32 @@
 /**
  * 斐波那契族形状：回撤、扩展与趋势扩展。
  *
- * 三者共享同一套档位模型与同一条水平档位几何：档位价格由两个价格插值，
- * 屏幕 Y 由投影计算，线横跨参与锚点的时间范围。扩展只更换默认比例，
- * 不再单独改变线的起点或向右无限延伸。
+ * 三种工具共享完整档位梯子、显示开关与同一条水平档位几何；比例只参与价格
+ * 插值，档位身份是数组索引。回撤额外支持反转方向。
  */
 
+import type { SettingsPatch, SettingsPreset } from '@/foundation/settings/index.js'
 import { formatPriceText } from '@/foundation/format/quoteText.js'
-import { DRAWING_LEVEL_COLORS, FIB_FILL_OPACITY } from '@/foundation/tokens/index.js'
-import { anchorExtent } from '../geometry/impl/drawingExtent.js'
+import { DRAWING_LEVEL_COLORS, FIB_FILL_ALPHA, withAlpha } from '@/foundation/tokens/index.js'
 import { fibLabelTarget } from '../geometry/impl/fibLevels.js'
 import { resolveFibLabelLayout } from '../geometry/impl/labelLayout.js'
-import type { DrawingLabelTarget, ResolvedDrawingObject } from '../types.js'
-import { BaseDrawingType, isPointAnchor, pointAnchorSpec } from './base.js'
+import type { DrawingKind, ResolvedDrawingObject } from '../types.js'
+import {
+  BaseDrawingType,
+  defaultStyleSpec,
+  pointAnchorSpec,
+  pointAnchors,
+} from './base.js'
 import { anchorXRange, levelPrice, projectPriceY } from './levelGeometry.js'
-import { createLevelListCodec, type DrawingLevel, type LevelListParams, level } from './levels.js'
+import { defineParams } from './params.js'
+import {
+  createLevelListCodec,
+  withLevelParams,
+  type DrawingLevel,
+  level,
+  parseDrawingLevel,
+} from './levels.js'
+import { DRAWING_SETTING_TAB } from './settings.js'
 import type {
   AnchorSpec,
   DrawingProjection,
@@ -22,99 +34,230 @@ import type {
   ShapeGeometry,
   ShapeSegment,
   ShapeText,
+  StyleSpec,
   TypedParamsCodec,
 } from './types.js'
 
-/** 构造 Fib 参数 codec；Fib 的比例是标签身份，UI 只允许改颜色/启用/标签。 */
-function fibParamsCodec(
-  kind: string,
-  defaults: readonly DrawingLevel[],
-  options: { readonly legacyNumbers?: boolean } = {},
-): TypedParamsCodec<LevelListParams> {
-  return createLevelListCodec({
-    kind,
-    defaults,
-    ratioEditable: false,
-    colorForRatio: fibLevelColor,
-    ...options,
+/** 档位文字靠左还是靠右。 */
+type FibLabelSide = 'left' | 'right'
+
+/** 所有 Fib 水平的共同参数。 */
+export type FibLevelsParams = {
+  levels: DrawingLevel[]
+  showRatios: boolean
+  showPrices: boolean
+  background: boolean
+  labelSide: FibLabelSide
+}
+
+/** 回撤额外声明方向；`reverse` 为 false 时 0 档落在第二个锚点。 */
+type FibRetracementParams = FibLevelsParams & {
+  reverse: boolean
+}
+
+/** 完整回撤梯子；未启用的档位保留在列表里。 */
+const RETRACEMENT_LADDER: readonly number[] = [
+  0, 0.236, 0.382, 0.5, 0.618, 0.705, 0.786, 0.886, 1, 1.272, 1.414, 1.618, 2, 2.272,
+  2.414, 2.618, 3, 3.272, 3.618, 4.236, 4.618, -0.272, -0.618, -1,
+]
+
+/** 扩展梯子：摆动之外的投射；不包含回撤方向的负比例。 */
+const EXTENSION_LADDER: readonly number[] = [
+  0, 0.236, 0.382, 0.5, 0.618, 0.786, 1, 1.272, 1.414, 1.618, 2, 2.272, 2.414, 2.618, 3,
+  3.272, 3.618, 4.236, 4.618,
+]
+
+/** OTE 梯子：0.62–0.79 入场区与摆动之外的投射。 */
+const OTE_LADDER: readonly number[] = [
+  0, 0.236, 0.382, 0.5, 0.62, 0.705, 0.79, 0.886, 1, 1.272, 1.414, 1.618, 2, 2.618, 3,
+  3.618, 4.236, 4.618, -0.27, -0.62, -1, -1.5, -2, -2.5,
+]
+
+/** 趋势扩展保持 Vela 的子集，不铺完整梯子。 */
+const TREND_LADDER: readonly number[] = [0, 0.382, 0.5, 0.618, 1, 1.618, 2.618]
+
+/** 默认启用集合。 */
+const CLASSIC_ENABLED: readonly number[] = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1]
+const EXTENSION_ENABLED: readonly number[] = [0, 0.382, 0.618, 1, 1.272, 1.618, 2.618]
+
+/** 与 Vela「扩展」预设一致的启用集合；工具默认值仍保持工具自身的默认档位。 */
+const PRESET_EXTENSION_ENABLED: readonly number[] = [
+  0, 1, 1.272, 1.414, 1.618, 2, 2.618, 3.618, 4.236,
+]
+const OTE_ENABLED: readonly number[] = [0, 0.5, 0.62, 0.705, 0.79, 1, -0.27, -0.62]
+
+/** 比例 → 颜色的唯一约定；边界比例读作中性基准，其余按斐波那契惯例取色。 */
+const FIB_RATIO_COLORS: ReadonlyMap<number, string> = new Map<number, string>([
+  [0, DRAWING_LEVEL_COLORS.anchor],
+  [0.125, DRAWING_LEVEL_COLORS.red],
+  [0.236, DRAWING_LEVEL_COLORS.red],
+  [0.25, DRAWING_LEVEL_COLORS.red],
+  [0.382, DRAWING_LEVEL_COLORS.orange],
+  [0.5, DRAWING_LEVEL_COLORS.green],
+  [0.618, DRAWING_LEVEL_COLORS.teal],
+  [0.705, DRAWING_LEVEL_COLORS.amber],
+  [0.75, DRAWING_LEVEL_COLORS.blue],
+  [0.786, DRAWING_LEVEL_COLORS.blue],
+  [0.886, DRAWING_LEVEL_COLORS.purple],
+  [1, DRAWING_LEVEL_COLORS.anchor],
+  [1.272, DRAWING_LEVEL_COLORS.blue],
+  [1.382, DRAWING_LEVEL_COLORS.orange],
+  [1.414, DRAWING_LEVEL_COLORS.aqua],
+  [1.618, DRAWING_LEVEL_COLORS.red],
+  [2, DRAWING_LEVEL_COLORS.anchor],
+  [2.272, DRAWING_LEVEL_COLORS.purple],
+  [2.382, DRAWING_LEVEL_COLORS.orange],
+  [2.414, DRAWING_LEVEL_COLORS.pink],
+  [2.618, DRAWING_LEVEL_COLORS.orange],
+  [3, DRAWING_LEVEL_COLORS.anchor],
+  [3.272, DRAWING_LEVEL_COLORS.red],
+  [3.618, DRAWING_LEVEL_COLORS.purple],
+  [4.236, DRAWING_LEVEL_COLORS.green],
+  [4.618, DRAWING_LEVEL_COLORS.pink],
+  [-0.27, DRAWING_LEVEL_COLORS.aqua],
+  [-0.272, DRAWING_LEVEL_COLORS.aqua],
+  [-0.62, DRAWING_LEVEL_COLORS.blue],
+  [-0.618, DRAWING_LEVEL_COLORS.blue],
+  [-1, DRAWING_LEVEL_COLORS.aqua],
+  [-1.5, DRAWING_LEVEL_COLORS.purple],
+  [-2, DRAWING_LEVEL_COLORS.purple],
+  [-2.5, DRAWING_LEVEL_COLORS.pink],
+])
+
+/** 命名预设；reverse 与 Vela 一致：false 时 0 档在第二个锚点。 */
+interface FibPreset {
+  readonly id: 'classic' | 'extension' | 'ote'
+  readonly label: string
+  readonly reverse: boolean
+  readonly levels: readonly DrawingLevel[]
+}
+
+/** 构造梯子：每个比例都要有确定颜色，缺失直接暴露配置错误。 */
+export function fibLadder(
+  ratios: readonly number[],
+  enabled: readonly number[],
+  colors: Readonly<Record<string, string>> = {},
+): readonly DrawingLevel[] {
+  const on = new Set(enabled)
+  return ratios.map((ratio) => {
+    const color = colors[String(ratio)] ?? FIB_RATIO_COLORS.get(ratio)
+    if (!color) throw new Error(`Missing Fib level color for ratio ${ratio}`)
+    return level(ratio, color, on.has(ratio))
   })
 }
 
-/** 统一的档位标签目标。 */
-function levelTargets(
-  params: Readonly<Record<string, unknown>>,
-  codec: TypedParamsCodec<LevelListParams>,
-): DrawingLabelTarget[] {
-  return codec.parse(params).levels.map((entry) => fibLabelTarget(entry.ratio))
-}
-
-/** Fib 比例 → 颜色的唯一配色表；三个 Fib 工具都从这里按比例取默认档位。 */
-const FIB_LEVELS: readonly DrawingLevel[] = [
-  level(0, DRAWING_LEVEL_COLORS.red),
-  level(0.236, DRAWING_LEVEL_COLORS.purple),
-  level(0.382, DRAWING_LEVEL_COLORS.orange),
-  level(0.5, DRAWING_LEVEL_COLORS.amber),
-  level(0.618, DRAWING_LEVEL_COLORS.green),
-  level(0.786, DRAWING_LEVEL_COLORS.pink),
-  level(1, DRAWING_LEVEL_COLORS.unity),
-  level(1.272, DRAWING_LEVEL_COLORS.teal),
-  level(1.618, DRAWING_LEVEL_COLORS.blue),
-  level(2.618, DRAWING_LEVEL_COLORS.aqua),
+/** 预设与默认档位共用的三套集合。 */
+const FIB_PRESETS: readonly FibPreset[] = [
+  {
+    id: 'classic',
+    label: '经典',
+    reverse: false,
+    levels: fibLadder(RETRACEMENT_LADDER, CLASSIC_ENABLED),
+  },
+  {
+    id: 'extension',
+    label: '扩展',
+    reverse: true,
+    levels: fibLadder(RETRACEMENT_LADDER, PRESET_EXTENSION_ENABLED),
+  },
+  {
+    id: 'ote',
+    label: 'OTE',
+    reverse: false,
+    levels: fibLadder(OTE_LADDER, OTE_ENABLED, {
+      '0.62': DRAWING_LEVEL_COLORS.amber,
+      '0.79': DRAWING_LEVEL_COLORS.amber,
+    }),
+  },
 ]
 
-/**
- * 按比例从共用表取默认档位；缺失比例直接报错，避免静默漏档。
- *
- * @param ratios 该工具默认启用的比例
- * @returns 按比例表顺序排列的档位副本
- */
-function fibLevels(ratios: readonly number[]): readonly DrawingLevel[] {
-  const levels = FIB_LEVELS.filter((entry) => ratios.includes(entry.ratio))
-  if (levels.length !== ratios.length) {
-    throw new Error(`Missing Fib level colors for ratios: ${ratios.join(', ')}`)
+/** 预设一次写入档位与方向，历史仍是一条 patch。 */
+function presetPatch(preset: FibPreset): SettingsPatch {
+  return {
+    'params.levels': preset.levels.map((entry) => ({ ...entry })),
+    'params.reverse': preset.reverse,
   }
-  return levels.map((entry) => ({ ...entry }))
+}
+
+const FIB_DISPLAY = {
+  showRatios: { kind: 'boolean', label: '显示比例', defaultValue: true, group: '档位显示' },
+  showPrices: { kind: 'boolean', label: '显示价格', defaultValue: true, group: '档位显示' },
+  background: { kind: 'boolean', label: '背景填充', defaultValue: true, group: '档位显示' },
+} as const
+const FIB_LABEL_SIDE = { kind: 'select', label: '标签位置', defaultValue: 'left', group: '档位显示', options: [
+  { value: 'left', label: '靠左' }, { value: 'right', label: '靠右' },
+] } as const
+
+/** 构造 Fib 水平参数 codec；显示参数与档位共用同一次解析。 */
+interface FibLevelsCodecOptions {
+  readonly kind: DrawingKind
+  readonly defaults: readonly DrawingLevel[]
+  readonly legacyNumbers?: boolean
+}
+
+function fibLadderCodec(options: FibLevelsCodecOptions) {
+  const { kind } = options
+  return createLevelListCodec<DrawingLevel>({
+    kind,
+    defaults: options.defaults,
+    parseLevel: parseDrawingLevel,
+    colorForRatio: (ratio) => FIB_RATIO_COLORS.get(ratio),
+    labelEditable: false,
+    layout: 'cells',
+    ...(options.legacyNumbers === true ? { legacyNumbers: true } : {}),
+  })
+
+}
+
+function createFibLevelsCodec(options: FibLevelsCodecOptions): TypedParamsCodec<FibLevelsParams> {
+  return withLevelParams(fibLadderCodec(options), defineParams(options.kind, { ...FIB_DISPLAY, labelSide: FIB_LABEL_SIDE }))
+}
+
+/** 回撤在水平参数上追加方向；旧文档缺方向时保留「0 档在第一个锚点」。 */
+function createFibRetracementCodec(
+  options: FibLevelsCodecOptions,
+): TypedParamsCodec<FibRetracementParams> {
+  const base = withLevelParams(fibLadderCodec(options), defineParams(options.kind, {
+    ...FIB_DISPLAY,
+    reverse: { kind: 'boolean', label: '反转', defaultValue: false, group: '档位显示' },
+    labelSide: FIB_LABEL_SIDE,
+  }))
+  const baseMigrate = base.migrate
+  return {
+    ...base,
+    migrate: (raw) => (baseMigrate ?? base.parse)({ ...raw, reverse: raw.reverse === undefined ? true : raw.reverse }),
+  }
 }
 
 /**
- * 旧 `number[]` 迁移时按比例取色；未知比例返回 undefined，由 codec 回落到调色板。
+ * 一组 Fib 水平档位线的统一几何：价格插值、y 投影、线跨锚点范围、文字与填充。
  *
- * @param ratio 旧档位比例
- * @returns 共用表里的颜色或 undefined
- */
-function fibLevelColor(ratio: number): string | undefined {
-  return FIB_LEVELS.find((entry) => entry.ratio === ratio)?.color
-}
-
-/** Fib 档位读数：比例小数 + 价格；三个工具共用同一格式，不再使用百分比。 */
-function fibLevelText(ratio: number, price: number): string {
-  return `${ratio} (${formatPriceText(price)})`
-}
-
-/**
- * 一组 Fib 水平档位线的统一构造：价格插值、y 投影、线跨锚点范围、标签位置，
- * 以及相邻档位之间的填充带（按 ratio 排序，取较高档位的颜色）。
- *
- * @param levels 已解析档位
- * @param basePrice 投影起点价格
- * @param move 起点到终点的价格差
- * @param range 档位线覆盖的屏幕 x 范围
+ * @param params 已解析的 Fib 参数
+ * @param basePrice 比例 0 的价格
+ * @param move 比例 1 相对比例 0 的价格差
+ * @param range 线的左右像素范围（可被延伸扩展到绘图区边缘）
  * @param projection 当前帧投影
  * @returns 线段、文字、填充带与参与价格范围的档位价格
  */
 function fibLevelGeometry(
-  levels: readonly DrawingLevel[],
+  params: FibLevelsParams,
   basePrice: number,
   move: number,
   range: { readonly left: number; readonly right: number },
   projection: DrawingProjection,
-): { segments: ShapeSegment[]; texts: ShapeText[]; areas: ShapeArea[]; prices: number[] } {
+): {
+  segments: ShapeSegment[]
+  texts: ShapeText[]
+  areas: ShapeArea[]
+  prices: number[]
+} {
   const segments: ShapeSegment[] = []
   const texts: ShapeText[] = []
   const areas: ShapeArea[] = []
   const prices: number[] = []
   const lines: Array<{ ratio: number; color: string; y: number }> = []
-  for (const entry of levels) {
+  const { levels, showRatios, showPrices, background, labelSide } = params
+  for (const [index, entry] of levels.entries()) {
     if (!entry.enabled) continue
     const price = levelPrice(basePrice, move, entry.ratio)
     const y = projectPriceY(projection, price)
@@ -124,18 +267,29 @@ function fibLevelGeometry(
     segments.push({
       a: { x: range.left, y },
       b: { x: range.right, y },
-      labelTarget: fibLabelTarget(entry.ratio),
+      labelTarget: fibLabelTarget(index),
       style: { stroke: entry.color },
     })
-    const layout = resolveFibLabelLayout(range.left, y)
-    texts.push({
-      value: fibLevelText(entry.ratio, price),
-      point: layout.point,
-      baseline: layout.baseline,
-      align: 'left',
-      style: { textColor: entry.color },
-    })
+    const text =
+      showRatios && showPrices
+        ? `${entry.ratio} (${formatPriceText(price)})`
+        : showRatios
+          ? String(entry.ratio)
+          : showPrices
+            ? formatPriceText(price)
+            : null
+    if (text !== null) {
+      const layout = resolveFibLabelLayout(range.left, range.right, y, labelSide)
+      texts.push({
+        value: text,
+        point: layout.point,
+        baseline: layout.baseline,
+        align: layout.align,
+        style: { textColor: entry.color },
+      })
+    }
   }
+  if (!background) return { segments, texts, areas, prices }
   // 填充与档位列表顺序无关：按 ratio 升序连接相邻档位，颜色取较高档位，透明度统一。
   const sorted = [...lines].sort((left, right) => left.ratio - right.ratio)
   for (let index = 1; index < sorted.length; index += 1) {
@@ -151,138 +305,80 @@ function fibLevelGeometry(
         { x: range.left, y: bottom },
       ],
       role: 'fill',
-      style: { fill: current.color, fillOpacity: FIB_FILL_OPACITY },
+      style: { fill: withAlpha(current.color, FIB_FILL_ALPHA) },
     })
   }
   return { segments, texts, areas, prices }
 }
 
-/** 两个锚点的 Fib 基类：回撤与二点扩展共用同一份几何。 */
-abstract class TwoAnchorFibShape extends BaseDrawingType {
+type HorizontalFibKind = 'fib-retracement' | 'fib-extension' | 'fib-extension-trend'
+
+/** 三种水平 Fib 仅在档位、锚点数量和价格基准上有差别。 */
+class HorizontalFibType extends BaseDrawingType {
   readonly group = 'fibonacci'
-  protected abstract readonly defaultLevels: readonly DrawingLevel[]
-  protected readonly migrateLegacyLevels: boolean = false
-  private codec: TypedParamsCodec<LevelListParams> | null = null
+  override readonly extendEditable = true
 
-  protected override paramsCodec(): TypedParamsCodec<LevelListParams> {
-    this.codec ??= fibParamsCodec(this.kind, this.defaultLevels, {
-      ...(this.migrateLegacyLevels ? { legacyNumbers: true } : {}),
-    })
-    return this.codec
+  constructor(
+    readonly kind: HorizontalFibKind,
+    readonly label: string,
+    private readonly codec: TypedParamsCodec<FibLevelsParams & { reverse?: boolean }>,
+    private readonly count: 2 | 3,
+  ) {
+    super()
   }
 
-  override anchorSpec(): AnchorSpec {
-    return pointAnchorSpec(2)
+  protected override paramsCodec() { return this.codec }
+
+  override anchorSpec(): AnchorSpec { return pointAnchorSpec(this.count) }
+
+  override styleSpec(): StyleSpec {
+    return defaultStyleSpec({ strokeColor: false, textColor: false })
   }
 
-  override labelTargets(params: Readonly<Record<string, unknown>>): readonly DrawingLabelTarget[] {
-    return levelTargets(params, this.paramsCodec())
+  /** Fib 档位标签按当前比例命名，比例可编辑后名称跟着变。 */
+  override labelTargetSpecs(params: Readonly<Record<string, unknown>>) {
+    const levels = params.levels as readonly DrawingLevel[] | undefined
+    return (levels ?? this.paramsCodec().defaults().levels).map((entry, index) => ({
+      id: fibLabelTarget(index),
+      name: String(entry.ratio),
+    }))
   }
 
-  /** 档位线只覆盖锚点范围，不继承通用 `extend` 的无限延伸。 */
-  override extent(drawing: ResolvedDrawingObject) {
-    return anchorExtent(drawing.anchors)
-  }
-
-  override geometry(
-    drawing: ResolvedDrawingObject,
-    projection: DrawingProjection,
-  ): ShapeGeometry | null {
-    const [first, second] = drawing.anchors
-    if (!first || !second || !isPointAnchor(first) || !isPointAnchor(second)) return null
-    const range = anchorXRange(projection, [first, second])
+  override geometry(drawing: ResolvedDrawingObject, projection: DrawingProjection): ShapeGeometry | null {
+    const anchors = pointAnchors(drawing, this.count)
+    if (!anchors) return null
+    const range = anchorXRange(projection, anchors, drawing.extend)
     if (!range) return null
-    const levels = this.paramsCodec().parse(drawing.params).levels
-    const generated = fibLevelGeometry(
-      levels,
-      first.price,
-      second.price - first.price,
-      range,
-      projection,
-    )
-    const prices = [first.price, second.price, ...generated.prices]
-    return {
-      segments: generated.segments,
-      areas: generated.areas,
-      texts: generated.texts,
-      priceRange: { min: Math.min(...prices), max: Math.max(...prices) },
-    }
+    const [first, second, third] = anchors
+    const params = drawing.params as FibLevelsParams & { reverse?: boolean }
+    const reversed = this.kind === 'fib-retracement' && !params.reverse
+    const base = third?.price ?? (reversed ? second!.price : first!.price)
+    const move = second!.price - first!.price
+    const { prices, ...geometry } = fibLevelGeometry(params, base, reversed ? -move : move, range, projection)
+    for (const anchor of anchors) prices.push(anchor.price)
+    return { ...geometry, priceRange: { min: Math.min(...prices), max: Math.max(...prices) } }
   }
+  override presets(): readonly SettingsPreset[] {
+    if (this.kind !== 'fib-retracement') return []
+    return FIB_PRESETS.map((preset) => ({
+      id: preset.id,
+      label: preset.label,
+      tab: DRAWING_SETTING_TAB.params,
+      patch: presetPatch(preset),
+    }))
+  }
+
 }
 
-/** 斐波那契回撤：两锚点区间上的水平档位与小数比例读数。 */
-export class FibRetracementType extends TwoAnchorFibShape {
-  readonly kind = 'fib-retracement' as const
-  readonly label = '斐波那契回撤'
-  protected readonly defaultLevels = fibLevels([0, 0.236, 0.382, 0.5, 0.618, 0.786, 1])
-  protected override readonly migrateLegacyLevels = true
-}
-
-/** 斐波那契扩展：与回撤同一套几何，只把默认比例扩展到摆动之外。 */
-export class FibExtensionType extends TwoAnchorFibShape {
-  readonly kind = 'fib-extension' as const
-  readonly label = '斐波那契扩展'
-  protected readonly defaultLevels = fibLevels([0, 0.382, 0.5, 0.618, 1, 1.272, 1.618, 2.618])
-}
-
-/** 趋势斐波那契扩展：A→B 的摆动从 C 起算，档位线覆盖三个锚点的时间范围。 */
-export class FibExtensionTrendType extends BaseDrawingType {
-  readonly kind = 'fib-extension-trend' as const
-  readonly label = '趋势斐波那契扩展'
-  readonly group = 'fibonacci'
-  private static readonly LEVELS = fibLevels([0, 0.382, 0.5, 0.618, 1, 1.618, 2.618])
-  private static readonly PARAMS = fibParamsCodec(
-    'fib-extension-trend',
-    FibExtensionTrendType.LEVELS,
-  )
-
-  protected override paramsCodec(): TypedParamsCodec<LevelListParams> {
-    return FibExtensionTrendType.PARAMS
-  }
-
-  override anchorSpec(): AnchorSpec {
-    return pointAnchorSpec(3)
-  }
-
-  override labelTargets(params: Readonly<Record<string, unknown>>): readonly DrawingLabelTarget[] {
-    return levelTargets(params, this.paramsCodec())
-  }
-
-  /** 档位线只覆盖 A/B/C 的锚点范围，不继承通用 `extend` 的无限延伸。 */
-  override extent(drawing: ResolvedDrawingObject) {
-    return anchorExtent(drawing.anchors)
-  }
-
-  override geometry(
-    drawing: ResolvedDrawingObject,
-    projection: DrawingProjection,
-  ): ShapeGeometry | null {
-    const [first, second, third] = drawing.anchors
-    if (
-      !first ||
-      !second ||
-      !third ||
-      !isPointAnchor(first) ||
-      !isPointAnchor(second) ||
-      !isPointAnchor(third)
-    )
-      return null
-    const range = anchorXRange(projection, [first, second, third])
-    if (!range) return null
-    const levels = this.paramsCodec().parse(drawing.params).levels
-    const generated = fibLevelGeometry(
-      levels,
-      third.price,
-      second.price - first.price,
-      range,
-      projection,
-    )
-    const prices = [first.price, second.price, third.price, ...generated.prices]
-    return {
-      segments: generated.segments,
-      areas: generated.areas,
-      texts: generated.texts,
-      priceRange: { min: Math.min(...prices), max: Math.max(...prices) },
-    }
-  }
-}
+const EXTENSION_COLORS = { '2.618': DRAWING_LEVEL_COLORS.purple }
+export const HORIZONTAL_FIB_TYPES = [
+  new HorizontalFibType('fib-retracement', '斐波那契回撤', createFibRetracementCodec({
+    kind: 'fib-retracement', defaults: fibLadder(RETRACEMENT_LADDER, CLASSIC_ENABLED), legacyNumbers: true,
+  }), 2),
+  new HorizontalFibType('fib-extension', '斐波那契扩展', createFibLevelsCodec({
+    kind: 'fib-extension', defaults: fibLadder(EXTENSION_LADDER, EXTENSION_ENABLED, EXTENSION_COLORS),
+  }), 2),
+  new HorizontalFibType('fib-extension-trend', '趋势斐波那契扩展', createFibLevelsCodec({
+    kind: 'fib-extension-trend', defaults: fibLadder(TREND_LADDER, TREND_LADDER, EXTENSION_COLORS),
+  }), 3),
+] as const

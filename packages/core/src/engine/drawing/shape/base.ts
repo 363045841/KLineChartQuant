@@ -2,32 +2,42 @@
 
 import type {
   DrawingLabelTarget,
-  DrawingStyle,
+  DrawingLabelTargetSpec,
+  DrawingText,
   LineExtend,
 } from '@363045841yyt/klinechart-plot-contracts'
 import { GENERIC_ERROR_CODES, KLineChartError } from '@/errors.js'
 import type { Point } from '@/foundation/geometry/index.js'
-import type { SettingField, SettingsSchema } from '@/foundation/settings/index.js'
-import { DEFAULT_DRAWING_STROKE } from '@/foundation/tokens/index.js'
+import type {
+  SettingsPreset,
+  SettingsSchema,
+  SettingField,
+} from '@/foundation/settings/index.js'
 import { anchorExtent } from '../geometry/impl/drawingExtent.js'
 import type { MovingAnchor } from '../interaction/types.js'
 import type {
   DrawingHorizontalExtent,
   DrawingKind,
-  DrawingLabels,
   PersistedDrawingAnchor,
   PointDrawingAnchor,
   ResolvedDrawingAnchor,
   ResolvedDrawingObject,
 } from '../types.js'
-import { labelsField, pointsField, styleSettings, visibilityFields } from './settings.js'
+import {
+  extendField,
+  labelsField,
+  pointsField,
+  styleSettings,
+  textField,
+  visibilityFields,
+} from './settings.js'
+import { defaultStyleSpec } from './style.js'
 import type {
   AnchorSlot,
   AnchorSpec,
   DrawingGroupId,
   DrawingProjection,
   DrawingType,
-  ParamsCodec,
   ShapeGeometry,
   ShapeSegment,
   StyleSpec,
@@ -78,24 +88,7 @@ export function identityAnchorSpec(
   return { inputs, slots, materialize: identityMaterialize }
 }
 
-/** 默认图元样式；形状可覆盖默认值，但颜色必须引用 Token。 */
-const BASE_DRAWING_STYLE: DrawingStyle = Object.freeze({
-  stroke: DEFAULT_DRAWING_STROKE,
-  strokeWidth: 1,
-  strokeStyle: 'solid',
-})
-
-/** 构造样式声明：默认样式 + 描边/填充/文字能力。 */
-export function defaultStyleSpec(
-  options: { stroke?: boolean; fill?: boolean; text?: boolean } = {},
-): StyleSpec {
-  return {
-    defaults: () => ({ ...BASE_DRAWING_STYLE }),
-    stroke: options.stroke ?? true,
-    fill: options.fill ?? false,
-    text: options.text ?? true,
-  }
-}
+export { defaultStyleSpec }
 
 /** 无参数形状的 codec：域内确实没有可配置参数。 */
 const EMPTY_PARAMS_CODEC: TypedParamsCodec<Record<string, unknown>> = Object.freeze({
@@ -111,27 +104,6 @@ export function invalidDrawingParams(kind: string, message: string): never {
   })
 }
 
-/**
- * 解析布尔参数；缺省取 fallback，非布尔值直接报错。
- *
- * @param kind 图元种类，用于错误上下文
- * @param raw 原始参数字典
- * @param key 参数键
- * @param fallback 缺省值
- * @returns 解析后的布尔值
- */
-export function parseBooleanParam(
-  kind: DrawingKind,
-  raw: Readonly<Record<string, unknown>>,
-  key: string,
-  fallback: boolean,
-): boolean {
-  const value = raw[key]
-  if (value === undefined) return fallback
-  if (typeof value !== 'boolean') invalidDrawingParams(kind, `${key} must be a boolean.`)
-  return value
-}
-
 /** 所有内置形状的公共基类。 */
 export abstract class BaseDrawingType implements DrawingType {
   abstract readonly kind: DrawingKind
@@ -141,6 +113,10 @@ export abstract class BaseDrawingType implements DrawingType {
   readonly agentExposed: boolean = true
   readonly axisLabels: 'both' | 'price' | 'time' = 'both'
   readonly defaultExtend: LineExtend = 'none'
+  /** 延伸和文字内容都是形状能力的声明，设置字段只在 base 生成一次。 */
+  readonly extendEditable: boolean = false
+  readonly textIsContent: boolean = false
+  readonly pointsEditable: boolean = true
   readonly clampAnchorToDataEnd: boolean = false
   readonly clampBodyToDataEnd: boolean = false
 
@@ -150,15 +126,8 @@ export abstract class BaseDrawingType implements DrawingType {
   }
 
   /** 文档层消费的非泛型入口。 */
-  get params(): ParamsCodec {
-    const codec = this.paramsCodec()
-    return {
-      defaults: () => codec.defaults(),
-      parse: (raw) => codec.parse(raw),
-      // 只有声明过历史形状的 codec 才需要迁移；其余种类的历史参数就是当前形状。
-      migrate: (raw) => (codec.migrate === undefined ? codec.parse(raw) : codec.migrate(raw)),
-      fields: () => codec.fields(),
-    }
+  get params(): TypedParamsCodec<Record<string, unknown>> {
+    return this.paramsCodec()
   }
 
   /** 缺省锚点：两个两轴自由点。 */
@@ -171,29 +140,58 @@ export abstract class BaseDrawingType implements DrawingType {
     return defaultStyleSpec()
   }
 
-  /** 全部可编辑设置：样式 + 参数 + 标签 + 点位 + 可见性。 */
-  settings(): SettingsSchema {
-    const spec = this.styleSpec()
-    const hasLabels =
-      this.labelTargets(this.params.defaults()).length > 0 || this.defaultLabels() !== undefined
-    return {
-      fields: [
-        ...styleSettings(spec),
-        ...this.params.fields(),
-        ...(hasLabels ? [labelsField()] : []),
-        pointsField(),
-        ...visibilityFields(),
-      ],
-    }
-  }
-
-  /** 可编辑标签目标。 */
-  labelTargets(_params: Readonly<Record<string, unknown>>): readonly DrawingLabelTarget[] {
+  /** 一键预设；形状按需覆盖，UI 只渲染声明。 */
+  presets(): readonly SettingsPreset[] {
     return []
   }
 
-  /** 新图元自带标签。 */
-  defaultLabels(): DrawingLabels | undefined {
+  /** 附加的样式字段；需要与线宽/线型同组时由形状覆盖。 */
+  protected extraStyleFields(): readonly SettingField[] {
+    return []
+  }
+
+  /** 全部可编辑设置：样式 + 参数 + 结构字段，只在 base 拼装一次。 */
+  settings(): SettingsSchema {
+    const spec = this.styleSpec()
+    const defaults = this.params.defaults()
+    const hasLabels = this.labelTargetSpecs(defaults).length > 0
+    const presets = this.presets()
+    return {
+      fields: [
+        ...styleSettings(spec),
+        ...this.extraStyleFields(),
+        ...this.params.fields(),
+        ...(this.extendEditable ? [extendField()] : []),
+        ...(this.textIsContent ? [textField()] : []),
+        ...(hasLabels ? [labelsField(), {
+          path: 'labels.position', label: '标签位置', kind: 'select' as const,
+          options: [{ value: 'start', label: '起点' }, { value: 'center', label: '中间' }, { value: 'end', label: '终点' }],
+          templateOnly: true, tab: labelsField().tab,
+        }] : []),
+        ...(this.pointsEditable ? [pointsField()] : []),
+        ...visibilityFields(),
+      ],
+      ...(presets.length > 0 ? { presets } : {}),
+    }
+  }
+
+  protected readonly staticLabels: readonly DrawingLabelTarget[] = []
+
+  /** 标签目标 spec：形状可覆盖以声明名称、位置与上下侧。 */
+  labelTargetSpecs(
+    _params: Readonly<Record<string, unknown>>,
+  ): readonly DrawingLabelTargetSpec[] {
+    return this.staticLabels.map((id) => ({
+      id,
+      name: id,
+      ...(id !== 'inside'
+        ? { positions: ['start', 'center', 'end'] as const, side: true }
+        : {}),
+      default: id === 'inside',
+    }))
+  }
+
+  defaultText(): DrawingText | undefined {
     return undefined
   }
 
@@ -220,6 +218,35 @@ export abstract class BaseDrawingType implements DrawingType {
 /** 是否为点锚点；历史数据可省略 type，缺省即点锚点。 */
 export function isPointAnchor(anchor: PersistedDrawingAnchor): anchor is PointDrawingAnchor {
   return anchor.type !== 'horizontal' && anchor.type !== 'vertical'
+}
+
+/** 已解析的点锚点：持久字段 + 当前帧索引。 */
+type ResolvedPointAnchor = ResolvedDrawingAnchor & PointDrawingAnchor
+
+/** 已解析锚点是否为点锚点。 */
+function isResolvedPointAnchor(anchor: ResolvedDrawingAnchor): anchor is ResolvedPointAnchor {
+  return isPointAnchor(anchor)
+}
+
+/**
+ * 取前 `count` 个点锚点；数量不符或含非点锚点时返回 null。
+ *
+ * @param drawing 已解析图元
+ * @param count 需要的点锚点数量
+ * @returns 已解析的点锚点数组或 null
+ */
+export function pointAnchors(
+  drawing: ResolvedDrawingObject,
+  count: number,
+): ResolvedPointAnchor[] | null {
+  const slots = drawing.anchors.slice(0, count)
+  if (slots.length !== count) return null
+  const points: ResolvedPointAnchor[] = []
+  for (const anchor of slots) {
+    if (!isResolvedPointAnchor(anchor)) return null
+    points.push(anchor)
+  }
+  return points
 }
 
 /**
@@ -313,7 +340,11 @@ export function resolveShapeGeometry(
   if (drawing.anchors.length < persistedSlotCount(type)) {
     return polylineGeometry(drawing.anchors, projection)
   }
-  return type.geometry(drawing, projection)
+  return type.geometry({
+    ...drawing,
+    params: type.params.parse(drawing.params),
+    extend: drawing.extend ?? (type.defaultExtend === 'none' ? undefined : type.defaultExtend),
+  }, projection)
 }
 
 /** 两个屏幕点是否重合。 */

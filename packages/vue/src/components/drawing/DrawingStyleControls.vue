@@ -12,7 +12,7 @@
     @select="(_groupId, value) => onWidthChange(Number(value))"
   >
     <template #trigger>
-      <span class="selection-menu__value">{{ style?.strokeWidth ?? 1 }}px</span>
+      <span class="selection-menu__value">{{ currentWidth }}px</span>
       <IconChevronDown class="selection-menu__chevron" aria-hidden="true" />
     </template>
   </DropMenu>
@@ -34,6 +34,7 @@
 <script setup lang="ts">
   import '@vue-src/components/common/menu/selection-menu.css'
 
+  import { DEFAULT_DRAWING_STROKE_WIDTH } from '@363045841yyt/klinechart-core'
   import type { DrawingObject, DrawingStyle } from '@363045841yyt/klinechart-core/controllers'
   import { DRAWING_LINE_STYLE_OPTIONS } from '@363045841yyt/klinechart-core/engine/drawing'
   import ColorPicker from '@vue-src/components/color/impl/ColorPicker.vue'
@@ -56,12 +57,16 @@
     { label: '2px', value: '2' },
     { label: '3px', value: '3' },
     { label: '4px', value: '4' },
+    { label: '5px', value: '5' },
   ]
 
   const styleOptions = DRAWING_LINE_STYLE_OPTIONS
 
   /** 批量编辑展示首个图元的当前值；写入仅限 Core 确认的字段交集。 */
   const style = computed(() => props.drawings[0]?.style ?? null)
+  const currentWidth = computed(
+    () => style.value?.strokeWidth ?? DEFAULT_DRAWING_STROKE_WIDTH,
+  )
 
   const widthGroups = computed<DropMenuGroup[]>(() => [
     {
@@ -71,7 +76,7 @@
         id: option.value,
         label: option.label,
         selection: 'radio',
-        checked: Number(option.value) === (style.value?.strokeWidth ?? 1),
+        checked: Number(option.value) === currentWidth.value,
       })),
     },
   ])

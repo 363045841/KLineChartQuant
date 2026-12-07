@@ -10,18 +10,26 @@
 
 import type {
   DrawingLabelTarget,
+  DrawingLabelTargetSpec,
   DrawingStyle,
+  DrawingText,
   LineExtend,
 } from '@363045841yyt/klinechart-plot-contracts'
 import type { Point } from '@/foundation/geometry/index.js'
-import type { SettingField, SettingsSchema } from '@/foundation/settings/index.js'
+import type {
+  SettingsPreset,
+  SettingsSchema,
+  SettingField,
+} from '@/foundation/settings/index.js'
+import type { StyleSpec } from './style.js'
+
+export type { StyleFieldSpec, StyleSpec } from './style.js'
 import type { KLineData } from '@/foundation/types/price.js'
 import type { DrawingLine } from '../geometry/types.js'
 import type { MovingAnchor } from '../interaction/types.js'
 import type {
   DrawingHorizontalExtent,
   DrawingKind,
-  DrawingLabels,
   PersistedDrawingAnchor,
   ResolvedDrawingAnchor,
   ResolvedDrawingObject,
@@ -31,6 +39,8 @@ import type {
 export type DrawingGroupId =
   | 'lines'
   | 'channels'
+  | 'arrows'
+  | 'pitchforks'
   | 'annotations'
   | 'measure'
   | 'shapes'
@@ -39,6 +49,9 @@ export type DrawingGroupId =
   | 'patterns'
   | 'elliott'
   | 'harmonics'
+  | 'priceaction'
+  | 'geometry'
+  | 'stamps'
 
 /** DrawingStyle 的字段名；由公共契约统一拥有。 */
 export type { DrawingStyleKey } from '@363045841yyt/klinechart-plot-contracts'
@@ -93,26 +106,6 @@ export interface TypedParamsCodec<TParams extends Record<string, unknown>> {
   fields(): readonly SettingField[]
 }
 
-/** 文档层消费的非泛型参数 codec，避免把每个 kind 的参数类型塞进公共联合。 */
-export interface ParamsCodec {
-  defaults(): Readonly<Record<string, unknown>>
-  parse(raw: Readonly<Record<string, unknown>>): Record<string, unknown>
-  /** 导入边界使用：把历史参数迁移为当前形状；普通读写必须用 parse。 */
-  migrate(raw: Readonly<Record<string, unknown>>): Record<string, unknown>
-  fields(): readonly SettingField[]
-}
-
-/** 每个 kind 的默认样式与可编辑能力；具体字段由通用设置契约统一生成。 */
-export interface StyleSpec {
-  defaults(): DrawingStyle
-  /** 是否绘制并允许编辑描边。 */
-  readonly stroke: boolean
-  /** 是否绘制并允许编辑填充。 */
-  readonly fill: boolean
-  /** 是否使用并允许编辑文字颜色/字号。 */
-  readonly text: boolean
-}
-
 /** 形状计算只需要的最小帧投影；各轴独立解析，缺失轴由形状自己决定是否使用。 */
 export interface DrawingProjection {
   readonly seriesData: readonly KLineData[]
@@ -120,6 +113,8 @@ export interface DrawingProjection {
   readonly plotWidth: number
   /** Pane 高度（逻辑像素）。 */
   readonly paneHeight: number
+  /** 文字测量；文字型图元用它计算盒子尺寸，缺省时由形状按字符数估算。 */
+  readonly measureText?: (text: string, fontSize: number) => number
   /** 视口滚动偏移（逻辑像素）；矩形等延展形状的裁剪基准。 */
   readonly scrollLeft: number
   /** 逻辑索引 → Pane 内 X。 */
@@ -176,20 +171,11 @@ export interface ShapeText {
   readonly style?: Partial<DrawingStyle>
 }
 
-/** 一支箭头；与 line 分开，因为渲染器需要实心箭头头部。 */
-export interface ShapeArrow {
-  readonly start: Point
-  readonly end: Point
-  readonly labelTarget?: DrawingLabelTarget
-  readonly style?: Partial<DrawingStyle>
-}
-
 /** 一个图元在当前帧的完整屏幕几何。 */
 export interface ShapeGeometry {
   readonly segments?: readonly ShapeSegment[]
   readonly areas?: readonly ShapeArea[]
   readonly outlines?: readonly ShapeOutline[]
-  readonly arrows?: readonly ShapeArrow[]
   readonly texts?: readonly ShapeText[]
   readonly extent?: DrawingHorizontalExtent
   readonly computedAnchors?: readonly ResolvedDrawingAnchor[]
@@ -207,6 +193,12 @@ export interface DrawingType {
   readonly agentExposed: boolean
   readonly axisLabels: 'both' | 'price' | 'time'
   readonly defaultExtend?: LineExtend
+  /** 是否暴露延伸设置；字段由 base 统一生成。 */
+  readonly extendEditable?: boolean
+  /** 是否以 DrawingText 为内容；字段由 base 统一生成。 */
+  readonly textIsContent?: boolean
+  /** 是否暴露点位编辑；多空计划等有专用编辑器时关闭。 */
+  readonly pointsEditable?: boolean
   /** 整组拖拽是否钳制在已有数据右边界。 */
   readonly clampBodyToDataEnd?: boolean
   /** 锚点拖拽是否限制在已有数据的右边界。 */
@@ -215,15 +207,19 @@ export interface DrawingType {
   /** 输入锚点、持久锚点与物化规则。 */
   anchorSpec(): AnchorSpec
   /** 类型化参数的默认值、严格解析与可编辑声明。 */
-  readonly params: ParamsCodec
+  readonly params: TypedParamsCodec<Record<string, unknown>>
   /** 默认样式与可编辑能力。 */
   styleSpec(): StyleSpec
   /** 该 kind 的全部可编辑设置；由样式、参数、标签、点位与可见性统一拼装。 */
   settings(): SettingsSchema
-  /** 该图元可编辑的标签目标。 */
-  labelTargets(params: Readonly<Record<string, unknown>>): readonly DrawingLabelTarget[]
-  /** 新图元自带的标签（文本工具需要一段可见文字）。 */
-  defaultLabels(): DrawingLabels | undefined
+  /** 一键预设；缺省没有，由需要档位集合的形状覆盖。 */
+  presets?(): readonly SettingsPreset[]
+  /** 标签目标的显示名、位置能力与默认选择；由形状覆盖，缺省取通用规则。 */
+  labelTargetSpecs?(
+    params: Readonly<Record<string, unknown>>,
+  ): readonly DrawingLabelTargetSpec[]
+  /** 新图元自带的文字内容（文字工具）。 */
+  defaultText?(): DrawingText | undefined
   /** 水平可见范围，帧投影据此裁掉视口外图元。 */
   extent(drawing: ResolvedDrawingObject): DrawingHorizontalExtent
   /** 当前帧的屏幕几何；无法解析时返回 null。 */

@@ -4,14 +4,12 @@
  * 文本工具的文字来自脚本或命名标签；Fib 族已拆到 fib.ts。
  */
 
-import type { DrawingLabelTarget } from '@363045841yyt/klinechart-plot-contracts'
 import type { Point } from '@/foundation/geometry/index.js'
 import { UNBOUNDED_DRAWING_EXTENT } from '../geometry/impl/drawingExtent.js'
 import { resolvePointLabelLayout, resolveRectLabelLayout } from '../geometry/impl/labelLayout.js'
 import { rectangleGeometry } from '../geometry/impl/rectangleGeometry.js'
 import type {
   DrawingHorizontalExtent,
-  DrawingLabels,
   PersistedDrawingAnchor,
   ResolvedDrawingObject,
 } from '../types.js'
@@ -28,20 +26,19 @@ import {
   projectPoints,
 } from './base.js'
 import type { AnchorSpec, DrawingProjection, ShapeGeometry, ShapeText } from './types.js'
+import { DRAWING_SETTING_TAB } from './settings.js'
 
 /** 矩形：两个对角锚点物化为四角，填充 + 四条边。 */
 export class RectangleType extends BaseDrawingType {
   readonly kind = 'rectangle' as const
   readonly label = '矩形'
-  readonly group = 'annotations'
+  readonly group = 'shapes'
 
   override styleSpec() {
     return defaultStyleSpec({ fill: true })
   }
 
-  override labelTargets(): readonly DrawingLabelTarget[] {
-    return ['top', 'right', 'bottom', 'left', 'inside']
-  }
+  protected override readonly staticLabels = ['top', 'right', 'bottom', 'left', 'inside'] as const
 
   override anchorSpec(): AnchorSpec {
     const first = pointSlot('first')
@@ -127,11 +124,12 @@ export class RectangleType extends BaseDrawingType {
   }
 }
 
-/** 文本工具：单锚点，文字来自脚本 text 或 labels.inside。 */
+/** 文本工具：单锚点，内容只有 DrawingText 一份。 */
 export class LabelType extends BaseDrawingType {
   readonly kind = 'label' as const
   readonly label = '文本'
   readonly group = 'annotations'
+  override readonly textIsContent = true
 
   override styleSpec() {
     return defaultStyleSpec({ stroke: false, text: true })
@@ -141,12 +139,15 @@ export class LabelType extends BaseDrawingType {
     return pointAnchorSpec(1)
   }
 
-  override labelTargets(): readonly DrawingLabelTarget[] {
-    return ['inside']
+  override defaultText() {
+    return { value: '文本', align: 'left' as const, verticalAlign: 'middle' as const }
   }
 
-  override defaultLabels(): DrawingLabels {
-    return { inside: { text: '文本', position: 'start' } }
+  protected override extraStyleFields() {
+    return [{
+      path: 'text.align', label: '文字对齐', kind: 'select' as const, tab: DRAWING_SETTING_TAB.text,
+      options: [{ value: 'left', label: '靠左' }, { value: 'center', label: '居中' }, { value: 'right', label: '靠右' }],
+    }]
   }
 
   override extent(drawing: ResolvedDrawingObject): DrawingHorizontalExtent {
@@ -163,24 +164,8 @@ export class LabelType extends BaseDrawingType {
     if (!anchor) return null
     const point = projectPoint(projection, anchor)
     if (!point) return null
-    const script = drawing.text
-    const label = drawing.labels?.inside
-    const text =
-      script && script.value !== ''
-        ? script
-        : label && label.text !== ''
-          ? {
-              value: label.text,
-              align:
-                label.position === 'start'
-                  ? ('left' as const)
-                  : label.position === 'end'
-                    ? ('right' as const)
-                    : ('center' as const),
-              verticalAlign: 'middle' as const,
-            }
-          : null
-    if (!text) return null
+    const text = drawing.text
+    if (!text || text.value === '') return null
     const layout = resolvePointLabelLayout(point, text)
     return {
       texts: [

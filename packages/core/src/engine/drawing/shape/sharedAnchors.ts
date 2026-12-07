@@ -8,7 +8,14 @@
 
 import { GENERIC_ERROR_CODES, KLineChartError } from '@/errors.js'
 import type { PersistedDrawingAnchor } from '../types.js'
-import type { AnchorSpec } from './types.js'
+import type { AnchorSpec, DrawingType } from './types.js'
+
+/** Apply the same anchor constraints to direct editing and pointer dragging. */
+export function constrainDrawingAnchors(type: DrawingType, anchors: PersistedDrawingAnchor[], writerIndex?: number): PersistedDrawingAnchor[] {
+  type.constrain?.(anchors)
+  if (writerIndex !== undefined) type.constrainAnchorDrag?.(writerIndex, anchors)
+  return syncSharedAnchors(type.anchorSpec(), anchors, writerIndex)
+}
 
 /** 可共享的坐标轴。 */
 type SharedAxis = 'time' | 'price'

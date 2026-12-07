@@ -6,20 +6,19 @@
 
 import type { DrawingLabelTarget, LineExtend } from '@363045841yyt/klinechart-plot-contracts'
 import type { Point } from '@/foundation/geometry/index.js'
-import type { SettingsSchema } from '@/foundation/settings/index.js'
 import { UNBOUNDED_DRAWING_EXTENT } from '../geometry/impl/drawingExtent.js'
 import { LINE_LABEL_BASELINE } from '../geometry/impl/labelLayout.js'
 import type { DrawingHorizontalExtent, DrawingKind, ResolvedDrawingObject } from '../types.js'
 import {
   BaseDrawingType,
   compactSegments,
+  defaultStyleSpec,
   isDegenerate,
   isPointAnchor,
   pointAnchorSpec,
   projectPoints,
   segment,
 } from './base.js'
-import { extendField } from './settings.js'
 import type { AnchorSpec, DrawingGroupId, DrawingProjection, ShapeGeometry } from './types.js'
 
 /** 正数显式加 `+`；非有限值按 0 输出。 */
@@ -55,7 +54,7 @@ abstract class TwoPointShape extends BaseDrawingType {
           a: points.a,
           b: points.b,
           labelTarget: 'line',
-          extend: drawing.extend ?? this.defaultExtend,
+          extend: drawing.extend,
         },
       ],
     }
@@ -66,13 +65,13 @@ abstract class TwoPointShape extends BaseDrawingType {
 export class TrendLineType extends TwoPointShape {
   readonly kind = 'trend-line' as const
   readonly label = '趋势线'
-  override labelTargets(): readonly DrawingLabelTarget[] {
-    return ['line']
+
+  override styleSpec() {
+    return defaultStyleSpec({ arrow: true })
   }
-  override settings(): SettingsSchema {
-    const schema = super.settings()
-    return { fields: [...schema.fields, extendField()] }
-  }
+
+  protected override readonly staticLabels = ['line'] as const
+  override readonly extendEditable = true
 }
 
 /** 射线。 */
@@ -80,13 +79,8 @@ export class RayType extends TwoPointShape {
   readonly kind = 'ray' as const
   readonly label = '射线'
   override readonly defaultExtend: LineExtend = 'right'
-  override labelTargets(): readonly DrawingLabelTarget[] {
-    return ['line']
-  }
-  override settings(): SettingsSchema {
-    const schema = super.settings()
-    return { fields: [...schema.fields, extendField()] }
-  }
+  protected override readonly staticLabels = ['line'] as const
+  override readonly extendEditable = true
 }
 
 /** 延长线。 */
@@ -94,22 +88,15 @@ export class ExtendedLineType extends TwoPointShape {
   readonly kind = 'extended-line' as const
   readonly label = '延长线'
   override readonly defaultExtend: LineExtend = 'both'
-  override labelTargets(): readonly DrawingLabelTarget[] {
-    return ['line']
-  }
-  override settings(): SettingsSchema {
-    const schema = super.settings()
-    return { fields: [...schema.fields, extendField()] }
-  }
+  protected override readonly staticLabels = ['line'] as const
+  override readonly extendEditable = true
 }
 
 /** 信息线：线段 + 价差/涨跌幅/bar 数/角度读数。 */
 export class InfoLineType extends TwoPointShape {
   readonly kind = 'info-line' as const
   readonly label = '信息线'
-  override labelTargets(): readonly DrawingLabelTarget[] {
-    return ['line']
-  }
+  protected override readonly staticLabels = ['line'] as const
 
   override geometry(
     drawing: ResolvedDrawingObject,
@@ -145,13 +132,8 @@ export class TrendAngleType extends TwoPointShape {
   readonly kind = 'trendangle' as const
   readonly label = '角度线'
   override readonly defaultExtend: LineExtend = 'right'
-  override labelTargets(): readonly DrawingLabelTarget[] {
-    return ['line']
-  }
-  override settings(): SettingsSchema {
-    const schema = super.settings()
-    return { fields: [...schema.fields, extendField()] }
-  }
+  protected override readonly staticLabels = ['line'] as const
+  override readonly extendEditable = true
 
   override geometry(
     drawing: ResolvedDrawingObject,
@@ -168,7 +150,7 @@ export class TrendAngleType extends TwoPointShape {
           a: points.a,
           b: points.b,
           labelTarget: 'line',
-          extend: drawing.extend ?? this.defaultExtend,
+          extend: drawing.extend,
         },
       ],
       texts: [
@@ -187,10 +169,13 @@ export class TrendAngleType extends TwoPointShape {
 export class ArrowType extends TwoPointShape {
   readonly kind = 'arrow' as const
   readonly label = '箭头'
-  override readonly group = 'annotations'
-  override labelTargets(): readonly DrawingLabelTarget[] {
-    return ['line']
+  override readonly group = 'arrows'
+
+  override styleSpec() {
+    return defaultStyleSpec({ arrow: true, arrowDefault: 'end' })
   }
+
+  protected override readonly staticLabels = ['line'] as const
 
   override geometry(
     drawing: ResolvedDrawingObject,
@@ -198,7 +183,9 @@ export class ArrowType extends TwoPointShape {
   ): ShapeGeometry | null {
     const points = this.segmentOf(drawing, projection)
     if (!points) return null
-    return { arrows: [{ start: points.a, end: points.b, labelTarget: 'line' }] }
+    return {
+      segments: [{ a: points.a, b: points.b, labelTarget: 'line' }],
+    }
   }
 }
 
@@ -214,6 +201,7 @@ export class SingleAnchorLineType extends BaseDrawingType {
     this.kind = kind
     this.label = label
     this.axisLabels = axisLabels
+    this.staticLabels = kind === 'cross-line' ? ['horizontal', 'vertical'] : ['line']
   }
 
   override anchorSpec(): AnchorSpec {
@@ -234,9 +222,7 @@ export class SingleAnchorLineType extends BaseDrawingType {
     return pointAnchorSpec(1)
   }
 
-  override labelTargets(): readonly DrawingLabelTarget[] {
-    return this.kind === 'cross-line' ? ['horizontal', 'vertical'] : ['line']
-  }
+  protected override readonly staticLabels: readonly DrawingLabelTarget[]
 
   override extent(drawing: ResolvedDrawingObject): DrawingHorizontalExtent {
     const anchor = drawing.anchors[0]

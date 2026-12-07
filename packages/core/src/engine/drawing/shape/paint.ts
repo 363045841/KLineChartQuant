@@ -1,28 +1,35 @@
 /** 形状几何到公共 primitive 的唯一适配器：区域、轮廓、线段、箭头与文字都从这里产出。 */
 
+import type { DrawingStyle } from '@363045841yyt/klinechart-plot-contracts'
 import type { DrawingPrimitive } from '@/foundation/plugin/index.js'
-import { DEFAULT_DRAWING_FILL_OPACITY } from '@/foundation/tokens/index.js'
-import type { DrawingObject, ResolvedDrawingObject } from '../types.js'
+import { DRAWING_STYLE_FIELDS } from './style.js'
+import type { ResolvedDrawingObject } from '../types.js'
 import type { DrawingType, ShapeGeometry } from './types.js'
 
 /** 合并逐元素样式；未声明的字段继续继承图元样式。 */
+/** 单一适配器负责补齐默认填充色；几何层不重复声明透明度。 */
+function withAreaStyle(style: DrawingStyle): DrawingStyle {
+  return style.fill === undefined
+    ? { ...style, fill: String(DRAWING_STYLE_FIELDS.fill.defaultValue) }
+    : style
+}
+
 function withElementStyle(
-  base: DrawingObject['style'],
-  override: Partial<DrawingObject['style']> | undefined,
-): DrawingObject['style'] {
+  base: DrawingStyle,
+  override: Partial<DrawingStyle> | undefined,
+): DrawingStyle {
   return override === undefined ? base : { ...base, ...override }
 }
 
 /** 一个形状在当前帧要绘制、命中与提供标签的公共 primitive。 */
 export function shapeToPrimitives(
-  drawing: ResolvedDrawingObject | DrawingObject,
+  drawing: ResolvedDrawingObject,
   geometry: ShapeGeometry,
   type: DrawingType,
 ): DrawingPrimitive[] {
   const style = drawing.style
-  const targets = type.labelTargets(drawing.params)
-  const insideTarget = targets.includes('inside') ? 'inside' : undefined
-  const strokeVisible = (style.strokeWidth ?? 1) !== 0
+  const insideTarget = type.labelTargetSpecs?.(drawing.params).some((spec) => spec.id === 'inside') ? 'inside' : undefined
+  const strokeVisible = style.strokeWidth !== 0
   const primitives: DrawingPrimitive[] = []
 
   for (const area of geometry.areas ?? []) {
@@ -32,14 +39,7 @@ export function shapeToPrimitives(
       labelTarget: area.labelTarget ?? insideTarget,
       points: [...area.points],
       closed: true,
-      style: withElementStyle(
-        {
-          ...style,
-          fillOpacity:
-            style.fillOpacity === undefined ? DEFAULT_DRAWING_FILL_OPACITY : style.fillOpacity,
-        },
-        area.style,
-      ),
+      style: withElementStyle(withAreaStyle(style), area.style),
     })
   }
 
@@ -70,17 +70,6 @@ export function shapeToPrimitives(
         ? {}
         : { text: { text: segment.text, baseline: segment.textBaseline ?? 'bottom' } }),
       style: segmentStyle,
-    })
-  }
-
-  for (const arrow of geometry.arrows ?? []) {
-    if (!strokeVisible) continue
-    primitives.push({
-      kind: 'arrow',
-      ...(arrow.labelTarget === undefined ? {} : { labelTarget: arrow.labelTarget }),
-      start: arrow.start,
-      end: arrow.end,
-      style: withElementStyle(style, arrow.style),
     })
   }
 

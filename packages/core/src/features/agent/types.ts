@@ -87,7 +87,7 @@ export interface ChartAgentDrawingSnapshot {
   readonly locked: boolean
   readonly zIndex: number | null
   readonly anchors: ReadonlyArray<ChartAgentDrawingAnchor>
-  readonly style: Readonly<Record<string, string | number | undefined>>
+  readonly style: Readonly<Record<string, string | number | boolean | undefined>>
   readonly params: Readonly<Record<string, unknown>>
   readonly labels: Readonly<DrawingLabels>
   readonly timeframeVisibility: DrawingTimeframeVisibility
@@ -258,7 +258,7 @@ export interface ChartAgentDrawingCreateInput {
   readonly row: number
   readonly kind: DrawingKind
   readonly anchors: ReadonlyArray<ChartAgentDrawingAnchor>
-  readonly style: Readonly<Record<string, string | number | undefined>>
+  readonly style: Readonly<Record<string, string | number | boolean | undefined>>
   readonly params?: Readonly<Record<string, unknown>>
   readonly labels?: Readonly<DrawingLabels>
   readonly visible?: boolean
@@ -269,7 +269,7 @@ export interface ChartAgentDrawingCreateInput {
 
 /** 图元补丁：只改属性；几何变化由删除后重建表达。 */
 export interface ChartAgentDrawingPatch {
-  readonly style?: Readonly<Record<string, string | number | undefined>>
+  readonly style?: Readonly<Record<string, string | number | boolean | undefined>>
   readonly params?: Readonly<Record<string, unknown>>
   readonly labels?: Readonly<Partial<Record<DrawingLabelTarget, DrawingLabel | null>>>
   readonly visible?: boolean

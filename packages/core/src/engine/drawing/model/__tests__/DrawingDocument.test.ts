@@ -1,4 +1,8 @@
 // 本文件验证绘图文档将声明式 CRUD 原子提交到 drawingState。
+import {
+  DEFAULT_DRAWING_FONT_SIZE,
+  DEFAULT_DRAWING_STROKE,
+} from '@/foundation/tokens/index.js'
 import { describe, expect, it } from 'vitest'
 import { createDrawingDocumentFixture as createDocument } from '../../__tests__/helpers/drawingDocumentFixture'
 import { PREVIEW_ID } from '../../session/impl/DrawingSessionOverlay'
@@ -10,7 +14,7 @@ function withPrice(anchor: PersistedDrawingAnchor, price: number): PersistedDraw
   return { ...anchor, price }
 }
 
-/** 文档创建用例共用的完整样式；颜色由调用方在上游给出，文档层不补默认。 */
+/** 文档创建用例共用的显式样式；缺省字段由文档归一化补齐。 */
 const CREATE_DRAWING_STYLE = { stroke: '#2962ff', strokeWidth: 1, strokeStyle: 'solid' } as const
 
 describe('DrawingDocument', () => {
@@ -27,6 +31,37 @@ describe('DrawingDocument', () => {
     expect(drawing.anchors).toEqual([expect.objectContaining({ price: 9 })])
   })
 
+  it('创建时补齐样式声明中的默认值', () => {
+    const { document } = createDocument()
+    const line = document.createDrawing({
+      kind: 'trend-line',
+      paneId: 'main',
+      style: { stroke: '#2962ff' },
+      anchors: [
+        { timestamp: 1_000, price: 10 },
+        { timestamp: 2_000, price: 12 },
+      ],
+    })
+    expect(line.style).toMatchObject({
+      stroke: DEFAULT_DRAWING_STROKE,
+      strokeWidth: 1,
+      strokeStyle: 'solid',
+      fontSize: DEFAULT_DRAWING_FONT_SIZE,
+    })
+    expect(line.style.textColor).toBe(DEFAULT_DRAWING_STROKE)
+
+    const box = document.createDrawing({
+      kind: 'rectangle',
+      paneId: 'main',
+      style: { stroke: '#2962ff' },
+      anchors: [
+        { timestamp: 1_000, price: 10 },
+        { timestamp: 2_000, price: 12 },
+      ],
+    })
+    expect(String(box.style.fill)).toMatch(/^#2962ff[0-9a-f]{2}$/)
+  })
+
   it('新建图元默认所有周期可见', () => {
     const { document } = createDocument()
 
@@ -40,7 +75,7 @@ describe('DrawingDocument', () => {
     expect(drawing.timeframeVisibility).toEqual({ mode: 'all' })
   })
 
-  it('文本图元创建时写入缺省标签，显式标签优先', () => {
+  it('文本图元创建时写入缺省文字内容，显式内容优先', () => {
     const { document } = createDocument()
 
     const fallback = document.createDrawing({
@@ -49,16 +84,16 @@ describe('DrawingDocument', () => {
       paneId: 'main',
       anchors: [{ timestamp: 1_000, price: 9 }],
     })
-    expect(fallback.labels).toEqual({ inside: { text: '文本', position: 'start' } })
+    expect(fallback.text).toEqual({ value: '文本', align: 'left', verticalAlign: 'middle' })
 
     const custom = document.createDrawing({
       style: CREATE_DRAWING_STYLE,
       kind: 'label',
       paneId: 'main',
       anchors: [{ timestamp: 2_000, price: 9 }],
-      labels: { inside: { text: '压力位', position: 'center' } },
+      text: { value: '压力位', align: 'left', verticalAlign: 'middle' },
     })
-    expect(custom.labels).toEqual({ inside: { text: '压力位', position: 'center' } })
+    expect(custom.text).toEqual({ value: '压力位', align: 'left', verticalAlign: 'middle' })
   })
 
   it('persists the derived parallel-channel anchor and accepts it on drag', () => {
@@ -410,7 +445,7 @@ describe('DrawingDocument', () => {
         visible: true,
         anchors: [],
         params: {},
-        style: { stroke: '#2962ff', strokeWidth: 1, fillOpacity: 0.1 },
+        style: { stroke: '#2962ff', strokeWidth: 1, fill: '#2962ff1a' },
       },
       {
         id: 'line',
@@ -428,7 +463,7 @@ describe('DrawingDocument', () => {
         visible: true,
         anchors: [],
         params: {},
-        style: { stroke: '#0f0', strokeWidth: 1, fillOpacity: 0.1 },
+        style: { stroke: '#0f0', strokeWidth: 1, fill: '#0f0a' },
       },
     ])
 
@@ -444,6 +479,20 @@ describe('DrawingDocument', () => {
     expect(() =>
       document.applySettings(['rect', 'line'], { 'style.fill': '#fff' }),
     ).toThrow()
+  })
+
+  it('applies the handle constraints to point settings and respects the movement lock', () => {
+    const { document, state } = createDocument()
+    const drawing = document.createDrawing({
+      kind: 'position', paneId: 'main', style: CREATE_DRAWING_STYLE,
+      anchors: [{ timestamp: 1000, price: 100 }, { timestamp: 2000, price: 120 }],
+    })
+    const anchors = drawing.anchors.map((anchor, index) => index === 2 ? { ...anchor, price: 80 } : anchor)
+    const [edited] = document.applySettings([drawing.id], { anchors })
+    expect(edited?.anchors.map((anchor) => anchor.price)).toEqual([100, 110, 80])
+    state.actions.setGlobalDrawingLock(true)
+    expect(document.applySettings([drawing.id], { anchors: drawing.anchors })).toEqual([])
+    expect(document.getDrawing(drawing.id)?.anchors).toEqual(edited?.anchors)
   })
 
   it('removes a batch and clears every removed id from the selection', () => {
@@ -490,12 +539,11 @@ describe('DrawingDocument', () => {
     })
     document.updateDrawingFromInput(drawing.id, { locked: true })
 
-    // 样式/显隐/zIndex/解锁均照常写入。
+    // 样式/显隐/解锁均照常写入。
     expect(
       document.updateDrawingFromInput(drawing.id, { style: { stroke: '#f00' } }),
     ).not.toBeNull()
     expect(document.applySettings([drawing.id], { visible: false })[0]?.visible).toBe(false)
-    expect(document.applySettings([drawing.id], { zIndex: 3 })[0]?.zIndex).toBe(3)
 
     // 锚点未变时全量快照可写（标签编辑走该路径），锚点一变即拒绝。
     const current = document.getDrawing(drawing.id)!

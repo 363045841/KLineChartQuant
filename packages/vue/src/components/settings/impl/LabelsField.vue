@@ -1,26 +1,26 @@
-<!-- 图元标签：区块标题由图元字段行提供；内部只维护目标、文字与位置。 -->
+<!-- 图元标签：目标、可用位置与上下侧全部来自形状声明的 spec。 -->
 <template>
   <div v-if="drawing" class="labels-field">
     <SettingsRow v-if="targets.length > 1" label="目标" label-width="48px" :inset="false">
-      <SettingsSelect
-        :value="target ?? ''"
-        :options="targetOptions"
-        @update="setTarget"
-      />
+      <SettingsSelect :value="target ?? ''" :options="targetOptions" @update="setTarget" />
     </SettingsRow>
 
     <SettingsRow layout="block" :inset="false">
       <BaseTextarea
-        v-model="draft"
+        :model-value="text"
         class="labels-field__text"
         maxlength="200"
         aria-label="图元文本"
-        @change="commit()"
+        @update:model-value="setText"
       />
     </SettingsRow>
 
     <SettingsRow label="位置" label-width="48px" :inset="false">
-      <SettingsSelect :value="position" :options="POSITION_OPTIONS" @update="setPosition" />
+      <SettingsSelect :value="position" :options="positionOptions" @update="setPosition" />
+    </SettingsRow>
+
+    <SettingsRow v-if="supportsSide" label="侧" label-width="48px" :inset="false">
+      <SettingsSelect :value="side" :options="SIDE_OPTIONS" @update="setSide" />
     </SettingsRow>
   </div>
 </template>
@@ -29,20 +29,19 @@
   import type { DrawingObject } from '@363045841yyt/klinechart-core/controllers'
   import type {
     DrawingLabelPosition,
-    DrawingLabels,
+    DrawingLabelSide,
     DrawingLabelTarget,
+    DrawingLabelTargetSpec,
   } from '@363045841yyt/klinechart-core/engine/drawing'
   import {
-    defaultLabelTarget,
-    drawingLabelTargets,
+    drawingLabelSpecs,
   } from '@363045841yyt/klinechart-core/engine/drawing'
   import BaseTextarea from '@vue-src/components/common/form/BaseTextarea.vue'
-  import { computed, ref, watch } from 'vue'
+  import { computed, ref } from 'vue'
   import SettingsRow from './SettingsRow.vue'
   import SettingsSelect from './SettingsSelect.vue'
 
   const props = defineProps<{
-    field?: unknown
     value?: unknown
     drawing?: DrawingObject
   }>()
@@ -54,39 +53,25 @@
     { value: 'end', label: '靠右' },
   ] as const
 
-  const TARGET_NAMES: Partial<Record<DrawingLabelTarget, string>> = {
-    line: '线条',
-    horizontal: '水平线',
-    vertical: '垂直线',
-    top: '上边',
-    right: '右边',
-    bottom: '下边',
-    left: '左边',
-    inside: '内部',
-    base: '基准线',
-    opposite: '对侧线',
-    median: '中线',
-    upper: '上轨',
-    lower: '下轨',
-  }
+  const SIDE_OPTIONS = [
+    { value: 'above', label: '上方' },
+    { value: 'below', label: '下方' },
+  ] as const
 
-  const targets = computed(() =>
-    props.drawing
-      ? drawingLabelTargets(props.drawing.kind, props.drawing.params as Record<string, unknown>)
-      : [],
+  const params = computed(() => props.drawing?.params ?? {})
+  const specs = computed<readonly DrawingLabelTargetSpec[]>(() =>
+    props.drawing ? drawingLabelSpecs(props.drawing.kind, params.value) : [],
   )
-
+  const targets = computed(() => specs.value.map((spec) => spec.id))
+  const labels = computed(() => (props.value ?? {}) as NonNullable<DrawingObject['labels']>)
   const selected = ref<DrawingLabelTarget | null>(null)
   const target = computed<DrawingLabelTarget | null>({
     get() {
       const chosen = selected.value
       if (chosen && targets.value.includes(chosen)) return chosen
       return (
-        targets.value.find((item) => props.drawing?.labels?.[item]) ??
-        defaultLabelTarget(
-          props.drawing?.kind ?? 'trend-line',
-          props.drawing?.params as Record<string, unknown> | undefined,
-        ) ??
+        targets.value.find((item) => labels.value[item]) ??
+        specs.value.find((spec) => spec.default)?.id ?? targets.value[0] ??
         null
       )
     },
@@ -95,52 +80,67 @@
     },
   })
 
-  const label = computed(() => (target.value ? props.drawing?.labels?.[target.value] : undefined))
-  const draft = ref('')
-  const position = ref<DrawingLabelPosition>('center')
-
-  watch(
-    [() => props.drawing?.id, target, () => label.value?.text, () => label.value?.position],
-    () => {
-      draft.value = label.value?.text.replaceAll('\\n', '\n') ?? ''
-      position.value = label.value?.position ?? 'center'
-    },
-    { immediate: true },
+  const currentSpec = computed(() =>
+    specs.value.find((spec) => spec.id === target.value),
   )
+  const positionOptions = computed(() => {
+    const allowed = currentSpec.value?.positions
+    return allowed ? POSITION_OPTIONS.filter((option) => allowed.includes(option.value)) : POSITION_OPTIONS
+  })
+  const supportsSide = computed(() => currentSpec.value?.side === true)
+  const label = computed(() => (target.value ? labels.value[target.value] : undefined))
+  const text = computed(() => label.value?.text.replaceAll('\\n', '\n') ?? '')
+  const position = computed(() => label.value?.position ?? 'center')
+  const side = computed(() => label.value?.side ?? 'above')
 
   const targetOptions = computed(() =>
-    targets.value.map((item) => ({ value: item, label: labelTargetName(item) })),
+    specs.value.map((spec) => ({
+      value: spec.id,
+      label:
+        typeof spec.name === 'function'
+          ? spec.name(params.value)
+          : spec.name,
+    })),
   )
 
-  /** 写入当前目标的文本与位置；空文本表示移除该目标。 */
-  function commit(): void {
+  /** 写入当前目标的文本、位置与上下侧；空文本表示移除该目标。 */
+  function setText(value: string): void {
     const current = target.value
     if (!current || !props.drawing) return
-    const next: DrawingLabels = { ...(props.drawing.labels ?? {}) }
-    const text = draft.value.trim()
-    if (text.length > 0) next[current] = { text: draft.value, position: position.value }
-    else delete next[current]
+    const next = { ...labels.value }
+    if (value.trim().length > 0) {
+      next[current] = {
+        text: value,
+        position: position.value,
+        ...(supportsSide.value ? { side: side.value } : {}),
+      }
+    } else delete next[current]
     emit('update', next)
   }
 
   /** 位置变化只写已有文字，不凭空创建空标签。 */
   function setPosition(value: string): void {
-    const next = value === 'start' || value === 'center' || value === 'end' ? value : 'center'
-    if (next === position.value) return
-    position.value = next
-    if (draft.value.trim().length > 0) commit()
+    if (!POSITION_OPTIONS.some((option) => option.value === value)) return
+    setLabelField({ position: value as DrawingLabelPosition })
+  }
+
+  function setSide(value: string): void {
+    if (!SIDE_OPTIONS.some((option) => option.value === value)) return
+    setLabelField({ side: value as DrawingLabelSide })
+  }
+
+  function setLabelField(patch: { position?: DrawingLabelPosition; side?: DrawingLabelSide }): void {
+    const current = target.value
+    if (!current || !props.drawing || !label.value) return
+    const next = {
+      ...labels.value,
+      [current]: { ...label.value, ...patch },
+    }
+    emit('update', next)
   }
 
   function setTarget(value: string): void {
-    target.value = value as DrawingLabelTarget
-  }
-
-  /** 标签目标显示名：档位目标显示百分比，其余查表。 */
-  function labelTargetName(item: DrawingLabelTarget): string {
-    if (item.startsWith('level:')) {
-      const ratio = Number(item.slice('level:'.length))
-      return `${Number((ratio * 100).toPrecision(12))}%`
-    }
-    return TARGET_NAMES[item] ?? item
+    const chosen = targets.value.find((item) => item === value)
+    if (chosen) target.value = chosen
   }
 </script>

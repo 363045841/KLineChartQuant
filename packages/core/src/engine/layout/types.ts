@@ -18,8 +18,8 @@ import type { IndicatorInstanceConfig } from '../state/indicatorState.js'
 import type { SystemObjectSnapshot } from '../state/systemObjectState.js'
 import type { SeriesViewportSnapshot } from '../viewport/viewMemory/index.js'
 
-/** 第 6 版用稳定品种身份保存选择。 */
-export const LAYOUT_DOCUMENT_VERSION = 6
+/** 第 7 版把 Fib 档位标签改成索引身份并补齐档位显示参数。 */
+export const LAYOUT_DOCUMENT_VERSION = 8
 export const LEGACY_LAYOUT_DOCUMENT_VERSION = 5
 
 /** 行情目录元数据不进入布局，代码仅供旧目录接口查询和离线显示。 */

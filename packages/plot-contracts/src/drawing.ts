@@ -17,6 +17,24 @@ export const LineStyle = {
   arrowBoth: 'arrow_both',
 } as const
 export type LineStyle = (typeof LineStyle)[keyof typeof LineStyle]
+/** 图元线身支持的线型值；箭头是与线型正交的独立字段。 */
+export const DRAWING_STROKE_STYLES = ['solid', 'dashed', 'dotted'] as const
+export type DrawingStrokeStyle = (typeof DRAWING_STROKE_STYLES)[number]
+
+/** 箭头位于线的哪一端；与线型、延伸互不干扰。 */
+export const DRAWING_ARROW_VALUES = ['none', 'start', 'end', 'both'] as const
+export type DrawingArrow = (typeof DRAWING_ARROW_VALUES)[number]
+
+/** 标签沿线位置与上下侧的唯一值表；类型、选项和校验都从这里派生。 */
+export const LABEL_POSITION_VALUES = ['start', 'center', 'end'] as const
+export type DrawingLabelPosition = (typeof LABEL_POSITION_VALUES)[number]
+export const LABEL_SIDE_VALUES = ['above', 'below'] as const
+export type DrawingLabelSide = (typeof LABEL_SIDE_VALUES)[number]
+
+/** 周期可见性模式的唯一值表。 */
+export const TIMEFRAME_MODE_VALUES = ['all', 'above', 'below', 'current'] as const
+export type TimeframeMode = (typeof TIMEFRAME_MODE_VALUES)[number]
+
 /** 延伸沿两锚点的参数方向，与屏幕左右方向无关。 */
 export const extend = {
   /** @summary 不延伸 */
@@ -29,6 +47,7 @@ export const extend = {
   both: 'both',
 } as const
 export type LineExtend = (typeof extend)[keyof typeof extend]
+export const LINE_EXTEND_VALUES = ['none', 'left', 'right', 'both'] as const
 /**
  * 决定 X 是第几根 K 线还是毫秒时间戳。
  *
@@ -47,18 +66,21 @@ export type DrawingStyle = {
   /** 线条颜色，支持 CSS 颜色值；常用色可用 `Color` 枚举。 */
   stroke: Color | (string & {})
   strokeWidth?: number
-  strokeStyle?: LineStyle
-  /** 填充颜色，支持 CSS 颜色值；常用色可用 `Color` 枚举。 */
+  strokeStyle?: DrawingStrokeStyle
+  /** 箭头；与线型正交，脚本 LineStyle 的箭头值在 API 边界映射到这里。 */
+  arrow?: DrawingArrow
+  /** 填充颜色，支持 CSS 颜色值；透明度只由颜色 alpha 表达。 */
   fill?: Color | (string & {})
-  fillOpacity?: number
   pointRadius?: number
   /** 标签文字颜色，支持 CSS 颜色值；常用色可用 `Color` 枚举。 */
   textColor?: Color | (string & {})
   fontSize?: number
+  bold?: boolean
+  italic?: boolean
 }
 /** 绘图样式的字段名；样式声明与批量编辑共用。 */
 export type DrawingStyleKey = keyof DrawingStyle
-export type DrawingLabelPosition = 'start' | 'center' | 'end'
+/** 已上移到文件顶部，由 LABEL_POSITION_VALUES 派生。 */
 
 /** 点锚点：时间（或脚本索引）与价格共同定位。 */
 export type PointDrawingAnchor = {
@@ -133,9 +155,47 @@ export type DrawingKind =
   | 'cypher'
   | 'date-price-range'
   | 'position'
+  | 'anchored-vwap'
+  | 'fixed-range-vp'
+  | 'magnifier'
   | 'fib-extension'
   | 'fib-extension-trend'
-export type DrawingLabel = { text: string; position: DrawingLabelPosition }
+  | 'fib-fan'
+  | 'fib-time-zones'
+  | 'fib-channel'
+  | 'fib-speed-fan'
+  | 'trend-fib-time'
+  | 'fib-circles'
+  | 'fib-arcs'
+  | 'fib-wedge'
+  | 'fib-spiral'
+  | 'pitchfork'
+  | 'schiff-pitchfork'
+  | 'modified-schiff-pitchfork'
+  | 'inside-pitchfork'
+  | 'note'
+  | 'callout'
+  | 'comment'
+  | 'price-note'
+  | 'price-label'
+  | 'signpost'
+  | 'fair-value-gap'
+  | 'order-block'
+  | 'liquidity'
+  | 'arrow-mark-up'
+  | 'arrow-mark-down'
+  | 'flag-mark'
+  | 'icon-stamp'
+  | 'dedekind'
+  | 'sonic'
+  | 'supersonic'
+  | 'golden-sonic'
+  | 'golden-supersonic'
+export type DrawingLabel = {
+  text: string
+  position: DrawingLabelPosition
+  side?: DrawingLabelSide
+}
 export type DrawingLabelTarget =
   | 'line'
   | 'horizontal'
@@ -152,12 +212,21 @@ export type DrawingLabelTarget =
   | 'lower'
   | `level:${number}`
 export type DrawingLabels = Partial<Record<DrawingLabelTarget, DrawingLabel>>
+
+/** 标签目标的完整声明：显示名、可用位置、是否支持上下侧、是否默认选中。 */
+export interface DrawingLabelTargetSpec {
+  readonly id: DrawingLabelTarget
+  readonly name: string | ((params: Readonly<Record<string, unknown>>) => string)
+  readonly positions?: readonly DrawingLabelPosition[]
+  readonly side?: boolean
+  readonly default?: boolean
+}
 export type DrawingWorkspaceId = 'kline' | 'timeshare'
 /** 周期可见性规则；参考周期在用户选择时确定。 */
 export type TimeframeVisibility =
   | { readonly mode: 'all' }
   | {
-      readonly mode: 'above' | 'below' | 'current'
+      readonly mode: Exclude<TimeframeMode, 'all'>
       readonly period: string
     }
 

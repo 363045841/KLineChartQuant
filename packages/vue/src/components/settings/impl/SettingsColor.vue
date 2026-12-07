@@ -9,15 +9,16 @@
 
 <script setup lang="ts">
   import type { SettingField } from '@363045841yyt/klinechart-core'
+  import type { DrawingObject } from '@363045841yyt/klinechart-core/controllers'
   import ColorPicker from '@vue-src/components/color/impl/ColorPicker.vue'
   import { computed } from 'vue'
 
-  const props = defineProps<{ field: SettingField; value: unknown; drawing?: unknown }>()
+  const props = defineProps<{ field: SettingField; value: unknown; drawing?: DrawingObject }>()
   const emit = defineEmits<{ update: [value: unknown] }>()
 
-  const colorValue = computed(() =>
-    typeof props.value === 'string' && props.value.length > 0
-      ? props.value
-      : 'var(--klc-color-ui-muted)',
-  )
+  /** 未显式设置的颜色继承描边色；没有图形上下文时才使用中性占位。 */
+  const colorValue = computed(() => {
+    if (typeof props.value === 'string' && props.value.length > 0) return props.value
+    return props.drawing?.style.stroke ?? 'var(--klc-color-ui-muted)'
+  })
 </script>

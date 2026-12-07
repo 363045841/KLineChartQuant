@@ -6,11 +6,11 @@
 /** 图元未显式指定描边色时的缺省描边。 */
 export const DEFAULT_DRAWING_STROKE = '#2962ff'
 
-/** 通道类图元未显式指定填充透明度时的缺省填充。 */
-export const DEFAULT_DRAWING_FILL_OPACITY = 0.1
+/** 通道类图元的缺省填充透明度；只用于生成带 alpha 的默认填充色。 */
+export const DEFAULT_DRAWING_FILL_ALPHA = 0.1
 
 /** 斐波那契相邻档位之间的填充透明度；与 Vela 的 0.06 对齐。 */
-export const FIB_FILL_OPACITY = 0.06
+export const FIB_FILL_ALPHA = 0.06
 
 /** 江恩与斐波那契档位使用的有序调色板。 */
 export const DRAWING_LEVEL_COLORS = Object.freeze({
@@ -24,6 +24,8 @@ export const DRAWING_LEVEL_COLORS = Object.freeze({
   aqua: '#00bcd4',
   purple: '#ab47bc',
   pink: '#ec407a',
+  /** 边界档位（0/1/2/3）：构造基准，不是信号。 */
+  anchor: '#b2b5be',
 })
 
 /** 江恩档位与旧 Fib `number[]` 迁移使用的有序调色板。 */

@@ -1,6 +1,7 @@
 /** P0 文档边界：Position 两锚点派生与 Fib 旧档位归一化。 */
 
 import { describe, expect, it } from 'vitest'
+import { migrateDrawingsV7 } from '../impl/migrateDrawingsV7'
 import { createDrawingDocumentFixture } from '../../__tests__/helpers/drawingDocumentFixture'
 
 const STYLE = { stroke: '#2962ff', strokeWidth: 1, strokeStyle: 'solid' as const }
@@ -89,22 +90,21 @@ describe('P0 drawing document boundary', () => {
     ).toThrow(/must be an object/)
   })
 
-  it('导入旧 Fib number[] 档位时在文档边界归一化为 level 对象', () => {
+  it('旧 Fib number[] 档位由文档迁移器升级，再进入当前文档', () => {
     const { document } = createDrawingDocumentFixture()
-    document.replaceDrawings([
-      {
-        id: 'legacy-fib',
-        kind: 'fib-retracement',
-        paneId: 'main',
-        visible: true,
-        anchors: [
-          { id: 'a', type: 'point', time: 1_000, price: 100 },
-          { id: 'b', type: 'point', time: 2_000, price: 110 },
-        ],
-        params: { levels: [0, 0.5] },
-        style: STYLE,
-      },
-    ])
+    const legacy = {
+      id: 'legacy-fib',
+      kind: 'fib-retracement' as const,
+      paneId: 'main',
+      visible: true,
+      anchors: [
+        { id: 'a', type: 'point' as const, time: 1_000, price: 100 },
+        { id: 'b', type: 'point' as const, time: 2_000, price: 110 },
+      ],
+      params: { levels: [0, 0.5] },
+      style: STYLE,
+    }
+    document.replaceDrawings(migrateDrawingsV7({ drawings: [legacy] }).drawings)
     const [drawing] = document.listCurrentDrawings()
     expect(drawing?.params.levels).toHaveLength(2)
     expect(drawing?.params.levels).toEqual([

@@ -4,7 +4,6 @@
  * 轮廓采样由 geometry/impl/outline 统一提供；填充与描边共用同一份点集。
  */
 
-import type { DrawingLabelTarget } from '@363045841yyt/klinechart-plot-contracts'
 import type { Point } from '@/foundation/geometry/index.js'
 import {
   arcOutline,
@@ -27,9 +26,7 @@ import type { AnchorSpec, DrawingProjection, ShapeGeometry } from './types.js'
 abstract class OutlineShape extends BaseDrawingType {
   readonly group = 'shapes'
 
-  override labelTargets(): readonly DrawingLabelTarget[] {
-    return ['inside']
-  }
+  protected override readonly staticLabels = ['inside'] as const
 
   override styleSpec() {
     return this.filled ? defaultStyleSpec({ fill: true }) : defaultStyleSpec()
@@ -109,7 +106,7 @@ export class CircleType extends OutlineShape {
 export class ArcType extends OutlineShape {
   readonly kind = 'arc' as const
   readonly label = '圆弧'
-  protected readonly filled = false
+  protected readonly filled = true
 
   override anchorSpec(): AnchorSpec {
     return pointAnchorSpec(3, 3, (anchors) => {
@@ -140,7 +137,7 @@ export class ArcType extends OutlineShape {
 export class CurveType extends OutlineShape {
   readonly kind = 'curve' as const
   readonly label = '曲线'
-  protected readonly filled = false
+  protected readonly filled = true
 
   override anchorSpec(): AnchorSpec {
     return pointAnchorSpec(3)

@@ -2,9 +2,11 @@
 import type { Color } from './color.js'
 import type {
   ChartPoint,
+  DrawingArrow,
   DrawingLineApi,
   DrawingLineContext,
   DrawingObjectStore,
+  DrawingStrokeStyle,
   LineExtend,
   LineOptions,
   LineRef,
@@ -21,6 +23,25 @@ import {
 } from './drawingApi.js'
 
 export { DRAWING_FUTURE_BARS } from './drawingApi.js'
+
+/** 脚本 LineStyle 的箭头值在 API 边界拆成正交的线型与箭头字段。 */
+function splitLineStyle(style: LineStyle): {
+  strokeStyle: DrawingStrokeStyle
+  arrow: DrawingArrow
+} {
+  if (style === LineStyle.arrowLeft) return { strokeStyle: 'solid', arrow: 'start' }
+  if (style === LineStyle.arrowRight) return { strokeStyle: 'solid', arrow: 'end' }
+  if (style === LineStyle.arrowBoth) return { strokeStyle: 'solid', arrow: 'both' }
+  return { strokeStyle: style as DrawingStrokeStyle, arrow: 'none' }
+}
+
+/** 从图元样式还原脚本 LineStyle；箭头优先，其余为线型。 */
+function joinLineStyle(style: DrawingStrokeStyle | undefined, arrow: DrawingArrow | undefined): LineStyle {
+  if (arrow === 'start') return LineStyle.arrowLeft
+  if (arrow === 'end') return LineStyle.arrowRight
+  if (arrow === 'both') return LineStyle.arrowBoth
+  return (style ?? 'solid') as LineStyle
+}
 
 /** 绑定仓库和运行上下文，不保留可变对象副本。 */
 export function createDrawingLineApi(
@@ -84,7 +105,11 @@ export function createDrawingLineApi(
           context.barCount,
         ),
       ),
-      style: { stroke: color, strokeStyle: stroke, strokeWidth: drawingWidth(width) },
+      style: {
+        stroke: color,
+        ...splitLineStyle(stroke),
+        strokeWidth: drawingWidth(width),
+      },
     })
   }
   function create(x1: number, y1: number, x2: number, y2: number, ...tail: Tail): LineRef
@@ -126,9 +151,7 @@ export function createDrawingLineApi(
     setY2: (id: LineRef, y: number) => endpoint(id, 1, undefined, y),
     setColor: (id: LineRef, stroke: Color | (string & {})) => api.style(id, { stroke }),
     setStyle: (id: LineRef, stroke: LineStyle) =>
-      api.style(id, {
-        strokeStyle: checkedDrawingMember(stroke, Object.values(LineStyle), 'style'),
-      }),
+      api.style(id, splitLineStyle(checkedDrawingMember(stroke, Object.values(LineStyle), 'style'))),
     setWidth: (id: LineRef, width: number) => api.style(id, { strokeWidth: drawingWidth(width) }),
     setExtend: (id: LineRef, extension: LineExtend) =>
       api.update(id, { extend: checkedDrawingMember(extension, Object.values(extend), 'extend') }),
@@ -143,7 +166,10 @@ export function createDrawingLineApi(
     getY1: (id: LineRef) => drawingAnchorPrice(api.get(id)?.anchors[0]),
     getY2: (id: LineRef) => drawingAnchorPrice(api.get(id)?.anchors[1]),
     getColor: (id: LineRef) => api.get(id)?.style.stroke ?? null,
-    getStyle: (id: LineRef) => api.get(id)?.style.strokeStyle ?? null,
+    getStyle: (id: LineRef) => {
+      const drawing = api.get(id)
+      return drawing ? joinLineStyle(drawing.style.strokeStyle, drawing.style.arrow) : null
+    },
     getWidth: (id: LineRef) => api.get(id)?.style.strokeWidth ?? Number.NaN,
     getExtend: (id: LineRef) => api.get(id)?.extend ?? null,
     /** 求无限直线上给定索引的价格，不受 extend 影响。 */

@@ -11,6 +11,7 @@
     >
       <BaseTextarea
         v-model="codesText"
+        live
         class="batch-textarea"
         :min-rows="6"
         :max-rows="14"

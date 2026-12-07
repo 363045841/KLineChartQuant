@@ -4,6 +4,7 @@ import { drawingAnchorPrice } from '@363045841yyt/klinechart-plot-contracts'
 import { describe, expect, it } from 'vitest'
 import { createDrawingComputeContext } from '../../__tests__/helpers/drawingTestKit'
 import { requireDrawingType } from '../../shape/registry'
+import { resolveShapeGeometry } from '../base'
 import type { DrawingProjection } from '../../shape/types'
 import type { ResolvedDrawingAnchor, ResolvedDrawingObject } from '../../types'
 
@@ -46,7 +47,7 @@ describe('gann shapes', () => {
   ]
 
   it('江恩箱输出双向网格、两条对角线与价格读数', () => {
-    const geometry = requireDrawingType('gann-box').geometry(
+    const geometry = resolveShapeGeometry(requireDrawingType('gann-box'),
       drawing('gann-box', twoPoints),
       projection(),
     )
@@ -56,7 +57,7 @@ describe('gann shapes', () => {
   })
 
   it('江恩扇每个启用档位一条向右延伸的射线', () => {
-    const geometry = requireDrawingType('gann-fan').geometry(
+    const geometry = resolveShapeGeometry(requireDrawingType('gann-fan'),
       drawing('gann-fan', twoPoints),
       projection(),
     )
@@ -76,7 +77,7 @@ describe('gann shapes', () => {
   })
 
   it('江恩方在网格与角度扇之外输出同心四分之一椭圆', () => {
-    const geometry = requireDrawingType('gann-square').geometry(
+    const geometry = resolveShapeGeometry(requireDrawingType('gann-square'),
       drawing('gann-square', twoPoints),
       projection(),
     )
@@ -91,7 +92,7 @@ describe('gann shapes', () => {
         { ratio: 0.5, color: '#ef5350', enabled: false, label: '0.5' },
       ],
     }
-    const geometry = requireDrawingType('gann-box').geometry(
+    const geometry = resolveShapeGeometry(requireDrawingType('gann-box'),
       { ...drawing('gann-box', twoPoints), params },
       projection(),
     )
@@ -103,7 +104,7 @@ describe('gann shapes', () => {
 
 describe('pattern shapes', () => {
   it('XABCD 绘制折线、两块填充、顶点标签与腿比例', () => {
-    const geometry = requireDrawingType('xabcd').geometry(
+    const geometry = resolveShapeGeometry(requireDrawingType('xabcd'),
       drawing('xabcd', FIVE_POINTS),
       projection(),
     )
@@ -122,7 +123,7 @@ describe('pattern shapes', () => {
   })
 
   it('艾略特推动浪只输出折线与 1–5 顶点标签', () => {
-    const geometry = requireDrawingType('elliott-impulse').geometry(
+    const geometry = resolveShapeGeometry(requireDrawingType('elliott-impulse'),
       drawing('elliott-impulse', FIVE_POINTS),
       projection(),
     )
@@ -140,7 +141,7 @@ describe('pattern shapes', () => {
       { id: 'rs', type: 'point', index: 5, price: 60 },
       { id: 'e', type: 'point', index: 6, price: 40 },
     ]
-    const geometry = requireDrawingType('head-shoulders').geometry(
+    const geometry = resolveShapeGeometry(requireDrawingType('head-shoulders'),
       drawing('head-shoulders', anchors),
       projection(),
     )
@@ -150,7 +151,7 @@ describe('pattern shapes', () => {
   })
 
   it('谐波形态在完成点输出名称与校验结果', () => {
-    const geometry = requireDrawingType('gartley').geometry(
+    const geometry = resolveShapeGeometry(requireDrawingType('gartley'),
       drawing('gartley', FIVE_POINTS),
       projection(),
     )

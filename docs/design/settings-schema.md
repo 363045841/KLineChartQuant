@@ -29,12 +29,36 @@
 
 `packages/core/src/foundation/settings` 是唯一入口：
 
-- `SettingField`：`path`、`label`、`kind`、`tab`、`group`、`when`、`options`、`min/max/step`、`persistable`、`batchable`。
-- `SettingsSchema`：只包含 `fields`；页签与分组从字段顺序推导，不再单独维护。
+- `SettingField`：`path`、`label`、`kind`、`tab`、`group`、`when`、`options`、`min/max/step`、`level`、`persistable`、`batchable`。
+- `SettingsSchema`：`fields` 加可选的 `presets`；页签与分组从字段顺序推导，不再单独维护。
+- `SettingsPreset`：命名动作，携带一份完整 `SettingsPatch`；UI 只渲染按钮，不保存预设状态。
 - `SettingsPatch`：用户实际改动的路径集合；未声明路径直接报错。
-- `settingsVisible` / `sharedSettingFields` / `readSettings`：条件显隐、多选交集与混合值统一实现。
+- `settingsVisible` / `sharedSettingFields` / `settingsValuesEqual` / `readSettings`：条件显隐、多选交集、值比较与混合值统一实现。
 
 控件类型是封闭枚举：`boolean | number | select | color | text | textarea | lineStyle | levelList | labels | points | timeframe`。新增控件只扩展枚举并在渲染层实现一次，不在具体设置域里加分支。
+
+输入控件的提交时机统一在控件层：文本/数字默认在 `change`（失焦或回车）提交，表单字段不声明提交时机；`live` 只用于聊天输入、实时校验等受控输入，必须显式开启。
+
+### 样式契约
+
+图元样式也走一份声明：`StyleFieldSpec` 同时给出路径、控件、分组、默认值、min/max/step 与线型选项。
+
+- `styleSpec().defaults()` 由字段推导，不另外维护默认样式对象；
+- `styleSettings()` 只把同一份字段映射成 `SettingField`；
+- `applyStyleSetting()` 用字段上的约束校验，不再维护第二套范围；
+- `resolveDrawingStyle()` 在创建/导入/写入边界补齐默认值，`DrawingObject.style` 对非继承字段始终完整；
+- `fill`、`textColor` 的 `inherit` 表示跟随描边色，显式区别于数值默认值；
+- 契约测试遍历所有内置 kind，断言默认值覆盖全部声明字段，且设置面板约束与写入校验一致。
+
+`levelList` 的编辑能力由字段自己的 `level` 声明：`labelEditable` 决定是否显示标签输入，`layout` 选择两列网格或逐行编辑。比例始终可编辑。
+
+## Fibonacci 参数面板
+
+- 档位身份是数组索引 `level:<index>`；比例只参与几何，可以编辑。
+- 回撤、扩展、趋势扩展共用完整档位梯子与显示参数：`showRatios`、`showPrices`、`background`、`labelSide`；回撤额外声明 `reverse`。
+- 回撤预设（经典 / 扩展 / OTE）声明为 `SettingsSchema.presets`，一次 patch 同时写 `params.levels` 与 `params.reverse`。
+- 档位颜色、默认启用集合、预设梯子只在 Core 的 `shape/fib.ts` 声明；Vue 不复制任何配色或比例表。
+- 布局第 7 版迁移同时补齐完整样式、把旧 `level:<ratio>` 标签改成索引，并把缺失 `reverse` 的旧回撤迁移为旧方向（0 档在第一个锚点）。第 8 版迁移把填充透明度并入颜色 alpha、箭头与线型正交化、延伸与文字内容各收成一份；运行时只认迁移后的形状，详见 `drawing-settings-ssot.md`。
 
 ## 图元接入
 

@@ -4,8 +4,6 @@
  * 复合通道的四个持久锚点由创建时的物化规则补齐；几何只读取已解析锚点。
  */
 
-import type { DrawingLabelTarget, LineExtend } from '@363045841yyt/klinechart-plot-contracts'
-import { GENERIC_ERROR_CODES, KLineChartError } from '@/errors.js'
 import type { Point } from '@/foundation/geometry/index.js'
 import { computeRegressionChannel } from '../geometry/impl/regressionChannel.js'
 import type { DrawingLine } from '../geometry/types.js'
@@ -29,7 +27,7 @@ import {
   pointSlot,
   projectPoints,
 } from './base.js'
-import { DRAWING_EXTEND_OPTIONS, DRAWING_SETTING_TAB } from './settings.js'
+import { defineParams } from './params.js'
 import type {
   AnchorSlot,
   AnchorSpec,
@@ -38,69 +36,13 @@ import type {
   TypedParamsCodec,
 } from './types.js'
 
-/** 平行通道参数：两端是否向外延长。 */
-type ParallelChannelParams = { extend: LineExtend }
-
-/** 解析延长语义；非法值直接报错，不静默回退。 */
-const PARALLEL_CHANNEL_PARAMS: TypedParamsCodec<ParallelChannelParams> = {
-  defaults: () => ({ extend: 'none' }),
-  parse: (raw) => {
-    const value = raw.extend
-    if (value === undefined) return { extend: 'none' }
-    if (value === 'none' || value === 'left' || value === 'right' || value === 'both') {
-      return { extend: value }
-    }
-    throw new KLineChartError(
-      GENERIC_ERROR_CODES.INVALID_PARAM,
-      'Channel extend must be a line extend mode.',
-      {
-        details: { value: typeof value === 'string' ? value : null },
-      },
-    )
-  },
-  fields: () => [
-    {
-      path: 'params.extend',
-      label: '延伸',
-      kind: 'select',
-      options: DRAWING_EXTEND_OPTIONS,
-      tab: DRAWING_SETTING_TAB.params,
-      group: '线段',
-    },
-  ],
-}
-
 /** 回归通道参数：标准差倍数。 */
 type RegressionChannelParams = { sigma: number }
 
 /** 解析回归倍数；必须是正有限数。 */
-const REGRESSION_CHANNEL_PARAMS: TypedParamsCodec<RegressionChannelParams> = {
-  defaults: () => ({ sigma: 2 }),
-  parse: (raw) => {
-    const value = raw.sigma
-    if (value === undefined) return { sigma: 2 }
-    if (typeof value === 'number' && Number.isFinite(value) && value > 0) return { sigma: value }
-    throw new KLineChartError(
-      GENERIC_ERROR_CODES.INVALID_PARAM,
-      'Regression sigma must be a positive finite number.',
-      {
-        details: { value: typeof value === 'number' ? value : null },
-      },
-    )
-  },
-  fields: () => [
-    {
-      path: 'params.sigma',
-      label: '标准差倍数',
-      kind: 'number',
-      min: 0.1,
-      max: 10,
-      step: 0.1,
-      tab: DRAWING_SETTING_TAB.params,
-      group: '拟合',
-    },
-  ],
-}
+const REGRESSION_CHANNEL_PARAMS = defineParams('regression-channel', {
+  sigma: { label: '标准差倍数', kind: 'number', defaultValue: 2, exclusiveMin: 0, group: '拟合' },
+})
 
 /**
  * 三输入通道的锚点脚手架：基线两点 + 偏移输入，对边槽位由形状声明。
@@ -144,9 +86,7 @@ export class ParallelChannelType extends BaseDrawingType {
   readonly label = '平行通道'
   readonly group = 'channels'
 
-  protected override paramsCodec(): TypedParamsCodec<ParallelChannelParams> {
-    return PARALLEL_CHANNEL_PARAMS
-  }
+  override readonly extendEditable = true
 
   override styleSpec() {
     return defaultStyleSpec({ fill: true })
@@ -178,9 +118,7 @@ export class ParallelChannelType extends BaseDrawingType {
     )
   }
 
-  override labelTargets(): readonly DrawingLabelTarget[] {
-    return ['base', 'opposite', 'median', 'inside']
-  }
+  protected override readonly staticLabels = ['base', 'opposite', 'median', 'inside'] as const
 
   lineHandles(): readonly DrawingLine[] {
     return [
@@ -201,12 +139,11 @@ export class ParallelChannelType extends BaseDrawingType {
     const points = projectPoints(projection, drawing.anchors)
     if (!points || points.length < 4) return null
     const [p1, p2, p3, p4] = points as [Point, Point, Point, Point]
-    const params = PARALLEL_CHANNEL_PARAMS.parse(drawing.params)
     return {
       areas: [{ points: [p1, p2, p4, p3], role: 'fill', labelTarget: 'inside' }],
       segments: [
-        { a: p1, b: p2, labelTarget: 'base', extend: params.extend },
-        { a: p3, b: p4, labelTarget: 'opposite', extend: params.extend },
+        { a: p1, b: p2, labelTarget: 'base', extend: drawing.extend },
+        { a: p3, b: p4, labelTarget: 'opposite', extend: drawing.extend },
         {
           a: { x: (p1.x + p3.x) / 2, y: (p1.y + p3.y) / 2 },
           b: { x: (p2.x + p4.x) / 2, y: (p2.y + p4.y) / 2 },
@@ -258,9 +195,7 @@ export class FlatLineType extends BaseDrawingType {
     )
   }
 
-  override labelTargets(): readonly DrawingLabelTarget[] {
-    return ['base', 'opposite', 'inside']
-  }
+  protected override readonly staticLabels = ['base', 'opposite', 'inside'] as const
 
   lineHandles(): readonly DrawingLine[] {
     return [
@@ -326,9 +261,7 @@ export class DisjointChannelType extends BaseDrawingType {
     )
   }
 
-  override labelTargets(): readonly DrawingLabelTarget[] {
-    return ['base', 'opposite', 'inside']
-  }
+  protected override readonly staticLabels = ['base', 'opposite', 'inside'] as const
 
   lineHandles(): readonly DrawingLine[] {
     return [
@@ -380,9 +313,7 @@ export class RegressionChannelType extends BaseDrawingType {
     return identityAnchorSpec([pointSlot('start', 'x'), pointSlot('end', 'x')])
   }
 
-  override labelTargets(): readonly DrawingLabelTarget[] {
-    return ['median', 'upper', 'lower', 'inside']
-  }
+  protected override readonly staticLabels = ['median', 'upper', 'lower', 'inside'] as const
 
   override geometry(
     drawing: ResolvedDrawingObject,
@@ -402,7 +333,7 @@ export class RegressionChannelType extends BaseDrawingType {
     const leftFirst = firstIndex <= secondIndex
     const leftIndex = leftFirst ? firstIndex : secondIndex
     const rightIndex = leftFirst ? secondIndex : firstIndex
-    const { sigma } = REGRESSION_CHANNEL_PARAMS.parse(drawing.params)
+    const { sigma } = drawing.params as RegressionChannelParams
     const regression = computeRegressionChannel(
       data.map((item) => item.close),
       leftIndex,

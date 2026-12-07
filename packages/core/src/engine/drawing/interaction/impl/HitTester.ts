@@ -12,9 +12,10 @@ import {
   pointInPolygon,
   pointToSegmentDistanceSq,
 } from '@/foundation/geometry/index.js'
-import { anchorToScreen, isScreenPoint } from '../../geometry/impl/coordinateUtils.js'
+import { DEFAULT_DRAWING_FONT_SIZE } from '@/foundation/tokens/index.js'
+import { anchorToScreen } from '../../geometry/impl/coordinateUtils.js'
 import {
-  LINE_LABEL_BASELINE,
+  lineLabelBaseline,
   resolveAreaLabelLayout,
   resolveLineLabelLayout,
 } from '../../geometry/impl/labelLayout.js'
@@ -22,8 +23,9 @@ import { resolveDrawingHandles } from '../../handles/impl/layout.js'
 import type { DrawingHandle, DrawingHandlePort } from '../../handles/types.js'
 import { drawingLabelTargets } from '../../model/impl/drawingLabels.js'
 import { resolveShapeGeometry } from '../../shape/base.js'
+import { extendLineToViewport } from '../../geometry/impl/lineClipping.js'
 import { requireDrawingType } from '../../shape/registry.js'
-import type { DrawingProjection, ShapeGeometry, ShapeSegment } from '../../shape/types.js'
+import type { DrawingProjection, ShapeGeometry } from '../../shape/types.js'
 import type {
   DrawingLabel,
   DrawingLabelTarget,
@@ -73,7 +75,7 @@ function labelHitDistanceSq(
   text: string | undefined,
   fontSize: number,
   align: CanvasTextAlign,
-  baseline: 'bottom' | 'middle',
+  baseline: 'bottom' | 'middle' | 'top',
   rotation = 0,
 ): number {
   const dx = mouseX - x
@@ -87,7 +89,7 @@ function labelHitDistanceSq(
   const localX = dx * Math.cos(rotation) + dy * Math.sin(rotation)
   const localY = -dx * Math.sin(rotation) + dy * Math.cos(rotation)
   const left = labelLeftOffset(align, width)
-  const top = baseline === 'bottom' ? -height : -height / 2
+  const top = baseline === 'bottom' ? -height : baseline === 'top' ? 0 : -height / 2
   return isInsideLabelBox(localX, localY, left, top, width, height) ? 0 : anchorDistanceSq
 }
 
@@ -126,6 +128,7 @@ function createProjection(
   if (!coordinates || !viewport || !pane) return null
   return {
     seriesData: adapter.getData(),
+    measureText: labelTextWidth,
     plotWidth: viewport.plotWidth,
     paneHeight: pane.height,
     scrollLeft: viewport.scrollLeft,
@@ -173,29 +176,18 @@ function shapeGeometry(
   return geometry ? { projection, geometry } : null
 }
 
-/** 按 extend 延长线段到足够远，命中与框选使用同一结果。 */
-function extendSegment(
-  segment: ShapeSegment,
-  drawing: DrawingObject,
-  plotWidth: number,
-  plotHeight: number,
-): LineSegment {
-  const extend = segment.extend ?? drawing.extend ?? 'none'
-  const maxLen = Math.max(plotWidth, plotHeight) * 4
-  const dx = segment.b.x - segment.a.x
-  const dy = segment.b.y - segment.a.y
-  const start =
-    extend === 'left' || extend === 'both'
-      ? { x: segment.a.x - dx * maxLen, y: segment.a.y - dy * maxLen }
-      : segment.a
-  const end =
-    extend === 'right' || extend === 'both'
-      ? { x: segment.b.x + dx * maxLen, y: segment.b.y + dy * maxLen }
-      : segment.b
-  return {
-    a: start,
-    b: end,
-    ...(segment.labelTarget === undefined ? {} : { labelTarget: segment.labelTarget }),
+/** Body hit-testing and marquee selection consume the same screen edges. */
+function* geometryEdges(geometry: ShapeGeometry, plotWidth: number, paneHeight: number): Iterable<LineSegment> {
+  const clip = { left: 0, top: 0, right: plotWidth, bottom: paneHeight }
+  for (const segment of geometry.segments ?? []) {
+    const edge = extendLineToViewport(segment, clip)
+    if (edge) yield { ...edge, labelTarget: segment.labelTarget }
+  }
+  for (const { points, closed } of geometry.outlines ?? []) {
+    const count = closed ? points.length : points.length - 1
+    for (let index = 0; index < count; index++) {
+      yield { a: points[index]!, b: points[(index + 1) % points.length]! }
+    }
   }
 }
 
@@ -207,7 +199,7 @@ function hitGeometry(
   plotWidth: number,
   plotHeight: number,
 ): boolean {
-  const fontSize = drawing.style.fontSize ?? 12
+  const fontSize = drawing.style.fontSize ?? DEFAULT_DRAWING_FONT_SIZE
   for (const text of geometry.texts ?? []) {
     const distance = labelHitDistanceSq(
       pointer.x,
@@ -215,19 +207,11 @@ function hitGeometry(
       text.point.x,
       text.point.y,
       text.value,
-      fontSize,
+      text.style?.fontSize ?? fontSize,
       text.align ?? 'left',
-      text.baseline === 'top' ? 'bottom' : (text.baseline ?? 'bottom'),
+      text.baseline ?? 'bottom',
     )
     if (distance <= LINE_HIT_RADIUS_SQ) return true
-  }
-  for (const segment of geometry.segments ?? []) {
-    const extended = extendSegment(segment, drawing, plotWidth, plotHeight)
-    if (
-      pointToSegmentDistanceSq(pointer.x, pointer.y, extended.a, extended.b) <= LINE_HIT_RADIUS_SQ
-    ) {
-      return true
-    }
   }
   for (const area of geometry.areas ?? []) {
     if (area.points.length >= 3 && pointInPolygon(pointer, area.points)) return true
@@ -235,18 +219,9 @@ function hitGeometry(
   for (const outline of geometry.outlines ?? []) {
     const points = outline.points
     if (outline.closed && points.length >= 3 && pointInPolygon(pointer, points)) return true
-    const edgeCount = outline.closed ? points.length : points.length - 1
-    for (let index = 0; index < edgeCount; index += 1) {
-      const a = points[index]!
-      const b = points[(index + 1) % points.length]!
-      if (pointToSegmentDistanceSq(pointer.x, pointer.y, a, b) <= LINE_HIT_RADIUS_SQ) return true
-    }
   }
-  for (const arrow of geometry.arrows ?? []) {
-    if (
-      pointToSegmentDistanceSq(pointer.x, pointer.y, arrow.start, arrow.end) <= LINE_HIT_RADIUS_SQ
-    )
-      return true
+  for (const { a, b } of geometryEdges(geometry, plotWidth, plotHeight)) {
+    if (pointToSegmentDistanceSq(pointer.x, pointer.y, a, b) <= LINE_HIT_RADIUS_SQ) return true
   }
   return false
 }
@@ -265,21 +240,10 @@ export class HitTester {
     selectedDrawingIds: ReadonlySet<string> = NO_SELECTION,
   ): HitResult | null {
     const pointer: Point = { x: mouseX, y: mouseY }
-    return (
-      this.hitTestHandles(drawings, pointer, adapter, selectedDrawingIds) ??
-      this.hitTestBodies(drawings, pointer, adapter)
-    )
-  }
-
-  /** 锚点与线中点手柄优先参与命中。 */
-  private hitTestHandles(
-    drawings: readonly DrawingObject[],
-    pointer: Point,
-    adapter: DrawingViewportPort,
-    selectedDrawingIds: ReadonlySet<string>,
-  ): HitResult | null {
+    const projected: { drawing: DrawingObject; shape: NonNullable<ReturnType<typeof shapeGeometry>> }[] = []
     for (const drawing of drawings) {
       const shape = shapeGeometry(drawing, adapter)
+      if (shape) projected.push({ drawing, shape })
       const spec = requireDrawingType(drawing.kind).anchorSpec()
       const handles = resolveDrawingHandles(drawing, this.createHandlePort(drawing, adapter), {
         selected: selectedDrawingIds.has(drawing.id),
@@ -292,21 +256,8 @@ export class HitTester {
         }
       }
     }
-    return null
-  }
-
-  /** 形状本体：线段、填充、轮廓与文字。 */
-  private hitTestBodies(
-    drawings: readonly DrawingObject[],
-    pointer: Point,
-    adapter: DrawingViewportPort,
-  ): HitResult | null {
-    const viewport = adapter.getViewport()
-    if (!viewport) return null
-    for (const drawing of drawings) {
-      const shape = shapeGeometry(drawing, adapter)
-      if (!shape) continue
-      if (hitGeometry(shape.geometry, pointer, drawing, viewport.plotWidth, viewport.plotHeight)) {
+    for (const { drawing, shape } of projected) {
+      if (hitGeometry(shape.geometry, pointer, drawing, shape.projection.plotWidth, shape.projection.paneHeight)) {
         return { drawing, target: { type: 'all' }, cursor: 'move' }
       }
     }
@@ -328,21 +279,8 @@ export class HitTester {
 
   /** 图元的屏幕线段；框选复用同一份几何。 */
   getDrawingLineSegments(drawing: DrawingObject, adapter: DrawingViewportPort): LineSegment[] {
-    const viewport = adapter.getViewport()
     const shape = shapeGeometry(drawing, adapter)
-    if (!viewport || !shape) return []
-    const segments = (shape.geometry.segments ?? []).map((segment) =>
-      extendSegment(segment, drawing, viewport.plotWidth, viewport.plotHeight),
-    )
-    // 轮廓类图元没有线段，框选按其轮廓边判断相交。
-    for (const outline of shape.geometry.outlines ?? []) {
-      const points = outline.points
-      const edgeCount = outline.closed ? points.length : points.length - 1
-      for (let index = 0; index < edgeCount; index += 1) {
-        segments.push({ a: points[index]!, b: points[(index + 1) % points.length]! })
-      }
-    }
-    return segments
+    return shape ? [...geometryEdges(shape.geometry, shape.projection.plotWidth, shape.projection.paneHeight)] : []
   }
 
   /** 查找文本热点；线段标签优先于区域/文字块标签。 */
@@ -361,21 +299,21 @@ export class HitTester {
       if (targets.length === 0) continue
       const shape = shapeGeometry(drawing, adapter)
       if (!shape) continue
-      const fontSize = drawing.style.fontSize ?? 12
+      const fontSize = drawing.style.fontSize ?? DEFAULT_DRAWING_FONT_SIZE
 
       for (const segment of shape.geometry.segments ?? []) {
         if (!segment.labelTarget) continue
         const label = drawing.labels?.[segment.labelTarget]
-        const layout = resolveLineLabelLayout(segment.a, segment.b, label?.position)
+        const layout = resolveLineLabelLayout(segment.a, segment.b, label?.position, label?.side)
         const distanceSq = labelHitDistanceSq(
           mouseX,
           mouseY,
           layout.x,
           layout.y,
           label?.text,
-          fontSize,
+          segment.style?.fontSize ?? fontSize,
           layout.align,
-          'bottom',
+          lineLabelBaseline(label?.side),
           layout.rotation,
         )
         if (distanceSq > closestLineDistanceSq) continue
@@ -386,7 +324,7 @@ export class HitTester {
           layout,
           segment.labelTarget,
           adapter,
-          fontSize,
+          segment.style?.fontSize ?? fontSize,
         )
       }
 
@@ -398,9 +336,9 @@ export class HitTester {
           text.point.x,
           text.point.y,
           text.value,
-          fontSize,
+          text.style?.fontSize ?? fontSize,
           text.align ?? 'left',
-          text.baseline === 'top' ? 'bottom' : (text.baseline ?? 'bottom'),
+          text.baseline ?? 'bottom',
         )
         if (distanceSq > LINE_LABEL_TARGET_RADIUS_SQ) continue
         bodyTarget = {
@@ -489,7 +427,7 @@ function createLineLabelTarget(
     text: label?.text ?? '',
     position: label?.position ?? 'center',
     align: layout.align,
-    baseline: LINE_LABEL_BASELINE,
+    baseline: lineLabelBaseline(label?.side),
     fontSize,
   }
 }

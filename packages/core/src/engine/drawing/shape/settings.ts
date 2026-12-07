@@ -1,12 +1,12 @@
 /**
  * 图元设置字段构造器：把样式、标签、点位与可见性统一成通用 SettingField。
  *
- * 形状类只需要声明能力（描边/填充/文字）和参数 codec；具体控件文案与排序在这里集中生成，
- * UI 不再按 kind 写分支，模板与批量编辑也复用同一份声明。
+ * 形状类只声明样式能力与参数 codec；样式字段直接映射 `StyleFieldSpec`，
+ * 文案、控件和默认值不再各维护一份。UI 不再按 kind 写分支。
  */
 
 import type { SettingField, SettingOption } from '@/foundation/settings/index.js'
-import type { StyleSpec } from './types.js'
+import type { StyleSpec } from './style.js'
 
 /** 图元设置页签；UI 只认这些声明，不再自行拼 tab。 */
 export const DRAWING_SETTING_TAB = {
@@ -17,105 +17,32 @@ export const DRAWING_SETTING_TAB = {
   visibility: '可见性',
 } as const
 
-/** 通用线型选项；与 DrawingStyle.strokeStyle 的可用子集一致。 */
-export const DRAWING_LINE_STYLE_OPTIONS: readonly SettingOption[] = [
-  { value: 'solid', label: '实线' },
-  { value: 'dashed', label: '虚线' },
-  { value: 'dotted', label: '点线' },
-]
-
 /** 延伸选项；与 LineExtend 一致。 */
-export const DRAWING_EXTEND_OPTIONS: readonly SettingOption[] = [
+const DRAWING_EXTEND_OPTIONS: readonly SettingOption[] = [
   { value: 'none', label: '不延伸' },
   { value: 'left', label: '向左延伸' },
   { value: 'right', label: '向右延伸' },
   { value: 'both', label: '两端延伸' },
 ]
 
-/** 描边字段；闭合填充图形的“线条”读作边框。 */
-function strokeFields(fill: boolean): readonly SettingField[] {
-  return [
-    {
-      path: 'style.stroke',
-      label: fill ? '边框颜色' : '线条颜色',
-      kind: 'color',
-      tab: DRAWING_SETTING_TAB.style,
-      group: '描边',
-    },
-    {
-      path: 'style.strokeWidth',
-      label: fill ? '边框宽度' : '线宽',
-      kind: 'number',
-      min: 1,
-      max: 10,
-      step: 1,
-      tab: DRAWING_SETTING_TAB.style,
-      group: '描边',
-    },
-    {
-      path: 'style.strokeStyle',
-      label: fill ? '边框样式' : '线型',
-      kind: 'lineStyle',
-      options: DRAWING_LINE_STYLE_OPTIONS,
-      tab: DRAWING_SETTING_TAB.style,
-      group: '描边',
-    },
-  ]
+/** 把样式字段声明映射成设置字段；约束与默认值来自同一份声明。 */
+function styleSettingField(field: StyleSpec['fields'][number]): SettingField {
+  return {
+    path: `style.${field.path}`,
+    label: field.label,
+    kind: field.kind,
+    tab: DRAWING_SETTING_TAB.style,
+    group: field.group,
+    ...(field.kind === 'number' ? { min: field.min, max: field.max, step: field.step } : {}),
+    ...(field.kind === 'lineStyle' || field.kind === 'select'
+      ? { options: field.options }
+      : {}),
+  }
 }
 
-/** 填充字段。 */
-function fillFields(): readonly SettingField[] {
-  return [
-    {
-      path: 'style.fill',
-      label: '填充颜色',
-      kind: 'color',
-      tab: DRAWING_SETTING_TAB.style,
-      group: '填充',
-    },
-    {
-      path: 'style.fillOpacity',
-      label: '填充不透明度',
-      kind: 'number',
-      min: 0,
-      max: 1,
-      step: 0.05,
-      tab: DRAWING_SETTING_TAB.style,
-      group: '填充',
-    },
-  ]
-}
-
-/** 文字样式字段；文字内容归 labels 字段，颜色与字号仍属图元样式。 */
-function textStyleFields(): readonly SettingField[] {
-  return [
-    {
-      path: 'style.textColor',
-      label: '文字颜色',
-      kind: 'color',
-      tab: DRAWING_SETTING_TAB.style,
-      group: '文字',
-    },
-    {
-      path: 'style.fontSize',
-      label: '字号',
-      kind: 'number',
-      min: 8,
-      max: 48,
-      step: 1,
-      tab: DRAWING_SETTING_TAB.style,
-      group: '文字',
-    },
-  ]
-}
-
-/** 按样式能力生成全部样式字段。 */
+/** 按形状的样式声明生成全部样式字段。 */
 export function styleSettings(spec: StyleSpec): readonly SettingField[] {
-  return [
-    ...(spec.stroke ? strokeFields(spec.fill) : []),
-    ...(spec.fill ? fillFields() : []),
-    ...(spec.text ? textStyleFields() : []),
-  ]
+  return spec.fields.map(styleSettingField)
 }
 
 /** 标签编辑器字段：目标选择、文字与位置由同一个控件处理。 */
@@ -127,6 +54,17 @@ export function labelsField(): SettingField {
     tab: DRAWING_SETTING_TAB.text,
     /** 模板保存文字样式，不保存用户输入的文字内容。 */
     persistable: false,
+    batchable: false,
+  }
+}
+
+/** 文字类图元的内容字段；与几何标签完全分开。 */
+export function textField(): SettingField {
+  return {
+    path: 'text',
+    label: '文本',
+    kind: 'textarea',
+    tab: DRAWING_SETTING_TAB.text,
     batchable: false,
   }
 }
@@ -172,29 +110,23 @@ export function visibilityFields(): readonly SettingField[] {
       group: '编辑',
       persistable: false,
     },
-    {
-      path: 'zIndex',
-      label: '层级',
-      kind: 'number',
-      min: 0,
-      step: 1,
-      tab: DRAWING_SETTING_TAB.visibility,
-      group: '编辑',
-      persistable: false,
-      batchable: true,
-    },
   ]
 }
 
-/** 线延伸字段；只给真正消费 extend 的线类使用。 */
-export function extendField(): SettingField {
+/** 线延伸字段；只给真正消费 extend 的形状使用。 */
+export function extendField(
+  placement: {
+    readonly tab?: string
+    readonly group?: string
+  } = {},
+): SettingField {
   return {
     path: 'extend',
     label: '延伸',
     kind: 'select',
     options: DRAWING_EXTEND_OPTIONS,
-    tab: DRAWING_SETTING_TAB.params,
-    group: '线段',
+    tab: placement.tab ?? DRAWING_SETTING_TAB.params,
+    group: placement.group ?? '线段',
     persistable: true,
   }
 }

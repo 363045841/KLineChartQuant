@@ -68,9 +68,9 @@ describe('shape definitions', () => {
     },
   )
 
-  it.each(['arc', 'curve'] as const)('%s 只输出开放描边', (kind) => {
+  it.each(['arc', 'curve'] as const)('%s 输出开放描边与填充区域', (kind) => {
     const geometry = compute(kind, drawing(kind, THREE_POINT_ANCHORS))
-    expect(geometry.primitives.some((primitive) => primitive.kind === 'area')).toBe(false)
+    expect(geometry.primitives.some((primitive) => primitive.kind === 'area')).toBe(true)
     const polyline = geometry.primitives.find((primitive) => primitive.kind === 'polyline')
     if (polyline?.kind !== 'polyline') throw new Error('polyline missing')
     expect(polyline.closed).toBe(false)

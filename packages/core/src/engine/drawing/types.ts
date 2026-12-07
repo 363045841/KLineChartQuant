@@ -6,7 +6,6 @@
  */
 
 import type {
-  DrawingKind,
   DrawingObject,
   PersistedDrawingAnchor,
 } from '@363045841yyt/klinechart-plot-contracts'
@@ -16,8 +15,10 @@ import type { DrawingPrimitive } from '../../foundation/plugin/types.js'
 export type {
   DrawingKind,
   DrawingLabel,
+  DrawingLabelSide,
   DrawingLabels,
   DrawingLabelTarget,
+  DrawingLabelTargetSpec,
   DrawingObject,
   DrawingTimeframeVisibility,
   DrawingWorkspaceId,

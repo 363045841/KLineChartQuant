@@ -6,7 +6,6 @@ import {
   DRAWING_KIND_VALUES,
   drawingKindName,
   drawingKindSettings,
-  drawingSupportsFill,
 } from '../impl/drawingKindSpecs'
 import { getDrawingInputAnchorCount, materializeDrawingAnchors } from '../impl/materializeAnchors'
 
@@ -36,25 +35,15 @@ describe('drawing kind specs', () => {
     expect(AGENT_DRAWING_KINDS).toEqual([...DRAWING_KIND_VALUES])
   })
 
-  it('填充类集合由声明派生', () => {
-    expect(DRAWING_KIND_VALUES.filter(drawingSupportsFill)).toEqual([
-      'parallel-channel',
-      'regression-channel',
-      'flat-line',
-      'disjoint-channel',
-      'rectangle',
-      'triangle',
-      'ellipse',
-      'circle',
-      'rotatedrect',
-      'xabcd',
-      'gartley',
-      'bat',
-      'butterfly',
-      'crab',
-      'shark',
-      'cypher',
-    ])
+  it('填充能力由样式字段唯一声明', () => {
+    const supportsFill = (kind: (typeof DRAWING_KIND_VALUES)[number]): boolean =>
+      requireDrawingType(kind).styleSpec().fields.some((field) => field.path === 'fill')
+    for (const kind of ['rectangle', 'triangle', 'arc', 'curve', 'parallel-channel'] as const) {
+      expect(supportsFill(kind)).toBe(true)
+    }
+    for (const kind of ['trend-line', 'label', 'fib-retracement', 'gann-box'] as const) {
+      expect(supportsFill(kind)).toBe(false)
+    }
   })
 
   it('参数声明由形状 codec 派生，并统一使用 params 路径', () => {
@@ -64,19 +53,42 @@ describe('drawing kind specs', () => {
       expect.objectContaining({
         path: 'params.levels',
         kind: 'levelList',
-        ratioEditable: true,
+        level: { labelEditable: true, layout: 'rows' },
       }),
     ])
+    expect(paramsOf('fib-retracement').map((field) => field.path)).toEqual([
+      'params.levels',
+      'params.showRatios',
+      'params.showPrices',
+      'params.background',
+      'params.reverse',
+      'params.labelSide',
+    ])
+    const fibFields = drawingKindSettings('fib-retracement').fields
+    expect(fibFields.map((field) => field.path)).not.toContain('style.stroke')
+    expect(fibFields.map((field) => field.path)).not.toContain('style.textColor')
+    expect(fibFields.find((field) => field.path === 'extend')).toMatchObject({
+      tab: '参数',
+      group: '线段',
+    })
     expect(paramsOf('trend-line')).toEqual([])
+    expect(paramsOf('parallel-channel')).toEqual([])
     expect(paramsOf('date-price-range').map((field) => [field.path, field.kind])).toEqual([
       ['params.showPrice', 'boolean'],
       ['params.showDate', 'boolean'],
     ])
-    expect(paramsOf('position').map((field) => field.kind)).toEqual([
-      'number',
-      'number',
-      'boolean',
-      'boolean',
+    expect(paramsOf('position').map((field) => field.path)).toEqual([
+      'params.accountBalance',
+      'params.riskPercent',
+      'params.showText',
+      'params.showHeader',
+      'params.showLossSize',
+      'params.showTargetLabel',
+      'params.showStopLabel',
+      'params.showPrices',
+      'params.profitColor',
+      'params.lossColor',
     ])
+    expect(drawingKindSettings('position').fields.some((field) => field.path === 'anchors')).toBe(true)
   })
 })

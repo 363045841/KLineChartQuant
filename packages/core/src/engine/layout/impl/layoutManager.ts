@@ -4,9 +4,9 @@ import {
   type DocumentStore,
 } from '../../../foundation/persistence/index.js'
 import { asReadonlySignal, batch, createSignal } from '../../../foundation/reactivity/signal.js'
+import { isDrawingsDocument } from '../../drawing/index.js'
 import {
   LAYOUT_DOCUMENT_VERSION,
-  LEGACY_LAYOUT_DOCUMENT_VERSION,
   type LayoutApi,
   type LayoutArchive,
   type LayoutDocument,
@@ -15,8 +15,7 @@ import {
 } from '../types.js'
 import { layoutDatabase } from './layoutDatabase.js'
 import { withLegacyLayoutSymbol } from './layoutSymbol.js'
-import { migrateLayoutDrawingLabels } from './migrateDrawingLabels.js'
-import { migrateLayoutPeriods } from './migratePeriods.js'
+import { migrateLayoutDocument } from './migrateLayoutDocument.js'
 
 const DEFAULT_LAYOUT_ID = 'default'
 const DEFAULT_LAYOUT_NAME = '默认布局'
@@ -28,6 +27,7 @@ const COALESCED_CHECK_IDLE_MS = 250
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
+
 
 /** 具名文档的最小结构校验：版本与工作区形状；价格轴等可选字段由恢复 layer 补齐。 */
 function isNamedLayoutDocument(value: unknown): value is NamedLayoutDocument {
@@ -41,6 +41,7 @@ function isNamedLayoutDocument(value: unknown): value is NamedLayoutDocument {
   )
 }
 
+
 /** 归档存储校验：只接受结构完整的文档，其余内容留给内存状态重建。 */
 function decodeArchive(value: unknown, legacySymbol: unknown): LayoutArchive | null {
   if (
@@ -52,18 +53,11 @@ function decodeArchive(value: unknown, legacySymbol: unknown): LayoutArchive | n
     return null
   const documents: Record<string, NamedLayoutDocument> = {}
   for (const [id, raw] of Object.entries(value.documents)) {
-    if (!isRecord(raw)) return null
-    const legacy = raw.version === LEGACY_LAYOUT_DOCUMENT_VERSION
-    const document = legacy
-      ? { ...raw, version: LAYOUT_DOCUMENT_VERSION, currentSymbol: undefined }
-      : raw
-    if (!isNamedLayoutDocument(document) || document.id !== id) return null
-    // 旧版可能先创建空布局、再把用户选择写到标签。只在迁移该活动文档时使用它。
-    const fromLegacyTab = id === value.activeId && raw.currentSymbol == null && legacySymbol != null
-    const current = legacy
-      ? withLegacyLayoutSymbol(document, fromLegacyTab ? legacySymbol : raw.currentSymbol)
-      : document
-    documents[id] = migrateLayoutPeriods(migrateLayoutDrawingLabels(current))
+    if (!isRecord(raw) || !isDrawingsDocument(raw) || !isRecord(raw.workspaces) || !isRecord(raw.panePriceAxisModes)) return null
+    const fromTab = id === value.activeId && raw.currentSymbol == null ? legacySymbol : undefined
+    const current = migrateLayoutDocument(raw, LAYOUT_DOCUMENT_VERSION, fromTab)
+    if (!isNamedLayoutDocument(current) || current.id !== id) return null
+    documents[id] = current
   }
   if (!Object.hasOwn(documents, DEFAULT_LAYOUT_ID) || !Object.hasOwn(documents, value.activeId)) return null
   return { documents, activeId: value.activeId, autoSave: value.autoSave }
@@ -242,8 +236,7 @@ export class LayoutManager implements LayoutApi {
 
   /** 把文档恢复到图表；用于恢复或重载，文档由调用方或索引提供。 */
   async applyLayout(input: LayoutDocument): Promise<void> {
-    const document = migrateLayoutPeriods(migrateLayoutDrawingLabels(input))
-    this.applySnapshot(document)
+    this.applySnapshot(migrateLayoutDocument(input))
     this.loaded = true
   }
 

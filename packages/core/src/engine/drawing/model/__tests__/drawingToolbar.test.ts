@@ -22,6 +22,10 @@ describe('drawing toolbar', () => {
       'patterns',
       'measure',
       'shapes',
+      'annotations',
+      'priceaction',
+      'geometry',
+      'stamps',
     ])
     expect(groups.every((group) => group.sections.length > 0)).toBe(true)
     expect(

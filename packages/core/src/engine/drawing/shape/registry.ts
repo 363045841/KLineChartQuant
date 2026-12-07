@@ -9,7 +9,9 @@ import {
   ParallelChannelType,
   RegressionChannelType,
 } from './channels.js'
-import { FibExtensionTrendType, FibExtensionType, FibRetracementType } from './fib.js'
+import { HORIZONTAL_FIB_TYPES } from './fib.js'
+import { EXTRA_FIB_TYPES } from './extraFib.js'
+import { EXTRA_TOOLS } from './extraTools.js'
 import { GannBoxType, GannFanType, GannSquareType } from './gann.js'
 import {
   ArrowType,
@@ -71,9 +73,7 @@ export const BUILTIN_DRAWING_TYPES: readonly DrawingType[] = Object.freeze([
   new DatePriceRangeType(),
   new PositionType(),
   // fibonacci
-  new FibRetracementType(),
-  new FibExtensionType(),
-  new FibExtensionTrendType(),
+  ...HORIZONTAL_FIB_TYPES,
   // shapes
   new TriangleType(),
   new EllipseType(),
@@ -97,6 +97,8 @@ export const BUILTIN_DRAWING_TYPES: readonly DrawingType[] = Object.freeze([
   new CrabType(),
   new SharkType(),
   new CypherType(),
+  ...EXTRA_FIB_TYPES,
+  ...EXTRA_TOOLS,
 ])
 
 /** kind → 内置形状。 */

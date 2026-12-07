@@ -42,7 +42,7 @@ describe.each(backends)('drawing objects ($name)', ({ run }) => {
         { logicalIndex: 2, price: 10 },
         { logicalIndex: 0, price: 10 },
       ],
-      style: { strokeWidth: 0, fillOpacity: 1 },
+      style: { strokeWidth: 0 },
       text: { value: 'FVG' },
     })
     expect(result.drawings?.[1]).toMatchObject({

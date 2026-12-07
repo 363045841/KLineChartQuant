@@ -369,29 +369,6 @@
     },
   )
 
-  /** 一级大类标题；图标由组内主工具派生，不在展示层维护第二份。 */
-  const DRAWING_TOOLBAR_META: Record<DrawingToolbarGroupId, string> = {
-    lines: '线条',
-    'fibonacci-gann': '斐波那契与江恩',
-    patterns: '形态',
-    measure: '测量',
-    shapes: '形状',
-  }
-
-  /** section 标题；工具归属与顺序由 core 的工具栏布局提供。 */
-  const DRAWING_SECTION_TITLES: Record<DrawingGroupId, string> = {
-    lines: '线条',
-    channels: '通道',
-    annotations: '标注',
-    measure: '测量',
-    fibonacci: '斐波那契',
-    shapes: '几何形状',
-    gann: '江恩',
-    patterns: '基础形态',
-    elliott: '艾略特',
-    harmonics: '谐波',
-  }
-
   /** 选择模型：active 只来自 prop，组历史由 composable 单向维护。 */
   const activeToolId = toRef(props, 'drawingToolId')
   const { groups, primaryTool } = useDrawingToolbar(activeToolId)
@@ -523,7 +500,7 @@
   /** 一级按钮标题：绘图大类按 core id 查展示标题，固定工具用自身标题。 */
   function entryTitle(entry: ToolbarEntry | ActionGroupEntry): string {
     if (entry.kind === 'tool') return entry.title
-    if (entry.kind === 'drawing-group') return DRAWING_TOOLBAR_META[entry.group.id]
+    if (entry.kind === 'drawing-group') return entry.group.title
     return entry.title
   }
 
@@ -581,7 +558,7 @@
       const showSectionLabel = entry.group.sections.length > 1
       return entry.group.sections.map((section) => ({
         id: menuGroupId(entry, section.id),
-        label: showSectionLabel ? DRAWING_SECTION_TITLES[section.id] : '',
+        label: showSectionLabel ? section.title : '',
         items: section.tools.map(
           (tool): DropMenuItem => ({
             id: tool.kind,

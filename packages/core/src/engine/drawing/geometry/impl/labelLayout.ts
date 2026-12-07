@@ -6,13 +6,17 @@
 
 import type { DrawingText } from '@363045841yyt/klinechart-plot-contracts'
 import type { Point } from '@/foundation/geometry/index.js'
-import type { DrawingLabelPosition } from '@/foundation/plugin/index.js'
+import type { DrawingLabelPosition, DrawingLabelSide } from '@/foundation/plugin/index.js'
 
 /** 线段标签沿上侧法线偏移的距离（px）。绘制文字与命中热点共用此值。 */
 export const LINE_LABEL_NORMAL_OFFSET = 6
 
 /** 线段/箭头标签的绘制基线：锚点即文本块底边，文字整体落在锚点外侧。 */
 export const LINE_LABEL_BASELINE = 'bottom' as const
+
+export function lineLabelBaseline(side?: DrawingLabelSide): 'bottom' | 'top' {
+  return side === 'below' ? 'top' : LINE_LABEL_BASELINE
+}
 
 /** 斐波那契层级文字与水平线左端的垂直间距（px）。 */
 export const FIB_LABEL_GAP = 4
@@ -22,6 +26,7 @@ export function resolveLineLabelLayout(
   start: { x: number; y: number },
   end: { x: number; y: number },
   position: DrawingLabelPosition | undefined,
+  side: DrawingLabelSide = 'above',
 ): { x: number; y: number; rotation: number; align: CanvasTextAlign } {
   const ratio = position === 'start' ? 0 : position === 'end' ? 1 : 0.5
   const x = start.x + (end.x - start.x) * ratio
@@ -32,9 +37,10 @@ export function resolveLineLabelLayout(
 
   const align = position === 'start' ? 'left' : position === 'end' ? 'right' : 'center'
 
+  const normal = side === 'above' ? LINE_LABEL_NORMAL_OFFSET : -LINE_LABEL_NORMAL_OFFSET
   return {
-    x: x + Math.sin(rotation) * LINE_LABEL_NORMAL_OFFSET,
-    y: y - Math.cos(rotation) * LINE_LABEL_NORMAL_OFFSET,
+    x: x + Math.sin(rotation) * normal,
+    y: y - Math.cos(rotation) * normal,
     rotation,
     align,
   }
@@ -90,10 +96,16 @@ export function resolveRectLabelLayout(
   }
 }
 
-/** 斐波那契层级文字：左端起点的上方固定间距，文字整体落在水平线外。 */
+/** 斐波那契层级文字：贴左端或右端，向上留固定间距，文字整体落在水平线外。 */
 export function resolveFibLabelLayout(
   left: number,
+  right: number,
   y: number,
-): { point: Point; baseline: 'bottom' } {
-  return { point: { x: left, y: y - FIB_LABEL_GAP }, baseline: 'bottom' }
+  side: 'left' | 'right',
+): { point: Point; baseline: 'bottom'; align: 'left' | 'right' } {
+  return {
+    point: { x: side === 'right' ? right : left, y: y - FIB_LABEL_GAP },
+    baseline: 'bottom',
+    align: side,
+  }
 }

@@ -5,6 +5,8 @@
  * 与快照投影在这里一次完成，工具层只声明合同，不接触 paneId 或实例 id 生成。
  */
 
+import type { DrawingStyle } from '@363045841yyt/klinechart-plot-contracts'
+import { DEFAULT_DRAWING_STROKE } from '@/foundation/tokens/index.js'
 import { projectIndicatorSeriesView } from '@/engine/indicators/projection/impl/seriesView.js'
 import type {
   InstrumentDescriptor,
@@ -455,7 +457,10 @@ export function createChartAgentDrawingCommands(
           period: scope.period,
           timezone: scope.timezone,
         }),
-        style: input.style as Parameters<typeof deps.drawingCommands.create>[0]['style'],
+        style: {
+          stroke: DEFAULT_DRAWING_STROKE,
+          ...(input.style ?? {}),
+        } as DrawingStyle,
         params,
         ...(input.labels === undefined
           ? {}

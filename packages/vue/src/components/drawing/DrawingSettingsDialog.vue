@@ -16,13 +16,15 @@
         :values="reading.values"
         :mixed="reading.mixed"
         :drawing="drawings[0]"
+        :presets="presets"
         @update="onUpdate"
+        @apply="onApply"
       />
     </div>
 
     <template #footer-start>
       <div class="template-actions">
-        <BaseButton :disabled="busy" @click="openSaveTemplate">保存为模板</BaseButton>
+        <BaseButton :disabled="busy || drawings.length !== 1" @click="openSaveTemplate">保存为模板</BaseButton>
         <DrawingTemplateMenu
           v-if="show"
           label="应用模板"
@@ -61,16 +63,14 @@
   import { fieldsForTab, settingTabs } from '@363045841yyt/klinechart-core'
   import type { DrawingObject } from '@363045841yyt/klinechart-core/controllers'
   import {
-    captureDrawingTemplate,
     readDrawingSettings,
-    templateSettingsFor,
   } from '@363045841yyt/klinechart-core/engine/drawing'
   import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import BaseModal from '@vue-src/components/common/dialog/BaseModal.vue'
   import BaseTabs from '@vue-src/components/common/tabs/BaseTabs.vue'
   import { useTabPanel } from '@vue-src/components/common/tabs/useTabPanel.js'
   import SettingsForm from '@vue-src/components/settings/impl/SettingsForm.vue'
-  import { useDrawingTemplates } from '@vue-src/composables/chart/useDrawingTemplates.js'
+  import { useCanvasDrawingTemplates } from '@vue-src/composables/chart/useCanvasDrawingTemplates.js'
   import { computed, onMounted, ref, watch } from 'vue'
   import DrawingTemplateMenu from './DrawingTemplateMenu.vue'
   import DrawingTemplateSaveDialog from './settings/DrawingTemplateSaveDialog.vue'
@@ -91,6 +91,14 @@
   const tabs = computed(() => settingTabs(reading.value.schema.fields))
   const activeTab = ref('')
   const tabFields = computed(() => fieldsForTab(reading.value.schema.fields, activeTab.value))
+  /** 预设只服务单选；多选的共有 schema 不展示动作。 */
+  const presets = computed(() =>
+    props.drawings.length === 1
+      ? (reading.value.schema.presets ?? []).filter(
+          (preset) => preset.tab === undefined || preset.tab === activeTab.value,
+        )
+      : [],
+  )
   const { panelId, panelAttrs } = useTabPanel(() => activeTab.value)
 
   watch(
@@ -104,52 +112,27 @@
   )
 
   const {
-    templates,
     names: templateNames,
     busy,
     error: templateError,
     savedName,
-    clearError,
+    showSave: savingTemplate,
     reload: reloadTemplates,
-    save: persistTemplate,
-    remove: removeStoredTemplate,
-  } = useDrawingTemplates(computed(() => props.drawings[0]?.kind))
-  const savingTemplate = ref(false)
+    openSave: openSaveTemplate,
+    apply: applyTemplate,
+    save: saveTemplate,
+    saveExisting: saveExistingTemplate,
+    remove: deleteTemplate,
+  } = useCanvasDrawingTemplates(computed(() => props.drawings), (patch) => emit('preview', patch))
 
   /** 写入单个字段：预览立即生效，历史由确认时统一提交。 */
   function onUpdate(path: string, value: unknown): void {
     emit('preview', { [path]: value })
   }
 
-  function openSaveTemplate(): void {
-    clearError()
-    savingTemplate.value = true
-  }
-
-  /** 模板应用同一份 patch 契约，不再分别写样式/文字。 */
-  function applyTemplate(name: string): void {
-    const template = templates.value.find((item) => item.name === name)
-    if (!template) return
-    const patch = templateSettingsFor(template, reading.value.schema)
-    if (Object.keys(patch).length > 0) emit('preview', patch)
-  }
-
-  async function saveTemplate(name: string): Promise<void> {
-    if (!name) return
-    const drawing = props.drawings[0]
-    const template = drawing ? captureDrawingTemplate(name, drawing) : null
-    if (await persistTemplate(template)) savingTemplate.value = false
-  }
-
-  async function saveExistingTemplate(name: string): Promise<void> {
-    if (!name) return
-    const drawing = props.drawings[0]
-    const template = drawing ? captureDrawingTemplate(name, drawing) : null
-    await persistTemplate(template, true)
-  }
-
-  async function deleteTemplate(name: string): Promise<void> {
-    await removeStoredTemplate(name)
+  /** 预设一次写入整份 patch，和字段编辑走同一条预览/确认事务。 */
+  function onApply(patch: SettingsPatch): void {
+    emit('preview', patch)
   }
 
   watch(
@@ -157,7 +140,6 @@
     (show) => {
       if (show) {
         savingTemplate.value = false
-        clearError()
         void reloadTemplates()
       }
     },

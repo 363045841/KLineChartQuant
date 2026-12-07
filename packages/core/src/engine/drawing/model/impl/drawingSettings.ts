@@ -5,11 +5,17 @@
  * 非法路径或非法值直接抛出领域错误，不做静默回退。
  */
 
+import {
+  LABEL_POSITION_VALUES,
+  LINE_EXTEND_VALUES,
+  TIMEFRAME_MODE_VALUES,
+} from '@363045841yyt/klinechart-plot-contracts'
 import type {
   DrawingLabelPosition,
   DrawingLabels,
   DrawingLabelTarget,
   DrawingStyle,
+  DrawingText,
   LineExtend,
   TimeframeVisibility,
 } from '@363045841yyt/klinechart-plot-contracts'
@@ -23,44 +29,40 @@ import {
   writeSettingPath,
 } from '@/foundation/settings/index.js'
 import { requireDrawingType } from '../../shape/registry.js'
+import { constrainDrawingAnchors } from '../../shape/sharedAnchors.js'
 import type { DrawingKind, DrawingObject, PersistedDrawingAnchor } from '../../types.js'
 import { isAnchorStorageValid } from './anchorValidation.js'
 import { drawingKindSettings } from './drawingKindSpecs.js'
-import { drawingLabelTargets, normalizeDrawingLabels } from './drawingLabels.js'
+import { drawingLabelTargets, readDrawingLabel } from './drawingLabels.js'
+import { normalizeCurrentDrawing } from './drawingNormalization.js'
 
-const LINE_STYLES: ReadonlySet<string> = new Set([
-  'solid',
-  'dashed',
-  'dotted',
-  'arrow_left',
-  'arrow_right',
-  'arrow_both',
-])
-const LABEL_POSITIONS: ReadonlySet<string> = new Set(['start', 'center', 'end'])
-const TIMEFRAME_MODES: ReadonlySet<string> = new Set(['all', 'above', 'below', 'current'])
-const LINE_EXTENDS: ReadonlySet<string> = new Set(['none', 'left', 'right', 'both'])
+const LABEL_POSITIONS: ReadonlySet<string> = new Set(LABEL_POSITION_VALUES)
+const TIMEFRAME_MODES: ReadonlySet<string> = new Set(TIMEFRAME_MODE_VALUES)
+const LINE_EXTENDS: ReadonlySet<string> = new Set(LINE_EXTEND_VALUES)
 
 /** 取单个图元的完整设置声明。 */
-export function drawingSettingsSchema(drawing: DrawingObject): SettingsSchema {
+function drawingSettingsSchema(drawing: DrawingObject): SettingsSchema {
   return drawingKindSettings(drawing.kind)
 }
 
 /** 单个图元的当前设置值。 */
-export function readDrawingSetting(drawing: DrawingObject, path: string): unknown {
-  if (path === 'style' || path.startsWith('style.')) {
+function readDrawingSetting(drawing: DrawingObject, path: string): unknown {
+  if (path.startsWith('style.')) {
     return readSettingPath(drawing.style, path.slice('style.'.length))
   }
   if (path.startsWith('params.')) {
     return readSettingPath(drawing.params, path.slice('params.'.length))
   }
   if (path === 'labels') return drawing.labels ?? {}
+  if (path === 'labels.position') return firstExistingLabelTarget(drawing)?.[1].position
+  if (path === 'text') return drawing.text ?? { value: '', align: 'left', verticalAlign: 'top' }
+  if (path === 'text.align') return drawing.text?.align
   if (path === 'anchors') return drawing.anchors
   if (path === 'timeframeVisibility') return drawing.timeframeVisibility ?? { mode: 'all' }
   if (path === 'visible') return drawing.visible
   if (path === 'locked') return drawing.locked === true
-  if (path === 'zIndex') return drawing.zIndex ?? 0
   if (path === 'extend') return drawing.extend ?? requireDrawingType(drawing.kind).defaultExtend
-  throw invalidSetting(path, 'Unknown drawing setting path.')
+  throw invalidSetting(path, `Unknown drawing setting path '${path}'.`)
 }
 
 /** 单选或多选共有的设置声明：多选只保留全部 kinds 都支持的字段。 */
@@ -96,19 +98,14 @@ export function persistableDrawingSettings(
 
 /** 应用一份 patch，返回新的完整图元；调用方再交给文档归一化。 */
 export function applyDrawingSettings(drawing: DrawingObject, patch: SettingsPatch): DrawingObject {
-  const next: DrawingObject = {
-    ...drawing,
-    style: { ...drawing.style },
-    params: structuredClone(drawing.params),
-    anchors: drawing.anchors.map((anchor) => ({ ...anchor })),
-  }
+  let next: DrawingObject = { ...drawing }
   let paramsChanged = false
   let labelsValue: unknown = undefined
   let labelsChanged = false
 
   for (const [path, value] of Object.entries(patch)) {
     if (path.startsWith('style.')) {
-      next.style = applyStyleSetting(next.style, path.slice('style.'.length), value)
+      next.style = applyStyleSetting(next.kind, next.style, path.slice('style.'.length), value)
       continue
     }
     if (path === 'params') {
@@ -117,6 +114,7 @@ export function applyDrawingSettings(drawing: DrawingObject, patch: SettingsPatc
       continue
     }
     if (path.startsWith('params.')) {
+      if (!paramsChanged) next.params = structuredClone(drawing.params)
       writeSettingPath(next.params as Record<string, unknown>, path.slice('params.'.length), value)
       paramsChanged = true
       continue
@@ -126,8 +124,21 @@ export function applyDrawingSettings(drawing: DrawingObject, patch: SettingsPatc
       labelsChanged = true
       continue
     }
+    if (path === 'labels.position') continue
+    if (path === 'text') {
+      next.text = parseDrawingText(next.text, value)
+      continue
+    }
+    if (path === 'text.align') {
+      if (value !== 'left' && value !== 'center' && value !== 'right') throw invalidSetting(path, 'Invalid text alignment.')
+      const text = next.text ?? requireDrawingType(next.kind).defaultText?.()
+      if (text) next.text = { ...text, align: value }
+      continue
+    }
     if (path === 'anchors') {
-      next.anchors = parseAnchors(next.kind, value)
+      const anchors = parseAnchors(next.kind, value)
+      const changed = anchors.flatMap((anchor, index) => JSON.stringify(anchor) === JSON.stringify(drawing.anchors[index]) ? [] : [index])
+      next.anchors = constrainDrawingAnchors(requireDrawingType(next.kind), anchors, changed.length === 1 ? changed[0] : undefined)
       continue
     }
     if (path === 'timeframeVisibility') {
@@ -142,10 +153,6 @@ export function applyDrawingSettings(drawing: DrawingObject, patch: SettingsPatc
       next.locked = requireBoolean(value, path)
       continue
     }
-    if (path === 'zIndex') {
-      next.zIndex = requireNumber(value, path, 0, 1_000_000)
-      continue
-    }
     if (path === 'extend') {
       next.extend = parseLineExtend(value)
       continue
@@ -153,37 +160,73 @@ export function applyDrawingSettings(drawing: DrawingObject, patch: SettingsPatc
     throw invalidSetting(path, 'Unknown drawing setting path.')
   }
 
-  if (paramsChanged) {
-    const type = requireDrawingType(next.kind)
-    next.params = type.params.parse(next.params)
-    next.labels = normalizeDrawingLabels(next.kind, next.labels, next.params)
-  }
+  next = normalizeCurrentDrawing(next)
   // 标签依赖参数生成的命名目标，必须等参数落定后再校验。
   if (labelsChanged) {
     next.labels = parseLabels(next.kind, next.params, labelsValue)
   }
+  if (Object.hasOwn(patch, 'labels.position')) {
+    const position = patch['labels.position']
+    if (typeof position !== 'string' || !LABEL_POSITIONS.has(position)) throw invalidSetting('labels.position', 'Label position is invalid.')
+    const existing = firstExistingLabelTarget(next)
+    if (existing) next.labels = { ...next.labels, [existing[0]]: { ...existing[1], position: position as DrawingLabelPosition } }
+  }
   return next
 }
 
-/** 写入单个样式字段并校验；非法值直接报错。 */
-function applyStyleSetting(style: DrawingStyle, key: string, value: unknown): DrawingStyle {
-  switch (key) {
-    case 'stroke':
-    case 'fill':
-    case 'textColor':
-      return { ...style, [key]: requireColor(value, key) }
-    case 'strokeWidth':
-      return { ...style, strokeWidth: requireNumber(value, key, 0.1, 100) }
-    case 'strokeStyle':
-      return { ...style, strokeStyle: requireLineStyle(value) }
-    case 'fillOpacity':
-      return { ...style, fillOpacity: requireNumber(value, key, 0, 1) }
-    case 'pointRadius':
-      return { ...style, pointRadius: requireNumber(value, key, 0, 1000) }
-    case 'fontSize':
-      return { ...style, fontSize: requireNumber(value, key, 1, 200) }
-    default:
-      throw invalidSetting(`style.${key}`, 'Unknown drawing style field.')
+/** 模板仅复用已有标签的位置，文本仍由目标图元持有。 */
+function firstExistingLabelTarget(drawing: DrawingObject) {
+  for (const target of drawingLabelTargets(drawing.kind, drawing.params)) {
+    const label = drawing.labels?.[target]
+    if (label) return [target, label] as const
+  }
+  return undefined
+}
+
+/** 按形状的样式声明写入单个字段；约束与设置面板来自同一份声明。 */
+function applyStyleSetting(
+  kind: DrawingKind,
+  style: DrawingStyle,
+  key: string,
+  value: unknown,
+): DrawingStyle {
+  const path = `style.${key}`
+  const field = requireDrawingType(kind)
+    .styleSpec()
+    .fields.find((candidate) => candidate.path === key)
+  if (!field) throw invalidSetting(path, 'Unknown drawing style field.')
+  switch (field.kind) {
+    case 'color':
+      return { ...style, [field.path]: requireColor(value, path) }
+    case 'number':
+      return { ...style, [field.path]: requireNumber(value, path, field.min, field.max) }
+    case 'lineStyle': {
+      const option = field.options.find((candidate) => candidate.value === value)
+      if (!option) throw invalidSetting(path, 'Unknown line style.')
+      return { ...style, strokeStyle: option.value }
+    }
+    case 'select': {
+      const option = field.options.find((candidate) => candidate.value === value)
+      if (!option) throw invalidSetting(path, `Unknown ${field.path} value.`)
+      return { ...style, arrow: option.value }
+    }
+    case 'boolean':
+      return { ...style, [field.path]: requireBoolean(value, path) }
+  }
+}
+
+/** 文字内容统一由 DrawingText 承载；用户只改 value，排版字段沿用当前值。 */
+function parseDrawingText(
+  current: DrawingText | undefined,
+  value: unknown,
+): DrawingText {
+  const record = requireRecord(value, 'text')
+  if (typeof record.value !== 'string') throw invalidSetting('text.value', 'Text value must be a string.')
+  return {
+    value: record.value,
+    align: current?.align ?? 'left',
+    verticalAlign: current?.verticalAlign ?? 'top',
+    ...(current?.offsetY === undefined ? {} : { offsetY: current.offsetY }),
   }
 }
 
@@ -200,19 +243,9 @@ function parseLabels(
     if (!allowed.has(target as DrawingLabelTarget)) {
       throw invalidSetting('labels', `Unknown label target '${target}'.`)
     }
-    const entry = requireRecord(raw, `labels.${target}`)
-    if (typeof entry.text !== 'string') {
-      throw invalidSetting(`labels.${target}.text`, 'Label text must be a string.')
-    }
-    if (typeof entry.position !== 'string' || !LABEL_POSITIONS.has(entry.position)) {
-      throw invalidSetting(`labels.${target}.position`, 'Label position is invalid.')
-    }
-    if (entry.text.length > 0) {
-      labels[target as DrawingLabelTarget] = {
-        text: entry.text,
-        position: entry.position as DrawingLabelPosition,
-      }
-    }
+    const entry = readDrawingLabel(raw)
+    if (!entry) throw invalidSetting(`labels.${target}`, 'Invalid label.')
+    if (entry.text.length > 0) labels[target as DrawingLabelTarget] = entry
   }
   return labels
 }
@@ -257,14 +290,6 @@ function parseLineExtend(value: unknown): LineExtend {
     throw invalidSetting('extend', 'Unknown line extend mode.')
   }
   return value as LineExtend
-}
-
-/** 线型只接受 DrawingStyle 声明的值。 */
-function requireLineStyle(value: unknown): NonNullable<DrawingStyle['strokeStyle']> {
-  if (typeof value !== 'string' || !LINE_STYLES.has(value)) {
-    throw invalidSetting('style.strokeStyle', 'Unknown line style.')
-  }
-  return value as NonNullable<DrawingStyle['strokeStyle']>
 }
 
 /** 颜色必须是非空字符串。 */

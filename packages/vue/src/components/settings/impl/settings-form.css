@@ -16,6 +16,14 @@
   color: var(--klc-color-ui-muted);
 }
 
+/* 预设动作：一排紧凑胶囊，当前命中的预设由 aria-pressed 高亮。 */
+.settings-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--klc-space-4, 4px);
+  min-inline-size: 0;
+}
+
 .settings-form__empty {
   box-sizing: border-box;
   display: flex;
@@ -26,7 +34,7 @@
   color: var(--klc-color-ui-muted);
 }
 
-/* 档位列表：四列固定节奏，所有输入允许收缩。 */
+/* 档位列表：cells 为两列紧凑网格，rows 为逐行全宽编辑。 */
 .level-list {
   display: flex;
   flex-direction: column;
@@ -34,17 +42,37 @@
   min-inline-size: 0;
 }
 
-.level-row {
+.level-list--cells {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) 90px auto;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 14px;
+}
+
+.level-row {
+  display: flex;
   align-items: center;
-  gap: var(--klc-space-8, 8px);
+  gap: 6px;
   min-inline-size: 0;
 }
 
-.level-row__label,
-.level-row__ratio {
+.level-list--rows .level-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 90px auto;
+  gap: var(--klc-space-8, 8px);
+}
+
+.level-row__label {
   min-inline-size: 0;
+}
+
+/* 比例格宽度由布局决定，覆盖数字控件自己的 120px 默认宽度。 */
+.level-row .level-row__ratio {
+  width: 100%;
+}
+
+.level-list--cells .level-row__ratio {
+  flex: 0 0 76px;
+  width: 76px;
 }
 
 /* 标签编辑器：目标、文本、位置三行共用设置行。 */
@@ -89,6 +117,11 @@
 
 .points-row__cell .form-control {
   min-inline-size: 0;
+}
+
+/* 价格格跟随网格列宽，不保留数字控件的固定宽度。 */
+.points-row .settings-number {
+  width: 100%;
 }
 
 .timeframe-field__period {

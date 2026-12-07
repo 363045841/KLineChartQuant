@@ -10,39 +10,52 @@ import { DRAWING_LEVEL_COLORS, DRAWING_LEVEL_PALETTE } from '@/foundation/tokens
 import { anchorExtent } from '../geometry/impl/drawingExtent.js'
 import { quarterEllipseOutline } from '../geometry/impl/outline.js'
 import type { PointDrawingAnchor, ResolvedDrawingObject } from '../types.js'
-import { BaseDrawingType, isPointAnchor, pointAnchorSpec, projectPoints } from './base.js'
+import {
+  BaseDrawingType,
+  defaultStyleSpec,
+  pointAnchorSpec,
+  pointAnchors,
+  projectPoints,
+} from './base.js'
 import { levelPrice, projectIndexAtRatio, projectPriceY } from './levelGeometry.js'
-import { createLevelListCodec, type DrawingLevel, type LevelListParams, level } from './levels.js'
+import {
+  createLevelListCodec,
+  type LabeledDrawingLevel,
+  type LevelListParams,
+  labeledLevel,
+  parseLabeledLevel,
+} from './levels.js'
 import type {
   AnchorSpec,
   DrawingProjection,
   ShapeGeometry,
   ShapeSegment,
   ShapeText,
+  StyleSpec,
   TypedParamsCodec,
 } from './types.js'
 
 /** 默认江恩档位：比例 + 稳定颜色，顺序与调色板一致。 */
-const GANN_BOX_LEVELS: readonly DrawingLevel[] = [
-  level(0, DRAWING_LEVEL_PALETTE[0]!, '0'),
-  level(0.25, DRAWING_LEVEL_PALETTE[1]!, '0.25'),
-  level(0.382, DRAWING_LEVEL_PALETTE[2]!, '0.382'),
-  level(0.5, DRAWING_LEVEL_PALETTE[3]!, '0.5'),
-  level(0.618, DRAWING_LEVEL_PALETTE[5]!, '0.618'),
-  level(0.75, DRAWING_LEVEL_PALETTE[6]!, '0.75'),
-  level(1, DRAWING_LEVEL_PALETTE[4]!, '1'),
+const GANN_BOX_LEVELS: readonly LabeledDrawingLevel[] = [
+  labeledLevel(0, DRAWING_LEVEL_PALETTE[0]!, '0'),
+  labeledLevel(0.25, DRAWING_LEVEL_PALETTE[1]!, '0.25'),
+  labeledLevel(0.382, DRAWING_LEVEL_PALETTE[2]!, '0.382'),
+  labeledLevel(0.5, DRAWING_LEVEL_PALETTE[3]!, '0.5'),
+  labeledLevel(0.618, DRAWING_LEVEL_PALETTE[5]!, '0.618'),
+  labeledLevel(0.75, DRAWING_LEVEL_PALETTE[6]!, '0.75'),
+  labeledLevel(1, DRAWING_LEVEL_PALETTE[4]!, '1'),
 ]
 
-const GANN_FAN_LEVELS: readonly DrawingLevel[] = [
-  level(0.125, DRAWING_LEVEL_COLORS.red, '1/8'),
-  level(0.25, DRAWING_LEVEL_COLORS.orange, '1/4'),
-  level(1 / 3, DRAWING_LEVEL_COLORS.amber, '1/3'),
-  level(0.5, DRAWING_LEVEL_COLORS.green, '1/2'),
-  level(1, DRAWING_LEVEL_COLORS.unity, '1/1'),
-  level(2, DRAWING_LEVEL_COLORS.teal, '2/1'),
-  level(3, DRAWING_LEVEL_COLORS.blue, '3/1'),
-  level(4, DRAWING_LEVEL_COLORS.aqua, '4/1'),
-  level(8, DRAWING_LEVEL_COLORS.purple, '8/1'),
+const GANN_FAN_LEVELS: readonly LabeledDrawingLevel[] = [
+  labeledLevel(0.125, DRAWING_LEVEL_COLORS.red, '1/8'),
+  labeledLevel(0.25, DRAWING_LEVEL_COLORS.orange, '1/4'),
+  labeledLevel(1 / 3, DRAWING_LEVEL_COLORS.amber, '1/3'),
+  labeledLevel(0.5, DRAWING_LEVEL_COLORS.green, '1/2'),
+  labeledLevel(1, DRAWING_LEVEL_COLORS.unity, '1/1'),
+  labeledLevel(2, DRAWING_LEVEL_COLORS.teal, '2/1'),
+  labeledLevel(3, DRAWING_LEVEL_COLORS.blue, '3/1'),
+  labeledLevel(4, DRAWING_LEVEL_COLORS.aqua, '4/1'),
+  labeledLevel(8, DRAWING_LEVEL_COLORS.purple, '8/1'),
 ]
 
 const GANN_SQUARE_FAN = [
@@ -60,17 +73,26 @@ const GANN_SQUARE_ARCS = [
   { k: 1, color: DRAWING_LEVEL_COLORS.teal },
 ] as const
 
-const GANN_FAN_PARAMS = createLevelListCodec({
+const GANN_FAN_PARAMS = createLevelListCodec<LabeledDrawingLevel>({
   kind: 'gann-fan',
   defaults: GANN_FAN_LEVELS,
+  parseLevel: parseLabeledLevel,
+  labelEditable: true,
+  layout: 'rows',
 })
-const GANN_BOX_PARAMS = createLevelListCodec({
+const GANN_BOX_PARAMS = createLevelListCodec<LabeledDrawingLevel>({
   kind: 'gann-box',
   defaults: GANN_BOX_LEVELS,
+  parseLevel: parseLabeledLevel,
+  labelEditable: true,
+  layout: 'rows',
 })
-const GANN_SQUARE_PARAMS = createLevelListCodec({
+const GANN_SQUARE_PARAMS = createLevelListCodec<LabeledDrawingLevel>({
   kind: 'gann-square',
   defaults: GANN_BOX_LEVELS,
+  parseLevel: parseLabeledLevel,
+  labelEditable: true,
+  layout: 'rows',
 })
 
 /** 取两个对角锚点的屏幕框；任一锚点不可投影时返回 null。 */
@@ -125,7 +147,7 @@ function hitBox(box: { left: number; top: number; right: number; bottom: number 
  * @returns 网格线段与价格标签
  */
 function gannGrid(
-  levels: readonly DrawingLevel[],
+  levels: readonly LabeledDrawingLevel[],
   first: ResolvedPointAnchor,
   second: ResolvedPointAnchor,
   box: {
@@ -173,34 +195,41 @@ function gannGrid(
  *
  * @param drawing 已解析图元
  * @param projection 当前帧投影
- * @param params 该形状的档位 codec
  * @returns 框、档位与网格；锚点或框不可投影时返回 null
  */
 function gannFrame(
   drawing: ResolvedDrawingObject,
   projection: DrawingProjection,
-  params: TypedParamsCodec<LevelListParams>,
 ): {
   box: NonNullable<ReturnType<typeof projectedBox>>
-  levels: readonly DrawingLevel[]
+  levels: readonly LabeledDrawingLevel[]
   segments: ShapeSegment[]
   texts: ShapeText[]
 } | null {
   const box = projectedBox(drawing, projection)
-  const [first, second] = drawing.anchors
-  if (!box || !first || !second || !isPointAnchor(first) || !isPointAnchor(second)) return null
-  const levels = params.parse(drawing.params).levels
+  const anchors = pointAnchors(drawing, 2)
+  if (!box || !anchors) return null
+  const [first, second] = anchors
+  const { levels } = drawing.params as LevelListParams<LabeledDrawingLevel>
   const { segments, texts } = gannGrid(levels, first, second, box, projection)
   return { box, levels, segments, texts }
 }
 
-/** 江恩扇：从第一点发出按价格差缩放的射线，向右无限延伸。 */
-export class GannFanType extends BaseDrawingType {
-  readonly kind = 'gann-fan' as const
-  readonly label = '江恩扇'
+/** 江恩工具共享的样式声明：颜色由档位拥有，只保留宽度、线型与字号。 */
+abstract class GannShapeBase extends BaseDrawingType {
   readonly group = 'gann'
 
-  protected override paramsCodec(): TypedParamsCodec<LevelListParams> {
+  override styleSpec(): StyleSpec {
+    return defaultStyleSpec({ strokeColor: false, textColor: false })
+  }
+}
+
+/** 江恩扇：从第一点发出按价格差缩放的射线，向右无限延伸。 */
+export class GannFanType extends GannShapeBase {
+  readonly kind = 'gann-fan' as const
+  readonly label = '江恩扇'
+
+  protected override paramsCodec(): TypedParamsCodec<LevelListParams<LabeledDrawingLevel>> {
     return GANN_FAN_PARAMS
   }
 
@@ -216,8 +245,9 @@ export class GannFanType extends BaseDrawingType {
     drawing: ResolvedDrawingObject,
     projection: DrawingProjection,
   ): ShapeGeometry | null {
-    const [first, second] = drawing.anchors
-    if (!first || !second || !isPointAnchor(first) || !isPointAnchor(second)) return null
+    const anchors = pointAnchors(drawing, 2)
+    if (!anchors) return null
+    const [first, second] = anchors
     const x0 = projection.xOf(first.index)
     const y0 = projectPriceY(projection, first.price)
     const xb = projection.xOf(second.index)
@@ -225,7 +255,7 @@ export class GannFanType extends BaseDrawingType {
     const move = second.price - first.price
     const segments: ShapeSegment[] = []
     const texts: ShapeText[] = []
-    for (const level of GANN_FAN_PARAMS.parse(drawing.params).levels) {
+    for (const level of (drawing.params as LevelListParams<LabeledDrawingLevel>).levels) {
       if (!level.enabled) continue
       const y = projectPriceY(projection, levelPrice(first.price, move, level.ratio))
       if (y === null) continue
@@ -248,12 +278,11 @@ export class GannFanType extends BaseDrawingType {
 }
 
 /** 江恩箱：价格/时间双向网格 + 两条对角线。 */
-export class GannBoxType extends BaseDrawingType {
+export class GannBoxType extends GannShapeBase {
   readonly kind = 'gann-box' as const
   readonly label = '江恩箱'
-  readonly group = 'gann'
 
-  protected override paramsCodec(): TypedParamsCodec<LevelListParams> {
+  protected override paramsCodec(): TypedParamsCodec<LevelListParams<LabeledDrawingLevel>> {
     return GANN_BOX_PARAMS
   }
 
@@ -265,7 +294,7 @@ export class GannBoxType extends BaseDrawingType {
     drawing: ResolvedDrawingObject,
     projection: DrawingProjection,
   ): ShapeGeometry | null {
-    const frame = gannFrame(drawing, projection, GANN_BOX_PARAMS)
+    const frame = gannFrame(drawing, projection)
     if (!frame) return null
     const { box, levels, segments, texts } = frame
     const diagonal = levels.find((level) => level.ratio === 1)?.color ?? DRAWING_LEVEL_COLORS.unity
@@ -286,12 +315,11 @@ export class GannBoxType extends BaseDrawingType {
 }
 
 /** 江恩方：网格 + 从起点角出发的角度扇 + 同心四分之一椭圆。 */
-export class GannSquareType extends BaseDrawingType {
+export class GannSquareType extends GannShapeBase {
   readonly kind = 'gann-square' as const
   readonly label = '江恩方'
-  readonly group = 'gann'
 
-  protected override paramsCodec(): TypedParamsCodec<LevelListParams> {
+  protected override paramsCodec(): TypedParamsCodec<LevelListParams<LabeledDrawingLevel>> {
     return GANN_SQUARE_PARAMS
   }
 
@@ -303,7 +331,7 @@ export class GannSquareType extends BaseDrawingType {
     drawing: ResolvedDrawingObject,
     projection: DrawingProjection,
   ): ShapeGeometry | null {
-    const frame = gannFrame(drawing, projection, GANN_SQUARE_PARAMS)
+    const frame = gannFrame(drawing, projection)
     if (!frame) return null
     const { box, segments, texts } = frame
     const dx = box.end.x - box.origin.x

@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import {
   defaultLabelTarget,
+  drawingLabelTargetName,
   drawingLabelTargets,
   normalizeDrawingLabels,
 } from '../impl/drawingLabels.js'
 
-/** 构造测试档位；标签目标是 ratio，字段必须完整。 */
+/** 构造测试档位；Fib 只消费几何字段。 */
 function level(ratio: number) {
-  return { ratio, color: '#2962ff', enabled: true, label: String(ratio) }
+  return { ratio, color: '#2962ff', enabled: true }
 }
 
 describe('drawing label targets', () => {
@@ -22,16 +23,22 @@ describe('drawing label targets', () => {
     }
   })
 
-  it('keys Fibonacci labels to configured ratios across reordering', () => {
-    const labels = { 'level:0.5': { text: 'Midpoint', position: 'end' } } as const
-    const base = { levels: [level(0), level(0.5)] }
-    expect(normalizeDrawingLabels('fib-retracement', labels, base)).toEqual(labels)
+  it('keys Fibonacci labels to the level index, not the ratio', () => {
+    const labels = { 'level:1': { text: 'Midpoint', position: 'end' } } as const
+    expect(
+      normalizeDrawingLabels('fib-retracement', labels, { levels: [level(0), level(0.5)] }),
+    ).toEqual(labels)
+    // 比例重排后索引身份不变：标签仍跟随第二个档位。
     expect(
       normalizeDrawingLabels('fib-retracement', labels, { levels: [level(0.5), level(0)] }),
     ).toEqual(labels)
+    expect(normalizeDrawingLabels('fib-retracement', labels, { levels: [level(0)] })).toEqual({})
+  })
+
+  it('resolves a level target name from the current ratio', () => {
     expect(
-      normalizeDrawingLabels('fib-retracement', labels, { levels: [level(0), level(1)] }),
-    ).toEqual({})
+      drawingLabelTargetName('fib-retracement', { levels: [level(0), level(0.618)] }, 'level:1'),
+    ).toBe('0.618')
   })
 
   it('drops targets that the drawing kind does not define', () => {
@@ -49,6 +56,6 @@ describe('drawing label targets', () => {
     expect(defaultLabelTarget('fib-retracement', { levels: [level(0), level(0.5)] })).toBe(
       'level:0',
     )
-    expect(defaultLabelTarget('label')).toBe('inside')
+    expect(defaultLabelTarget('label')).toBeUndefined()
   })
 })

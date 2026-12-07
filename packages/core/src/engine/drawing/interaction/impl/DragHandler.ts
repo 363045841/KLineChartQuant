@@ -9,7 +9,7 @@ import {
 } from '../../geometry/impl/coordinateUtils.js'
 import type { ResolveDrawingPointerOptions } from '../../geometry/types.js'
 import { requireDrawingType } from '../../shape/registry.js'
-import { syncSharedAnchors } from '../../shape/sharedAnchors.js'
+import { constrainDrawingAnchors, syncSharedAnchors } from '../../shape/sharedAnchors.js'
 import type { DrawingObject, PersistedDrawingAnchor } from '../../types.js'
 import type { DragFollow, DrawingDragTarget, DrawingSnapIndicator } from '../types.js'
 import { resolveAnchorFollowers, resolveLineHandle } from './dragPolicy.js'
@@ -283,9 +283,7 @@ export class DragHandler {
             : { id: current.id, type: 'point', time, price: price ?? current.price }
     }
     const shape = requireDrawingType(drawing.kind)
-    shape.constrain?.(anchors)
-    shape.constrainAnchorDrag?.(index, anchors)
-    anchors = syncSharedAnchors(shape.anchorSpec(), anchors, index)
+    anchors = constrainDrawingAnchors(shape, anchors, index)
     return { ...drawing, anchors }
   }
 
@@ -311,9 +309,7 @@ export class DragHandler {
     const anchors = drawing.anchors.map((item) => ({ ...item }))
     anchors[index] = next
     const shape = requireDrawingType(drawing.kind)
-    shape.constrain?.(anchors)
-    shape.constrainAnchorDrag?.(index, anchors)
-    return { ...drawing, anchors: syncSharedAnchors(shape.anchorSpec(), anchors, index) }
+    return { ...drawing, anchors: constrainDrawingAnchors(shape, anchors, index) }
   }
 
   /**

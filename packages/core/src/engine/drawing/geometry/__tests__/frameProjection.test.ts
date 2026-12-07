@@ -18,10 +18,7 @@ import { wrapPaneInfo } from '@/foundation/plugin/impl/wrapPaneInfo.js'
 import { createSignal } from '@/foundation/reactivity/signal'
 import { lightTheme } from '@/foundation/tokens/index.js'
 import { createDrawingObject } from '../../__tests__/helpers/drawingTestKit'
-import {
-  createDrawingFrame,
-  DRAWING_FRAME_AXIS_ID,
-} from '../../__tests__/helpers/drawingTestKit.js'
+import { createDrawingFrame } from '../../__tests__/helpers/drawingTestKit.js'
 import { DrawingStore } from '../../render/impl/DrawingStore'
 import { PREVIEW_ID } from '../../session/impl/DrawingSessionOverlay'
 import { DrawingTypeRegistry, registerBuiltinDrawingTypes } from '../../shape/registry'
@@ -583,7 +580,7 @@ describe('projectDrawingsForFrame', () => {
     ])
   })
 
-  it('attaches an arrow label to its arrow primitive', () => {
+  it('attaches an arrow label to its line primitive', () => {
     const drawing = createDrawingObject({
       id: 'labeled-arrow',
       kind: 'arrow',
@@ -605,7 +602,7 @@ describe('projectDrawingsForFrame', () => {
         .primitives,
     ).toEqual([
       expect.objectContaining({
-        kind: 'arrow',
+        kind: 'line',
         text: expect.objectContaining({ text: '箭头', position: 'end' }),
       }),
     ])

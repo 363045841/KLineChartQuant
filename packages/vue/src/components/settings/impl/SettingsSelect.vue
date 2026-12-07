@@ -30,14 +30,12 @@
       label?: string
       options?: readonly SettingOption[]
       fill?: boolean
-      drawing?: unknown
     }>(),
     {
       field: undefined,
       label: '',
       options: undefined,
       fill: false,
-      drawing: undefined,
     },
   )
 

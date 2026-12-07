@@ -7,6 +7,7 @@
 
 import type {
   DrawingLabels,
+  DrawingText,
   DrawingPatch,
   DrawingTimeframeVisibility,
 } from '@363045841yyt/klinechart-plot-contracts'
@@ -48,6 +49,7 @@ export interface CreateDrawingInput {
   readonly style: DrawingStyle
   readonly params?: Readonly<Record<string, unknown>>
   readonly labels?: DrawingLabels
+  readonly text?: DrawingText
   readonly visible?: boolean
   readonly locked?: boolean
   readonly zIndex?: number

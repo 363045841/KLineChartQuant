@@ -22,6 +22,6 @@ export function materializeDrawingAnchors(
   const type = findDrawingType(kind)
   if (!type) return [...anchors]
   const spec = type.anchorSpec()
-  if (anchors.length !== spec.inputs.length) return [...anchors]
+  if (anchors.length !== spec.inputs.length) return syncSharedAnchors(spec, anchors)
   return syncSharedAnchors(spec, spec.materialize(anchors, createAnchorId))
 }

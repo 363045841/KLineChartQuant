@@ -8,9 +8,8 @@
   >
     <component
       :is="control.component"
-      :field="field"
       :value="value"
-      :drawing="drawing"
+      v-bind="controlProps"
       @update="(next: unknown) => emit('update', next)"
     />
   </SettingsRow>
@@ -33,4 +32,8 @@
   const emit = defineEmits<{ update: [value: unknown] }>()
 
   const control = computed(() => SETTINGS_CONTROLS[props.field.kind])
+  const controlProps = computed(() => ({
+    ...(control.value.field === false ? {} : { field: props.field }),
+    ...(control.value.drawing ? { drawing: props.drawing } : {}),
+  }))
 </script>

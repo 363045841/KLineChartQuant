@@ -105,6 +105,6 @@ describe('PreviewRenderer', () => {
       'kline',
     )
     expect(channel?.style?.strokeStyle).toBe('solid')
-    expect(channel?.style?.fillOpacity).toBeGreaterThan(0)
+    expect(String(channel?.style?.fill)).toMatch(/^#2962ff[0-9a-f]{2}$/)
   })
 })

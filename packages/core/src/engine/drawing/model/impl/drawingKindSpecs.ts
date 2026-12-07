@@ -27,11 +27,6 @@ export function resolveDrawingLabel(drawing: DrawingObject): string {
   return drawingKindName(drawing.kind)
 }
 
-/** 是否支持填充：由样式声明决定，不再单独维护 filled 布尔。 */
-export function drawingSupportsFill(kind: DrawingKind): boolean {
-  return requireDrawingType(kind).styleSpec().fill
-}
-
 /** 锚点投影到哪些轴。 */
 export function drawingKindAxisLabels(kind: DrawingKind): 'both' | 'price' | 'time' {
   return requireDrawingType(kind).axisLabels
@@ -52,14 +47,8 @@ export function migrateDrawingParams(
   kind: DrawingKind,
   params: Readonly<Record<string, unknown>>,
 ): Record<string, unknown> {
-  return requireDrawingType(kind).params.migrate(params)
-}
-
-/** 返回种类创建时自带的缺省标签；没有时返回 undefined。 */
-export function drawingKindDefaultLabels(
-  kind: DrawingKind,
-): import('../../types.js').DrawingLabels | undefined {
-  return requireDrawingType(kind).defaultLabels()
+  const codec = requireDrawingType(kind).params
+  return (codec.migrate ?? codec.parse)(params)
 }
 
 /** Agent `drawing_create` 开放的种类。 */

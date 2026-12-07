@@ -11,6 +11,6 @@
   import type { SettingField } from '@363045841yyt/klinechart-core'
   import ToggleSwitch from '@vue-src/components/common/form/ToggleSwitch.vue'
 
-  defineProps<{ field: SettingField; value: unknown; drawing?: unknown }>()
+  defineProps<{ field: SettingField; value: unknown }>()
   const emit = defineEmits<{ update: [value: unknown] }>()
 </script>

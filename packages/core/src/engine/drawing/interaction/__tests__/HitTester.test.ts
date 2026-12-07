@@ -166,15 +166,15 @@ describe('HitTester', () => {
         { id: 'a', type: 'point', time: 1_000, price: 40 },
         { id: 'b', type: 'point', time: 2_000, price: 140 },
       ],
-      labels: { 'level:0.5': { text: '50% text', position: 'center' } },
+      labels: { 'level:3': { text: '50% text', position: 'center' } },
       params: {},
       style: { stroke: '#2962ff' },
     }
 
-    // 第 3 条线（50%）中点在 y=90，上侧法线偏移 6px 后为 y=84，再加 paneTop=30。
+    // 默认梯子的 50% 位于索引 3；中点在 y=90，上侧法线偏移 6px 后为 y=84，再加 paneTop=30。
     expect(new HitTester().findLabelTarget(120, 84, [drawing], createLineAdapter())).toEqual({
       drawingId: 'fib',
-      target: 'level:0.5',
+      target: 'level:3',
       x: 120,
       y: 114,
       rotation: 0,
@@ -206,6 +206,20 @@ describe('HitTester', () => {
     expect(target).toMatchObject({ drawingId: 'ray', target: 'line' })
     expect(target!.x).toBeCloseTo(120 + Math.sin(rotation) * LINE_LABEL_NORMAL_OFFSET, 5)
     expect(target!.y).toBeCloseTo(90 - Math.cos(rotation) * LINE_LABEL_NORMAL_OFFSET + 30, 5)
+  })
+
+  it('places a below-line label hotspot on the same side as the rendered text', () => {
+    const drawing: DrawingObject = {
+      id: 'below', kind: 'trend-line', paneId: 'main', visible: true,
+      anchors: [
+        { id: 'a', type: 'point', time: 1000, price: 90 },
+        { id: 'b', type: 'point', time: 2000, price: 90 },
+      ],
+      labels: { line: { text: '下方标签', position: 'center', side: 'below' } },
+      params: {}, style: { stroke: '#2962ff' },
+    }
+    const target = new HitTester().findLabelTarget(120, 105, [drawing], createLineAdapter())
+    expect(target).toMatchObject({ x: 120, y: 126, baseline: 'top', text: '下方标签' })
   })
 
   it('returns a text target at the center of a filled rectangle', () => {

@@ -647,8 +647,16 @@ describe('chart tool catalog', () => {
 
   it('锚点契约在描述里由种类声明生成', () => {
     const text = toolOf(createChartToolCatalog(createDeps()), 'drawings_write').description
-    expect(text).toContain('vertical-line: 1 anchor with time only')
-    expect(text).toContain('horizontal-line: 1 anchor with price only')
+    const oneAnchorTimeOnly = AGENT_DRAWING_KINDS.filter((kind) => {
+      const axes = drawingInputAxes(kind)[0]
+      return getDrawingInputAnchorCount(kind) === 1 && axes?.time && !axes.price
+    })
+    expect(text).toContain(`${oneAnchorTimeOnly.join(', ')}: 1 anchor with time only`)
+    const oneAnchorPriceOnly = AGENT_DRAWING_KINDS.filter((kind) => {
+      const axes = drawingInputAxes(kind)[0]
+      return getDrawingInputAnchorCount(kind) === 1 && !axes?.time && axes.price
+    })
+    expect(text).toContain(`${oneAnchorPriceOnly.join(', ')}: 1 anchor with price only`)
     const oneAnchorTimeAndPrice = AGENT_DRAWING_KINDS.filter((kind) => {
       const axes = drawingInputAxes(kind)[0]
       return getDrawingInputAnchorCount(kind) === 1 && axes?.time && axes.price

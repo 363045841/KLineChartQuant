@@ -7,6 +7,7 @@ import type { DefinitionRegistry } from '@/engine/indicators/registry/index.js'
 import { createIndicatorCatalog } from '../../../controllers/indicatorCatalog/index.js'
 import { PRICE_AXIS_RANGE_MODE } from '../../../foundation/config/priceAxisRangeMode.js'
 import { createIndexedDbDocumentStore } from '../../../foundation/persistence/index.js'
+import { drawingKindDefaultStyle } from '../../drawing/index.js'
 import type { DrawingObject } from '../../drawing/types.js'
 import { registerEmptyPlot } from '../../indicators/__tests__/helpers/plotIndicatorTestKit.js'
 import { MAIN_PANE_ID } from '../../pane/types.js'
@@ -14,7 +15,12 @@ import { PRICE_SERIES_AXIS_ID } from '../../renderers/rendererIds.js'
 import { createTestChartStateKernel } from '../../state/__tests__/helpers/createTestChartStateKernel.js'
 import { layoutDatabase } from '../impl/layoutDatabase.js'
 import { LayoutManager } from '../impl/layoutManager.js'
-import { LEGACY_LAYOUT_DOCUMENT_VERSION, LAYOUT_DOCUMENT_VERSION, type LayoutSymbolSelection } from '../types.js'
+import {
+  LEGACY_LAYOUT_DOCUMENT_VERSION,
+  LAYOUT_DOCUMENT_VERSION,
+  type LayoutDocument,
+  type LayoutSymbolSelection,
+} from '../types.js'
 
 /** 本用例独立的定义注册表。 */
 let definitions: DefinitionRegistry
@@ -185,6 +191,7 @@ it('restores indexed labels and saves named targets in the same IndexedDB store'
       documents: {
         default: {
           ...kernel.createLayout(),
+          version: LEGACY_LAYOUT_DOCUMENT_VERSION,
           id: 'default',
           name: 'Saved chart',
           drawings: [
@@ -362,7 +369,7 @@ function createDrawing(): DrawingObject {
       { id: 'end', type: 'point', time: 1_700_086_400_000, price: 12 },
     ],
     params: {},
-    style: { stroke: '#2962ff' },
+    style: { ...drawingKindDefaultStyle('trend-line'), stroke: '#2962ff' },
   }
 }
 
@@ -784,6 +791,65 @@ it('归档无法恢复时保留原始记录，不创建默认布局', async () =
   } finally {
     await manager.dispose()
     await storage.dispose()
+  }
+})
+
+it('读取第 6 版布局时把 Fib 档位标签迁移为索引并补齐方向', async () => {
+  const kernel = createTestChartStateKernel({ initialSettings: { theme: 'light' }, definitions })
+  const storage = createRawLayoutStorage()
+  const fib: DrawingObject = {
+    id: 'fib',
+    kind: 'fib-retracement',
+    paneId: MAIN_PANE_ID,
+    visible: true,
+    anchors: [
+      { id: 'a', type: 'point', time: 1_000, price: 100 },
+      { id: 'b', type: 'point', time: 2_000, price: 200 },
+    ],
+    labels: { 'level:0.5': { text: 'mid', position: 'center' } },
+    params: {
+      levels: [
+        { ratio: 0, color: '#111111', enabled: true, label: '0' },
+        { ratio: 0.5, color: '#222222', enabled: true, label: '0.5' },
+      ],
+    },
+    style: { stroke: '#2962ff' },
+  }
+  const record = {
+    activeId: 'default',
+    autoSave: true,
+    documents: {
+      default: {
+        ...kernel.createLayout(),
+        version: 6,
+        id: 'default',
+        name: 'Fib',
+        drawings: [fib],
+      },
+    },
+  }
+  const applyLayout = vi.fn((document: LayoutDocument) => kernel.applyLayout(document))
+  const manager = new LayoutManager(
+    {
+      exportLayout: () => kernel.exportLayout(),
+      createLayout: () => kernel.createLayout(),
+      applyLayout,
+    },
+    { restore: true },
+  )
+  try {
+    await storage.write(record)
+    await manager.initialize()
+    const applied = applyLayout.mock.calls.at(-1)?.[0]
+    expect(applied?.version).toBe(LAYOUT_DOCUMENT_VERSION)
+    expect(applied?.drawings?.[0]?.labels).toEqual({
+      'level:1': { text: 'mid', position: 'center' },
+    })
+    expect(applied?.drawings?.[0]?.params).toMatchObject({ reverse: true, showRatios: true })
+  } finally {
+    await manager.dispose()
+    await storage.dispose()
+    kernel.dispose()
   }
 })
 

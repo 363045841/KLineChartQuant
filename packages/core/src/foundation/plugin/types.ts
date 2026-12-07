@@ -465,16 +465,22 @@ export type PrimitiveRenderContext = Omit<RenderContext, 'ctx'> & {
 /** 绘图渲染 primitive 契约：样式引用公共图形模型，屏幕图元由 foundation 拥有。 */
 import type {
   DrawingLabelPosition,
+  DrawingLabelSide,
   DrawingLabelTarget,
   DrawingStyle,
 } from '@363045841yyt/klinechart-plot-contracts'
 
-export type { DrawingLabelPosition, DrawingStyle } from '@363045841yyt/klinechart-plot-contracts'
+export type {
+  DrawingLabelPosition,
+  DrawingLabelSide,
+  DrawingStyle,
+} from '@363045841yyt/klinechart-plot-contracts'
 
 /** 图元附属文字；位置由所属图元在渲染期计算。 */
 export type PrimitiveTextAttachment = {
   text: string
   position?: DrawingLabelPosition
+  side?: DrawingLabelSide
   align?: 'left' | 'center' | 'right'
   baseline?: 'top' | 'middle' | 'bottom'
 }

@@ -15,7 +15,7 @@ describe('drawing settings schema', () => {
     const line = drawingKindSettings('trend-line').fields
     expect(channel).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ path: 'params.extend', kind: 'select' }),
+        expect.objectContaining({ path: 'extend', kind: 'select' }),
         expect.objectContaining({ path: 'style.fill', kind: 'color' }),
       ]),
     )
@@ -26,6 +26,23 @@ describe('drawing settings schema', () => {
 })
 
 describe('applyDrawingSettings', () => {
+  it('替换档位后清理最后一个失效标签', () => {
+    const drawing = createDrawingObject({
+      id: 'fib', kind: 'fib-retracement', labels: { 'level:4': { text: 'old', position: 'end' } },
+    })
+    const next = applyDrawingSettings(drawing, { 'params.levels': [{ ratio: 1, color: '#ff0000', enabled: true }] })
+    expect(next.labels).toEqual({})
+  })
+
+  it('共同声明为参数设置提供默认值、编辑范围与写入校验', () => {
+    const drawing = createDrawingObject({ id: 'position', kind: 'position' })
+    const risk = drawingKindSettings('position').fields.find((field) => field.path === 'params.riskPercent')!
+    expect(risk).toMatchObject({ min: 0, max: 100, step: 0.1 })
+    expect(applyDrawingSettings(drawing, {}).params.riskPercent).toBe(1)
+    expect(applyDrawingSettings(drawing, { [risk.path]: risk.max }).params.riskPercent).toBe(100)
+    expect(() => applyDrawingSettings(drawing, { [risk.path]: risk.max! + 1 })).toThrow()
+  })
+
   it('一次 patch 同时写样式、参数与根字段', () => {
     const drawing = createDrawingObject({
       id: 'range',
@@ -49,19 +66,19 @@ describe('applyDrawingSettings', () => {
       kind: 'fib-retracement',
       params: {
         levels: [
-          { ratio: 0.5, color: '#26a69a', enabled: true, label: '0.5' },
-          { ratio: 0.618, color: '#ef5350', enabled: true, label: '0.618' },
+          { ratio: 0.5, color: '#26a69a', enabled: true },
+          { ratio: 0.618, color: '#ef5350', enabled: true },
         ],
       },
     })
     const next = applyDrawingSettings(drawing, {
       'params.levels': [
-        { ratio: 0.25, color: '#26a69a', enabled: true, label: '0.25' },
-        { ratio: 0.5, color: '#ef5350', enabled: true, label: '0.5' },
+        { ratio: 0.25, color: '#26a69a', enabled: true },
+        { ratio: 0.5, color: '#ef5350', enabled: true },
       ],
-      labels: { 'level:0.5': { text: 'middle', position: 'start' } },
+      labels: { 'level:1': { text: 'middle', position: 'start' } },
     })
-    expect(next.labels?.['level:0.5']?.text).toBe('middle')
+    expect(next.labels?.['level:1']?.text).toBe('middle')
   })
 
   it('非法路径直接报错，不静默丢弃', () => {

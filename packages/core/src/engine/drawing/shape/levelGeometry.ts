@@ -5,6 +5,7 @@
  * 避免某个形状单独用屏幕线性插值或把线起点挪到右侧锚点。
  */
 
+import type { LineExtend } from '@363045841yyt/klinechart-plot-contracts'
 import type { DrawingProjection } from './types.js'
 
 /**
@@ -57,11 +58,13 @@ export function projectIndexAtRatio(
  *
  * @param projection 当前帧投影
  * @param anchors 参与范围的锚点
+ * @param extend 延伸语义；声明延伸的一侧取绘图区边缘
  * @returns 左右边界或 null
  */
 export function anchorXRange(
   projection: DrawingProjection,
   anchors: ReadonlyArray<{ readonly index: number }>,
+  extend: LineExtend = 'none',
 ): { readonly left: number; readonly right: number } | null {
   if (anchors.length === 0) return null
   let left = Number.POSITIVE_INFINITY
@@ -72,5 +75,8 @@ export function anchorXRange(
     left = Math.min(left, x)
     right = Math.max(right, x)
   }
-  return { left, right }
+  return {
+    left: extend === 'left' || extend === 'both' ? 0 : left,
+    right: extend === 'right' || extend === 'both' ? projection.plotWidth : right,
+  }
 }

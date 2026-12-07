@@ -21,13 +21,31 @@ describe('BaseTextarea', () => {
     vi.restoreAllMocks()
   })
 
-  it('输入内容通过 v-model 更新', async () => {
+  it('默认在 change 时提交，输入中间态不写入模型', async () => {
     mockFieldSizing(true)
     const wrapper = mount(BaseTextarea, {
       props: { modelValue: 'a' },
     })
     const textarea = wrapper.get('textarea')
-    await textarea.setValue('abc')
+    ;(textarea.element as HTMLTextAreaElement).value = 'abc'
+
+    await textarea.trigger('input')
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+
+    await textarea.trigger('change')
+    expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual(['abc'])
+    wrapper.unmount()
+  })
+
+  it('live 在 input 时同步', async () => {
+    mockFieldSizing(true)
+    const wrapper = mount(BaseTextarea, {
+      props: { modelValue: 'a', live: true },
+    })
+    const textarea = wrapper.get('textarea')
+    ;(textarea.element as HTMLTextAreaElement).value = 'abc'
+
+    await textarea.trigger('input')
     expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual(['abc'])
     wrapper.unmount()
   })

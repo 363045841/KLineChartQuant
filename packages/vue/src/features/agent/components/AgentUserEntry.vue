@@ -6,6 +6,7 @@
         <BaseTextarea
           :ref="bindEditInput"
           v-model="editDraft"
+          live
           class="agent-entry__edit-input"
           :min-rows="1"
           :max-rows="12"

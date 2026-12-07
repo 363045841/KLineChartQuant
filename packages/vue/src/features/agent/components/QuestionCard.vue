@@ -44,6 +44,7 @@
       <div v-if="!settled" class="question__reply">
         <BaseInput
           v-model="note"
+          live
           :placeholder="text.question.freeText"
           :disabled="submitted"
           @keydown.enter.prevent="submit"

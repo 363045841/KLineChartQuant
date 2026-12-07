@@ -1,5 +1,6 @@
 /** 验证图元设置弹窗完全由 schema 驱动：标签页、字段与 patch 都来自 Core 声明。 */
 import type { DrawingObject } from '@363045841yyt/klinechart-core/controllers'
+import { requireDrawingType } from '@363045841yyt/klinechart-core/engine/drawing'
 import { mount } from '@vue/test-utils'
 import { createDrawingObject } from '@vue-src/__tests__/_drawingFixture.js'
 import SettingsSelect from '@vue-src/components/settings/impl/SettingsSelect.vue'
@@ -42,6 +43,20 @@ it('确定与取消只发出生命周期事件，不直接提交设置', async (
   }
 })
 
+it('字号输入显示样式声明的默认值', async () => {
+  const style = {
+    ...requireDrawingType('trend-line').styleSpec().defaults(),
+    stroke: '#2962ff',
+  }
+  const wrapper = await mountDialog({ ...createDrawingObject('line'), style }, '样式')
+  try {
+    const fontSize = wrapper.get('input[aria-label="字号"]')
+    expect((fontSize.element as HTMLInputElement).value).toBe('12')
+  } finally {
+    wrapper.unmount()
+  }
+})
+
 it('样式字段按 schema 渲染，并以 path patch 提交', async () => {
   const wrapper = await mountDialog(createDrawingObject('line'), '样式')
   try {
@@ -51,6 +66,56 @@ it('样式字段按 schema 渲染，并以 path patch 提交', async () => {
     expect(wrapper.emitted('preview')).toEqual([[{ 'style.strokeWidth': 3 }]])
   } finally {
     wrapper.unmount()
+  }
+})
+
+it('回撤参数页渲染预设，点击后一次发出档位与方向 patch', async () => {
+  const drawing: DrawingObject = {
+    ...createDrawingObject('fib'),
+    kind: 'fib-retracement',
+    params: requireDrawingType('fib-retracement').params.defaults(),
+  }
+  const wrapper = await mountDialog(drawing, '参数')
+  try {
+    const classic = wrapper.findAll('button').find((item) => item.text() === '经典')
+    expect(classic?.attributes('aria-pressed')).toBe('true')
+    const preset = wrapper.findAll('button').find((item) => item.text() === '扩展')
+    expect(preset).toBeDefined()
+    await preset!.trigger('click')
+    const patch = wrapper.emitted('preview')?.at(-1)?.[0] as Record<string, unknown>
+    expect(patch['params.reverse']).toBe(true)
+    expect(Array.isArray(patch['params.levels'])).toBe(true)
+  } finally {
+    wrapper.unmount()
+  }
+})
+
+it('Fib 档位用两列网格且不提供标签输入，江恩保留标签行', async () => {
+  const fib: DrawingObject = {
+    ...createDrawingObject('fib'),
+    kind: 'fib-retracement',
+    params: requireDrawingType('fib-retracement').params.defaults(),
+  }
+  const fibDialog = await mountDialog(fib, '参数')
+  try {
+    expect(fibDialog.find('.level-list--cells').exists()).toBe(true)
+    expect(fibDialog.find('input[aria-label="档位 1 标签"]').exists()).toBe(false)
+    expect(fibDialog.find('input[aria-label="档位 1 比例"]').exists()).toBe(true)
+  } finally {
+    fibDialog.unmount()
+  }
+
+  const gann: DrawingObject = {
+    ...createDrawingObject('gann'),
+    kind: 'gann-box',
+    params: requireDrawingType('gann-box').params.defaults(),
+  }
+  const gannDialog = await mountDialog(gann, '参数')
+  try {
+    expect(gannDialog.find('.level-list--rows').exists()).toBe(true)
+    expect(gannDialog.find('input[aria-label="档位 1 标签"]').exists()).toBe(true)
+  } finally {
+    gannDialog.unmount()
   }
 })
 

@@ -1,37 +1,34 @@
 <!-- 锚点点位：每个锚点一行，价格与时间使用共享设置行和输入控件。 -->
 <template>
-  <div v-if="drawing" class="points-field">
+  <div v-if="anchors.length" class="points-field">
     <div v-for="(anchor, index) in anchors" :key="anchor.id" class="points-row">
-      <span class="points-row__index">#{{ index + 1 }}</span>
+      <span v-if="!priceOnly" class="points-row__index">#{{ index + 1 }}</span>
       <SettingsRow
         v-if="hasPrice(anchor)"
         class="points-row__cell"
-        label="价格"
-        label-width="36px"
+        :label="priceOnly ? (POSITION_NAMES[index] ?? `价位 ${index + 1}`) : '价格'"
+        :label-width="priceOnly ? '48px' : '36px'"
         :inset="false"
       >
-        <input
-          class="form-control"
-          type="number"
-          step="any"
+        <SettingsNumber
           :value="priceOf(anchor)"
-          :aria-label="`点位 ${index + 1} 价格`"
-          @change="setPrice(index, numberValue($event))"
+          step="any"
+          :label="`点位 ${index + 1} 价格`"
+          @update="setPrice(index, $event)"
         />
       </SettingsRow>
       <SettingsRow
-        v-if="hasTime(anchor)"
+        v-if="!priceOnly && hasTime(anchor)"
         class="points-row__cell"
         label="时间"
         label-width="36px"
         :inset="false"
       >
-        <input
-          class="form-control"
+        <BaseInput
           type="datetime-local"
-          :value="timeInput(anchor)"
+          :model-value="timeInput(anchor)"
           :aria-label="`点位 ${index + 1} 时间`"
-          @change="setTime(index, stringValue($event))"
+          @update:model-value="setTime(index, $event)"
         />
       </SettingsRow>
     </div>
@@ -39,19 +36,21 @@
 </template>
 
 <script setup lang="ts">
-  import type { DrawingObject } from '@363045841yyt/klinechart-core/controllers'
   import type { PersistedDrawingAnchor } from '@363045841yyt/klinechart-core/engine/drawing'
+  import BaseInput from '@vue-src/components/common/form/BaseInput.vue'
   import { computed } from 'vue'
+  import SettingsNumber from './SettingsNumber.vue'
   import SettingsRow from './SettingsRow.vue'
 
   const props = defineProps<{
-    field?: unknown
+    field?: { kind: string }
     value?: unknown
-    drawing?: DrawingObject
   }>()
   const emit = defineEmits<{ update: [value: unknown] }>()
 
-  const anchors = computed(() => props.drawing?.anchors ?? [])
+  const POSITION_NAMES = ['入场价', '止损价', '目标价'] as const
+  const priceOnly = computed(() => props.field?.kind === 'positionLevels')
+  const anchors = computed(() => Array.isArray(props.value) ? props.value as PersistedDrawingAnchor[] : [])
 
   function hasPrice(anchor: PersistedDrawingAnchor): boolean {
     return anchor.type !== 'vertical'
@@ -94,13 +93,5 @@
     const time = new Date(value).getTime()
     if (!Number.isFinite(time)) return
     replace(index, { ...anchor, time })
-  }
-
-  function stringValue(event: Event): string {
-    return (event.target as HTMLInputElement).value
-  }
-
-  function numberValue(event: Event): number {
-    return (event.target as HTMLInputElement).valueAsNumber
   }
 </script>

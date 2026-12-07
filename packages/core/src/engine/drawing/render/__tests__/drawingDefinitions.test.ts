@@ -62,7 +62,7 @@ describe('builtin drawing shapes', () => {
     const geometry = compute('fib-retracement', drawing('fib-retracement'))
     const areas = geometry.primitives.filter((primitive) => primitive.kind === 'area')
     expect(areas).toHaveLength(6)
-    expect(areas.every((area) => area.style?.fillOpacity === 0.06)).toBe(true)
+    expect(areas.every((area) => String(area.style?.fill).endsWith('0f'))).toBe(true)
     expect(geometry.primitives.filter((primitive) => primitive.kind === 'text')).toHaveLength(7)
     expect(geometry.primitives).toHaveLength(20)
   })
@@ -71,14 +71,14 @@ describe('builtin drawing shapes', () => {
     const geometry = compute('rectangle', rectangleDrawing())
     expect(geometry.primitives.filter((primitive) => primitive.kind === 'line')).toHaveLength(4)
     const area = geometry.primitives.find((primitive) => primitive.kind === 'area')
-    expect(area?.style?.fillOpacity).toBe(0.1)
+    expect(String(area?.style?.fill)).toMatch(/^#2962ff[0-9a-f]{2}$/)
   })
 
   it('extends Box fill and horizontal edges together without a false viewport border', () => {
     const geometry = compute('rectangle', {
       ...rectangleDrawing(),
       extend: 'right',
-      style: { stroke: '#2962ff', fill: '#2962ff80', fillOpacity: 1 },
+      style: { stroke: '#2962ff', fill: '#2962ff80' },
     })
     const area = geometry.primitives.find((primitive) => primitive.kind === 'area')
     expect(area?.points).toEqual([
@@ -87,7 +87,7 @@ describe('builtin drawing shapes', () => {
       { x: 800, y: 160 },
       { x: 20, y: 160 },
     ])
-    expect(area?.style.fillOpacity).toBe(1)
+    expect(area?.style.fill).toBe('#2962ff80')
     const lines = geometry.primitives.filter((primitive) => primitive.kind === 'line')
     expect(lines).toHaveLength(3)
     expect(
@@ -132,10 +132,15 @@ describe('builtin drawing shapes', () => {
     ])
   })
 
-  it('draws an arrow as one dedicated primitive', () => {
+  it('draws an arrow as a line with an orthogonal arrow field', () => {
     const geometry = compute('arrow', drawing('arrow'))
     expect(geometry.primitives).toEqual([
-      expect.objectContaining({ kind: 'arrow', start: { x: 20, y: 100 }, end: { x: 120, y: 160 } }),
+      expect.objectContaining({
+        kind: 'line',
+        a: { x: 20, y: 100 },
+        b: { x: 120, y: 160 },
+
+      }),
     ])
   })
 

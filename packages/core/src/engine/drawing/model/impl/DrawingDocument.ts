@@ -5,7 +5,7 @@ import { applyDrawingPatch, createDrawingObjectApi } from '@363045841yyt/klinech
 import { DRAWING_ERROR_CODES, GENERIC_ERROR_CODES, KLineChartError } from '@/errors.js'
 import { batch } from '@/foundation/reactivity/signal.js'
 import type { SettingsPatch, SettingsReading } from '@/foundation/settings/index.js'
-import { DEFAULT_DRAWING_FILL_OPACITY } from '@/foundation/tokens/index.js'
+
 import { generateUUID } from '@/foundation/utils/uuid.js'
 import type { DrawingDocumentSnapshot } from '../../history/types.js'
 import { PREVIEW_ID } from '../../session/impl/DrawingSessionOverlay.js'
@@ -21,7 +21,6 @@ import type {
 } from '../types.js'
 import { isAnchorStorageValid } from './anchorValidation.js'
 import { areAnchorsIdentical, isDrawingLocked, isDrawingMovementLocked } from './drawingAccess.js'
-import { drawingKindDefaultLabels, drawingSupportsFill } from './drawingKindSpecs.js'
 import { normalizeCurrentDrawing, normalizeImportedDrawing } from './drawingNormalization.js'
 import { belongsToDrawingSymbol, bindDrawingSymbol } from './drawingScope.js'
 import {
@@ -152,11 +151,9 @@ export class DrawingDocument {
           : { timeframeVisibility: input.timeframeVisibility }),
         anchors,
         params: input.params ?? {},
-        labels: input.labels ?? drawingKindDefaultLabels(input.kind),
-        style: {
-          ...(drawingSupportsFill(input.kind) ? { fillOpacity: DEFAULT_DRAWING_FILL_OPACITY } : {}),
-          ...input.style,
-        },
+        labels: input.labels,
+        ...(input.text === undefined ? {} : { text: input.text }),
+        style: { ...input.style },
       }),
     ])[0]!
   }
@@ -276,6 +273,10 @@ export class DrawingDocument {
         { details: { path: unknown } },
       )
     }
+    if (Object.hasOwn(patch, 'anchors')) {
+      const globalLocked = this.dependencies.drawingState.readonly.globalDrawingLock.peek()
+      if (drawings.some((drawing) => isDrawingMovementLocked(drawing, globalLocked))) return Object.freeze([])
+    }
     return this.objects.updateMany(drawings.map((drawing) => applyDrawingSettings(drawing, patch)))
   }
 
@@ -335,14 +336,7 @@ export class DrawingDocument {
     const committed = drawings.filter((drawing) => drawing.id !== PREVIEW_ID)
     this.objects.replaceAll(
       committed.map((drawing) =>
-        normalizeImportedDrawing({
-          ...bindDrawingSymbol(drawing, this.dependencies.getSymbolKey()),
-          anchors: materializeDrawingAnchors(
-            drawing.kind,
-            drawing.anchors,
-            () => `anchor-${generateUUID()}`,
-          ),
-        }),
+        normalizeImportedDrawing(bindDrawingSymbol(drawing, this.dependencies.getSymbolKey())),
       ),
     )
   }

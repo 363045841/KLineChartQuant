@@ -87,7 +87,7 @@ function clipLineToRect(
  * @returns 裁剪后的两端点；完全在视口外或退化线段返回 null。
  */
 export function extendLineToViewport(
-  primitive: LinePrimitive,
+  primitive: Pick<LinePrimitive, 'a' | 'b' | 'extend'>,
   viewportClip: ClipRect,
 ): { a: { x: number; y: number }; b: { x: number; y: number } } | null {
   const { a, b, extend = 'none' } = primitive

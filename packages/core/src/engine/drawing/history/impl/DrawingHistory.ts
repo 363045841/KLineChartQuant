@@ -112,6 +112,10 @@ export class DrawingHistory implements DrawingHistoryPort {
     const before = this.previewBefore
     if (before === null) return
     this.previewBefore = null
+    this.recordChange(before)
+  }
+
+  private recordChange(before: DrawingDocumentSnapshot): void {
     const after = this.document.snapshot()
     this.expected = after.drawings
     const change = getChange(before, after)
@@ -161,16 +165,7 @@ export class DrawingHistory implements DrawingHistoryPort {
     } finally {
       this.writing = false
     }
-    const after = this.document.snapshot()
-    this.expected = after.drawings
-    const change = getChange(before, after)
-    if (change) {
-      this.undoStack.push(change)
-      if (this.undoStack.length > this.limit) this.undoStack.shift()
-      this.redoStack.length = 0
-      this.publish()
-      this.requestDraw()
-    }
+    this.recordChange(before)
     return result
   }
 

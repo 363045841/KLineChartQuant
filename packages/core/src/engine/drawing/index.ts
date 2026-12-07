@@ -70,21 +70,29 @@ export {
   AGENT_DRAWING_KINDS,
   DRAWING_KIND_VALUES,
   drawingInputAxes,
-  drawingKindDefaultLabels,
   drawingKindDefaultStyle,
   drawingKindName,
   drawingKindSettings,
   drawingSlotAxes,
-  drawingSupportsFill,
   migrateDrawingParams,
   resolveDrawingLabel,
 } from './model/impl/drawingKindSpecs.js'
 export {
   defaultLabelTarget,
+  drawingLabelSpecs,
+  drawingLabelTargetName,
   drawingLabelTargets,
   readDrawingLabel,
 } from './model/impl/drawingLabels.js'
 export { normalizeImportedDrawing } from './model/impl/drawingNormalization.js'
+export {
+  type DrawingsDocument,
+  isDrawingsDocument,
+  migrateDrawingsV7,
+} from './model/impl/migrateDrawingsV7.js'
+export {
+  migrateDrawingsV8,
+} from './model/impl/migrateDrawingsV8.js'
 export { filterDrawingsInScope, isDrawingInScope } from './model/impl/drawingScope.js'
 export {
   applyDrawingSettings,
@@ -99,7 +107,11 @@ export type {
   DrawingToolbarSection,
   DrawingToolbarTool,
 } from './model/impl/drawingToolbar.js'
-export { resolveDrawingToolbar } from './model/impl/drawingToolbar.js'
+export {
+  DRAWING_TOOLBAR_CATALOG,
+  drawingToolbarGroupTitle,
+  resolveDrawingToolbar,
+} from './model/impl/drawingToolbar.js'
 export { getDrawingInputAnchorCount } from './model/impl/materializeAnchors.js'
 export type {
   CreateDrawingInput,
@@ -133,14 +145,20 @@ export type {
   PrimitiveRendererSet,
 } from './render/types.js'
 export { clearDrawingSelection, toggleDrawingSelection } from './session/impl/DrawingSelection.js'
-export type { DrawingLevel } from './shape/levels.js'
+export type { DrawingLevel, LabeledDrawingLevel } from './shape/levels.js'
 export {
   BUILTIN_DRAWING_TYPES,
   DrawingTypeRegistry,
   registerBuiltinDrawingTypes,
   requireDrawingType,
 } from './shape/registry.js'
-export { DRAWING_LINE_STYLE_OPTIONS } from './shape/settings.js'
+export {
+  DRAWING_ARROW_OPTIONS,
+  DRAWING_LINE_STYLE_OPTIONS,
+  DRAWING_STYLE_FIELDS,
+  allStyleFields,
+} from './shape/style.js'
+export type { StyleFieldSpec } from './shape/style.js'
 export type {
   DrawingGroupId,
   DrawingProjection,
@@ -161,8 +179,10 @@ export type {
   DrawingGeometry,
   DrawingKind,
   DrawingLabel,
+  DrawingLabelSide,
   DrawingLabels,
   DrawingLabelTarget,
+  DrawingLabelTargetSpec,
   DrawingObject,
   DrawingTimeframeVisibility,
   DrawingWorkspaceId,

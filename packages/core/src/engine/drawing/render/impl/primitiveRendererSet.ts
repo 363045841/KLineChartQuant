@@ -1,6 +1,10 @@
 /** drawing 投影到公共屏幕原语；不持有 Canvas 状态或后端资源。 */
 import { type Point, pointInRect } from '@/foundation/geometry/index.js'
 import {
+  DEFAULT_DRAWING_FONT_SIZE,
+  DEFAULT_DRAWING_STROKE_WIDTH,
+} from '@/foundation/tokens/index.js'
+import {
   type DrawingStyle,
   POINT_ROLE,
   type PrimitiveTextAttachment,
@@ -33,7 +37,7 @@ function strokeDash(style: DrawingStyle): number[] {
 
 /** 图元线型只作用于线身，锚点和箭头翼保持实线。 */
 function line(a: Point, b: Point, style: DrawingStyle, dpr: number): PaintPrimitive {
-  const width = style.strokeWidth ?? 1
+  const width = style.strokeWidth ?? DEFAULT_DRAWING_STROKE_WIDTH
   const align = width <= 1 ? 0.5 / dpr : 0
   return {
     kind: 'stroke',
@@ -92,7 +96,7 @@ function text(
   rotation?: number,
 ): PaintPrimitive[] {
   const lines = value.split('\\n')
-  const size = style.fontSize ?? 12,
+  const size = style.fontSize ?? DEFAULT_DRAWING_FONT_SIZE,
     lineHeight = size * 1.2,
     height = lines.length * lineHeight
   const top = baseline === 'top' ? 0 : baseline === 'middle' ? -height / 2 : -height
@@ -103,7 +107,7 @@ function text(
       text: value,
       x,
       y: rotation === undefined ? y + offset : y,
-      font: `${size}px sans-serif`,
+      font: `${style.italic === true ? 'italic ' : ''}${style.bold === true ? '600 ' : ''}${size}px sans-serif`,
       color: inheritedTextColor(style),
       align,
       baseline: 'top',
@@ -140,12 +144,13 @@ function lineText(
   attachment: {
     text: string
     position?: 'start' | 'center' | 'end'
+    side?: 'above' | 'below'
     align?: CanvasTextAlign
     baseline?: CanvasTextBaseline
   },
   style: DrawingStyle,
 ): PaintPrimitive[] {
-  const layout = resolveLineLabelLayout(a, b, attachment.position)
+  const layout = resolveLineLabelLayout(a, b, attachment.position, attachment.side)
   return text(
     attachment.text,
     layout.x,
@@ -157,26 +162,22 @@ function lineText(
   )
 }
 
-/** 以尖端为中心产生开放箭头翼。 */
-function wing(point: Point, angle: number, length: number, style: DrawingStyle): PaintPrimitive {
-  return {
-    kind: 'stroke',
-    width: style.strokeWidth ?? 1,
-    color: style.stroke,
-    paths: [
-      [
-        {
-          x: point.x - length * Math.cos(angle - ARROW_HEAD_ANGLE),
-          y: point.y - length * Math.sin(angle - ARROW_HEAD_ANGLE),
-        },
-        point,
-        {
-          x: point.x - length * Math.cos(angle + ARROW_HEAD_ANGLE),
-          y: point.y - length * Math.sin(angle + ARROW_HEAD_ANGLE),
-        },
-      ],
-    ],
-  }
+/** 箭头头部的唯一绘制实现；线与箭头原语共用。 */
+function arrowCommands(
+  start: Point,
+  end: Point,
+  style: DrawingStyle,
+  length = Math.max(8, (style.strokeWidth ?? DEFAULT_DRAWING_STROKE_WIDTH) * 3),
+  angle = ARROW_HEAD_ANGLE,
+): PaintPrimitive[] {
+  const head = arrowHead(start, end, length, angle)
+  return [
+    {
+      kind: 'fill',
+      paths: [[end, head.left, head.right]],
+      color: inheritedFill(style),
+    },
+  ]
 }
 
 /** 默认渲染器选项。 */
@@ -237,13 +238,11 @@ export function createDrawingPrimitiveBuilder(handleFill: string) {
       const commands = [line(clipped.a, clipped.b, primitive.style, dpr)]
       if (primitive.text)
         commands.push(...lineText(primitive.a, primitive.b, primitive.text, primitive.style))
-      const style = primitive.style.strokeStyle
-      const length = Math.max(8, (primitive.style.strokeWidth ?? 1) * 3)
-      const { angle } = arrowHead(clipped.a, clipped.b, length)
-      if (style === 'arrow_left' || style === 'arrow_both')
-        commands.push(wing(clipped.a, angle + Math.PI, length, primitive.style))
-      if (style === 'arrow_right' || style === 'arrow_both')
-        commands.push(wing(clipped.b, angle, length, primitive.style))
+      const arrow = primitive.style.arrow
+      if (arrow === 'start' || arrow === 'both')
+        commands.push(...arrowCommands(clipped.b, clipped.a, primitive.style))
+      if (arrow === 'end' || arrow === 'both')
+        commands.push(...arrowCommands(clipped.a, clipped.b, primitive.style))
       if (primitive.showEndpoints !== false)
         for (const point of [primitive.a, primitive.b]) {
           if (pointInRect(point, clip))
@@ -258,7 +257,6 @@ export function createDrawingPrimitiveBuilder(handleFill: string) {
           kind: 'fill',
           paths: [primitive.points],
           color: inheritedFill(primitive.style),
-          opacity: primitive.style.fillOpacity ?? 1,
         },
       ]
       if (primitive.text) {
@@ -284,7 +282,7 @@ export function createDrawingPrimitiveBuilder(handleFill: string) {
           paths: [primitive.points],
           closed: primitive.closed,
           color: primitive.style.stroke,
-          width: primitive.style.strokeWidth ?? 1,
+          width: primitive.style.strokeWidth ?? DEFAULT_DRAWING_STROKE_WIDTH,
           dash: strokeDash(primitive.style),
           cap: 'round',
           join: 'round',
@@ -296,19 +294,15 @@ export function createDrawingPrimitiveBuilder(handleFill: string) {
       return commands
     },
     arrow(primitive: Parameters<PrimitiveRendererSet['arrow']>[1], dpr: number): PaintPrimitive[] {
-      const head = arrowHead(
-        primitive.start,
-        primitive.end,
-        primitive.headLength ?? ARROW_HEAD_LENGTH,
-        primitive.headAngle ?? ARROW_HEAD_ANGLE,
-      )
       const commands: PaintPrimitive[] = [
         line(primitive.start, primitive.end, primitive.style, dpr),
-        {
-          kind: 'fill',
-          paths: [[primitive.end, head.left, head.right]],
-          color: inheritedFill(primitive.style),
-        },
+        ...arrowCommands(
+          primitive.start,
+          primitive.end,
+          primitive.style,
+          primitive.headLength ?? ARROW_HEAD_LENGTH,
+          primitive.headAngle ?? ARROW_HEAD_ANGLE,
+        ),
       ]
       if (primitive.text)
         commands.push(...lineText(primitive.start, primitive.end, primitive.text, primitive.style))

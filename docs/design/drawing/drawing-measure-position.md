@@ -6,22 +6,16 @@ P0 的三类工具直接服务交易决策：量价格/时间、规划风险收�
 
 ## 参数能力
 
-`ParamField` 从只有 `levelList` 扩展为：
-
-- `levelList`：ratio / color / enabled / label；`ratioEditable` 决定比例是否可改。
-- `number`：min / max / step。
-- `boolean`。
-
-设置面板统一渲染这三种字段；`DrawingDocument` 在创建、更新时用 `parse` 严格校验参数，只在导入/hydration 边界用 `migrate` 迁移历史形状，保证文档里只存在完整参数。Agent `drawings_write` 同样读写 `params`，并在同一 patch 中先解析参数、再校验标签，避免标签按旧档位被误拒。
+设置字段统一走 `SettingField`：`levelList`、`number`、`boolean`、`select` 等由通用设置契约声明。`DrawingDocument` 在创建、更新时用 `parse` 严格校验参数，只在导入/hydration 边界用 `migrate` 迁移历史形状，保证文档里只存在完整参数。Agent `drawings_write` 同样读写 `params`，并在同一 patch 中先解析参数、再校验标签，避免标签按旧档位被误拒。
 
 ## 档位模型
 
 `shape/levels.ts` 是江恩与斐波那契共用的档位 codec：
 
-- 新数据写 `DrawingLevel[]`；
+- 新数据写几何档位 `DrawingLevel[]`；江恩使用带绘制文字的 `LabeledDrawingLevel[]`；
 - 旧 `params.levels: number[]` 在文档边界迁移为 level 对象；
-- Fib 的比例是 `level:${ratio}` 标签身份，P0 在设置面板中把比例设为只读，避免改比例导致标签失配；
-- 回撤的旧档位迁移使用统一默认描边色，保持既有单色外观。
+- 档位身份是数组索引 `level:<index>`；比例可编辑，标签不会因改比例失配；
+- 回撤的旧档位迁移按比例取色，保持与默认梯子一致的外观。
 
 ## 多空计划
 
@@ -43,10 +37,12 @@ P0 的三类工具直接服务交易决策：量价格/时间、规划风险收�
 
 ## Fib 扩展
 
+- `fib-retracement`：2 锚点，`reverse=false` 时 0 档在第二个锚点，`true` 时在第一个锚点。
 - `fib-extension`：2 锚点，`price = A + ratio × (B - A)`。
 - `fib-extension-trend`：3 锚点，`price = C + ratio × (B - A)`。
-- 三者共用 `shape/levelGeometry.ts`：档位价格先插值，再统一 `yOf(price)`；档位线覆盖参与锚点的时间范围（二点扩展为 A/B，趋势扩展为 A/B/C），不向右无限延伸。
-- 默认档位共用 `shape/fib.ts` 的比例→颜色表；回撤不再单色，趋势扩展的 1.618 / 2.618 与二点扩展对齐。旧 `number[]` 迁移也按比例取色，未知比例才回落到调色板。
+- 三者共用 `shape/levelGeometry.ts`：档位价格先插值，再统一 `yOf(price)`；档位线覆盖参与锚点的时间范围（二点扩展为 A/B，趋势扩展为 A/B/C），声明 `extend` 时再扩到绘图区边缘。
+- 默认档位共用 `shape/fib.ts` 的完整梯子与比例→颜色表；未启用档位保留在列表里。扩展与趋势扩展的最外一档单独取紫色。旧 `number[]` 迁移也按比例取色，未知比例才回落到调色板。
+- 显示参数 `showRatios` / `showPrices` / `background` / `labelSide` 只影响文字与填充，不改变档位价格。
 - `priceRange` 包含所有启用档位的投影价格，自动缩放不会漏掉目标位。
 
 ## 不做的事

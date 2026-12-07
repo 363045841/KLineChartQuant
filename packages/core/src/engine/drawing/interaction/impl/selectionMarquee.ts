@@ -3,7 +3,7 @@
 import type { DrawingViewportPort } from '@/controllers/types.js'
 import { rectFromPoints, segmentIntersectsRect } from '@/foundation/geometry/index.js'
 import type { DrawingPrimitive } from '@/foundation/plugin/index.js'
-import type { ColorTokens } from '@/foundation/tokens/index.js'
+import { withAlpha, type ColorTokens } from '@/foundation/tokens/index.js'
 import type { DrawingObject } from '../../types.js'
 import type { DrawingSelectionMarquee } from '../types.js'
 import type { HitTester } from './HitTester.js'
@@ -38,7 +38,10 @@ export function createSelectionMarqueePrimitives(
       kind: 'area',
       points: [topLeft, topRight, bottomRight, bottomLeft],
       closed: true,
-      style: { stroke: colors.selectionStroke, fill: colors.selectionFill, fillOpacity: 0.15 },
+      style: {
+        stroke: colors.selectionStroke,
+        fill: withAlpha(colors.selectionFill, 0.15),
+      },
     },
     { kind: 'line', a: topLeft, b: topRight, style: borderStyle },
     { kind: 'line', a: topRight, b: bottomRight, style: borderStyle },

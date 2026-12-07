@@ -7,6 +7,9 @@ import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createDrawingTemplateStore } from '../impl/indexedDbTemplateStore.js'
+import { applyDrawingSettings, drawingSettingsSchemaFor } from '../../model/impl/drawingSettings.js'
+import { createDrawingObject } from '../../__tests__/helpers/drawingTestKit.js'
+import { templateSettingsFor } from '../impl/templateMapping.js'
 
 const DATABASE_NAME = '@363045841yyt/klinechart-drawing-templates'
 
@@ -32,6 +35,29 @@ afterEach(async () => {
 })
 
 describe('createDrawingTemplateStore', () => {
+  it('升级 V1 模板并用同一次设置写入恢复样式与已有标签位置', async () => {
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open(DATABASE_NAME, 1)
+      request.onupgradeneeded = () => request.result.createObjectStore('templates').put([
+        { name: '旧模板', style: { stroke: '#abcdef', strokeWidth: 3 }, labelPosition: 'end' },
+        { name: '当前模板', settings: { 'style.stroke': '#123456' } },
+      ], 'trend-line')
+      request.onerror = () => reject(request.error)
+      request.onsuccess = () => {
+        request.result.close()
+        resolve()
+      }
+    })
+    const templates = await store.list('trend-line')
+    expect(templates).toHaveLength(2)
+    const drawing = createDrawingObject({ id: 'line', kind: 'trend-line', labels: { line: { text: '保留', position: 'start', side: 'below' } } })
+    const patch = templateSettingsFor(templates[0]!, drawingSettingsSchemaFor([drawing]))
+    const applied = applyDrawingSettings(drawing, patch)
+    expect(applied.style).toMatchObject({ stroke: '#abcdef', strokeWidth: 3 })
+    expect(applied.labels?.line).toEqual({ text: '保留', position: 'end', side: 'below' })
+    expect(templates[1]?.settings).toEqual({ 'style.stroke': '#123456' })
+  })
+
   it('按图元类型完成新增、同名替换与删除，且不影响其他类型', async () => {
     const rectangle = {
       name: '红框',

@@ -7,6 +7,7 @@
 import { migrateLegacyInstrument, migrateLegacyPeriod } from '@/data/provider/legacyPeriods.js'
 import { isInstrumentDescriptor } from '@/data/symbolSpecGuard.js'
 import { ensureStore } from '@/foundation/persistence/migration/impl/database.js'
+import { migrateStore } from '@/foundation/persistence/migration/impl/storeMigration.js'
 import type {
   DatabaseDefinition,
   StoreDefinition,
@@ -43,23 +44,6 @@ function migrateTrigger(value: unknown): unknown {
   if (!isRecord(value) || typeof value.period !== 'string') return value
   const period = migrateLegacyPeriod(value.period)
   return period === value.period ? value : { ...value, period }
-}
-
-/** 在升级事务内逐条改写一个 store；没有变化的记录不重写。 */
-function migrateStore(
-  transaction: IDBTransaction,
-  name: string,
-  migrate: (value: unknown) => unknown,
-): void {
-  const request = transaction.objectStore(name).openCursor()
-  request.onsuccess = () => {
-    const cursor = request.result
-    if (cursor === null) return
-    const value: unknown = cursor.value
-    const next = migrate(value)
-    if (next !== value) cursor.update(next)
-    cursor.continue()
-  }
 }
 
 export const alertDatabase: DatabaseDefinition = {

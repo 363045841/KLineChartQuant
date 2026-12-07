@@ -1,9 +1,6 @@
 /** 预览只构造统一图形模型；锚点使用公开坐标服务已经解析的绝对时间。 */
 
-import type { DrawingStyle } from '@363045841yyt/klinechart-plot-contracts'
-import { DEFAULT_DRAWING_FILL_OPACITY } from '@/foundation/tokens/index.js'
 import type { InteractionDrawingAnchor } from '../../geometry/types.js'
-import { drawingSupportsFill } from '../../model/impl/drawingKindSpecs.js'
 import { materializeDrawingAnchors } from '../../model/impl/materializeAnchors.js'
 import { PREVIEW_ID } from '../../session/impl/DrawingSessionOverlay.js'
 import { requireDrawingType } from '../../shape/registry.js'
@@ -31,12 +28,6 @@ function toPersistedAnchor(
     return { id, type: 'vertical', time: anchor.time }
   }
   return { id, type: 'point', time: anchor.time, price: anchor.price }
-}
-
-/** 预览样式取形状自身的默认样式；支持填充的种类补上缺省透明度。 */
-function previewStyle(kind: DrawingKind): DrawingStyle {
-  const style = requireDrawingType(kind).styleSpec().defaults()
-  return drawingSupportsFill(kind) ? { ...style, fillOpacity: DEFAULT_DRAWING_FILL_OPACITY } : style
 }
 
 /**
@@ -71,11 +62,13 @@ export class PreviewRenderer {
       id: PREVIEW_ID,
       kind,
       paneId,
+      workspaceId,
       visible: true,
       anchors: this.materializeIfComplete(kind, anchors),
       params: { ...type.params.defaults() },
-      labels: type.defaultLabels() ?? {},
-      style: previewStyle(kind),
+      style: type.styleSpec().defaults(),
+      text: type.defaultText?.(),
+      extend: type.defaultExtend,
       ...identity,
     })
 

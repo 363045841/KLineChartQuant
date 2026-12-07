@@ -44,7 +44,7 @@ import type {
 } from '../../types.js'
 import { resolveDrawingRenderAxis } from './drawingAxis.js'
 import { intersectsDrawingRange } from './drawingExtent.js'
-import { LINE_LABEL_BASELINE } from './labelLayout.js'
+import { lineLabelBaseline } from './labelLayout.js'
 
 type MutableDrawingFrameProjection = {
   primitives: DrawingPrimitive[]
@@ -74,6 +74,15 @@ function createProjection(context: RenderContext): DrawingProjection {
     ),
     plotWidth: context.viewport.plotWidth,
     paneHeight: context.pane.height,
+    measureText: (text, fontSize) => {
+      const measure = (context as { measureContext?: CanvasRenderingContext2D }).measureContext
+      if (!measure) return Math.max(12, text.length * fontSize * 0.6)
+      measure.save()
+      measure.font = `${fontSize}px sans-serif`
+      const width = measure.measureText(text).width
+      measure.restore()
+      return width
+    },
     scrollLeft: context.viewport.scrollLeft,
     xOf: (index) => context.coordinates.logicalToX(index) ?? Number.NaN,
     yOf: (price) => context.coordinates.priceToY(price) ?? Number.NaN,
@@ -221,7 +230,7 @@ function attachDrawingLabels(
         ...label,
         ...(primitive.kind === PRIMITIVE_KIND.area || primitive.kind === PRIMITIVE_KIND.polyline
           ? {}
-          : { baseline: LINE_LABEL_BASELINE }),
+          : { baseline: lineLabelBaseline(label.side) }),
       },
     }
   })

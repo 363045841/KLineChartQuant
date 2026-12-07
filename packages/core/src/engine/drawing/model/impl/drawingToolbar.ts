@@ -1,8 +1,8 @@
 /**
- * 绘图工具栏布局：大类 → section → 工具。
+ * 绘图工具栏布局：一级大类 → section → 工具。
  *
- * 工具归属由 `DrawingType.group`（section）声明，section 到工具栏大类的映射只在这里维护；
- * 工具顺序沿用注册表顺序，Vue 只负责标题与图标，不再维护第二份工具清单。
+ * 分组身份、标题与顺序只在这里维护；工具归属由 DrawingType.group 指向 section，
+ * 渲染层只按 id 绑定图标，不再维护第二份标题表。
  */
 
 import { BUILTIN_DRAWING_TYPES } from '../../shape/registry.js'
@@ -10,7 +10,16 @@ import type { DrawingGroupId } from '../../shape/types.js'
 import type { DrawingKind } from '../../types.js'
 
 /** 工具栏一级大类。 */
-export type DrawingToolbarGroupId = 'lines' | 'fibonacci-gann' | 'patterns' | 'measure' | 'shapes'
+export type DrawingToolbarGroupId =
+  | 'lines'
+  | 'fibonacci-gann'
+  | 'patterns'
+  | 'measure'
+  | 'shapes'
+  | 'annotations'
+  | 'priceaction'
+  | 'geometry'
+  | 'stamps'
 
 /** 工具栏里的一个工具。 */
 export interface DrawingToolbarTool {
@@ -21,43 +30,103 @@ export interface DrawingToolbarTool {
 /** 工具栏大类里的一个 section。 */
 export interface DrawingToolbarSection {
   readonly id: DrawingGroupId
+  readonly title: string
   readonly tools: readonly DrawingToolbarTool[]
 }
 
-/** 工具栏一级大类；展开菜单按 section 渲染分组标题。 */
+/** 一级大类；展开菜单按 section 渲染分组标题。 */
 export interface DrawingToolbarGroup {
   readonly id: DrawingToolbarGroupId
+  readonly title: string
   readonly sections: readonly DrawingToolbarSection[]
 }
 
-interface ToolbarGroupLayout {
+/** 分组目录：唯一声明一级菜单、section 的标题与归属。 */
+export const DRAWING_TOOLBAR_CATALOG: ReadonlyArray<{
   readonly id: DrawingToolbarGroupId
-  readonly sections: readonly DrawingGroupId[]
-}
-
-/** 一级大类到 section 的唯一映射；顺序即工具栏顺序。 */
-const TOOLBAR_LAYOUT: readonly ToolbarGroupLayout[] = [
-  { id: 'lines', sections: ['lines', 'channels'] },
-  { id: 'fibonacci-gann', sections: ['fibonacci', 'gann'] },
-  { id: 'patterns', sections: ['patterns', 'elliott', 'harmonics'] },
-  { id: 'measure', sections: ['measure'] },
-  { id: 'shapes', sections: ['shapes', 'annotations'] },
-]
+  readonly title: string
+  readonly sections: ReadonlyArray<{ readonly id: DrawingGroupId; readonly title: string }>
+}> = Object.freeze([
+  {
+    id: 'lines',
+    title: '线条',
+    sections: [
+      { id: 'lines', title: '线条' },
+      { id: 'channels', title: '通道' },
+      { id: 'arrows', title: '箭头' },
+      { id: 'pitchforks', title: '叉线' },
+    ],
+  },
+  {
+    id: 'fibonacci-gann',
+    title: '斐波那契与江恩',
+    sections: [
+      { id: 'fibonacci', title: '斐波那契' },
+      { id: 'gann', title: '江恩' },
+    ],
+  },
+  {
+    id: 'patterns',
+    title: '形态',
+    sections: [
+      { id: 'patterns', title: '基础形态' },
+      { id: 'elliott', title: '艾略特' },
+      { id: 'harmonics', title: '谐波' },
+    ],
+  },
+  {
+    id: 'measure',
+    title: '测量',
+    sections: [{ id: 'measure', title: '测量' }],
+  },
+  {
+    id: 'shapes',
+    title: '形状',
+    sections: [{ id: 'shapes', title: '几何形状' }],
+  },
+  {
+    id: 'annotations',
+    title: '标注',
+    sections: [{ id: 'annotations', title: '标注' }],
+  },
+  {
+    id: 'priceaction',
+    title: '价格行为',
+    sections: [{ id: 'priceaction', title: '价格行为' }],
+  },
+  {
+    id: 'geometry',
+    title: '几何',
+    sections: [{ id: 'geometry', title: '几何' }],
+  },
+  {
+    id: 'stamps',
+    title: '标记',
+    sections: [{ id: 'stamps', title: '标记' }],
+  },
+])
 
 /**
- * 解析工具栏布局：按 section 从注册表取工具，空 section / 空大类直接丢弃。
+ * 解析工具栏布局：空 section / 空大类直接丢弃。
  *
  * @returns 一级大类及其 section 与工具
  */
 export function resolveDrawingToolbar(): readonly DrawingToolbarGroup[] {
-  return TOOLBAR_LAYOUT.map((group) => ({
+  return DRAWING_TOOLBAR_CATALOG.map((group) => ({
     id: group.id,
+    title: group.title,
     sections: group.sections.flatMap((section) => {
-      const tools = BUILTIN_DRAWING_TYPES.filter((type) => type.group === section).map((type) => ({
-        kind: type.kind,
-        label: type.label,
-      }))
-      return tools.length === 0 ? [] : [{ id: section, tools }]
+      const tools = BUILTIN_DRAWING_TYPES.filter((type) => type.group === section.id).map(
+        (type) => ({ kind: type.kind, label: type.label }),
+      )
+      return tools.length === 0 ? [] : [{ id: section.id, title: section.title, tools }]
     }),
   })).filter((group) => group.sections.length > 0)
+}
+
+/** 一级大类的标题；渲染层不再维护第二份。 */
+export function drawingToolbarGroupTitle(id: DrawingToolbarGroupId): string {
+  const group = DRAWING_TOOLBAR_CATALOG.find((candidate) => candidate.id === id)
+  if (!group) throw new Error(`Unknown drawing toolbar group '${id}'.`)
+  return group.title
 }

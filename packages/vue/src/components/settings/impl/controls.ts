@@ -19,6 +19,8 @@ export type SettingsControlLayout = 'inline' | 'block'
 export interface SettingsControlDefinition {
   readonly component: Component
   readonly layout: SettingsControlLayout
+  readonly field?: boolean
+  readonly drawing?: boolean
 }
 
 /** 全部设置 kind 的唯一注册表；SettingsFieldRow 不再判断 kind。 */
@@ -28,11 +30,12 @@ export const SETTINGS_CONTROLS: Readonly<Record<SettingKind, SettingsControlDefi
     number: { component: SettingsNumber, layout: 'inline' },
     select: { component: SettingsSelect, layout: 'inline' },
     lineStyle: { component: SettingsSelect, layout: 'inline' },
-    color: { component: SettingsColor, layout: 'inline' },
+    color: { component: SettingsColor, layout: 'inline', drawing: true },
     text: { component: SettingsText, layout: 'inline' },
     textarea: { component: SettingsTextarea, layout: 'block' },
     levelList: { component: LevelListField, layout: 'block' },
-    labels: { component: LabelsField, layout: 'block' },
+    labels: { component: LabelsField, layout: 'block', field: false, drawing: true },
     points: { component: PointsField, layout: 'block' },
-    timeframe: { component: TimeframeField, layout: 'inline' },
+    positionLevels: { component: PointsField, layout: 'block' },
+    timeframe: { component: TimeframeField, layout: 'inline', field: false },
   })

@@ -44,7 +44,10 @@ function legacyLineTargets(
   drawing: DrawingObject,
   params: Record<string, unknown>,
 ): readonly DrawingLabelTarget[] {
-  if (drawing.kind === 'fib-retracement') return drawingLabelTargets('fib-retracement', params)
+  if (drawing.kind === 'fib-retracement') {
+    const levels = params.levels as readonly { ratio: number }[]
+    return levels.map((level) => `level:${level.ratio}` as const)
+  }
   if (drawing.kind !== 'rectangle') {
     const composite = LEGACY_COMPOSITE_LINE_ORDER[drawing.kind]
     if (composite) return composite
@@ -70,7 +73,7 @@ function migrateDrawing(drawing: DrawingObject): DrawingObject {
 
   const params = migrateDrawingParams(drawing.kind, drawing.params)
   const labels: DrawingLabels = {}
-  const targets = drawingLabelTargets(drawing.kind, params)
+  const targets = drawing.kind === 'label' ? ['inside'] as const : drawingLabelTargets(drawing.kind, params)
   for (const target of targets) {
     const label = readDrawingLabel(stored[target])
     if (label) labels[target] = label
@@ -79,6 +82,11 @@ function migrateDrawing(drawing: DrawingObject): DrawingObject {
     const label = readDrawingLabel(lines?.[index])
     if (label && !labels[target]) labels[target] = label
   })
+  // 旧 Fib 档位标签仍以比例为键；保留下来，交给第 7 版迁移改成索引。
+  for (const [key, value] of Object.entries(stored)) {
+    const label = key.startsWith('level:') ? readDrawingLabel(value) : undefined
+    if (label) labels[key as DrawingLabelTarget] = label
+  }
   const area = readDrawingLabel(areas?.['0'])
   if (area && targets.includes('inside')) labels.inside ??= area
   return { ...drawing, labels }

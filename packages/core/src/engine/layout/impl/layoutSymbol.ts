@@ -10,7 +10,7 @@ export function layoutSymbolFromSpec(spec: SymbolSpec): LayoutSymbolSelection {
 }
 
 /** 旧快照只提取身份和序列选项，缺少分类、交易所或能力与布局恢复无关。 */
-export function migrateLayoutSymbol(value: unknown): LayoutDocument['currentSymbol'] {
+function migrateLayoutSymbol(value: unknown): LayoutDocument['currentSymbol'] {
   if (value === null || value === undefined) return value
   if (typeof value !== 'object' || !('instrument' in value)) return undefined
   const { instrument } = value
@@ -43,7 +43,10 @@ export function migrateLayoutSymbol(value: unknown): LayoutDocument['currentSymb
 }
 
 /** 保留无法转换的旧值，让图表显示错误且允许用户重新选择。 */
-export function withLegacyLayoutSymbol<T extends LayoutDocument>(document: T, value: unknown): T {
+export function withLegacyLayoutSymbol<T extends object>(
+  document: T,
+  value: unknown,
+): T {
   const currentSymbol = migrateLayoutSymbol(value)
   return { ...document, currentSymbol, ...(currentSymbol === undefined && { unreadableSymbol: value }) }
 }

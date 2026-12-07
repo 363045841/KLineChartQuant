@@ -8,6 +8,7 @@
       <BaseInput
         ref="renameInput"
         v-model="draft"
+        live
         variant="inline"
         autocomplete="off"
         :placeholder="renamePlaceholder"

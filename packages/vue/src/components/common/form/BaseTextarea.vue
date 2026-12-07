@@ -2,13 +2,13 @@
   共享多行输入：按内容自增高，没有原生拖拽手柄。
   - 支持 `field-sizing: content`（Baseline 2026）时完全由 CSS 处理；
   - 不支持时用 JS 兜底：输入后按 scrollHeight 设置高度；
-  - 最小/最大高度用行数表示（基于 1lh），超过最大高度后内部滚动。
-  其余属性（placeholder、spellcheck、aria-*、事件）透传到 <textarea>。
+  - 最小/最大高度用行数表示（基于 1lh），超过最大高度后内部滚动；
+  - 默认在 change（失焦）时提交，`live` 用于聊天等受控输入；
+  - 其余属性（placeholder、spellcheck、aria-*、事件）透传到 <textarea>。
 -->
 <template>
   <textarea
     ref="field"
-    v-model="model"
     class="base-textarea"
     :class="[
       `base-textarea--${size}`,
@@ -17,7 +17,9 @@
     ]"
     :rows="minRows"
     :style="sizeVars"
-    @input="resize"
+    :value="model"
+    @input="onInput"
+    @change="onChange"
   />
 </template>
 
@@ -34,8 +36,10 @@
       /** 外观变体：default 为四周描边，underline 只保留下边线。 */
       variant?: 'default' | 'underline'
       size?: 'sm' | 'md'
+      /** 输入即同步；默认 false，失焦才提交。 */
+      live?: boolean
     }>(),
-    { minRows: 3, maxRows: 8, variant: 'default', size: 'md' },
+    { minRows: 3, maxRows: 8, variant: 'default', size: 'md', live: false },
   )
 
   const model = defineModel<string>({ required: true })
@@ -56,6 +60,17 @@
     element.style.height = `${element.scrollHeight}px`
   }
 
+  /** 输入时始终自增高；只有 live 模式同步模型，其余等 change 提交。 */
+  function onInput(): void {
+    resize()
+    if (props.live) model.value = field.value?.value ?? ''
+  }
+
+  /** change（失焦）是表单字段的提交边界。 */
+  function onChange(): void {
+    model.value = field.value?.value ?? ''
+  }
+
   watch(model, () => void nextTick(resize))
   watch(
     () => [props.minRows, props.maxRows],
@@ -71,9 +86,11 @@
     insertAtCursor: (text: string) => {
       const element = field.value
       if (!element) return
-      const start = element.selectionStart ?? model.value.length
+      // 以 DOM 当前文本为基准，未提交的输入也要保留。
+      const current = element.value
+      const start = element.selectionStart ?? current.length
       const end = element.selectionEnd ?? start
-      model.value = `${model.value.slice(0, start)}${text}${model.value.slice(end)}`
+      model.value = `${current.slice(0, start)}${text}${current.slice(end)}`
       void nextTick(() => {
         element.focus()
         const caret = start + text.length

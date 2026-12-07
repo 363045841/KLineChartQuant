@@ -9,6 +9,7 @@ import {
   pointerDown,
   pointerMove,
 } from '../../__tests__/helpers/drawingTestKit'
+import { drawingKindDefaultStyle } from '../../index'
 import { DrawingInteractionController } from '../impl/interaction'
 
 describe('DrawingInteractionController placement', () => {
@@ -67,7 +68,7 @@ describe('DrawingInteractionController placement', () => {
         { timestamp: 500, price: 100 },
         { timestamp: 1_500, price: 120 },
       ],
-      style: { stroke: '#2962ff', strokeWidth: 1, strokeStyle: 'solid' },
+      style: drawingKindDefaultStyle('regression-channel'),
     })
   })
 
@@ -88,7 +89,7 @@ describe('DrawingInteractionController placement', () => {
       kind: 'vertical-line',
       paneId: 'main',
       anchors: [{ timestamp: 3000 }],
-      style: { stroke: '#2962ff', strokeWidth: 1, strokeStyle: 'solid' },
+      style: drawingKindDefaultStyle('vertical-line'),
     })
   })
 
@@ -227,7 +228,7 @@ describe('DrawingInteractionController horizontal anchors', () => {
       kind: 'horizontal-line',
       paneId: 'main',
       anchors: [{ price: 10 }],
-      style: { stroke: '#2962ff', strokeWidth: 1, strokeStyle: 'solid' },
+      style: drawingKindDefaultStyle('horizontal-line'),
     })
   })
 })

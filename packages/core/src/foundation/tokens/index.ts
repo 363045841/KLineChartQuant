@@ -22,15 +22,20 @@ export {
   UI_COLOR_PRESET_ITEMS,
   type UiColorPresetKey,
 } from './colorPresetSettings.js'
+export { multiplyAlpha, withAlpha } from './colorAlpha.js'
 export {
-  DEFAULT_DRAWING_FILL_OPACITY,
+  DEFAULT_DRAWING_FILL_ALPHA,
   DEFAULT_DRAWING_STROKE,
   DRAWING_DIRECTION_COLORS,
   DRAWING_LEVEL_COLORS,
   DRAWING_LEVEL_PALETTE,
   DRAWING_VALIDATION_COLORS,
-  FIB_FILL_OPACITY,
+  FIB_FILL_ALPHA,
 } from './drawingColors.js'
+export {
+  DEFAULT_DRAWING_FONT_SIZE,
+  DEFAULT_DRAWING_STROKE_WIDTH,
+} from './drawingDefaults.js'
 export { darkFoundation, foundationTokens, lightFoundation } from './foundation.js'
 export { mergeTheme } from './mergeTheme.js'
 export { findThemePreset, THEME_PRESETS } from './presets/impl/themePresets.js'

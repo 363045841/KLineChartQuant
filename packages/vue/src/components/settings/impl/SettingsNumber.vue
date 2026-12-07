@@ -1,36 +1,48 @@
-<!-- 数字设置控件：只提交合法有限值，越界与空值保持当前草稿。 -->
+<!-- 数字设置控件：共享输入框 + 数字校验；空值、越界或原生校验失败时回滚当前值。 -->
 <template>
-  <input
-    class="form-control settings-number"
+  <BaseInput
+    ref="input"
+    class="settings-number"
     type="number"
-    :aria-label="field.label"
-    :value="numberValue"
-    :min="field.min"
-    :max="field.max"
-    :step="field.step"
-    @change="onChange"
+    :aria-label="label"
+    :min="field?.min"
+    :max="field?.max"
+    :step="step"
+    :model-value="numberText"
+    @update:model-value="onCommit"
   />
 </template>
 
 <script setup lang="ts">
-  import '@vue-src/components/common/form/form-control.css'
   import '@vue-src/components/settings/impl/settings-controls.css'
 
   import type { SettingField } from '@363045841yyt/klinechart-core'
-  import { computed } from 'vue'
+  import BaseInput from '@vue-src/components/common/form/BaseInput.vue'
+  import { computed, useTemplateRef } from 'vue'
 
-  const props = defineProps<{ field: SettingField; value: unknown; drawing?: unknown }>()
-  const emit = defineEmits<{ update: [value: unknown] }>()
+  const props = defineProps<{
+    field?: SettingField
+    value: unknown
+    /** 复合编辑器直接传控件契约，不必伪造字段。 */
+    label?: string
+    step?: number | 'any'
+  }>()
 
-  const numberValue = computed(() => (typeof props.value === 'number' ? props.value : 0))
+  const emit = defineEmits<{ update: [value: number] }>()
 
-  function onChange(event: Event): void {
-    const input = event.target
-    if (!(input instanceof HTMLInputElement)) return
-    if (!input.validity.valid || !Number.isFinite(input.valueAsNumber)) {
-      input.value = String(numberValue.value)
+  const input = useTemplateRef<InstanceType<typeof BaseInput>>('input')
+
+  const label = computed(() => props.label ?? props.field?.label ?? '')
+  const step = computed(() => props.step ?? props.field?.step ?? 'any')
+  const numberText = computed(() => (typeof props.value === 'number' ? String(props.value) : ''))
+
+  /** 只提交合法有限值；原生校验（min/max/step）失败时恢复显示，不写入模型。 */
+  function onCommit(text: string): void {
+    const value = Number(text)
+    if (text.trim().length === 0 || !Number.isFinite(value) || !input.value?.isValid()) {
+      input.value?.reset()
       return
     }
-    emit('update', input.valueAsNumber)
+    emit('update', value)
   }
 </script>

@@ -183,6 +183,7 @@
                 <div class="field__row">
                   <BaseInput
                     v-model="providerSettings.exaApiKey"
+                    live
                     type="password"
                     autocomplete="new-password"
                     :placeholder="
@@ -396,7 +397,6 @@
       path: 'baseUrl',
       label: text.value.baseUrl,
       kind: 'text',
-      commit: 'blur',
       placeholder: 'https://api.example.com/v1',
     },
     {
@@ -404,7 +404,6 @@
       label: text.value.apiKey,
       kind: 'text',
       secret: true,
-      commit: 'blur',
       placeholder: props.providerSettings.snapshot?.credentialPresent
         ? MASKED_SECRET_PLACEHOLDER
         : text.value.apiKeyPlaceholder,
@@ -413,7 +412,6 @@
       path: 'headers',
       label: text.value.additionalHeaders,
       kind: 'textarea',
-      commit: 'blur',
       placeholder: text.value.additionalHeadersPlaceholder,
     },
   ])

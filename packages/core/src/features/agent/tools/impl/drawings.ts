@@ -9,6 +9,7 @@ import { Type } from 'typebox'
 import {
   AGENT_DRAWING_KINDS,
   type DrawingTimeframeVisibility,
+  allStyleFields,
   drawingLabelTargets,
   getDrawingInputAnchorCount,
 } from '../../../../engine/drawing/index.js'
@@ -44,16 +45,24 @@ const DrawingAnchor = Type.Object(
   { additionalProperties: false },
 )
 
-const DrawingStyleFields = Type.Object({
-  stroke: DrawingColor,
-  strokeWidth: Type.Number({ exclusiveMinimum: 0 }),
-  strokeStyle: Type.Union([Type.Literal('solid'), Type.Literal('dashed'), Type.Literal('dotted')]),
-  fill: DrawingColor,
-  fillOpacity: Type.Number({ minimum: 0, maximum: 1 }),
-  pointRadius: Type.Number({ exclusiveMinimum: 0 }),
-  textColor: DrawingColor,
-  fontSize: Type.Number({ exclusiveMinimum: 0 }),
-})
+/** 由样式目录生成 Agent 可写字段；不再手写第二份范围与枚举。 */
+const DrawingStyleFields = Type.Object(
+  Object.fromEntries([
+    ...allStyleFields().map((field) => {
+      const schema =
+        field.kind === 'color'
+          ? DrawingColor
+          : field.kind === 'number'
+            ? Type.Number({ minimum: field.min, maximum: field.max })
+            : field.kind === 'boolean'
+              ? Type.Boolean()
+              : Type.Union(field.options.map((option) => Type.Literal(option.value)))
+      return [field.path, schema]
+    }),
+    /** 脚本专用点半径；不是设置面板字段。 */
+    ['pointRadius', Type.Number({ exclusiveMinimum: 0 })],
+  ]),
+)
 
 const DrawingStyle = Type.Partial(DrawingStyleFields)
 const DrawingParams = Type.Record(Type.String(), Type.Unknown(), {
@@ -73,7 +82,7 @@ const labelNames = [
   ...new Set(AGENT_DRAWING_KINDS.flatMap((kind) => drawingLabelTargets(kind))),
 ].filter((target) => !target.startsWith('level:'))
 const DrawingLabels = Type.Record(
-  Type.String({ pattern: `^(?:${labelNames.join('|')}|level:-?\\d+(?:\\.\\d+)?(?:e[+-]?\\d+)?)$` }),
+  Type.String({ pattern: `^(?:${labelNames.join('|')}|level:\\d+)$` }),
   Type.Union([DrawingLabel, Type.Null()]),
   {
     additionalProperties: false,
@@ -146,7 +155,7 @@ interface DrawingsWriteInput {
   readonly row?: number
   readonly kind?: (typeof AGENT_DRAWING_KINDS)[number]
   readonly anchors?: ReadonlyArray<{ readonly time?: string; readonly price?: number }>
-  readonly style?: Readonly<Record<string, string | number | undefined>>
+  readonly style?: Readonly<Record<string, string | number | boolean | undefined>>
   readonly params?: Readonly<Record<string, unknown>>
   readonly labels?: ChartAgentDrawingPatch['labels']
   readonly visible?: boolean
@@ -154,6 +163,25 @@ interface DrawingsWriteInput {
   readonly zIndex?: number
   readonly timeframeVisibility?: TimeframeVisibilityInput
   readonly drawingId?: string
+}
+
+/** 可选的图元通用字段；未提供的字段不进入 create/patch。 */
+type OptionalDrawingFields = {
+  visible?: boolean
+  locked?: boolean
+  zIndex?: number
+  timeframeVisibility?: DrawingTimeframeVisibility
+}
+
+function optionalDrawingFields(args: DrawingsWriteInput): OptionalDrawingFields {
+  return {
+    ...(args.visible === undefined ? {} : { visible: args.visible }),
+    ...(args.locked === undefined ? {} : { locked: args.locked }),
+    ...(args.zIndex === undefined ? {} : { zIndex: args.zIndex }),
+    ...(args.timeframeVisibility === undefined
+      ? {}
+      : { timeframeVisibility: parseVisibility(args.timeframeVisibility) }),
+  }
 }
 
 /** 各 action 接受的字段；扁平 schema 无法表达，因此分发前显式拒绝多余字段。 */
@@ -204,7 +232,7 @@ export const DRAWINGS_WRITE_METADATA: ChartToolMetadata = {
     'delete: drawingId. ' +
     `Anchor shapes by kind: ${describeDrawingAnchorContract()}. ` +
     `Label targets by kind: ${AGENT_DRAWING_KINDS.map((kind) => `${kind} (${drawingLabelTargets(kind).join(', ') || 'none'})`).join('; ')}. ` +
-    'Fibonacci targets use the configured ratio, for example level:0.5 is the 50% line. ' +
+    'Fibonacci label targets use the zero-based level index, for example level:0 is the first configured level. ' +
     'Times are RFC 3339 with an offset in the chart timezone, exactly as drawings_list returns them.',
   effect: 'write',
 }
@@ -266,12 +294,7 @@ export function createDrawingsWriteTool(drawings: ChartAgentDrawingCommands): Ch
             style: args.style,
             ...(args.params === undefined ? {} : { params: args.params }),
             ...(labels === undefined ? {} : { labels }),
-            ...(args.visible === undefined ? {} : { visible: args.visible }),
-            ...(args.locked === undefined ? {} : { locked: args.locked }),
-            ...(args.zIndex === undefined ? {} : { zIndex: args.zIndex }),
-            ...(args.timeframeVisibility === undefined
-              ? {}
-              : { timeframeVisibility: parseVisibility(args.timeframeVisibility) }),
+            ...optionalDrawingFields(args),
           })
           return jsonResult({ drawing: view }, `Created ${view.kind} at row ${view.row}.`)
         }
@@ -281,12 +304,7 @@ export function createDrawingsWriteTool(drawings: ChartAgentDrawingCommands): Ch
             ...(args.style === undefined ? {} : { style: args.style }),
             ...(args.params === undefined ? {} : { params: args.params }),
             ...(args.labels === undefined ? {} : { labels: args.labels }),
-            ...(args.visible === undefined ? {} : { visible: args.visible }),
-            ...(args.locked === undefined ? {} : { locked: args.locked }),
-            ...(args.zIndex === undefined ? {} : { zIndex: args.zIndex }),
-            ...(args.timeframeVisibility === undefined
-              ? {}
-              : { timeframeVisibility: parseVisibility(args.timeframeVisibility) }),
+            ...optionalDrawingFields(args),
           }
           if (Object.keys(patch).length === 0) {
             const writable = ALLOWED_FIELDS.update.filter((field) => field !== 'drawingId')

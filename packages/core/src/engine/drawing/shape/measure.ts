@@ -6,16 +6,16 @@
 
 import { formatDurationText, formatSignedText } from '@/foundation/format/quoteText.js'
 import type { Point } from '@/foundation/geometry/index.js'
-import { DRAWING_DIRECTION_COLORS } from '@/foundation/tokens/index.js'
+import { DRAWING_DIRECTION_COLORS, withAlpha } from '@/foundation/tokens/index.js'
 import type { ResolvedDrawingAnchor, ResolvedDrawingObject } from '../types.js'
 import {
   BaseDrawingType,
+  defaultStyleSpec,
   isPointAnchor,
-  parseBooleanParam,
   pointAnchorSpec,
   projectPoints,
 } from './base.js'
-import { DRAWING_SETTING_TAB } from './settings.js'
+import { defineParams } from './params.js'
 import type {
   AnchorSpec,
   DrawingProjection,
@@ -32,29 +32,10 @@ type MeasureParams = {
   showDate: boolean
 }
 
-const MEASURE_PARAMS: TypedParamsCodec<MeasureParams> = {
-  defaults: () => ({ showPrice: true, showDate: true }),
-  parse: (raw) => ({
-    showPrice: parseBooleanParam('date-price-range', raw, 'showPrice', true),
-    showDate: parseBooleanParam('date-price-range', raw, 'showDate', true),
-  }),
-  fields: () => [
-    {
-      path: 'params.showPrice',
-      label: '显示价格',
-      kind: 'boolean',
-      tab: DRAWING_SETTING_TAB.params,
-      group: '读数',
-    },
-    {
-      path: 'params.showDate',
-      label: '显示时间',
-      kind: 'boolean',
-      tab: DRAWING_SETTING_TAB.params,
-      group: '读数',
-    },
-  ],
-}
+const MEASURE_PARAMS = defineParams('date-price-range', {
+  showPrice: { label: '显示价格', kind: 'boolean', defaultValue: true, group: '读数' },
+  showDate: { label: '显示时间', kind: 'boolean', defaultValue: true, group: '读数' },
+})
 
 /** 读取锚点的绝对时间；脚本索引锚点可能没有时间。 */
 function anchorTimeMs(anchor: ResolvedDrawingAnchor): number | null {
@@ -75,6 +56,11 @@ export class DatePriceRangeType extends BaseDrawingType {
 
   protected override paramsCodec(): TypedParamsCodec<MeasureParams> {
     return MEASURE_PARAMS
+  }
+
+  /** 方向色由几何派生，填充色不是可编辑样式，避免控件改了没反应。 */
+  override styleSpec() {
+    return defaultStyleSpec({ fill: false })
   }
 
   override anchorSpec(): AnchorSpec {
@@ -103,11 +89,11 @@ export class DatePriceRangeType extends BaseDrawingType {
       { x: left, y: bottom },
     ]
     const areas: ShapeArea[] = [
-      { points: box, role: 'fill', style: { fill: color, fillOpacity: 0.12 } },
+      { points: box, role: 'fill', style: { fill: withAlpha(color, 0.12) } },
     ]
     const outlines: ShapeOutline[] = [{ points: box, closed: true }]
 
-    const params = MEASURE_PARAMS.parse(drawing.params)
+    const params = drawing.params as MeasureParams
     const lines: string[] = []
     if (params.showPrice) {
       const delta = second.price - first.price
@@ -133,7 +119,6 @@ export class DatePriceRangeType extends BaseDrawingType {
           point: { x: (left + right) / 2, y: startY + index * lineHeight },
           align: 'center',
           baseline: 'middle',
-          style: { textColor: color },
         })
       })
     }

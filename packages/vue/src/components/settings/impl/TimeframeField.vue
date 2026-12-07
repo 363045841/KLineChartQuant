@@ -4,19 +4,20 @@
     <div class="timeframe-field__mode">
       <SettingsSelect :value="mode" :options="MODE_OPTIONS" fill @update="setMode" />
     </div>
-    <input
+    <BaseInput
       v-if="mode !== 'all'"
-      class="form-control timeframe-field__period"
-      :value="period"
+      class="timeframe-field__period"
+      :model-value="period"
       placeholder="例如 1D"
       aria-label="参考周期"
-      @change="setPeriod(stringValue($event))"
+      @update:model-value="setPeriod"
     />
   </div>
 </template>
 
 <script setup lang="ts">
   import type { DrawingTimeframeVisibility } from '@363045841yyt/klinechart-core/engine/drawing'
+  import BaseInput from '@vue-src/components/common/form/BaseInput.vue'
   import { computed } from 'vue'
   import SettingsSelect from './SettingsSelect.vue'
 
@@ -28,9 +29,7 @@
   ] as const
 
   const props = defineProps<{
-    field?: unknown
     value?: unknown
-    drawing?: unknown
   }>()
   const emit = defineEmits<{ update: [value: unknown] }>()
 
@@ -65,9 +64,5 @@
   function setPeriod(value: string): void {
     if (mode.value === 'all' || value.length === 0) return
     emit('update', { mode: mode.value, period: value })
-  }
-
-  function stringValue(event: Event): string {
-    return (event.target as HTMLInputElement).value
   }
 </script>

@@ -2,6 +2,7 @@
   <div class="composer__input agent-raised-surface">
       <BaseTextarea
         class="composer__textarea"
+        live
         :model-value="draft"
         :max-rows="6"
         :placeholder="text.composerPlaceholder"

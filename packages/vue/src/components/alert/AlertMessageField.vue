@@ -27,7 +27,7 @@
       </DropMenu>
     </div>
 
-    <BaseTextarea ref="field" v-model="model" :min-rows="3" :max-rows="6" />
+    <BaseTextarea ref="field" v-model="model" live :min-rows="3" :max-rows="6" />
 
     <div v-if="preview !== undefined" class="alert-message__preview">
       <div class="alert-message__preview-head">

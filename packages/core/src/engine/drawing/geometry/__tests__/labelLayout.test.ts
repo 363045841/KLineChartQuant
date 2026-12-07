@@ -98,10 +98,14 @@ describe('resolveRectLabelLayout', () => {
 })
 
 describe('resolveFibLabelLayout', () => {
-  it('places the level text above the left start point', () => {
-    expect(resolveFibLabelLayout(100, 50)).toEqual({
-      point: { x: 100, y: 50 - FIB_LABEL_GAP },
+  it.each([
+    ['left', 100, 'left'],
+    ['right', 300, 'right'],
+  ] as const)('places the level text above the %s end', (side, x, align) => {
+    expect(resolveFibLabelLayout(100, 300, 50, side)).toEqual({
+      point: { x, y: 50 - FIB_LABEL_GAP },
       baseline: 'bottom',
+      align,
     })
   })
 })

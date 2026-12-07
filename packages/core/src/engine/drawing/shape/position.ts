@@ -12,22 +12,22 @@ import {
   formatQuantityText,
   formatSignedText,
 } from '@/foundation/format/quoteText.js'
-import { DRAWING_DIRECTION_COLORS } from '@/foundation/tokens/index.js'
+import { DRAWING_DIRECTION_COLORS, withAlpha } from '@/foundation/tokens/index.js'
 import type {
-  DrawingKind,
   PersistedDrawingAnchor,
   PointDrawingAnchor,
   ResolvedDrawingObject,
 } from '../types.js'
 import {
   BaseDrawingType,
+  defaultStyleSpec,
   invalidDrawingParams,
   isPointAnchor,
-  parseBooleanParam,
   pointSlot,
   projectPoint,
 } from './base.js'
 import { DRAWING_SETTING_TAB } from './settings.js'
+import { defineParams } from './params.js'
 import type {
   AnchorSlot,
   AnchorSpec,
@@ -43,73 +43,40 @@ import type {
 type PositionParams = {
   accountBalance: number
   riskPercent: number
+  showText: boolean
+  showHeader: boolean
+  showLossSize: boolean
+  showTargetLabel: boolean
+  showStopLabel: boolean
   showPrices: boolean
-  showLabels: boolean
+  profitColor: string
+  lossColor: string
 }
 
-/** 解析有限数字参数；越界直接报错。 */
-function parseNumber(
-  kind: DrawingKind,
-  raw: Readonly<Record<string, unknown>>,
-  key: string,
-  fallback: number,
-  min: number,
-  max: number,
-): number {
-  const value = raw[key]
-  if (value === undefined) return fallback
-  if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max) {
-    invalidDrawingParams(kind, `${key} must be a finite number between ${min} and ${max}.`)
-  }
-  return value
-}
-
+const positionParams = defineParams('position', {
+  accountBalance: { label: '账户余额', kind: 'number', defaultValue: 10_000, min: 0, max: 1e15, step: 100, group: '仓位' },
+  riskPercent: { label: '风险百分比', kind: 'number', defaultValue: 1, min: 0, max: 100, step: 0.1, group: '仓位' },
+  showText: { label: '显示文字', kind: 'boolean', defaultValue: true, group: '读数' },
+  showHeader: { label: '显示方向及盈亏比', kind: 'boolean', defaultValue: true, group: '读数' },
+  showLossSize: { label: '显示亏损及数量', kind: 'boolean', defaultValue: true, group: '读数' },
+  showTargetLabel: { label: '显示目标', kind: 'boolean', defaultValue: true, group: '读数' },
+  showStopLabel: { label: '显示止损', kind: 'boolean', defaultValue: true, group: '读数' },
+  showPrices: { label: '显示档位价格', kind: 'boolean', defaultValue: false, group: '读数' },
+  profitColor: { label: '盈利区颜色', kind: 'color', defaultValue: DRAWING_DIRECTION_COLORS.up, group: '配色' },
+  lossColor: { label: '亏损区颜色', kind: 'color', defaultValue: DRAWING_DIRECTION_COLORS.down, group: '配色' },
+})
 const POSITION_PARAMS: TypedParamsCodec<PositionParams> = {
-  defaults: () => ({
-    accountBalance: 10_000,
-    riskPercent: 1,
-    showPrices: true,
-    showLabels: true,
-  }),
-  parse: (raw) => ({
-    accountBalance: parseNumber('position', raw, 'accountBalance', 10_000, 0, 1e15),
-    riskPercent: parseNumber('position', raw, 'riskPercent', 1, 0, 100),
-    showPrices: parseBooleanParam('position', raw, 'showPrices', true),
-    showLabels: parseBooleanParam('position', raw, 'showLabels', true),
-  }),
+  ...positionParams,
   fields: () => [
+    ...positionParams.fields(),
     {
-      path: 'params.accountBalance',
-      label: '账户余额',
-      kind: 'number',
-      min: 0,
-      step: 100,
+      path: 'anchors',
+      label: '价位',
+      kind: 'positionLevels',
       tab: DRAWING_SETTING_TAB.params,
-      group: '仓位',
-    },
-    {
-      path: 'params.riskPercent',
-      label: '风险百分比',
-      kind: 'number',
-      min: 0,
-      max: 100,
-      step: 0.1,
-      tab: DRAWING_SETTING_TAB.params,
-      group: '仓位',
-    },
-    {
-      path: 'params.showPrices',
-      label: '显示价格',
-      kind: 'boolean',
-      tab: DRAWING_SETTING_TAB.params,
-      group: '读数',
-    },
-    {
-      path: 'params.showLabels',
-      label: '显示读数',
-      kind: 'boolean',
-      tab: DRAWING_SETTING_TAB.params,
-      group: '读数',
+      group: '价位',
+      persistable: false,
+      batchable: false,
     },
   ],
 }
@@ -184,9 +151,16 @@ export class PositionType extends BaseDrawingType {
   readonly kind = 'position' as const
   readonly label = '多空计划'
   readonly group = 'measure'
+  /** 入场/止损/目标由专用控件写锚点，不暴露通用点位页签。 */
+  override readonly pointsEditable = false
 
   protected override paramsCodec(): TypedParamsCodec<PositionParams> {
     return POSITION_PARAMS
+  }
+
+  /** 盈亏区颜色是语义参数；不再暴露会被几何覆盖的通用 fill。 */
+  override styleSpec() {
+    return defaultStyleSpec({ fill: false })
   }
 
   /** 两个输入锚点（entry / target）物化为 entry / stop / target 三个自由点锚点。 */
@@ -241,16 +215,15 @@ export class PositionType extends BaseDrawingType {
     const stopY = projection.yOf(stopAnchor.price)
     if (!Number.isFinite(stopY)) return null
 
-    const params = POSITION_PARAMS.parse(drawing.params)
+    const params = drawing.params as PositionParams
     const entryY = entryPoint.y
     const targetY = targetPoint.y
     const left = Math.min(entryPoint.x, targetPoint.x)
     const right = Math.max(entryPoint.x, targetPoint.x)
     const centerX = (left + right) / 2
     const long = targetAnchor.price >= entryAnchor.price
-    const directionColor = long ? DRAWING_DIRECTION_COLORS.up : DRAWING_DIRECTION_COLORS.down
-    const profitColor = DRAWING_DIRECTION_COLORS.up
-    const riskColor = DRAWING_DIRECTION_COLORS.down
+    const profitColor = params.profitColor
+    const riskColor = params.lossColor
 
     const areas: ShapeArea[] = []
     if (stopY !== entryY) {
@@ -262,7 +235,7 @@ export class PositionType extends BaseDrawingType {
           { x: left, y: stopY },
         ],
         role: 'fill',
-        style: { fill: riskColor, fillOpacity: 0.13 },
+        style: { fill: withAlpha(riskColor, 0.13) },
       })
     }
     if (targetY !== entryY) {
@@ -274,7 +247,7 @@ export class PositionType extends BaseDrawingType {
           { x: left, y: targetY },
         ],
         role: 'fill',
-        style: { fill: profitColor, fillOpacity: 0.13 },
+        style: { fill: withAlpha(profitColor, 0.13) },
       })
     }
 
@@ -285,7 +258,7 @@ export class PositionType extends BaseDrawingType {
     ]
 
     const texts: ShapeText[] = []
-    if (params.showLabels) {
+    if (params.showText) {
       const risk = Math.abs(entryAnchor.price - stopAnchor.price)
       const reward = Math.abs(targetAnchor.price - entryAnchor.price)
       const rr = risk > 0 ? reward / risk : 0
@@ -297,35 +270,38 @@ export class PositionType extends BaseDrawingType {
       const stopText = `Stop ${formatSignedText(-riskPercent)}%${params.showPrices ? ` @ ${formatPriceText(stopAnchor.price)}` : ''}`
       const loss = (params.accountBalance * params.riskPercent) / 100
       const size = risk > 0 ? loss / risk : 0
-      texts.push(
-        {
+      if (params.showHeader) {
+        texts.push({
           value: `${long ? 'LONG' : 'SHORT'} · R:R ${rr.toFixed(2)}`,
           point: { x: centerX, y: topY - 20 },
           align: 'center',
           baseline: 'bottom',
-          style: { textColor: directionColor },
-        },
-        {
+        })
+      }
+      if (params.showLossSize) {
+        texts.push({
           value: `亏损 ${formatPriceText(loss)} · 数量 ${formatQuantityText(size)}`,
           point: { x: centerX, y: topY - 4 },
           align: 'center',
           baseline: 'bottom',
-        },
-        {
+        })
+      }
+      if (params.showTargetLabel) {
+        texts.push({
           value: targetText,
           point: { x: centerX, y: (entryY + targetY) / 2 },
           align: 'center',
           baseline: 'middle',
-          style: { textColor: profitColor },
-        },
-        {
+        })
+      }
+      if (params.showStopLabel) {
+        texts.push({
           value: stopText,
           point: { x: centerX, y: (entryY + stopY) / 2 },
           align: 'center',
           baseline: 'middle',
-          style: { textColor: riskColor },
-        },
-      )
+        })
+      }
     }
 
     return {

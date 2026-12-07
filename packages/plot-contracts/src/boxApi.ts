@@ -149,7 +149,6 @@ export function createDrawingBoxApi(
         strokeWidth: drawingWidth(width, 0),
         strokeStyle: stroke,
         fill: background,
-        fillOpacity: 1,
         // 未指定文字颜色时跟随描边，由渲染端的 textColor ?? stroke 处理。
         ...(textColor === undefined ? {} : { textColor }),
         fontSize: drawingWidth(size),

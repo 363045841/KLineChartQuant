@@ -12,6 +12,7 @@
         <BaseInput
           v-bind="controlAttrs"
           v-model="name"
+          live
           variant="underline"
           maxlength="40"
           autocomplete="off"
