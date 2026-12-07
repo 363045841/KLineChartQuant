@@ -2114,6 +2114,8 @@
     flex: 1 1 auto;
     min-width: 0;
     min-height: 0;
+    box-sizing: border-box;
+    padding-inline-end: calc(var(--klc-space-4, 4px) + var(--klc-space-2, 2px));
     display: flex;
     flex-direction: column;
     gap: 0;

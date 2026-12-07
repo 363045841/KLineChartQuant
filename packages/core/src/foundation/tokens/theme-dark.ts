@@ -49,10 +49,10 @@ export const darkTheme: Theme = {
     axisText: darkInterfaceColors.muted,
     axisLine: darkInterfaceColors.border,
     axisTick: darkInterfaceColors.border,
-    gridMajor: '#24272E',
-    gridMinor: '#1D2026',
+    gridMajor: '#222630',
+    gridMinor: '#1B1E26',
     tradingDaySeparator: '#4A9EFF',
-    crosshairLine: '#686C72',
+    crosshairLine: '#757E91',
     crosshairLabelBg: darkInterfaceColors.controlBackground, // 深色下用中灰而非近白，避免标签在轴上形成刺眼亮块；文字取浅色保证对比度。
     crosshairLabelText: darkInterfaceColors.text,
     selectionFill: '#4A9EFF33',
@@ -253,7 +253,7 @@ export const darkTheme: Theme = {
     ui: {
       background: darkInterfaceColors.background,
       surface: darkInterfaceColors.surface,
-      surroundBackground: '#191A1E', // 图表周围的工作区背景：标题栏、工具栏、侧边栏与面板外壳。
+      surroundBackground: '#1B1E24', // 图表周围的工作区背景：标题栏、工具栏、侧边栏与面板外壳。
       // 活动标签的填充：与标题栏同色，边界只由栏内 SVG 轮廓负责。
       tabActiveBackground: darkInterfaceColors.tabActiveBackground,
       noticeBackground: darkInterfaceColors.noticeBackground,

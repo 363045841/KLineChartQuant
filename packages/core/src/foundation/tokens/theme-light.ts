@@ -50,14 +50,14 @@ export const lightTheme: Theme = {
     axisText: lightInterfaceColors.muted,
     axisLine: lightInterfaceColors.border,
     axisTick: lightInterfaceColors.border,
-    gridMajor: '#E8E8E8',
-    gridMinor: '#F2F2F2',
+    gridMajor: '#E5E9F0',
+    gridMinor: '#EEF1F6',
     tradingDaySeparator: '#2563EB',
-    crosshairLine: '#8C8C8C',
+    crosshairLine: '#64748B',
     crosshairLabelBg: lightInterfaceColors.text,
     crosshairLabelText: lightInterfaceColors.background,
-    selectionFill: '#17171733', // = interface.accent at alpha 0.2；图表选区与界面强调色同源。
-    selectionStroke: '#171717',
+    selectionFill: '#0F131A33', // = interface.accent at alpha 0.2；图表选区与界面强调色同源。
+    selectionStroke: '#0F131A',
     tooltipBg: lightInterfaceColors.surface,
     tooltipText: lightInterfaceColors.text,
     tooltipBorder: lightInterfaceColors.border,
@@ -259,7 +259,7 @@ export const lightTheme: Theme = {
     agent: {
       composerControlBackground: lightInterfaceColors.controlBackground,
       composerControlHover: lightInterfaceColors.hover,
-      userMessage: '#EAEAEE',
+      userMessage: '#E4E8F0',
       backdrop: 'rgba(0, 0, 0, 0.35)',
       panelShadow: 'rgba(0, 0, 0, 0.2)',
     },
