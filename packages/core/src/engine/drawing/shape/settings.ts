@@ -6,7 +6,7 @@
  */
 
 import type { SettingField, SettingOption } from '@/foundation/settings/index.js'
-import type { StyleSpec } from './style.js'
+import { DRAWING_TEXT_STYLE_GROUP, type StyleSpec } from './style.js'
 
 /** 图元设置页签；UI 只认这些声明，不再自行拼 tab。 */
 export const DRAWING_SETTING_TAB = {
@@ -25,13 +25,15 @@ const DRAWING_EXTEND_OPTIONS: readonly SettingOption[] = [
   { value: 'both', label: '两端延伸' },
 ]
 
-/** 把样式字段声明映射成设置字段；约束与默认值来自同一份声明。 */
+/** 把样式字段声明映射成设置字段；文字外观和内容共用文本页，其余走样式页。 */
 function styleSettingField(field: StyleSpec['fields'][number]): SettingField {
   return {
     path: `style.${field.path}`,
     label: field.label,
     kind: field.kind,
-    tab: DRAWING_SETTING_TAB.style,
+    tab: field.group === DRAWING_TEXT_STYLE_GROUP
+      ? DRAWING_SETTING_TAB.text
+      : DRAWING_SETTING_TAB.style,
     group: field.group,
     ...(field.kind === 'number' ? { min: field.min, max: field.max, step: field.step } : {}),
     ...(field.kind === 'lineStyle' || field.kind === 'select'

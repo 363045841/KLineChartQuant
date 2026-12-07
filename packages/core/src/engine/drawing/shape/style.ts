@@ -18,6 +18,9 @@ import {
   withAlpha,
 } from '@/foundation/tokens/index.js'
 
+/** 文本类样式分组；设置层据此把文字外观归入文本页。 */
+export const DRAWING_TEXT_STYLE_GROUP = '文字'
+
 /** 目录里的样式路径；新增属性只改这里。 */
 export type DrawingStyleFieldPath =
   | 'stroke'
@@ -132,19 +135,19 @@ export const DRAWING_STYLE_FIELDS: Readonly<
     group: '填充',
     defaultValue: withAlpha(DEFAULT_DRAWING_STROKE, DEFAULT_DRAWING_FILL_ALPHA),
   },
-  textColor: { path: 'textColor', kind: 'color', label: '文字颜色', group: '文字', defaultValue: DEFAULT_DRAWING_STROKE },
+  textColor: { path: 'textColor', kind: 'color', label: '文字颜色', group: DRAWING_TEXT_STYLE_GROUP, defaultValue: DEFAULT_DRAWING_STROKE },
   fontSize: {
     path: 'fontSize',
     kind: 'number',
     label: '字号',
-    group: '文字',
+    group: DRAWING_TEXT_STYLE_GROUP,
     min: 8,
     max: 48,
     step: 1,
     defaultValue: DEFAULT_DRAWING_FONT_SIZE,
   },
-  bold: { path: 'bold', kind: 'boolean', label: '粗体', group: '文字', defaultValue: false },
-  italic: { path: 'italic', kind: 'boolean', label: '斜体', group: '文字', defaultValue: false },
+  bold: { path: 'bold', kind: 'boolean', label: '粗体', group: DRAWING_TEXT_STYLE_GROUP, defaultValue: false },
+  italic: { path: 'italic', kind: 'boolean', label: '斜体', group: DRAWING_TEXT_STYLE_GROUP, defaultValue: false },
 })
 
 /** 一个形状的样式声明：字段列表 + 由目录推导的完整默认样式。 */

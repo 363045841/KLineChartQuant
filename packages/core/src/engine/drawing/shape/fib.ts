@@ -180,11 +180,11 @@ function presetPatch(preset: FibPreset): SettingsPatch {
 }
 
 const FIB_DISPLAY = {
-  showRatios: { kind: 'boolean', label: '显示比例', defaultValue: true, group: '档位显示' },
-  showPrices: { kind: 'boolean', label: '显示价格', defaultValue: true, group: '档位显示' },
+  showRatios: { kind: 'boolean', label: '显示比例', defaultValue: true, group: '档位显示', tab: DRAWING_SETTING_TAB.text },
+  showPrices: { kind: 'boolean', label: '显示价格', defaultValue: true, group: '档位显示', tab: DRAWING_SETTING_TAB.text },
   background: { kind: 'boolean', label: '背景填充', defaultValue: true, group: '档位显示' },
 } as const
-const FIB_LABEL_SIDE = { kind: 'select', label: '标签位置', defaultValue: 'left', group: '档位显示', options: [
+const FIB_LABEL_SIDE = { kind: 'select', label: '标签位置', defaultValue: 'left', group: '档位显示', tab: DRAWING_SETTING_TAB.text, options: [
   { value: 'left', label: '靠左' }, { value: 'right', label: '靠右' },
 ] } as const
 

@@ -24,6 +24,7 @@ import {
   projectPoints,
 } from './base.js'
 import { defineParams } from './params.js'
+import { DRAWING_SETTING_TAB } from './settings.js'
 import { MagnifierType } from './magnifier.js'
 import { FixedRangeVpType } from './volumeProfile.js'
 import type {
@@ -68,6 +69,11 @@ abstract class PitchforkBase extends BaseDrawingType {
   | 'modified-schiff-pitchfork'
   | 'inside-pitchfork'
   abstract override readonly label: string
+
+  /** 叉线只画线，不渲染文字，不提供文字设置。 */
+  override styleSpec(): StyleSpec {
+    return defaultStyleSpec({ text: false })
+  }
 
   /** 各变体的中轨起点，在 data space 计算。 */
   protected medianStart(p0: AnchorDataPoint, p1: AnchorDataPoint, _p2: AnchorDataPoint): AnchorDataPoint {
@@ -262,6 +268,11 @@ class AnnotationType extends BaseDrawingType {
 abstract class CandleZoneBase extends BaseDrawingType {
   readonly group = 'priceaction'
   abstract override readonly kind: 'fair-value-gap' | 'order-block' | 'liquidity'
+
+  /** 价格行为区域只画区块，不渲染文字，不提供文字设置。 */
+  override styleSpec(): StyleSpec {
+    return defaultStyleSpec({ text: false })
+  }
 
   override anchorSpec(): AnchorSpec {
     return pointAnchorSpec(1)
@@ -483,8 +494,9 @@ abstract class ArrowMarkBase extends BaseDrawingType {
     return pointAnchorSpec(1)
   }
 
+  /** 箭头只画多边形，不渲染文字，不提供文字设置。 */
   override styleSpec(): StyleSpec {
-    return defaultStyleSpec({ textColor: false })
+    return defaultStyleSpec({ text: false })
   }
 
   override geometry(drawing: ResolvedDrawingObject, projection: DrawingProjection): ShapeGeometry | null {
@@ -553,8 +565,8 @@ abstract class StampBase extends BaseDrawingType {
 
   protected override paramsCodec(): TypedParamsCodec<Record<string, unknown>> {
     return defineParams(this.kind, {
-      glyph: { label: '图标', kind: 'text', defaultValue: this.defaultGlyph(), group: '图标' },
-      size: { label: '大小', kind: 'select', defaultValue: 'normal', group: '图标', options: [
+      glyph: { label: '图标', kind: 'text', defaultValue: this.defaultGlyph(), group: '图标', tab: DRAWING_SETTING_TAB.text },
+      size: { label: '大小', kind: 'select', defaultValue: 'normal', group: '图标', tab: DRAWING_SETTING_TAB.text, options: [
         { value: 'small', label: '小' }, { value: 'normal', label: '常规' }, { value: 'large', label: '大' },
       ] },
     })
@@ -591,6 +603,11 @@ class DedekindType extends BaseDrawingType {
       maxCurvature: { label: '最大曲率', kind: 'number', defaultValue: 24, min: 1, max: 64, step: 1, integer: true, group: '镶嵌' },
     })
     return this.codec
+  }
+
+  /** Dedekind 只画镶嵌曲线，不渲染文字，不提供文字设置。 */
+  override styleSpec(): StyleSpec {
+    return defaultStyleSpec({ text: false })
   }
 
   override anchorSpec(): AnchorSpec {
@@ -657,7 +674,7 @@ abstract class MachBase extends BaseDrawingType {
     this.codec ??= defineParams(this.kind, {
       ...(!this.golden() ? { waveCount: { label: '波数', kind: 'number' as const, defaultValue: this.defaultWaveCount(), min: 1, max: 12, step: 1, integer: true, group: '构造' } } : {}),
       ...(this.machNumber() > 1 ? { mach: { label: '马赫数', kind: 'number' as const, defaultValue: this.machNumber(), min: 1.5, max: 5, step: 0.5, group: '构造' } } : {}),
-      showRatios: { label: '显示比例', kind: 'boolean', defaultValue: true, group: '构造' },
+      showRatios: { label: '显示比例', kind: 'boolean', defaultValue: true, group: '构造', tab: DRAWING_SETTING_TAB.text },
     })
     return this.codec
   }
@@ -808,6 +825,11 @@ class AnchoredVwapType extends BaseDrawingType {
 
   override anchorSpec(): AnchorSpec {
     return identityAnchorSpec([{ role: 'time', free: 'x', storage: 'vertical' }])
+  }
+
+  /** 锚定 VWAP 只画线与带，不渲染文字，不提供文字设置。 */
+  override styleSpec(): StyleSpec {
+    return defaultStyleSpec({ text: false })
   }
 
   /** VWAP 从锚点一直画到最新数据，不能被锚点包围盒裁剪。 */

@@ -147,13 +147,14 @@ export class MagnifierType extends BaseDrawingType {
     return MAGNIFIER_PARAMS
   }
 
+  /** chip 与状态提示使用固定样式，不提供文字设置。 */
   override styleSpec(): StyleSpec {
     return defaultStyleSpec({
       fill: true,
+      text: false,
       defaults: {
         stroke: '@token:foreground',
         fill: '@token:chartBackground',
-        textColor: '@token:text.secondary',
         strokeWidth: 1,
       },
     })
@@ -321,7 +322,7 @@ function drawChip(
     baseline: 'middle',
     style: { fontSize: CHIP_FONT_SIZE },
   })
-  const ink = drawing.style.textColor ?? drawing.style.stroke
+  const ink = drawing.style.stroke
   const caretX = x + CHIP_WIDTH - 10
   const caretY = y + CHIP_HEIGHT / 2
   target.segments.push(

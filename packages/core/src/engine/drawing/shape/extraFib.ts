@@ -18,6 +18,7 @@ import {
 } from './base.js'
 import { createLevelListCodec, parseDrawingLevel, withLevelParams, type DrawingLevel } from './levels.js'
 import { defineParams } from './params.js'
+import { DRAWING_SETTING_TAB } from './settings.js'
 import { arcPoints, distance, extendRay, spiralPoints } from './geometryHelpers.js'
 import type {
   AnchorSpec,
@@ -58,7 +59,7 @@ abstract class LevelFibShape extends BaseDrawingType {
     if (this.codec) return this.codec
     const ladder = createLevelListCodec({ kind: this.kind, defaults: fibLadder(this.ratios, this.enabledRatios, CONSTRUCTION_COLORS), parseLevel: parseDrawingLevel, layout: 'cells' })
     const display = defineParams(this.kind, {
-      showRatios: { kind: 'boolean', label: '显示比例', defaultValue: true, group: '档位显示' },
+      showRatios: { kind: 'boolean', label: '显示比例', defaultValue: true, group: '档位显示', tab: DRAWING_SETTING_TAB.text },
     })
     this.codec = this.ratioLabels ? withLevelParams(ladder, display) : ladder
     return this.codec
@@ -380,8 +381,9 @@ class FibSpiralType extends BaseDrawingType {
     return pointAnchorSpec(2)
   }
 
+  /** 螺旋只画路径，不渲染文字，不提供文字设置。 */
   override styleSpec(): StyleSpec {
-    return defaultStyleSpec({ strokeColor: false, textColor: false })
+    return defaultStyleSpec({ strokeColor: false, text: false })
   }
 
   override geometry(drawing: ResolvedDrawingObject, projection: DrawingProjection): ShapeGeometry | null {

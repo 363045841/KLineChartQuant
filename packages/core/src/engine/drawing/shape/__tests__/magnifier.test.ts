@@ -241,10 +241,10 @@ describe('magnifier', () => {
     expect(fields.find((field) => field.path === 'params.timeframe')).toMatchObject({
       kind: 'select',
     })
+    expect(fields.some((field) => field.tab === '文本')).toBe(false)
     expect(type.styleSpec().defaults()).toMatchObject({
       stroke: '@token:foreground',
       fill: '@token:chartBackground',
-      textColor: '@token:text.secondary',
     })
   })
 })

@@ -16,6 +16,7 @@ import {
   projectPoints,
 } from './base.js'
 import { defineParams } from './params.js'
+import { DRAWING_SETTING_TAB } from './settings.js'
 import type {
   AnchorSpec,
   DrawingProjection,
@@ -33,8 +34,8 @@ type MeasureParams = {
 }
 
 const MEASURE_PARAMS = defineParams('date-price-range', {
-  showPrice: { label: '显示价格', kind: 'boolean', defaultValue: true, group: '读数' },
-  showDate: { label: '显示时间', kind: 'boolean', defaultValue: true, group: '读数' },
+  showPrice: { label: '显示价格', kind: 'boolean', defaultValue: true, group: '读数', tab: DRAWING_SETTING_TAB.text },
+  showDate: { label: '显示时间', kind: 'boolean', defaultValue: true, group: '读数', tab: DRAWING_SETTING_TAB.text },
 })
 
 /** 读取锚点的绝对时间；脚本索引锚点可能没有时间。 */

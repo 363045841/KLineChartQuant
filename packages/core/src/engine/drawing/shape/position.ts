@@ -56,12 +56,12 @@ type PositionParams = {
 const positionParams = defineParams('position', {
   accountBalance: { label: '账户余额', kind: 'number', defaultValue: 10_000, min: 0, max: 1e15, step: 100, group: '仓位' },
   riskPercent: { label: '风险百分比', kind: 'number', defaultValue: 1, min: 0, max: 100, step: 0.1, group: '仓位' },
-  showText: { label: '显示文字', kind: 'boolean', defaultValue: true, group: '读数' },
-  showHeader: { label: '显示方向及盈亏比', kind: 'boolean', defaultValue: true, group: '读数' },
-  showLossSize: { label: '显示亏损及数量', kind: 'boolean', defaultValue: true, group: '读数' },
-  showTargetLabel: { label: '显示目标', kind: 'boolean', defaultValue: true, group: '读数' },
-  showStopLabel: { label: '显示止损', kind: 'boolean', defaultValue: true, group: '读数' },
-  showPrices: { label: '显示档位价格', kind: 'boolean', defaultValue: false, group: '读数' },
+  showText: { label: '显示文字', kind: 'boolean', defaultValue: true, group: '读数', tab: DRAWING_SETTING_TAB.text },
+  showHeader: { label: '显示方向及盈亏比', kind: 'boolean', defaultValue: true, group: '读数', tab: DRAWING_SETTING_TAB.text },
+  showLossSize: { label: '显示亏损及数量', kind: 'boolean', defaultValue: true, group: '读数', tab: DRAWING_SETTING_TAB.text },
+  showTargetLabel: { label: '显示目标', kind: 'boolean', defaultValue: true, group: '读数', tab: DRAWING_SETTING_TAB.text },
+  showStopLabel: { label: '显示止损', kind: 'boolean', defaultValue: true, group: '读数', tab: DRAWING_SETTING_TAB.text },
+  showPrices: { label: '显示档位价格', kind: 'boolean', defaultValue: false, group: '读数', tab: DRAWING_SETTING_TAB.text },
   profitColor: { label: '盈利区颜色', kind: 'color', defaultValue: DRAWING_DIRECTION_COLORS.up, group: '配色' },
   lossColor: { label: '亏损区颜色', kind: 'color', defaultValue: DRAWING_DIRECTION_COLORS.down, group: '配色' },
 })

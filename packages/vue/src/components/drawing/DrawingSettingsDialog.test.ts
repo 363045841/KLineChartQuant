@@ -43,12 +43,12 @@ it('确定与取消只发出生命周期事件，不直接提交设置', async (
   }
 })
 
-it('字号输入显示样式声明的默认值', async () => {
+it('字号输入显示文本样式的默认值', async () => {
   const style = {
     ...requireDrawingType('trend-line').styleSpec().defaults(),
     stroke: '#2962ff',
   }
-  const wrapper = await mountDialog({ ...createDrawingObject('line'), style }, '样式')
+  const wrapper = await mountDialog({ ...createDrawingObject('line'), style }, '文本')
   try {
     const fontSize = wrapper.get('input[aria-label="字号"]')
     expect((fontSize.element as HTMLInputElement).value).toBe('12')
@@ -119,13 +119,13 @@ it('Fib 档位用两列网格且不提供标签输入，江恩保留标签行', 
   }
 })
 
-it('参数页渲染 codec 声明的布尔字段', async () => {
+it('文本页渲染 codec 声明的文字显示字段', async () => {
   const drawing: DrawingObject = {
     ...createDrawingObject('range'),
     kind: 'date-price-range',
     params: { showPrice: true, showDate: true },
   }
-  const wrapper = await mountDialog(drawing, '参数')
+  const wrapper = await mountDialog(drawing, '文本')
   try {
     const checkbox = wrapper.get('input[type="checkbox"][aria-label="显示价格"]')
     ;(checkbox.element as HTMLInputElement).checked = false
