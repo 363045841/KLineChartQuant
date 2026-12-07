@@ -18,8 +18,8 @@
 </template>
 
 <script setup lang="ts">
+  import { IconArrowUpRight } from '@vue-src/icons/index.js'
   import { computed } from 'vue'
-  import IconArrowUpRight from '~icons/tabler/arrow-up-right'
   import { type AgentLocale, getAgentCopy } from '../agent-copy/index.js'
 
   const props = defineProps<{ locale: AgentLocale }>()

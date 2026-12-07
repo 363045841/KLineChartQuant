@@ -144,6 +144,7 @@
 <script setup lang="ts">
   import type { ChartSettings } from '@363045841yyt/klinechart-core/config'
   import SymbolAvatar from '@vue-src/components/symbol/logo/SymbolAvatar.vue'
+  import { IconPlus, IconX } from '@vue-src/icons/index.js'
   import {
     computed,
     nextTick,
@@ -154,8 +155,6 @@
     useTemplateRef,
     watch,
   } from 'vue'
-  import IconPlus from '~icons/tabler/plus'
-  import IconX from '~icons/tabler/x'
   import WorkspaceMenu from './components/WorkspaceMenu.vue'
   import { readTabDragPayload, type TabDragPayload } from './impl/tab-drag.js'
   import type { TabDropTarget, TabPlacement } from './impl/workspace-tabs.js'
@@ -184,7 +183,14 @@
       /** 当前窗口是否最大化，决定最大化按钮显示还原还是最大化图标。 */
       maximized?: boolean
     }>(),
-    { desktop: false, platform: '', title: '', canDetach: false, canCreate: true, maximized: false },
+    {
+      desktop: false,
+      platform: '',
+      title: '',
+      canDetach: false,
+      canCreate: true,
+      maximized: false,
+    },
   )
   const emit = defineEmits<{
     'theme-change': [mode: ChartSettings['theme']]

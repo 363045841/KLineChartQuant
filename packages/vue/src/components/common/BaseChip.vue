@@ -19,7 +19,7 @@
 </template>
 
 <script setup lang="ts">
-  import IconTablerX from '~icons/tabler/x'
+  import { IconX as IconTablerX } from '@vue-src/icons/index.js'
 
   withDefaults(
     defineProps<{

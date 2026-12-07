@@ -139,9 +139,11 @@
   } from '@vue-src/composables/symbol/useSymbolSearch.js'
   import { useSymbolSourcePickerFromProps } from '@vue-src/composables/symbol/useSymbolSourcePicker.js'
   import { useSlidingHighlight } from '@vue-src/composables/ui/useSlidingHighlight.js'
+  import {
+    IconAlertTriangle as IconTablerAlertTriangle,
+    IconPlus as IconTablerPlus,
+  } from '@vue-src/icons/index.js'
   import { computed, ref, watch } from 'vue'
-  import IconTablerAlertTriangle from '~icons/tabler/alert-triangle'
-  import IconTablerPlus from '~icons/tabler/plus'
   import SymbolAvatar from './logo/SymbolAvatar.vue'
   import SymbolMetaBadge from './SymbolMetaBadge.vue'
   import SymbolSearchDialog from './SymbolSearchDialog.vue'

@@ -78,14 +78,16 @@
   import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
   import BaseTextarea from '@vue-src/components/common/form/BaseTextarea.vue'
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
+  import {
+    IconAlertTriangle,
+    IconArrowUp,
+    IconCheck,
+    IconCopy,
+    IconLoader2,
+    IconPencil,
+    IconX,
+  } from '@vue-src/icons/index.js'
   import { computed } from 'vue'
-  import IconAlertTriangle from '~icons/tabler/alert-triangle'
-  import IconArrowUp from '~icons/tabler/arrow-up'
-  import IconCheck from '~icons/tabler/check'
-  import IconCopy from '~icons/tabler/copy'
-  import IconLoader2 from '~icons/tabler/loader-2'
-  import IconPencil from '~icons/tabler/pencil'
-  import IconX from '~icons/tabler/x'
   import type { EntryRecord } from '../agent-contracts.js'
   import { type AgentLocale, getAgentCopy } from '../agent-copy/index.js'
   import { useMessageEdit } from '../message-edit/impl/use-message-edit.js'

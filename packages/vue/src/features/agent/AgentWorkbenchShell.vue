@@ -18,7 +18,7 @@
 </template>
 
 <script setup lang="ts">
-  import IconSparkles from '~icons/tabler/sparkles'
+  import { IconSparkles } from '@vue-src/icons/index.js'
   import SidePanelShell from '../side-panel/SidePanelShell.vue'
   import type {
     SidePanelDefinition,

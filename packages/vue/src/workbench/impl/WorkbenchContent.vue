@@ -59,21 +59,23 @@
   import type { ChartController } from '@363045841yyt/klinechart-core/controllers'
   import AlertPanel from '@vue-src/components/alert/AlertPanel.vue'
   import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
+  import {
+    IconBookmark,
+    IconSettings24 as IconSettings,
+    IconSparkles,
+    IconStack2,
+    IconBell as IconTablerBell,
+  } from '@vue-src/icons/index.js'
   import { computed, defineAsyncComponent, shallowRef, useTemplateRef } from 'vue'
-  import IconBookmark from '~icons/tabler/bookmark'
-  import IconTablerBell from '~icons/tabler/bell'
-  import IconSettings from '~icons/tabler/settings'
-  import IconSparkles from '~icons/tabler/sparkles'
-  import IconStack2 from '~icons/tabler/stack-2'
   import KlineChart from '../../components/chart/KLineChart.vue'
   import WatchlistPanel from '../../components/watchlist/WatchlistPanel.vue'
   import { provideChartCommands } from '../../composables/commands/useCommands.js'
   import { useAggregationSources } from '../../composables/market/useAggregationSources.js'
   import { useMarketDataSourceCatalog } from '../../composables/market/useMarketDataSourceCatalog.js'
-  import { createInstrumentSearch } from '../../composables/symbol/createInstrumentSearch.js'
-  import { switchChartSymbol } from '../../composables/symbol/chartSymbolSwitch.js'
-  import type { SearchableSymbol } from '../../composables/symbol/useSymbolSearch.js'
   import { useAppRuntime } from '../../composables/runtime/useAppRuntime.js'
+  import { switchChartSymbol } from '../../composables/symbol/chartSymbolSwitch.js'
+  import { createInstrumentSearch } from '../../composables/symbol/createInstrumentSearch.js'
+  import type { SearchableSymbol } from '../../composables/symbol/useSymbolSearch.js'
   import { useToast } from '../../composables/toast/useToast.js'
   import { provideWatchlist } from '../../composables/watchlist/useWatchlist.js'
   import ObjectTreePanel from '../../features/object-tree/ObjectTreePanel.vue'

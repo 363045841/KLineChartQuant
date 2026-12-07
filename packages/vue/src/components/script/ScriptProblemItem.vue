@@ -17,9 +17,11 @@
 
 <script setup lang="ts">
   import type { ScriptEditorProblem } from '@vue-src/composables/chart/scriptEditor/types.js'
-  import IconTablerAlertCircle from '~icons/tabler/alert-circle'
-  import IconTablerAlertTriangle from '~icons/tabler/alert-triangle'
-  import IconTablerInfoCircle from '~icons/tabler/info-circle'
+  import {
+    IconAlertCircle as IconTablerAlertCircle,
+    IconAlertTriangle as IconTablerAlertTriangle,
+    IconInfoCircle as IconTablerInfoCircle,
+  } from '@vue-src/icons/index.js'
 
   defineProps<{ problem: ScriptEditorProblem }>()
   const emit = defineEmits<{ reveal: [problem: ScriptEditorProblem] }>()

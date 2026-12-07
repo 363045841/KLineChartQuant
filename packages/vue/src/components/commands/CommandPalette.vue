@@ -88,8 +88,8 @@
   import { comboFromEvent } from '@vue-src/composables/commands/keyCombo.js'
   import { injectCommands, useCommandList } from '@vue-src/composables/commands/useCommands.js'
   import { useSlidingHighlight } from '@vue-src/composables/ui/useSlidingHighlight.js'
+  import { IconKeyboard as IconTablerKeyboard } from '@vue-src/icons/index.js'
   import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
-  import IconTablerKeyboard from '~icons/tabler/keyboard'
 
   const props = withDefaults(
     defineProps<{

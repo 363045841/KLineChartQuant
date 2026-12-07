@@ -50,21 +50,15 @@ describe('LeftToolbar 绘图分组', () => {
     const wrapper = mountToolbar('cursor')
     try {
       expect(iconPath(wrapper, '线条')).toBe(DRAWING_TOOL_ICON_SPECS['trend-line'].paths[0])
-      expect(iconPath(wrapper, '测量')).toBe(
-        DRAWING_TOOL_ICON_SPECS['date-price-range'].paths[0],
-      )
+      expect(iconPath(wrapper, '测量')).toBe(DRAWING_TOOL_ICON_SPECS['date-price-range'].paths[0])
 
       await wrapper.setProps({ drawingToolId: 'horizontal-line' })
       await nextTick()
-      expect(iconPath(wrapper, '线条')).toBe(
-        DRAWING_TOOL_ICON_SPECS['horizontal-line'].paths[0],
-      )
+      expect(iconPath(wrapper, '线条')).toBe(DRAWING_TOOL_ICON_SPECS['horizontal-line'].paths[0])
 
       await wrapper.setProps({ drawingToolId: 'position' })
       await nextTick()
-      expect(iconPath(wrapper, '线条')).toBe(
-        DRAWING_TOOL_ICON_SPECS['horizontal-line'].paths[0],
-      )
+      expect(iconPath(wrapper, '线条')).toBe(DRAWING_TOOL_ICON_SPECS['horizontal-line'].paths[0])
       expect(iconPath(wrapper, '测量')).toBe(DRAWING_TOOL_ICON_SPECS['position'].paths[0])
 
       await wrapper.get('[aria-label="线条"]').trigger('click')
@@ -93,9 +87,7 @@ describe('LeftToolbar 绘图分组', () => {
       await nextTick()
       await wrapper.setProps({ drawingToolId: 'position' })
       await nextTick()
-      expect(iconPath(wrapper, '线条')).toBe(
-        DRAWING_TOOL_ICON_SPECS['horizontal-line'].paths[0],
-      )
+      expect(iconPath(wrapper, '线条')).toBe(DRAWING_TOOL_ICON_SPECS['horizontal-line'].paths[0])
 
       await openGroup(wrapper, '线条')
       expect(checkedLabels()).toEqual(['水平线'])

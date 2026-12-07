@@ -272,26 +272,29 @@
   import { DRAWING_TOOL_ICONS } from '@vue-src/components/toolbar/icons/drawingToolIcons.js'
   import { useSlidingHighlight } from '@vue-src/composables/ui/useSlidingHighlight.js'
   import { setCanvasProfilerEnabled } from '@vue-src/debug/canvasProfiler.js'
+  import {
+    IconRangeSelect as IconTablerArrowsHorizontal,
+    IconBrandGithub24 as IconTablerBrandGithub,
+    IconChevronMicroRight as IconTablerChevronRight,
+    IconCode24 as IconTablerCode,
+    IconCommand24 as IconTablerCommand,
+    IconEraser as IconTablerEraser,
+    IconEye24 as IconTablerEye,
+    IconEyeOff24 as IconTablerEyeOff,
+    IconLock as IconTablerLock,
+    IconLockOpen as IconTablerLockOpen,
+    IconMagnet as IconTablerMagnet,
+    IconMagnetFilled as IconTablerMagnetFilled,
+    IconMagnetOff as IconTablerMagnetOff,
+    IconMarquee2 as IconTablerMarquee2,
+    IconMathFunction24 as IconTablerMathFunction,
+    IconPencil as IconTablerPencil,
+    IconPointer as IconTablerPointer,
+  } from '@vue-src/icons/index.js'
   import { PROJECT_REPOSITORY_URL } from '@vue-src/productLinks.js'
   import { COMMIT_HASH, COMMIT_TIME, CORE_VERSION, VERSION } from '@vue-src/version.js'
   import { type Component, computed, ref, shallowRef, toRef, watch } from 'vue'
-  import IconTablerArrowsHorizontal from '~icons/tabler/arrows-horizontal'
-  import IconTablerBrandGithub from '~icons/tabler/brand-github'
-  import IconTablerChevronRight from '~icons/tabler/chevron-right'
-  import IconTablerCode from '~icons/tabler/code'
-  import IconTablerCommand from '~icons/tabler/command'
-  import IconTablerEraser from '~icons/tabler/eraser'
-  import IconTablerEye from '~icons/tabler/eye'
-  import IconTablerEyeOff from '~icons/tabler/eye-off'
-  import IconTablerLock from '~icons/tabler/lock'
-  import IconTablerLockOpen from '~icons/tabler/lock-open'
-  import IconTablerMagnet from '~icons/tabler/magnet'
-  import IconTablerMagnetFilled from '~icons/tabler/magnet-filled'
-  import IconTablerMagnetOff from '~icons/tabler/magnet-off'
-  import IconTablerMarquee2 from '~icons/tabler/marquee-2'
-  import IconTablerMathFunction from '~icons/tabler/math-function'
-  import IconTablerPencil from '~icons/tabler/pencil'
-  import IconTablerPointer from '~icons/tabler/pointer'
+  import { RANGE_SELECT_UI_TOOL_ID } from './toolbarToolIds.js'
   import {
     type DrawingGroupEntry,
     drawingGroupTools,
@@ -299,7 +302,6 @@
     type ToolbarOption,
     useDrawingToolbar,
   } from './useDrawingToolbar.js'
-  import { RANGE_SELECT_UI_TOOL_ID } from './toolbarToolIds.js'
 
   /** 删除组的两条命令。 */
   type DeleteCommand = 'drawings' | 'indicators'
@@ -627,14 +629,14 @@
 
 <style scoped>
   .left-toolbar {
-    --tool-button-size: 28px;
+    --tool-button-size: 34px;
     /* 边框由绘图区承担，左栏只保留表面色。 */
     background: var(--klc-color-ui-surround-background);
     box-sizing: border-box;
   }
 
   .left-toolbar {
-    flex: 0 0 52px;
+    flex: 0 0 54px;
     position: relative;
     display: flex;
     flex-direction: column;
@@ -704,10 +706,10 @@
   }
 
   .left-toolbar__button.active {
-    /* 开启态与坐标轴 A/L 快捷按钮共用语义 Token：反相实心块，扫一眼即可确认。 */
-    border-color: var(--klc-color-ui-active);
-    background: var(--klc-color-ui-active);
-    color: var(--klc-color-ui-on-active);
+    /* 柔和选中胶囊：既一目了然标示开启态，又让 KCQ Hairline Precision 金融语义彩光清透绽放。 */
+    border-color: color-mix(in srgb, var(--klc-color-ui-accent) 28%, transparent);
+    background: var(--klc-color-ui-selected);
+    color: var(--klc-color-ui-text);
   }
 
   .left-toolbar__button:focus-visible {
@@ -715,14 +717,14 @@
     border-color: var(--klc-color-ui-muted);
   }
 
-  /* 开启态的焦点边框要压在同色底上仍可见，改用它的前景色。 */
+  /* 开启态的焦点边框采用主题强调色高对比勾勒。 */
   .left-toolbar__button.active:focus-visible {
-    border-color: var(--klc-color-ui-on-active);
+    border-color: var(--klc-color-ui-accent);
   }
 
   .tool-icon {
-    width: 16px;
-    height: 16px;
+    width: 24px;
+    height: 24px;
   }
 
   /* --- 工具组折叠触发器 --- */
@@ -731,11 +733,11 @@
     left: 100%;
     top: 50%;
     transform: translateY(-50%);
-    width: 10px;
+    width: 11px;
     height: var(--tool-button-size);
     padding: 0;
     border: 0;
-    border-radius: 2px;
+    border-radius: var(--klc-radius-xs, 2px);
     background: transparent;
     color: var(--klc-color-ui-muted);
     cursor: pointer;
@@ -750,8 +752,8 @@
   }
 
   .tool-item__expand-icon {
-    width: 10px;
-    height: 10px;
+    width: 12px;
+    height: 12px;
   }
 
   .tool-item__expand:hover,
@@ -807,7 +809,12 @@
   /* --- 响应式 --- */
   @media (max-width: 768px), (max-height: 640px) {
     .left-toolbar {
-      --tool-button-size: 26px;
+      --tool-button-size: 30px;
+    }
+
+    .tool-icon {
+      width: 22px;
+      height: 22px;
     }
 
     .left-toolbar {

@@ -55,10 +55,12 @@
   import MenuSurface from '@vue-src/components/common/menu/MenuSurface.vue'
   import { useMenuButton } from '@vue-src/components/common/menu/useMenuButton.js'
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
+  import {
+    IconCheck as IconTablerCheck,
+    IconDeviceFloppy as IconTablerDeviceFloppy,
+    IconTrash as IconTablerTrash,
+  } from '@vue-src/icons/index.js'
   import { computed } from 'vue'
-  import IconTablerCheck from '~icons/tabler/check'
-  import IconTablerDeviceFloppy from '~icons/tabler/device-floppy'
-  import IconTablerTrash from '~icons/tabler/trash'
 
   const props = withDefaults(
     defineProps<{

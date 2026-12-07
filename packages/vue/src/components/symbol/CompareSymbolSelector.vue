@@ -56,19 +56,7 @@
                 :aria-label="'移除 ' + item.symbol"
                 @click="removeSymbol(item)"
               >
-                <svg
-                  viewBox="0 0 24 24"
-                  width="12"
-                  height="12"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                >
-                  <path d="M18 6L6 18" />
-                  <path d="M6 6l12 12" />
-                </svg>
+                <IconX class="compare-selected__remove-icon" aria-hidden="true" />
               </button>
             </div>
           </div>
@@ -112,18 +100,7 @@
             <span class="compare-list__right">
               <SymbolMetaBadge :symbol="item" />
               <span v-if="isSelected(item)" class="compare-list__check" aria-hidden="true">
-                <svg
-                  viewBox="0 0 24 24"
-                  width="16"
-                  height="16"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2.5"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                >
-                  <polyline points="20 6 9 17 4 12" />
-                </svg>
+                <IconCheck class="compare-list__check-icon" aria-hidden="true" />
               </span>
             </span>
           </button>
@@ -152,8 +129,8 @@
   } from '@vue-src/composables/symbol/useSymbolSearch.js'
   import { useSymbolSourcePickerFromProps } from '@vue-src/composables/symbol/useSymbolSourcePicker.js'
   import { useSlidingHighlight } from '@vue-src/composables/ui/useSlidingHighlight.js'
+  import { IconCheck, IconPlus as IconTablerPlus, IconX } from '@vue-src/icons/index.js'
   import { computed, ref } from 'vue'
-  import IconTablerPlus from '~icons/tabler/plus'
   import SymbolAvatar from './logo/SymbolAvatar.vue'
   import SymbolMetaBadge from './SymbolMetaBadge.vue'
   import SymbolSearchDialog from './SymbolSearchDialog.vue'
@@ -341,6 +318,11 @@
     flex-shrink: 0;
   }
 
+  .compare-selected__remove-icon {
+    width: 12px;
+    height: 12px;
+  }
+
   .compare-selected__remove:hover {
     background: var(--klc-color-ui-highlight);
     color: var(--klc-color-ui-accent);
@@ -385,6 +367,11 @@
     justify-content: center;
     color: var(--klc-color-ui-accent);
     flex-shrink: 0;
+  }
+
+  .compare-list__check-icon {
+    width: 16px;
+    height: 16px;
   }
 
   @media (max-width: 768px), (max-height: 640px) {

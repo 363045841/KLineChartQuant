@@ -50,8 +50,8 @@
   import BaseModal from '@vue-src/components/common/dialog/BaseModal.vue'
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
   import SettingsForm from '@vue-src/components/settings/impl/SettingsForm.vue'
+  import { IconHelpCircle as IconTablerHelpCircle } from '@vue-src/icons/index.js'
   import { computed } from 'vue'
-  import IconTablerHelpCircle from '~icons/tabler/help-circle'
   import type { ParamsDialogProps, ParamValues } from '../types.js'
   import { useParams } from './useParams.js'
 

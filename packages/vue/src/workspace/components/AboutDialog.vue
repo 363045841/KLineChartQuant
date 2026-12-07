@@ -19,9 +19,7 @@
       </a>
       <details class="about-dialog__credits">
         <summary>
-          <svg class="about-dialog__expand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="m9 5 7 7-7 7" />
-          </svg>
+          <IconChevronRight class="about-dialog__expand-icon" aria-hidden="true" />
           <span>开源致谢</span>
         </summary>
         <div class="about-dialog__credits-list"><OpenSourceCredits /></div>
@@ -32,8 +30,8 @@
 
 <script setup lang="ts">
   import BaseModal from '@vue-src/components/common/dialog/BaseModal.vue'
+  import { IconBrandGithub, IconChevronRight } from '@vue-src/icons/index.js'
   import greenMarkUrl from '@vue-src/workspace/assets/kcq-button-mark-green.svg'
-  import IconBrandGithub from '~icons/tabler/brand-github'
   import { APP_GITHUB_URL, APP_NAME, APP_VERSION } from '../impl/appMetadata.js'
   import OpenSourceCredits from './OpenSourceCredits.vue'
 

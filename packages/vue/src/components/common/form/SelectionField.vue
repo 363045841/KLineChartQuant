@@ -18,7 +18,7 @@
 
 <script setup lang="ts">
   import '@vue-src/components/common/menu/control-button.css'
-  import IconChevronDown from '~icons/tabler/chevron-down'
+  import { IconChevronDown } from '@vue-src/icons/index.js'
 
   defineProps<{
     /** 当前值；空串时显示占位。 */

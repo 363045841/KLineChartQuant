@@ -81,12 +81,14 @@
   import MenuSurface from '@vue-src/components/common/menu/MenuSurface.vue'
   import { useMenuButton } from '@vue-src/components/common/menu/useMenuButton.js'
   import { LAYOUT_MENU, useLayouts } from '@vue-src/composables/chart/useLayouts.js'
+  import {
+    IconCopy,
+    IconDeviceFloppy,
+    IconPencil,
+    IconPlus,
+    IconTrash,
+  } from '@vue-src/icons/index.js'
   import { toRef } from 'vue'
-  import IconCopy from '~icons/tabler/copy'
-  import IconDeviceFloppy from '~icons/tabler/device-floppy'
-  import IconPencil from '~icons/tabler/pencil'
-  import IconPlus from '~icons/tabler/plus'
-  import IconTrash from '~icons/tabler/trash'
   import LayoutNameDialog from './LayoutNameDialog.vue'
 
   const props = defineProps<{ controller: ChartController | null }>()

@@ -24,6 +24,7 @@
     "resolveJsonModule": true,
     "paths": {
       "@363045841yyt/klinechart/workspace-tabs": ["./packages/vue/src/workspace-tabs.ts"],
+      "@363045841yyt/klinechart-core/icons": ["./packages/core/src/foundation/icons/index.ts"],
       "@/core/*": ["./packages/core/src/engine/*"],
       "@/types/*": ["./packages/core/src/foundation/types/*"],
       "@/plugin": ["./packages/core/src/foundation/plugin"],

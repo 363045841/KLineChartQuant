@@ -34,7 +34,7 @@
 
 <script setup lang="ts">
   import './drop-menu-item.css'
-  import IconTablerChevronRight from '~icons/tabler/chevron-right'
+  import { IconChevronRight as IconTablerChevronRight } from '@vue-src/icons/index.js'
   import { computed } from 'vue'
   import DropMenuCheck from './DropMenuCheck.vue'
   import type { DropMenuItem, MenuPopupSemantics } from './dropMenuTypes.js'

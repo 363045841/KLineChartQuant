@@ -1,17 +1,8 @@
-<!-- 统一删除图标：绘图工具栏与区间选择工具栏共用同一路径，避免 SVG 重复。 -->
+<!-- 统一删除图标：绘图工具栏与区间选择工具栏共用 KCQ Hairline Precision 垃圾桶规格。 -->
 <template>
-  <svg
-    class="delete-icon"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    stroke-width="2"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-    aria-hidden="true"
-  >
-    <path d="M3 6h18" />
-    <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
-    <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
-  </svg>
+  <IconTrash class="delete-icon" aria-hidden="true" />
 </template>
+
+<script setup lang="ts">
+  import { IconTrash } from '@vue-src/icons/index.js'
+</script>

@@ -45,9 +45,8 @@
   import type { AlertService, AlertTrigger } from '@363045841yyt/klinechart-core/controllers'
   import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
   import { formatKLinePeriod } from '@vue-src/composables/market/periodLabels.js'
+  import { IconBell as IconTablerBell, IconX as IconTablerX } from '@vue-src/icons/index.js'
   import { onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
-  import IconTablerBell from '~icons/tabler/bell'
-  import IconTablerX from '~icons/tabler/x'
 
   /** 同时在屏的卡片上限；更早的由新卡片顶掉。 */
   const MAX_CARDS = 3
@@ -96,7 +95,10 @@
   function startTimer(id: number, duration: number): void {
     remaining.set(id, duration)
     startedAt.set(id, Date.now())
-    timers.set(id, setTimeout(() => dismiss(id), duration))
+    timers.set(
+      id,
+      setTimeout(() => dismiss(id), duration),
+    )
   }
 
   /** 移除一张卡片并清理它的计时状态。 */
@@ -154,20 +156,24 @@
     resumeTimers()
   }
 
-  watch(() => props.alerts, (service, _previous, cleanup) => {
-    const inApp = service.subscribeNotifications('in-app', push)
-    const sound = service.subscribeNotifications('sound', playSound)
-    cleanup(() => {
-      inApp()
-      sound()
-      for (const timer of timers.values()) clearTimeout(timer)
-      timers.clear()
-      remaining.clear()
-      startedAt.clear()
-      paused = false
-      visible.value = []
-    })
-  }, { immediate: true })
+  watch(
+    () => props.alerts,
+    (service, _previous, cleanup) => {
+      const inApp = service.subscribeNotifications('in-app', push)
+      const sound = service.subscribeNotifications('sound', playSound)
+      cleanup(() => {
+        inApp()
+        sound()
+        for (const timer of timers.values()) clearTimeout(timer)
+        timers.clear()
+        remaining.clear()
+        startedAt.clear()
+        paused = false
+        visible.value = []
+      })
+    },
+    { immediate: true },
+  )
 
   onMounted(() => {
     window.addEventListener('pointerdown', enableAudio, { once: true })

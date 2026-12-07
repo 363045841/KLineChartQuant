@@ -1,0 +1,903 @@
+/*
+ * KCQ Hairline Precision 图标系统：双层光学景深材质与多部件归位微动效编排层。
+ *
+ * 核心工程纪律：
+ * 1. 精确视口锚点：所有子图元与分组统一采用 view-box + 显式百分比锚点 (--klc-ox / --klc-oy)，杜绝偏心公转；
+ * 2. 100% 物理归位：所有悬停微动效均由多阶段关键帧驱动并在结束帧严格回到标准几何态，长悬停绝无歪斜或穿模；
+ * 3. 三层光学景深：实色主轮廓 + 半透辅助结构 + 烟熏玻璃微面（10% -> 20%）与柔和微光晕；
+ * 4. 复合部件联动：箭杆+箭头、桶盖+提手、镜框+手柄统一成组运动，绝不拆裂。
+ */
+
+.klc-icon {
+  --klc-ic-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --klc-ic-ease-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
+  --klc-ic-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --klc-ic-accent: var(--klc-color-ui-accent);
+  --klc-ic-sub: var(--klc-color-mtf-overlay, var(--klc-color-ui-accent));
+
+  display: block;
+  flex: 0 0 auto;
+  transition: transform 160ms var(--klc-ic-ease-out);
+}
+
+.klc-icon--12 {
+  width: 12px;
+  height: 12px;
+}
+
+.klc-icon--18 {
+  width: 18px;
+  height: 18px;
+}
+
+.klc-icon--24 {
+  width: 24px;
+  height: 24px;
+}
+
+/* ── 双色调主题通道（100% 绑定官方 --klc-color-* Token，自动适配红涨绿跌 / 绿涨红跌） ── */
+.klc-icon--a-blue {
+  --klc-ic-accent: var(--klc-color-time-share-price-line, var(--klc-color-ui-accent));
+  --klc-ic-sub: var(--klc-color-mtf-overlay, var(--klc-color-ui-accent));
+}
+
+.klc-icon--a-cyan {
+  --klc-ic-accent: var(--klc-color-mtf-overlay, var(--klc-color-ui-accent));
+  --klc-ic-sub: var(--klc-color-time-share-price-line, var(--klc-color-ui-accent));
+}
+
+.klc-icon--a-gold {
+  --klc-ic-accent: var(--klc-color-time-share-avg-line, var(--klc-color-palette-i2));
+  --klc-ic-sub: var(--klc-color-mtf-overlay, var(--klc-color-ui-accent));
+}
+
+.klc-icon--a-violet {
+  --klc-ic-accent: var(--klc-color-avwap-line, var(--klc-color-palette-i4));
+  --klc-ic-sub: var(--klc-color-time-share-avg-line, var(--klc-color-palette-i2));
+}
+
+.klc-icon--a-indigo {
+  --klc-ic-accent: var(--klc-color-palette-i1, var(--klc-color-ui-accent));
+  --klc-ic-sub: var(--klc-color-mtf-overlay, var(--klc-color-ui-accent));
+}
+
+.klc-icon--a-up {
+  --klc-ic-accent: var(--klc-color-candle-up-body);
+  --klc-ic-sub: var(--klc-color-mtf-overlay, var(--klc-color-ui-accent));
+}
+
+.klc-icon--a-down {
+  --klc-ic-accent: var(--klc-color-candle-down-body);
+  --klc-ic-sub: var(--klc-color-time-share-avg-line, var(--klc-color-palette-i2));
+}
+
+.klc-icon--a-danger {
+  --klc-ic-accent: var(--klc-color-ui-danger);
+  --klc-ic-sub: var(--klc-color-time-share-avg-line, var(--klc-color-palette-i2));
+}
+
+/* ── 静止态刀锋清晰度：零模糊阴影、零底色灰雾、零常驻变换层 ── */
+.klc-icon :is(path, circle, rect, line, polygon, g) {
+  transition:
+    stroke 180ms var(--klc-ic-ease-out),
+    fill 180ms var(--klc-ic-ease-out),
+    fill-opacity 220ms var(--klc-ic-ease-out),
+    opacity 180ms var(--klc-ic-ease-out);
+}
+
+/* 内腔微面：静止态 0% 绝对清透（保留 100% 负空间锐利对比），仅在悬停/激活态注入 14% 语义微面。 */
+.klc-icon .klc-ic-wash {
+  fill-opacity: 0;
+}
+
+/* 空心控制锚点环：预置透明强调色填充以支持平滑光学唤醒。 */
+.klc-icon .klc-ic-fx-node {
+  fill: var(--klc-ic-accent);
+  fill-opacity: 0;
+}
+
+/* 归一化笔迹路径：静止态 100% 完整闭合，悬停态从起点渐进绘出。 */
+.klc-icon .klc-ic-fx-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+}
+
+.klc-icon .klc-ic-fx-spin {
+  transform-box: view-box;
+  transform-origin: var(--klc-ox, 50%) var(--klc-oy, 50%);
+  animation: klc-ic-spin 900ms linear infinite;
+}
+
+/* ── 唤醒态光学材质（悬停 / 键盘聚焦 / 选中激活均点亮语义双色调） ── */
+:is(
+    button:not(:disabled),
+    a,
+    [role="button"]:not([aria-disabled="true"]),
+    [role^="menuitem"]:not([aria-disabled="true"]),
+    [role="tab"]:not([aria-disabled="true"]),
+    [role="option"],
+    .klc-icon-trig
+  ):is(
+    :hover,
+    :focus-visible,
+    .active,
+    .is-active,
+    [aria-pressed="true"],
+    [aria-selected="true"],
+    [aria-checked="true"]
+  )
+  .klc-icon,
+.klc-icon.is-awake {
+  & .klc-ic-s-accent {
+    stroke: var(--klc-ic-accent);
+  }
+
+  & .klc-ic-f-accent {
+    fill: var(--klc-ic-accent);
+  }
+
+  & .klc-ic-s-sub {
+    stroke: var(--klc-ic-sub);
+  }
+
+  & .klc-ic-f-sub {
+    fill: var(--klc-ic-sub);
+  }
+
+  & .klc-ic-s-up {
+    stroke: var(--klc-color-candle-up-body);
+  }
+
+  & .klc-ic-f-up {
+    fill: var(--klc-color-candle-up-body);
+  }
+
+  & .klc-ic-s-down {
+    stroke: var(--klc-color-candle-down-body);
+  }
+
+  & .klc-ic-f-down {
+    fill: var(--klc-color-candle-down-body);
+  }
+
+  & .klc-ic-s-danger {
+    stroke: var(--klc-color-ui-danger);
+  }
+
+  & .klc-ic-f-danger {
+    fill: var(--klc-color-ui-danger);
+  }
+
+  & .klc-ic-wash {
+    fill-opacity: 0.14;
+  }
+
+  & .klc-ic-fx-node {
+    fill-opacity: 0.2;
+  }
+}
+
+/* ── 多部件物理编排微动效（仅在指针悬停 / 键盘聚焦时挂载局部视口锚点并播放归位） ── */
+:is(
+    button:not(:disabled),
+    a,
+    [role="button"]:not([aria-disabled="true"]),
+    [role^="menuitem"]:not([aria-disabled="true"]),
+    [role="tab"]:not([aria-disabled="true"]),
+    [role="option"],
+    .klc-icon-trig
+  ):is(:hover, :focus-visible)
+  .klc-icon,
+.klc-icon.is-awake {
+  overflow: visible;
+
+  & :is(path, circle, rect, line, polygon, g) {
+    transform-box: view-box;
+    transform-origin: var(--klc-ox, 50%) var(--klc-oy, 50%);
+  }
+
+  & .klc-ic-fx-draw {
+    animation: klc-ic-draw 540ms var(--klc-ic-ease-out) calc(var(--klc-d, 0) * 80ms) backwards;
+  }
+
+  & .klc-ic-fx-node {
+    animation: klc-ic-node 520ms var(--klc-ic-ease-spring) calc(var(--klc-d, 0) * 90ms);
+  }
+
+  & .klc-ic-fx-dot {
+    animation: klc-ic-dot 500ms var(--klc-ic-ease-spring) calc(var(--klc-d, 0) * 85ms);
+  }
+
+  & .klc-ic-fx-flow {
+    animation: klc-ic-flow 680ms var(--klc-ic-ease-out);
+  }
+
+  & .klc-ic-fx-lid {
+    animation: klc-ic-lid 620ms var(--klc-ic-ease-out);
+  }
+
+  & .klc-ic-fx-bin {
+    animation: klc-ic-bin 620ms var(--klc-ic-ease-out);
+  }
+
+  & .klc-ic-fx-bell-dome {
+    animation: klc-ic-bell-dome 760ms var(--klc-ic-ease-out);
+  }
+
+  & .klc-ic-fx-bell-clapper {
+    animation: klc-ic-bell-clapper 760ms var(--klc-ic-ease-out);
+  }
+
+  & .klc-ic-fx-badge-pop {
+    animation: klc-ic-badge-pop 560ms var(--klc-ic-ease-spring) calc(var(--klc-d, 0) * 90ms);
+  }
+
+  & .klc-ic-fx-gear {
+    animation: klc-ic-gear 640ms var(--klc-ic-ease-out);
+  }
+
+  & .klc-ic-fx-gear-core {
+    animation: klc-ic-gear-core 640ms var(--klc-ic-ease-out);
+  }
+
+  & .klc-ic-fx-eye-shell {
+    animation: klc-ic-eye-shell 480ms var(--klc-ic-ease-in-out);
+  }
+
+  & .klc-ic-fx-eye-pupil {
+    animation: klc-ic-eye-pupil 520ms var(--klc-ic-ease-out);
+  }
+
+  & .klc-ic-fx-shackle {
+    animation: klc-ic-shackle 560ms var(--klc-ic-ease-out);
+  }
+
+  & .klc-ic-fx-lock-body {
+    animation: klc-ic-lock-body 560ms var(--klc-ic-ease-out);
+  }
+
+  & .klc-ic-fx-write {
+    animation: klc-ic-write 620ms var(--klc-ic-ease-out);
+  }
+
+  & .klc-ic-fx-search-scan {
+    animation: klc-ic-search-scan 600ms var(--klc-ic-ease-out);
+  }
+
+  & .klc-ic-fx-sheet-front {
+    animation: klc-ic-sheet-front 560ms var(--klc-ic-ease-out);
+  }
+
+  & .klc-ic-fx-sheet-back {
+    animation: klc-ic-sheet-back 560ms var(--klc-ic-ease-out);
+  }
+
+  & .klc-ic-fx-bull {
+    animation: klc-ic-bull 560ms var(--klc-ic-ease-out) calc(var(--klc-d, 0) * 75ms);
+  }
+
+  & .klc-ic-fx-bear {
+    animation: klc-ic-bear 560ms var(--klc-ic-ease-out) 65ms;
+  }
+
+  & .klc-ic-fx-bar-r,
+  & .klc-ic-fx-bar-l {
+    animation: klc-ic-bar-grow 560ms var(--klc-ic-ease-out) calc(var(--klc-d, 0) * 70ms);
+  }
+
+  & .klc-ic-fx-ob-bid {
+    animation: klc-ic-ob-bid 600ms var(--klc-ic-ease-out);
+  }
+
+  & .klc-ic-fx-ob-ask {
+    animation: klc-ic-ob-ask 600ms var(--klc-ic-ease-out) 55ms;
+  }
+
+  & .klc-ic-fx-arrow-r {
+    animation: klc-ic-arrow-r 520ms var(--klc-ic-ease-out);
+  }
+
+  & .klc-ic-fx-arrow-l {
+    animation: klc-ic-arrow-l 520ms var(--klc-ic-ease-out);
+  }
+
+  & .klc-ic-fx-arrow-u {
+    animation: klc-ic-arrow-u 520ms var(--klc-ic-ease-out);
+  }
+
+  & .klc-ic-fx-arrow-d {
+    animation: klc-ic-arrow-d 520ms var(--klc-ic-ease-out);
+  }
+
+  & .klc-ic-fx-arrow-ur {
+    animation: klc-ic-arrow-ur 520ms var(--klc-ic-ease-out);
+  }
+
+  & .klc-ic-fx-arrow-dr {
+    animation: klc-ic-arrow-dr 520ms var(--klc-ic-ease-out);
+  }
+
+  & .klc-ic-fx-cursor-tap {
+    animation: klc-ic-cursor-tap 560ms var(--klc-ic-ease-out);
+  }
+
+  & .klc-ic-fx-tray {
+    animation: klc-ic-tray 540ms var(--klc-ic-ease-out);
+  }
+
+  & .klc-ic-fx-arc-ccw {
+    animation: klc-ic-arc-ccw 560ms var(--klc-ic-ease-out);
+  }
+
+  & .klc-ic-fx-arc-cw {
+    animation: klc-ic-arc-cw 560ms var(--klc-ic-ease-out);
+  }
+
+  & .klc-ic-fx-twinkle {
+    animation: klc-ic-twinkle 620ms var(--klc-ic-ease-out);
+  }
+
+  & .klc-ic-fx-turn-90 {
+    animation: klc-ic-turn-90 580ms var(--klc-ic-ease-out);
+  }
+
+  & .klc-ic-fx-spin-180 {
+    animation: klc-ic-spin-180 640ms var(--klc-ic-ease-out);
+  }
+
+  & .klc-ic-fx-sweep {
+    animation: klc-ic-sweep 860ms var(--klc-ic-ease-in-out);
+  }
+}
+
+/* ── 按下触感回馈 ── */
+:is(
+    button:not(:disabled),
+    a,
+    [role="button"]:not([aria-disabled="true"]),
+    [role^="menuitem"]:not([aria-disabled="true"]),
+    [role="tab"]:not([aria-disabled="true"]),
+    .klc-icon-trig
+  ):active
+  .klc-icon {
+  transform: scale(0.91);
+  transition: transform 90ms var(--klc-ic-ease-out);
+}
+
+/* ── 多阶段物理归位关键帧（首尾均严格对齐标准静止态） ── */
+@keyframes klc-ic-draw {
+  0% {
+    stroke-dashoffset: 1;
+    opacity: 0.35;
+  }
+  18% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+@keyframes klc-ic-node {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  28% {
+    transform: scale(0.8);
+  }
+  64% {
+    transform: scale(1.24);
+  }
+}
+
+@keyframes klc-ic-dot {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  26% {
+    transform: scale(0.72);
+  }
+  64% {
+    transform: scale(1.32);
+  }
+}
+
+@keyframes klc-ic-flow {
+  0% {
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-dashoffset: -8.8;
+  }
+}
+
+/* 垃圾桶盖：先垂直抬升 2.1px 完全脱离桶口平面再微倾，全程最低点始终高于桶沿，绝不穿模。 */
+@keyframes klc-ic-lid {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  28% {
+    transform: translateY(-2.1px) rotate(-8deg);
+  }
+  56% {
+    transform: translateY(-1.8px) rotate(5.5deg);
+  }
+  82% {
+    transform: translateY(-0.25px) rotate(-1.5deg);
+  }
+}
+
+@keyframes klc-ic-bin {
+  0%,
+  100% {
+    transform: translateY(0) scaleY(1);
+  }
+  26% {
+    transform: translateY(0.35px) scaleY(0.96);
+  }
+  60% {
+    transform: translateY(-0.15px) scaleY(1.01);
+  }
+}
+
+@keyframes klc-ic-bell-dome {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  18% {
+    transform: rotate(9.5deg);
+  }
+  38% {
+    transform: rotate(-7.5deg);
+  }
+  58% {
+    transform: rotate(4.5deg);
+  }
+  78% {
+    transform: rotate(-1.8deg);
+  }
+}
+
+@keyframes klc-ic-bell-clapper {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  24% {
+    transform: translateX(1.6px);
+  }
+  46% {
+    transform: translateX(-1.4px);
+  }
+  68% {
+    transform: translateX(0.75px);
+  }
+  86% {
+    transform: translateX(-0.25px);
+  }
+}
+
+@keyframes klc-ic-badge-pop {
+  0%,
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
+  26% {
+    transform: scale(0.75) rotate(-12deg);
+  }
+  64% {
+    transform: scale(1.22) rotate(6deg);
+  }
+}
+
+/* 六齿齿轮：60° 严格旋转对称，落点与静止态像素级重合。 */
+@keyframes klc-ic-gear {
+  0% {
+    transform: rotate(0deg);
+  }
+  16% {
+    transform: rotate(-7deg);
+  }
+  66% {
+    transform: rotate(66deg);
+  }
+  84% {
+    transform: rotate(58.5deg);
+  }
+  100% {
+    transform: rotate(60deg);
+  }
+}
+
+@keyframes klc-ic-gear-core {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  32% {
+    transform: scale(0.84);
+  }
+  68% {
+    transform: scale(1.12);
+  }
+}
+
+@keyframes klc-ic-eye-shell {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  36% {
+    transform: scaleY(0.14);
+  }
+  72% {
+    transform: scaleY(1.04);
+  }
+}
+
+@keyframes klc-ic-eye-pupil {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  36% {
+    transform: scale(0.82, 0.12);
+  }
+  74% {
+    transform: scale(1.16);
+  }
+}
+
+@keyframes klc-ic-shackle {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  34% {
+    transform: translateY(-1.7px);
+  }
+  70% {
+    transform: translateY(0.25px);
+  }
+}
+
+@keyframes klc-ic-lock-body {
+  0%,
+  52%,
+  100% {
+    transform: translateY(0);
+  }
+  74% {
+    transform: translateY(0.55px);
+  }
+}
+
+@keyframes klc-ic-write {
+  0%,
+  100% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  28% {
+    transform: translate(1px, -1px) rotate(6.5deg);
+  }
+  58% {
+    transform: translate(-0.7px, 0.45px) rotate(-4.5deg);
+  }
+  82% {
+    transform: translate(0.25px, -0.15px) rotate(1.5deg);
+  }
+}
+
+@keyframes klc-ic-search-scan {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1);
+  }
+  32% {
+    transform: translate(-0.9px, -0.8px) scale(1.06);
+  }
+  66% {
+    transform: translate(0.7px, 0.45px) scale(1.02);
+  }
+}
+
+@keyframes klc-ic-sheet-front {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  42% {
+    transform: translate(1.05px, 1.05px);
+  }
+  76% {
+    transform: translate(-0.2px, -0.2px);
+  }
+}
+
+@keyframes klc-ic-sheet-back {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  42% {
+    transform: translate(-1.05px, -1.05px);
+  }
+  76% {
+    transform: translate(0.2px, 0.2px);
+  }
+}
+
+@keyframes klc-ic-bull {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  38% {
+    transform: translateY(-1.6px);
+  }
+  74% {
+    transform: translateY(0.35px);
+  }
+}
+
+@keyframes klc-ic-bear {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  42% {
+    transform: translateY(1.4px);
+  }
+  76% {
+    transform: translateY(-0.3px);
+  }
+}
+
+@keyframes klc-ic-bar-grow {
+  0%,
+  100% {
+    transform: scaleX(1);
+  }
+  28% {
+    transform: scaleX(0.56);
+  }
+  68% {
+    transform: scaleX(1.08);
+  }
+}
+
+@keyframes klc-ic-ob-bid {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  38% {
+    transform: scaleY(1.14);
+  }
+  74% {
+    transform: scaleY(0.96);
+  }
+}
+
+@keyframes klc-ic-ob-ask {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  38% {
+    transform: scaleY(0.84);
+  }
+  74% {
+    transform: scaleY(1.06);
+  }
+}
+
+@keyframes klc-ic-arrow-r {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  38% {
+    transform: translateX(1.6px);
+  }
+  74% {
+    transform: translateX(-0.35px);
+  }
+}
+
+@keyframes klc-ic-arrow-l {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  38% {
+    transform: translateX(-1.4px);
+  }
+  74% {
+    transform: translateX(0.3px);
+  }
+}
+
+@keyframes klc-ic-arrow-u {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  38% {
+    transform: translateY(-1.6px);
+  }
+  74% {
+    transform: translateY(0.35px);
+  }
+}
+
+@keyframes klc-ic-arrow-d {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  38% {
+    transform: translateY(1.6px);
+  }
+  74% {
+    transform: translateY(-0.35px);
+  }
+}
+
+@keyframes klc-ic-arrow-ur {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  38% {
+    transform: translate(1.3px, -1.3px);
+  }
+  74% {
+    transform: translate(-0.3px, 0.3px);
+  }
+}
+
+@keyframes klc-ic-arrow-dr {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  38% {
+    transform: translate(1.3px, 1.3px);
+  }
+  74% {
+    transform: translate(-0.3px, -0.3px);
+  }
+}
+
+@keyframes klc-ic-cursor-tap {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1);
+  }
+  32% {
+    transform: translate(-1.1px, -1.1px) scale(1.03);
+  }
+  58% {
+    transform: translate(-0.9px, -0.9px) scale(0.88);
+  }
+  82% {
+    transform: translate(0.2px, 0.2px) scale(1.02);
+  }
+}
+
+@keyframes klc-ic-tray {
+  0%,
+  34%,
+  100% {
+    transform: translateY(0);
+  }
+  62% {
+    transform: translateY(0.75px);
+  }
+}
+
+@keyframes klc-ic-arc-ccw {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  38% {
+    transform: rotate(-15deg);
+  }
+  74% {
+    transform: rotate(3.5deg);
+  }
+}
+
+@keyframes klc-ic-arc-cw {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  38% {
+    transform: rotate(15deg);
+  }
+  74% {
+    transform: rotate(-3.5deg);
+  }
+}
+
+@keyframes klc-ic-twinkle {
+  0%,
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
+  26% {
+    transform: scale(0.85) rotate(-9deg);
+  }
+  64% {
+    transform: scale(1.13) rotate(7deg);
+  }
+  84% {
+    transform: scale(0.98) rotate(-2deg);
+  }
+}
+
+@keyframes klc-ic-turn-90 {
+  0% {
+    transform: rotate(0deg);
+  }
+  66% {
+    transform: rotate(98deg);
+  }
+  84% {
+    transform: rotate(88deg);
+  }
+  100% {
+    transform: rotate(90deg);
+  }
+}
+
+@keyframes klc-ic-spin-180 {
+  0% {
+    transform: rotate(0deg);
+  }
+  68% {
+    transform: rotate(192deg);
+  }
+  86% {
+    transform: rotate(177deg);
+  }
+  100% {
+    transform: rotate(180deg);
+  }
+}
+
+@keyframes klc-ic-sweep {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes klc-ic-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .klc-icon {
+    overflow: hidden;
+  }
+
+  .klc-icon,
+  .klc-icon * {
+    animation: none !important;
+    transform: none !important;
+    transition: none !important;
+  }
+}

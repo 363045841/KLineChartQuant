@@ -228,13 +228,15 @@
     useIndicatorTemplates,
   } from '@vue-src/composables/indicator/useIndicatorTemplates.js'
   import { useSlidingHighlight } from '@vue-src/composables/ui/useSlidingHighlight.js'
+  import {
+    IconBookmark,
+    IconDeviceFloppy as IconTablerDeviceFloppy,
+    IconFolderOpen as IconTablerFolderOpen,
+    IconMathFunction as IconTablerMathFunction,
+    IconPencil as IconTablerPencil,
+    IconTrash as IconTablerTrash,
+  } from '@vue-src/icons/index.js'
   import { computed, onBeforeUnmount, ref, watch } from 'vue'
-  import IconBookmark from '~icons/tabler/bookmark'
-  import IconTablerDeviceFloppy from '~icons/tabler/device-floppy'
-  import IconTablerFolderOpen from '~icons/tabler/folder-open'
-  import IconTablerMathFunction from '~icons/tabler/math-function'
-  import IconTablerPencil from '~icons/tabler/pencil'
-  import IconTablerTrash from '~icons/tabler/trash'
   import IndicatorTemplateNameDialog from './IndicatorTemplateNameDialog.vue'
 
   const props = defineProps<{

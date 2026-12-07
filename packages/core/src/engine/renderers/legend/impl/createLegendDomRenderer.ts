@@ -1,17 +1,5 @@
 /** 独立 DOM Legend renderer：复用节点、差量写入，不经框架响应式状态。 */
 
-import arrowDown from '@iconify-icons/tabler/arrow-down'
-import arrowUp from '@iconify-icons/tabler/arrow-up'
-import arrowsMove from '@iconify-icons/tabler/arrows-move'
-import chevronDown from '@iconify-icons/tabler/chevron-down'
-import chevronUp from '@iconify-icons/tabler/chevron-up'
-import code from '@iconify-icons/tabler/code'
-import dots from '@iconify-icons/tabler/dots'
-import eye from '@iconify-icons/tabler/eye'
-import eyeOff from '@iconify-icons/tabler/eye-off'
-import refresh from '@iconify-icons/tabler/refresh'
-import settings from '@iconify-icons/tabler/settings'
-import x from '@iconify-icons/tabler/x'
 import { LEGEND_COLLAPSE_HEIGHT_PX } from '@/engine/legend/impl/legendGeometry.js'
 import {
   LEGEND_TEXT_LINE_HEIGHT,
@@ -22,30 +10,39 @@ import {
   type LegendUiEventDetail,
   type LegendUiRequest,
 } from '@/engine/legend/types.js'
-import { MAIN_PANE_ID } from '@/engine/pane/types.js'
+import {
+  applyKlcIconToSvgElement,
+  type KlcIconSpec,
+  requireKlcIconSpec,
+} from '@/foundation/icons/index.js'
 import { FONT_FAMILY } from '@/foundation/tokens/fonts.js'
 import type { LegendDomFrame, LegendDomRenderer } from '../types.js'
 
+const ICON_EYE = requireKlcIconSpec('eye')
+const ICON_EYE_OFF = requireKlcIconSpec('eye-off')
+const ICON_CHEVRON_UP = requireKlcIconSpec('chevron-up')
+const ICON_CHEVRON_DOWN = requireKlcIconSpec('chevron-down')
+
 /** 隐藏/显示按钮的图标反映当前状态：显示状态用睁眼图标，隐藏状态用划线图标。 */
-const VISIBILITY_ICONS = { visible: eye, hidden: eyeOff } as const
-const ACTION_ICONS: Record<LegendAction, typeof arrowUp> = {
-  'move-up': arrowUp,
-  'move-down': arrowDown,
-  'move-pane-up': chevronUp,
-  'move-pane-down': chevronDown,
-  'move-to': arrowsMove,
-  replace: refresh,
-  'edit-code': code,
-  'toggle-visibility': eye,
-  settings,
-  more: dots,
-  close: x,
+const VISIBILITY_ICONS = { visible: ICON_EYE, hidden: ICON_EYE_OFF } as const
+const ACTION_ICONS: Record<LegendAction, KlcIconSpec> = {
+  'move-up': requireKlcIconSpec('arrow-up'),
+  'move-down': requireKlcIconSpec('arrow-down'),
+  'move-pane-up': ICON_CHEVRON_UP,
+  'move-pane-down': ICON_CHEVRON_DOWN,
+  'move-to': requireKlcIconSpec('arrows-move'),
+  replace: requireKlcIconSpec('refresh'),
+  'edit-code': requireKlcIconSpec('code'),
+  'toggle-visibility': ICON_EYE,
+  settings: requireKlcIconSpec('settings'),
+  more: requireKlcIconSpec('dots'),
+  close: requireKlcIconSpec('x'),
 }
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg'
 const ACTION_BUTTON_STEP_PX = 24
 const ACTION_FRAME_PADDING_PX = 12
 /** 收起按钮图标：展开态用收起图标，收起态用展开图标。 */
-const COLLAPSE_ICONS = { expanded: chevronUp, collapsed: chevronDown } as const
+const COLLAPSE_ICONS = { expanded: ICON_CHEVRON_UP, collapsed: ICON_CHEVRON_DOWN } as const
 /** 收起按钮与最后一行图例之间的间距。 */
 const COLLAPSE_GAP_PX = 2
 
@@ -107,13 +104,29 @@ function createStyles(document: Document): HTMLStyleElement {
       background:var(--klc-color-ui-highlight); outline:none; }
     .klc-legend-button:disabled { opacity:.3; cursor:default; }
     .klc-legend-button:disabled:hover { background:transparent; }
-    .klc-legend-button > svg { display:block; width:14px; height:14px; overflow:visible; }
+    .klc-legend-button > svg { display:block; width:16px; height:16px; overflow:visible; }
     .klc-legend-collapse { position:absolute; z-index:1; display:flex; align-items:center; gap:2px;
       height:${LEGEND_COLLAPSE_HEIGHT_PX}px; padding:0 2px; border:1px solid var(--klc-color-ui-border); border-radius:3px;
       background:var(--klc-color-ui-surface); color:var(--klc-color-ui-text-soft); cursor:pointer; pointer-events:auto; }
     .klc-legend-collapse[hidden] { display:none; }
     .klc-legend-collapse:hover, .klc-legend-collapse:focus-visible { outline:none; }
     .klc-legend-collapse > svg { display:block; width:14px; height:14px; overflow:visible; }
+    .klc-legend-root .klc-icon { --klc-ic-accent: var(--klc-color-ui-accent); --klc-ic-sub: var(--klc-color-mtf-overlay, var(--klc-color-ui-accent)); }
+    .klc-legend-root .klc-icon--a-blue { --klc-ic-accent: var(--klc-color-time-share-price-line, var(--klc-color-ui-accent)); }
+    .klc-legend-root .klc-icon--a-cyan { --klc-ic-accent: var(--klc-color-mtf-overlay, var(--klc-color-ui-accent)); }
+    .klc-legend-root .klc-icon--a-violet { --klc-ic-accent: var(--klc-color-avwap-line, var(--klc-color-palette-i4)); }
+    .klc-legend-root .klc-icon * { transition: stroke 220ms ease-out, fill 220ms ease-out, fill-opacity 260ms ease-out, opacity 220ms ease-out; }
+    .klc-legend-root .klc-ic-wash { fill-opacity: 0; }
+    .klc-legend-root .klc-ic-fx-draw { stroke-dasharray: 1; stroke-dashoffset: 0; }
+    .klc-legend-root :is(.klc-legend-button:not(:disabled), .klc-legend-collapse):is(:hover, :focus-visible) .klc-icon {
+      & .klc-ic-s-accent { stroke: var(--klc-ic-accent); }
+      & .klc-ic-f-accent { fill: var(--klc-ic-accent); }
+      & .klc-ic-s-sub { stroke: var(--klc-ic-sub); }
+      & .klc-ic-f-sub { fill: var(--klc-ic-sub); }
+      & .klc-ic-s-down { stroke: var(--klc-color-candle-down-body); }
+      & .klc-ic-s-danger { stroke: var(--klc-color-ui-danger); }
+      & .klc-ic-wash { fill-opacity: 0.14; }
+    }
     .klc-legend-collapse-count { font-family:${FONT_FAMILY}; font-size:12px; line-height:1;
       color:var(--klc-color-ui-text-soft); }
     .klc-legend-collapse-count[hidden] { display:none; }
@@ -155,12 +168,11 @@ function addActions(
     button.disabled = !item.enabled
     button.setAttribute('aria-label', item.label)
     const icon = document.createElementNS(SVG_NAMESPACE, 'svg')
-    const image =
-      item.action === 'toggle-visibility' && row.data.hidden ? eyeOff : ACTION_ICONS[item.action]
-    icon.setAttribute('viewBox', `0 0 ${image.width ?? 24} ${image.height ?? 24}`)
-    icon.setAttribute('aria-hidden', 'true')
-    // 仅使用本地已安装图标包的完整 SVG 内容，不手工拆解或重绘图标。
-    icon.innerHTML = image.body
+    const spec =
+      item.action === 'toggle-visibility' && row.data.hidden
+        ? ICON_EYE_OFF
+        : ACTION_ICONS[item.action]
+    applyKlcIconToSvgElement(document, icon, spec)
     button.append(icon)
     button.addEventListener('click', (event) => {
       event.stopPropagation()
@@ -211,8 +223,6 @@ export function createLegendDomRenderer(
   collapseButton.className = 'klc-legend-collapse'
   collapseButton.hidden = true
   const collapseIcon = document.createElementNS(SVG_NAMESPACE, 'svg')
-  collapseIcon.setAttribute('viewBox', '0 0 24 24')
-  collapseIcon.setAttribute('aria-hidden', 'true')
   const collapseCount = document.createElement('span')
   collapseCount.className = 'klc-legend-collapse-count'
   collapseCount.hidden = true
@@ -240,7 +250,7 @@ export function createLegendDomRenderer(
     const icon = mainCollapsed ? COLLAPSE_ICONS.collapsed : COLLAPSE_ICONS.expanded
     const label = mainCollapsed ? '展开指标' : '收起指标'
     if (collapseButton.title !== label) {
-      collapseIcon.innerHTML = icon.body
+      applyKlcIconToSvgElement(document, collapseIcon, icon)
       collapseButton.title = label
       collapseButton.setAttribute('aria-label', label)
       collapseButton.setAttribute('aria-expanded', String(!mainCollapsed))
@@ -422,9 +432,11 @@ export function createLegendDomRenderer(
       if (button.disabled === action.enabled) button.disabled = !action.enabled
     }
     if (row.visibilityIcon && previous.hidden !== data.hidden) {
-      row.visibilityIcon.innerHTML = (
-        hidden ? VISIBILITY_ICONS.hidden : VISIBILITY_ICONS.visible
-      ).body
+      applyKlcIconToSvgElement(
+        document,
+        row.visibilityIcon,
+        hidden ? VISIBILITY_ICONS.hidden : VISIBILITY_ICONS.visible,
+      )
     }
   }
 

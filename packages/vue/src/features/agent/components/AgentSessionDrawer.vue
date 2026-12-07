@@ -59,8 +59,7 @@
 <script setup lang="ts">
   import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
-  import IconPlus from '~icons/tabler/plus'
-  import IconX from '~icons/tabler/x'
+  import { IconPlus, IconX } from '@vue-src/icons/index.js'
   import SidePanelHeader from '../../side-panel/SidePanelHeader.vue'
   import type { AgentSessionView } from '../agent-contracts.js'
   import type { AgentLocale } from '../agent-copy/index.js'

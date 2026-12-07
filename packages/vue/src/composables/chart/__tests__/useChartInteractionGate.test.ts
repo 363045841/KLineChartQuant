@@ -1,12 +1,10 @@
 /** 图表交互门：拖拽、绘图工具或区间选择任一占用时 busy。 */
 
 import { createIdleInteractionSnapshot } from '@363045841yyt/klinechart-core'
-import {
-  CURSOR_DRAWING_TOOL_ID,
-} from '@363045841yyt/klinechart-core/controllers'
+import { CURSOR_DRAWING_TOOL_ID } from '@363045841yyt/klinechart-core/controllers'
 import { createSignal } from '@363045841yyt/klinechart-core/reactivity'
-import { effectScope, nextTick, ref, shallowRef } from 'vue'
 import { describe, expect, it } from 'vitest'
+import { effectScope, nextTick, ref, shallowRef } from 'vue'
 import { useChartInteractionGate } from '../useChartInteractionGate.js'
 
 describe('useChartInteractionGate', () => {

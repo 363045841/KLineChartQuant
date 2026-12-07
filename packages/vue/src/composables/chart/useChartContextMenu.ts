@@ -9,15 +9,17 @@ import {
   menuShortcut,
 } from '@vue-src/components/common/menu/menuItems.js'
 import { useToast } from '@vue-src/composables/toast/useToast.js'
+import {
+  IconBellPlus as IconTablerBellPlus,
+  IconCheck as IconTablerCheck,
+  IconCopy as IconTablerCopy,
+  IconEraser as IconTablerEraser,
+  IconMinus as IconTablerMinus,
+  IconRefresh as IconTablerRefresh,
+  IconSettings as IconTablerSettings,
+} from '@vue-src/icons/index.js'
 import type { Component } from 'vue'
 import { computed, type Ref, ref } from 'vue'
-import IconTablerCheck from '~icons/tabler/check'
-import IconTablerBellPlus from '~icons/tabler/bell-plus'
-import IconTablerCopy from '~icons/tabler/copy'
-import IconTablerEraser from '~icons/tabler/eraser'
-import IconTablerMinus from '~icons/tabler/minus'
-import IconTablerRefresh from '~icons/tabler/refresh'
-import IconTablerSettings from '~icons/tabler/settings'
 import { useControllerSignalValue } from './useControllerSignal.js'
 
 /** 菜单项 id；视图与设置命令复用命令注册表，价格相关动作由菜单单独实现。 */
@@ -152,15 +154,18 @@ export function useChartContextMenu(options: ChartContextMenuOptions) {
   }
 
   const groups = computed<ReadonlyArray<DropMenuGroup>>(() =>
-    buildMenuGroups(MENU_ITEMS.filter((item) => (
-      item.id !== CHART_CONTEXT_MENU_ITEM.CREATE_ALERT || options.canCreateAlert?.()
-    )), (item) => ({
-      id: item.id,
-      label: labelOf(item),
-      icon: iconOf(item),
-      shortcut: menuShortcut(options.commands, item.command),
-      disabled: disabledOf(item),
-    })),
+    buildMenuGroups(
+      MENU_ITEMS.filter(
+        (item) => item.id !== CHART_CONTEXT_MENU_ITEM.CREATE_ALERT || options.canCreateAlert?.(),
+      ),
+      (item) => ({
+        id: item.id,
+        label: labelOf(item),
+        icon: iconOf(item),
+        shortcut: menuShortcut(options.commands, item.command),
+        disabled: disabledOf(item),
+      }),
+    ),
   )
 
   /** 每次打开前刷新十字线快照；没有有效指针位置时复制与锁定保持禁用。 */
@@ -169,9 +174,10 @@ export function useChartContextMenu(options: ChartContextMenuOptions) {
     price.value = state?.crosshairPrice ?? null
     crosshairIndex.value = state?.crosshairIndex ?? null
     activePaneId.value = state?.activePaneId ?? null
-    alertPriceText.value = options.canCreateAlert?.() && mainPrice !== null && Number.isFinite(mainPrice)
-      ? formatPrice(mainPrice)
-      : null
+    alertPriceText.value =
+      options.canCreateAlert?.() && mainPrice !== null && Number.isFinite(mainPrice)
+        ? formatPrice(mainPrice)
+        : null
   }
 
   /** 菜单选择：复制与锁定本地处理，清空指标走 controller 聚合命令，其余交给命令层。 */

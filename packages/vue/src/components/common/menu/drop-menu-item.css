@@ -42,9 +42,9 @@
 /* 图标槽固定占位：条目没有图标时也保留同一宽度，避免文案左右跳动。 */
 .drop-menu__item .drop-menu__icon {
   display: inline-flex;
-  flex: 0 0 14px;
-  width: 14px;
-  height: 14px;
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
   align-items: center;
   justify-content: center;
 }
@@ -55,10 +55,10 @@
   width: 6px;
 }
 
-/* 图标尺寸固定，避免条目之间文字基线跳动；提亮与放大反馈由 .klc-motion-icon-feedback 统一提供。 */
+/* 图标尺寸固定为 18px 原生网格，避免非整数缩放模糊与条目文字基线跳动。 */
 .drop-menu__item .drop-menu__item-main svg {
-  width: 14px;
-  height: 14px;
+  width: 18px;
+  height: 18px;
   flex: 0 0 auto;
 }
 
@@ -122,10 +122,10 @@
   display: none;
 }
 
-/* 状态层图标与菜单项图标同尺寸。 */
+/* 状态层图标与菜单项图标保持清晰发丝对齐。 */
 .drop-menu__item .drop-menu__item-state svg {
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
 }
 
 .drop-menu__item .drop-menu__item-action button {
@@ -163,8 +163,8 @@
 }
 
 .drop-menu__item .drop-menu__item-action svg {
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
 }
 
 .drop-menu__item .drop-menu__item-main:disabled {

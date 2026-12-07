@@ -13,7 +13,7 @@
 
 <script setup lang="ts">
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
-  import IconTablerAdjustmentsHorizontal from '~icons/tabler/adjustments-horizontal'
+  import { IconAdjustmentsHorizontal as IconTablerAdjustmentsHorizontal } from '@vue-src/icons/index.js'
 
   const emit = defineEmits<{ click: [] }>()
 </script>

@@ -19,8 +19,8 @@
 
   import type { SettingField, SettingOption } from '@363045841yyt/klinechart-core'
   import DropMenu, { type DropMenuGroup } from '@vue-src/components/common/menu/DropMenu.vue'
+  import { IconChevronDown } from '@vue-src/icons/index.js'
   import { computed } from 'vue'
-  import IconChevronDown from '~icons/tabler/chevron-down'
 
   const props = withDefaults(
     defineProps<{
