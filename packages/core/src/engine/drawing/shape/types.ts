@@ -118,6 +118,8 @@ export interface DrawingProjection {
   readonly measureText?: (text: string, fontSize: number) => number
   /** 视口滚动偏移（逻辑像素）；矩形等延展形状的裁剪基准。 */
   readonly scrollLeft: number
+  /** 当前轴是否为实际生效的对数轴；仅用于“按轴可选”的参数门控。 */
+  readonly isLogAxis: boolean
   /** 逻辑索引 → Pane 内 X。 */
   xOf(index: number): number
   /** 价格 → Pane 内 Y。 */

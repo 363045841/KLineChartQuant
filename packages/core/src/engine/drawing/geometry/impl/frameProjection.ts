@@ -87,6 +87,7 @@ function createProjection(
       return width
     },
     scrollLeft: context.viewport.scrollLeft,
+    isLogAxis: context.pane.yAxis.isLogScale(),
     xOf: (index) => context.coordinates.logicalToX(index) ?? Number.NaN,
     yOf: (price) => context.coordinates.priceToY(price) ?? Number.NaN,
     ...(data === undefined ? {} : { data }),

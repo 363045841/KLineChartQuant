@@ -24,6 +24,7 @@ import type {
   ResolvedDrawingObject,
 } from '../types.js'
 import {
+  applyAxisGates,
   extendField,
   labelsField,
   pointsField,
@@ -152,18 +153,19 @@ export abstract class BaseDrawingType implements DrawingType {
     return []
   }
 
-  /** 全部可编辑设置：样式 + 参数 + 结构字段，只在 base 拼装一次。 */
+  /** 全部可编辑设置：参数 + 样式 + 结构字段，只在 base 拼装一次。 */
   settings(): SettingsSchema {
     const spec = this.styleSpec()
     const defaults = this.params.defaults()
     const hasLabels = this.labelTargetSpecs(defaults).length > 0
     const presets = this.presets()
     return {
+      // 页签顺序由字段声明顺序推导：工具自身的参数优先，设置弹窗默认落在参数页。
       fields: [
-        ...styleSettings(spec),
-        ...this.extraStyleFields(),
         ...this.params.fields(),
         ...(this.extendEditable ? [extendField()] : []),
+        ...styleSettings(spec),
+        ...this.extraStyleFields(),
         ...(this.textIsContent ? [textField()] : []),
         ...(hasLabels ? [labelsField(), {
           path: 'labels.position', label: '标签位置', kind: 'select' as const,
@@ -342,9 +344,10 @@ export function resolveShapeGeometry(
   if (drawing.anchors.length < persistedSlotCount(type)) {
     return polylineGeometry(drawing.anchors, projection)
   }
+  const parsed = type.params.parse(drawing.params)
   return type.geometry({
     ...drawing,
-    params: type.params.parse(drawing.params),
+    params: applyAxisGates(parsed, type.params.fields(), { logScale: projection.isLogAxis }),
     extend: drawing.extend ?? (type.defaultExtend === 'none' ? undefined : type.defaultExtend),
   }, projection)
 }

@@ -22,7 +22,7 @@ import {
 } from '@/engine/drawing/index.js'
 import { CANDLE_LAYER_ID } from '@/engine/renderers/rendererIds.js'
 import { computed, createSignal } from '@/foundation/reactivity/index.js'
-import type { SettingsPatch } from '@/foundation/settings/index.js'
+import { type SettingsPatch, withAxisAvailability } from '@/foundation/settings/index.js'
 import {
   createScriptColorResolver,
   resolveThemeColors,
@@ -226,13 +226,26 @@ export function createDrawingMethods(
     if (isDisposed()) return { schema: { fields: [] }, values: {}, mixed: new Set() }
     const reading = drawingCommands.readSettings(ids)
     const spec = chart.selection.spec.peek()
-    if (spec === null) return reading
-    // 周期档位由数据源能力决定：设置面板与 chip 菜单共用这一份投影。
-    return projectFinerTimeframeSetting(
-      reading,
-      chart.getMarketData().supportedBarPeriods(spec),
-      chart.selection.period.peek(),
-    )
+    const projected = spec === null
+      ? reading
+      : projectFinerTimeframeSetting(
+          reading,
+          chart.getMarketData().supportedBarPeriods(spec),
+          chart.selection.period.peek(),
+        )
+    // 轴相关的可用性只在这里判定：非对数轴禁用“仅对数轴可用”的字段，参数解析侧走同一份声明。
+    return withAxisAvailability(projected, { logScale: drawingsUseLogAxis(ids) })
+  }
+
+  /** 目标图元是否全部位于实际生效的对数轴上；多选时任一非对数轴即不可用。 */
+  function drawingsUseLogAxis(ids: ReadonlyArray<string>): boolean {
+    if (ids.length === 0) return false
+    const drawings = drawingDocument.listDrawings()
+    for (const id of ids) {
+      const drawing = drawings.find((item) => item.id === id)
+      if (!drawing || getPaneInfo(drawing.paneId)?.isLogAxis !== true) return false
+    }
+    return true
   }
 
   /** 原子应用一份设置 patch；UI 不再直接拼整快照。 */
@@ -463,8 +476,15 @@ export function createDrawingMethods(
     if (isDisposed()) return undefined
     const renderer = chart.getPaneRenderers().find((item) => item.getPane().id === paneId)
     const pane = renderer?.getPane()
-    if (!pane) return undefined
-    return { paneId: pane.id, top: pane.top, height: pane.height }
+    // 与绘图坐标一致取主轴：多轴 Pane 的 `yAxis` 便捷读取会拒绝单值语义。
+    const axis = pane?.axes[0]
+    if (!pane || !axis) return undefined
+    return {
+      paneId: pane.id,
+      top: pane.top,
+      height: pane.height,
+      isLogAxis: axis.yAxis.isLogScale(),
+    }
   }
 
   /** 根据图表局部 Y 坐标查找所属 Pane。 */
@@ -474,7 +494,15 @@ export function createDrawingMethods(
       .getPaneRenderers()
       .find((item) => y >= item.getPane().top && y <= item.getPane().top + item.getPane().height)
     const pane = renderer?.getPane()
-    return pane ? { paneId: pane.id, top: pane.top, height: pane.height } : undefined
+    const axis = pane?.axes[0]
+    return pane && axis
+      ? {
+          paneId: pane.id,
+          top: pane.top,
+          height: pane.height,
+          isLogAxis: axis.yAxis.isLogScale(),
+        }
+      : undefined
   }
 
   /** 当前 Pane 已提交层的图元线段，供磁吸候选；拖拽中的图元由调用方按 id 排除。 */

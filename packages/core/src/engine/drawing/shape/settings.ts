@@ -132,3 +132,30 @@ export function extendField(
     persistable: true,
   }
 }
+
+/**
+ * 按轴状态归零“仅对数轴可用”的形状参数。
+ *
+ * 可用性声明复用设置字段的 `requiresLogScale`：非对数轴时字段被禁用，参数也必须按
+ * 关闭解析，否则 UI 与几何会给出两套口径。调用点只有 `resolveShapeGeometry` 一处，
+ * 形状自己只读已归零的参数。
+ *
+ * @param params 已解析的形状参数
+ * @param fields 该形状的设置字段声明
+ * @param context 当前轴状态；`logScale` 为实际生效的对数判定
+ * @returns 归零后的参数；无受限字段或轴为对数时原样返回
+ */
+export function applyAxisGates(
+  params: Record<string, unknown>,
+  fields: readonly SettingField[],
+  context: { readonly logScale: boolean },
+): Record<string, unknown> {
+  if (context.logScale) return params
+  const gated = fields.filter((field) => field.requiresLogScale === true)
+  if (gated.length === 0) return params
+  const next = { ...params }
+  for (const field of gated) {
+    if (field.path.startsWith('params.')) next[field.path.slice('params.'.length)] = false
+  }
+  return next
+}

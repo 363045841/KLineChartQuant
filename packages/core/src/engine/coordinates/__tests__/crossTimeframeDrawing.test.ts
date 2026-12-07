@@ -54,8 +54,8 @@ function frame(minutes: number, symbolKey = 'asset-a') {
     getData: () => data,
     getDrawingData: () => data,
     getViewport: () => context.viewport,
-    getPaneInfo: () => ({ paneId: 'main', top: 0, height: 200 }),
-    getPaneAtY: () => ({ paneId: 'main', top: 0, height: 200 }),
+    getPaneInfo: () => ({ paneId: 'main', top: 0, height: 200, isLogAxis: false }),
+    getPaneAtY: () => ({ paneId: 'main', top: 0, height: 200, isLogAxis: false }),
   })
   return {
     context,

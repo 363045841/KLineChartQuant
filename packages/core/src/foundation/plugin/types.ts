@@ -154,6 +154,8 @@ export interface PaneInfo {
       minPrice: number
     }
     getScaleType(): ScaleType
+    /** 当前实际生效的是否为对数轴；范围含非正价格时轴按线性投影，返回 false。 */
+    isLogScale(): boolean
     getBasePrice(): number | null
     toPercent(price: number): number
     fromPercent(pct: number): number

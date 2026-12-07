@@ -9,6 +9,7 @@ export {
   settingValuesEqual,
   settingVisible,
   sharedSettingFields,
+  withAxisAvailability,
   writeSettingPath,
 } from './impl/settings.js'
 export {

@@ -18,7 +18,7 @@ describe('multi-anchor drawing', () => {
     )
     const adapter = createPlacementAdapter({
       tool: 'elliott-impulse',
-      pane: { paneId: 'main', top: 0, height: 100 },
+      pane: { paneId: 'main', top: 0, height: 100, isLogAxis: false },
       plotWidth: 100,
       plotHeight: 100,
       document: { createDrawing },
@@ -45,7 +45,7 @@ describe('multi-anchor drawing', () => {
   it('预览保留已落锚点并跟随当前指针，不切换成趋势线', () => {
     const adapter = createPlacementAdapter({
       tool: 'xabcd',
-      pane: { paneId: 'main', top: 0, height: 100 },
+      pane: { paneId: 'main', top: 0, height: 100, isLogAxis: false },
       plotWidth: 100,
       plotHeight: 100,
     })

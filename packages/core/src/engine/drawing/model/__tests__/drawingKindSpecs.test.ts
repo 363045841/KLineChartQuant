@@ -61,6 +61,7 @@ describe('drawing kind specs', () => {
       'params.showRatios',
       'params.showPrices',
       'params.background',
+      'params.logScale',
       'params.reverse',
       'params.labelSide',
     ])

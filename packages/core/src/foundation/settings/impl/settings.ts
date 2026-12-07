@@ -62,6 +62,27 @@ export function settingVisible(field: Pick<SettingField, 'when'>, values: Settin
   })
 }
 
+/**
+ * 按当前轴状态标注设置可用性：仅在对数价格轴下可用的字段，在非对数轴时标记为 disabled。
+ * 只影响编辑入口，不删除值；参数解析侧复用同一份 `requiresLogScale` 声明。
+ */
+export function withAxisAvailability(
+  reading: SettingsReading,
+  context: { readonly logScale: boolean },
+): SettingsReading {
+  if (context.logScale) return reading
+  if (!reading.schema.fields.some((field) => field.requiresLogScale === true)) return reading
+  return {
+    ...reading,
+    schema: {
+      ...reading.schema,
+      fields: reading.schema.fields.map((field) =>
+        field.requiresLogScale === true ? { ...field, disabled: true } : field,
+      ),
+    },
+  }
+}
+
 /** 按字段声明顺序推导页签；没有显式 tab 的字段归入默认页。 */
 export function settingTabs(fields: readonly SettingField[]): readonly SettingsTab[] {
   const tabs: SettingsTab[] = []

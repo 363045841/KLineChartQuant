@@ -17,7 +17,7 @@ import {
   pointAnchorSpec,
   pointAnchors,
 } from './base.js'
-import { anchorXRange, levelPrice, projectPriceY } from './levelGeometry.js'
+import { anchorXRange, levelPrice, logarithmicLevelPrice, projectPriceY } from './levelGeometry.js'
 import { defineParams } from './params.js'
 import {
   createLevelListCodec,
@@ -48,6 +48,8 @@ export type FibLevelsParams = {
   showPrices: boolean
   background: boolean
   labelSide: FibLabelSide
+  /** 中间档位是否按对数价格（等比）插值；关闭时按价格差插值。 */
+  logScale: boolean
 }
 
 /** 回撤额外声明方向；`reverse` 为 false 时 0 档落在第二个锚点。 */
@@ -187,6 +189,17 @@ const FIB_DISPLAY = {
 const FIB_LABEL_SIDE = { kind: 'select', label: '标签位置', defaultValue: 'left', group: '档位显示', tab: DRAWING_SETTING_TAB.text, options: [
   { value: 'left', label: '靠左' }, { value: 'right', label: '靠右' },
 ] } as const
+/** 档位价格的计算口径；每图独立，默认按价格差。 */
+const FIB_CALC = {
+  logScale: {
+    kind: 'boolean',
+    label: '基于对数价格',
+    defaultValue: false,
+    group: '档位计算',
+    requiresLogScale: true,
+    tooltip: '勾选后中间档位按等比插值；仅在对数轴下生效，其他轴按价格差计算。',
+  },
+} as const
 
 /** 构造 Fib 水平参数 codec；显示参数与档位共用同一次解析。 */
 interface FibLevelsCodecOptions {
@@ -210,7 +223,7 @@ function fibLadderCodec(options: FibLevelsCodecOptions) {
 }
 
 function createFibLevelsCodec(options: FibLevelsCodecOptions): TypedParamsCodec<FibLevelsParams> {
-  return withLevelParams(fibLadderCodec(options), defineParams(options.kind, { ...FIB_DISPLAY, labelSide: FIB_LABEL_SIDE }))
+  return withLevelParams(fibLadderCodec(options), defineParams(options.kind, { ...FIB_DISPLAY, ...FIB_CALC, labelSide: FIB_LABEL_SIDE }))
 }
 
 /** 回撤在水平参数上追加方向；旧文档缺方向时保留「0 档在第一个锚点」。 */
@@ -219,6 +232,7 @@ function createFibRetracementCodec(
 ): TypedParamsCodec<FibRetracementParams> {
   const base = withLevelParams(fibLadderCodec(options), defineParams(options.kind, {
     ...FIB_DISPLAY,
+    ...FIB_CALC,
     reverse: { kind: 'boolean', label: '反转', defaultValue: false, group: '档位显示' },
     labelSide: FIB_LABEL_SIDE,
   }))
@@ -233,8 +247,9 @@ function createFibRetracementCodec(
  * 一组 Fib 水平档位线的统一几何：价格插值、y 投影、线跨锚点范围、文字与填充。
  *
  * @param params 已解析的 Fib 参数
- * @param basePrice 比例 0 的价格
- * @param move 比例 1 相对比例 0 的价格差
+ * @param basePrice 档位基准价格（两点工具取第一锚点，趋势扩展取第三锚点）
+ * @param swingStart 摆动起点价格
+ * @param swingEnd 摆动终点价格
  * @param range 线的左右像素范围（可被延伸扩展到绘图区边缘）
  * @param projection 当前帧投影
  * @returns 线段、文字、填充带与参与价格范围的档位价格
@@ -242,7 +257,8 @@ function createFibRetracementCodec(
 function fibLevelGeometry(
   params: FibLevelsParams,
   basePrice: number,
-  move: number,
+  swingStart: number,
+  swingEnd: number,
   range: { readonly left: number; readonly right: number },
   projection: DrawingProjection,
 ): {
@@ -259,7 +275,11 @@ function fibLevelGeometry(
   const { levels, showRatios, showPrices, background, labelSide } = params
   for (const [index, entry] of levels.entries()) {
     if (!entry.enabled) continue
-    const price = levelPrice(basePrice, move, entry.ratio)
+    const price = params.logScale
+      ? logarithmicLevelPrice(basePrice, swingStart, swingEnd, entry.ratio)
+      : levelPrice(basePrice, swingEnd - swingStart, entry.ratio)
+    // 对数口径无法表示非正价格；跳过该档，不让 NaN 污染绘制与自动范围。
+    if (!Number.isFinite(price)) continue
     const y = projectPriceY(projection, price)
     if (y === null) continue
     prices.push(price)
@@ -352,9 +372,18 @@ class HorizontalFibType extends BaseDrawingType {
     const [first, second, third] = anchors
     const params = drawing.params as FibLevelsParams & { reverse?: boolean }
     const reversed = this.kind === 'fib-retracement' && !params.reverse
+    // 反转交换摆动两端，线性与对数口径共用同一套端点语义。
     const base = third?.price ?? (reversed ? second!.price : first!.price)
-    const move = second!.price - first!.price
-    const { prices, ...geometry } = fibLevelGeometry(params, base, reversed ? -move : move, range, projection)
+    const swingStart = reversed ? second!.price : first!.price
+    const swingEnd = reversed ? first!.price : second!.price
+    const { prices, ...geometry } = fibLevelGeometry(
+      params,
+      base,
+      swingStart,
+      swingEnd,
+      range,
+      projection,
+    )
     for (const anchor of anchors) prices.push(anchor.price)
     return { ...geometry, priceRange: { min: Math.min(...prices), max: Math.max(...prices) } }
   }

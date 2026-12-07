@@ -1,18 +1,25 @@
 <!-- 通用设置单行：控件与布局都由注册表决定，渲染层不再按具体 kind 分支。 -->
 <template>
-  <SettingsRow
-    :label="field.label"
-    :title="field.tooltip"
-    :layout="control.layout"
-    :mixed="mixed"
+  <div
+    class="settings-field"
+    :class="{ 'settings-field--disabled': field.disabled }"
+    :inert="field.disabled ? true : undefined"
+    :aria-disabled="field.disabled ? 'true' : undefined"
   >
-    <component
-      :is="control.component"
-      :value="value"
-      v-bind="controlProps"
-      @update="(next: unknown) => emit('update', next)"
-    />
-  </SettingsRow>
+    <SettingsRow
+      :label="field.label"
+      :title="field.tooltip"
+      :layout="control.layout"
+      :mixed="mixed"
+    >
+      <component
+        :is="control.component"
+        :value="value"
+        v-bind="controlProps"
+        @update="(next: unknown) => emit('update', next)"
+      />
+    </SettingsRow>
+  </div>
 </template>
 
 <script setup lang="ts">

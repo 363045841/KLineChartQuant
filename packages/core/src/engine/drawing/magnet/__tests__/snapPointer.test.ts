@@ -12,6 +12,7 @@ import {
   MAGNET_PANE,
   OHLC_BARS,
 } from '../../__tests__/helpers/drawingTestKit'
+import type { PaneLayoutInfo } from '@/controllers/types'
 import { snapPointer } from '../impl/snapPointer'
 
 describe('snapPointer', () => {
@@ -132,7 +133,12 @@ describe('snapPointer', () => {
   })
 
   it('全部坐标是 Pane 局部：pane.top 不再参与任何换算', () => {
-    const pane = { paneId: 'main', top: 40, height: 200 }
+    const pane: PaneLayoutInfo = {
+      paneId: 'main',
+      top: 40,
+      height: 200,
+      isLogAxis: false,
+    }
     const snapped = snapPointer(12, 83, pane, createMagnetSnapAdapter(), createMagnetConfig('weak'))
     expect(snapped).toMatchObject({ x: 15, y: 80 })
   })

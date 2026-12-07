@@ -178,6 +178,7 @@ const DEFAULT_PANE_Y_AXIS: PaneInfo['yAxis'] = {
   getContentHeight: () => 200,
   getDisplayRange: () => ({ minPrice: 0, maxPrice: 200 }),
   getScaleType: () => 'linear',
+  isLogScale: () => false,
   getBasePrice: () => null,
   toPercent: (price) => price,
   fromPercent: (pct) => pct,

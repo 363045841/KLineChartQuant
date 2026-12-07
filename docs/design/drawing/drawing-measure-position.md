@@ -38,8 +38,9 @@ P0 的三类工具直接服务交易决策：量价格/时间、规划风险收�
 ## Fib 扩展
 
 - `fib-retracement`：2 锚点，`reverse=false` 时 0 档在第二个锚点，`true` 时在第一个锚点。
-- `fib-extension`：2 锚点，`price = A + ratio × (B - A)`。
-- `fib-extension-trend`：3 锚点，`price = C + ratio × (B - A)`。
+- `fib-extension`：2 锚点，`price = A + ratio × (B - A)`；勾选「基于对数价格」后 `price = A × (B / A)^ratio`。
+- `fib-extension-trend`：3 锚点，`price = C + ratio × (B - A)`；勾选后 `price = C × (B / A)^ratio`。
+- 三者共有 `params.logScale`（默认关）：只改变档位价格的计算；该选项仅在对数轴下生效，非对数轴会让设置项失效并按价格差计算；0% / 100% 在两种口径下都落在摆动两端。取舍见 [Fib 档位的对数价格选项](./fib-log-scale.md)。
 - 三者共用 `shape/levelGeometry.ts`：档位价格先插值，再统一 `yOf(price)`；档位线覆盖参与锚点的时间范围（二点扩展为 A/B，趋势扩展为 A/B/C），声明 `extend` 时再扩到绘图区边缘。
 - 默认档位共用 `shape/fib.ts` 的完整梯子与比例→颜色表；未启用档位保留在列表里。扩展与趋势扩展的最外一档单独取紫色。旧 `number[]` 迁移也按比例取色，未知比例才回落到调色板。
 - 显示参数 `showRatios` / `showPrices` / `background` / `labelSide` 只影响文字与填充，不改变档位价格。

@@ -17,7 +17,7 @@ describe('position placement', () => {
     )
     const adapter = createPlacementAdapter({
       tool: 'position',
-      pane: { paneId: 'main', top: 0, height: 100 },
+      pane: { paneId: 'main', top: 0, height: 100, isLogAxis: false },
       plotWidth: 100,
       plotHeight: 100,
       document: { createDrawing },

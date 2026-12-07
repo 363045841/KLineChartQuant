@@ -134,6 +134,11 @@ export class PriceScale {
     return this.scaleType
   }
 
+  /** 当前实际生效的是否为对数轴；范围含非正价格时轴按线性投影，返回 false。 */
+  isLogScale(): boolean {
+    return this.isLog()
+  }
+
   /** 显示范围：运行时轴只投影内核决定的范围，不做二次变换。 */
   getDisplayRange(baseRange?: PriceRange): PriceRange {
     return baseRange ?? this.range

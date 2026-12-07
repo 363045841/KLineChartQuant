@@ -199,7 +199,7 @@ describe('DrawingInteractionController selection', () => {
     const adapter = createPlacementAdapter(
       {
         tool: 'cursor',
-        pane: { paneId: 'main', top: 0, height: 100 },
+        pane: { paneId: 'main', top: 0, height: 100, isLogAxis: false },
         plotWidth: 100,
         plotHeight: 100,
         session: { freezeHoverTarget: freeze, unfreezeHoverTarget: unfreeze },

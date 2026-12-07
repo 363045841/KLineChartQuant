@@ -31,9 +31,11 @@ function createAdapter() {
     viewport: {
       getCoordinates: () => coordinates,
       getViewport: () => ({ scrollLeft: 0, plotWidth: 800, plotHeight: 240 }),
-      getPaneInfo: () => ({ paneId: 'sub', top: 120, height: 80 }),
+      getPaneInfo: () => ({ paneId: 'sub', top: 120, height: 80, isLogAxis: false }),
       getPaneAtY: (y) =>
-        y >= 120 && y <= 200 ? { paneId: 'sub', top: 120, height: 80 } : undefined,
+        y >= 120 && y <= 200
+          ? { paneId: 'sub', top: 120, height: 80, isLogAxis: false }
+          : undefined,
     },
   })
 }

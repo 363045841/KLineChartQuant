@@ -175,6 +175,8 @@ export interface PaneLayoutInfo {
   paneId: string
   top: number
   height: number
+  /** 该 Pane 主轴当前实际生效的是否为对数轴；命中投影按它门控参数。 */
+  isLogAxis: boolean
 }
 
 // ---------------------------------------------------------------------------

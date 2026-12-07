@@ -134,6 +134,7 @@ function createProjection(
     plotWidth: viewport.plotWidth,
     paneHeight: pane.height,
     scrollLeft: viewport.scrollLeft,
+    isLogAxis: pane.isLogAxis,
     xOf: (index) => coordinates.logicalToX(index) ?? Number.NaN,
     yOf: (price) => coordinates.priceToY(price) ?? Number.NaN,
     selected,

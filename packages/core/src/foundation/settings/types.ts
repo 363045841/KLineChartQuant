@@ -67,6 +67,10 @@ export interface SettingField {
   readonly group?: string
   /** 所有条件都满足时显示；只影响编辑入口，不删除值。 */
   readonly when?: readonly SettingCondition[]
+  /** 仅在对数价格轴下可用；读取侧据此禁用字段，形状参数据此归零。 */
+  readonly requiresLogScale?: boolean
+  /** 运行时不可编辑；由读取侧按当前轴状态标记，声明里不写死。 */
+  readonly disabled?: boolean
   readonly tooltip?: string
   readonly placeholder?: string
   /** 文本输入是否按密码显示；值仍由领域绑定处理。 */

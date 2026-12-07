@@ -1,5 +1,6 @@
 /** 图元设置页签归属：文字内容、文字排版与文字外观只能出现在文本页。 */
 import { describe, expect, it } from 'vitest'
+import { settingTabs } from '@/foundation/settings/index.js'
 import { BUILTIN_DRAWING_TYPES } from '../registry'
 import { DRAWING_SETTING_TAB } from '../settings'
 import { DRAWING_TEXT_STYLE_GROUP } from '../style'
@@ -7,7 +8,16 @@ import { DRAWING_TEXT_STYLE_GROUP } from '../style'
 /** 输入文字的控件类型；与样式分组共同覆盖全部文字设置。 */
 const TEXT_FIELD_KINDS = new Set(['text', 'textarea', 'labels'])
 
-describe('drawing settings text tab', () => {
+describe('drawing settings tabs', () => {
+  it('参数页排在样式页之前，设置弹窗默认落在参数页', () => {
+    for (const type of BUILTIN_DRAWING_TYPES) {
+      const fields = type.settings().fields
+      const hasParams = fields.some((field) => field.tab === DRAWING_SETTING_TAB.params)
+      if (!hasParams) continue
+      expect(settingTabs(fields)[0]?.id, type.kind).toBe(DRAWING_SETTING_TAB.params)
+    }
+  })
+
   it('文字内容与文字外观全部归入文本页', () => {
     for (const type of BUILTIN_DRAWING_TYPES) {
       for (const field of type.settings().fields) {

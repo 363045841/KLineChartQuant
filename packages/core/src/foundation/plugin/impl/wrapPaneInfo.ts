@@ -22,6 +22,7 @@ function wrapAxis(axis: AxisLike): PaneInfo['yAxis'] {
     getContentHeight: () => axis.getContentHeight(),
     getDisplayRange: (baseRange) => axis.getDisplayRange(baseRange),
     getScaleType: () => axis.getScaleType(),
+    isLogScale: () => axis.isLogScale(),
     getBasePrice: () => axis.getBasePrice(),
     toPercent: (price) => axis.toPercent(price),
     fromPercent: (pct) => axis.fromPercent(pct),

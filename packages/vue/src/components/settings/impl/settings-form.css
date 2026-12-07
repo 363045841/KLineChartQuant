@@ -34,6 +34,11 @@
   color: var(--klc-color-ui-muted);
 }
 
+/* 轴相关的不可用设置：保留已存值，只降对比度并阻止交互（inert 由行组件设置）。 */
+.settings-field--disabled {
+  opacity: 0.55;
+}
+
 /* 档位列表：cells 为两列紧凑网格，rows 为逐行全宽编辑。 */
 .level-list {
   display: flex;

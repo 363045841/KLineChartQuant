@@ -41,13 +41,23 @@ import type {
 /** 绘图几何测试的屏幕投影回调；只声明单锚点的投影差异。 */
 type ToScreen = (anchor: ResolvedDrawingAnchor) => { x: number; y: number }
 
-/** 绘图几何测试的投影上下文；用例只声明 x/y 投影差异。 */
-export function createDrawingComputeContext(toScreen: ToScreen): DrawingProjection {
+/**
+ * 绘图几何测试的投影上下文；用例只声明 x/y 投影差异与当前轴是否为对数轴。
+ *
+ * @param toScreen 锚点 → 屏幕坐标的映射
+ * @param isLogAxis 当前轴是否为对数轴；对数轴用例显式传 true
+ * @returns 形状几何可消费的单轴投影
+ */
+export function createDrawingComputeContext(
+  toScreen: ToScreen,
+  isLogAxis = false,
+): DrawingProjection {
   return {
     seriesData: [],
     plotWidth: 800,
     paneHeight: 400,
     scrollLeft: 0,
+    isLogAxis,
     xOf: (index) => toScreen({ id: 'x', type: 'point', index, price: 0 }).x,
     yOf: (price) => toScreen({ id: 'y', type: 'point', index: 0, price }).y,
   }
@@ -331,7 +341,12 @@ export const OHLC_BARS = [
 const BAR_TIMESTAMPS = [500, 1000, 1500]
 
 /** 磁吸夹具的目标 Bar 与 Pane 布局（pane 局部坐标）。 */
-export const MAGNET_PANE: PaneLayoutInfo = { paneId: 'main', top: 0, height: 200 }
+export const MAGNET_PANE: PaneLayoutInfo = {
+  paneId: 'main',
+  top: 0,
+  height: 200,
+  isLogAxis: false,
+}
 
 /** 磁吸夹具的价格→Y 映射。 */
 const priceToY = (_paneId: string, price: number) => 200 - price
@@ -438,8 +453,8 @@ export function createDrawingViewportPort(
     getDrawingPeriod: () => 'D',
     priceToY,
     yToPrice,
-    getPaneInfo: () => ({ paneId: 'main', top: 0, height: 240 }),
-    getPaneAtY: () => ({ paneId: 'main', top: 0, height: 240 }),
+    getPaneInfo: () => ({ paneId: 'main', top: 0, height: 240, isLogAxis: false }),
+    getPaneAtY: () => ({ paneId: 'main', top: 0, height: 240, isLogAxis: false }),
     getSnapLines: () => [],
     getIndicatorValues: () => [],
     // 命中路径的颜色边界：测试固定用亮色主题，别名为真实色值。
@@ -580,7 +595,12 @@ export function createSelectionAdapter(
     plotHeight = 100,
     globalLocked = false,
   } = options
-  const pane = { paneId: 'main', top: paneTop, height: paneHeight }
+  const pane: PaneLayoutInfo = {
+    paneId: 'main',
+    top: paneTop,
+    height: paneHeight,
+    isLogAxis: false,
+  }
   const documentPort = createDrawingDocumentPort(drawings, {
     getDrawingToolId: () => tool,
     isGlobalDrawingLocked: () => globalLocked,
@@ -627,7 +647,7 @@ export function createAngleLockAdapter(
     {
       tool,
       document,
-      pane: { paneId: 'main', top: 0, height: 100 },
+      pane: { paneId: 'main', top: 0, height: 100, isLogAxis: false },
       plotWidth: 100,
       plotHeight: 100,
     },

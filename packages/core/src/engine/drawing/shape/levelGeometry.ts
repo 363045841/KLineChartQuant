@@ -21,6 +21,28 @@ export function levelPrice(basePrice: number, move: number, ratio: number): numb
 }
 
 /**
+ * 对数价格档位 = 基准价格 × (摆动终点 / 摆动起点) ^ ratio。
+ *
+ * 只有勾选「基于对数价格」的 Fib 工具调用这里；中间档位按等比插值，
+ * 0 / 1 档仍落在摆动两端。对数无法表示非正价格时返回 NaN，由调用方跳过该档。
+ *
+ * @param basePrice 档位基准价格
+ * @param swingStart 摆动起点价格
+ * @param swingEnd 摆动终点价格
+ * @param ratio 档位比例
+ * @returns 档位价格；任一输入非正时为 NaN
+ */
+export function logarithmicLevelPrice(
+  basePrice: number,
+  swingStart: number,
+  swingEnd: number,
+  ratio: number,
+): number {
+  if (basePrice <= 0 || swingStart <= 0 || swingEnd <= 0) return Number.NaN
+  return basePrice * (swingEnd / swingStart) ** ratio
+}
+
+/**
  * 把价格投影成屏幕 Y；不可投影时返回 null。
  *
  * @param projection 当前帧投影

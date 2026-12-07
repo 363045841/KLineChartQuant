@@ -20,7 +20,7 @@ describe('DrawingInteractionController placement', () => {
       const requestDraw = vi.fn()
       const adapter = createPlacementAdapter({
         tool,
-        pane: { paneId: 'main', top: 0, height: 100 },
+        pane: { paneId: 'main', top: 0, height: 100, isLogAxis: false },
         plotWidth: 100,
         plotHeight: 100,
         document: { createDrawing },
@@ -49,7 +49,7 @@ describe('DrawingInteractionController placement', () => {
     const createDrawing = vi.fn((_input: unknown) => createDrawingObject({ id: 'magnifier' }))
     const adapter = createPlacementAdapter({
       tool: 'magnifier',
-      pane: { paneId: 'main', top: 0, height: 100 },
+      pane: { paneId: 'main', top: 0, height: 100, isLogAxis: false },
       plotWidth: 100,
       plotHeight: 100,
       document: { createDrawing },
@@ -87,7 +87,7 @@ describe('DrawingInteractionController placement', () => {
     const createDrawing = vi.fn(() => createDrawingObject({ id: 'magnifier' }))
     const adapter = createPlacementAdapter({
       tool: 'magnifier',
-      pane: { paneId: 'main', top: 0, height: 100 },
+      pane: { paneId: 'main', top: 0, height: 100, isLogAxis: false },
       plotWidth: 100,
       plotHeight: 100,
       document: { createDrawing },
@@ -154,7 +154,7 @@ describe('DrawingInteractionController placement', () => {
     const calls: string[] = []
     const adapter = createPlacementAdapter({
       tool: 'vertical-line',
-      pane: { paneId: 'main', top: 0, height: 100 },
+      pane: { paneId: 'main', top: 0, height: 100, isLogAxis: false },
       plotWidth: 100,
       plotHeight: 100,
       document: {
@@ -179,7 +179,7 @@ describe('DrawingInteractionController placement', () => {
     const setDrawingToolId = vi.fn()
     const adapter = createPlacementAdapter({
       tool: 'vertical-line',
-      pane: { paneId: 'main', top: 0, height: 100 },
+      pane: { paneId: 'main', top: 0, height: 100, isLogAxis: false },
       plotWidth: 100,
       plotHeight: 100,
       document: { createDrawing, setDrawingToolId },
@@ -205,7 +205,7 @@ describe('DrawingInteractionController placement', () => {
     const setDrawingToolId = vi.fn()
     const adapter = createPlacementAdapter({
       tool: 'trend-line',
-      pane: { paneId: 'main', top: 0, height: 100 },
+      pane: { paneId: 'main', top: 0, height: 100, isLogAxis: false },
       plotWidth: 100,
       plotHeight: 100,
       document: { createDrawing, setDrawingToolId },
@@ -234,7 +234,7 @@ describe('DrawingInteractionController placement', () => {
     const createDrawing = vi.fn(() => createDrawingObject({ id: 'created' }))
     const adapter = createPlacementAdapter({
       tool: 'trend-line',
-      pane: { paneId: 'main', top: 0, height: 60 },
+      pane: { paneId: 'main', top: 0, height: 60, isLogAxis: false },
       plotWidth: 100,
       plotHeight: 100,
       document: { createDrawing, setDrawingToolId: vi.fn() },
@@ -272,7 +272,7 @@ describe('DrawingInteractionController horizontal anchors', () => {
     const createDrawing = vi.fn(() => createdDrawing)
     const adapter = createPlacementAdapter({
       tool: 'horizontal-line',
-      pane: { paneId: 'main', top: 0, height: 100 },
+      pane: { paneId: 'main', top: 0, height: 100, isLogAxis: false },
       plotWidth: 100,
       plotHeight: 100,
       document: { createDrawing, setDrawingToolId: vi.fn() },

@@ -2,9 +2,11 @@
 
 import { describe, expect, it } from 'vitest'
 import {
+  createDrawingComputeContext,
   createLinearProjection,
   createResolvedDrawing,
 } from '../../__tests__/helpers/drawingTestKit'
+import { migrateDrawingParams } from '../../index'
 import { drawingKindSettings } from '../../model/impl/drawingKindSpecs'
 import { resolveShapeGeometry } from '../base'
 import type { DrawingLevel } from '../levels'
@@ -33,11 +35,17 @@ function fibParams(overrides: Readonly<Record<string, unknown>> = {}) {
   }
 }
 
-/** 用固定参数计算回撤几何。 */
-function compute(overrides: Readonly<Record<string, unknown>> = {}): ShapeGeometry {
+/** 用固定参数计算回撤几何；`logAxis` 声明当前轴是否为对数轴。 */
+function compute(overrides: Readonly<Record<string, unknown>> = {}, logAxis = false): ShapeGeometry {
+  const projection = logAxis
+    ? createDrawingComputeContext(
+        (anchor) => ({ x: anchor.index * 10, y: 200 - (anchor.price ?? 0) }),
+        true,
+      )
+    : createLinearProjection()
   const geometry = resolveShapeGeometry(requireDrawingType('fib-retracement'),
     createResolvedDrawing('fib-retracement', anchors, fibParams(overrides)),
-    createLinearProjection(),
+    projection,
   )
   if (!geometry) throw new Error('missing fib geometry')
   return geometry
@@ -86,6 +94,43 @@ describe('Fib 参数面板', () => {
     expect(extended?.segments?.[0]?.a.x).toBe(0)
     expect(extended?.segments?.[0]?.b.x).toBe(100)
     expect(requireDrawingType('fib-retracement').extent(drawing).start).toBeNull()
+  })
+
+  it('对数价格选项默认关闭、按参数解析并进入设置 schema', () => {
+    const type = requireDrawingType('fib-retracement')
+    expect(type.params.defaults().logScale).toBe(false)
+    expect(type.params.parse({}).logScale).toBe(false)
+    expect(type.params.parse({ logScale: true }).logScale).toBe(true)
+    expect(
+      type.settings().fields.find((field) => field.path === 'params.logScale'),
+    ).toMatchObject({ kind: 'boolean', group: '档位计算', requiresLogScale: true })
+    // 旧文档没有该字段时按关闭解析。
+    expect(migrateDrawingParams('fib-retracement', { levels: [0, 0.5] }).logScale).toBe(false)
+  })
+
+  it('默认按价格差计算档位', () => {
+    expect(compute().texts?.map((text) => text.value)).toEqual([
+      '0 (60.00)',
+      '0.5 (80.00)',
+      '1 (100.00)',
+    ])
+  })
+
+  it('勾选基于对数价格后按等比插值', () => {
+    // 0 档在第二个锚点（60），0.5 档 = 60 × (100 / 60)^0.5。
+    expect(compute({ logScale: true }, true).texts?.map((text) => text.value)).toEqual([
+      '0 (60.00)',
+      '0.5 (77.46)',
+      '1 (100.00)',
+    ])
+  })
+
+  it('勾选基于对数价格但轴不是对数时，按价格差计算', () => {
+    expect(compute({ logScale: true }).texts?.map((text) => text.value)).toEqual([
+      '0 (60.00)',
+      '0.5 (80.00)',
+      '1 (100.00)',
+    ])
   })
 
   it('回撤预设一次写入档位与方向', () => {

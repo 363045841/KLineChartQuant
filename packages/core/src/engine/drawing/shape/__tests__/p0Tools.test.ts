@@ -19,12 +19,22 @@ function levelSegment(geometry: ShapeGeometry | null, index: number) {
   return geometry?.segments?.find((segment) => segment.labelTarget === `level:${index}`)
 }
 
-/** 对数价格轴投影：y = 400 − 100·log10(price)。 */
+/** 对数价格轴投影：y = 400 − 100·log10(price)；默认关闭“按轴门控的参数”。 */
 const logProjection = (): DrawingProjection =>
   createDrawingComputeContext((anchor) => ({
     x: anchor.index * 10,
     y: 400 - 100 * Math.log10(Math.max(anchor.price ?? 1, 1)),
   }))
+
+/** 声明为对数轴、y 直接等于价格：用于验证“基于对数价格”参数生效。 */
+const logPriceProjection = (): DrawingProjection =>
+  createDrawingComputeContext(
+    (anchor) => ({
+      x: anchor.index * 10,
+      y: anchor.price ?? 0,
+    }),
+    true,
+  )
 
 describe('date-price-range', () => {
   it('输出方向填充、价格差、K 线数与自然时长', () => {
@@ -223,6 +233,54 @@ describe('fibonacci extensions', () => {
     expect(level?.a.y).toBeCloseTo(expected, 6)
     const screenMid = (logProjection().yOf(10) + logProjection().yOf(1000)) / 2
     expect(Math.abs((level?.a.y ?? 0) - screenMid)).toBeGreaterThan(10)
+  })
+
+  it('勾选基于对数价格后，中间档位按等比插值', () => {
+    const anchors: ResolvedDrawingAnchor[] = [
+      { id: 'a', type: 'point', index: 0, price: 10 },
+      { id: 'b', type: 'point', index: 10, price: 1000 },
+    ]
+    const geometry = resolveShapeGeometry(requireDrawingType('fib-retracement'),
+      createResolvedDrawing('fib-retracement', anchors, { reverse: true, logScale: true }),
+      logPriceProjection(),
+    )
+    // y 直接等于价格；回撤完整梯子索引 3 是 0.5、索引 8 是 1。
+    const priceOf = (index: number) => levelSegment(geometry, index)?.a.y ?? Number.NaN
+    expect(priceOf(0)).toBeCloseTo(10, 9)
+    expect(priceOf(3)).toBeCloseTo(Math.sqrt(10 * 1000), 9)
+    expect(priceOf(8)).toBeCloseTo(1000, 9)
+  })
+
+  it('勾选基于对数价格后，趋势扩展 100% 档 = C × (B/A)', () => {
+    const anchors: ResolvedDrawingAnchor[] = [
+      { id: 'a', type: 'point', index: 0, price: 127171.75 },
+      { id: 'b', type: 'point', index: 5, price: 60417.05 },
+      { id: 'c', type: 'point', index: 10, price: 87397 },
+    ]
+    const geometry = resolveShapeGeometry(requireDrawingType('fib-extension-trend'),
+      createResolvedDrawing('fib-extension-trend', anchors, { logScale: true }),
+      logPriceProjection(),
+    )
+    // 趋势扩展梯子索引 4 是 100%；0 档恒等于 C。
+    const priceOf = (index: number) => levelSegment(geometry, index)?.a.y ?? Number.NaN
+    expect(priceOf(0)).toBeCloseTo(87397, 6)
+    expect(priceOf(4)).toBeCloseTo(87397 * (60417.05 / 127171.75), 6)
+    // 同一组锚点按价格差算会得到 20642.30，两者必须不同。
+    expect(priceOf(4)).toBeGreaterThan(40000)
+  })
+
+  it('勾选基于对数价格但轴不是对数时，仍按价格差计算', () => {
+    const anchors: ResolvedDrawingAnchor[] = [
+      { id: 'a', type: 'point', index: 0, price: 127171.75 },
+      { id: 'b', type: 'point', index: 5, price: 60417.05 },
+      { id: 'c', type: 'point', index: 10, price: 87397 },
+    ]
+    const geometry = resolveShapeGeometry(requireDrawingType('fib-extension-trend'),
+      createResolvedDrawing('fib-extension-trend', anchors, { logScale: true }),
+      createLinearProjection(),
+    )
+    const priceOf = (index: number) => 200 - (levelSegment(geometry, index)?.a.y ?? Number.NaN)
+    expect(priceOf(4)).toBeCloseTo(87397 + (60417.05 - 127171.75), 6)
   })
 
   it('趋势扩展按 C + ratio × (B - A) 投影，档位线覆盖三个锚点', () => {
