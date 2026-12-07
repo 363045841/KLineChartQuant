@@ -62,7 +62,7 @@ UI、Agent 与图表都通过同一 `MarketDataService` 取数；缓存与在途
 - `impl/registry.ts`：Provider、连接和策略的权威快照；`enabled` 控制行情路由，`searchEnabled` 独立控制搜索。源级能力只来自宿主注册声明；Connector 的探测声明仅作为观测，不写回路由状态。
 - `capability.ts`：能力声明的唯一解释层——声明校验、三态判定（`yes/no/unknown`）、单页上限与展示用能力，所有消费者都调这里，不各自解析 `capabilities` 字段。
 - `impl/sourceRegistry.ts`：数据源静态元数据，作为注册表与 UI 展示的单一事实来源。
-- `protocol/`：V1 wire 契约 —— `types.ts`（请求/响应类型）、`impl/httpTransport.ts`（HTTP 实现）、`impl/provider.ts`（`createMarketDataProvider` 通用装配器）。
+- `protocol/`：V2 wire 契约 —— `types.ts`（请求/响应类型）、`impl/httpTransport.ts`（HTTP 实现）、`impl/provider.ts`（`createMarketDataProvider` 通用装配器）。
 - `impl/sources/`：各数据源 Provider 装配与注册（gotdx / binance / baostock / tradingview / mock）。mock 为本地生成、不依赖后端。
 
 宿主通过 `createBuiltinMarketDataContext()` 创建隔离实例，并将其传入图表；共用 Connector
@@ -71,14 +71,14 @@ UI、Agent 与图表都通过同一 `MarketDataService` 取数；缓存与在途
 
 #### 协议接口
 
-`provider/protocol/` 定义前端唯一的数据接入契约（`MarketDataTransport`），任何后端实现该契约即可接入。HTTP 实现位于 `impl/httpTransport.ts`，请求统一包装为 `ProtocolEnvelope<T>`，失败时返回 `ProtocolErrorEnvelope`。协议名 `market-data-v1`，版本 1。
+`provider/protocol/` 定义前端唯一的数据接入契约（`MarketDataTransport`），任何后端实现该契约即可接入。HTTP 实现位于 `impl/httpTransport.ts`，请求统一包装为 `ProtocolEnvelope<T>`，失败时返回 `ProtocolErrorEnvelope`。端点前缀 `/api/v2/market-data`，wire 协议版本 2。
 
 | Transport 方法 | HTTP 端点 | 方法 | 请求 | 响应 | 作用 |
 |---|---|---|---|---|---|
-| `probe` | `/api/v1/market-data/sources/{source}/probe` | GET | — | `ProtocolSourceProbe` | 探测数据源可用性（在线/离线/降级）与 Connector 的源级能力声明；只服务展示与源列表，不参与路由 |
-| `searchInstruments` | `/api/v1/market-data/instruments/search` | POST | `ProtocolInstrumentSearchRequest` | `ProtocolInstrumentSearchResult` | 按关键词搜索品种目录 |
-| `fetchBars` | `/api/v1/market-data/bars` | POST | `ProtocolBarRequest` | `ProtocolBarSeries` | 游标分页拉取指定品种/周期的 K 线 |
-| `fetchTimeShare` | `/api/v1/market-data/timeshare` | POST | `ProtocolTimeShareRequest` | `ProtocolTimeShareSeries` | 拉取单个交易日内的分时序列 |
+| `probe` | `/api/v2/market-data/sources/{source}/probe` | GET | — | `ProtocolSourceProbe` | 探测数据源可用性（在线/离线/降级）与 Connector 的源级能力声明；只服务展示与源列表，不参与路由 |
+| `searchInstruments` | `/api/v2/market-data/instruments/search` | POST | `ProtocolInstrumentSearchRequest` | `ProtocolInstrumentSearchResult` | 按关键词搜索品种目录 |
+| `fetchBars` | `/api/v2/market-data/bars` | POST | `ProtocolBarRequest` | `ProtocolBarSeries` | 游标分页拉取指定品种/周期的 K 线 |
+| `fetchTimeShare` | `/api/v2/market-data/timeshare` | POST | `ProtocolTimeShareRequest` | `ProtocolTimeShareSeries` | 拉取单个交易日内的分时序列 |
 
 核心载荷类型：
 

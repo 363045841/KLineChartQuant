@@ -24,7 +24,7 @@ function resolveSymbolLogoBase(context: MarketDataContext): string | undefined {
   const base = configured ?? provider.source.defaultBaseUrl
   return base === undefined
     ? undefined
-    : `${base.replace(/\/+$/, '')}/api/v1/market-data/symbol-logos`
+    : `${base.replace(/\/+$/, '')}/api/v2/market-data/symbol-logos`
 }
 
 /** 隐私模式下 sessionStorage 访问会抛错，退化为纯内存缓存。 */

@@ -42,13 +42,13 @@ const BACKENDS = [
   },
   {
     name: 'KCQ-MT5-connector',
-    repo: 'https://github.com/EliteOtaku/KCQ-MT5-connector.git',
+    repo: 'https://github.com/363045841/KCQ-MT5-connector.git',
     purpose:
       'MT5 本地终端行情后端（Exness），FastAPI 默认端口 8090，启动命令：`pnpm connector mt5`（Windows + 已登录 MT5 (Exness) 终端）',
   },
   {
     name: 'KCQ-THS-connector',
-    repo: 'https://github.com/EliteOtaku/KCQ-THS-connector.git',
+    repo: 'https://github.com/363045841/KCQ-THS-connector.git',
     purpose:
       '同花顺（A 股/指数/ETF/期货/期权）**日线**行情后端，FastAPI 默认端口 8092，启动命令：`pnpm connector ths`（需配置 THS_API_KEY 或 ~/.cloudtrade/config.json 的 ths.api_key）',
   },
