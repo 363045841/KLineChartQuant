@@ -1,14 +1,12 @@
 /** 区间选择状态、统计指标与 CSV 导出逻辑。 */
 import { formatDateInTimeZone, formatDateTimeInTimeZone } from '@363045841yyt/klinechart-core'
 import type { ChartController, KLineData } from '@363045841yyt/klinechart-core/controllers'
-import type { MarketDataContext } from '@363045841yyt/klinechart-core/market-data'
 import {
   isKLineAdjustment,
   isKLinePeriod,
   KLineAdjustment,
   KLinePeriod,
   ORIGINAL_BAR_AGGREGATION,
-  SourceRouter,
 } from '@363045841yyt/klinechart-core/market-data'
 import { type ComputedRef, computed, type Ref, ref, watch } from 'vue'
 import type { Bounds } from '../../tools/calcRangeOverlayPixel.js'
@@ -66,12 +64,8 @@ export function useRangeSelection(options: {
   containerRef: Ref<HTMLElement | null>
   data: Readonly<Ref<ReadonlyArray<KLineData>>>
   batchSymbols: Ref<string[]>
-  marketDataContext: MarketDataContext
 }) {
-  const { controller, isRangeSelectMode, containerRef, data, batchSymbols, marketDataContext } =
-    options
-  // 路由绑定宿主注入的注册表，避免绕开自定义 marketDataContext 去查全局源。
-  const router = new SourceRouter(marketDataContext.registry)
+  const { controller, isRangeSelectMode, containerRef, data, batchSymbols } = options
 
   const customStartDate = ref('')
   const customEndDate = ref('')
@@ -367,37 +361,38 @@ export function useRangeSelection(options: {
     exportingProgress.value = { current: 1, total, label: '主品种数据已就绪' }
 
     if (batchCodes.length > 0) {
-      const spec = controller.value?.symbols.peek()?.[0]
-      const period =
-        spec?.period !== undefined && isKLinePeriod(spec.period) ? spec.period : KLinePeriod.Daily
-      const adjustment =
-        spec?.adjust !== undefined && isKLineAdjustment(spec.adjust)
-          ? spec.adjust
-          : KLineAdjustment.None
+      const chart = controller.value
+      const spec = chart?.symbols.peek()?.[0]
+      if (chart !== null && chart !== undefined && spec !== undefined) {
+        const period =
+          spec.period !== undefined && isKLinePeriod(spec.period) ? spec.period : KLinePeriod.Daily
+        const adjustment =
+          spec.adjust !== undefined && isKLineAdjustment(spec.adjust)
+            ? spec.adjust
+            : KLineAdjustment.None
 
-      for (let i = 0; i < batchCodes.length; i++) {
-        const code = batchCodes[i]!
-        exportingProgress.value = { current: 1 + i, total, label: `正在获取 ${code}...` }
-        try {
-          const result = await router.bars({
-            preferredSource: spec?.instrument.source,
-            instrument: spec?.instrument,
-            symbol: code,
-            exchange: spec?.instrument.exchange,
-            instrumentType: spec?.instrument.instrumentType,
-            period,
-            adjustment,
-            aggregation: ORIGINAL_BAR_AGGREGATION,
-            limit: 500,
-            beforeTimestamp: endTs + 86_400_000,
-          })
-          for (const bar of result.series.data) {
-            if (bar.timestamp >= startTs && bar.timestamp <= endTs) {
-              allItems.push({ bar, timezone: result.series.timezone, symbol: code })
+        for (let i = 0; i < batchCodes.length; i++) {
+          const code = batchCodes[i]!
+          exportingProgress.value = { current: 1 + i, total, label: `正在获取 ${code}...` }
+          try {
+            // 批量导出与图表共用同一个行情服务与缓存，不再直连 Provider。
+            const result = await chart.readMarketBars({
+              source: spec.instrument.source,
+              symbol: code,
+              period,
+              adjustment,
+              aggregation: ORIGINAL_BAR_AGGREGATION,
+              limit: 500,
+              beforeTimestamp: endTs + 86_400_000,
+            })
+            for (const bar of result.data) {
+              if (bar.timestamp >= startTs && bar.timestamp <= endTs) {
+                allItems.push({ bar, timezone: result.timezone, symbol: code })
+              }
             }
+          } catch {
+            continue
           }
-        } catch {
-          continue
         }
       }
     }

@@ -300,6 +300,8 @@ export interface DrawingViewportPort {
     paneId: string,
     barIndex: number,
   ): ReadonlyArray<import('../engine/drawing/index.js').SnapIndicatorValue>
+  /** 当前主题的绘图颜色解析器；命中路径与帧路径共用同一条颜色边界。 */
+  getDrawingColorResolver(): import('../foundation/tokens/index.js').ScriptColorResolver
 }
 
 /**
@@ -556,6 +558,12 @@ export interface ChartController
    * `covered` 窗口已齐；`exhausted` 数据源无法再向前扩；`superseded` 序列已切换。
    */
   ensureCoverageFrom(fromTs: number): Promise<CoverageResult>
+  /** 按来源与代码读取一页历史；与图表共用同一个行情服务与缓存。 */
+  readMarketBars(
+    request: import('../data/service/index.js').BarsSymbolRequest,
+  ): Promise<import('../data/service/index.js').BarsPage>
+  /** 当前源与品种共同支持的 K 线周期；范围预置与放大镜共用同一份能力查询。 */
+  supportedBarPeriods(spec: SymbolSpec): readonly KLinePeriod[]
   /** 预置对应的时间窗：终点是最新一根，起点按跨度或年初回推。 */
   getPresetWindow(preset: RangePreset): RangeWindow | null
   /** 选择能容纳预置跨度的 K 线周期，补历史并定位。 */

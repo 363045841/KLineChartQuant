@@ -61,9 +61,13 @@ import {
 } from '../../axisLabels/index.js'
 import { estimateAxisWidths } from '../../axisWidth/impl/axisWidths.js'
 import type { KLinePositions, Viewport } from '../../chart/index.js'
-import { ChartDataViewId } from '../../chartModel/index.js'
+import { ChartDataViewId, CHART_VIEW_DEFINITIONS } from '../../chartModel/index.js'
 import type { ChartDataManager } from '../../data/chartDataManager.js'
 import type { DrawingObject, SnapIndicatorValue } from '../../drawing/index.js'
+import {
+  createDrawingSeriesReader,
+  type DrawingSeriesReader,
+} from '../../drawing/data/impl/DrawingSeriesReader.js'
 import {
   createDrawingOverlayLayer,
   createDrawingSessionLayer,
@@ -335,6 +339,8 @@ export class ChartRenderer {
     readonly drawings: readonly DrawingObject[]
   } | null = null
   private readonly drawingDefinitions = new DrawingTypeRegistry()
+  /** 数据型绘图的读取备忘；数据来自共享序列，不持有行情缓存。 */
+  private readonly drawingSeries: DrawingSeriesReader
   private readonly drawingLayer = createDrawingOverlayLayer()
   private readonly indicatorDrawingLayer = createIndicatorDrawingLayer()
   private xAxisCtx: CanvasRenderingContext2D | null = null
@@ -448,6 +454,17 @@ export class ChartRenderer {
   constructor(deps: RendererDependencies) {
     this.deps = deps
     this.crosshairOverlay = new CrosshairOverlay(deps.getDom().canvasLayer)
+    this.drawingSeries = createDrawingSeriesReader({
+      currentSpec: () => deps.getDataManager().currentSpec,
+      chartPeriod: () => deps.getDataManager().currentPeriod,
+      supportedPeriods: (spec) => deps.getDataManager().marketData.supportedBarPeriods(spec),
+      aggregation: (spec) =>
+        deps
+          .getDataManager()
+          .marketData.defaultAggregation(spec.instrument.source, spec.instrument.marketModelId),
+      acquire: (spec, options) => deps.getDataManager().marketData.bars(spec, options),
+      onUpdate: () => this.invalidateDrawingFrame(),
+    })
     this.drawingStore = new DrawingStore({
       drawings$: deps.drawings$,
       selectedDrawingIds$: deps.selectedDrawingIds$,
@@ -686,6 +703,13 @@ export class ChartRenderer {
     if (this.schedulingStopped) return
     this.paintedMainVersion = null
     this.paintedOverlayVersion = null
+  }
+
+  /** 数据型图元的读取结果到达：只让绘图层重新投影，不重画主图。 */
+  private invalidateDrawingFrame(): void {
+    if (this.schedulingStopped) return
+    this.paintedDrawingVersion = null
+    this.scheduleDraw(UpdateLevel.Overlay)
   }
 
   /** 强制完整重绘，在该帧呈现前调用捕获函数；异步读回不会阻塞后续绘制。 */
@@ -1640,6 +1664,8 @@ export class ChartRenderer {
     }
     // 用户图元按对象拆分：几何进各自的对象层，聚合投影只留手柄/框选/磁吸。
     const objectProjections = new Map<string, ReadonlyArray<DrawingPrimitive>>()
+    const seriesRenderer =
+      this.deps.primaryRenderer$?.peek() ?? CHART_VIEW_DEFINITIONS[context.dataView].primaryRenderer
     context.drawingProjection = projectDrawingsForFrame(
       this.drawingStore,
       this.drawingDefinitions,
@@ -1649,6 +1675,8 @@ export class ChartRenderer {
       null,
       'user',
       objectProjections,
+      this.drawingSeries,
+      seriesRenderer,
     )
     context.drawingObjectProjections = objectProjections
     context.indicatorDrawingProjection = projectDrawingsForFrame(
@@ -1680,6 +1708,11 @@ export class ChartRenderer {
       this.deps.getSelectionMarquee?.() ?? null,
       'session',
       this.deps.getSnapIndicator?.() ?? null,
+      'all',
+      undefined,
+      this.drawingSeries,
+      this.deps.primaryRenderer$?.peek() ??
+        CHART_VIEW_DEFINITIONS[context.dataView].primaryRenderer,
     )
     this.mergeDrawingAxisRanges(context, sharedXAxisRanges)
   }
@@ -1974,6 +2007,7 @@ export class ChartRenderer {
     this.cachedDrawFrame = null
     this.xAxisCtx = null
     this.crosshairOverlay.dispose()
+    this.drawingSeries.dispose()
     this.scene.dispose()
     this.paneCtxMap.clear()
   }

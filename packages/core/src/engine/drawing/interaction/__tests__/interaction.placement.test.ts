@@ -45,6 +45,62 @@ describe('DrawingInteractionController placement', () => {
     },
   )
 
+  it('magnifier 拖拽成形，纯点击取消', () => {
+    const createDrawing = vi.fn((_input: unknown) => createDrawingObject({ id: 'magnifier' }))
+    const adapter = createPlacementAdapter({
+      tool: 'magnifier',
+      pane: { paneId: 'main', top: 0, height: 100 },
+      plotWidth: 100,
+      plotHeight: 100,
+      document: { createDrawing },
+    })
+    const controller = new DrawingInteractionController(adapter)
+
+    // 按下即进入拖拽放置：尚未提交，也不产生锚点累积。
+    controller.onPointerDown(pointerDown(20, 30), CONTAINER)
+    expect(createDrawing).not.toHaveBeenCalled()
+    expect(controller.getPaintOverlay()).toEqual([])
+
+    controller.onPointerMove(pointerMove(80, 50), CONTAINER)
+    expect(controller.getPaintOverlay()[0]).toMatchObject({
+      kind: 'magnifier',
+      anchors: [
+        { time: 20, price: 30 },
+        { time: 80, price: 50 },
+      ],
+    })
+
+    expect(controller.onPointerUp(pointerMove(80, 50), CONTAINER)).toBe(true)
+    expect(createDrawing).toHaveBeenCalledTimes(1)
+    expect(createDrawing.mock.calls[0]?.[0]).toMatchObject({
+      kind: 'magnifier',
+      paneId: 'main',
+      anchors: [
+        { timestamp: 20, price: 30 },
+        { timestamp: 80, price: 50 },
+      ],
+    })
+    expect(controller.getPaintOverlay()).toEqual([])
+  })
+
+  it('magnifier 未越过阈值时取消放置并保留工具', () => {
+    const createDrawing = vi.fn(() => createDrawingObject({ id: 'magnifier' }))
+    const adapter = createPlacementAdapter({
+      tool: 'magnifier',
+      pane: { paneId: 'main', top: 0, height: 100 },
+      plotWidth: 100,
+      plotHeight: 100,
+      document: { createDrawing },
+    })
+    const controller = new DrawingInteractionController(adapter)
+
+    controller.onPointerDown(pointerDown(20, 30), CONTAINER)
+    controller.onPointerUp(pointerMove(22, 31), CONTAINER)
+    expect(createDrawing).not.toHaveBeenCalled()
+    expect(controller.getPaintOverlay()).toEqual([])
+    expect(adapter.getDrawingToolId()).toBe('magnifier')
+  })
+
   it('clamps regression preview and confirmed endpoints to the last candle', () => {
     const createDrawing = vi.fn(() => createDrawingObject({ id: 'regression' }))
     const adapter = createDrawingAdapter({

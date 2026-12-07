@@ -47,6 +47,11 @@ export type DrawingGeometry = {
   handles?: ReadonlyArray<{ point: Point; anchorIndex: number }>
   /** 图元参与自动价格范围的实际区间。 */
   priceRange?: { min: number; max: number }
+  /** 选中态的可点控件区域；与形状几何同源。 */
+  controls?: ReadonlyArray<{
+    readonly id: string
+    readonly rect: { readonly x: number; readonly y: number; readonly width: number; readonly height: number }
+  }>
 }
 
 /**

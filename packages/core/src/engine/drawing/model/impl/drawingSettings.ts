@@ -20,7 +20,12 @@ import type {
   TimeframeVisibility,
 } from '@363045841yyt/klinechart-plot-contracts'
 import { GENERIC_ERROR_CODES, KLineChartError } from '@/errors.js'
-import type { SettingsPatch, SettingsReading, SettingsSchema } from '@/foundation/settings/index.js'
+import type {
+  SettingOption,
+  SettingsPatch,
+  SettingsReading,
+  SettingsSchema,
+} from '@/foundation/settings/index.js'
 import {
   MIXED,
   readSettingPath,
@@ -32,6 +37,7 @@ import { requireDrawingType } from '../../shape/registry.js'
 import { constrainDrawingAnchors } from '../../shape/sharedAnchors.js'
 import type { DrawingKind, DrawingObject, PersistedDrawingAnchor } from '../../types.js'
 import { isAnchorStorageValid } from './anchorValidation.js'
+import { DRAWING_TIMEFRAME_AUTO, finerTimeframes } from '../../data/impl/finerTimeframes.js'
 import { drawingKindSettings } from './drawingKindSpecs.js'
 import { drawingLabelTargets, readDrawingLabel } from './drawingLabels.js'
 import { normalizeCurrentDrawing } from './drawingNormalization.js'
@@ -80,6 +86,48 @@ export function readDrawingSettings(drawings: readonly DrawingObject[]): Setting
     (path, index) => readDrawingSetting(drawings[index]!, path),
     drawings.length,
   )
+}
+
+/**
+ * 把数据源能力投影进 `params.timeframe`：只保留自动档位与可用更细档位。
+ *
+ * 没有可用档位时移除该字段，设置面板与 chip 都不再提供数据源不支持的周期。
+ *
+ * @param reading 图元设置读取结果
+ * @param supported 数据源声明支持的周期
+ * @param chartPeriod 图表周期
+ * @returns 收窄后的读取结果；其他字段保持原样
+ */
+export function projectFinerTimeframeSetting(
+  reading: SettingsReading,
+  supported: readonly string[],
+  chartPeriod: string | undefined,
+): SettingsReading {
+  const field = reading.schema.fields.find((item) => item.path === 'params.timeframe')
+  if (field === undefined || field.kind !== 'select') return reading
+  const finer = finerTimeframes(supported, chartPeriod)
+  if (finer.length === 0) {
+    return {
+      ...reading,
+      schema: {
+        ...reading.schema,
+        fields: reading.schema.fields.filter((item) => item !== field),
+      },
+    }
+  }
+  const options: readonly SettingOption[] = [
+    DRAWING_TIMEFRAME_AUTO,
+    ...finer.map((item) => ({ value: item.value, label: item.label })),
+  ]
+  return {
+    ...reading,
+    schema: {
+      ...reading.schema,
+      fields: reading.schema.fields.map((item) =>
+        item === field ? { ...item, options } : item,
+      ),
+    },
+  }
 }
 
 /** 过滤出可进入模板/工具默认值快照的设置。 */

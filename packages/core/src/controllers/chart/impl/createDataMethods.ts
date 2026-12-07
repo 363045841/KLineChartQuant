@@ -6,6 +6,7 @@
 
 import type { CoverageResult } from '@/data/buffer/types.js'
 import type { KLinePeriod } from '@/data/provider/types.js'
+import type { BarsPage, BarsSymbolRequest } from '@/data/service/index.js'
 import type { Chart } from '@/engine/chart/index.js'
 import type { RangePreset, RangeWindow } from '@/engine/viewport/rangePreset.js'
 import type { KLineData, SymbolInfo } from '../types.js'
@@ -60,6 +61,20 @@ export function createDataMethods(chart: Chart, isDisposed: () => boolean) {
   function ensureCoverageFrom(fromTs: number): Promise<CoverageResult> {
     if (isDisposed()) return Promise.resolve<CoverageResult>('superseded')
     return chart.ensureCoverageFrom(fromTs)
+  }
+
+  /** 按来源与代码读取一页历史；与图表共用同一个行情服务与缓存。 */
+  function readMarketBars(request: BarsSymbolRequest): Promise<BarsPage> {
+    if (isDisposed()) {
+      return Promise.reject(new Error('Chart controller has been disposed.'))
+    }
+    return chart.getMarketData().readSymbol(request)
+  }
+
+  /** 当前源与品种共同支持的 K 线周期；范围预置与放大镜共用同一份能力查询。 */
+  function supportedBarPeriods(spec: SymbolSpec): readonly KLinePeriod[] {
+    if (isDisposed()) return []
+    return chart.getMarketData().supportedBarPeriods(spec)
   }
 
   /** 预置对应的时间窗。 */
@@ -120,6 +135,8 @@ export function createDataMethods(chart: Chart, isDisposed: () => boolean) {
       setComparisonHidden,
       clearMarketDataCache,
       ensureCoverageFrom,
+      readMarketBars,
+      supportedBarPeriods,
       getPresetWindow,
       applyRangePreset,
       frameTimeRange,

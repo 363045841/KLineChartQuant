@@ -36,6 +36,7 @@ export { lookupInstrumentsBySymbol, searchInstruments } from './instrumentSearch
 export { MarketDataProviderRegistry } from './registry.js'
 export { SourceRouter, SourceRoutingError } from './impl/router.js'
 export {
+  supportedBarPeriods,
   supportsLiveBars,
   supportsTimeShare,
 } from './capability.js'

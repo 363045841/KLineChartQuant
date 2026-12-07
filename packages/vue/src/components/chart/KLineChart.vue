@@ -72,6 +72,7 @@
           :all-drawings-hidden="drawings.length > 0 && drawings.every((drawing) => !drawing.visible)"
           :global-drawing-locked="globalDrawingLock"
           :is-range-select-mode="isRangeSelectMode"
+          :hidden-tools="isTimeShareView ? ['magnifier'] : []"
           @select-tool="handleSelectTool"
           @set-magnet-mode="setMagnetMode"
           @set-continuous-drawing="setContinuousDrawing"
@@ -104,6 +105,13 @@
               :groups="contextMenuGroups"
               :restore-focus-to="containerRef"
               @select="onContextMenuSelect"
+            />
+            <MenuSurface
+              v-bind="timeframeMenu.bindings.value"
+              label="更细周期"
+              :groups="timeframeMenuGroups"
+              :restore-focus-to="containerRef"
+              @select="onTimeframeMenuSelect"
             />
             <MenuSurface
               label="移动指标"
@@ -345,6 +353,7 @@
       v-if="editingDrawing"
       :show="showDrawingSettingsDialog"
       :drawings="editingDrawing ? [editingDrawing] : []"
+      :reading="editingDrawingSettings"
       @preview="onPreviewEditingDrawingSettings"
       @confirm="onConfirmEditingDrawingSettings"
       @cancel="onCancelEditingDrawingSettings"
@@ -452,6 +461,7 @@
     type ChartMountOptions,
     CURSOR_DRAWING_TOOL_ID,
     createChartController,
+    type DrawingControlTarget,
     type DrawingLineLabelTarget,
     type DrawingStyle,
     type DrawingToolId,
@@ -461,12 +471,12 @@
     MAIN_PANE_ID,
     type RendererBackendRuntime,
     type SettingsPatch,
+    type SettingsReading,
     TIME_SHARE_PERIOD,
   } from '@363045841yyt/klinechart-core/controllers'
   import { bindChartInput, type ChartInputHooks } from '@363045841yyt/klinechart-core/input'
   import {
     isKLineAdjustment,
-    KLINE_PERIODS,
     KLineAdjustment,
     KLinePeriod,
   } from '@363045841yyt/klinechart-core/market-data'
@@ -509,7 +519,7 @@
   import PaneAxisControls from '@vue-src/components/chart/settings/PaneAxisControls.vue'
   import CommandPalette from '@vue-src/components/commands/CommandPalette.vue'
   import ToastViewport from '@vue-src/components/common/feedback/ToastViewport.vue'
-  import type { MenuAnchor } from '@vue-src/components/common/menu/dropMenuTypes.js'
+  import type { DropMenuGroup, MenuAnchor } from '@vue-src/components/common/menu/dropMenuTypes.js'
   import MenuSurface from '@vue-src/components/common/menu/MenuSurface.vue'
   import { useMenuAnchor } from '@vue-src/components/common/menu/useMenuAnchor.js'
   import DrawingSettingsDialog from '@vue-src/components/drawing/DrawingSettingsDialog.vue'
@@ -747,10 +757,13 @@
     const primary = controllerSymbols.value[0]
     return primary ? symbolItemForSpec(primary) : null
   })
-  /** 范围预置挑周期时只能选该品种支持的粒度。 */
+  /** 范围预置挑周期时只能选当前源与品种共同支持的粒度。 */
   const supportedPeriods = computed<readonly KLinePeriod[]>(() => {
-    const periods = currentSymbolItem.value?.capabilities?.bars?.periods
-    return periods && periods.length > 0 ? periods : KLINE_PERIODS
+    const ctrl = controller.value
+    const spec = controllerSymbols.value[0]
+    if (ctrl === null || spec === undefined) return []
+    // 读取 controllerSymbols 建立品种切换依赖；支持集合由数据源能力查询返回。
+    return ctrl.supportedBarPeriods(spec)
   })
   // Local feedback describes rejected/pending UI commands, not a copy of Core loading state.
   const localSymbolStatus = ref<'loading' | 'error' | null>(null)
@@ -891,6 +904,10 @@
   const containerRef = ref<HTMLDivElement | null>(null)
   // 画布右键菜单的开关与指针锚点；面板只按这两个值渲染。
   const chartMenu = useMenuAnchor()
+  // 选中放大镜的左下角周期 chip：菜单选项取自图元设置声明。
+  const timeframeMenu = useMenuAnchor()
+  const timeframeMenuGroups = shallowRef<DropMenuGroup[]>([])
+  const timeframeDrawingId = shallowRef<string | null>(null)
   const canvasLayerRef = ref<HTMLDivElement | null>(null)
   const rightAxisLayerRef = ref<HTMLDivElement | null>(null)
   const leftAxisLayerRef = ref<HTMLDivElement | null>(null)
@@ -1275,6 +1292,15 @@
   const editingDrawing = computed(() =>
     drawings.value.find((drawing) => drawing.id === editingDrawingId.value),
   )
+  /** 图元设置由控制器返回：周期选项已按数据源能力收窄。 */
+  const editingDrawingSettings = computed<SettingsReading>(() => {
+    const drawing = editingDrawing.value
+    const ctrl = controller.value
+    if (drawing === null || drawing === undefined || ctrl === null) {
+      return { schema: { fields: [] }, values: {}, mixed: new Set() }
+    }
+    return ctrl.getDrawingSettings([drawing.id])
+  })
 
   /** 所有图元设置走同一个 patch 入口；样式、参数、文本、点位不再分路。 */
   function onApplyDrawingSettings(patch: SettingsPatch) {
@@ -1406,7 +1432,6 @@
     containerRef,
     data,
     batchSymbols,
-    marketDataContext,
   })
 
   // ── No-op Render Trigger (exposed) ──
@@ -1607,6 +1632,11 @@
           drawingDragCursor = null
           return true
         }
+        const control = drawingController.value?.getControlTarget(event, container) ?? null
+        if (control !== null && openTimeframeMenu(control, container)) {
+          drawingDragCursor = null
+          return true
+        }
         return Boolean(drawingController.value?.onPointerDown(event, container))
       },
       onPointerMove: (event, container) => {
@@ -1661,6 +1691,46 @@
       captureContextMenuPrice(price)
     }
     chartMenu.anchorAt(event.clientX, event.clientY)
+  }
+
+  /** 打开选中放大镜的周期 chip 菜单；选项来自控制器按数据源能力投影后的设置声明。 */
+  function openTimeframeMenu(control: DrawingControlTarget, container: HTMLElement): boolean {
+    const chart = controller.value
+    if (!chart) return false
+    const reading = chart.getDrawingSettings([control.drawingId])
+    const field = reading.schema.fields.find((item) => item.path === 'params.timeframe')
+    if (!field || field.kind !== 'select' || field.options === undefined) return false
+    const current = reading.values['params.timeframe']
+    timeframeDrawingId.value = control.drawingId
+    timeframeMenuGroups.value = [
+      {
+        id: 'timeframe',
+        label: '更细周期',
+        items: field.options.map((option) => ({
+          id: option.value,
+          label: option.label,
+          checked: option.value === current,
+          selection: 'radio' as const,
+        })),
+      },
+    ]
+    const rect = container.getBoundingClientRect()
+    timeframeMenu.anchor.value = {
+      kind: 'point',
+      x: rect.left + control.rect.x,
+      y: rect.top + control.rect.y + control.rect.height + 4,
+    }
+    timeframeMenu.open.value = true
+    return true
+  }
+
+  /** 周期菜单选中：走统一设置 patch，和面板编辑同一条写回路径。 */
+  function onTimeframeMenuSelect(_groupId: string, itemId: string): void {
+    const drawingId = timeframeDrawingId.value
+    if (drawingId !== null) {
+      controller.value?.applyDrawingSettings([drawingId], { 'params.timeframe': itemId })
+    }
+    timeframeMenu.close()
   }
 
   /** 菜单项动作按打开瞬间的来源分发；动作本身只读取各自快照。 */

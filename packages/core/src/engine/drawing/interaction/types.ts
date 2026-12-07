@@ -60,6 +60,18 @@ export type DrawingDragTarget =
   | { readonly type: 'line-handle'; readonly lineIndex: number }
   | { readonly type: 'all' }
 
+/** 选中图元上的可点控件；`rect` 是 Pane 局部像素。 */
+export interface DrawingControlTarget {
+  readonly drawingId: string
+  readonly controlId: string
+  readonly rect: {
+    readonly x: number
+    readonly y: number
+    readonly width: number
+    readonly height: number
+  }
+}
+
 /** 命中检测结果：命中的图元、拖拽目标，以及该目标在拖动时使用的光标。 */
 export interface HitResult {
   readonly drawing: DrawingObject

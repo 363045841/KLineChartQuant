@@ -19,6 +19,8 @@ import { createSignal } from '@/foundation/reactivity/signal'
 import { darkTheme, lightTheme } from '@/foundation/tokens/index.js'
 import { createDrawingObject } from '../../__tests__/helpers/drawingTestKit'
 import { createDrawingFrame } from '../../__tests__/helpers/drawingTestKit.js'
+import type { DrawingSeriesQuery } from '../../data/types.js'
+import type { DrawingSeriesReader } from '../../data/impl/DrawingSeriesReader.js'
 import { DrawingStore } from '../../render/impl/DrawingStore'
 import { PREVIEW_ID } from '../../session/impl/DrawingSessionOverlay'
 import { DrawingTypeRegistry, registerBuiltinDrawingTypes } from '../../shape/registry'
@@ -1142,5 +1144,80 @@ describe('形状锚点手柄', () => {
         (primitive) => primitive.kind === 'point' && primitive.role === POINT_ROLE.anchor,
       ),
     ).toBe(false)
+  })
+})
+
+describe('数据型图元只在正式层读取窗口', () => {
+  /** 记录读取窗口的假读取器；`read` 固定返回加载中。 */
+  function createSeriesSpy(): {
+    readonly series: DrawingSeriesReader
+    readonly reads: Array<{ readonly query: DrawingSeriesQuery }>
+  } {
+    const reads: Array<{ readonly query: DrawingSeriesQuery }> = []
+    return {
+      reads,
+      series: {
+        dispose() {},
+        read(query) {
+          reads.push({ query })
+          return { state: 'loading', timeframe: '15' }
+        },
+      },
+    }
+  }
+
+  it('正式层读取一次，会话层不发起读取', () => {
+    const drawing = createDrawingObject({
+      id: 'magnifier',
+      kind: 'magnifier',
+      anchors: [
+        { id: 'a', type: 'point', time: 1_000, price: 10 },
+        { id: 'b', type: 'point', time: 2_000, price: 20 },
+      ],
+      params: { timeframe: 'auto', upColor: '#26a69a', downColor: '#ef5350' },
+      style: { stroke: '#fff', fill: '#000' },
+    })
+    const store = new DrawingStore({
+      drawings$: createSignal<ReadonlyArray<DrawingObject>>([drawing]),
+      selectedDrawingIds$: createSignal<ReadonlyArray<string>>([]),
+    })
+    const definitions = new DrawingTypeRegistry()
+    registerBuiltinDrawingTypes(definitions)
+    const context = createDrawingFrame(createContext(), [drawing])
+    const spy = createSeriesSpy()
+
+    const committed = projectDrawingsForFrame(
+      store,
+      definitions,
+      context,
+      null,
+      'committed',
+      null,
+      'user',
+      undefined,
+      spy.series,
+      'candlestick',
+    )
+    // 日线图表：窗口从第一根时间到第二根结束，多取一根的宽度。
+    expect(spy.reads).toEqual([
+      {
+        query: { timeframe: 'auto', from: 1_000, to: 2_000 + 86_400_000 },
+      },
+    ])
+    expect(committed.primitives.some((primitive) => primitive.kind === 'area')).toBe(true)
+
+    projectDrawingsForFrame(
+      store,
+      definitions,
+      context,
+      null,
+      'session',
+      null,
+      'all',
+      undefined,
+      spy.series,
+      'candlestick',
+    )
+    expect(spy.reads).toHaveLength(1)
   })
 })

@@ -2,10 +2,11 @@
 
 import { isDrawingInteractive } from '@363045841yyt/klinechart-plot-contracts'
 import type { AxisLabel } from '@/engine/axisLabels/index.js'
-import { resolveChartWorkspaceId } from '@/engine/chartModel/index.js'
+import { resolveChartWorkspaceId, type PrimaryRendererType } from '@/engine/chartModel/index.js'
 import { createFrameCoordinates } from '@/engine/coordinates/impl/frameCoordinates.js'
 import { bindRenderAxis } from '@/foundation/geometry/axisBinding.js'
 import type { Point } from '@/foundation/geometry/index.js'
+import { periodMs } from '@/foundation/time/period.js'
 import {
   type DrawingFrameProjection,
   type DrawingPrimitive,
@@ -17,15 +18,13 @@ import {
   type XAxisRange,
   type YAxisRange,
 } from '@/foundation/plugin/index.js'
-import {
-  createScriptColorResolver,
-  resolveThemeColors,
-  type ScriptColorResolver,
-} from '@/foundation/tokens/index.js'
+import { createScriptColorResolver, resolveThemeColors } from '@/foundation/tokens/index.js'
 import { isIntradayPeriod } from '@/foundation/types/chartPeriod.js'
 import type { KLineData } from '@/foundation/types/price.js'
 import { resolveAnchorHandles, resolveLineMidHandles } from '../../handles/impl/layout.js'
 import type { DrawingHandlePort } from '../../handles/types.js'
+import type { DrawingSeriesReader } from '../../data/impl/DrawingSeriesReader.js'
+import type { DrawingDataProjection } from '../../data/types.js'
 import { createSelectionMarqueePrimitives } from '../../interaction/impl/selectionMarquee.js'
 import type { DrawingSelectionMarquee, DrawingSnapIndicator } from '../../interaction/types.js'
 import { drawingKindAxisLabels } from '../../model/impl/drawingKindSpecs.js'
@@ -44,6 +43,7 @@ import type {
 } from '../../types.js'
 import { resolveDrawingRenderAxis } from './drawingAxis.js'
 import { intersectsDrawingRange } from './drawingExtent.js'
+import { resolveDrawingColors } from './resolveDrawingColors.js'
 import { lineLabelBaseline } from './labelLayout.js'
 
 type MutableDrawingFrameProjection = {
@@ -67,11 +67,14 @@ function createToScreen(context: RenderContext): (anchor: ResolvedDrawingAnchor)
 }
 
 /** 基于当前帧坐标服务构造单轴投影；形状不读取视口全局状态。 */
-function createProjection(context: RenderContext): DrawingProjection {
+function createProjection(
+  context: RenderContext,
+  data?: DrawingDataProjection,
+  selected = false,
+  preview = false,
+): DrawingProjection {
   return {
-    seriesData: context.data.filter(
-      (item): item is KLineData => 'close' in item && typeof item.close === 'number',
-    ),
+    seriesData: klineSeriesData(context),
     plotWidth: context.viewport.plotWidth,
     paneHeight: context.pane.height,
     measureText: (text, fontSize) => {
@@ -86,7 +89,17 @@ function createProjection(context: RenderContext): DrawingProjection {
     scrollLeft: context.viewport.scrollLeft,
     xOf: (index) => context.coordinates.logicalToX(index) ?? Number.NaN,
     yOf: (price) => context.coordinates.priceToY(price) ?? Number.NaN,
+    ...(data === undefined ? {} : { data }),
+    selected,
+    preview,
   }
+}
+
+/** 当前 Pane 的 K 线快照；数据型图元的窗口与几何共用这一份数组。 */
+function klineSeriesData(context: RenderContext): KLineData[] {
+  return context.data.filter(
+    (item): item is KLineData => 'close' in item && typeof item.close === 'number',
+  )
 }
 
 /** 缺失时间锚点对应的数据时不能生成几何，禁止复用旧位置。 */
@@ -133,34 +146,6 @@ function resolveDrawingForFrame(
     ...drawing,
     anchors: drawing.anchors.map((anchor) => resolveAnchorForFrame(anchor, drawing, context)),
   }
-}
-
-/** 解析图元样式里的颜色：脚本别名换成当前主题色值，缺省的可选颜色保持缺省。 */
-function resolveDrawingStyle(style: DrawingStyle, resolve: ScriptColorResolver): DrawingStyle {
-  return {
-    ...style,
-    stroke: resolve(style.stroke),
-    ...(style.fill === undefined ? {} : { fill: resolve(style.fill) }),
-    ...(style.textColor === undefined ? {} : { textColor: resolve(style.textColor) }),
-  }
-}
-
-/** 解析参数里的颜色：与样式颜色共用同一份主题别名解析器，只在颜色字段上复制。 */
-function resolveDrawingParams(
-  kind: DrawingKind,
-  params: Record<string, unknown>,
-  resolve: ScriptColorResolver,
-): Record<string, unknown> {
-  let next: Record<string, unknown> | null = null
-  for (const field of requireDrawingType(kind).params.fields()) {
-    if (field.kind !== 'color' || !field.path.startsWith('params.')) continue
-    const key = field.path.slice('params.'.length)
-    const value = params[key]
-    if (typeof value !== 'string' || !value.startsWith('@')) continue
-    next ??= { ...params }
-    next[key] = resolve(value)
-  }
-  return next ?? params
 }
 
 /** 手柄点：锚点圆点与线段平移方块，两者都只在选中态可见。 */
@@ -399,6 +384,9 @@ interface FrameProjectionState {
   readonly themeColors: ReturnType<typeof resolveThemeColors>
   readonly handlePrimitives: DrawingPrimitive[]
   readonly output: MutableDrawingFrameProjection
+  /** 数据型图元的按图元读取备忘；只有正式用户图元参与读取。 */
+  readonly series?: DrawingSeriesReader
+  readonly seriesRenderer?: PrimaryRendererType
 }
 
 /** 帧投影端口：锚点经本帧快照投影，边界取本帧 Pane 尺寸；单轴锚点保留单轴语义。 */
@@ -450,12 +438,8 @@ function resolveStoredDrawing(
   const resolve = createScriptColorResolver(
     resolveThemeColors(context.theme, context.isAsiaMarket, context.colorPresetSettings),
   )
-  const resolved: ResolvedDrawingObject = {
-    ...frameDrawing,
-    style: resolveDrawingStyle(frameDrawing.style, resolve),
-    params: resolveDrawingParams(frameDrawing.kind, frameDrawing.params, resolve),
-  }
-  return resolved
+  const colors = resolveDrawingColors(frameDrawing.kind, frameDrawing.style, frameDrawing.params, resolve)
+  return { ...frameDrawing, style: colors.style, params: colors.params }
 }
 
 /** 绘制与轴范围共用的唯一图元入口：解析锚点、验证坐标并按定义裁剪。 */
@@ -526,8 +510,27 @@ function projectStoredDrawing(
   const { definitions } = state
   const drawing = resolveVisibleDrawing(storedDrawing, definitions, context)
   if (!drawing) return
-  const geometry = definitions.compute(drawing, createProjection(context))
+
+  // 数据型图元只在正式用户图元这一遍读取窗口；预览与会话覆盖不发起取数。
+  const seriesData = klineSeriesData(context)
+  const chartBarMs = periodMs(context.period)
+  let data: DrawingDataProjection | undefined
+  if (scope === 'committed' && state.series !== undefined && state.seriesRenderer !== undefined) {
+    const query = definitions
+      .get(drawing.kind)
+      ?.dataQuery?.(drawing, { seriesData, chartBarMs })
+    if (query) {
+      data = {
+        state: state.series.read(query),
+        seriesRenderer: state.seriesRenderer,
+      }
+    }
+  }
   const isSelected = isDrawingInteractive(drawing) && state.selectedIds.has(drawing.id)
+  const geometry = definitions.compute(
+    drawing,
+    createProjection(context, data, isSelected, drawing.id === PREVIEW_ID),
+  )
   if (geometry) {
     if (scope === 'committed') collectSnapLines(state, drawing, geometry)
     const primitives = attachDrawingLabels(drawing, geometry.primitives)
@@ -565,6 +568,10 @@ export function projectDrawingsForFrame(
   source: DrawingSource = 'all',
   /** 按图元收集原语；提供时正式图元移出聚合结果，只留下手柄、框选与磁吸。 */
   objects?: Map<string, ReadonlyArray<DrawingPrimitive>>,
+  /** 数据型图元的读取器；命中与价格范围路径不提供。 */
+  series?: DrawingSeriesReader,
+  /** 主序列渲染类型；数据型图元据此镜像图表形态。 */
+  seriesRenderer?: PrimaryRendererType,
 ): DrawingFrameProjection {
   const output: MutableDrawingFrameProjection = {
     primitives: [],
@@ -589,6 +596,8 @@ export function projectDrawingsForFrame(
     // 手柄统一在所有图元之后压入，保证不被后画的图元遮住。
     handlePrimitives: [],
     output,
+    ...(series === undefined ? {} : { series }),
+    ...(seriesRenderer === undefined ? {} : { seriesRenderer }),
   }
   for (const storedDrawing of store.getVisibleByPane(
     {

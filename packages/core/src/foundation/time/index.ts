@@ -11,6 +11,7 @@ export {
   parseRfc3339WithOffset,
   resolveDisplayTimeZone,
 } from './impl/format.js'
+export { periodMs } from './period.js'
 export { createSeriesTimeProjection, resolveSeriesInterval } from './impl/seriesTime.js'
 export type { TimeTickRequest } from './impl/ticks.js'
 export { frameTimeTicks, resolveTimeTickTarget, resolveTimeTickUnit } from './impl/ticks.js'

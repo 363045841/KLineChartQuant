@@ -26,6 +26,7 @@ import type { StyleSpec } from './style.js'
 export type { StyleFieldSpec, StyleSpec } from './style.js'
 import type { KLineData } from '@/foundation/types/price.js'
 import type { DrawingLine } from '../geometry/types.js'
+import type { DrawingDataFrame, DrawingDataProjection, DrawingSeriesQuery } from '../data/types.js'
 import type { MovingAnchor } from '../interaction/types.js'
 import type {
   DrawingHorizontalExtent,
@@ -121,6 +122,18 @@ export interface DrawingProjection {
   xOf(index: number): number
   /** 价格 → Pane 内 Y。 */
   yOf(price: number): number
+  /** 绘制路径的数据输入；命中路径不提供，形状只输出锚点几何。 */
+  readonly data?: DrawingDataProjection
+  /** 当前图元是否被选中；选中态专属控件（例如周期 chip）据此出现。 */
+  readonly selected?: boolean
+  /** 该投影是放置预览；形状不得读取数据或绘制完整内容。 */
+  readonly preview?: boolean
+}
+
+/** 形状在选中态暴露的屏幕控件区域；命中和宿主菜单共用这一份矩形。 */
+export interface ShapeControlRegion {
+  readonly id: string
+  readonly rect: { readonly x: number; readonly y: number; readonly width: number; readonly height: number }
 }
 
 /** 形状自定义的屏幕手柄；回归通道用它把端点放到拟合线上。 */
@@ -183,6 +196,8 @@ export interface ShapeGeometry {
   readonly handles?: readonly ShapeHandle[]
   /** 形状参与自动价格范围的实际区间；缺省按锚点价格。 */
   readonly priceRange?: { readonly min: number; readonly max: number }
+  /** 选中态的可点控件；与绘制使用同一份布局。 */
+  readonly controls?: readonly ShapeControlRegion[]
 }
 
 /** 形状的完整定义：元信息、锚点、参数、样式与几何行为。 */
@@ -203,6 +218,11 @@ export interface DrawingType {
   readonly clampBodyToDataEnd?: boolean
   /** 锚点拖拽是否限制在已有数据的右边界。 */
   readonly clampAnchorToDataEnd?: boolean
+  /** 放置手势：逐点点击，或按下拖拽一次成形；拖拽要求恰好两个输入锚点。 */
+  readonly placement: 'click' | 'drag'
+
+  /** 数据型图元声明更细周期窗口；纯函数，命中与预览路径同样会调用。 */
+  dataQuery?(drawing: ResolvedDrawingObject, frame: DrawingDataFrame): DrawingSeriesQuery | null
 
   /** 输入锚点、持久锚点与物化规则。 */
   anchorSpec(): AnchorSpec

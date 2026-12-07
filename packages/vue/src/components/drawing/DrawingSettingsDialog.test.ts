@@ -1,6 +1,6 @@
 /** 验证图元设置弹窗完全由 schema 驱动：标签页、字段与 patch 都来自 Core 声明。 */
 import type { DrawingObject } from '@363045841yyt/klinechart-core/controllers'
-import { requireDrawingType } from '@363045841yyt/klinechart-core/engine/drawing'
+import { readDrawingSettings, requireDrawingType } from '@363045841yyt/klinechart-core/engine/drawing'
 import { mount } from '@vue/test-utils'
 import { createDrawingObject } from '@vue-src/__tests__/_drawingFixture.js'
 import SettingsSelect from '@vue-src/components/settings/impl/SettingsSelect.vue'
@@ -11,7 +11,7 @@ import DrawingSettingsDialog from './DrawingSettingsDialog.vue'
 /** 打开指定页签；外层弹窗用 stub 避开 Teleport。 */
 async function mountDialog(drawing: DrawingObject, tab: string) {
   const wrapper = mount(DrawingSettingsDialog, {
-    props: { show: true, drawings: [drawing] },
+    props: { show: true, drawings: [drawing], reading: readDrawingSettings([drawing]) },
     global: {
       stubs: {
         BaseModal: {

@@ -197,6 +197,8 @@ export function defaultStyleSpec(
     strokeStyle?: boolean
     textColor?: boolean
     fontSize?: boolean
+    /** 按形状覆盖默认值；字段仍来自目录，不新增第二份字段声明。 */
+    defaults?: Partial<Record<DrawingStyleFieldPath, string | number | boolean>>
   } = {},
 ): StyleSpec {
   const paths: DrawingStyleFieldPath[] = []
@@ -215,10 +217,12 @@ export function defaultStyleSpec(
   const fields = paths.map((path) => DRAWING_STYLE_FIELDS[path])
   return {
     fields,
-    defaults: () => ({
-      ...styleDefaults(fields),
-      ...(options.arrow && options.arrowDefault ? { arrow: options.arrowDefault } : {}),
-    }),
+    defaults: () =>
+      ({
+        ...styleDefaults(fields),
+        ...(options.arrow && options.arrowDefault ? { arrow: options.arrowDefault } : {}),
+        ...options.defaults,
+      }) as DrawingStyle,
   }
 }
 

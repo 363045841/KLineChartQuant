@@ -113,6 +113,8 @@ export abstract class BaseDrawingType implements DrawingType {
   readonly agentExposed: boolean = true
   readonly axisLabels: 'both' | 'price' | 'time' = 'both'
   readonly defaultExtend: LineExtend = 'none'
+  /** 缺省逐点点击放置；需要一次拖拽成形的形状覆盖为 drag。 */
+  readonly placement: 'click' | 'drag' = 'click'
   /** 延伸和文字内容都是形状能力的声明，设置字段只在 base 生成一次。 */
   readonly extendEditable: boolean = false
   readonly textIsContent: boolean = false

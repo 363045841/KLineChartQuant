@@ -211,6 +211,29 @@ export function supportsBars(
 }
 
 /**
+ * 当前源与品种共同支持的 K 线周期；这是能力查询的唯一正向入口。
+ *
+ * 源级声明缺失时不参与收敛（宿主未声明等于不限制），品种级声明是必需事实：
+ * 取数路由对显式源只按品种能力校验，这里与路由保持同一条口径。
+ *
+ * @param view 源级与品种级能力声明
+ * @param adjustment 请求的复权方式；省略时只按周期声明取交集
+ * @returns 两级声明都支持的周期；没有可用周期时为空数组
+ */
+export function supportedBarPeriods(
+  view: CapabilityView,
+  adjustment: KLineAdjustment | undefined,
+): readonly KLinePeriod[] {
+  const instrument = view.instrument?.bars
+  if (instrument === undefined) return []
+  if (adjustment !== undefined && !instrument.adjustments.includes(adjustment)) return []
+  const source = view.source?.bars
+  if (source === undefined) return instrument.periods
+  if (adjustment !== undefined && !source.adjustments.includes(adjustment)) return []
+  return instrument.periods.filter((period) => source.periods.includes(period))
+}
+
+/**
  * 单页根数上限：源级与品种级声明取更严的一侧。
  * @param view 判定输入
  * @returns 声明上限；两侧都未声明时为 undefined

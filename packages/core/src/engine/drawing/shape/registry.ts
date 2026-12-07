@@ -129,6 +129,13 @@ export class DrawingTypeRegistry {
 
   /** 注册（或覆盖）一种形状。 */
   register(type: DrawingType): void {
+    // 拖拽放置只对“按下 → 拖出终点”的两锚点形状成立；输入数不符在注册期暴露。
+    const inputs = type.anchorSpec().inputs.length
+    if (type.placement === 'drag' && inputs !== 2) {
+      throw new TypeError(
+        `Drawing type '${type.kind}' uses drag placement but declares ${inputs} input anchors.`,
+      )
+    }
     this.types.set(type.kind, type)
   }
 
@@ -150,6 +157,7 @@ export class DrawingTypeRegistry {
         : { computedAnchors: [...geometry.computedAnchors] }),
       ...(geometry.handles === undefined ? {} : { handles: geometry.handles }),
       ...(geometry.priceRange === undefined ? {} : { priceRange: geometry.priceRange }),
+      ...(geometry.controls === undefined ? {} : { controls: geometry.controls }),
     }
   }
 

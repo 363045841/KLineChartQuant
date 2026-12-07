@@ -16,6 +16,8 @@ import type {
   PaneLayoutInfo,
 } from '@/controllers/types'
 import { createMockRenderContext } from '@/engine/__tests__/helpers/renderTestKit.js'
+import { createScriptColorResolver } from '@/foundation/tokens/scriptColorResolver.js'
+import { lightTheme } from '@/foundation/tokens/theme-light.js'
 import type { RenderContext } from '@/foundation/plugin/types.js'
 import type { KLineData } from '@/foundation/types/price'
 import { DrawingInteractionController } from '../../interaction/impl/interaction'
@@ -440,6 +442,8 @@ export function createDrawingViewportPort(
     getPaneAtY: () => ({ paneId: 'main', top: 0, height: 240 }),
     getSnapLines: () => [],
     getIndicatorValues: () => [],
+    // 命中路径的颜色边界：测试固定用亮色主题，别名为真实色值。
+    getDrawingColorResolver: () => createScriptColorResolver(lightTheme.colors),
     ...overrides,
   } satisfies DrawingViewportPort
   return port

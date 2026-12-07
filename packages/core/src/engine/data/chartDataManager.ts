@@ -131,6 +131,11 @@ export class ChartDataManager {
     return this.deps.data
   }
 
+  /** 当前主序列选择；数据型绘图按它租更细周期序列。 */
+  get currentSpec(): SymbolSpec | null {
+    return this._dmState.readonly.currentSpec.peek()
+  }
+
   /** 设置共享缓存上限。 */
   setCacheMaxBytes(maxBytes: number): void {
     this.deps.data.setMaxBytes(maxBytes)

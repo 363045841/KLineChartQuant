@@ -48,6 +48,14 @@ export interface BarsSeries {
   readonly initialHistory: Promise<void>
   startLive(): void
   ensureCoverageFrom(fromTime: number): Promise<CoverageResult>
+  /**
+   * 读取 `[from, to]` 的 K 线：buffer 已覆盖直接返回，否则按需补历史后返回。
+   *
+   * 调用方只 await 一次；从 buffer 还是网络取由行情服务决定，数据统一留在共享 buffer。
+   */
+  readRange(fromTime: number, toTime: number): Promise<readonly KLineData[]>
+  /** 同步读取共享 buffer 的 `[from, to]` 切片；不触发请求，供同步渲染使用。 */
+  sliceRange(fromTime: number, toTime: number): readonly KLineData[]
   readonly data: ReadonlySignal<DataChange<KLineData>>
   readonly loading: ReadonlySignal<boolean>
   readonly lastError: ReadonlySignal<string | null>
@@ -150,6 +158,12 @@ export interface MarketDataService {
     source: string,
     marketModelId?: string,
   ): import('../provider/types.js').BarAggregation
+  /**
+   * 当前源与品种共同支持的 K 线周期。
+   *
+   * 源级能力取宿主注册声明，品种级能力来自目录；设置面板、范围预置与放大镜共用这一份事实。
+   */
+  supportedBarPeriods(spec: SymbolSpec): readonly KLinePeriod[]
   /** 订阅分时序列；分时不建立实时连接。 */
   timeShare(spec: SymbolSpec, options: TimeShareOptions): TimeShareSeries
   /** 订阅足迹序列；历史按 bar 区间取桶，当前 bar 由调用方轮询刷新。 */

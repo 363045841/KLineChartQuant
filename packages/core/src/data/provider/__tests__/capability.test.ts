@@ -6,6 +6,7 @@ import {
   readInstrumentCapabilities,
   readSourceCapabilities,
   sourceServes,
+  supportedBarPeriods,
   supportsBars,
   supportsLiveBars,
   supportsTimeShare,
@@ -146,6 +147,25 @@ describe('展示类判定', () => {
     expect(supportsTimeShare(view())).toBe(true)
     expect(supportsLiveBars({})).toBe(false)
     expect(supportsTimeShare({ source: { instrumentTypes: ['stock'] } })).toBe(false)
+  })
+})
+
+describe('supportedBarPeriods', () => {
+  it('源级与品种级声明取交集，复权不支持时为空', () => {
+    expect(supportedBarPeriods(view(), 'none')).toEqual(['D'])
+    expect(supportedBarPeriods(view(), 'qfq')).toEqual([])
+  })
+
+  it('源级没有声明时按品种声明返回', () => {
+    expect(supportedBarPeriods({ instrument }, 'none')).toEqual(['D'])
+  })
+
+  it('省略复权时只按周期声明取交集', () => {
+    expect(supportedBarPeriods(view(), undefined)).toEqual(['D'])
+  })
+
+  it('品种没有 K 线能力时为空', () => {
+    expect(supportedBarPeriods({ source, instrument: {} }, 'none')).toEqual([])
   })
 })
 

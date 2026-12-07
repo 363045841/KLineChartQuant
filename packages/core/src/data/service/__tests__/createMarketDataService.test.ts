@@ -178,4 +178,53 @@ describe('market data service', () => {
       }),
     ).toThrow(error)
   })
+
+  it('readRange 从 buffer 直接返回已覆盖窗口，未覆盖时才补历史', async () => {
+    const { context, service } = startService()
+    const bars = Array.from({ length: 120 }, (_, index) => ({
+      timestamp: (index + 1) * 1_000,
+      open: 1,
+      high: 1,
+      low: 1,
+      close: 1,
+    }))
+    const fixture = createDataSourceFixture(bars)
+    context.registerDataSource(fixture.source)
+    const instrument = await context.resolveInstrument('test', 'A')
+    const series = service.bars(
+      { instrument, period: 'D', adjust: 'none' },
+      { aggregation: 'original', initialBars: 50, deferLive: true },
+    )
+
+    const fetched = await series.readRange(20_000, 70_000)
+    expect(fetched.map((bar) => bar.timestamp)).toEqual(
+      bars.slice(19, 70).map((bar) => bar.timestamp),
+    )
+    const requests = fixture.requests.length
+
+    // 已覆盖窗口不再触发行情请求，直接从 buffer 切片。
+    const covered = await series.readRange(30_000, 40_000)
+    expect(covered.map((bar) => bar.timestamp)).toEqual(
+      bars.slice(29, 40).map((bar) => bar.timestamp),
+    )
+    expect(fixture.requests.length).toBe(requests)
+
+    await expect(series.readRange(10_000, 5_000)).rejects.toThrow(TypeError)
+    series.dispose()
+  })
+
+  it('supportedBarPeriods 返回源声明与品种声明的交集', async () => {
+    const { context, service } = startService()
+    const fixture = createDataSourceFixture([
+      { timestamp: 1, open: 1, high: 1, low: 1, close: 1 },
+    ])
+    context.registerDataSource(fixture.source)
+    const instrument = await context.resolveInstrument('test', 'A')
+
+    expect(service.supportedBarPeriods({ instrument, period: 'D', adjust: 'none' })).toEqual([
+      'D',
+      '1',
+    ])
+    expect(service.supportedBarPeriods({ instrument, period: 'D', adjust: 'qfq' })).toEqual([])
+  })
 })

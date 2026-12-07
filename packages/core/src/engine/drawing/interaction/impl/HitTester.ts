@@ -22,6 +22,7 @@ import {
 import { resolveDrawingHandles } from '../../handles/impl/layout.js'
 import type { DrawingHandle, DrawingHandlePort } from '../../handles/types.js'
 import { drawingLabelTargets } from '../../model/impl/drawingLabels.js'
+import { resolveDrawingColors } from '../../geometry/impl/resolveDrawingColors.js'
 import { resolveShapeGeometry } from '../../shape/base.js'
 import { extendLineToViewport } from '../../geometry/impl/lineClipping.js'
 import { requireDrawingType } from '../../shape/registry.js'
@@ -33,7 +34,7 @@ import type {
   ResolvedDrawingAnchor,
   ResolvedDrawingObject,
 } from '../../types.js'
-import type { DrawingDragTarget, HitResult, LineLabelTarget } from '../types.js'
+import type { DrawingDragTarget, DrawingControlTarget, HitResult, LineLabelTarget } from '../types.js'
 
 /** 二维线段，两端点为屏幕坐标（px）。 */
 export interface LineSegment {
@@ -121,6 +122,7 @@ function isInsideLabelBox(
 function createProjection(
   drawing: DrawingObject,
   adapter: DrawingViewportPort,
+  selected = false,
 ): DrawingProjection | null {
   const coordinates = adapter.getCoordinates(drawing.paneId)
   const viewport = adapter.getViewport()
@@ -134,10 +136,11 @@ function createProjection(
     scrollLeft: viewport.scrollLeft,
     xOf: (index) => coordinates.logicalToX(index) ?? Number.NaN,
     yOf: (price) => coordinates.priceToY(price) ?? Number.NaN,
+    selected,
   }
 }
 
-/** 把持久锚点解析成当前帧索引；无法解析时返回 null。 */
+/** 把持久锚点解析成当前帧索引，并把样式/参数颜色解析成当前主题色值。 */
 function resolveDrawing(
   drawing: DrawingObject,
   adapter: DrawingViewportPort,
@@ -161,15 +164,23 @@ function resolveDrawing(
     }
     anchors.push({ ...anchor, index: index! })
   }
-  return { ...drawing, anchors }
+  // 几何允许对颜色做 alpha 合成，因此命中路径也必须先走颜色边界。
+  const colors = resolveDrawingColors(
+    drawing.kind,
+    drawing.style,
+    drawing.params,
+    adapter.getDrawingColorResolver(),
+  )
+  return { ...drawing, anchors, style: colors.style, params: colors.params }
 }
 
 /** 当前帧的屏幕几何；供框选与拖拽复用。 */
 function shapeGeometry(
   drawing: DrawingObject,
   adapter: DrawingViewportPort,
+  selected = false,
 ): { projection: DrawingProjection; geometry: ShapeGeometry } | null {
-  const projection = createProjection(drawing, adapter)
+  const projection = createProjection(drawing, adapter, selected)
   const resolved = resolveDrawing(drawing, adapter)
   if (!projection || !resolved) return null
   const geometry = resolveShapeGeometry(requireDrawingType(drawing.kind), resolved, projection)
@@ -242,7 +253,8 @@ export class HitTester {
     const pointer: Point = { x: mouseX, y: mouseY }
     const projected: { drawing: DrawingObject; shape: NonNullable<ReturnType<typeof shapeGeometry>> }[] = []
     for (const drawing of drawings) {
-      const shape = shapeGeometry(drawing, adapter)
+      const selected = selectedDrawingIds.has(drawing.id)
+      const shape = shapeGeometry(drawing, adapter, selected)
       if (shape) projected.push({ drawing, shape })
       const spec = requireDrawingType(drawing.kind).anchorSpec()
       const handles = resolveDrawingHandles(drawing, this.createHandlePort(drawing, adapter), {
@@ -275,6 +287,32 @@ export class HitTester {
       bounds: viewport && pane ? { plotWidth: viewport.plotWidth, paneHeight: pane.height } : null,
       projectAnchor: (anchor) => anchorToScreen(anchor, drawing.paneId, adapter),
     }
+  }
+
+  /** 命中选中图元的可点控件；控件矩形来自形状几何，与绘制完全同源。 */
+  findControl(
+    mouseX: number,
+    mouseY: number,
+    drawings: ReadonlyArray<DrawingObject>,
+    adapter: DrawingViewportPort,
+    selectedDrawingIds: ReadonlySet<string>,
+  ): DrawingControlTarget | null {
+    for (const drawing of drawings) {
+      if (!selectedDrawingIds.has(drawing.id) || drawing.locked === true) continue
+      const shape = shapeGeometry(drawing, adapter, true)
+      for (const control of shape?.geometry.controls ?? []) {
+        const { rect } = control
+        if (
+          mouseX >= rect.x &&
+          mouseX <= rect.x + rect.width &&
+          mouseY >= rect.y &&
+          mouseY <= rect.y + rect.height
+        ) {
+          return { drawingId: drawing.id, controlId: control.id, rect }
+        }
+      }
+    }
+    return null
   }
 
   /** 图元的屏幕线段；框选复用同一份几何。 */

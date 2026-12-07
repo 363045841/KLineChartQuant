@@ -60,7 +60,7 @@ UI、Agent 与图表都通过同一 `MarketDataService` 取数；缓存与在途
 前端主导的统一行情模型。数据源适配器把私有协议转换为标准类型，图表与 UI 不解析上游字段（`providerRef` 只由创建它的 Provider 消费）。
 
 - `impl/registry.ts`：Provider、连接和策略的权威快照；`enabled` 控制行情路由，`searchEnabled` 独立控制搜索。源级能力只来自宿主注册声明；Connector 的探测声明仅作为观测，不写回路由状态。
-- `capability.ts`：能力声明的唯一解释层——声明校验、三态判定（`yes/no/unknown`）、单页上限与展示用能力，所有消费者都调这里，不各自解析 `capabilities` 字段。
+- `capability.ts`：能力声明的唯一解释层——声明校验、三态判定、单页上限、展示用能力与受支持能力集合（如可请求周期），所有消费者都调这里，不各自解析 `capabilities` 字段。
 - `impl/sourceRegistry.ts`：数据源静态元数据，作为注册表与 UI 展示的单一事实来源。
 - `protocol/`：V2 wire 契约 —— `types.ts`（请求/响应类型）、`impl/httpTransport.ts`（HTTP 实现）、`impl/provider.ts`（`createMarketDataProvider` 通用装配器）。
 - `impl/sources/`：各数据源 Provider 装配与注册（gotdx / binance / baostock / tradingview / mock）。mock 为本地生成、不依赖后端。

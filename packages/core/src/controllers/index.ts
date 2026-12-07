@@ -181,6 +181,7 @@ export {
 } from '../data/index.js'
 export type {
   ActiveMagnetMode,
+  DrawingControlTarget,
   DrawingLineLabelTarget,
   DrawingToolId,
 } from '../engine/drawing/index.js'

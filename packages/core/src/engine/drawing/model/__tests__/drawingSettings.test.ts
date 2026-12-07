@@ -6,6 +6,7 @@ import { drawingKindSettings } from '../impl/drawingKindSpecs.js'
 import {
   applyDrawingSettings,
   persistableDrawingSettings,
+  projectFinerTimeframeSetting,
   readDrawingSettings,
 } from '../impl/drawingSettings.js'
 
@@ -119,5 +120,31 @@ describe('readDrawingSettings', () => {
     expect(settings).not.toHaveProperty('labels')
     expect(settings).not.toHaveProperty('anchors')
     expect(settings).not.toHaveProperty('visible')
+  })
+})
+
+describe('projectFinerTimeframeSetting', () => {
+  const magnifier = createDrawingObject({
+    id: 'magnifier',
+    kind: 'magnifier',
+    params: { timeframe: 'auto', upColor: '#26a69a', downColor: '#ef5350' },
+  })
+  const reading = readDrawingSettings([magnifier])
+  const fieldOf = (projected: ReturnType<typeof projectFinerTimeframeSetting>) =>
+    projected.schema.fields.find((field) => field.path === 'params.timeframe')
+
+  it('选项只来自数据源声明的更细档位，自动始终保留', () => {
+    const projected = projectFinerTimeframeSetting(reading, ['1', '5', '60', 'D'], 'D')
+    expect(fieldOf(projected)?.options?.map((option) => option.value)).toEqual([
+      'auto',
+      '1',
+      '5',
+      '60',
+    ])
+  })
+
+  it('没有可用档位时移除周期字段', () => {
+    const projected = projectFinerTimeframeSetting(reading, ['D'], 'D')
+    expect(fieldOf(projected)).toBeUndefined()
   })
 })

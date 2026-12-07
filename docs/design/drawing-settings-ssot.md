@@ -24,6 +24,10 @@
 
 params 里的平铺颜色字段与 style 颜色在 `projectDrawingsForFrame` 用同一个 `ScriptColorResolver` 解析：脚本别名 `@teal` 和主题 Token `@token:foreground` 都不会原样进入几何或 canvas。
 
+命中检测与帧投影都会调用几何，因此共用同一份解析 `resolveDrawingColors`：几何允许对颜色做 alpha 合成，任何绕过颜色边界的路径都会在 `withAlpha` 处失败。新增调用几何的入口必须先接入颜色边界。
+
+放置手势由形状声明 `placement: 'click' | 'drag'`；`drag` 只允许两个输入锚点，注册表在注册期校验。
+
 ### 4. 边界归一化，消费层不兜底
 
 创建/导入时一次性解析 params、补齐 style 与默认延伸；渲染与几何只读归一化结果。延伸统一为 `drawing.extend`，平行通道的 `params.extend` 删除。

@@ -13,7 +13,7 @@ import {
   type FootprintTextMode,
 } from '@/components/footprint/types.js'
 import { projectFootprint } from '@/components/footprint/impl/buildFootprint.js'
-import { periodMs } from '@/components/footprint/impl/period.js'
+import { periodMs } from '@/foundation/time/period.js'
 import { resolveRowTicks } from '@/components/footprint/impl/resolveRowTicks.js'
 import type { FootprintRange, FootprintSnapshot } from '@/data/footprint/types.js'
 import type { SymbolSpec } from '@/data/symbolSpec.js'

@@ -361,6 +361,8 @@
       globalDrawingLocked?: boolean
       /** range-select 本地模式 */
       isRangeSelectMode?: boolean
+      /** 当前图表视图不可用的绘图工具；只影响展示，不改 Core 注册表。 */
+      hiddenTools?: ReadonlyArray<string>
     }>(),
     {
       drawingToolId: CURSOR_DRAWING_TOOL_ID,
@@ -373,18 +375,34 @@
   const activeToolId = toRef(props, 'drawingToolId')
   const { groups, primaryTool } = useDrawingToolbar(activeToolId)
 
+  /** 当前视图不可用的工具从分组与菜单里移除；视图切换后组随之重算。 */
+  const visibleGroups = computed(() => {
+    const hidden = new Set(props.hiddenTools ?? [])
+    return groups
+      .map((group) => ({
+        ...group,
+        sections: group.sections
+          .map((section) => ({
+            ...section,
+            tools: section.tools.filter((tool) => !hidden.has(tool.kind)),
+          }))
+          .filter((section) => section.tools.length > 0),
+      }))
+      .filter((group) => group.sections.length > 0)
+  })
+
   /** 一级按钮：固定 UI 工具 + core 绘图大类 + 区间选择。 */
-  const primaryTools: readonly ToolbarEntry[] = [
+  const primaryTools = computed<readonly ToolbarEntry[]>(() => [
     { kind: 'tool', id: CURSOR_DRAWING_TOOL_ID, title: '光标', icon: IconTablerPointer },
     { kind: 'tool', id: BOX_SELECT_DRAWING_TOOL_ID, title: '框选', icon: IconTablerMarquee2 },
-    ...groups.map((group): DrawingGroupEntry => ({ kind: 'drawing-group', group })),
+    ...visibleGroups.value.map((group): DrawingGroupEntry => ({ kind: 'drawing-group', group })),
     {
       kind: 'tool',
       id: RANGE_SELECT_UI_TOOL_ID,
       title: '区间选择',
       icon: IconTablerArrowsHorizontal,
     },
-  ]
+  ])
 
   const DELETE_OPTIONS = {
     drawings: { id: 'drawings', title: '删除所有绘图', icon: IconTablerEraser },
@@ -425,7 +443,7 @@
   /** section 级菜单分组 id → 一级组；选择不再依赖打开时的组快照。 */
   function buildMenuEntryIndex(): ReadonlyMap<string, MenuGroupEntry> {
     const index = new Map<string, MenuGroupEntry>()
-    for (const entry of primaryTools) {
+    for (const entry of primaryTools.value) {
       if (entry.kind !== 'drawing-group') continue
       for (const section of entry.group.sections) {
         index.set(menuGroupId(entry, section.id), entry)

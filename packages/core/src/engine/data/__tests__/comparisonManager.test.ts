@@ -24,6 +24,8 @@ function createSeries(spec: SymbolSpec): BarsSeries {
     initialHistory: Promise.resolve(),
     startLive: () => {},
     ensureCoverageFrom: async () => 'exhausted',
+    readRange: async () => [],
+    sliceRange: () => [],
     data,
     loading: createSignal(false),
     lastError: createSignal<string | null>(null),

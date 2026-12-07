@@ -24,6 +24,7 @@ import {
   projectPoints,
 } from './base.js'
 import { defineParams } from './params.js'
+import { MagnifierType } from './magnifier.js'
 import { FixedRangeVpType } from './volumeProfile.js'
 import type {
   AnchorSpec,
@@ -864,45 +865,6 @@ class AnchoredVwapType extends BaseDrawingType {
       // 手柄落在数据算出的中轨起点，而不是用户指定的 Y。
       handles: [{ point: mid[0]!, anchorIndex: 0 }],
       ...(Number.isFinite(min) && Number.isFinite(max) ? { priceRange: { min, max } } : {}),
-    }
-  }
-}
-
-/** 放大镜：框选区域，按当前序列放大绘制局部蜡烛。 */
-class MagnifierType extends BaseDrawingType {
-  readonly kind = 'magnifier' as const
-  readonly label = '放大镜'
-  readonly group = 'measure'
-
-  override anchorSpec(): AnchorSpec {
-    return pointAnchorSpec(2)
-  }
-
-  override geometry(drawing: ResolvedDrawingObject, projection: DrawingProjection): ShapeGeometry | null {
-    const points = projectPoints(projection, drawing.anchors)
-    if (!points || points.length < 2) return null
-    const [a, b] = points as [Point, Point]
-    const left = Math.min(a.x, b.x)
-    const right = Math.max(a.x, b.x)
-    const top = Math.min(a.y, b.y)
-    const bottom = Math.max(a.y, b.y)
-    const anchors = pointAnchors(drawing, 2)
-    if (!anchors) return null
-    const from = Math.min(anchors[0].index, anchors[1].index)
-    const to = Math.max(anchors[0].index, anchors[1].index)
-    const bars = projection.seriesData.filter((_, index) => index >= from && index <= to)
-    const segments: ShapeSegment[] = []
-    const step = bars.length > 1 ? (right - left) / bars.length : 0
-    bars.forEach((bar, index) => {
-      const x = left + step * (index + 0.5)
-      const openY = top + (bottom - top) * ((bar.open - bar.low) / Math.max(1e-9, bar.high - bar.low))
-      const closeY = top + (bottom - top) * ((bar.close - bar.low) / Math.max(1e-9, bar.high - bar.low))
-      segments.push({ a: { x, y: openY }, b: { x, y: closeY }, style: { stroke: bar.close >= bar.open ? DRAWING_DIRECTION_COLORS.up : DRAWING_DIRECTION_COLORS.down } })
-    })
-    return {
-      areas: [{ points: [{ x: left, y: top }, { x: right, y: top }, { x: right, y: bottom }, { x: left, y: bottom }], role: 'fill', style: { fill: withAlpha(DRAWING_LEVEL_COLORS.anchor, 0.15) } }],
-      outlines: [{ points: [{ x: left, y: top }, { x: right, y: top }, { x: right, y: bottom }, { x: left, y: bottom }], closed: true }],
-      segments,
     }
   }
 }

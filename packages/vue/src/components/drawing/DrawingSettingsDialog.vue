@@ -59,12 +59,9 @@
 </template>
 
 <script setup lang="ts">
-  import type { SettingsPatch } from '@363045841yyt/klinechart-core'
+  import type { SettingsPatch, SettingsReading } from '@363045841yyt/klinechart-core'
   import { fieldsForTab, settingTabs } from '@363045841yyt/klinechart-core'
   import type { DrawingObject } from '@363045841yyt/klinechart-core/controllers'
-  import {
-    readDrawingSettings,
-  } from '@363045841yyt/klinechart-core/engine/drawing'
   import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import BaseModal from '@vue-src/components/common/dialog/BaseModal.vue'
   import BaseTabs from '@vue-src/components/common/tabs/BaseTabs.vue'
@@ -79,6 +76,8 @@
     show: boolean
     /** 单选是完整设置；多选只保留全部图元共有的字段。 */
     drawings: readonly DrawingObject[]
+    /** 控制器按当前数据源能力投影后的设置读取结果。 */
+    reading: SettingsReading
   }>()
 
   const emit = defineEmits<{
@@ -87,14 +86,13 @@
     cancel: []
   }>()
 
-  const reading = computed(() => readDrawingSettings(props.drawings))
-  const tabs = computed(() => settingTabs(reading.value.schema.fields))
+  const tabs = computed(() => settingTabs(props.reading.schema.fields))
   const activeTab = ref('')
-  const tabFields = computed(() => fieldsForTab(reading.value.schema.fields, activeTab.value))
+  const tabFields = computed(() => fieldsForTab(props.reading.schema.fields, activeTab.value))
   /** 预设只服务单选；多选的共有 schema 不展示动作。 */
   const presets = computed(() =>
     props.drawings.length === 1
-      ? (reading.value.schema.presets ?? []).filter(
+      ? (props.reading.schema.presets ?? []).filter(
           (preset) => preset.tab === undefined || preset.tab === activeTab.value,
         )
       : [],
@@ -102,7 +100,7 @@
   const { panelId, panelAttrs } = useTabPanel(() => activeTab.value)
 
   watch(
-    reading,
+    () => props.reading,
     () => {
       if (!tabs.value.some((tab) => tab.id === activeTab.value)) {
         activeTab.value = tabs.value[0]?.id ?? ''

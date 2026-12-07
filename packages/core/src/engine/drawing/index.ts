@@ -37,6 +37,7 @@ export { DrawingInteractionController } from './interaction/impl/interaction.js'
 export { isDrawingToolId } from './interaction/impl/toolConfig.js'
 export type {
   DragFollow,
+  DrawingControlTarget,
   DrawingDragTarget,
   DrawingSelectionMarquee,
   DrawingSnapIndicator,
@@ -98,6 +99,7 @@ export {
   applyDrawingSettings,
   drawingSettingsSchemaFor,
   persistableDrawingSettings,
+  projectFinerTimeframeSetting,
   readDrawingSettings,
 } from './model/impl/drawingSettings.js'
 export { isDrawingVisibleInPeriod } from './model/impl/drawingTimeframeVisibility.js'

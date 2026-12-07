@@ -28,6 +28,7 @@ import { DEFAULT_BAR_PAGE_LIMIT } from '../../buffer/impl/marketDataPolicy.js'
 import { ERROR_CODES, KLineChartError } from '@/errors.js'
 import type { MarketDataHealth } from '../../management/impl/health.js'
 import type { MarketDataProviderRegistry } from '../../provider/registry.js'
+import { supportedBarPeriods } from '../../provider/capability.js'
 import type { StreamHub, StreamSubscription } from '../../stream/types.js'
 import { FootprintBucketStore } from '../../footprint/impl/footprintBucketStore.js'
 import type {
@@ -58,6 +59,28 @@ import {
   ORIGINAL_BAR_AGGREGATION,
   type TradingDate,
 } from '../../provider/types.js'
+
+/** 二分定位窗口左边界，再按时间右边界切片；序列按时间升序。 */
+function sliceBarRange(
+  bars: readonly KLineData[],
+  fromTime: number,
+  toTime: number,
+): KLineData[] {
+  let low = 0
+  let high = bars.length
+  while (low < high) {
+    const middle = (low + high) >> 1
+    if (bars[middle]!.timestamp < fromTime) low = middle + 1
+    else high = middle
+  }
+  const result: KLineData[] = []
+  for (let index = low; index < bars.length; index += 1) {
+    const bar = bars[index]!
+    if (bar.timestamp > toTime) break
+    result.push(bar)
+  }
+  return result
+}
 
 /** 创建行情服务的依赖；全部显式传入，模块内不读取任何环境默认值。 */
 export interface MarketDataServiceOptions {
@@ -525,19 +548,35 @@ export function createMarketDataService(options: MarketDataServiceOptions): Mark
       entry.liveRefs++
       void entry.ready.then(() => openStream(entry, selection.aggregation))
     }
+    /** 确保左边界覆盖；已覆盖时立即返回，不重复请求。 */
+    function ensureCoverage(fromTime: number): Promise<CoverageResult> {
+      if (Number.isNaN(fromTime)) throw new TypeError('Coverage needs a valid lower bound')
+      coverageTarget = Math.min(coverageTarget, fromTime)
+      coverage ??= loadCoverage().finally(() => {
+        coverageTarget = Infinity
+        coverage = null
+      })
+      return coverage
+    }
     if (!opts.deferLive) startLive()
     return {
       initialHistory: entry.ready,
       startLive,
-      ensureCoverageFrom(fromTime) {
-        if (Number.isNaN(fromTime)) throw new TypeError('Coverage needs a valid lower bound')
-        coverageTarget = Math.min(coverageTarget, fromTime)
-        coverage ??= loadCoverage().finally(() => {
-          coverageTarget = Infinity
-          coverage = null
-        })
-        return coverage
+      ensureCoverageFrom: ensureCoverage,
+      async readRange(fromTime, toTime) {
+        if (!Number.isFinite(fromTime) || !Number.isFinite(toTime) || toTime < fromTime) {
+          throw new TypeError('[MarketDataService] readRange needs a valid [from, to] window')
+        }
+        await entry.ready
+        if (released) return []
+        const range = buffer.loadedTimeRange
+        if (range === null || range.earliestTs > fromTime) {
+          await ensureCoverage(fromTime)
+          if (released) return []
+        }
+        return sliceBarRange(buffer.getRawData(), fromTime, toTime)
       },
+      sliceRange: (fromTime, toTime) => sliceBarRange(buffer.getRawData(), fromTime, toTime),
       data: buffer.data,
       loading: buffer.loading,
       lastError: buffer.lastError,
@@ -734,6 +773,19 @@ export function createMarketDataService(options: MarketDataServiceOptions): Mark
         .get(source)
         ?.source.marketModels?.find((model) => model.id === marketModelId)
       return registered?.defaultAggregation ?? ORIGINAL_BAR_AGGREGATION
+    },
+    supportedBarPeriods(spec) {
+      if (disposed) return []
+      const adjust = spec.adjust
+      const adjustment =
+        typeof adjust === 'string' && isKLineAdjustment(adjust) ? adjust : undefined
+      return supportedBarPeriods(
+        {
+          source: options.registry.get(spec.instrument.source)?.source.capabilities,
+          instrument: spec.instrument.capabilities,
+        },
+        adjustment,
+      )
     },
     timeShare: acquireTimeShare,
     footprint: acquireFootprint,

@@ -9,6 +9,7 @@ import {
   resolveDrawingPointer,
 } from '../../geometry/impl/coordinateUtils.js'
 import type {
+  DrawingPointerAnchor,
   DrawingPointerLocation,
   PointerCoordinates,
   ResolveDrawingPointerOptions,
@@ -28,6 +29,7 @@ import { DrawingSessionOverlay } from '../../session/impl/DrawingSessionOverlay.
 import { requireDrawingType } from '../../shape/registry.js'
 import type { DrawingKind, DrawingObject } from '../../types.js'
 import type {
+  DrawingControlTarget,
   DrawingSelectionMarquee,
   DrawingSnapIndicator,
   DrawingToolId,
@@ -52,6 +54,7 @@ type DrawingPointerSession =
   | { kind: 'marquee'; marquee: DrawingSelectionMarquee }
   | { kind: 'duplicate-pending'; pending: DuplicatePending }
   | { kind: 'drag' }
+  | { kind: 'place-drag'; tool: DrawingKind; origin: DrawingPointerAnchor }
 
 /** Ctrl 拖动复制在阈值前的待定会话：不写文档，只记录命中与起点。 */
 interface DuplicatePending {
@@ -65,6 +68,9 @@ interface DuplicatePending {
 
 /** 超过该像素才把 Ctrl 按下解释为拖动复制，否则按 Ctrl+单击切换选择。 */
 const DUPLICATE_DRAG_THRESHOLD_PX = 4
+
+/** 拖拽放置：按下到抬起的位移超过该像素才创建图元，纯点击视为取消。 */
+const PLACE_DRAG_MIN_PX = 4
 
 /** 命中结果 → 绘图悬停命中：光标已由命中处给出，这里只做空值收敛。 */
 
@@ -192,6 +198,8 @@ export class DrawingInteractionController {
       return this.handleDuplicatePendingMove(e, container)
     if (this.pointerSessionSignal.peek().kind === 'drag') return this.handleDragMove(e, container)
     if (this.pointerSessionSignal.peek().kind === 'marquee') return this.handleSelectionMarqueeMove(e, container)
+    if (this.pointerSessionSignal.peek().kind === 'place-drag')
+      return this.handlePlaceDragMove(e, container)
 
     const activeTool = this.getActiveTool()
     if (activeTool === BOX_SELECT_DRAWING_TOOL_ID) return false
@@ -251,6 +259,13 @@ export class DrawingInteractionController {
     this.pointerSnap = toSnapIndicator(pointer)
     if (!pointer) return false
 
+    // 拖拽放置：按下记起点，移动只画虚线框，抬起且越过阈值才提交。
+    if (requireDrawingType(activeTool).placement === 'drag') {
+      this.setPointerSession({ kind: 'place-drag', tool: activeTool, origin: pointer })
+      this.sessionOverlay.removePreview()
+      return true
+    }
+
     const anchorCount = getDrawingInputAnchorCount(activeTool)
 
     if (anchorCount === 1) {
@@ -286,10 +301,14 @@ export class DrawingInteractionController {
    * 指针抬起：拖拽结果一次 commit 到 kernel。
    * @returns true 表示事件已消费
    */
-  onPointerUp(_e: PointerEvent, _container: HTMLElement): boolean {
+  onPointerUp(e: PointerEvent, container: HTMLElement): boolean {
     const session = this.pointerSessionSignal.peek()
     this.setPointerSession({ kind: 'idle' })
     this.pointerSnap = null
+    if (session.kind === 'place-drag') {
+      this.finishPlaceDrag(e, container, session)
+      return true
+    }
     if (session.kind === 'marquee') {
       this.adapter.requestDraw?.()
       this.commitSelectionMarquee(session.marquee)
@@ -462,6 +481,28 @@ export class DrawingInteractionController {
   }
 
   /**
+   * 公开控件命中：只对已选中的图元检查形状暴露的控件（如放大镜的周期 chip）。
+   *
+   * @param e 指针事件
+   * @param container 图表容器
+   * @returns 命中的控件与 Pane 局部矩形；未命中或非光标模式时为 null
+   */
+  getControlTarget(e: PointerEvent, container: HTMLElement): DrawingControlTarget | null {
+    if (this.getActiveTool() !== CURSOR_DRAWING_TOOL_ID) return null
+    if (this.dragHandler.isDragging()) return null
+    if (this.pointerSessionSignal.peek().kind !== 'idle') return null
+    const pointer = resolveDrawingLocation(e, container, this.adapter)
+    if (!pointer) return null
+    return this.hitTester.findControl(
+      pointer.x,
+      pointer.y,
+      this.getSelectableDrawings(pointer.paneId),
+      this.adapter,
+      new Set(this.adapter.getSelectedDrawingIds()),
+    )
+  }
+
+  /**
    * 公开命中查询：返回容器局部坐标 (x, y) 处的图元，供橡皮擦、对象树 hover 等宿主交互使用。
    * 过滤口径与光标点选一致（当前 Pane + 当前工作区 + 可见）；锁定图元同样命中，编辑策略由调用方决定。
    * 不传选中集合：线段中点手柄是选中态专属的操作，宿主查询一律不返回它。
@@ -616,8 +657,63 @@ export class DrawingInteractionController {
       this.dragHandler.endDrag()
     } else if (session.kind === 'duplicate-pending') {
       this.adapter.unfreezeHoverTarget?.()
+    } else if (session.kind === 'place-drag') {
+      this.sessionOverlay.removePreview()
     }
     if (requestDraw) this.adapter.requestDraw?.()
+  }
+
+  /** 拖拽放置的移动：只更新预览，不读数据、不写文档。 */
+  private handlePlaceDragMove(e: PointerEvent, container: HTMLElement): boolean {
+    const session = this.pointerSessionSignal.peek()
+    if (session.kind !== 'place-drag') return false
+    const pointer = resolveDrawingPointer(e, container, this.adapter, {
+      snapToSlot: true,
+      clampPaneId: session.origin.paneId,
+    })
+    this.pointerSnap = toSnapIndicator(pointer)
+    if (!pointer) {
+      this.sessionOverlay.removePreview()
+      return false
+    }
+    const preview = this.previewRenderer.buildPreview(
+      session.tool,
+      [session.origin],
+      pointer,
+      session.origin.paneId,
+      this.adapter.getDrawingWorkspaceId(),
+      this.adapter.getDrawingSymbolKey(),
+    )
+    if (!preview) {
+      this.sessionOverlay.removePreview()
+      return false
+    }
+    this.sessionOverlay.setPreview(preview)
+    return true
+  }
+
+  /** 拖拽放置的抬起：越过阈值才提交，纯点击取消并保留当前工具。 */
+  private finishPlaceDrag(
+    e: PointerEvent,
+    container: HTMLElement,
+    session: Extract<DrawingPointerSession, { kind: 'place-drag' }>,
+  ): void {
+    this.sessionOverlay.removePreview()
+    const pointer = resolveDrawingPointer(e, container, this.adapter, {
+      snapToSlot: true,
+      clampPaneId: session.origin.paneId,
+    })
+    if (!pointer) {
+      this.adapter.requestDraw?.()
+      return
+    }
+    const dx = pointer.x - session.origin.x
+    const dy = pointer.y - session.origin.y
+    if (dx * dx + dy * dy < PLACE_DRAG_MIN_PX ** 2) {
+      this.adapter.requestDraw?.()
+      return
+    }
+    this.completeDrawing(session.tool, session.origin.paneId, [session.origin, pointer])
   }
 
   /** 更新拖拽会话的整组临时覆盖；落点约束与绘制路径同源（Shift 锁角、Ctrl 取反），仅锚点拖拽生效。 */
