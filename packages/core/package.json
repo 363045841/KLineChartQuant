@@ -162,7 +162,6 @@
   },
   "dependencies": {
     "@363045841yyt/klinechart-plot-contracts": "workspace:*",
-    "@iconify-icons/tabler": "^2.0.12",
     "typebox": "1.4.7"
   }
 }

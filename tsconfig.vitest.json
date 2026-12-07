@@ -11,6 +11,6 @@
     "incremental": true,
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.vitest.tsbuildinfo",
 
-    "types": ["vite/client", "unplugin-icons/types/vue", "node", "jsdom"]
+    "types": ["vite/client", "node", "jsdom"]
   }
 }

@@ -97,7 +97,6 @@
     "quickjs-emscripten": "^0.32.0",
     "subset-font": "^2.9.0",
     "typescript": "~6.0.3",
-    "unplugin-icons": "^24.0.0",
     "vite": "^8.4.0",
     "vite-plugin-babel": "^1.7.3",
     "vite-plugin-dts": "^5.1.2",

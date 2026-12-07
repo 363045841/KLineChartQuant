@@ -7,7 +7,6 @@
  */
 import { fileURLToPath } from 'node:url'
 import vue from '@vitejs/plugin-vue'
-import Icons from 'unplugin-icons/vite'
 import { defineConfig } from 'vite'
 import cssInjectedByJs from 'vite-plugin-css-injected-by-js'
 import { resolveBuildCommit } from '../../scripts/build-commit.mjs'
@@ -22,7 +21,6 @@ export default defineConfig({
   },
   plugins: [
     vue({ customElement: true }),
-    Icons({ compiler: 'vue3', autoInstall: true }),
     // 组件样式随元素一起下发，宿主不必额外引入样式表。
     cssInjectedByJs(),
   ],

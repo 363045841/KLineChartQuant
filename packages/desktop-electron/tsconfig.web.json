@@ -9,7 +9,7 @@
     "paths": {
       "@vue-src/*": ["../vue/src/*"]
     },
-    "types": ["vue", "vite/client", "unplugin-icons/types/vue"]
+    "types": ["vue", "vite/client"]
   },
   "include": [
     "src/**/*.ts",

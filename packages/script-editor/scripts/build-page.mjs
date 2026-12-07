@@ -10,7 +10,6 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import vue from '@vitejs/plugin-vue'
-import Icons from 'unplugin-icons/vite'
 import { build } from 'vite'
 import babel from 'vite-plugin-babel'
 import { createCoreSourceAliases } from '../../../scripts/core-source-aliases.mjs'
@@ -86,7 +85,6 @@ export async function buildEditorPage() {
       },
       decoratorTransform,
       vue(),
-      Icons({ compiler: 'vue3' }),
     ],
     resolve: { alias: createSourceAliases() },
     worker: {

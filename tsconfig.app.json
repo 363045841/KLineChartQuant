@@ -47,6 +47,6 @@
       ],
       "@363045841yyt/klinechart-script-server": ["./packages/script-server/src/index.ts"]
     },
-    "types": ["vite/client", "unplugin-icons/types/vue"]
+    "types": ["vite/client"]
   }
 }

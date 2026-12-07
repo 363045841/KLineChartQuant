@@ -67,7 +67,7 @@ pnpm workspace at `packages/*`。唯一对外发布包是 `packages/vue`(`@36304
 - **Decorator transform**: Babel(`@babel/plugin-proposal-decorators`,`version: '2023-11'`),不是原生 TC39 decorators.
 - **Vue bindings signal bridge**: 用 `shallowRef`(不是 `ref`),core signal 值不可变,深代理会破坏 `Object.is` 的引用相等.
 - **Controller factory injection**: Vue 包在 import 时执行 `__setControllerFactory(createChartController)`,测试在 setup 里用 `__setControllerFactory(null/mock)` 覆盖.
-- **Generated files**: `components.d.ts` 由 `unplugin-vue-components` + `unplugin-icons` 生成,dev server 启动时重新生成.
+- **Generated files**: `components.d.ts` 由 `unplugin-vue-components` 生成,dev server 启动时重新生成.
 - **Vue SFC composable extraction**: 逻辑一律抽到 composable(`useXxx`),不在 `<script setup>` 里耦合业务逻辑.
 - **Semantic module layout**: 有独立职责的功能模块用类似 Java 的分层目录,`<module>/types.ts` 放对外契约与依赖接口,`<module>/impl/` 放实现,只测该模块时用 `<module>/__tests__/`;`types.ts` 不得依赖同模块 `impl/`,调用方优先依赖契约.
 - **Error codes / Colors**: 错误码必须引用 `packages/core/src/errors.ts` 的具名常量且 append-only;颜色收归 `packages/core/src/foundation/tokens`,业务组件只消费 Token 输出的 CSS 变量;禁止散落字符串字面量与局部硬编码颜色.

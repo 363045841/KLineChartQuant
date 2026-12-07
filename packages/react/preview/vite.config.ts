@@ -3,7 +3,6 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import vue from '@vitejs/plugin-vue'
 import babel from 'vite-plugin-babel'
-import Icons from 'unplugin-icons/vite'
 
 import { createCoreSourceAliases } from '../../../scripts/core-source-aliases.mjs'
 
@@ -30,7 +29,6 @@ export default defineConfig({
     decoratorTransform,
     vue({ customElement: true }),
     react(),
-    Icons({ compiler: 'vue3', autoInstall: true }),
   ],
   resolve: {
     alias: [

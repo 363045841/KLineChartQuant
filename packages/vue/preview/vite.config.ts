@@ -10,7 +10,6 @@ import { fileURLToPath } from 'node:url'
 import { defineConfig, type Plugin } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import babel from 'vite-plugin-babel'
-import Icons from 'unplugin-icons/vite'
 
 import { createCoreSourceAliases } from '../../../scripts/core-source-aliases.mjs'
 import {
@@ -97,7 +96,6 @@ export default defineConfig({
     watchWorkspaceSources(root),
     decoratorTransform,
     vue(),
-    Icons({ compiler: 'vue3', autoInstall: true }),
   ],
   resolve: {
     extensions: ['.mjs', '.js', '.mts', '.ts', '.jsx', '.tsx', '.json', '.vue'],

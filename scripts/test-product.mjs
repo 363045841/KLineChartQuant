@@ -57,13 +57,12 @@ run(['exec', 'vite', 'build', '--base', '/product-test/', '--logLevel', 'warn'])
 
 const requireVue = createRequire(path.join(root, 'packages/vue/package.json'))
 const { default: vuePlugin } = await import(pathToFileURL(requireVue.resolve('@vitejs/plugin-vue')).href)
-const { default: icons } = await import(pathToFileURL(requireVue.resolve('unplugin-icons/vite')).href)
 await build({
   configFile: false,
   logLevel: 'warn',
   root: sourceRoot,
   base: '/product-test/',
-  plugins: [vuePlugin(), icons({ compiler: 'vue3' })],
+  plugins: [vuePlugin()],
   resolve: {
     alias: [
       { find: `${manifest.name}/style.css`, replacement: path.join(root, 'packages/vue/dist/index.css') },

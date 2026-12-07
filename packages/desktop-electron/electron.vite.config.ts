@@ -1,7 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
 import vue from '@vitejs/plugin-vue'
-import Icons from 'unplugin-icons/vite'
 import babel from 'vite-plugin-babel'
 
 import { createCoreSourceAliases } from '../../scripts/core-source-aliases.mjs'
@@ -71,7 +70,6 @@ export default defineConfig({
         },
       }),
       vue(),
-      Icons({ compiler: 'vue3', autoInstall: true }),
     ],
     build: {
       cssTarget: 'esnext',

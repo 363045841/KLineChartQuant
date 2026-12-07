@@ -12,7 +12,7 @@
     "esModuleInterop": true,
     "skipLibCheck": true,
     "lib": ["ES2022", "DOM"],
-    "types": ["vite/client", "unplugin-icons/types/vue"],
+    "types": ["vite/client"],
     "paths": {
       "@vue-src/*": ["./src/*"]
     },

@@ -2,7 +2,6 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import vue from '@vitejs/plugin-vue'
-import Icons from 'unplugin-icons/vite'
 import { defineConfig, type Plugin } from 'vite'
 import dts from 'vite-plugin-dts'
 import { resolveBuildCommit } from '../../scripts/build-commit.mjs'
@@ -38,7 +37,6 @@ export default defineConfig({
   plugins: [
     editorPageAssets(),
     vue(),
-    Icons({ compiler: 'vue3', autoInstall: false }),
     dts({ tsconfigPath: fileURLToPath(new URL('./tsconfig.build.json', import.meta.url)) }),
   ],
   resolve: {

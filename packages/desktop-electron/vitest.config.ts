@@ -2,7 +2,6 @@
 import { fileURLToPath } from 'node:url'
 
 import vue from '@vitejs/plugin-vue'
-import Icons from 'unplugin-icons/vite'
 import { defineConfig } from 'vitest/config'
 
 const sourceRoot = fileURLToPath(new URL('./src', import.meta.url))
@@ -14,7 +13,7 @@ const agentProviderContracts = fileURLToPath(
 )
 
 export default defineConfig({
-  plugins: [vue(), Icons({ compiler: 'vue3' })],
+  plugins: [vue()],
   resolve: {
     alias: [
       { find: /^@363045841yyt\/klinechart\/workspace-tabs$/, replacement: fileURLToPath(new URL('../vue/src/workspace-tabs.ts', import.meta.url)) },

@@ -49,7 +49,6 @@
     "@babel/plugin-transform-react-jsx",
     "@babel/preset-react",
     "@babel/preset-typescript",
-    "@iconify-json/tabler",
     "@vue/test-utils",
     "npm-run-all2",
     "typedoc",

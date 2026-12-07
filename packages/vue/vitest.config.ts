@@ -4,7 +4,6 @@ import { resolve, dirname } from 'node:path'
 import { defineConfig } from 'vitest/config'
 import vue from '@vitejs/plugin-vue'
 import babel from 'vite-plugin-babel'
-import Icons from 'unplugin-icons/vite'
 
 import { createCoreSourceAliases } from '../../scripts/core-source-aliases.mjs'
 import { createWorkspaceSourceAliases } from '../../scripts/package-source-aliases.mjs'
@@ -47,7 +46,6 @@ export default defineConfig({
       },
     }),
     vue(),
-    Icons({ compiler: 'vue3' }),
   ],
   test: {
     // 持久化 transform 缓存，跨 vitest 进程复用（Vitest 5+）
