@@ -43,7 +43,7 @@ describe.each(backends)('line API ($name)', ({ run }) => {
     expect(result.drawings?.[0]).toMatchObject({
       kind: 'trend-line',
       extend: 'both',
-      style: { strokeWidth: 3, strokeStyle: 'arrow_both' },
+      style: { strokeWidth: 3, strokeStyle: 'solid', arrow: 'both' },
       anchors: [
         { logicalIndex: 0, price: 10 },
         { logicalIndex: 2, price: 30 },
