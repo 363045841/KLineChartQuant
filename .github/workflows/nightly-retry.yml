@@ -1,0 +1,42 @@
+# 夜间构建的重试守护：只重试“job 从未拿到 runner”的基础设施失败。
+# macOS arm64 的托管 runner 容量紧张时，排队超时的 job 会被 GitHub 直接取消；
+# 这种失败重排一次就能恢复，而真实构建失败（有步骤执行过）不重试，避免掩盖问题。
+name: nightly-retry.yml
+
+on:
+  workflow_run:
+    workflows: [nightly.yml]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: nightly-retry-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+jobs:
+  retry:
+    # 用户手动取消（cancelled）不重试；run_attempt 从 1 开始，最多自动重试两次。
+    if: |
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.run_attempt < 3
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Re-run jobs that never acquired a runner
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          # steps 为空且失败/取消的 job 表示它没在 runner 上执行过，属于排队超时。
+          never_started=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs?filter=latest" \
+            --jq '[.jobs[] | select((.conclusion == "failure" or .conclusion == "cancelled") and (.steps | length) == 0)] | length')
+          if [ "$never_started" -eq 0 ]; then
+            echo "失败来自构建本身，不自动重试。"
+            exit 0
+          fi
+          echo "检测到 $never_started 个从未启动的 job，重跑失败的 job。"
+          gh run rerun "$RUN_ID" --failed

@@ -124,6 +124,8 @@ npm publish "$PACK_DIR"/*.tgz --access public --tag alpha
 - 提交没变化时跳过构建；`workflow_dispatch` 可手动指定平台，勾选 `force` 强制重跑；
   手动只选部分平台时只产出 artifact，不替换夜间包。
 - 四个平台全部成功才替换夜间包：任一平台构建失败时，上一版夜间包保持不动。
+- `nightly-retry.yml` 兜底基础设施失败：只有失败 job 从未拿到 runner（steps 为空）时才自动
+  `rerun --failed`，最多两次；真实构建失败不重试。
 - 每夜构建同时是打包链路的冒烟测试；workflow artifact 保留 3 天。
 
 ## 版本号规范
@@ -195,6 +197,7 @@ npm ERR! 403 Forbidden
 
 - `.github/workflows/release.yml` - npm 发布 workflow（OIDC 可信发布）
 - `.github/workflows/nightly.yml` - 每夜桌面安装包（滚动 `nightly` 预发布）
+- `.github/workflows/nightly-retry.yml` - 夜间构建的 runner 排队失败自动重试
 - `.github/workflows/desktop.yml` - 手动桌面安装包（产物走 artifact）
 - `.github/actions/build-desktop` - 桌面安装包的共用构建步骤
 - `.github/workflows/publish-github-packages.yml` - GitHub Packages 镜像发布 workflow
