@@ -8,6 +8,8 @@
 
 {{include:_hero.md}}
 
+{{include:_nightly.md}}
+
 {{include:_agent-native.md}}
 
 {{include:_features.md}}

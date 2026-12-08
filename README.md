@@ -34,6 +34,15 @@ A lightweight financial K-line charting library focused on quantitative trading 
 ![KLineChartQuant workbench with BTCUSDT 5-minute candles and PVP volume profile overlays](docs/Pics/hero-workbench.webp)
 
 
+## 🌙 Nightly Builds
+
+[![nightly](https://img.shields.io/badge/Nightly-desktop-black?style=flat&logo=github)](https://github.com/363045841/KLineChartQuant/releases/tag/nightly)
+
+Desktop installers — Windows (NSIS), Linux (AppImage), macOS 13+ (x64 / arm64) — are rebuilt every night from the latest `main` and published as a rolling pre-release. They are unsigned and not notarized: use them for testing, not production.
+
+[Latest nightly](https://github.com/363045841/KLineChartQuant/releases/tag/nightly) · [Build workflow](https://github.com/363045841/KLineChartQuant/actions/workflows/nightly.yml)
+
+
 ## 🤖 Agent-Native Architecture
 
 KLineChartQuant treats the Agent as a first-class citizen of the chart, equal in standing to the human user. It is not a chat layer bolted on top: the Agent operates the chart through the same primitives as the UI, and the endpoints it acts on are exposed by the chart core itself.

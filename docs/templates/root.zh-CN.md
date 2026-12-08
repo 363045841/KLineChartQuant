@@ -8,6 +8,8 @@
 
 {{include:_hero.zh-CN.md}}
 
+{{include:_nightly.zh-CN.md}}
+
 {{include:_agent-native.zh-CN.md}}
 
 {{include:_features.zh-CN.md}}

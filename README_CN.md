@@ -34,6 +34,15 @@
 ![KLineChartQuant 工作台展示 BTCUSDT 5 分钟 K 线与 PVP 成交量分布](docs/Pics/hero-workbench.webp)
 
 
+## 🌙 每夜构建
+
+[![nightly](https://img.shields.io/badge/Nightly-每夜构建-black?style=flat&logo=github)](https://github.com/363045841/KLineChartQuant/releases/tag/nightly)
+
+桌面安装包（Windows NSIS、Linux AppImage、macOS 13+ 的 x64 / arm64）每晚会从最新的 `main` 重新构建，发布为滚动预发布。安装包未签名、未公证，只用于测试，不要用于生产环境。
+
+[最新每夜构建](https://github.com/363045841/KLineChartQuant/releases/tag/nightly) · [构建工作流](https://github.com/363045841/KLineChartQuant/actions/workflows/nightly.yml)
+
+
 ## 🤖 Agent 原生架构
 
 KLineChartQuant 将 Agent 视为图表的一等公民，与用户等权。它不是附着的对话层，而是与 UI 共用同一套原语操作图表，操作端点由图表核心主动对外暴露。
