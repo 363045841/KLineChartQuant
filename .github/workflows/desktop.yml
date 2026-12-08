@@ -1,5 +1,5 @@
 # 只打桌面安装包的手动工作流：不发 npm、不碰 Release，产物走 workflow artifact。
-# 正式发版仍由 release.yml 负责；这里的步骤与它的 electron-release 保持一致。
+# 正式发版仍由 release.yml 负责，每夜自动出包见 nightly.yml；这里的步骤与 release.yml 的 electron-release 保持一致。
 name: desktop.yml
 
 on:

@@ -1,0 +1,154 @@
+# 夜间构建：每天从默认分支最新提交打四份桌面安装包，替换滚动 nightly 预发布。
+# 打包步骤与 desktop.yml / release.yml 共用 .github/actions/build-desktop；
+# 这里只负责矩阵、版本号、跳过判断和发布，不重跑 library-ci 的检查。
+name: nightly.yml
+
+on:
+  schedule:
+    # 02:00 Asia/Shanghai。GitHub cron 用 UTC，且只从默认分支的最新提交运行。
+    - cron: '0 18 * * *'
+  workflow_dispatch:
+    inputs:
+      platforms:
+        description: 'windows / macos（x64 + arm64）/ linux / all；也可指定 macos13-x64 等单个 Mac 包'
+        default: all
+        type: string
+      force:
+        description: '该提交已有夜间包时也重新构建'
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-desktop
+  cancel-in-progress: false
+
+env:
+  TZ: Asia/Shanghai
+
+jobs:
+  # 先算矩阵和夜间版本，并对比上一次发布成功的提交，避免同一提交重复打包。
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      version: ${{ steps.plan.outputs.version }}
+      build: ${{ steps.plan.outputs.build }}
+      publish: ${{ steps.plan.outputs.publish }}
+      previous: ${{ steps.plan.outputs.previous }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26.13.0
+
+      - id: plan
+        env:
+          # 定时触发时 github.event.inputs 为空，回退到默认平台集合。
+          PLATFORMS: ${{ github.event.inputs.platforms || 'all' }}
+          FORCE: ${{ github.event.inputs.force }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          matrix=$(node scripts/desktop-build-matrix.mjs "$PLATFORMS")
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+          echo "version=$(node scripts/desktop-nightly-version.mjs "$GITHUB_SHA")" >> "$GITHUB_OUTPUT"
+
+          # 手动只选部分平台时只出 artifact：替换夜间包会弄丢其他平台的安装包。
+          full=$(node scripts/desktop-build-matrix.mjs all)
+          publish=$(MATRIX="$matrix" FULL="$full" node -e "const pick=(value)=>JSON.parse(value).include.map((entry)=>entry.artifact).sort().join(',');process.stdout.write(pick(process.env.MATRIX)===pick(process.env.FULL)?'true':'false')")
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+
+          # 滚动 tag 指向上一次完整发布成功的提交；查不到说明还没有夜间包。
+          previous=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/nightly" --jq .object.sha 2>/dev/null || true)
+          echo "previous=$previous" >> "$GITHUB_OUTPUT"
+          if [ "$FORCE" != "true" ] && [ "$previous" = "$GITHUB_SHA" ]; then
+            echo "该提交已经发布过夜间包，跳过构建（workflow_dispatch 勾选 force 可强制重跑）。"
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  desktop:
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/build-desktop
+        with:
+          arch: ${{ matrix.arch }}
+          version: ${{ needs.plan.outputs.version }}
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: nightly-${{ matrix.artifact }}
+          path: |
+            packages/desktop-electron/dist/*.exe
+            packages/desktop-electron/dist/*.dmg
+            packages/desktop-electron/dist/*.AppImage
+          if-no-files-found: error
+          retention-days: 3
+
+  # 全平台都成功才替换夜间包：避免测试者下载到缺件或半坏的一版。
+  publish:
+    needs: [plan, desktop]
+    if: needs.plan.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v6
+        with:
+          pattern: nightly-*
+          merge-multiple: true
+          path: nightly-assets
+
+      - name: Replace the rolling nightly release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          PREVIOUS: ${{ needs.plan.outputs.previous }}
+        run: |
+          set -euo pipefail
+
+          # 滚动发布：删掉旧 release 和 tag，再按本次提交重建。
+          # 下载链接始终是 .../releases/tag/nightly，不会累积出一堆历史 tag。
+          gh release delete nightly --yes --cleanup-tag 2>/dev/null || true
+          gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/nightly" >/dev/null 2>&1 || true
+
+          cat > nightly-notes.md <<EOF
+          > 自动夜间构建，未签名/未公证，请勿用于生产环境。
+
+          - 版本：$VERSION
+          - 提交：https://github.com/$GITHUB_REPOSITORY/commit/$GITHUB_SHA
+          - 构建时间：$(date -u '+%Y-%m-%d %H:%M UTC')
+          - macOS 首次打开：右键 → 打开，或执行 xattr -dr com.apple.quarantine /Applications/KLineChart\ Quant.app
+          EOF
+
+          if [ -n "$PREVIOUS" ]; then
+            printf '\n对比：https://github.com/%s/compare/%s...%s\n' \
+              "$GITHUB_REPOSITORY" "$PREVIOUS" "$GITHUB_SHA" >> nightly-notes.md
+          fi
+
+          gh release create nightly \
+            --prerelease \
+            --target "$GITHUB_SHA" \
+            --title "Nightly $VERSION" \
+            --notes-file nightly-notes.md
+
+          # 上传失败就删掉这次发布：滚动 tag 只在上传完整时才指向该提交，下一夜重试。
+          if ! gh release upload nightly nightly-assets/*; then
+            gh release delete nightly --yes --cleanup-tag || true
+            exit 1
+          fi

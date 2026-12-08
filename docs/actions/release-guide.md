@@ -114,6 +114,18 @@ npm publish "$PACK_DIR"/*.tgz --access public --tag alpha
 - 否则创建新的 release
 - 使用生成的 release notes
 
+## 夜间构建
+
+`nightly.yml` 每天 02:00（Asia/Shanghai，cron 用 UTC 写成 `0 18 * * *`）从默认分支最新提交打桌面安装包，
+替换同一份滚动预发布 `nightly`（`https://github.com/363045841/KLineChartQuant/releases/tag/nightly`）：不会创建新的版本 tag，也不发布 npm。
+
+- 产物：Windows NSIS、Linux AppImage、macOS 13+ 的 x64 / arm64 DMG，未签名未公证。
+- 版本号：`<桌面包版本>-nightly.<上海日期>.<短 sha>`，只在 CI 检出副本里写入，不提交。
+- 提交没变化时跳过构建；`workflow_dispatch` 可手动指定平台，勾选 `force` 强制重跑；
+  手动只选部分平台时只产出 artifact，不替换夜间包。
+- 四个平台全部成功才替换夜间包：任一平台构建失败时，上一版夜间包保持不动。
+- 每夜构建同时是打包链路的冒烟测试；workflow artifact 保留 3 天。
+
 ## 版本号规范
 
 本项目使用 [Semantic Versioning](https://semver.org/lang/zh-CN/)：
@@ -182,6 +194,9 @@ npm ERR! 403 Forbidden
 ## 相关文件
 
 - `.github/workflows/release.yml` - npm 发布 workflow（OIDC 可信发布）
+- `.github/workflows/nightly.yml` - 每夜桌面安装包（滚动 `nightly` 预发布）
+- `.github/workflows/desktop.yml` - 手动桌面安装包（产物走 artifact）
+- `.github/actions/build-desktop` - 桌面安装包的共用构建步骤
 - `.github/workflows/publish-github-packages.yml` - GitHub Packages 镜像发布 workflow
 - `packages/core/package.json` - Core 包配置
 - `packages/agent-runtime/package.json` - Agent Runtime 包配置
