@@ -63,7 +63,8 @@ jobs:
           echo "publish=$publish" >> "$GITHUB_OUTPUT"
 
           # 滚动 tag 指向上一次完整发布成功的提交；查不到说明还没有夜间包。
-          previous=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/nightly" --jq .object.sha 2>/dev/null || true)
+          # 用 ls-remote 而不是 gh api：gh api 的 404 会把响应体打到 stdout，混进 sha 里。
+          previous=$(git ls-remote origin refs/tags/nightly | cut -f1)
           echo "previous=$previous" >> "$GITHUB_OUTPUT"
           if [ "$FORCE" != "true" ] && [ "$previous" = "$GITHUB_SHA" ]; then
             echo "该提交已经发布过夜间包，跳过构建（workflow_dispatch 勾选 force 可强制重跑）。"
