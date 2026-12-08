@@ -10,6 +10,7 @@ required, update the table here in the same PR.
 | Gate                          | Tool                          | Scope             | State    | Promotion blocker                                                                |
 |-------------------------------|-------------------------------|-------------------|----------|----------------------------------------------------------------------------------|
 | Package unit tests            | `pnpm test:packages:ci` (vitest) | All workspaces | REQUIRED | —                                                                                |
+| Script unit tests             | `pnpm test:scripts` (node --test) | `scripts/__tests__` | REQUIRED | —                                                                            |
 | Legacy root vitest suite      | `./node_modules/.bin/vitest`  | Root `src/`       | NOT WIRED| Root `src/` was removed when the code moved into `packages/`, so the root run finds no tests and no workflow invokes it. |
 | Bundle size budgets           | `size-limit`                  | core/react/vue/ng | WARN     | Budgets are still pre-build measurements off `src/index.ts`; core currently reports ~242 kB against a 30 kB limit. |
 | Publish hygiene (exports/types/main) | `publint --strict`     | core/react/vue/ng | WARN     | publint needs `dist/` to verify file existence under `pkg.exports`.              |
@@ -138,6 +139,7 @@ it had to go live before the packages could be called correct.
 ```bash
 pnpm test:packages     # workspace tests
 pnpm test:packages:ci  # same tests, with bounded CI scheduling
+pnpm test:scripts      # scripts/__tests__ (node --test)
 pnpm size:packages     # bundle budgets
 pnpm lint:publish      # publint --strict, every publishable package
 pnpm lint:types        # attw (esm-only profile), every publishable package

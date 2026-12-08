@@ -7,7 +7,7 @@
 # values, so the concurrency group cannot cancel them).
 #
 # Gate state:
-#   - REQUIRED  : type-check:src, type-check:tests, package tests, lint:types (attw)
+#   - REQUIRED  : type-check:src, type-check:tests, package tests, script tests, lint:types (attw)
 #   - WARN-ONLY : lint:ui (temporarily demoted), size:packages, lint:publish, build
 #
 # type-check and lint:types resolve each workspace package through its
@@ -61,6 +61,10 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      # 纯 Node 的脚本单测（版本号、Mach-O 解析、线程池环境），只依赖安装结果，不依赖构建产物。
+      - name: Script unit tests (pnpm test:scripts) [REQUIRED]
+        run: pnpm test:scripts
 
       # Stylelint bulk suppressions record existing debt
       # (stylelint-suppressions.json); only new
