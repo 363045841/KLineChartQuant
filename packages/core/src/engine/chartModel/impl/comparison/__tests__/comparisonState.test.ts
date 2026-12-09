@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import type { SymbolSpec } from '@/data/symbolSpec.js'
 import { makeSymbolSpec } from '../../../../data/__tests__/helpers/symbolSpecFixture'
 import { symbolSpecIdentityKey } from '../../../../data/symbolIdentity'
+import { priceAxisId } from '../../../../pane/axisGroups'
+import { MAIN_PANE_ID } from '../../../../pane/types'
 import { createTestChartStateKernel } from '../../../../state/__tests__/helpers/createTestChartStateKernel'
 import { createComparisonState } from '../comparisonState'
 
@@ -42,17 +44,20 @@ describe('comparisonState', () => {
 })
 
 describe('ChartStateKernel comparison selection transaction', () => {
-  it('publishes comparison specs and colors without an intermediate snapshot', () => {
+  it('publishes comparison specs, colors and axis scale without an intermediate snapshot', () => {
     const kernel = createTestChartStateKernel()
-    const snapshots: Array<{ specs: string[]; colors: string[] }> = []
+    const axisId = priceAxisId(MAIN_PANE_ID)
+    const snapshots: Array<{ specs: string[]; colors: string[]; scale: string | undefined }> = []
     const capture = () => {
       snapshots.push({
         specs: kernel.comparison.readonly.specs.peek().map((spec) => spec.instrument.symbol),
         colors: [...kernel.comparison.readonly.colors.peek().keys()],
+        scale: kernel.axesState.readonly.configs.peek()[axisId]?.scale.type,
       })
     }
     kernel.comparison.readonly.specs.subscribe(capture)
     kernel.comparison.readonly.colors.subscribe(capture)
+    kernel.axesState.readonly.configs.subscribe(capture)
 
     kernel.actions.setComparisonSpecs([
       makeSymbolSpec({ symbol: 'CMP', market: 'CN', period: 'D' }),
@@ -63,6 +68,7 @@ describe('ChartStateKernel comparison selection transaction', () => {
       snapshots.map(() => ({
         specs: ['CMP'],
         colors: [symbolSpecIdentityKey(makeSymbolSpec({ symbol: 'CMP', market: 'CN' }))],
+        scale: 'percent',
       })),
     )
   })

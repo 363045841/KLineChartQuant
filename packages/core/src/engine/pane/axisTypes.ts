@@ -101,7 +101,9 @@ export interface AxisConfiguration {
   readonly config: AxisConfig
   /** 当前视图下该轴可选的范围模式；宿主按此渲染，不自行判断。 */
   readonly availableRangeModes: readonly PriceAxisRangeMode[]
-  /** 当前生效的百分比基准；仅用于判断百分比是否可用，不作为配置。 */
+  /** 是否可以在不显式传入基准的情况下选择百分比。 */
+  readonly canSelectPercent: boolean
+  /** 当前生效的百分比基准。非百分比模式返回 null。 */
   readonly baseValue: number | null
 }
 

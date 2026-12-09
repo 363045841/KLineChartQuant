@@ -1,6 +1,7 @@
 // 计算 Y 轴刻度：按可见价格范围与像素间距选取易读步长，输出刻度坐标和原始价格。
 import type { PaneAxisInfo, YAxisTick } from '../../../../foundation/plugin/types.js'
 import { ScaleType } from '../../../../foundation/types/scaleType.js'
+import { isValidPercentBase } from '../scale_Y/priceScale.js'
 
 const TARGET_TICK_SPACING_PX = 42
 const MIN_TICK_SPACING_PX = 28
@@ -28,12 +29,14 @@ export function createYAxisTicks(
   yAxis: PaneAxisInfo,
   usePercentDisplay = yAxis.getScaleType() === ScaleType.Percent,
 ): YAxisTick[] {
+  const base = yAxis.getBasePrice()
+  const scaleType = yAxis.getScaleType()
+  if (usePercentDisplay && scaleType === ScaleType.Percent && !isValidPercentBase(base)) return []
   const top = yAxis.getContentTop()
   const bottom = yAxis.getContentBottom()
   const topPrice = yAxis.yToPrice(top)
   const bottomPrice = yAxis.yToPrice(bottom)
-  const scaleType = yAxis.getScaleType()
-  const percent = usePercentDisplay && (yAxis.getBasePrice() ?? 0) > 0
+  const percent = usePercentDisplay && (base ?? 0) > 0
   const log = !percent && scaleType === ScaleType.Log && topPrice > 0 && bottomPrice > 0
   const toAxis = (price: number) =>
     percent ? yAxis.toPercent(price) : log ? Math.log10(price) : price

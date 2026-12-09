@@ -79,6 +79,40 @@ function mountAxes(fixture: {
   return { api: createObjectAxesApi(deps), state, project, scales }
 }
 
+describe('百分比刻度', () => {
+  it('价格轴在线性或对数模式下可以选择自动基准', () => {
+    const { api, scales } = mountAxes({ modes: { [PRICE_AXIS]: ALL } })
+    scales.get(PRICE_AXIS)!.setBasePrice(123)
+
+    for (const type of [ScaleType.Linear, ScaleType.Log]) {
+      api.setScaleType(PRICE_AXIS, type)
+      expect(api.configuration(PRICE_AXIS)).toMatchObject({
+        canSelectPercent: true,
+        baseValue: null,
+      })
+
+      api.setScaleType(PRICE_AXIS, ScaleType.Percent)
+      expect(api.configuration(PRICE_AXIS)).toMatchObject({
+        config: { scale: { type: ScaleType.Percent, base: { mode: 'auto' } } },
+        canSelectPercent: true,
+        baseValue: 123,
+      })
+    }
+  })
+
+  it('指标轴需要显式基准，已有百分比配置可复用', () => {
+    const { api } = mountAxes({ modes: { [INDICATOR_AXIS]: ALL } })
+
+    expect(api.configuration(INDICATOR_AXIS).canSelectPercent).toBe(false)
+    expect(() => api.setScaleType(INDICATOR_AXIS, ScaleType.Percent)).toThrow('基准值')
+
+    api.setScaleType(INDICATOR_AXIS, ScaleType.Percent, 100)
+    expect(api.configuration(INDICATOR_AXIS).canSelectPercent).toBe(true)
+    api.setScaleType(INDICATOR_AXIS, ScaleType.Percent)
+    expect(api.configuration(INDICATOR_AXIS).baseValue).toBe(100)
+  })
+})
+
 describe('panPane', () => {
   it.each([
     {

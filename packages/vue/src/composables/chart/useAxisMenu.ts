@@ -103,7 +103,7 @@ export function useAxisMenu(
     const config = configuration.value
     const blocked = config === null
     const manual = config?.config.range.mode === PRICE_AXIS_RANGE_MODE.Manual
-    const percentReady = config !== null && config.baseValue !== null && config.baseValue !== 0
+    const canSelectPercent = config?.canSelectPercent === true
     const rangeItems: DropMenuItem[] = [
       {
         id: AUTO_TOGGLE,
@@ -149,8 +149,8 @@ export function useAxisMenu(
           },
           {
             id: ScaleType.Percent,
-            label: percentReady ? '百分比' : '百分比（需要基准值）',
-            disabled: blocked || !percentReady,
+            label: canSelectPercent ? '百分比' : '百分比（需要基准值）',
+            disabled: !canSelectPercent,
             checked: config?.config.scale.type === ScaleType.Percent,
             selection: 'radio',
           },

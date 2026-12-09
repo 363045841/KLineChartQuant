@@ -44,6 +44,8 @@ import {
   type LayoutDocument,
   type LayoutWorkspaces,
 } from '../layout/index.js'
+import { priceAxisId } from '../pane/axisGroups.js'
+import type { AxisScaleConfig } from '../pane/axisTypes.js'
 import { PaneManager } from '../pane/index.js'
 import type { PaneSpec } from '../pane/types.js'
 import {
@@ -465,10 +467,28 @@ export class ChartStateKernel extends StateKernel {
         })
       },
       setComparisonSpecs: (specs: ReadonlyArray<SymbolSpec>) => {
-        const snapshot = specs.map((spec) => ({ ...spec }))
         batch(() => {
-          this.comparison.actions.setSpecs(snapshot)
-          this.comparison.actions.syncColors(snapshot)
+          let previousScale = this.comparison.readonly.previousScale.peek()
+          const active = this.comparison.readonly.active.peek()
+          const entering = !active && specs.length > 0
+          const leaving = active && specs.length === 0
+          if (entering || (leaving && previousScale !== null)) {
+            const workspaceId = ChartWorkspaceId.KLine
+            const axisId = priceAxisId(this.systemObjects.readonly.pricePaneId.peek())
+            const config = this.axesState.actions.createAxis(axisId, workspaceId)
+            if (entering) {
+              previousScale = config.scale
+              this.axesState.actions.setScale(
+                axisId,
+                { type: 'percent', base: { mode: 'auto' } },
+                workspaceId,
+              )
+            } else if (previousScale !== null) {
+              this.axesState.actions.setScale(axisId, previousScale, workspaceId)
+              previousScale = null
+            }
+          }
+          this.writeComparisonSpecs(specs, previousScale)
         })
       },
       setSymbolCatalog: (catalog: ReadonlyArray<SymbolInfo>) =>
@@ -518,6 +538,14 @@ export class ChartStateKernel extends StateKernel {
       setComparisonLoading: (loading: boolean) => this.comparison.actions.setLoading(loading),
     }
     this.actions.setDataView(ChartDataViewId.KLine)
+  }
+
+  private writeComparisonSpecs(
+    specs: ReadonlyArray<SymbolSpec>,
+    previousScale: AxisScaleConfig | null,
+  ): void {
+    this.comparison.actions.setSpecs(specs, previousScale)
+    this.comparison.actions.syncColors(specs)
   }
 
   /**
@@ -574,10 +602,14 @@ export class ChartStateKernel extends StateKernel {
   /** 聚合图表配置、已确认绘图与可恢复视口位置，生成独立的持久化快照。 */
   exportLayout(): LayoutDocument {
     const spec = this.dataManager.readonly.currentSpec.peek()
+    const previousScale = this.comparison.readonly.previousScale.peek()
     return structuredClone({
       version: CHART_DOCUMENT_VERSION,
       currentSymbol: spec ? layoutSymbolFromSpec(spec) : null,
       workspaces: this.snapshotViewWorkspaces(),
+      ...(previousScale === null
+        ? {}
+        : { comparison: { specs: this.comparison.readonly.specs.peek(), previousScale } }),
       settings: selectLayoutSettings(this.settings.readonly.settings.peek()),
       drawings: this.drawing.readonly.drawings.peek(),
       systemObjects: this.systemObjects.readonly.state.peek(),
@@ -631,6 +663,10 @@ export class ChartStateKernel extends StateKernel {
         [],
       )
       this.systemObjects.actions.restore(document.systemObjects)
+      this.writeComparisonSpecs(
+        document.comparison?.specs ?? [],
+        document.comparison?.previousScale ?? null,
+      )
       this.actions.setDataView(dataView)
     })
   }

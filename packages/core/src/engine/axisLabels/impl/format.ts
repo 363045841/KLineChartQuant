@@ -7,6 +7,7 @@ import {
   formatScaleValue,
   resolveAdaptiveDecimals,
 } from '@/engine/renderers/Indicator/scale/scaleFormat.js'
+import { isValidPercentBase } from '@/engine/scale/index.js'
 import type { PaneAxisInfo } from '@/foundation/plugin/index.js'
 import { ScaleType } from '@/foundation/types/scaleType.js'
 import type { AxisColumnProjection } from '../types.js'
@@ -32,6 +33,7 @@ export function createValueProjection(
   const base = (value: number): string => {
     if (unit === 'axis' && spec.format) return spec.format(value)
     if (!percent) return formatScaleValue(value, decimals)
+    if (!isValidPercentBase(axis.getBasePrice())) return '—'
     const pct = axis.toPercent(value)
     return `${pct >= 0 ? '+' : ''}${pct.toFixed(decimals)}%`
   }

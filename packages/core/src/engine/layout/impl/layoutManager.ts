@@ -45,6 +45,29 @@ function isAxisScale(value: unknown): boolean {
   return value.type === 'percent' && isAxisBase(value.base)
 }
 
+/** 对比布局需要品种路由及退出时恢复的刻度。 */
+function isComparison(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    isAxisScale(value.previousScale) &&
+    Array.isArray(value.specs) &&
+    value.specs.length > 0 &&
+    value.specs.every((spec: unknown) => {
+      if (!isRecord(spec) || !isRecord(spec.instrument)) return false
+      const instrument = spec.instrument
+      return (
+        typeof instrument.id === 'string' &&
+        typeof instrument.source === 'string' &&
+        typeof instrument.symbol === 'string' &&
+        typeof instrument.name === 'string' &&
+        typeof instrument.instrumentType === 'string' &&
+        typeof instrument.exchange === 'string' &&
+        isRecord(instrument.capabilities)
+      )
+    })
+  )
+}
+
 /** 范围配置：手动必须给出范围；null 表示等待首帧回填。 */
 function isAxisRange(value: unknown): boolean {
   if (!isRecord(value)) return false
@@ -107,6 +130,7 @@ function isNamedLayoutDocument(value: unknown): value is NamedLayoutDocument {
     isRecord(value.workspaces) &&
     isWorkspace(value.workspaces.kline) &&
     isWorkspace(value.workspaces.timeshare) &&
+    (value.comparison === undefined || isComparison(value.comparison)) &&
     isInteraction(value.interaction)
   )
 }

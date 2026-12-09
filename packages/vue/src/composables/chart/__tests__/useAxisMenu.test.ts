@@ -15,7 +15,8 @@ function createController(overrides: Partial<AxisMenuController['axes']> = {}) {
       range: { mode: PRICE_AXIS_RANGE_MODE.All },
     },
     availableRangeModes: [PRICE_AXIS_RANGE_MODE.All, PRICE_AXIS_RANGE_MODE.Manual],
-    baseValue: 10,
+    canSelectPercent: true,
+    baseValue: null,
   }))
   const controller: AxisMenuController = {
     axisConfigs: createSignal({}),
@@ -84,5 +85,19 @@ describe('useAxisMenu', () => {
     menu.select(group, item)
 
     expect(controller.axes[method]).toHaveBeenCalledWith(...expected)
+  })
+
+  it.each([true, false])('按 Core 切换资格渲染百分比菜单项 (%s)', (canSelectPercent) => {
+    const { controller, configuration } = createController()
+    configuration.mockReturnValue({ ...configuration(), canSelectPercent })
+    const menu = useAxisMenu(ref(controller), () => AXIS_ID)
+    const item = menu.groups.value
+      .find((group) => group.id === 'scaleType')
+      ?.items.find((candidate) => candidate.id === ScaleType.Percent)
+
+    expect(item).toMatchObject({
+      disabled: !canSelectPercent,
+      label: canSelectPercent ? '百分比' : '百分比（需要基准值）',
+    })
   })
 })

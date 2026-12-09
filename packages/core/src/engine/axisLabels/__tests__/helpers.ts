@@ -3,11 +3,17 @@ import type { RenderContext } from '@/foundation/plugin/index'
 import type { AxisColumn, AxisLabel, AxisLabelScope, TimeAxisLabel } from '../index.js'
 
 /** 1 价格 = 10 像素的值轴列；标签铺满列宽，因此只需纵向几何。 */
-export function createValueAxisColumn(height = 200): AxisColumn {
+export function createValueAxisColumn(
+  height = 200,
+  contentTop = 0,
+  contentBottom = height,
+): AxisColumn {
   return {
     dpr: 1,
     width: 60,
     height,
+    contentTop,
+    contentBottom,
     offsetX: 0,
     projection: {
       kind: 'value',

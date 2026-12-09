@@ -1,9 +1,10 @@
 // 对比序列状态模块：对比品种集合是唯一业务 SSOT，颜色与加载状态随其管理。
 
 import type { SymbolSpec } from '@/data/symbolSpec.js'
+import { immutableMap } from '@/foundation/utils/immutableMap.js'
 import { batch, createSubState } from '../../../../foundation/reactivity/signal.js'
 import { symbolSpecIdentityKey } from '../../../data/symbolIdentity.js'
-import { immutableMap } from '@/foundation/utils/immutableMap.js'
+import type { AxisScaleConfig } from '../../../pane/axisTypes.js'
 
 const COMPARISON_PALETTE = ['#f59e0b', '#8b5cf6', '#06b6d4', '#ec4899', '#84cc16', '#f97316']
 /** 对比线的兜底颜色；颜色同步前的快照与图例共用同一个值。 */
@@ -31,6 +32,7 @@ export function createComparisonState() {
     {
       /** 对比品种唯一可写 SSOT，与 kline 主品种 state 无关。 */
       specs: [] as ReadonlyArray<SymbolSpec>,
+      previousScale: null as AxisScaleConfig | null,
       colors: immutableMap(new Map<string, string>()),
       hidden: immutableMap(new Map<string, boolean>()),
       loading: false,
@@ -46,10 +48,11 @@ export function createComparisonState() {
 
     actions: {
       /** 原子写回对比品种快照，调用方不得绕过此入口。 */
-      setSpecs(specs: ReadonlyArray<SymbolSpec>) {
+      setSpecs(specs: ReadonlyArray<SymbolSpec>, previousScale: AxisScaleConfig | null = null) {
         const identities = new Set(specs.map(symbolSpecIdentityKey))
         batch(() => {
           signals.specs.set(snapshotSpecs(specs))
+          signals.previousScale.set(previousScale)
           signals.hidden.set(
             immutableMap(
               new Map([...signals.hidden.peek()].filter(([identity]) => identities.has(identity))),
@@ -96,6 +99,7 @@ export function createComparisonState() {
       clear() {
         batch(() => {
           signals.specs.set([])
+          signals.previousScale.set(null)
           signals.colors.set(immutableMap(new Map()))
           signals.hidden.set(immutableMap(new Map()))
           signals.loading.set(false)
@@ -106,6 +110,7 @@ export function createComparisonState() {
     dispose() {
       batch(() => {
         signals.specs.set([])
+        signals.previousScale.set(null)
         signals.colors.set(immutableMap(new Map()))
         signals.hidden.set(immutableMap(new Map()))
         signals.loading.set(false)

@@ -68,8 +68,8 @@
 - 不涉及绘图内部文字标签（`DrawingLabel` 等），仅覆盖轴标签。
 - 范围带（`yAxisRanges`/`xAxisRanges`）语义与绘制归属不变，仍由投影返回、在轴渲染器中
   先于对应标签绘制。
-- `yPaddingPx` 在轴插件选项中保留以兼容既有选项形状；其本就不参与标签文本（价签已提供
-  ready-to-draw 文本），不引入回退分支。
+- `yPaddingPx` 不改变标签文本，但定义值轴标签的内容区边界：刻度、tag 与 marker 都夹在
+  `contentTop .. contentBottom` 内，不进入上下 Padding；数据绘制仍按 Pane 全高延伸。
 
 ## 影响与验证
 

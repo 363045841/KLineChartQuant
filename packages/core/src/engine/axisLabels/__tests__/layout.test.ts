@@ -11,6 +11,8 @@ function timeColumn(width = 200, height = 24): AxisColumn {
     dpr: 1,
     width,
     height,
+    contentTop: 0,
+    contentBottom: height,
     offsetX: 0,
     projection: { kind: 'time', xFor: (index) => index * 10 },
     palette: { text: '#111', onBackground: '#fff' },
@@ -64,6 +66,23 @@ describe('layoutAxisLabels', () => {
       valueColumn(200),
     )
     expect(placed[0]?.center).toBe(axisTagHeight(1) / 2)
+  })
+
+  it('值轴标签夹在内容区内，不进入上下 Padding', () => {
+    const placed = layoutAxisLabels(
+      [
+        { kind: 'value', axisId: 'price', role: 'marker', value: 18, background: '#0f0' },
+        { kind: 'value', axisId: 'price', role: 'tick', value: 18 },
+        tag(2),
+      ],
+      valueColumn(200, 20, 180),
+    )
+    const byRole = (role: ValueAxisLabel['role']) =>
+      placed.find((item) => item.label.role === role)?.center
+    // 单行 tag 半高 8，刻度是纯文字半高 6。
+    expect(byRole('marker')).toBe(180 - axisTagHeight(1) / 2)
+    expect(byRole('tick')).toBe(180 - 6)
+    expect(byRole('tag')).toBe(20 + axisTagHeight(1) / 2)
   })
 
   it('时间轴刻度避开画布两端留白', () => {

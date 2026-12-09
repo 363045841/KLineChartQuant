@@ -248,7 +248,10 @@ export async function createChartController(opts: ChartMountOptions): Promise<Ch
     mountSymbol = undefined
     await chart.setPrimaryMarket(initialSymbol)
   }
-  if (opts.symbols && opts.symbols.length > 1) chart.setComparisonSpecs(opts.symbols)
+  if (opts.symbols && opts.symbols.length > 1) {
+    chart.setComparisonSpecs(opts.symbols)
+    layoutManager.scheduleAutoSave()
+  }
 
   // 指标模板与布局分开存储：模板描述「用了哪些指标」，布局描述整张图表的快照。
   const templateManager = new IndicatorTemplateManager({
@@ -273,6 +276,7 @@ export async function createChartController(opts: ChartMountOptions): Promise<Ch
       chart.layoutInputs.settings,
       chart.layoutInputs.systemObjects,
       chart.layoutInputs.drawingToolbar,
+      chart.comparisonSpecs,
     ].map((signal) => signal.subscribe(() => layoutManager.scheduleAutoSave())),
     // 设置预览会逐次写图元；事务结束才允许自动保存，避免中间态落盘。
     chart.layoutInputs.drawings.subscribe(() => {

@@ -1377,12 +1377,15 @@ export class ChartRenderer {
    */
   private createValueColumn(pane: PaneLayout, axisId: string, dpr: number): AxisColumn {
     const layout = pane.axisLayout[axisId]
+    const axis = pane.axis(axisId)
     return {
       dpr,
       width: layout?.width ?? 0,
       height: pane.height,
+      contentTop: axis.getContentTop(),
+      contentBottom: axis.getContentBottom(),
       offsetX: layout?.left ?? 0,
-      projection: createValueProjection(pane.axis(axisId), this.axisSpec(pane, axisId), 'axis'),
+      projection: createValueProjection(axis, this.axisSpec(pane, axisId), 'axis'),
       palette: this.axisPalette(),
     }
   }
@@ -1923,6 +1926,8 @@ export class ChartRenderer {
         dpr: vp.dpr,
         width: vp.plotWidth,
         height: opt.bottomAxisHeight,
+        contentTop: 0,
+        contentBottom: opt.bottomAxisHeight,
         offsetX: 0,
         projection: { kind: 'time', xFor: (index) => coordinates.logicalToX(index) ?? Number.NaN },
         palette: this.axisPalette(),

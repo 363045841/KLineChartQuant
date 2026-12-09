@@ -6,6 +6,10 @@ import { ScaleType } from '../../../../foundation/types/scaleType.js'
 import { fromLog, type LogFormula, logFormulaForPriceRange, toLog } from './logFormula.js'
 import type { PriceRange } from './price.js'
 
+export function isValidPercentBase(value: number | null): value is number {
+  return value !== null && Number.isFinite(value) && value !== 0
+}
+
 /**
  * Pane 级别的价格坐标系（价格 -> pane 内 Y）
  * - y=0 在 pane 顶部，y=height 在 pane 底部
@@ -39,14 +43,14 @@ export class PriceScale {
 
   /** 价格 → 百分比空间 */
   toPercent(price: number): number {
-    if (this.basePrice === null || this.basePrice === 0)
+    if (!isValidPercentBase(this.basePrice))
       throw new KLineChartError(GENERIC_ERROR_CODES.INVALID_STATE, '百分比变换缺少非零基准值')
     return ((price - this.basePrice) / this.basePrice) * 100
   }
 
   /** 百分比空间 → 价格 */
   fromPercent(pct: number): number {
-    if (this.basePrice === null || this.basePrice === 0)
+    if (!isValidPercentBase(this.basePrice))
       throw new KLineChartError(GENERIC_ERROR_CODES.INVALID_STATE, '百分比变换缺少非零基准值')
     return this.basePrice * (1 + pct / 100)
   }
@@ -61,7 +65,8 @@ export class PriceScale {
   }
 
   private isPercent(): boolean {
-    return this.scaleType === ScaleType.Percent
+    // 自动基准未就绪时仍能映射原始价格；百分比标签等待基准。
+    return this.scaleType === ScaleType.Percent && isValidPercentBase(this.basePrice)
   }
 
   private isLog(): boolean {

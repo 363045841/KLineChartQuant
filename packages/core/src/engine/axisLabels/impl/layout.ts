@@ -69,23 +69,39 @@ function projectAnchor(label: AxisLabel, projection: AxisColumnProjection): numb
   return projection.yFor(label.value)
 }
 
+/** 把标签中心夹在内容区；内容区小于标签时退化为内容区中点。 */
+function clampCenter(center: number, half: number, top: number, bottom: number): number {
+  const lower = top + half
+  const upper = bottom - half
+  return upper < lower ? (top + bottom) / 2 : Math.min(Math.max(center, lower), upper)
+}
+
+/** 标签在纵向占用的半高；刻度是纯文字，带底色标签额外算内边距。 */
+function labelHalfHeight(item: Draft): number {
+  const height =
+    item.label.role === 'tick' ? AXIS_LABEL_FONT_SIZE : axisTagHeight(item.lines.length)
+  return height / 2
+}
+
 /**
- * 以列中线为界向外堆叠自由标签，保证相邻标签不重叠。
+ * 以内容区中线为界向外堆叠自由标签，保证相邻标签不重叠。
  *
  * @param items 自由标签（顺序会被按锚点重排）
- * @param extent 列在堆叠方向上的长度
+ * @param top 内容区上边界
+ * @param bottom 内容区下边界
  */
-function avoidOverlap(items: Draft[], extent: number): void {
+function avoidOverlap(items: Draft[], top: number, bottom: number): void {
   if (items.length === 0) return
-  const center = extent / 2
+  const center = (top + bottom) / 2
   const sorted = [...items].sort((a, b) => a.anchor - b.anchor)
   // 上半区从中线向上堆叠，下半区从中线向下堆叠。
-  pack(sorted.filter((item) => item.anchor <= center).reverse(), -1, center, extent)
+  pack(sorted.filter((item) => item.anchor <= center).reverse(), -1, center, top, bottom)
   pack(
     sorted.filter((item) => item.anchor > center),
     1,
     center,
-    extent,
+    top,
+    bottom,
   )
 }
 
@@ -94,31 +110,37 @@ function avoidOverlap(items: Draft[], extent: number): void {
  *
  * @param items 已按离中线由近到远排序的标签
  * @param direction 1 向下、-1 向上
- * @param center 列中线
- * @param extent 列长度
+ * @param center 内容区中线
+ * @param top 内容区上边界
+ * @param bottom 内容区下边界
  */
-function pack(items: Draft[], direction: 1 | -1, center: number, extent: number): void {
+function pack(
+  items: Draft[],
+  direction: 1 | -1,
+  center: number,
+  top: number,
+  bottom: number,
+): void {
   let limit = center
   for (const item of items) {
     const half = axisTagHeight(item.lines.length) / 2
     const wanted =
       direction === 1 ? Math.max(item.anchor, limit + half) : Math.min(item.anchor, limit - half)
-    item.center = direction === 1 ? Math.min(wanted, extent - half) : Math.max(wanted, half)
+    item.center = clampCenter(wanted, half, top, bottom)
     limit = item.center + direction * half
   }
 }
 
 /**
- * 把钉住的标签夹在列内：marker 不参与避让，但整块必须落在可视区内。
+ * 把全部值轴标签夹在内容区内：刻度、自由标签与钉住标签都不能进入上下 Padding。
  *
  * @param items 全部标签
- * @param extent 列长度
+ * @param top 内容区上边界
+ * @param bottom 内容区下边界
  */
-function clampMarkers(items: Draft[], extent: number): void {
+function clampLabels(items: Draft[], top: number, bottom: number): void {
   for (const item of items) {
-    if (item.label.role !== 'marker') continue
-    const half = axisTagHeight(item.lines.length) / 2
-    item.center = Math.min(Math.max(item.anchor, half), extent - half)
+    item.center = clampCenter(item.center, labelHalfHeight(item), top, bottom)
   }
 }
 
@@ -165,7 +187,7 @@ export function layoutAxisLabels(
         (anchor < TIME_AXIS_EDGE_PADDING || anchor > column.width - TIME_AXIS_EDGE_PADDING)
       )
         continue
-    } else if (anchor < 0 || anchor > column.height) continue
+    } else if (anchor < column.contentTop || anchor > column.contentBottom) continue
     drafts.push({
       label,
       lines: resolveLabelLines(label, projection),
@@ -178,9 +200,10 @@ export function layoutAxisLabels(
   if (projection.kind === 'value') {
     avoidOverlap(
       drafts.filter((item) => item.label.role === 'tag'),
-      column.height,
+      column.contentTop,
+      column.contentBottom,
     )
-    clampMarkers(drafts, column.height)
+    clampLabels(drafts, column.contentTop, column.contentBottom)
   } else {
     clampTimeTags(drafts, column.width)
   }

@@ -11,6 +11,7 @@ import { ensureStore } from '../../../foundation/persistence/migration/impl/data
 import type { DatabaseDefinition } from '../../../foundation/persistence/migration/types.js'
 import { ChartWorkspaceId } from '../../../foundation/types/chartView.js'
 import { ScaleType } from '../../../foundation/types/scaleType.js'
+import { makeSymbolSpec } from '../../data/__tests__/helpers/symbolSpecFixture.js'
 import { drawingKindDefaultStyle } from '../../drawing/index.js'
 import type { DrawingObject } from '../../drawing/types.js'
 import { registerEmptyPlot } from '../../indicators/__tests__/helpers/plotIndicatorTestKit.js'
@@ -49,6 +50,53 @@ beforeEach(async () => {
 })
 
 afterEach(() => vi.useRealTimers())
+
+it('对比期间保存当前刻度，重载后退出恢复进入前的刻度和基准', async () => {
+  const axisId = priceAxisId(MAIN_PANE_ID)
+  const previousScale = { type: ScaleType.Percent, base: { mode: 'manual', value: 100 } } as const
+  const autoPercent = { type: ScaleType.Percent, base: { mode: 'auto' } }
+  const first = makeSymbolSpec({ symbol: 'CMP', market: 'CN', period: 'D' })
+  const second = makeSymbolSpec({ symbol: 'OTHER', market: 'CN', period: 'D' })
+  const source = createManager()
+  try {
+    await source.manager.initialize()
+    source.kernel.axesState.actions.setScale(axisId, previousScale)
+    source.kernel.actions.setComparisonSpecs([first])
+    expect(source.manager.exportLayout().workspaces.kline.axes[axisId]?.scale).toEqual(autoPercent)
+
+    source.kernel.axesState.actions.setScale(axisId, { type: ScaleType.Log })
+    source.kernel.axesState.actions.setSide(axisId, 'left')
+    source.kernel.actions.setComparisonSpecs([first, second])
+    expect(source.manager.exportLayout().workspaces.kline.axes[axisId]?.scale.type).toBe(
+      ScaleType.Log,
+    )
+    await source.manager.saveLayout({ name: '对比布局' })
+  } finally {
+    await source.manager.dispose()
+    source.kernel.dispose()
+  }
+
+  const restored = createManager()
+  try {
+    await restored.manager.initialize()
+    expect(restored.kernel.comparison.readonly.specs.peek()).toEqual([first, second])
+    expect(restored.kernel.axesState.readonly.configs.peek()[axisId]).toMatchObject({
+      scale: { type: ScaleType.Log },
+      side: 'left',
+    })
+
+    restored.kernel.actions.setComparisonSpecs([])
+    const document = restored.manager.exportLayout()
+    expect(document.comparison).toBeUndefined()
+    expect(document.workspaces.kline.axes[axisId]).toMatchObject({
+      scale: previousScale,
+      side: 'left',
+    })
+  } finally {
+    await restored.manager.dispose()
+    restored.kernel.dispose()
+  }
+})
 
 /** 以生产 Kernel 快照和恢复方法构造领域管理器。 */
 function createManager(restore = true, storageId?: string) {

@@ -15,7 +15,7 @@ import type {
   MagnetMode,
 } from '../drawing/index.js'
 import type { DrawingToolbarGroupId } from '../drawing/model/impl/drawingToolbar.js'
-import type { AxisConfigMap } from '../pane/axisTypes.js'
+import type { AxisConfigMap, AxisScaleConfig } from '../pane/axisTypes.js'
 import type { SystemObjectSnapshot } from '../state/systemObjectState.js'
 import type { SeriesViewportSnapshot } from '../viewport/viewMemory/index.js'
 
@@ -76,6 +76,11 @@ export interface LayoutDocument {
   readonly unreadableSymbol?: unknown
   /** 各视图工作区的用户指标、pane 布局与轴覆盖。 */
   readonly workspaces: LayoutWorkspaces
+  /** 对比品种与退出时恢复的主轴刻度。当前刻度始终保存在工作区 axes。 */
+  readonly comparison?: {
+    readonly specs: ReadonlyArray<SymbolSpec>
+    readonly previousScale: AxisScaleConfig
+  }
   /** 图表级设置白名单子集；省略表示沿用当前设置。 */
   readonly settings?: Partial<ChartSettings>
   /** 已确认的用户绘图；导出始终携带，省略或空数组表示没有绘图。 */

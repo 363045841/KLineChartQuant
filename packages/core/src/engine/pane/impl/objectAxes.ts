@@ -6,6 +6,7 @@ import {
 } from '@/foundation/config/priceAxisRangeMode.js'
 import { ScaleType } from '@/foundation/types/scaleType.js'
 import type {
+  AxisBase,
   AxisConfig,
   AxisScaleConfig,
   ObjectAxesApi,
@@ -79,6 +80,15 @@ export function createObjectAxesApi(deps: ObjectAxesDependencies): ObjectAxesApi
       : requireAxis(axisId).getBasePrice()
   }
 
+  /** 选择百分比时，复用已有基准配置或为价格轴启用自动基准。 */
+  const selectablePercentBase = (
+    spec: PaneAxisDeclaration,
+    scale: AxisScaleConfig,
+  ): AxisBase | undefined => {
+    if (scale.type === ScaleType.Percent) return scale.base
+    return spec.isPriceSeries ? { mode: 'auto' } : undefined
+  }
+
   return {
     list: () =>
       deps.listAxes().flatMap((axis) =>
@@ -100,6 +110,7 @@ export function createObjectAxesApi(deps: ObjectAxesDependencies): ObjectAxesApi
       return {
         config,
         availableRangeModes: deps.availableRangeModes(axisId),
+        canSelectPercent: selectablePercentBase(requireSpec(axisId), config.scale) !== undefined,
         baseValue: currentBaseValue(axisId, config),
       }
     },
@@ -110,11 +121,10 @@ export function createObjectAxesApi(deps: ObjectAxesDependencies): ObjectAxesApi
         throw new KLineChartError(GENERIC_ERROR_CODES.INVALID_PARAM, `非法轴变换类型：${type}`)
       let scale: AxisScaleConfig
       if (type === ScaleType.Percent) {
-        const previous = config.scale.type === ScaleType.Percent ? config.scale.base : undefined
         const base =
           baseValue !== undefined
             ? ({ mode: 'manual', value: baseValue } as const)
-            : (previous ?? (spec.isPriceSeries ? ({ mode: 'auto' } as const) : undefined))
+            : selectablePercentBase(spec, config.scale)
         if (base === undefined)
           throw new KLineChartError(
             GENERIC_ERROR_CODES.INVALID_PARAM,

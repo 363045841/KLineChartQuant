@@ -73,6 +73,10 @@ export interface AxisColumn {
   readonly width: number
   /** 列高（Y 轴等于 Pane 高）或轴高（时间轴）。 */
   readonly height: number
+  /** 内容区上边界；值轴标签只能落在这个边界内，Padding 留给轴控件。 */
+  readonly contentTop: number
+  /** 内容区下边界；与 contentTop 共同限制值轴标签的绘制范围。 */
+  readonly contentBottom: number
   /** 多列右轴中的列左偏移；单列与时间轴为 0。 */
   readonly offsetX: number
   readonly projection: AxisColumnProjection

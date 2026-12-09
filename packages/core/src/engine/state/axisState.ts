@@ -78,18 +78,22 @@ export function createAxisState(activeWorkspace: ReadonlySignal<ChartWorkspaceId
     )
   }
 
-  function requireActive(axisId: string): AxisConfig {
-    const config = stored.workspaces.peek()[activeWorkspace.peek()][axisId]
+  function requireConfig(axisId: string, workspaceId: ChartWorkspaceId): AxisConfig {
+    const config = stored.workspaces.peek()[workspaceId][axisId]
     if (!config)
       throw new KLineChartError(GENERIC_ERROR_CODES.NOT_REGISTERED, `轴 ${axisId} 缺少完整配置`)
     return config
   }
 
-  function patchActive(axisId: string, patch: Partial<AxisConfig>): void {
-    const current = stored.workspaces.peek()[activeWorkspace.peek()]
-    const existing = requireActive(axisId)
+  function patchConfig(
+    axisId: string,
+    patch: Partial<AxisConfig>,
+    workspaceId = activeWorkspace.peek(),
+  ): void {
+    const current = stored.workspaces.peek()[workspaceId]
+    const existing = requireConfig(axisId, workspaceId)
     const next = Object.freeze({ ...existing, ...patch })
-    writeWorkspace(activeWorkspace.peek(), { ...current, [axisId]: next })
+    writeWorkspace(workspaceId, { ...current, [axisId]: next })
   }
 
   /**
@@ -157,32 +161,32 @@ export function createAxisState(activeWorkspace: ReadonlySignal<ChartWorkspaceId
         writeWorkspace(workspaceId, Object.fromEntries(entries))
       },
       /** 命令在轴声明刚出现时显式创建配置；读取路径不调用。 */
-      createAxis(axisId: string): AxisConfig {
+      createAxis(axisId: string, workspaceId = activeWorkspace.peek()): AxisConfig {
         const parsed = parseAxisId(axisId)
         if (!parsed)
           throw new KLineChartError(GENERIC_ERROR_CODES.INVALID_PARAM, `轴身份不合法：${axisId}`)
-        const current = stored.workspaces.peek()[activeWorkspace.peek()]
+        const current = stored.workspaces.peek()[workspaceId]
         const existing = current[axisId]
         if (existing) return existing
-        const config = createAxisConfig(activeWorkspace.peek(), parsed.groupKey)
-        writeWorkspace(activeWorkspace.peek(), { ...current, [axisId]: config })
+        const config = createAxisConfig(workspaceId, parsed.groupKey)
+        writeWorkspace(workspaceId, { ...current, [axisId]: config })
         return config
       },
-      setScale(axisId: string, scale: AxisScaleConfig): void {
-        patchActive(axisId, { scale: requireScale(scale) })
+      setScale(axisId: string, scale: AxisScaleConfig, workspaceId = activeWorkspace.peek()): void {
+        patchConfig(axisId, { scale: requireScale(scale) }, workspaceId)
       },
       setRange(axisId: string, range: AxisRangeConfig): void {
         if (range.mode === 'manual')
-          patchActive(axisId, {
+          patchConfig(axisId, {
             range: Object.freeze({
               mode: 'manual',
               range: range.range === null ? null : requireRange(range.range),
             }),
           })
-        else patchActive(axisId, { range: Object.freeze({ mode: range.mode }) })
+        else patchConfig(axisId, { range: Object.freeze({ mode: range.mode }) })
       },
       setSide(axisId: string, side: AxisSide): void {
-        patchActive(axisId, { side })
+        patchConfig(axisId, { side })
       },
       /** 交互平移/缩放只修改已初始化的手动范围。 */
       setManualRange(axisId: string, range: PriceRange): void {
