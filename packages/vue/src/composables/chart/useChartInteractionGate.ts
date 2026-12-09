@@ -37,6 +37,8 @@ export interface ChartInteractionGateOptions {
 export interface ChartInteractionGate {
   /** 指针、绘图或区间选择占用图表时为 true；hover 浮层应退出命中。 */
   readonly busy: ComputedRef<boolean>
+  /** 绘图指针会话（拖拽 / 框选 / 复制待定 / 放置）进行中；画布浮层应让位。 */
+  readonly drawingPointerActive: ComputedRef<boolean>
 }
 
 /**
@@ -68,5 +70,5 @@ export function useChartInteractionGate(
       options.rangeSelectMode.value,
   )
 
-  return { busy }
+  return { busy, drawingPointerActive }
 }

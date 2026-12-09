@@ -1,8 +1,26 @@
 <template>
-  <div class="canvas-toolbar-stack" @pointerdown.stop @pointermove.stop @pointerup.stop>
+  <div
+    ref="stackRef"
+    class="canvas-toolbar-stack"
+    :style="dragStyle"
+    @pointerdown.stop
+    @pointermove.stop="drag($event)"
+    @pointerup.stop="stopDrag($event)"
+    @pointercancel.stop="stopDrag($event)"
+    @lostpointercapture.stop="stopDrag()"
+  >
     <slot />
   </div>
 </template>
+
+<script setup lang="ts">
+  import { provide, ref } from 'vue'
+  import { CANVAS_TOOLBAR_DRAG_KEY, useCanvasToolbarDrag } from './useCanvasToolbarDrag'
+
+  const stackRef = ref<HTMLElement | null>(null)
+  const { dragStyle, dragging, startDrag, drag, stopDrag } = useCanvasToolbarDrag(stackRef)
+  provide(CANVAS_TOOLBAR_DRAG_KEY, { dragStyle, dragging, startDrag, drag, stopDrag })
+</script>
 
 <style scoped>
   .canvas-toolbar-stack {

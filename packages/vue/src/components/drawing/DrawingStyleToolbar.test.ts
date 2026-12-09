@@ -134,7 +134,7 @@ describe('DrawingStyleToolbar 模板菜单', () => {
     })
     const badge = wrapper.get('.selection-count')
     expect(badge.text()).toBe('2')
-    expect(wrapper.element.firstElementChild).toBe(badge.element)
+    expect(wrapper.get('.canvas-toolbar__content').element.firstElementChild).toBe(badge.element)
     wrapper.unmount()
   })
 

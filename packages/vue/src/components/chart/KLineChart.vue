@@ -207,7 +207,7 @@
                     <slot name="legend" v-bind="legendContext" />
                   </div>
 
-                  <CanvasToolbarStack>
+                  <CanvasToolbarStack v-show="!drawingPointerActive">
                     <RangeSelectionExport
                       v-if="rangeSelectionReady"
                       v-model:start-date="customStartDate"
@@ -1290,7 +1290,7 @@
     setupDrawing,
   } = useDrawingManager(controller)
   /** 图表交互门：视口拖拽、锚点/图元拖拽、绘图或区间选择期间，底部 hover 浮层统一退出命中。 */
-  const { busy: chartInteractionBusy } = useChartInteractionGate({
+  const { busy: chartInteractionBusy, drawingPointerActive } = useChartInteractionGate({
     controller,
     drawingController,
     drawingToolId,
