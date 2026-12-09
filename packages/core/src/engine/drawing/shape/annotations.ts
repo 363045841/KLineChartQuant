@@ -34,6 +34,9 @@ export class RectangleType extends BaseDrawingType {
   readonly label = '矩形'
   readonly group = 'shapes'
 
+  /** 填充是背景；矩形选中后可从填充拖动。 */
+  override readonly fillHit = 'background-drag'
+
   override styleSpec() {
     return defaultStyleSpec({ fill: true })
   }
@@ -113,7 +116,7 @@ export class RectangleType extends BaseDrawingType {
       })
     }
     return {
-      areas: [{ points: fill, role: 'fill', labelTarget: 'inside' }],
+      areas: [{ points: fill, labelTarget: 'inside' }],
       segments: edges.map((edge) => ({
         a: edge.a,
         b: edge.b,

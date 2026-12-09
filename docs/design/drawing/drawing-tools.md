@@ -43,8 +43,8 @@
 - `params` 是每个 kind 的类型化 codec：默认值、严格解析与可编辑字段同源。非法参数在写入时抛错，几何不在读取路径上静默兜底。
 - `geometry(drawing, projection)` 只拿单轴投影（`xOf(index)` / `yOf(price)`），不再读取视口全局状态，也不伪造锚点。
 - `styleSpec()` 声明默认样式与用户可编辑字段；`filled` 这类平行布尔不再存在。
-- `geometry` 产出 `ShapeGeometry`：线段、区域（`role: 'fill' | 'hit'`）、轮廓、箭头、文字、自定义手柄与价格范围；`shape/paint.ts` 是唯一的 primitive 适配器。
-- 区域角色让「可见填充」与「仅命中区域」共用同一份几何：江恩箱的内部抓取是 `role: 'hit'`，渲染端直接跳过。
+- `geometry` 产出 `ShapeGeometry`：线段、填充区域、轮廓、箭头、文字、自定义手柄与价格范围；`shape/paint.ts` 是唯一的 primitive 适配器。
+- 填充是否参与命中由 `DrawingType.fillHit` 统一声明：本体、背景或选中后可拖；命中层按 body / background 两级排序，详见 `drawing-hit-surfaces.md`。
 - 锚点手柄由 `handles/impl/layout.ts` 统一生成；形状可以用 `geometry.handles` 覆盖位置（回归通道把端点放到拟合线上）。帧投影与 `HitTester` 共用同一份结果。
 
 ## 几何与命中同源

@@ -53,7 +53,8 @@ describe('gann shapes', () => {
     )
     expect(geometry?.segments).toHaveLength(7 * 2 + 2)
     expect(geometry?.texts).toHaveLength(7)
-    expect(geometry?.areas?.[0]?.role).toBe('hit')
+    // 网格空隙不是隐形命中区：鼠标按在其中直接穿透。
+    expect(geometry?.areas).toBeUndefined()
   })
 
   it('江恩扇每个启用档位一条向右延伸的射线', () => {

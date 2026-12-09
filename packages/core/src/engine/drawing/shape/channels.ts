@@ -87,6 +87,8 @@ export class ParallelChannelType extends BaseDrawingType {
   readonly group = 'channels'
 
   override readonly extendEditable = true
+  /** 通道填充是背景，鼠标按在其中穿透平移。 */
+  override readonly fillHit = 'background'
 
   override styleSpec() {
     return defaultStyleSpec({ fill: true })
@@ -140,7 +142,7 @@ export class ParallelChannelType extends BaseDrawingType {
     if (!points || points.length < 4) return null
     const [p1, p2, p3, p4] = points as [Point, Point, Point, Point]
     return {
-      areas: [{ points: [p1, p2, p4, p3], role: 'fill', labelTarget: 'inside' }],
+      areas: [{ points: [p1, p2, p4, p3], labelTarget: 'inside' }],
       segments: [
         { a: p1, b: p2, labelTarget: 'base', extend: drawing.extend },
         { a: p3, b: p4, labelTarget: 'opposite', extend: drawing.extend },
@@ -160,6 +162,9 @@ export class FlatLineType extends BaseDrawingType {
   readonly kind = 'flat-line' as const
   readonly label = '平滑顶底'
   readonly group = 'channels'
+
+  /** 通道填充是背景，鼠标按在其中穿透平移。 */
+  override readonly fillHit = 'background'
 
   override styleSpec() {
     return defaultStyleSpec({ fill: true })
@@ -212,7 +217,7 @@ export class FlatLineType extends BaseDrawingType {
     if (!points || points.length < 4) return null
     const [p1, p2, h1, h2] = points as [Point, Point, Point, Point]
     return {
-      areas: [{ points: [p1, p2, h2, h1], role: 'fill', labelTarget: 'inside' }],
+      areas: [{ points: [p1, p2, h2, h1], labelTarget: 'inside' }],
       segments: [
         { a: p1, b: p2, labelTarget: 'base' },
         { a: h1, b: h2, labelTarget: 'opposite' },
@@ -226,6 +231,9 @@ export class DisjointChannelType extends BaseDrawingType {
   readonly kind = 'disjoint-channel' as const
   readonly label = '不相交通道'
   readonly group = 'channels'
+
+  /** 通道填充是背景，鼠标按在其中穿透平移。 */
+  override readonly fillHit = 'background'
 
   override styleSpec() {
     return defaultStyleSpec({ fill: true })
@@ -283,7 +291,7 @@ export class DisjointChannelType extends BaseDrawingType {
     if (!points || points.length < 4) return null
     const [a0, a1, a2, a3] = points as [Point, Point, Point, Point]
     return {
-      areas: [{ points: [a0, a1, a2, a3], role: 'fill', labelTarget: 'inside' }],
+      areas: [{ points: [a0, a1, a2, a3], labelTarget: 'inside' }],
       segments: [
         { a: a0, b: a1, labelTarget: 'base' },
         { a: a2, b: a3, labelTarget: 'opposite' },
@@ -299,6 +307,9 @@ export class RegressionChannelType extends BaseDrawingType {
   readonly group = 'channels'
   override readonly clampAnchorToDataEnd = true
   override readonly clampBodyToDataEnd = true
+
+  /** 通道填充是背景，鼠标按在其中穿透平移。 */
+  override readonly fillHit = 'background'
 
   protected override paramsCodec(): TypedParamsCodec<RegressionChannelParams> {
     return REGRESSION_CHANNEL_PARAMS
@@ -369,7 +380,7 @@ export class RegressionChannelType extends BaseDrawingType {
     const leftAnchorIndex = leftFirst ? 0 : 1
     const rightAnchorIndex = leftFirst ? 1 : 0
     return {
-      areas: [{ points: [upperA, upperB, lowerB, lowerA], role: 'fill', labelTarget: 'inside' }],
+      areas: [{ points: [upperA, upperB, lowerB, lowerA], labelTarget: 'inside' }],
       segments: [
         { a: middleA, b: middleB, labelTarget: 'median', dashed: true },
         { a: upperA, b: upperB, labelTarget: 'upper' },

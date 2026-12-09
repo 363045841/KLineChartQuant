@@ -22,7 +22,7 @@
 
 ### 3. 几何输出：元素带样式，区域带角色
 
-`ShapeGeometry` 的每个元素都可以声明 `Partial<DrawingStyle>` 覆盖；区域用 `role: 'fill' | 'hit'` 区分绘制与仅命中。江恩档位色、谐波校验色、箱体内部抓取都落在这份几何里，渲染与命中仍读同一份结果。
+`ShapeGeometry` 的每个元素都可以声明 `Partial<DrawingStyle>` 覆盖；区域只是可见填充，是否参与命中由 `DrawingType.fillHit` 声明（见 `drawing-hit-surfaces.md`）。江恩档位色、谐波校验色都落在这份几何里，渲染与命中仍读同一份结果。
 
 选中态不再统一改写 primitive 描边：该行为既与 `paint.ts` 已设置的样式重复，又会抹掉逐元素颜色。选中反馈由锚点手柄与坐标轴标注承担。
 

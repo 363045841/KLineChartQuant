@@ -123,19 +123,6 @@ function projectedBox(
 /** 已解析到当前帧的点锚点：保留逻辑索引，供网格插值使用。 */
 type ResolvedPointAnchor = PointDrawingAnchor & { readonly index: number }
 
-/** 框内命中区域；只参与命中，不参与绘制。 */
-function hitBox(box: { left: number; top: number; right: number; bottom: number }) {
-  return {
-    points: [
-      { x: box.left, y: box.top },
-      { x: box.right, y: box.top },
-      { x: box.right, y: box.bottom },
-      { x: box.left, y: box.bottom },
-    ],
-    role: 'hit' as const,
-  }
-}
-
 /**
  * 江恩箱/方共用的价格-时间网格：价格档位横跨框宽，时间档位纵跨框高。
  *
@@ -310,7 +297,7 @@ export class GannBoxType extends GannShapeBase {
         style: { stroke: diagonal },
       },
     )
-    return { segments, texts, areas: [hitBox(box)] }
+    return { segments, texts }
   }
 }
 
@@ -354,6 +341,6 @@ export class GannSquareType extends GannShapeBase {
       const points = quarterEllipseOutline(box.origin, dx * arc.k, dy * arc.k)
       return { points, closed: false, style: { stroke: arc.color } }
     }).filter((outline) => outline.points.length >= 2)
-    return { segments, texts, outlines, areas: [hitBox(box)] }
+    return { segments, texts, outlines }
   }
 }

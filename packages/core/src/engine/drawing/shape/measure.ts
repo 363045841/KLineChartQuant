@@ -55,6 +55,9 @@ export class DatePriceRangeType extends BaseDrawingType {
   readonly label = '日期与价格范围'
   readonly group = 'measure'
 
+  /** 填充是背景；选中后可从填充拖动。 */
+  override readonly fillHit = 'background-drag'
+
   protected override paramsCodec(): TypedParamsCodec<MeasureParams> {
     return MEASURE_PARAMS
   }
@@ -90,7 +93,7 @@ export class DatePriceRangeType extends BaseDrawingType {
       { x: left, y: bottom },
     ]
     const areas: ShapeArea[] = [
-      { points: box, role: 'fill', style: { fill: withAlpha(color, 0.12) } },
+      { points: box, style: { fill: withAlpha(color, 0.12) } },
     ]
     const outlines: ShapeOutline[] = [{ points: box, closed: true }]
 

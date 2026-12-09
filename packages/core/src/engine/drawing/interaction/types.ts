@@ -101,6 +101,8 @@ export interface HitResult {
   readonly target: DrawingDragTarget
   /** 光标在命中处就确定，宿主直接透传，不再按目标类型二次推导。 */
   readonly cursor: DrawingDragCursor
+  /** 命中来自填充背景：按下不消费指针，交还图表平移。 */
+  readonly isBackground: boolean
 }
 
 /** 线段/填充标签热点，携带与绘制完全一致的锚点、旋转、对齐、基线与字号。 */

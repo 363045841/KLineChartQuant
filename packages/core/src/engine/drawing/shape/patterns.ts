@@ -41,6 +41,9 @@ type HarmonicRanges = {
 abstract class PatternType extends BaseDrawingType {
   readonly group: DrawingGroupId = 'patterns'
 
+  /** 形态填充是背景，鼠标按在其中穿透平移。 */
+  override readonly fillHit = 'background'
+
   /** 每个顶点的标签；空字符串表示不显示。长度即顶点数。 */
   abstract vertexLabels(): readonly string[]
   /** 是否显示相邻腿比例。 */
@@ -106,9 +109,9 @@ abstract class PatternType extends BaseDrawingType {
         const pa = points[a]
         const pb = points[b]
         const pc = points[c]
-        return pa && pb && pc ? { points: [pa, pb, pc], role: 'fill' as const } : null
+        return pa && pb && pc ? { points: [pa, pb, pc] } : null
       })
-      .filter((area): area is { points: Point[]; role: 'fill' } => area !== null)
+      .filter((area): area is { points: Point[] } => area !== null)
 
     const texts = this.vertexTexts(points)
     if (this.showRatios()) texts.push(...this.ratioTexts(drawing, points))

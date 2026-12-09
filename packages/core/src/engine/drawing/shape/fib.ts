@@ -324,7 +324,6 @@ function fibLevelGeometry(
         { x: range.right, y: bottom },
         { x: range.left, y: bottom },
       ],
-      role: 'fill',
       style: { fill: withAlpha(current.color, FIB_FILL_ALPHA) },
     })
   }
@@ -337,6 +336,8 @@ type HorizontalFibKind = 'fib-retracement' | 'fib-extension' | 'fib-extension-tr
 class HorizontalFibType extends BaseDrawingType {
   readonly group = 'fibonacci'
   override readonly extendEditable = true
+  /** 档位线之间的填充只是视觉装饰，不接收指针。 */
+  override readonly fillHit = 'background'
 
   constructor(
     readonly kind: HorizontalFibKind,

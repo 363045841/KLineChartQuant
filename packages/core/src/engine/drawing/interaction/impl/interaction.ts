@@ -66,11 +66,8 @@ interface DuplicatePending {
   readonly startClientY: number
 }
 
-/** 超过该像素才把 Ctrl 按下解释为拖动复制，否则按 Ctrl+单击切换选择。 */
-const DUPLICATE_DRAG_THRESHOLD_PX = 4
-
-/** 拖拽放置：按下到抬起的位移超过该像素才创建图元，纯点击视为取消。 */
-const PLACE_DRAG_MIN_PX = 4
+/** 点击与拖拽的分界：位移超过该像素才算拖动（复制、拖拽放置共用）。 */
+const DRAG_START_SLOP_PX = 4
 
 /** 命中结果 → 绘图悬停命中：光标已由命中处给出，这里只做空值收敛。 */
 
@@ -402,6 +399,12 @@ export class DrawingInteractionController {
     }
     const { pointer, hit } = result
 
+    if (hit.isBackground) {
+      // 背景填充不消费指针：清空选择后交还图表平移。
+      if (!this.preservesSelection(e)) this.clearSelection()
+      return false
+    }
+
     // Shift 立即切换选择；Ctrl/Meta 延迟到松开或越过拖动阈值再决定。
     if (e.shiftKey) {
       this.toggleSelected([hit.drawing])
@@ -431,7 +434,11 @@ export class DrawingInteractionController {
   /** 框选工具优先拖拽已选图元，其他位置才进入框选会话。 */
   private handleBoxSelectDown(e: PointerEvent, container: HTMLElement): boolean {
     const result = this.findDrawingHit(e, container)
-    if (result && this.adapter.getSelectedDrawingIds().includes(result.hit.drawing.id)) {
+    if (
+      result &&
+      !result.hit.isBackground &&
+      this.adapter.getSelectedDrawingIds().includes(result.hit.drawing.id)
+    ) {
       this.startDrag(result.pointer, result.hit, this.sessionOverlay.getSelectedDrawings())
       return true
     }
@@ -476,7 +483,9 @@ export class DrawingInteractionController {
       return null
     const resolved = resolveDrawingLocation(pointer, container, this.adapter)
     if (!resolved) return null
-    return this.findSelectableHit(resolved)
+    const hit = this.findSelectableHit(resolved)
+    // 悬停只认本体：背景填充不改变光标。
+    return hit?.isBackground === true ? null : hit
   }
 
   /**
@@ -503,8 +512,9 @@ export class DrawingInteractionController {
 
   /**
    * 公开命中查询：返回容器局部坐标 (x, y) 处的图元，供橡皮擦、对象树 hover 等宿主交互使用。
-   * 过滤口径与光标点选一致（当前 Pane + 当前工作区 + 可见）；锁定图元同样命中，编辑策略由调用方决定。
-   * 不传选中集合：线段中点手柄是选中态专属的操作，宿主查询一律不返回它。
+   * 过滤口径与光标点选一致（当前 Pane + 当前工作区 + 可见，含选中填充升格），
+   * 但背景填充不算命中；锁定图元同样命中，编辑策略由调用方决定。
+   * 传选中集合：选中态的可拖填充（矩形/圆/椭圆/区间/多空计划）按本体命中。
    * @param x 容器局部 X 坐标（px）
    * @param y 容器局部 Y 坐标（px）
    * @returns 命中的图元；未命中或 Pane 不可解析时返回 null
@@ -517,8 +527,9 @@ export class DrawingInteractionController {
       y - pane.top,
       this.getSelectableDrawings(pane.paneId),
       this.adapter,
+      new Set(this.adapter.getSelectedDrawingIds()),
     )
-    return hit ? hit.drawing : null
+    return hit && !hit.isBackground ? hit.drawing : null
   }
 
   /** 当前 Pane、标的、工作区与周期内可被选中/命中的图元（可见、非指标、非预览；锁定图元也在内）。 */
@@ -585,7 +596,7 @@ export class DrawingInteractionController {
     if (session.kind !== 'duplicate-pending') return false
     const pending = session.pending
     const moved = Math.hypot(e.clientX - pending.startClientX, e.clientY - pending.startClientY)
-    if (moved < DUPLICATE_DRAG_THRESHOLD_PX) return true
+    if (moved < DRAG_START_SLOP_PX) return true
     // 副本只在原 Pane 内生成；指针离开该 Pane 时继续等待，避免在原地留下副本。
     const pointer = resolveDrawingLocation(e, container, this.adapter)
     if (!pointer || pointer.paneId !== pending.targets[0]!.paneId) return true
@@ -708,7 +719,7 @@ export class DrawingInteractionController {
     }
     const dx = pointer.x - session.origin.x
     const dy = pointer.y - session.origin.y
-    if (dx * dx + dy * dy < PLACE_DRAG_MIN_PX ** 2) {
+    if (dx * dx + dy * dy < DRAG_START_SLOP_PX ** 2) {
       this.adapter.requestDraw?.()
       return
     }

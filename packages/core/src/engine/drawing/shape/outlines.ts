@@ -20,11 +20,14 @@ import {
   pointAnchorSpec,
   projectPoints,
 } from './base.js'
-import type { AnchorSpec, DrawingProjection, ShapeGeometry } from './types.js'
+import type { AnchorSpec, DrawingFillHit, DrawingProjection, ShapeGeometry } from './types.js'
 
 /** 轮廓图形族：三角形、椭圆、圆、圆弧、曲线、旋转矩形。 */
 abstract class OutlineShape extends BaseDrawingType {
   readonly group = 'shapes'
+
+  /** 封闭形状的填充是背景，边框与描边才是本体。 */
+  override readonly fillHit: DrawingFillHit = 'background'
 
   protected override readonly staticLabels = ['inside'] as const
 
@@ -48,7 +51,7 @@ abstract class OutlineShape extends BaseDrawingType {
     const closed = this.closed()
     return {
       ...(this.filled
-        ? { areas: [{ points, role: 'fill' as const, labelTarget: 'inside' as const }] }
+        ? { areas: [{ points, labelTarget: 'inside' as const }] }
         : {}),
       outlines: [{ points, closed }],
     }
@@ -77,6 +80,8 @@ export class EllipseType extends OutlineShape {
   readonly kind = 'ellipse' as const
   readonly label = '椭圆'
   protected readonly filled = true
+  /** 选中后可从填充拖动。 */
+  override readonly fillHit = 'background-drag'
   protected closed(): boolean {
     return true
   }
@@ -92,6 +97,8 @@ export class CircleType extends OutlineShape {
   readonly kind = 'circle' as const
   readonly label = '圆'
   protected readonly filled = true
+  /** 选中后可从填充拖动。 */
+  override readonly fillHit = 'background-drag'
   protected closed(): boolean {
     return true
   }

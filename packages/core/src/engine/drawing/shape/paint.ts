@@ -33,7 +33,6 @@ export function shapeToPrimitives(
   const primitives: DrawingPrimitive[] = []
 
   for (const area of geometry.areas ?? []) {
-    if (area.role === 'hit') continue
     primitives.push({
       kind: 'area',
       labelTarget: area.labelTarget ?? insideTarget,

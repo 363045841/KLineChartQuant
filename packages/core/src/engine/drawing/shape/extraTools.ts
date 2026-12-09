@@ -254,7 +254,6 @@ class AnnotationType extends BaseDrawingType {
           { x: boxPoint.x + halfWidth, y: boxPoint.y + halfHeight },
           { x: boxPoint.x - halfWidth, y: boxPoint.y + halfHeight },
         ],
-        role: 'fill',
       }],
       ...(leader ? { segments: [{ a: target, b: leader === 'pole' ? { x: boxPoint.x, y: boxPoint.y + halfHeight } : boxPoint }] } : {}),
       ...(value.length === 0 ? {} : { texts: [{ value, point: boxPoint, align: 'center' as const, baseline: 'middle' as const }] }),
@@ -352,7 +351,7 @@ function zoneGeometry(
   if (border) segments.push({ a: points[0]!, b: points[1]! }, { a: points[2]!, b: points[3]! })
   if (midY !== null) segments.push({ a: { x: left, y: midY }, b: { x: right, y: midY }, dashed: true })
   return {
-    areas: [{ points, role: 'fill', style: { fill } }],
+    areas: [{ points, style: { fill } }],
     ...(segments.length ? { segments } : {}),
   }
 }
@@ -513,7 +512,7 @@ abstract class ArrowMarkBase extends BaseDrawingType {
       { x: point.x + size * 0.8, y: point.y - direction * size * 1.6 },
     ]
     return {
-      areas: [{ points, role: 'fill', style: { fill: String(drawing.style.stroke) } }],
+      areas: [{ points, style: { fill: String(drawing.style.stroke) } }],
     }
   }
 }
@@ -812,6 +811,8 @@ class AnchoredVwapType extends BaseDrawingType {
   readonly group = 'measure'
   /** 锚点只保存时间；价格由数据算出，不注册价格轴标签。 */
   override readonly axisLabels: 'both' | 'price' | 'time' = 'time'
+  /** 带宽只是视觉背景，命中来自中轨线。 */
+  override readonly fillHit = 'background'
   private codec: TypedParamsCodec<Record<string, unknown>> | null = null
 
   protected override paramsCodec() {
@@ -883,7 +884,7 @@ class AnchoredVwapType extends BaseDrawingType {
       outlines: [
         { points: mid, closed: false, style: { stroke: String(params.midColor) } },
       ],
-      areas: [{ points: [...upper, ...lower.slice().reverse()], role: 'fill', style: { fill: withAlpha(String(params.bandColor), 0.12) } }],
+      areas: [{ points: [...upper, ...lower.slice().reverse()], style: { fill: withAlpha(String(params.bandColor), 0.12) } }],
       // 手柄落在数据算出的中轨起点，而不是用户指定的 Y。
       handles: [{ point: mid[0]!, anchorIndex: 0 }],
       ...(Number.isFinite(min) && Number.isFinite(max) ? { priceRange: { min, max } } : {}),

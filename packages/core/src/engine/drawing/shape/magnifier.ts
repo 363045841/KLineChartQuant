@@ -186,7 +186,7 @@ export class MagnifierType extends BaseDrawingType {
       return { segments: dashedBox(left, top, right, bottom) }
     }
 
-    const areas: ShapeArea[] = [{ points: boxPolygon(left, top, right, bottom), role: 'fill' }]
+    const areas: ShapeArea[] = [{ points: boxPolygon(left, top, right, bottom) }]
     const outlines: ShapeOutline[] = []
     const segments: ShapeSegment[] = []
     const texts: ShapeText[] = []
@@ -297,7 +297,6 @@ function drawChip(
   const y = bottom - CHIP_HEIGHT - CHIP_MARGIN
   target.areas.push({
     points: boxPolygon(x, y, x + CHIP_WIDTH, y + CHIP_HEIGHT),
-    role: 'fill',
     style: { fill: drawing.style.fill ?? drawing.style.stroke },
   })
   const border = withAlpha(drawing.style.stroke, 0.28)
@@ -499,7 +498,7 @@ function drawCell(cell: MagnifierCell, renderer: PrimaryRendererType, style: Cel
   if (mode === 'hollow-candlestick' && cell.close >= cell.open) {
     style.output.outlines.push({ points, closed: true, style: { stroke: color } })
   } else {
-    style.output.areas.push({ points, role: 'fill', style: { fill: color } })
+    style.output.areas.push({ points, style: { fill: color } })
   }
 }
 

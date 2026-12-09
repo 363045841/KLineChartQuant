@@ -23,7 +23,7 @@ import { resolveDrawingHandles } from '../../handles/impl/layout.js'
 import type { DrawingHandle, DrawingHandlePort } from '../../handles/types.js'
 import { drawingLabelTargets } from '../../model/impl/drawingLabels.js'
 import { resolveDrawingColors } from '../../geometry/impl/resolveDrawingColors.js'
-import { resolveShapeGeometry } from '../../shape/base.js'
+import { resolveFillHit, resolveShapeGeometry } from '../../shape/base.js'
 import { extendLineToViewport } from '../../geometry/impl/lineClipping.js'
 import { requireDrawingType } from '../../shape/registry.js'
 import type { DrawingProjection, ShapeGeometry } from '../../shape/types.js'
@@ -203,15 +203,28 @@ function* geometryEdges(geometry: ShapeGeometry, plotWidth: number, paneHeight: 
   }
 }
 
-/** 几何是否被指针命中：文字块、线段、填充与轮廓按顺序判断。 */
+/**
+ * 几何的命中面：文字、线段与描边是本体；填充按图元类型声明的类别决定。
+ * 填充是 background 时，指针落在填充内也只在没有本体命中时才返回 background。
+ */
 function hitGeometry(
   geometry: ShapeGeometry,
   pointer: Point,
   drawing: DrawingObject,
   plotWidth: number,
   plotHeight: number,
-): boolean {
+  selected: boolean,
+): 'body' | 'background' | null {
   const fontSize = drawing.style.fontSize ?? DEFAULT_DRAWING_FONT_SIZE
+  const fill = resolveFillHit(requireDrawingType(drawing.kind).fillHit, selected)
+  let areaHit = false
+  for (const area of geometry.areas ?? []) {
+    if (area.points.length >= 3 && pointInPolygon(pointer, area.points)) {
+      areaHit = true
+      break
+    }
+  }
+  if (areaHit && fill === 'body') return 'body'
   for (const text of geometry.texts ?? []) {
     const distance = labelHitDistanceSq(
       pointer.x,
@@ -223,19 +236,13 @@ function hitGeometry(
       text.align ?? 'left',
       text.baseline ?? 'bottom',
     )
-    if (distance <= LINE_HIT_RADIUS_SQ) return true
+    if (distance <= LINE_HIT_RADIUS_SQ) return 'body'
   }
-  for (const area of geometry.areas ?? []) {
-    if (area.points.length >= 3 && pointInPolygon(pointer, area.points)) return true
-  }
-  for (const outline of geometry.outlines ?? []) {
-    const points = outline.points
-    if (outline.closed && points.length >= 3 && pointInPolygon(pointer, points)) return true
-  }
+  // 闭合轮廓只看描边，内部不是本体：填充由 areas 单独声明命中面。
   for (const { a, b } of geometryEdges(geometry, plotWidth, plotHeight)) {
-    if (pointToSegmentDistanceSq(pointer.x, pointer.y, a, b) <= LINE_HIT_RADIUS_SQ) return true
+    if (pointToSegmentDistanceSq(pointer.x, pointer.y, a, b) <= LINE_HIT_RADIUS_SQ) return 'body'
   }
-  return false
+  return areaHit ? 'background' : null
 }
 
 /** 无选中集合时手柄不参与命中。 */
@@ -243,7 +250,7 @@ const NO_SELECTION: ReadonlySet<string> = new Set()
 
 /** 命中检测：手柄优先，其次形状本体。 */
 export class HitTester {
-  /** 返回指针下的图元与拖拽目标。 */
+  /** 返回指针下的图元与拖拽目标；本体全压背景填充，同类取最顶层。 */
   hitTest(
     mouseX: number,
     mouseY: number,
@@ -252,26 +259,67 @@ export class HitTester {
     selectedDrawingIds: ReadonlySet<string> = NO_SELECTION,
   ): HitResult | null {
     const pointer: Point = { x: mouseX, y: mouseY }
-    const projected: { drawing: DrawingObject; shape: NonNullable<ReturnType<typeof shapeGeometry>> }[] = []
+    const entries: {
+      drawing: DrawingObject
+      selected: boolean
+      shape: ReturnType<typeof shapeGeometry>
+    }[] = []
     for (const drawing of drawings) {
       const selected = selectedDrawingIds.has(drawing.id)
-      const shape = shapeGeometry(drawing, adapter, selected)
-      if (shape) projected.push({ drawing, shape })
+      entries.push({ drawing, selected, shape: shapeGeometry(drawing, adapter, selected) })
+    }
+    // 命中按绘制层级从上往下；数组是文档顺序，必须显式按 zIndex 排序。
+    const ordered = [...entries].sort(
+      (left, right) => (left.drawing.zIndex ?? 0) - (right.drawing.zIndex ?? 0),
+    )
+    // 手柄与几何无关：锚点未齐的图元也要能抓住锚点。
+    for (let index = ordered.length - 1; index >= 0; index -= 1) {
+      const { drawing, selected, shape } = ordered[index]!
       const spec = requireDrawingType(drawing.kind).anchorSpec()
       const handles = resolveDrawingHandles(drawing, this.createHandlePort(drawing, adapter), {
-        selected: selectedDrawingIds.has(drawing.id),
+        selected,
         ...(shape?.geometry.handles === undefined ? {} : { handles: shape.geometry.handles }),
         slots: spec.slots,
       })
       for (const handle of handles) {
         if (pointInCircle(pointer, handle.point, DRAG_POINT_HIT_RADIUS)) {
-          return { drawing, target: toDragTarget(handle), cursor: handle.cursor }
+          return {
+            drawing,
+            target: toDragTarget(handle),
+            cursor: handle.cursor,
+            isBackground: false,
+          }
         }
       }
     }
-    for (const { drawing, shape } of projected) {
-      if (hitGeometry(shape.geometry, pointer, drawing, shape.projection.plotWidth, shape.projection.paneHeight)) {
-        return { drawing, target: { type: 'all' }, cursor: 'move' }
+    // 先找本体；没有本体才回落到背景填充，两者共用同一份几何结果。
+    const surfaces: Array<'body' | 'background' | null> = new Array(ordered.length)
+    for (let index = ordered.length - 1; index >= 0; index -= 1) {
+      const { drawing, selected, shape } = ordered[index]!
+      if (!shape) {
+        surfaces[index] = null
+        continue
+      }
+      const surface = hitGeometry(
+        shape.geometry,
+        pointer,
+        drawing,
+        shape.projection.plotWidth,
+        shape.projection.paneHeight,
+        selected,
+      )
+      surfaces[index] = surface
+      if (surface === 'body') {
+        return { drawing, target: { type: 'all' }, cursor: 'move', isBackground: false }
+      }
+    }
+    for (let index = ordered.length - 1; index >= 0; index -= 1) {
+      if (surfaces[index] !== 'background') continue
+      return {
+        drawing: ordered[index]!.drawing,
+        target: { type: 'all' },
+        cursor: 'default',
+        isBackground: true,
       }
     }
     return null
@@ -396,7 +444,7 @@ export class HitTester {
       }
       if (bodyTarget) continue
       const points =
-        shape.geometry.areas?.find((area) => area.role === 'fill')?.points ??
+        shape.geometry.areas?.[0]?.points ??
         shape.geometry.outlines?.[0]?.points ??
         (shape.geometry.segments ?? []).flatMap((segment) => [segment.a, segment.b])
       const geometry = readAreaLabelGeometry(drawing, points)

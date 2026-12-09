@@ -154,6 +154,9 @@ export class PositionType extends BaseDrawingType {
   /** 入场/止损/目标由专用控件写锚点，不暴露通用点位页签。 */
   override readonly pointsEditable = false
 
+  /** 盈亏区填充是背景；选中后可从填充拖动。 */
+  override readonly fillHit = 'background-drag'
+
   protected override paramsCodec(): TypedParamsCodec<PositionParams> {
     return POSITION_PARAMS
   }
@@ -234,7 +237,6 @@ export class PositionType extends BaseDrawingType {
           { x: right, y: stopY },
           { x: left, y: stopY },
         ],
-        role: 'fill',
         style: { fill: withAlpha(riskColor, 0.13) },
       })
     }
@@ -246,7 +248,6 @@ export class PositionType extends BaseDrawingType {
           { x: right, y: targetY },
           { x: left, y: targetY },
         ],
-        role: 'fill',
         style: { fill: withAlpha(profitColor, 0.13) },
       })
     }

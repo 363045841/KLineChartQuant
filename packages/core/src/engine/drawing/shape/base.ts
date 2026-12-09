@@ -36,6 +36,7 @@ import { defaultStyleSpec } from './style.js'
 import type {
   AnchorSlot,
   AnchorSpec,
+  DrawingFillHit,
   DrawingGroupId,
   DrawingProjection,
   DrawingType,
@@ -105,6 +106,18 @@ export function invalidDrawingParams(kind: string, message: string): never {
   })
 }
 
+/**
+ * 填充命中的唯一判定：把声明式策略与选中态合成 body / background。
+ * 命中层的所有消费者都走这里，不再各自解释 `DrawingFillHit`。
+ *
+ * @param mode 图元类型声明的填充命中类别
+ * @param selected 图元当前是否被选中
+ * @returns 本次命中里填充扮演的面：本体或背景
+ */
+export function resolveFillHit(mode: DrawingFillHit, selected: boolean): 'body' | 'background' {
+  return mode === 'background' || (mode === 'background-drag' && !selected) ? 'background' : 'body'
+}
+
 /** 所有内置形状的公共基类。 */
 export abstract class BaseDrawingType implements DrawingType {
   abstract readonly kind: DrawingKind
@@ -116,6 +129,8 @@ export abstract class BaseDrawingType implements DrawingType {
   readonly defaultExtend: LineExtend = 'none'
   /** 缺省逐点点击放置；需要一次拖拽成形的形状覆盖为 drag。 */
   readonly placement: 'click' | 'drag' = 'click'
+  /** 缺省填充即本体；装饰性填充覆盖为 background / background-drag。 */
+  readonly fillHit: DrawingFillHit = 'body'
   /** 延伸和文字内容都是形状能力的声明，设置字段只在 base 生成一次。 */
   readonly extendEditable: boolean = false
   readonly textIsContent: boolean = false

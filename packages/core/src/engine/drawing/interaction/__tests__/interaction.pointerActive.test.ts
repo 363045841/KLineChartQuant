@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   CONTAINER,
+  bodyHit,
   createDrawingObject,
   createSelectionAdapter,
   pointerDown,
@@ -16,7 +17,7 @@ describe('DrawingInteractionController pointerActive', () => {
     const { adapter } = createSelectionAdapter([drawing])
     const controller = new DrawingInteractionController(adapter)
     stubDrawingControllerInternals(controller, {
-      hit: { drawing, target: { type: 'anchor', index: 0 }, cursor: 'default' },
+      hit: bodyHit(drawing, { type: 'anchor', index: 0 }, 'default'),
       draggingIds: [drawing.id],
       movedDrawings: [drawing],
     })

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import {
   CONTAINER,
+  bodyHit,
   createDrawingObject,
   createSelectionAdapter,
   pointerDown,
@@ -17,7 +18,7 @@ describe('DrawingInteractionController locked drawings', () => {
     const { adapter, setSelectedDrawingIds } = createSelectionAdapter([locked])
     const controller = new DrawingInteractionController(adapter)
     const internal = stubDrawingControllerInternals(controller, {
-      hit: { drawing: locked, target: { type: 'all' }, cursor: 'move' },
+      hit: bodyHit(locked),
     })
 
     expect(controller.onPointerDown(pointerDown(10, 10), CONTAINER)).toBe(true)
@@ -65,7 +66,7 @@ describe('DrawingInteractionController locked drawings', () => {
     const { adapter } = createSelectionAdapter([free, locked])
     const controller = new DrawingInteractionController(adapter)
     const internal = stubDrawingControllerInternals(controller, {
-      hit: { drawing: free, target: { type: 'all' }, cursor: 'move' },
+      hit: bodyHit(free),
     })
     adapter.setSelectedDrawingIds(['free', 'locked'])
 
@@ -78,7 +79,7 @@ describe('DrawingInteractionController locked drawings', () => {
     const { adapter } = createSelectionAdapter([free], { globalLocked: true })
     const controller = new DrawingInteractionController(adapter)
     const internal = stubDrawingControllerInternals(controller, {
-      hit: { drawing: free, target: { type: 'all' }, cursor: 'move' },
+      hit: bodyHit(free),
     })
 
     expect(controller.onPointerDown(pointerDown(10, 10), CONTAINER)).toBe(true)

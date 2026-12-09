@@ -157,6 +157,7 @@ export {
   DRAWING_STYLE_FIELDS,
 } from './shape/style.js'
 export type {
+  DrawingFillHit,
   DrawingGroupId,
   DrawingProjection,
   DrawingType,

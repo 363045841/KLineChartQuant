@@ -158,13 +158,18 @@ export interface ShapeSegment {
   readonly style?: Partial<DrawingStyle>
 }
 
-/** 区域角色：可见填充参与绘制，hit 只参与命中，不改变视觉。 */
-export type ShapeAreaRole = 'fill' | 'hit'
+/**
+ * 填充在指针命中中的类别：与是否绘制无关，由图元类型声明一次。
+ *
+ * - body：填充就是图元本体，指针落在填充内即命中；
+ * - background：纯背景，指针按下穿透交给图表平移；
+ * - background-drag：背景，但图元被选中后填充升格为本体，可从填充拖动。
+ */
+export type DrawingFillHit = 'body' | 'background' | 'background-drag'
 
-/** 一块屏幕多边形；填充与仅命中区域共用同一种几何。 */
+/** 一块屏幕填充多边形；命中类别由 `DrawingType.fillHit` 统一声明。 */
 export interface ShapeArea {
   readonly points: Point[]
-  readonly role: ShapeAreaRole
   readonly labelTarget?: DrawingLabelTarget
   readonly style?: Partial<DrawingStyle>
 }
@@ -222,6 +227,8 @@ export interface DrawingType {
   readonly clampAnchorToDataEnd?: boolean
   /** 放置手势：逐点点击，或按下拖拽一次成形；拖拽要求恰好两个输入锚点。 */
   readonly placement: 'click' | 'drag'
+  /** 填充在命中中的类别；缺省由基类声明为 body。 */
+  readonly fillHit: DrawingFillHit
 
   /** 数据型图元声明更细周期窗口；纯函数，命中与预览路径同样会调用。 */
   dataQuery?(drawing: ResolvedDrawingObject, frame: DrawingDataFrame): DrawingSeriesQuery | null

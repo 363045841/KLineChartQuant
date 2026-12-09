@@ -2,6 +2,8 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  backgroundHit,
+  bodyHit,
   createDrawingObject,
   createSelectionAdapter,
   stubDrawingControllerInternals,
@@ -18,12 +20,28 @@ describe('DrawingInteractionController hitTestAt', () => {
     const { adapter } = createSelectionAdapter([free, locked], HIT_TEST_PANE)
     const controller = new DrawingInteractionController(adapter)
     const internal = stubDrawingControllerInternals(controller, {
-      hit: { drawing: free, target: { type: 'all' }, cursor: 'move' },
+      hit: bodyHit(free),
     })
 
     expect(controller.hitTestAt(20, 55)).toBe(free)
     // y=55 减 pane.top=40 后以 Pane 局部 15 查询；锁定图元同样进入候选。
-    expect(internal.hitTester.hitTest).toHaveBeenCalledWith(20, 15, [free, locked], adapter)
+    expect(internal.hitTester.hitTest).toHaveBeenCalledWith(
+      20,
+      15,
+      [free, locked],
+      adapter,
+      new Set(),
+    )
+  })
+
+  it('背景填充不算命中', () => {
+    const drawing = createDrawingObject({ id: 'filled' })
+    const { adapter } = createSelectionAdapter([drawing], HIT_TEST_PANE)
+    const controller = new DrawingInteractionController(adapter)
+    stubDrawingControllerInternals(controller, {
+      hit: backgroundHit(drawing),
+    })
+    expect(controller.hitTestAt(20, 55)).toBeNull()
   })
 
   it('未命中或 Pane 不可解析时返回 null', () => {

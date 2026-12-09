@@ -44,7 +44,7 @@ engine/drawing/
 - 线段标签的锚点、对齐、基线与字号必须同源于 `geometry/impl/labelLayout.ts`，宿主输入框只镜像热点返回值，禁止各算一套。
 - 每个 kind 一个 `DrawingType`：锚点输入/持久槽位、参数 codec、样式声明、几何、标签、手柄与拖拽约束都在类内声明；绘制、命中与手柄读同一份 `ShapeGeometry`。
 - 图元几何由 `DrawingType.geometry` 产出 `ShapeGeometry`，再由 `shape/paint.ts` 转成 `DrawingPrimitive`；不得再维护按 kind 的线段表、填充表或命中分支。
-- 区域用 `role: 'fill' | 'hit'` 区分可见填充与仅命中区域；逐元素样式由几何元素声明，选中态不得统一改写描边。
+- 填充是否参与命中由 `DrawingType.fillHit` 声明（body / background / background-drag），命中层唯一判定走 `resolveFillHit`；逐元素样式由几何元素声明，选中态不得统一改写描边。
 - 锚点手柄由 `handles/impl/layout.ts` 统一产出，帧投影与命中共用；图形定义不再手工发锚点 primitive。
 - 锚点拖拽的跨锚点约束用 `constrainAnchorDrag(index, anchors)`；`constrain(anchors)` 只处理没有把手身份的放置/整体约束。
 - 共享坐标由槽位 `sharedWith` 声明，`shape/sharedAnchors.ts` 在物化、导入归一化、锚点拖拽与线段手柄四处统一同步；形状不得自行复制坐标。

@@ -365,7 +365,6 @@ export class FixedRangeVpType extends BaseDrawingType {
             { x: rowLeft + upWidth, y: bottom },
             { x: rowLeft, y: bottom },
           ],
-          role: 'fill',
           style: { fill: inValueArea ? params.vaUpColor : params.upColor },
         })
       }
@@ -377,7 +376,6 @@ export class FixedRangeVpType extends BaseDrawingType {
             { x: rowLeft + rowWidth, y: bottom },
             { x: rowLeft + upWidth, y: bottom },
           ],
-          role: 'fill',
           style: { fill: inValueArea ? params.vaDownColor : params.downColor },
         })
       }

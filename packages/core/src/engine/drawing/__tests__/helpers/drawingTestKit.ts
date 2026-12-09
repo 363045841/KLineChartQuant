@@ -131,6 +131,20 @@ export function createDrawingObject(
   } satisfies DrawingObject
 }
 
+/** 构造本体命中：默认整图 + move 光标，背景位恒为 false。 */
+export function bodyHit(
+  drawing: DrawingObject,
+  target: HitResult['target'] = { type: 'all' },
+  cursor: HitResult['cursor'] = 'move',
+): HitResult {
+  return { drawing, target, cursor, isBackground: false }
+}
+
+/** 构造背景填充命中：目标固定为整图，光标保持默认。 */
+export function backgroundHit(drawing: DrawingObject): HitResult {
+  return { drawing, target: { type: 'all' }, cursor: 'default', isBackground: true }
+}
+
 /** 构造最小趋势线图元（工作副本 / 帧投影用例共用）。 */
 export function createTrendLine(id: string, overrides: Partial<DrawingObject> = {}): DrawingObject {
   return createDrawingObject({ id, kind: 'trend-line', ...overrides })
@@ -257,7 +271,7 @@ export function pointerDown(
   return createPointerEvent({ clientX: x, clientY: y, ...modifiers })
 }
 
-/** 构造 pointermove / pointerup 指针事件。 */
+/** 构造 pointermove 指针事件。 */
 export function pointerMove(
   x: number,
   y: number,
