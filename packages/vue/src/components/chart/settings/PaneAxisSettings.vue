@@ -2,7 +2,9 @@
 <template>
   <div
     class="pane-axis-settings"
-    :class="{ 'is-hovered': hovered }"
+    :class="{ 'is-hovered': hovered, 'is-keyboard-focused': keyboardFocused }"
+    @focusin="onFocusIn"
+    @focusout="onFocusOut"
     @pointerdown.stop
     @pointerup.stop
     @click.stop
@@ -54,7 +56,7 @@
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
   import { useAxisMenu } from '@vue-src/composables/chart/useAxisMenu.js'
   import { IconSettings as IconTablerSettings } from '@vue-src/icons/index.js'
-  import { toRef } from 'vue'
+  import { ref, toRef } from 'vue'
 
   const props = defineProps<{
     controller: ChartController | null
@@ -68,6 +70,27 @@
     toRef(() => props.controller),
     () => props.axisId,
   )
+
+  /** 键盘焦点单独表达：鼠标点击留下的焦点不能让快捷按钮常驻显示。 */
+  const keyboardFocused = ref(false)
+
+  /** focus-visible 只在键盘导航时为 true；不支持判定的宿主按鼠标焦点处理。 */
+  function onFocusIn(event: FocusEvent): void {
+    const target = event.target
+    keyboardFocused.value =
+      target instanceof Element &&
+      typeof target.matches === 'function' &&
+      target.matches(':focus-visible')
+  }
+
+  /** 焦点仍在容器内（齿轮与快捷按钮之间移动）时保持展开。 */
+  function onFocusOut(event: FocusEvent): void {
+    const next = event.relatedTarget
+    if (next instanceof Node && event.currentTarget instanceof Node) {
+      if (event.currentTarget.contains(next)) return
+    }
+    keyboardFocused.value = false
+  }
 </script>
 
 <style scoped>
@@ -81,7 +104,7 @@
     pointer-events: auto;
   }
 
-  /* 快捷按钮属于当前轴列，和齿轮共用同一条列宽；默认隐藏，悬停或聚焦齿轮时出现。 */
+  /* 快捷按钮属于当前轴列，和齿轮共用同一条列宽；指针悬停或键盘聚焦时出现。 */
   .pane-axis-settings__shortcuts {
     position: absolute;
     bottom: 22px;
@@ -94,9 +117,9 @@
     pointer-events: none;
   }
 
-  /* visibility 同时把隐藏按钮移出 Tab 顺序；焦点落在齿轮或其按钮上时才可达。 */
+  /* visibility 同时把隐藏按钮移出 Tab 顺序；只有指针悬停或键盘焦点才可达。 */
   .pane-axis-settings.is-hovered .pane-axis-settings__shortcuts,
-  .pane-axis-settings:focus-within .pane-axis-settings__shortcuts {
+  .pane-axis-settings.is-keyboard-focused .pane-axis-settings__shortcuts {
     visibility: visible;
     pointer-events: auto;
   }
