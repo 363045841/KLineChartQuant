@@ -1,4 +1,5 @@
 /** 管理单个 Pane 的画布分配、尺寸、上下文和运行时状态。 */
+import { resolveAxisBandFloor } from '@/engine/axisWidth/impl/axisWidths.js'
 import type { PrimitiveSurface, TextPaintPrimitive } from '@/rendering/primitives/types.js'
 import type { Renderer } from '@/rendering/render/Renderer.js'
 import { TextSurfacePool } from '@/rendering/surfaces/impl/textSurfacePool.js'
@@ -291,12 +292,14 @@ export class PaneRenderer {
     const yAxisOverlayCanvas = this.dom.yAxisOverlayCanvas
 
     // 右轴宽来自已提交的列几何；首帧提交前按配置下限占位，不再测量父元素。
-    const fallbackYAxisWidth = this.opt.rightAxisWidth + this.opt.priceLabelWidth
-    const canvasYAxisWidth = this.pane.axisWidth > 0 ? this.pane.axisWidth : fallbackYAxisWidth
-    // 只有专用左轴宿主的宽度代表轴宽；回退挂到绘图层时按轴宽分配，避免整幅后备存储。
-    const leftParent = this.dom.leftYAxisCanvas?.parentElement
-    const leftParentWidth =
-      leftParent && (this.surfaces?.leftAxisHostMeasurable ?? true) ? leftParent.clientWidth : 0
+    const fallbackYAxisWidth = resolveAxisBandFloor(
+      this.opt.rightAxisWidth,
+      this.opt.priceLabelWidth,
+    )
+    const canvasYAxisWidth =
+      this.pane.rightAxisWidth > 0 ? this.pane.rightAxisWidth : fallbackYAxisWidth
+    // 左侧轴带宽度来自本帧提交；首帧提交前按配置下限占位。没有左轴时没有左表面，数值不生效。
+    const leftWidth = this.pane.leftAxisWidth > 0 ? this.pane.leftAxisWidth : this.opt.leftAxisWidth
 
     // Main Canvas
     const mainWidth = Math.round(width * dpr)
@@ -333,12 +336,10 @@ export class PaneRenderer {
     PaneRenderer.resizeCanvas(yAxisCanvas, yAxisWidth, yAxisHeight, dpr)
     PaneRenderer.resizeCanvas(yAxisOverlayCanvas, yAxisWidth, yAxisHeight, dpr)
 
-    // rightAxisWidth 可为 0；价格标签宽度仍需计入左轴的默认宽度。
-    const leftWidth = Math.round(
-      (leftParentWidth > 0 ? leftParentWidth : this.opt.leftAxisWidth || fallbackYAxisWidth) * dpr,
-    )
+    // 左轴宽度直接取本 Pane 的左侧轴带宽度；没有左侧轴时为 0。
+    const leftPixelWidth = Math.round(leftWidth * dpr)
     for (const canvas of [this.dom.leftYAxisCanvas, this.dom.leftYAxisOverlayCanvas]) {
-      if (canvas) PaneRenderer.resizeCanvas(canvas, leftWidth, yAxisHeight, dpr)
+      if (canvas) PaneRenderer.resizeCanvas(canvas, leftPixelWidth, yAxisHeight, dpr)
     }
 
     // 纵向位置随布局写入，按需创建的表面与常驻表面保持对齐。

@@ -41,7 +41,7 @@ function buildDom(container: HTMLElement): MountedDom {
     minWidth: '0',
   })
 
-  // 分时双轴时才显示；非 Vue 宿主暂不切换，保持隐藏。
+  // 左侧轴带；由轴承配置决定是否显示。
   const leftAxisLayer = ownerDoc.createElement('div')
   leftAxisLayer.className = 'klc-left-axis-host'
   Object.assign(leftAxisLayer.style, {

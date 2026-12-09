@@ -259,6 +259,7 @@
   import type {
     DrawingGroupId,
     DrawingToolbarGroupId,
+    DrawingToolId,
   } from '@363045841yyt/klinechart-core/engine/drawing'
   import CommandTooltip from '@vue-src/components/commands/CommandTooltip.vue'
   import type {
@@ -300,6 +301,7 @@
     drawingGroupTools,
     type ToolbarEntry,
     type ToolbarOption,
+    type ToolbarToolId,
     useDrawingToolbar,
   } from './useDrawingToolbar.js'
 
@@ -334,7 +336,7 @@
   }
 
   const emit = defineEmits<{
-    (e: 'selectTool', toolId: string): void
+    (e: 'selectTool', toolId: ToolbarToolId): void
     (e: 'setMagnetMode', mode: MagnetMode): void
     (e: 'setContinuousDrawing', enabled: boolean): void
     (e: 'openScriptEditor'): void
@@ -352,8 +354,11 @@
       scriptsReady?: boolean
       effectiveSettings?: ChartSettings
       /** Core 当前 drawingTool；图标、勾选与高亮全部由它派生，组件只上报选择意图。 */
-      drawingToolId?: string
+      drawingToolId?: DrawingToolId
+      /** Core 保存的非当前分组记忆；当前组由 drawingToolId 表达。 */
+      groupMemory?: Readonly<Partial<Record<DrawingToolbarGroupId, DrawingToolId>>>
       magnetMode?: MagnetMode
+      resumeMagnetMode?: ActiveMagnetMode
       continuousDrawing?: boolean
       /** 是否存在已确认图元；无图元且未锁定时禁用全部锁定按钮 */
       hasDrawings?: boolean
@@ -368,14 +373,16 @@
     }>(),
     {
       drawingToolId: CURSOR_DRAWING_TOOL_ID,
+      groupMemory: () => ({}),
       magnetMode: MagnetMode.Off,
       scriptsReady: true,
     },
   )
 
-  /** 选择模型：active 只来自 prop，组历史由 composable 单向维护。 */
+  /** 选择模型：active 与分组记忆都只来自 props。 */
   const activeToolId = toRef(props, 'drawingToolId')
-  const { groups, primaryTool } = useDrawingToolbar(activeToolId)
+  const groupMemory = toRef(props, 'groupMemory')
+  const { groups, primaryTool } = useDrawingToolbar(activeToolId, groupMemory)
 
   /** 当前视图不可用的工具从分组与菜单里移除；视图切换后组随之重算。 */
   const visibleGroups = computed(() => {
@@ -434,8 +441,6 @@
   const selectedDeleteCommand = ref<DeleteCommand>('drawings')
   const selectedDeleteTool = computed(() => DELETE_OPTIONS[selectedDeleteCommand.value])
   const magnetSelection = computed(() => MAGNET_OPTIONS[props.magnetMode])
-  /** 主按钮下次开启磁吸时恢复的档位（off 不计入）。 */
-  const lastActiveMagnetMode = ref<ActiveMagnetMode>(MagnetMode.Strong)
 
   /** 菜单分组 id 带一级大类前缀，section 级选中事件可还原一级组。 */
   function menuGroupId(entry: DrawingGroupEntry, sectionId: DrawingGroupId): string {
@@ -487,14 +492,6 @@
         .closest<HTMLElement>('.tool-item')
         ?.querySelector<HTMLElement>('.left-toolbar__button') ??
       null,
-  )
-
-  watch(
-    () => props.magnetMode,
-    (mode) => {
-      if (mode !== MagnetMode.Off) lastActiveMagnetMode.value = mode
-    },
-    { immediate: true },
   )
 
   watch(
@@ -629,14 +626,17 @@
     if (command === 'indicators' && props.hasIndicators) emit('clearIndicators')
   }
 
-  /** 切换磁吸开关：关闭时再次点击恢复上次使用的吸附档位。 */
+  /** 切换磁吸开关：关闭时再次点击恢复 Core 记录的档位。 */
   function setMagnetMode(mode: MagnetMode): void {
-    if (mode !== MagnetMode.Off) lastActiveMagnetMode.value = mode
     emit('setMagnetMode', mode)
   }
 
   function toggleMagnet() {
-    setMagnetMode(props.magnetMode === MagnetMode.Off ? lastActiveMagnetMode.value : MagnetMode.Off)
+    setMagnetMode(
+      props.magnetMode === MagnetMode.Off
+        ? (props.resumeMagnetMode ?? MagnetMode.Strong)
+        : MagnetMode.Off,
+    )
   }
 
   /** 点击全局锁定按钮：按当前状态取反，切换全局绘图锁定。 */

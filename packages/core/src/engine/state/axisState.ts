@@ -1,178 +1,258 @@
-/** 独立 Y 轴范围状态：所有写入必须提供 axisId，不存在默认主轴。 */
+/**
+ * 轴配置状态：每个工作区保存完整的轴配置。
+ *
+ * 默认值只在轴创建时写入一次；读取方不查询默认值、不补字段、不降级。
+ * 状态导出即是持久化契约，布局文档与运行时共享同一份事实。
+ */
 
 import { GENERIC_ERROR_CODES, KLineChartError } from '@/errors.js'
 import {
-  type AutoPriceAxisRangeMode,
-  PRICE_AXIS_RANGE_MODE,
-  type PriceAxisRangeMode,
-} from '../../foundation/config/priceAxisRangeMode.js'
-import { createSubState } from '../../foundation/reactivity/signal.js'
-import type { LayoutPanePriceAxisModes } from '../layout/index.js'
+  computed,
+  createSubState,
+  type ReadonlySignal,
+} from '../../foundation/reactivity/signal.js'
+import type { ChartWorkspaceId } from '../../foundation/types/chartView.js'
+import { type AxisSide, createAxisConfig, parseAxisId } from '../pane/axisGroups.js'
+import type {
+  AxisConfig,
+  AxisConfigMap,
+  AxisRangeConfig,
+  AxisScaleConfig,
+  AxisWorkspaces,
+} from '../pane/axisTypes.js'
 import type { PriceRange } from '../scale/index.js'
 
-export interface PanePriceAxisRange {
-  readonly rangeMode: PriceAxisRangeMode
-  /** 手动模式保存的显示范围；自动口径下轴范围由帧结果直接投影，此处为 null。 */
-  readonly range: PriceRange | null
-  /** 调用方显式设置的百分比基准；未设置时由对象数据提供。 */
-  readonly baseValue?: number
+const EMPTY_CONFIGS: AxisConfigMap = Object.freeze({})
+
+const EMPTY_WORKSPACES: AxisWorkspaces = Object.freeze({
+  kline: EMPTY_CONFIGS,
+  timeshare: EMPTY_CONFIGS,
+})
+
+/** 手动范围必须是有限且有序的数值对。 */
+function requireRange(range: PriceRange): PriceRange {
+  if (
+    !Number.isFinite(range.minPrice) ||
+    !Number.isFinite(range.maxPrice) ||
+    range.minPrice > range.maxPrice
+  )
+    throw new KLineChartError(GENERIC_ERROR_CODES.INVALID_PARAM, '手动范围必须是有限的升序区间')
+  return Object.freeze({ minPrice: range.minPrice, maxPrice: range.maxPrice })
 }
 
-/** 创建逐轴范围状态；未声明的轴在生命周期入口初始化为全并口径。 */
-export function createAxisState(initialModes: Readonly<Record<string, PriceAxisRangeMode>>) {
-  const seeded: Record<string, PanePriceAxisRange> = Object.fromEntries(
-    Object.entries(initialModes).map(([id, rangeMode]) => [
-      id,
-      Object.freeze({ rangeMode, range: null }),
-    ]),
-  )
-  const paneRanges: Readonly<Record<string, PanePriceAxisRange>> = Object.freeze(seeded)
-  const { signals, readonly } = createSubState({ paneRanges })
+/** 百分比基准必须是非零有限数值。 */
+function requireBaseValue(baseValue: number): number {
+  if (!Number.isFinite(baseValue) || baseValue === 0)
+    throw new KLineChartError(GENERIC_ERROR_CODES.INVALID_PARAM, '百分比轴基准必须是非零有限数值')
+  return baseValue
+}
 
-  /** 原子写入目标轴，不修改其他轴。 */
-  function write(axisId: string, rangeMode: PriceAxisRangeMode, range: PriceRange | null): void {
-    signals.paneRanges.set(
+/** 校验刻度配置的结构约束；非法组合在这里被拒绝。 */
+function requireScale(scale: AxisScaleConfig): AxisScaleConfig {
+  if (scale.type === 'percent') {
+    if (scale.base.mode === 'manual') {
+      return Object.freeze({
+        type: 'percent',
+        base: Object.freeze({ mode: 'manual', value: requireBaseValue(scale.base.value) }),
+      })
+    }
+    return Object.freeze({ type: 'percent', base: Object.freeze({ mode: 'auto' }) })
+  }
+  return Object.freeze({ type: scale.type })
+}
+
+/** 创建逐工作区的完整轴配置状态。 */
+export function createAxisState(activeWorkspace: ReadonlySignal<ChartWorkspaceId>) {
+  const { signals, readonly: stored } = createSubState({
+    workspaces: EMPTY_WORKSPACES,
+  })
+
+  const active = computed(() => stored.workspaces()[activeWorkspace()])
+
+  function writeWorkspace(workspaceId: ChartWorkspaceId, configs: AxisConfigMap): void {
+    signals.workspaces.set(
       Object.freeze({
-        ...readonly.paneRanges.peek(),
-        [axisId]: Object.freeze({
-          ...readonly.paneRanges.peek()[axisId],
-          rangeMode,
-          range: range ? Object.freeze({ ...range }) : null,
-        }),
+        ...stored.workspaces.peek(),
+        [workspaceId]: Object.freeze(configs),
       }),
     )
   }
 
-  /** 逐轴更新状态；返回 null 表示该轴没有实际变化。 */
-  function update(
-    axisId: string,
-    change: (state: PanePriceAxisRange) => PanePriceAxisRange | null,
-  ): void {
-    const current = readonly.paneRanges.peek()[axisId]
-    if (current === undefined) return
-    const next = change(current)
-    if (next) signals.paneRanges.set(Object.freeze({ ...readonly.paneRanges.peek(), [axisId]: next }))
+  function requireActive(axisId: string): AxisConfig {
+    const config = stored.workspaces.peek()[activeWorkspace.peek()][axisId]
+    if (!config)
+      throw new KLineChartError(GENERIC_ERROR_CODES.NOT_REGISTERED, `轴 ${axisId} 缺少完整配置`)
+    return config
   }
 
-  return {
-    readonly,
+  function patchActive(axisId: string, patch: Partial<AxisConfig>): void {
+    const current = stored.workspaces.peek()[activeWorkspace.peek()]
+    const existing = requireActive(axisId)
+    const next = Object.freeze({ ...existing, ...patch })
+    writeWorkspace(activeWorkspace.peek(), { ...current, [axisId]: next })
+  }
+
+  /**
+   * 一次快照提交多条手动范围。
+   *
+   * 先逐条校验，全部合法后才写一次状态；任一轴没有手动范围时整批拒绝，
+   * 不留下部分写入。
+   */
+  function commitManualRanges(
+    entries: ReadonlyArray<{ readonly axisId: string; readonly range: PriceRange }>,
+  ): void {
+    if (entries.length === 0) return
+    const workspaceId = activeWorkspace.peek()
+    const current = stored.workspaces.peek()[workspaceId]
+    const next: Record<string, AxisConfig> = { ...current }
+    for (const { axisId, range } of entries) {
+      const config = current[axisId]
+      if (config?.range.mode !== 'manual' || config.range.range === null)
+        throw new KLineChartError(GENERIC_ERROR_CODES.INVALID_STATE, `轴 ${axisId} 没有手动范围`)
+      next[axisId] = Object.freeze({
+        ...config,
+        range: Object.freeze({ mode: 'manual', range: requireRange(range) }),
+      })
+    }
+    writeWorkspace(workspaceId, next)
+  }
+
+  const state = {
+    readonly: {
+      workspaces: stored.workspaces,
+      configs: active,
+    },
     actions: {
-      /** 轴配置 API 验证后的基准写入，与范围状态同属一个快照。 */
-      setBaseValue(axisId: string, baseValue: number): void {
-        if (!Number.isFinite(baseValue) || baseValue === 0)
-          throw new KLineChartError(
-            GENERIC_ERROR_CODES.INVALID_PARAM,
-            '百分比轴基准必须是非零有限数值',
-          )
-        const current = readonly.paneRanges.peek()[axisId]
-        if (current === undefined)
-          throw new KLineChartError(GENERIC_ERROR_CODES.NOT_REGISTERED, `轴未注册：${axisId}`)
-        signals.paneRanges.set(
+      /** 布局恢复：整份轴配置一次写入；两个工作区都必须存在。 */
+      restore(workspaces: AxisWorkspaces): void {
+        signals.workspaces.set(
           Object.freeze({
-            ...readonly.paneRanges.peek(),
-            [axisId]: Object.freeze({ ...current, baseValue }),
+            kline: Object.freeze({ ...workspaces.kline }),
+            timeshare: Object.freeze({ ...workspaces.timeshare }),
           }),
         )
       },
-      /** 同时恢复模式和手动范围；布局文档里的自动范围值一律丢弃。 */
-      restoreModes(
-        modes: LayoutPanePriceAxisModes,
-        ranges: Readonly<Record<string, PriceRange>> = {},
-        bases: Readonly<Record<string, number>> = {},
-      ): void {
-        for (const [axisId, base] of Object.entries(bases)) {
-          if (!Number.isFinite(base) || base === 0)
-            throw new KLineChartError(
-              GENERIC_ERROR_CODES.INVALID_PARAM,
-              `轴 ${axisId} 的百分比基准必须是非零有限数值`,
-            )
-        }
-        signals.paneRanges.set(
-          Object.freeze(
-            Object.fromEntries(
-              Object.entries({ ...initialModes, ...modes }).map(([id, rangeMode]) => [
-                id,
-                Object.freeze({
-                  rangeMode,
-                  ...(bases[id] === undefined ? {} : { baseValue: bases[id] }),
-                  range:
-                    rangeMode === PRICE_AXIS_RANGE_MODE.Manual && ranges[id]
-                      ? Object.freeze({ ...ranges[id] })
-                      : null,
-                }),
-              ]),
-            ),
-          ),
-        )
+      /**
+       * 轴集合同步：为当前声明的每条轴补齐完整配置，并移除已不存在的轴。
+       *
+       * 这是轴配置唯一的创建入口；读取路径不会调用它。
+       *
+       * @param workspaceId 当前工作区
+       * @param axisIds 本帧声明的全部轴身份
+       */
+      synchronize(workspaceId: ChartWorkspaceId, axisIds: ReadonlySet<string>): void {
+        const current = stored.workspaces.peek()[workspaceId]
+        const entries = [...axisIds].map((axisId) => {
+          const existing = current[axisId]
+          if (existing) return [axisId, existing] as const
+          const parsed = parseAxisId(axisId)
+          if (!parsed)
+            throw new KLineChartError(GENERIC_ERROR_CODES.INVALID_PARAM, `轴身份不合法：${axisId}`)
+          return [axisId, createAxisConfig(workspaceId, parsed.groupKey)] as const
+        })
+        const unchanged =
+          Object.keys(current).length === entries.length &&
+          entries.every(([axisId, config]) => current[axisId] === config)
+        if (unchanged) return
+        writeWorkspace(workspaceId, Object.fromEntries(entries))
       },
-      /** 切换到自动口径：清除手动范围，下一帧按该口径拟合。 */
-      useAutoMode(axisId: string, mode: AutoPriceAxisRangeMode): void {
-        write(axisId, mode, null)
+      /** 命令在轴声明刚出现时显式创建配置；读取路径不调用。 */
+      createAxis(axisId: string): AxisConfig {
+        const parsed = parseAxisId(axisId)
+        if (!parsed)
+          throw new KLineChartError(GENERIC_ERROR_CODES.INVALID_PARAM, `轴身份不合法：${axisId}`)
+        const current = stored.workspaces.peek()[activeWorkspace.peek()]
+        const existing = current[axisId]
+        if (existing) return existing
+        const config = createAxisConfig(activeWorkspace.peek(), parsed.groupKey)
+        writeWorkspace(activeWorkspace.peek(), { ...current, [axisId]: config })
+        return config
       },
-      /** 切到手动：把当前显示范围作为后续唯一来源。 */
-      useManualMode(range: PriceRange, axisId: string): void {
-        write(axisId, PRICE_AXIS_RANGE_MODE.Manual, range)
+      setScale(axisId: string, scale: AxisScaleConfig): void {
+        patchActive(axisId, { scale: requireScale(scale) })
+      },
+      setRange(axisId: string, range: AxisRangeConfig): void {
+        if (range.mode === 'manual')
+          patchActive(axisId, {
+            range: Object.freeze({
+              mode: 'manual',
+              range: range.range === null ? null : requireRange(range.range),
+            }),
+          })
+        else patchActive(axisId, { range: Object.freeze({ mode: range.mode }) })
+      },
+      setSide(axisId: string, side: AxisSide): void {
+        patchActive(axisId, { side })
       },
       /** 交互平移/缩放只修改已初始化的手动范围。 */
-      setRange(range: PriceRange, axisId: string): void {
-        update(axisId, (state) =>
-          state.rangeMode === PRICE_AXIS_RANGE_MODE.Manual && state.range !== null
-            ? Object.freeze({ ...state, range: Object.freeze({ ...range }) })
-            : null,
-        )
+      setManualRange(axisId: string, range: PriceRange): void {
+        commitManualRanges([{ axisId, range }])
       },
-      /** 清除手动范围，下一帧从当前数据重新初始化；模式保持不变。 */
-      resetRange(axisId: string): void {
-        update(axisId, (state) => (state.range === null ? null : Object.freeze({ ...state, range: null })))
+      /** Pane 级平移等批量手势一次提交全部手动范围，避免中间态与多次通知。 */
+      setManualRanges(
+        entries: ReadonlyArray<{ readonly axisId: string; readonly range: PriceRange }>,
+      ): void {
+        commitManualRanges(entries)
       },
-      /** 品种变化时清除所有轴的数据范围，保留各自模式。 */
-      resetAllRanges(): void {
-        signals.paneRanges.set(
-          Object.freeze(
-            Object.fromEntries(
-              Object.entries(readonly.paneRanges.peek()).map(([id, state]) => [
-                id,
-                Object.freeze({ ...state, range: null }),
-              ]),
-            ),
-          ),
-        )
-      },
-      /** 首个有效帧批量初始化各轴的手动范围，一次快照提交避免多次通知。 */
-      initializeManualRanges(entries: ReadonlyArray<{ axisId: string; range: PriceRange }>): void {
-        const current = readonly.paneRanges.peek()
-        let next: Record<string, PanePriceAxisRange> | null = null
+      /** 首帧回填手动范围；只写当前工作区，且不覆盖已有范围。 */
+      seedManualRanges(entries: ReadonlyArray<{ axisId: string; range: PriceRange }>): void {
+        if (entries.length === 0) return
+        const current = stored.workspaces.peek()[activeWorkspace.peek()]
+        const next = { ...current }
+        let changed = false
         for (const { axisId, range } of entries) {
-          const state = current[axisId]
-          if (state?.rangeMode !== PRICE_AXIS_RANGE_MODE.Manual || state.range !== null) continue
-          next ??= { ...current }
+          const config = current[axisId]
+          if (config?.range.mode !== 'manual' || config.range.range !== null) continue
           next[axisId] = Object.freeze({
-            rangeMode: state.rangeMode,
-            range: Object.freeze({ ...range }),
+            ...config,
+            range: Object.freeze({ mode: 'manual', range: requireRange(range) }),
           })
+          changed = true
         }
-        if (next) signals.paneRanges.set(Object.freeze(next))
+        if (changed) writeWorkspace(activeWorkspace.peek(), next)
       },
-      /** 对象轴生命周期入口：新轴初始化为全并口径，消失轴释放状态。 */
-      retainAxes(paneIds: ReadonlySet<string>): void {
-        const entries = Object.entries(readonly.paneRanges.peek())
-        if (entries.length === paneIds.size && entries.every(([id]) => paneIds.has(id))) return
-        const existing = readonly.paneRanges.peek()
-        signals.paneRanges.set(
-          Object.freeze(
-            Object.fromEntries(
-              [...paneIds].map((axisId) => [
-                axisId,
-                existing[axisId] === undefined
-                  ? Object.freeze({ rangeMode: PRICE_AXIS_RANGE_MODE.All, range: null })
-                  : existing[axisId],
-              ]),
-            ),
-          ),
+      /** 重置为当前工作区的创建配置；默认值在这里显式写入，而不是读取时补。 */
+      resetAxis(axisId: string): void {
+        const parsed = parseAxisId(axisId)
+        if (!parsed)
+          throw new KLineChartError(GENERIC_ERROR_CODES.INVALID_PARAM, `轴身份不合法：${axisId}`)
+        const current = stored.workspaces.peek()[activeWorkspace.peek()]
+        writeWorkspace(activeWorkspace.peek(), {
+          ...current,
+          [axisId]: createAxisConfig(activeWorkspace.peek(), parsed.groupKey),
+        })
+      },
+      /** 品种变化清空所有手动范围，保留模式、显示侧与刻度。 */
+      resetAllRanges(): void {
+        const workspaces = stored.workspaces.peek()
+        let changed = false
+        const next = Object.fromEntries(
+          Object.entries(workspaces).map(([workspaceId, configs]) => {
+            const axes = Object.fromEntries(
+              Object.entries(configs).map(([axisId, config]) => {
+                if (config.range.mode !== 'manual' || config.range.range === null)
+                  return [axisId, config]
+                changed = true
+                return [
+                  axisId,
+                  Object.freeze({
+                    ...config,
+                    range: Object.freeze({ mode: 'manual', range: null }),
+                  }),
+                ]
+              }),
+            )
+            return [workspaceId, Object.freeze(axes)]
+          }),
         )
+        if (changed) signals.workspaces.set(Object.freeze(next) as AxisWorkspaces)
       },
     },
+    dispose(): void {
+      signals.workspaces.set(EMPTY_WORKSPACES)
+    },
   }
+  return state
 }
 
-export type AxisStateModule = ReturnType<typeof createAxisState>
+export type AxisStateModule = ReturnType<typeof createAxisState> & { dispose(): void }

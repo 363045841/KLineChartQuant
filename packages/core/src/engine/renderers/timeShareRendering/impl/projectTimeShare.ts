@@ -1,6 +1,6 @@
 /** 分时纯几何投影：消费帧级分段，按昨收切割涨跌面积，不依赖 Canvas 或主题。 */
 import { resolveTimeShareBaseline } from '@/engine/chartModel/index.js'
-import type { PrimitiveRenderContext } from '@/foundation/plugin/index.js'
+import type { BoundPrimitiveRenderContext } from '@/foundation/plugin/index.js'
 import { isTimeShareDataArray } from '@/foundation/types/price.js'
 import type { PrimitivePath, PrimitivePoint } from '@/rendering/primitives/types.js'
 import type {
@@ -46,7 +46,7 @@ function projectArea(
 }
 
 /** 投影单日或五日分时；缺失昨收仅禁用面积和参考线，帧级段之间绝不连线。 */
-export function projectTimeShare(context: PrimitiveRenderContext): TimeShareProjection {
+export function projectTimeShare(context: BoundPrimitiveRenderContext): TimeShareProjection {
   const baselines: PrimitivePath[] = []
   const segments: TimeShareSegmentProjection[] = []
   const geometry = context.timeShareGeometry
@@ -59,7 +59,7 @@ export function projectTimeShare(context: PrimitiveRenderContext): TimeShareProj
     return { baselines, segments }
   }
   const baseline = resolveTimeShareBaseline(context.timeShareBaseline)
-  const baselineY = baseline === null ? null : context.pane.yAxis.priceToY(baseline)
+  const baselineY = baseline === null ? null : context.axis.priceToY(baseline)
   if (baselineY !== null) {
     for (const day of geometry.days) {
       if (day.endX > day.startX) {
@@ -79,8 +79,8 @@ export function projectTimeShare(context: PrimitiveRenderContext): TimeShareProj
       const point = context.data[index]
       const x = context.kLineCenters[index - context.range.start]
       if (!point || x === undefined) continue
-      price.push({ x, y: context.pane.yAxis.priceToY(point.price) })
-      average.push({ x, y: context.pane.yAxis.priceToY(point.average) })
+      price.push({ x, y: context.axis.priceToY(point.price) })
+      average.push({ x, y: context.axis.priceToY(point.average) })
     }
     if (price.length < 2) continue
     const split = baselineY === null ? [] : splitAtBaseline(price, baselineY)

@@ -2,7 +2,7 @@
 import type { ChartFrameCaptureContext } from '@363045841yyt/klinechart-core/controllers'
 
 const CHART_BACKGROUND_HOSTS = '.chart-main, .chart-container, .left-axis-host, .right-axis-host'
-const SCREENSHOT_EXCLUDED_CONTROLS = '.price-axis-shortcuts, .axis-settings-menu'
+const SCREENSHOT_EXCLUDED_CONTROLS = '.pane-axis-settings'
 const CLIPPING_OVERFLOW = new Set(['hidden', 'clip', 'auto', 'scroll'])
 const SVG_MIME_TYPE = 'image/svg+xml'
 const SVG_DATA_URL_PREFIX = 'data:image/svg+xml;charset=utf-8,'

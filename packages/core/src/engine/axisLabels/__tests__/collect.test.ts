@@ -9,7 +9,6 @@ import {
 } from '@/engine/__tests__/helpers/renderTestKit'
 import type { PaneAxisSpec } from '@/engine/pane/axisTypes'
 import type { PlotRenderState } from '@/engine/plots/types'
-import { PRICE_SERIES_AXIS_ID } from '@/engine/renderers/rendererIds'
 import { ScaleType } from '@/foundation/types/scaleType'
 import { collectAxisLabels } from '../index.js'
 import type { AxisLabel } from '../types.js'
@@ -20,8 +19,13 @@ const PRICE_AXIS: PaneAxisSpec = {
   axisId: 'price',
   decimals: 2,
   visible: true,
-  scaleType: ScaleType.Linear,
+  isPriceSeries: false,
   objectIds: ['ema'],
+  config: {
+    side: 'right',
+    scale: { type: ScaleType.Linear },
+    range: { mode: 'all' },
+  },
 }
 
 /** 构造只声明差异的指标渲染状态。 */
@@ -177,17 +181,17 @@ describe('collectAxisLabels', () => {
 
   it('最新价标签带倒计时第二行并跟随涨跌着色', () => {
     const context = createMockRenderContext({
-      pane: { axisIds: [PRICE_SERIES_AXIS_ID] },
+      pane: { axisIds: [PRICE_AXIS.axisId] },
       data: [
         { timestamp: 1, open: 10, high: 11, low: 9, close: 10, volume: 1 },
         { timestamp: 2, open: 10, high: 12, low: 9, close: 11, volume: 1 },
       ],
     })
     const scope = createLabelScope(context, {
-      axes: [{ ...PRICE_AXIS, axisId: PRICE_SERIES_AXIS_ID, objectIds: [] }],
+      axes: [{ ...PRICE_AXIS, isPriceSeries: true, objectIds: [] }],
       countdown: '05:00',
     })
-    const labels = collectAxisLabels([scope]).forAxis(PRICE_SERIES_AXIS_ID)
+    const labels = collectAxisLabels([scope]).forAxis(PRICE_AXIS.axisId)
     const lastPrice = labels.find((label) => label.kind === 'value' && label.role === 'marker')
     expect(lastPrice).toMatchObject({ kind: 'value', value: 11, note: '05:00' })
   })

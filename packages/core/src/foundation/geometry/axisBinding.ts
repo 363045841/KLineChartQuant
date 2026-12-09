@@ -1,46 +1,36 @@
-/** 对象坐标绑定契约；对象身份决定独有轴，Pane 只决定坐标容器。 */
+/** 对象坐标绑定契约：对象只声明绑到哪条轴；当前轴只存在于绑定上下文。 */
 import { GENERIC_ERROR_CODES, KLineChartError } from '@/errors.js'
-import type { RenderGeometryContext } from '../plugin/types.js'
+import type { BoundRenderAxis, RenderGeometryContext } from '../plugin/types.js'
 import { ScaleType } from '../types/scaleType.js'
 
-export interface ObjectAxisBinding {
+export interface AxisBinding {
   readonly objectId: string
   readonly paneId: string
   readonly axisId: string
 }
 
-/** 稳定轴身份与容器位置无关；对象迁移不重新分配轴。 */
-export function objectAxisId(objectId: string): string {
-  if (objectId.length === 0)
-    throw new KLineChartError(GENERIC_ERROR_CODES.INVALID_PARAM, '轴所属对象身份不能为空')
-  return `object:${objectId}`
-}
-
 /** 显式绑定当前绘制坐标；不存在的轴由 Pane API 抛出异常。 */
-export function bindRenderAxis<T extends RenderGeometryContext>(context: T, axisId: string): T {
+export function bindRenderAxis<T extends RenderGeometryContext>(
+  context: T,
+  axisId: string,
+): T & BoundRenderAxis {
+  if (axisId.length === 0)
+    throw new KLineChartError(GENERIC_ERROR_CODES.INVALID_PARAM, '轴身份不能为空')
   const axis = context.pane.axis(axisId)
+  // 调用方显式提供的帧变换优先；根上下文没有变换时才从绑定轴派生。
   const dataTransform =
-    axis.getScaleType() === ScaleType.Linear
+    context.dataTransform ??
+    (axis.getScaleType() === ScaleType.Linear
       ? {
           offsetX: context.scrollLeft,
           yOffset: axis.priceToY(0),
           yScale: axis.priceToY(1) - axis.priceToY(0),
         }
-      : undefined
-  const pane = context.pane
+      : undefined)
   return {
     ...context,
     axisId,
-    pane: {
-      id: pane.id,
-      top: pane.top,
-      height: pane.height,
-      capabilities: pane.capabilities,
-      axes: pane.axes,
-      axis: (id: string) => pane.axis(id),
-      yAxis: axis,
-      priceRange: axis.getDisplayRange(),
-    },
-    dataTransform,
+    axis,
+    ...(dataTransform === undefined ? {} : { dataTransform }),
   }
 }

@@ -2,11 +2,13 @@
 import { describe, expect, it } from 'vitest'
 import {
   createKLineData,
+  createMockBoundRenderContext,
   createMockRenderContext,
   type MockRenderContextOverrides,
 } from '@/engine/__tests__/helpers/renderTestKit'
 import { Pane } from '@/engine/pane/impl/layout/pane.js'
 import {
+  type BoundRenderContext,
   type DrawingFrameProjection,
   type DrawingPrimitive,
   type LinePrimitive,
@@ -19,8 +21,8 @@ import { createSignal } from '@/foundation/reactivity/signal'
 import { darkTheme, lightTheme } from '@/foundation/tokens/index.js'
 import { createDrawingObject } from '../../__tests__/helpers/drawingTestKit'
 import { createDrawingFrame } from '../../__tests__/helpers/drawingTestKit.js'
-import type { DrawingSeriesQuery } from '../../data/types.js'
 import type { DrawingSeriesReader } from '../../data/impl/DrawingSeriesReader.js'
+import type { DrawingSeriesQuery } from '../../data/types.js'
 import { DrawingStore } from '../../render/impl/DrawingStore'
 import { PREVIEW_ID } from '../../session/impl/DrawingSessionOverlay'
 import { DrawingTypeRegistry, registerBuiltinDrawingTypes } from '../../shape/registry'
@@ -102,18 +104,21 @@ function projectSingleDrawing(
 }
 
 /** 10 根 K 线的上下文；可见区间由用例指定，用于验证投影裁剪。 */
-function createRangeContext(range: { start: number; end: number }): RenderContext {
-  return createMockRenderContext({ data: createKLineData(10), range })
+function createRangeContext(range: { start: number; end: number }): BoundRenderContext {
+  return createMockBoundRenderContext({ data: createKLineData(10), range })
 }
 
 describe('绘图图元借用窗格坐标轴', () => {
   it.each(['first-output', 'replacement-output'])('图元 %s 无需轴绑定即可使用指标所在轴', (id) => {
     const pane = new Pane('main')
     pane.setLayout(0, 100)
-    pane.setAxes([
-      { objectIds: ['price-series'], axisId: 'price-axis' },
-      { objectIds: ['indicator'], axisId: 'indicator-axis' },
-    ])
+    pane.setAxes(
+      [
+        { objectIds: ['price-series'], axisId: 'price-axis', side: 'right' },
+        { objectIds: ['indicator'], axisId: 'indicator-axis', side: 'right' },
+      ],
+      'price-axis',
+    )
     pane.axis('price-axis').setRange({ minPrice: 0, maxPrice: 1000 })
     pane.axis('indicator-axis').setRange({ minPrice: 0, maxPrice: 100 })
     const drawing = createTrendDrawing({ id, ownerId: 'indicator' })
@@ -140,10 +145,13 @@ describe('绘图图元借用窗格坐标轴', () => {
   it('手绘图元直接用多轴窗格的主轴，无需图元绑定', () => {
     const pane = new Pane('main')
     pane.setLayout(0, 100)
-    pane.setAxes([
-      { objectIds: ['volume'], axisId: 'volume-axis' },
-      { objectIds: ['indicator'], axisId: 'indicator-axis' },
-    ])
+    pane.setAxes(
+      [
+        { objectIds: ['volume'], axisId: 'volume-axis', side: 'right' },
+        { objectIds: ['indicator'], axisId: 'indicator-axis', side: 'right' },
+      ],
+      'volume-axis',
+    )
     pane.axis('volume-axis').setRange({ minPrice: 0, maxPrice: 100 })
     pane.axis('indicator-axis').setRange({ minPrice: 0, maxPrice: 1000 })
     const drawing = createTrendDrawing({ id: 'hand-drawing' })
@@ -167,7 +175,10 @@ describe('绘图图元借用窗格坐标轴', () => {
 
   it('owner 缺失时不会使用图元身份或其它对象的轴', () => {
     const pane = new Pane('main')
-    pane.setAxes([{ objectIds: ['drawing'], axisId: 'unrelated-axis' }])
+    pane.setAxes(
+      [{ objectIds: ['drawing'], axisId: 'unrelated-axis', side: 'right' }],
+      'unrelated-axis',
+    )
     expect(() =>
       resolveDrawingRenderAxis(pane, { id: 'drawing', ownerId: 'missing-indicator' }),
     ).toThrow('所属对象 missing-indicator 未绑定轴')

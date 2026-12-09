@@ -9,6 +9,20 @@ import { BUILTIN_DRAWING_TYPES } from '../../shape/registry.js'
 import type { DrawingGroupId } from '../../shape/types.js'
 import type { DrawingKind } from '../../types.js'
 
+/** 目录内可持久化的工具：内置图元种类与两个交互模式。 */
+const DURABLE_DRAWING_TOOLS: ReadonlySet<string> = new Set([
+  'cursor',
+  'box-select',
+  ...BUILTIN_DRAWING_TYPES.map((type) => type.kind),
+])
+
+/** 持久化数据校验入口；未知工具在存储边界被拒绝。 */
+export function isDurableDrawingTool(
+  value: string,
+): value is DrawingKind | 'cursor' | 'box-select' {
+  return DURABLE_DRAWING_TOOLS.has(value)
+}
+
 /** 工具栏一级大类。 */
 export type DrawingToolbarGroupId =
   | 'lines'

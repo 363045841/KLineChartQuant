@@ -34,12 +34,12 @@ describe('LeftToolbar 磁吸工具', () => {
       await wrapper.setProps({ magnetMode: 'weak' })
       expect(wrapper.get('[aria-label="磁吸：弱磁铁"]').attributes('aria-pressed')).toBe('true')
       await wrapper.get('[aria-label="磁吸：弱磁铁"]').trigger('click')
-      await wrapper.setProps({ magnetMode: 'off' })
+      await wrapper.setProps({ magnetMode: 'off', resumeMagnetMode: 'weak' })
       await wrapper.get('[aria-label="磁吸：关闭磁吸"]').trigger('click')
       expect(wrapper.emitted('setMagnetMode')).toEqual([['weak'], ['off'], ['weak']])
 
       await selectMode('强磁铁')
-      await wrapper.setProps({ magnetMode: 'strong' })
+      await wrapper.setProps({ magnetMode: 'strong', resumeMagnetMode: undefined })
       await selectMode('关闭磁吸')
       expect(wrapper.emitted('setMagnetMode')).toEqual([
         ['weak'],

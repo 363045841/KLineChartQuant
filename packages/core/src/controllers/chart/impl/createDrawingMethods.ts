@@ -73,6 +73,28 @@ export function createDrawingMethods(
     return chart.drawing.tool.peek()
   }
 
+  /** 读取当前工具栏快照；销毁后返回默认快照。 */
+  function getDrawingToolbar() {
+    return chart.drawing.toolbar.peek()
+  }
+
+  function getMagnetMode() {
+    return chart.drawing.magnetMode.peek()
+  }
+
+  function isContinuousDrawing(): boolean {
+    return chart.drawing.continuousDrawing.peek()
+  }
+
+  /** 磁吸与连续绘图写入 Kernel；交互会话只读同一份快照。 */
+  function setMagnetMode(mode: import('../../../engine/drawing/index.js').MagnetMode): void {
+    if (!isDisposed()) chart.drawing.setMagnetMode(mode)
+  }
+
+  function setContinuousDrawing(enabled: boolean): void {
+    if (!isDisposed()) chart.drawing.setContinuousDrawing(enabled)
+  }
+
   /** 设置全局绘图锁定，只冻结移动，不改写各图元自身 locked。 */
   function setGlobalDrawingLock(locked: boolean): void {
     if (isDisposed()) return
@@ -226,13 +248,14 @@ export function createDrawingMethods(
     if (isDisposed()) return { schema: { fields: [] }, values: {}, mixed: new Set() }
     const reading = drawingCommands.readSettings(ids)
     const spec = chart.selection.spec.peek()
-    const projected = spec === null
-      ? reading
-      : projectFinerTimeframeSetting(
-          reading,
-          chart.getMarketData().supportedBarPeriods(spec),
-          chart.selection.period.peek(),
-        )
+    const projected =
+      spec === null
+        ? reading
+        : projectFinerTimeframeSetting(
+            reading,
+            chart.getMarketData().supportedBarPeriods(spec),
+            chart.selection.period.peek(),
+          )
     // 轴相关的可用性只在这里判定：非对数轴禁用“仅对数轴可用”的字段，参数解析侧走同一份声明。
     return withAxisAvailability(projected, { logScale: drawingsUseLogAxis(ids) })
   }
@@ -471,38 +494,42 @@ export function createDrawingMethods(
     return getCoordinates(paneId)?.yToPrice(y) ?? Number.NaN
   }
 
-  /** 按 Pane ID 读取只读 Pane 元数据。 */
-  function getPaneInfo(paneId: string): PaneLayoutInfo | undefined {
-    if (isDisposed()) return undefined
-    const renderer = chart.getPaneRenderers().find((item) => item.getPane().id === paneId)
-    const pane = renderer?.getPane()
-    // 与绘图坐标一致取主轴：多轴 Pane 的 `yAxis` 便捷读取会拒绝单值语义。
-    const axis = pane?.axes[0]
-    if (!pane || !axis) return undefined
+  /** 由窗格主轴生成绘图视口落点；没有主轴时不可用。 */
+  function paneLayoutInfo(pane: {
+    readonly id: string
+    readonly top: number
+    readonly height: number
+    readonly primaryAxisId: string | null
+    axis(axisId: string): { isLogScale(): boolean }
+  }): PaneLayoutInfo | undefined {
+    const axisId = pane.primaryAxisId
+    if (axisId === null) return undefined
     return {
       paneId: pane.id,
       top: pane.top,
       height: pane.height,
-      isLogAxis: axis.yAxis.isLogScale(),
+      isLogAxis: pane.axis(axisId).isLogScale(),
     }
+  }
+
+  /** 按 Pane ID 读取只读 Pane 元数据。 */
+  function getPaneInfo(paneId: string): PaneLayoutInfo | undefined {
+    if (isDisposed()) return undefined
+    const pane = chart
+      .getPaneRenderers()
+      .find((item) => item.getPane().id === paneId)
+      ?.getPane()
+    return pane === undefined ? undefined : paneLayoutInfo(pane)
   }
 
   /** 根据图表局部 Y 坐标查找所属 Pane。 */
   function getPaneAtY(y: number): PaneLayoutInfo | undefined {
     if (isDisposed()) return undefined
-    const renderer = chart
+    const pane = chart
       .getPaneRenderers()
-      .find((item) => y >= item.getPane().top && y <= item.getPane().top + item.getPane().height)
-    const pane = renderer?.getPane()
-    const axis = pane?.axes[0]
-    return pane && axis
-      ? {
-          paneId: pane.id,
-          top: pane.top,
-          height: pane.height,
-          isLogAxis: axis.yAxis.isLogScale(),
-        }
-      : undefined
+      .find((item) => y >= item.getPane().top && y < item.getPane().top + item.getPane().height)
+      ?.getPane()
+    return pane === undefined ? undefined : paneLayoutInfo(pane)
   }
 
   /** 当前 Pane 已提交层的图元线段，供磁吸候选；拖拽中的图元由调用方按 id 排除。 */
@@ -522,6 +549,11 @@ export function createDrawingMethods(
     setDrawingTool,
     setDrawingToolId,
     getDrawingToolId,
+    getDrawingToolbar,
+    getMagnetMode,
+    isContinuousDrawing,
+    setMagnetMode,
+    setContinuousDrawing,
     setGlobalDrawingLock,
     isGlobalDrawingLocked,
     registerDrawingSession,

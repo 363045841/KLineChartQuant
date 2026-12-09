@@ -7,9 +7,10 @@ import { isTimeShareDataView } from '../../foundation/types/chartView.js'
 import type { KLineData } from '../../foundation/types/price.js'
 import { isOnRightHalf } from '../../foundation/utils/viewportSide.js'
 import type { Chart } from '../chart/index.js'
+import type { AxisSide } from '../pane/axisGroups.js'
 import { UpdateLevel } from '../pane/index.js'
 import type { PaneBoundaryResizeSession } from '../pane/types.js'
-import { CANDLE_LAYER_ID, PRICE_SERIES_AXIS_ID } from '../renderers/rendererIds.js'
+import { CANDLE_LAYER_ID } from '../renderers/rendererIds.js'
 import type { ScaleXSnapshot } from '../scale/index.js'
 import type {
   CrosshairLock,
@@ -248,7 +249,7 @@ export class InteractionController {
       this.crosshairIndex ?? 'n',
       this.hoveredIndex ?? 'n',
       this.activePaneId ?? 'n',
-      this._state.readonly.hoveredRightAxisPaneId.peek() ?? 'n',
+      this._state.readonly.hoveredAxisId.peek() ?? 'n',
       this._state.readonly.hoveredSeparatorUpperPaneId.peek() ?? 'n',
       crosshairX,
       crosshairY,
@@ -581,12 +582,12 @@ export class InteractionController {
   }
 
   /** 将价格轴滚轮增量归一到拖动像素，以鼠标所在 pane 价位为锚点缩放。 */
-  onRightAxisWheel(e: WheelEvent): void {
+  onAxisWheel(e: WheelEvent, side: AxisSide = 'right'): void {
     if (this.isPointerDown() || !Number.isFinite(e.deltaY) || e.deltaY === 0) return
-    const { mouseX, mouseY } = this.getRightAxisPointerLocation(e.clientX, e.clientY)
+    const { mouseX, mouseY } = this.getAxisPointerLocation(e.clientX, e.clientY, side)
     const pane = this.getPaneByY(mouseY)
     if (!pane?.capabilities.supportsPriceTranslate) return
-    const axisId = this.chart.axes.hitTest(pane.id, mouseX)
+    const axisId = this.chart.axes.hitTest(pane.id, mouseX, side)
     if (axisId === null) return
     const unit =
       e.deltaMode === 1 ? AXIS_WHEEL_PIXELS_PER_LINE : e.deltaMode === 2 ? pane.height : 1
@@ -595,20 +596,20 @@ export class InteractionController {
     this.chart.axes.zoomAxis(axisId, deltaPx, mouseY - pane.top)
   }
 
-  onRightAxisPointerDown(e: PointerEvent) {
+  onAxisPointerDown(e: PointerEvent, side: AxisSide = 'right') {
     if (e.isPrimary === false) return
     this.isTouchSession = e.pointerType === 'touch'
-    const location = this.getRightAxisPointerLocation(e.clientX, e.clientY)
+    const location = this.getAxisPointerLocation(e.clientX, e.clientY, side)
     if (!location) return
-    if (this.beginScalePriceDrag(e.clientY, location.mouseY, location.mouseX)) {
-      this.capturePointer(e, this.chart.getDom().rightAxisLayer)
+    if (this.beginScalePriceDrag(e.clientY, location.mouseY, location.mouseX, side)) {
+      this.capturePointer(e, this.axisHost(side))
       this.chart.scheduleDraw()
     }
   }
 
-  onRightAxisPointerMove(e: PointerEvent) {
+  onAxisPointerMove(e: PointerEvent, side: AxisSide = 'right') {
     if (!e.isPrimary) return
-    // 右轴不在绘图区内：指针位置不参与 plot hover 推导，避免几何变化时用陈旧位置重算
+    // 轴区不在绘图区内：指针位置不参与 plot hover 推导，避免几何变化时用陈旧位置重算
     this.lastClientPos = null
     if (e.pointerType === 'touch') {
       this.isTouchSession = true
@@ -631,7 +632,7 @@ export class InteractionController {
       return
     }
 
-    this.updateRightAxisHoverFromPoint(e.clientX, e.clientY)
+    this.updateAxisHoverFromPoint(e.clientX, e.clientY, side)
     const hoverRenderKey = this.getHoverRenderKey()
     if (hoverRenderKey !== this.lastHoverRenderKey) {
       this.lastHoverRenderKey = hoverRenderKey
@@ -639,18 +640,29 @@ export class InteractionController {
     }
   }
 
-  onRightAxisPointerUp(e: PointerEvent) {
+  onAxisPointerUp(e: PointerEvent) {
     this.onPointerUp(e)
   }
 
-  onRightAxisPointerLeave(e: PointerEvent) {
+  onAxisPointerLeave(e: PointerEvent, side: AxisSide = 'right') {
     if (e.isPrimary === false) return
     if (
       this._state.readonly.isDragging.peek() &&
       this._state.readonly.dragMode.peek() === 'scale-price'
     )
       return
-    this._state.actions.setRightAxisHover(null)
+    // 直接从一侧轴带移到另一侧时不打断悬停；其余离开统一清空。
+    const next = e.relatedTarget
+    if (next instanceof Node) {
+      const other = this.axisHost(side === 'left' ? 'right' : 'left')
+      if (other?.contains(next)) return
+    }
+    this.clearAxisHover()
+  }
+
+  /** 清空轴带悬停；轴身份同时表达所在 Pane，不再维护第二份 Pane 状态。 */
+  private clearAxisHover(): void {
+    this._state.actions.setAxisHover(null)
   }
 
   /** 检查是否正在拖拽 */
@@ -692,18 +704,26 @@ export class InteractionController {
     return { mouseX, mouseY }
   }
 
-  private getRightAxisPointerLocation(clientX: number, clientY: number): PointerLocation {
-    const rightAxisLayer = this.chart.getDom().rightAxisLayer
-    const rect = rightAxisLayer.getBoundingClientRect()
-    const mouseX = clientX - rect.left
-    const mouseY = clientY - rect.top
-    return { mouseX, mouseY }
+  private getAxisPointerLocation(
+    clientX: number,
+    clientY: number,
+    side: AxisSide,
+  ): PointerLocation {
+    const host = this.axisHost(side)
+    const rect = host?.getBoundingClientRect()
+    if (!rect) return { mouseX: Number.NaN, mouseY: Number.NaN }
+    return { mouseX: clientX - rect.left, mouseY: clientY - rect.top }
   }
 
-  private beginScalePriceDrag(clientY: number, mouseY: number, mouseX: number) {
+  private axisHost(side: AxisSide): HTMLElement | null | undefined {
+    const dom = this.chart.getDom()
+    return side === 'left' ? dom.leftAxisLayer : dom.rightAxisLayer
+  }
+
+  private beginScalePriceDrag(clientY: number, mouseY: number, mouseX: number, side: AxisSide) {
     const pane = this.getPaneByY(mouseY)
     if (!pane) return false
-    const axisId = this.chart.axes.hitTest(pane.id, mouseX)
+    const axisId = this.chart.axes.hitTest(pane.id, mouseX, side)
     if (axisId === null) return false
     this._state.actions.startDrag('scale-price')
     this.dragStartY = clientY
@@ -711,7 +731,7 @@ export class InteractionController {
     this.activeAxisIdOnDrag = axisId
     // 抓取位置就是缩放锚点：后续拖动保持该价位停在指针下。
     this.scaleAnchorYOnDrag = mouseY - pane.top
-    this._state.actions.setRightAxisHover(pane.id)
+    this._state.actions.setAxisHover(axisId)
     this._state.actions.setSeparatorHover(null)
     // 纵向缩放价格轴同样隐藏十字线，但保留取值索引，Legend 数值不随之变化。
     this._state.actions.updateCrosshair(null, null)
@@ -759,7 +779,7 @@ export class InteractionController {
   clearHover(keepValueIndex = false) {
     this.hoverFlushPending = false
     this.lastHoverRenderKey = ''
-    this._state.actions.setRightAxisHover(null)
+    this.clearAxisHover()
     this._state.actions.updateCrosshair(null, null, keepValueIndex ? undefined : null)
     this._state.actions.updateHover(null, null)
     this.chart.clearDrawingHover()
@@ -768,7 +788,7 @@ export class InteractionController {
   private clearSeparatorState() {
     this.separatorResizeSession = null
     this._state.actions.setSeparatorHover(null)
-    this._state.actions.setRightAxisHover(null)
+    this.clearAxisHover()
   }
 
   /**
@@ -777,24 +797,27 @@ export class InteractionController {
    * @param clientY 屏幕 y 坐标
    */
 
-  private updateRightAxisHoverFromPoint(clientX: number, clientY: number) {
-    const location = this.getRightAxisPointerLocation(clientX, clientY)
+  private updateAxisHoverFromPoint(clientX: number, clientY: number, side: AxisSide) {
+    const location = this.getAxisPointerLocation(clientX, clientY, side)
     if (!location) return
 
-    const { mouseY } = location
+    const { mouseX, mouseY } = location
     const viewport = this.chart.getViewport()
     const plotHeight =
       viewport?.plotHeight ?? Math.max(1, Math.round(this.chart.getDom().container.clientHeight))
     if (mouseY < 0 || mouseY > plotHeight) {
-      this._state.actions.setRightAxisHover(null)
+      this.clearAxisHover()
       return
     }
 
     const pane = this.getPaneByY(mouseY)
-    this._state.actions.setRightAxisHover(pane?.id || null)
-    this._state.actions.setSeparatorHover(null)
-    this._state.actions.updateCrosshair(null, null, null)
-    this._state.actions.updateHover(null, pane?.id || null)
+    const axisId = pane === null ? null : this.chart.axes.hitTest(pane.id, mouseX, side)
+    batch(() => {
+      this._state.actions.setAxisHover(axisId)
+      this._state.actions.setSeparatorHover(null)
+      this._state.actions.updateCrosshair(null, null, null)
+      this._state.actions.updateHover(null, pane?.id ?? null)
+    })
   }
 
   /**
@@ -889,7 +912,7 @@ export class InteractionController {
    * 若指针悬浮在 pane 分隔条上，清除十字线状态并返回 true。
    */
   private handleSeparatorHit(ctx: HoverContext): boolean {
-    this._state.actions.setRightAxisHover(null)
+    this.clearAxisHover()
     const separatorUpperPaneId = this.hitTestPaneSeparator(ctx.mouseY)
     this._state.actions.setSeparatorHover(separatorUpperPaneId)
     if (separatorUpperPaneId) {
@@ -935,8 +958,11 @@ export class InteractionController {
     const centerX = bar.kLineStartX + bar.widthLogical / 2
     const snappedX = centerX - scrollLeft
 
-    // 多轴不存在单一数值；各轴标签从同一屏幕 Y 分别反算，不能借用第一条轴。
-    const price = pane && pane.axes.length === 1 ? pane.yAxis.yToPrice(mouseY - pane.top) : null
+    // 多轴不存在单一数值；各轴标签从同一屏幕 Y 分别反算，不能借用主轴。
+    const price =
+      pane && pane.axes.length === 1 && pane.primaryAxisId !== null
+        ? pane.axis(pane.primaryAxisId).yToPrice(mouseY - pane.top)
+        : null
     this._state.actions.updateCrosshair(
       {
         x: Math.min(Math.max(snappedX, 0), plotWidth),
@@ -979,7 +1005,8 @@ export class InteractionController {
     if (!k || !pane || this.chart.axes.bindingFor(CANDLE_LAYER_ID).paneId !== pane.id) return false
 
     const localY = mouseY - pane.top
-    const axis = this.chart.axes.get(PRICE_SERIES_AXIS_ID)
+    const priceBinding = this.chart.axes.bindingFor(CANDLE_LAYER_ID)
+    const axis = this.chart.axes.get(priceBinding.axisId)
     const openY = axis.priceToY(k.open)
     const closeY = axis.priceToY(k.close)
     const highY = axis.priceToY(k.high)

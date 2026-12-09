@@ -4,10 +4,11 @@
  * 只持有 DOM 元素与几个命令端口，不读取图表状态。
  */
 
-import type { ChartDom } from '../types.js'
 import type { InteractionController } from '../../controller/interaction.js'
-import type { ViewportScrollBridge } from '../../viewport/viewportScrollBridge.js'
 import type { DrawingToolId } from '../../drawing/index.js'
+import type { AxisSide } from '../../pane/axisGroups.js'
+import type { ViewportScrollBridge } from '../../viewport/viewportScrollBridge.js'
+import type { ChartDom } from '../types.js'
 
 /** 绘图工具按下/移动/抬起的处理器；由绘图会话按当前工具提供。 */
 export interface DrawingPointerController {
@@ -53,34 +54,34 @@ export interface ChartInputDependencies {
 export class ChartInputSurface {
   private readonly pointerHandlers: Record<
     string,
-    (event: PointerEvent, isRightAxis: boolean, hadPointer: boolean) => boolean
+    (event: PointerEvent, axisSide: AxisSide | null, hadPointer: boolean) => boolean
   >
 
   constructor(private readonly deps: ChartInputDependencies) {
     this.pointerHandlers = {
-      pointerdown: (event, isRightAxis) => {
-        if (isRightAxis) this.deps.interaction.onRightAxisPointerDown(event)
+      pointerdown: (event, axisSide) => {
+        if (axisSide) this.deps.interaction.onAxisPointerDown(event, axisSide)
         else this.deps.interaction.onPointerDown(event)
         return false
       },
-      pointermove: (event, isRightAxis) => {
-        if (!isRightAxis) {
+      pointermove: (event, axisSide) => {
+        if (!axisSide) {
           this.deps.interaction.onPointerMove(event)
           return false
         }
         this.deps.clearDrawingHover()
-        this.deps.interaction.onRightAxisPointerMove(event)
+        this.deps.interaction.onAxisPointerMove(event, axisSide)
         return false
       },
-      pointerup: (event, isRightAxis, hadPointer) => {
-        if (isRightAxis) this.deps.interaction.onRightAxisPointerUp(event)
+      pointerup: (event, axisSide, hadPointer) => {
+        if (axisSide) this.deps.interaction.onAxisPointerUp(event)
         else this.deps.interaction.onPointerUp(event)
         if (hadPointer) this.deps.finishNavigation()
         return false
       },
-      pointerleave: (event, isRightAxis) => {
+      pointerleave: (event, axisSide) => {
         this.deps.clearDrawingHover()
-        if (isRightAxis) this.deps.interaction.onRightAxisPointerLeave(event)
+        if (axisSide) this.deps.interaction.onAxisPointerLeave(event, axisSide)
         else this.deps.interaction.onPointerLeave(event)
         return false
       },
@@ -96,36 +97,42 @@ export class ChartInputSurface {
   }
 
   /** 统一指针入口；绘图会话优先，其次交给交互控制器。 */
-  handlePointerEvent(
-    event: PointerEvent,
-    drawingController?: DrawingPointerController,
-  ): boolean {
+  handlePointerEvent(event: PointerEvent, drawingController?: DrawingPointerController): boolean {
     if (event.type === 'pointerdown') this.deps.stopMotion()
     // 鼠标右键与中键留给宿主上下文菜单，不进入平移或绘图会话。
     if (event.type === 'pointerdown' && event.pointerType === 'mouse' && event.button !== 0)
       return false
-    const isRightAxis = this.deps.dom.rightAxisLayer.contains(event.target as Node)
+    const axisSide = this.axisSideOf(event.target)
     const hadPointer = event.type === 'pointerup' && this.deps.interaction.isPointerDown()
     const drawingHandler = resolveDrawingPointerHandler(event, drawingController)
     if (drawingHandler?.call(drawingController, event, this.deps.dom.container)) {
       // 绘图预览只在光标工具之外呈十字线，cursor 工具保持拖拽光标。
       if (
         event.type === 'pointermove' &&
-        !isRightAxis &&
+        axisSide === null &&
         this.deps.drawingTool() !== 'cursor'
       ) {
         this.deps.interaction.onPointerMove(event)
       }
       return true
     }
-    return this.pointerHandlers[event.type]?.(event, isRightAxis, hadPointer) ?? false
+    return this.pointerHandlers[event.type]?.(event, axisSide, hadPointer) ?? false
+  }
+
+  /** 事件目标属于哪一侧轴带；绘图区返回 null。 */
+  private axisSideOf(target: EventTarget | null): AxisSide | null {
+    if (!(target instanceof Node)) return null
+    if (this.deps.dom.leftAxisLayer?.contains(target)) return 'left'
+    if (this.deps.dom.rightAxisLayer.contains(target)) return 'right'
+    return null
   }
 
   /** 滚轮：价格轴围绕价位缩放，绘图区缩放时间轴。 */
   handleWheel(event: WheelEvent): void {
     this.deps.interaction.stopInertia()
-    if (event.target instanceof Node && this.deps.dom.rightAxisLayer.contains(event.target)) {
-      this.deps.interaction.onRightAxisWheel(event)
+    const axisSide = this.axisSideOf(event.target)
+    if (axisSide) {
+      this.deps.interaction.onAxisWheel(event, axisSide)
       return
     }
     if (!this.deps.allowZoom()) return

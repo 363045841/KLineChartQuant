@@ -33,7 +33,10 @@ export interface InteractionSnapshot {
   isResizingPaneBoundary: boolean
   isHoveringPaneBoundary: boolean
   hoveredPaneBoundaryId: string | null
-  isHoveringRightAxis: boolean
+  /** 指针是否悬停在任一轴带上；左右两侧共用。 */
+  isHoveringAxis: boolean
+  /** 指针命中的轴身份；不在轴列内时为 null。 */
+  hoveredAxisId: string | null
   /** 指针悬停的绘图拖拽目标；没有悬停在任何可拖拽图元上时为 `none`。 */
   drawingHoverTarget: DrawingHoverTarget
   /** 悬停目标对应的光标；没有悬停任何目标时为 null，宿主直接透传。 */
@@ -70,7 +73,8 @@ export function createIdleInteractionSnapshot(): InteractionSnapshot {
     isResizingPaneBoundary: false,
     isHoveringPaneBoundary: false,
     hoveredPaneBoundaryId: null,
-    isHoveringRightAxis: false,
+    isHoveringAxis: false,
+    hoveredAxisId: null,
     drawingHoverTarget: 'none',
     drawingHoverCursor: null,
   }
@@ -116,7 +120,7 @@ export function createInteractionState(_deps: InteractionDeps) {
     isDragging: false,
     dragMode: 'none' as DragMode,
     hoveredSeparatorUpperPaneId: null as string | null,
-    hoveredRightAxisPaneId: null as string | null,
+    hoveredAxisId: null as string | null,
     tooltipPos: { x: 0, y: 0 },
     /** 实时绘图悬停命中：目标语义与光标一起写入，快照直接透传。 */
     hoveredDrawing: null as DrawingHoverHit | null,
@@ -139,7 +143,7 @@ export function createInteractionState(_deps: InteractionDeps) {
     const hoveredIndex = readonly.hoveredIndex()
     const dragMode = readonly.dragMode()
     const hoveredSep = readonly.hoveredSeparatorUpperPaneId()
-    const hoveredRight = readonly.hoveredRightAxisPaneId()
+    const hoveredAxisId = readonly.hoveredAxisId()
     // 拖拽期间沿用按下时冻结的命中，否则指针离开锚点会被实时命中重算成 none（光标随之落回十字线）。
     const drawingHover = readonly.drawingDragHover() ?? readonly.hoveredDrawing()
 
@@ -155,7 +159,8 @@ export function createInteractionState(_deps: InteractionDeps) {
       isResizingPaneBoundary: dragMode === 'resize-separator',
       isHoveringPaneBoundary: hoveredSep !== null,
       hoveredPaneBoundaryId: hoveredSep,
-      isHoveringRightAxis: hoveredRight !== null,
+      isHoveringAxis: hoveredAxisId !== null,
+      hoveredAxisId,
       drawingHoverTarget: drawingHover?.target ?? 'none',
       drawingHoverCursor: drawingHover?.cursor ?? null,
     }
@@ -194,7 +199,7 @@ export function createInteractionState(_deps: InteractionDeps) {
       signals.isDragging.set(false)
       signals.dragMode.set('none')
       signals.hoveredSeparatorUpperPaneId.set(null)
-      signals.hoveredRightAxisPaneId.set(null)
+      signals.hoveredAxisId.set(null)
       signals.tooltipPos.set({ x: 0, y: 0 })
       signals.hoveredDrawing.set(null)
       signals.rangeSelection.set(
@@ -286,8 +291,9 @@ export function createInteractionState(_deps: InteractionDeps) {
         signals.hoveredSeparatorUpperPaneId.set(paneId)
       },
 
-      setRightAxisHover(paneId: string | null) {
-        signals.hoveredRightAxisPaneId.set(paneId)
+      /** 指针命中的轴身份；轴列外为 null。 */
+      setAxisHover(axisId: string | null) {
+        signals.hoveredAxisId.set(axisId)
       },
 
       /**

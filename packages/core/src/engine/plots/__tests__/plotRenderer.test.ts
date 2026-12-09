@@ -12,6 +12,8 @@ import {
   createMockCanvasContext,
   type MockRenderContextOverrides,
 } from '@/engine/__tests__/helpers/renderTestKit.js'
+import { bindRenderAxis } from '@/foundation/geometry/axisBinding.js'
+import type { BoundRenderContext, RenderContext } from '@/foundation/plugin/index.js'
 import { resolveThemeColors } from '@/foundation/tokens/index.js'
 import { ScaleType } from '@/foundation/types/scaleType.js'
 import {
@@ -90,8 +92,23 @@ function paint(
     scrollLeft: 10,
     ...overrides,
   })
-  paintPlots(state, { ...context, measureContext: ctx })
-  return { ctx, context, state }
+  // 测试直接构造“已指定轴”的上下文，但不派生 GPU 帧变换：保持 CPU 投影断言。
+  const primaryAxisId = context.pane.primaryAxisId
+  if (primaryAxisId === null) throw new Error('测试上下文缺少窗格主轴')
+  const bound: BoundRenderContext = {
+    ...context,
+    axisId: primaryAxisId,
+    axis: context.pane.axis(primaryAxisId),
+  }
+  paintPlots(state, { ...bound, measureContext: ctx })
+  return { ctx, context: { ...bound, measureContext: ctx }, state }
+}
+
+/** 把测试上下文绑定到窗格主轴；绘制器只接受绑定上下文。 */
+function bindContext(context: RenderContext): BoundRenderContext {
+  const primaryAxisId = context.pane.primaryAxisId
+  if (primaryAxisId === null) throw new Error('测试上下文缺少窗格主轴')
+  return bindRenderAxis(context, primaryAxisId)
 }
 
 describe('Plot renderer', () => {
@@ -187,11 +204,11 @@ describe('Plot renderer', () => {
       if (before?.kind !== 'stroke' || after?.kind !== 'stroke') throw new Error('Expected strokes')
       expect(after.paths[0]).not.toBe(before.paths[0])
       expect(after.paths[0]![0]!.y).toBe(before.paths[0]![0]!.y + 1)
-      const nonlinearAxis = { ...context.pane.yAxis, getScaleType: () => ScaleType.Log }
+      const nonlinearAxis = { ...context.axis, getScaleType: () => ScaleType.Log }
       const nonlinear = draw({
+        dataTransform: undefined,
         pane: {
           ...context.pane,
-          yAxis: nonlinearAxis,
           axes: [{ axisId: 'main', yAxis: nonlinearAxis }],
           axis: () => nonlinearAxis,
         },
@@ -766,7 +783,7 @@ describe('Plot renderer', () => {
       range: { start: 0, end: 3 },
       kLineCenters: [5, 15, 25],
     })
-    paintPlots(state, { ...context, measureContext: ctx })
+    paintPlots(state, { ...bindContext(context), dataTransform: undefined, measureContext: ctx })
     expect(styles).toEqual(['green', 'red'])
     expect(ctx.fillRect).not.toHaveBeenCalled()
     expect(ctx.moveTo).toHaveBeenCalledWith(5, 90)
@@ -981,9 +998,8 @@ describe('Plot renderer', () => {
       const bar = context.data[1]
       if (!bar || !('close' in bar) || y === undefined || radius === undefined)
         throw new Error('缺少 Shape 绘制')
-      if (location === 'abovebar')
-        expect(y + radius).toBeLessThan(context.pane.yAxis.priceToY(bar.high))
-      else expect(y - radius).toBeGreaterThan(context.pane.yAxis.priceToY(bar.low))
+      if (location === 'abovebar') expect(y + radius).toBeLessThan(context.axis.priceToY(bar.high))
+      else expect(y - radius).toBeGreaterThan(context.axis.priceToY(bar.low))
       expect(ctx.translate).not.toHaveBeenCalled()
     },
   )

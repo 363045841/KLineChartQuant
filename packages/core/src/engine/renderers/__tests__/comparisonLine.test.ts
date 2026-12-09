@@ -1,15 +1,15 @@
 /** 验证比较绘制层消费共享投影、绘制基准线并保留行情缺口。 */
 import { describe, expect, it } from 'vitest'
 import {
+  createMockBoundRenderContext,
   createMockCanvasContext,
-  createMockRenderContext,
 } from '@/engine/__tests__/helpers/renderTestKit'
 import { createComparisonLineLayer, strokeStrip } from '../comparisonLine'
 
 describe('比较视图绘制', () => {
   it('绘制贯穿视图的基准线，并把延迟起点绘制到同一高度', () => {
     const ctx = createMockCanvasContext()
-    const context = createMockRenderContext({
+    const context = createMockBoundRenderContext({
       ctx,
       pane: { yAxis: { priceToY: (price) => price } },
       dataView: 'kline',
@@ -59,7 +59,7 @@ describe('比较视图绘制', () => {
     '没有投影时不绘制：%s',
     (dataView) => {
       const ctx = createMockCanvasContext()
-      const context = createMockRenderContext({ ctx, dataView })
+      const context = createMockBoundRenderContext({ ctx, dataView })
       createComparisonLineLayer('main').paint({ ...context, paneId: 'main', clear: false })
       expect(ctx.save).not.toHaveBeenCalled()
     },

@@ -11,12 +11,11 @@ function createHarness() {
     panes: [],
     axes: new Map(),
     indicators: { instances: [], colors: resolveThemeColors('dark', true), definitionRevision: 0 },
-    ranges: {},
     pricePaneId: 'main',
-    leftAxisVisible: false,
     layoutOptions: {},
   })
   const deps = {
+    synchronizeAxes: vi.fn<RuntimeProjectionDependencies['synchronizeAxes']>(),
     capture: () => state(),
     projectPanes: vi.fn<RuntimeProjectionDependencies['projectPanes']>(),
     projectAxes: vi.fn<RuntimeProjectionDependencies['projectAxes']>(),
@@ -32,19 +31,18 @@ function createHarness() {
 describe('RuntimeProjectionCoordinator', () => {
   it('settles writes during commit before drawing and keeps tracking subsequent changes', () => {
     const harness = createHarness()
-    harness.deps.projectAxes.mockImplementation(() => {
-      if (!harness.state.peek().leftAxisVisible)
-        harness.state.set({ ...harness.state.peek(), leftAxisVisible: true })
-    })
     harness.deps.requestDraw.mockImplementation(() => {
       expect(harness.deps.configureAxes).toHaveBeenLastCalledWith(harness.state.peek())
     })
     harness.coordinator.start()
     expect(harness.deps.requestDraw).toHaveBeenCalledOnce()
-    harness.state.set({ ...harness.state.peek(), ranges: {} })
+    harness.state.set({ ...harness.state.peek(), panes: [{ id: 'main', ratio: 1 }] })
     expect(harness.deps.requestDraw).toHaveBeenCalledTimes(2)
     harness.coordinator.dispose()
-    harness.state.set({ ...harness.state.peek(), ranges: {} })
+    harness.state.set({
+      ...harness.state.peek(),
+      panes: [{ id: 'main', ratio: 0.5 }],
+    })
     expect(harness.deps.requestDraw).toHaveBeenCalledTimes(2)
   })
 

@@ -28,7 +28,11 @@ import { projectOhlc } from '@/engine/renderers/ohlcGeometry/impl/projectOhlc.js
 import type { OhlcGeometryInput, OhlcRect } from '@/engine/renderers/ohlcGeometry/types.js'
 import { calcBarLeftPx } from '@/engine/viewport/klineConfig.js'
 import { slotWorldX } from '@/engine/viewport/slotGrid.js'
-import type { PrimitiveRenderContext, RenderContext } from '@/foundation/plugin/index.js'
+import type {
+  BoundPrimitiveRenderContext,
+  BoundRenderAxis,
+  RenderContext,
+} from '@/foundation/plugin/index.js'
 import { RENDERER_PRIORITY } from '@/foundation/plugin/index.js'
 import { ChartDataViewId } from '@/foundation/types/chartView.js'
 import { worldXToScreenX } from '@/foundation/utils/pixelAlign.js'
@@ -138,7 +142,7 @@ const MARKER_BAR_GAP = 4
 const EMPTY_POINTS: ReadonlyMap<number, Point> = new Map()
 
 /** 相对定位锚定的 bar 极值；时间轴数据没有 OHLC，只有 price。 */
-function barAnchorPrice(bar: PrimitiveRenderContext['data'][number], above: boolean): number {
+function barAnchorPrice(bar: BoundPrimitiveRenderContext['data'][number], above: boolean): number {
   if (!('close' in bar)) return bar.price
   return above ? bar.high : bar.low
 }
@@ -148,11 +152,11 @@ function barMarkerY(
   above: boolean,
   index: number,
   glyph: MarkerGlyph,
-  context: PrimitiveRenderContext,
+  context: BoundPrimitiveRenderContext,
 ): number | undefined {
   const bar = context.data[index]
   if (!bar) return undefined
-  const anchor = context.pane.yAxis.priceToY(barAnchorPrice(bar, above))
+  const anchor = context.axis.priceToY(barAnchorPrice(bar, above))
   return above ? anchor - MARKER_BAR_GAP - glyph.bottom : anchor + MARKER_BAR_GAP - glyph.top
 }
 
@@ -162,9 +166,9 @@ function markerY(
   value: number,
   index: number,
   glyph: MarkerGlyph,
-  context: PrimitiveRenderContext,
+  context: BoundPrimitiveRenderContext,
 ): number | undefined {
-  const axis = context.pane.yAxis
+  const axis = context.axis
   switch (location) {
     case 'absolute':
       return axis.priceToY(value)
@@ -186,7 +190,7 @@ function barValue(plot: ScalarPlot, index: number): number | undefined {
 }
 
 /** 把 K 线下标投影到屏幕 X；内联查表并预计算外推步长，避免每个点分配参数对象。 */
-function projectX(index: number, context: PrimitiveRenderContext): number | null {
+function projectX(index: number, context: BoundPrimitiveRenderContext): number | null {
   const centers = context.kLineCenters
   if (!Number.isFinite(index) || centers.length === 0) return null
   const center = centers[index - context.range.start]
@@ -197,7 +201,7 @@ function projectX(index: number, context: PrimitiveRenderContext): number | null
 }
 
 /** K 线视图从连续槽位网格取 X，避免用量化后的相邻中心反推槽距。 */
-function projectKLineGridX(index: number, context: PrimitiveRenderContext): number {
+function projectKLineGridX(index: number, context: BoundPrimitiveRenderContext): number {
   // 槽位网格由帧准备阶段给出，逐点重建会重复派生物理像素参数。
   const grid = context.slotGrid
   return (
@@ -209,7 +213,7 @@ function projectKLineGridX(index: number, context: PrimitiveRenderContext): numb
 function interpolateCenter(
   centers: readonly number[],
   offset: number,
-  context: PrimitiveRenderContext,
+  context: BoundPrimitiveRenderContext,
 ): number | null {
   const lower = Math.floor(offset)
   if (lower >= 0 && lower + 1 < centers.length) {
@@ -232,13 +236,13 @@ function interpolateCenter(
 function projectPricePoint(
   plot: LineSeriesPlot | HistogramPlot | ColumnsPlot | PointsPlot,
   index: number,
-  context: PrimitiveRenderContext,
+  context: BoundPrimitiveRenderContext,
 ): Point | undefined {
   const value = barValue(plot, index)
   if (value === undefined) return undefined
   const x = plot.kind === 'columns' ? slotWorldX(context.slotGrid, index) : projectX(index, context)
   if (x === null) return undefined
-  const y = context.pane.yAxis.priceToY(value)
+  const y = context.axis.priceToY(value)
   return Number.isFinite(y) ? { x, y } : undefined
 }
 
@@ -247,7 +251,7 @@ function projectMarkerPoint(
   location: ShapePlot['location'],
   value: number,
   index: number,
-  context: PrimitiveRenderContext,
+  context: BoundPrimitiveRenderContext,
   glyph: MarkerGlyph,
 ): Point | undefined {
   const x = projectX(index, context)
@@ -257,7 +261,11 @@ function projectMarkerPoint(
 }
 
 /** 只遍历投影窗口与序列的交集；位移后的未来点也由同一窗口裁剪。 */
-function* plotIndices(plot: Plot, context: PrimitiveRenderContext, margin = 0): Iterable<number> {
+function* plotIndices(
+  plot: Plot,
+  context: BoundPrimitiveRenderContext,
+  margin = 0,
+): Iterable<number> {
   for (
     let index = Math.max(0, context.range.start - margin);
     index < Math.min(context.range.end + margin, plotIndexEnd(plot));
@@ -267,14 +275,14 @@ function* plotIndices(plot: Plot, context: PrimitiveRenderContext, margin = 0): 
 }
 
 /** 折线的投影边距：半屏，足够覆盖纯滚动而不会把整段历史重新三角化。 */
-function lineMargin(context: PrimitiveRenderContext): number {
+function lineMargin(context: BoundPrimitiveRenderContext): number {
   return Math.max(2, Math.ceil(context.kLineCenters.length / 2))
 }
 
 /** 逐 bar 投影并收集有点位的下标。 */
 function projectPoints(
   plot: Plot,
-  context: PrimitiveRenderContext,
+  context: BoundPrimitiveRenderContext,
   project: (index: number) => Point | undefined,
   margin = 0,
 ): Map<number, Point> {
@@ -335,7 +343,7 @@ function breakLineOnMissing(state: LineSegmentState, plot: LineSeriesPlot): void
 /** 折线与阶梯线共用批次构建；BR 在空点处断开，颜色变化时共享前一有效端点。 */
 function buildLineSegments(
   plot: LineSeriesPlot,
-  context: PrimitiveRenderContext,
+  context: BoundPrimitiveRenderContext,
   getPoint: (index: number) => Point | undefined,
   margin: number,
 ): LineBatch[] {
@@ -363,11 +371,11 @@ function buildLineSegments(
 /** Histogram 的固定像素宽度矩形；不参与 Columns 的槽位填充规则。 */
 function buildHistogramRects(
   plot: HistogramPlot,
-  context: PrimitiveRenderContext,
+  context: BoundPrimitiveRenderContext,
   points: ReadonlyMap<number, Point>,
 ): RectBatch[] {
   const batches = new Map<string, RectBatch>()
-  const baselineY = context.pane.yAxis.priceToY(plot.baseline)
+  const baselineY = context.axis.priceToY(plot.baseline)
   if (!Number.isFinite(baselineY)) return []
   const widthPx = Math.max(1, Math.round(histogramWidth(plot.size) * context.dpr))
   for (let index = context.range.start; index < context.range.end; index++) {
@@ -397,7 +405,7 @@ function buildHistogramRects(
 /** Plot 投影器统一签名。 */
 type PlotProjector = (
   plot: Plot,
-  context: PrimitiveRenderContext,
+  context: BoundPrimitiveRenderContext,
   needsPoints: boolean,
 ) => PlotProjection
 
@@ -413,7 +421,7 @@ function isLineSeriesPlot(plot: Plot): plot is LineSeriesPlot {
 
 function projectLineProjection(
   plot: Plot,
-  context: PrimitiveRenderContext,
+  context: BoundPrimitiveRenderContext,
   needsPoints: boolean,
   dataSpace = false,
 ): PlotProjection {
@@ -446,7 +454,7 @@ function projectLineProjection(
 
 function projectOhlcProjection(
   plot: Plot,
-  context: PrimitiveRenderContext,
+  context: BoundPrimitiveRenderContext,
   _needsPoints: boolean,
 ): PlotProjection {
   if (plot.kind !== 'candle' && plot.kind !== 'bar') throw new TypeError('Expected OHLC plot')
@@ -455,7 +463,7 @@ function projectOhlcProjection(
 
 function projectColumnsProjection(
   plot: Plot,
-  context: PrimitiveRenderContext,
+  context: BoundPrimitiveRenderContext,
   _needsPoints: boolean,
 ): PlotProjection {
   if (plot.kind !== 'columns') throw new TypeError('Expected columns plot')
@@ -465,7 +473,7 @@ function projectColumnsProjection(
 
 function projectHistogramProjection(
   plot: Plot,
-  context: PrimitiveRenderContext,
+  context: BoundPrimitiveRenderContext,
   _needsPoints: boolean,
 ): PlotProjection {
   if (plot.kind !== 'histogram') throw new TypeError('Expected histogram plot')
@@ -475,7 +483,7 @@ function projectHistogramProjection(
 
 function projectPointsProjection(
   plot: Plot,
-  context: PrimitiveRenderContext,
+  context: BoundPrimitiveRenderContext,
   _needsPoints: boolean,
 ): PlotProjection {
   if (plot.kind !== 'points') throw new TypeError('Expected points plot')
@@ -485,7 +493,7 @@ function projectPointsProjection(
 
 function projectMarkerProjection(
   plot: Plot,
-  context: PrimitiveRenderContext,
+  context: BoundPrimitiveRenderContext,
   _needsPoints: boolean,
 ): PlotProjection {
   if (plot.kind !== 'shape' && plot.kind !== 'char' && plot.kind !== 'arrow') {
@@ -512,7 +520,7 @@ const PLOT_PROJECTORS: Record<Plot['kind'], PlotProjector> = {
 /** 投影单个 Plot；每种 kind 只构建自己绘制所需的数据。 */
 function projectPlot(
   plot: Plot,
-  context: PrimitiveRenderContext,
+  context: BoundPrimitiveRenderContext,
   needsPoints: boolean,
 ): PlotProjection {
   return PLOT_PROJECTORS[plot.kind](plot, context, needsPoints)
@@ -536,7 +544,7 @@ function markerLocation(plot: MarkerProjection['plot'], value: number): ShapePlo
 /** 统一构建标记；相对定位过滤 0，绝对坐标保留 0。 */
 function projectMarkers(
   plot: MarkerProjection['plot'],
-  context: PrimitiveRenderContext,
+  context: BoundPrimitiveRenderContext,
 ): MarkerProjection {
   const points = new Map<number, MarkerPoint>()
   const glyphFor = markerGlyphFactory(plot, context)
@@ -574,7 +582,7 @@ function arrowHeight(plot: ArrowPlot, value: number, maximum: number): number {
 /** 固定字形只测量一次，箭头按全列幅度生成每个点的字形。 */
 function markerGlyphFactory(
   plot: MarkerProjection['plot'],
-  context: PrimitiveRenderContext,
+  context: BoundPrimitiveRenderContext,
 ): (value: number) => MarkerGlyph {
   if (plot.kind === 'arrow') {
     const maximum = arrowMagnitude(plot)
@@ -603,7 +611,7 @@ function resolveFill(fill: PlotFill, from: PlotProjection, to: PlotProjection): 
 /** 统一选择填充连通分量的坐标空间，再按各图形的真实几何输入复用。 */
 function collectGeometry(
   state: PlotRenderState,
-  context: PrimitiveRenderContext,
+  context: BoundPrimitiveRenderContext,
   cache = createPlotProjectionCache(),
 ): PlotGeometry {
   // 填充只按 id 引用两端，先收集引用集合，未被引用的线不必保留点表。
@@ -651,7 +659,7 @@ function createPlotProjectionCache() {
   return {
     project(
       plot: Plot,
-      context: PrimitiveRenderContext,
+      context: BoundPrimitiveRenderContext,
       needsPoints: boolean,
       space: 'data' | ProjectionRevision,
     ): PlotProjection {
@@ -710,7 +718,7 @@ function createPlotProjectionCache() {
 }
 
 /** 绘制一个指标实例的全部填充、参考线和 Plot；几何按当前帧即时投影。 */
-export function paintPlots(state: PlotRenderState, context: PrimitiveRenderContext): void {
+export function paintPlots(state: PlotRenderState, context: BoundPrimitiveRenderContext): void {
   paintGeometry(state, context, collectGeometry(state, context))
 }
 
@@ -739,12 +747,12 @@ function paintFillBands(
 function paintGuideFills(
   commands: PaintPrimitive[],
   bands: PlotRenderState['guideFills'],
-  context: PrimitiveRenderContext,
+  context: BoundPrimitiveRenderContext,
 ): void {
   for (const band of bands) {
     if (!band.visible) continue
-    const fromY = context.pane.yAxis.priceToY(band.from)
-    const toY = context.pane.yAxis.priceToY(band.to)
+    const fromY = context.axis.priceToY(band.from)
+    const toY = context.axis.priceToY(band.to)
     if (!Number.isFinite(fromY) || !Number.isFinite(toY)) continue
     const height = Math.abs(fromY - toY)
     if (height <= 0) continue
@@ -763,10 +771,10 @@ function paintGuideFills(
 function paintGuides(
   commands: PaintPrimitive[],
   guides: PlotRenderState['guides'],
-  context: PrimitiveRenderContext,
+  context: BoundPrimitiveRenderContext,
 ): void {
   for (const guide of guides) {
-    const y = context.pane.yAxis.priceToY(guide.value)
+    const y = context.axis.priceToY(guide.value)
     if (!Number.isFinite(y)) continue
     commands.push({
       kind: 'stroke',
@@ -787,7 +795,7 @@ function paintGuides(
 type ProjectionPainter = (
   commands: PaintPrimitive[],
   projection: PlotProjection,
-  context: PrimitiveRenderContext,
+  context: BoundPrimitiveRenderContext,
   offsetX: number,
 ) => void
 
@@ -795,7 +803,7 @@ type ProjectionPainter = (
 function paintLineProjection(
   commands: PaintPrimitive[],
   projection: PlotProjection,
-  _context: PrimitiveRenderContext,
+  _context: BoundPrimitiveRenderContext,
   offsetX: number,
 ): void {
   if (projection.kind !== 'line') throw new TypeError('Expected line projection')
@@ -818,7 +826,7 @@ function paintLineProjection(
 function paintColumnsProjection(
   commands: PaintPrimitive[],
   projection: PlotProjection,
-  context: PrimitiveRenderContext,
+  context: BoundPrimitiveRenderContext,
 ): void {
   if (projection.kind !== 'columns') throw new TypeError('Expected columns projection')
   commands.push(...projectColumnPrimitives(projection.plot, projection.points, context))
@@ -828,7 +836,7 @@ function paintColumnsProjection(
 function paintBarProjection(
   commands: PaintPrimitive[],
   projection: PlotProjection,
-  context: PrimitiveRenderContext,
+  context: BoundPrimitiveRenderContext,
 ): void {
   if (
     projection.kind !== 'histogram' &&
@@ -846,7 +854,7 @@ function paintBarProjection(
 function paintPointsProjection(
   commands: PaintPrimitive[],
   projection: PlotProjection,
-  context: PrimitiveRenderContext,
+  context: BoundPrimitiveRenderContext,
 ): void {
   if (projection.kind !== 'points') throw new TypeError('Expected points projection')
   for (const [index, point] of projection.points) {
@@ -864,7 +872,7 @@ function paintPointsProjection(
 function paintMarkerProjection(
   commands: PaintPrimitive[],
   projection: PlotProjection,
-  context: PrimitiveRenderContext,
+  context: BoundPrimitiveRenderContext,
 ): void {
   if (projection.kind !== 'shape' && projection.kind !== 'char' && projection.kind !== 'arrow') {
     throw new TypeError('Expected marker projection')
@@ -899,7 +907,7 @@ const PROJECTION_PAINTERS: Record<PlotProjection['kind'], ProjectionPainter> = {
 function paintProjection(
   commands: PaintPrimitive[],
   projection: PlotProjection,
-  context: PrimitiveRenderContext,
+  context: BoundPrimitiveRenderContext,
   offsetX: number,
 ): void {
   if (!projection.plot.visible) return
@@ -909,7 +917,7 @@ function paintProjection(
 /** 用一帧几何绘制填充、参考线和 Plot；几何已由调用方投影完成。 */
 function paintGeometry(
   state: PlotRenderState,
-  context: PrimitiveRenderContext,
+  context: BoundPrimitiveRenderContext,
   geometry: PlotGeometry,
 ): void {
   const commands: PaintPrimitive[] = []
@@ -940,8 +948,8 @@ function buildOhlcPointGeometry(
   plot: OhlcPlot,
   point: NonNullable<OhlcPlot['data'][number]>,
   center: number,
-  context: PrimitiveRenderContext,
-  axis: PrimitiveRenderContext['pane']['yAxis'],
+  context: BoundPrimitiveRenderContext,
+  axis: BoundRenderAxis['axis'],
 ): ReturnType<typeof projectOhlc> | null {
   const openY = axis.priceToY(point.open)
   const highY = axis.priceToY(point.high)
@@ -974,7 +982,7 @@ function appendOhlcBatches(
 }
 
 /** 按部分与颜色汇聚 OHLC 矩形；同色批次一次提交给现有 GPU/Canvas 绘制链路。 */
-function projectOhlcPlot(plot: OhlcPlot, context: PrimitiveRenderContext): OhlcProjection {
+function projectOhlcPlot(plot: OhlcPlot, context: BoundPrimitiveRenderContext): OhlcProjection {
   const batches = new Map<string, { color: string; values: number[] }>()
   /** null 隐藏对应部分，颜色本身携带透明度。 */
   function append(part: string, color: string | null, rects: readonly OhlcRect[]): void {
@@ -991,7 +999,7 @@ function projectOhlcPlot(plot: OhlcPlot, context: PrimitiveRenderContext): OhlcP
     const point = plotPointAt(plot, index)
     const center = projectX(index, context)
     if (!point || center === null) continue
-    const geometry = buildOhlcPointGeometry(plot, point, center, context, context.pane.yAxis)
+    const geometry = buildOhlcPointGeometry(plot, point, center, context, context.axis)
     if (!geometry) continue
     appendOhlcBatches(append, point, geometry)
   }

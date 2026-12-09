@@ -6,8 +6,8 @@
 
 ## 问题
 
-- **重复定义**：`ScaleMode`（scale）、`ScaleType`（engine）、`PriceScaleTypeSetting` / `RightAxisTypeSetting`（config）、plugin 内联联合各自声明同一组字符串。
-- **字面量比较**：`createPriceScale`、`engine/scale/impl/scale_Y/priceScale`、`tickPosition`、`chart`、`candle`、`chartPaneLayout`、`chartRenderer`、`indicator_scale`、`axisSettings`、`chartSettings` 均直接写 `'log'` / `'linear'` / `'percent'`。
+- **重复定义**：`ScaleMode`（scale）、`ScaleType`（engine）、plugin 内联联合各自声明同一组字符串。
+- **字面量比较**：`createPriceScale`、`engine/scale/impl/scale_Y/priceScale`、`tickPosition`、`chart`、`candle`、`chartPaneLayout`、`chartRenderer`、`indicator_scale`、`chartSettings` 均直接写 `'log'` / `'linear'` / `'percent'`。
 - 违反仓库「禁止硬编码字符串」「单一事实来源」约定。
 
 ## 决策
@@ -22,7 +22,7 @@ export const AXIS_TYPE_NONE = 'none' as const
 export type AxisType = ScaleType | typeof AXIS_TYPE_NONE
 ```
 
-- 取值定义收敛到本文件；`ScaleMode` / `PriceScaleTypeSetting` / `RightAxisTypeSetting` / plugin 契约全部从它派生。
+- 取值定义收敛到本文件；`ScaleMode` 与 plugin 契约全部从它派生。
 - 所有运行时比较改用 `ScaleType.Xxx`，默认值与兜底值同样引用常量。
 - 不保留旧 `tickPosition.ts` 的 `ScaleType` 再导出，6 个引用点直接改为从词汇表导入，避免兼容层。
 

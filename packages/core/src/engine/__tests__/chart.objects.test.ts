@@ -2,9 +2,12 @@
 /** 图元对象与系统对象的投影、命令路由、撤销重做与绘图会话回归。 */
 import { describe, expect, it } from 'vitest'
 import { createTrendLine } from '../drawing/__tests__/helpers/drawingTestKit'
-import { indicatorLayerId, registerPlotDefinition } from '../indicators/__tests__/helpers/plotIndicatorTestKit'
+import {
+  indicatorLayerId,
+  registerPlotDefinition,
+} from '../indicators/__tests__/helpers/plotIndicatorTestKit'
+import { priceAxisId } from '../pane/axisGroups.js'
 import { MAIN_PANE_ID } from '../pane/types'
-import { PRICE_SERIES_AXIS_ID } from '../renderers/rendererIds.js'
 import { installChartTestHooks, mountChart } from './helpers/chartLifecycleTestKit'
 
 describe('Chart drawing and system objects', () => {
@@ -84,7 +87,7 @@ describe('Chart drawing and system objects', () => {
       for (const id of layerIds) expect(chart.getRenderer(id)?.pane).toBe(paneId)
       expect(chart.axes.bindingFor('plugin:candle')).toMatchObject({
         paneId,
-        axisId: PRICE_SERIES_AXIS_ID,
+        axisId: priceAxisId(paneId),
       })
       expect(chart.panes.hasPane(MAIN_PANE_ID)).toBe(false)
 
@@ -186,13 +189,9 @@ describe('Chart drawing and system objects', () => {
       const indicatorId = chart.indicators.add(definitionId)
       if (indicatorId === null) throw new Error('indicator missing')
       const layerId = indicatorLayerId(definitions, definitionId, MAIN_PANE_ID, indicatorId)
-      expect(chart.getRenderer(row.objectId)!.z).toBeGreaterThan(
-        chart.getRenderer(layerId)!.z,
-      )
+      expect(chart.getRenderer(row.objectId)!.z).toBeGreaterThan(chart.getRenderer(layerId)!.z)
       expect(commands.move({ kind: 'pane', paneId: MAIN_PANE_ID, index: 0 })).toBe(true)
-      expect(chart.getRenderer(row.objectId)!.z).toBeLessThan(
-        chart.getRenderer(layerId)!.z,
-      )
+      expect(chart.getRenderer(row.objectId)!.z).toBeLessThan(chart.getRenderer(layerId)!.z)
     } finally {
       await chart.destroy()
     }

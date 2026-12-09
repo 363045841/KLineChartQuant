@@ -3,17 +3,17 @@
  *
  * 设计决策：
  * - 使用 Readonly<T> 类型标注而非 Object.freeze，避免热路径上的运行时开销
- * - yAxis 方法通过闭包包装，隔离原始函数引用
+ * - 轴通过身份读取；Pane 不再提供“唯一那一根轴”的隐式入口
  * - axes 由框架派生，插件只读
  */
 
 import { GENERIC_ERROR_CODES, KLineChartError } from '@/errors.js'
-import type { PaneCapabilities, PaneInfo } from '../types.js'
+import type { PaneAxisInfo, PaneCapabilities, PaneInfo } from '../types.js'
 
-type AxisLike = PaneInfo['yAxis']
+type AxisLike = PaneAxisInfo
 
 /** 把一条轴包装成只读视图。 */
-function wrapAxis(axis: AxisLike): PaneInfo['yAxis'] {
+function wrapAxis(axis: AxisLike): PaneAxisInfo {
   return {
     priceToY: (price) => axis.priceToY(price),
     yToPrice: (y) => axis.yToPrice(y),
@@ -30,15 +30,15 @@ function wrapAxis(axis: AxisLike): PaneInfo['yAxis'] {
   }
 }
 
+/** 把运行时 Pane 投影成插件可见的只读 PaneInfo。 */
 export function wrapPaneInfo(pane: {
   id: string
   capabilities: PaneCapabilities
   top: number
   height: number
-  yAxis: AxisLike
+  primaryAxisId: string | null
   axes: ReadonlyArray<{ readonly axisId: string; readonly yAxis: AxisLike }>
   objectAxis(objectId: string): string | null
-  priceRange: PaneInfo['priceRange']
 }): Readonly<PaneInfo> {
   const axes = pane.axes.map((axis) => ({
     axisId: axis.axisId,
@@ -50,9 +50,7 @@ export function wrapPaneInfo(pane: {
     capabilities: { ...pane.capabilities },
     top: pane.top,
     height: pane.height,
-    get yAxis() {
-      return wrapAxis(pane.yAxis)
-    },
+    primaryAxisId: pane.primaryAxisId,
     axes,
     axis: (axisId) => {
       const axis = byId.get(axisId)
@@ -64,8 +62,5 @@ export function wrapPaneInfo(pane: {
       return axis
     },
     objectAxis: (objectId) => pane.objectAxis(objectId),
-    get priceRange() {
-      return pane.priceRange
-    },
   }
 }

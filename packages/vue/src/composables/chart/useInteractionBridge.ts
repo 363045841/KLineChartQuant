@@ -63,7 +63,7 @@ function applyStage(
   if (stage) stage.style.cursor = drawingDragging ? dragCursor : ''
   stage?.classList.toggle('is-resizing-pane', next.isResizingPaneBoundary)
   stage?.classList.toggle('is-hovering-pane-separator', next.isHoveringPaneBoundary)
-  stage?.classList.toggle('is-hovering-right-axis', next.isHoveringRightAxis)
+  stage?.classList.toggle('is-hovering-axis', next.isHoveringAxis)
   stage?.classList.toggle('is-hovering-kline', next.hoveredIndex !== null)
   stage?.querySelectorAll<HTMLElement>('.pane-separator-line').forEach((line) => {
     line.classList.toggle('is-active', line.dataset.paneId === next.hoveredPaneBoundaryId)

@@ -2,7 +2,10 @@
 
 import { submitPrimitives } from '@/rendering/primitives/impl/paint.js'
 import { makePluginLayerId } from '../../foundation/plugin/impl/rendererLayerId.js'
-import type { RenderContext } from '../../foundation/plugin/index.js'
+import type {
+  BoundPrimitiveRenderContext,
+  BoundRenderContext,
+} from '../../foundation/plugin/index.js'
 import { RENDERER_PRIORITY } from '../../foundation/plugin/index.js'
 import { resolveThemeColors } from '../../foundation/tokens/index.js'
 import { ChartDataViewId } from '../../foundation/types/chartView.js'
@@ -23,13 +26,13 @@ interface LastPriceInfo {
  * @param context 当前渲染上下文
  * @returns 最新价信息；无数据或价格不在显示范围内时为 null
  */
-function getLastPriceInfo(context: Omit<RenderContext, 'ctx'>): LastPriceInfo | null {
-  const { pane, data } = context
+function getLastPriceInfo(context: BoundPrimitiveRenderContext): LastPriceInfo | null {
+  const { axis, data } = context
   const klineData = data as KLineData[]
   const last = klineData[klineData.length - 1]
   if (!last) return null
 
-  const displayRange = pane.yAxis.getDisplayRange()
+  const displayRange = axis.getDisplayRange()
   if (last.close < displayRange.minPrice || last.close > displayRange.maxPrice) return null
 
   // 涨跌以前收为基准；无前收（仅一根 K 线）时回退到当根开盘价。
@@ -39,7 +42,7 @@ function getLastPriceInfo(context: Omit<RenderContext, 'ctx'>): LastPriceInfo | 
   return {
     price: last.close,
     timestamp: last.timestamp,
-    y: Math.round(pane.yAxis.priceToY(last.close)),
+    y: Math.round(axis.priceToY(last.close)),
     isUp: last.close >= baseline,
   }
 }
@@ -52,7 +55,7 @@ const LAST_PRICE_LINE_DASH = [1, 3]
  *
  * @param paneId 所属 Pane
  */
-export function createLastPriceLineLayer(paneId: string): Layer<RenderContext> {
+export function createLastPriceLineLayer(paneId: string): Layer<BoundRenderContext> {
   return {
     kind: 'draw-list',
     id: makePluginLayerId('lastPriceLine'),

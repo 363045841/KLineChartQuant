@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createPaneState } from '../paneState'
 
-/** 布局独立于指标目录与执行环境。 */
+/** 布局独立于指标目录与轴配置。 */
 function createState() {
   return createPaneState()
 }
@@ -27,9 +27,7 @@ describe('paneState', () => {
 
     expect(m.readonly.paneRatios()).toEqual({ main: 1 })
     expect(m.readonly.paneSpecs()).toEqual([{ id: 'main', ratio: 1 }])
-    for (const s of snaps) {
-      expect(s).toEqual({ ratios: 1, specs: 1 })
-    }
+    for (const snapshot of snaps) expect(snapshot).toEqual({ ratios: 1, specs: 1 })
   })
 
   it('commitLayout copies ratios and specs', () => {
@@ -41,40 +39,7 @@ describe('paneState', () => {
     expect(m.readonly.paneSpecs()[0]?.ratio).toBe(1)
   })
 
-  it('commitLayout does not invent scale types for new panes', () => {
-    const m = createState()
-    m.actions.commitLayout([{ id: 'main', ratio: 1 }])
-    expect(m.readonly.paneScaleTypes.peek().has('main')).toBe(false)
-  })
-
-  it('setPaneScaleType / replacePaneScaleTypes / removePaneScaleType', () => {
-    const m = createState()
-    m.actions.commitLayout([
-      { id: 'main', ratio: 1 },
-      { id: 'MACD', ratio: 1 },
-    ])
-    m.actions.setPaneScaleType('main', 'log')
-    expect(m.readonly.paneScaleTypes.peek().get('main')).toBe('log')
-    m.actions.replacePaneScaleTypes(new Map([['main', 'percent']]))
-    expect(m.readonly.paneScaleTypes.peek().get('main')).toBe('percent')
-    expect(m.readonly.paneScaleTypes.peek().has('MACD')).toBe(false)
-    m.actions.removePaneScaleType('main')
-    expect(m.readonly.paneScaleTypes.peek().has('main')).toBe(false)
-  })
-
-  it('commitLayout preserves existing scale types for surviving panes only', () => {
-    const m = createState()
-    m.actions.commitLayout([{ id: 'main', ratio: 1 }])
-    m.actions.setPaneScaleType('main', 'log')
-    m.actions.commitLayout([
-      { id: 'main', ratio: 0.75 },
-      { id: 'RSI', ratio: 0.25 },
-    ])
-    expect(m.readonly.paneScaleTypes.peek().get('main')).toBe('log')
-    expect(m.readonly.paneScaleTypes.peek().has('RSI')).toBe(false)
-  })
-
-  it('restores independent layouts for kline and timeshare workspaces', () => {
+  it('restores independent pane layouts for kline and timeshare workspaces', () => {
     const m = createState()
     m.actions.restoreWorkspaces({
       kline: {
@@ -83,21 +48,19 @@ describe('paneState', () => {
           { id: 'main', ratio: 0.75 },
           { id: 'RSI_0', ratio: 0.25 },
         ],
-        paneScaleTypes: { main: 'log' },
+        axes: {},
       },
       timeshare: {
         instances: [],
         paneSpecs: [{ id: 'main', ratio: 1 }],
-        paneScaleTypes: { main: 'percent' },
+        axes: {},
       },
     })
 
     expect(m.readonly.paneSpecs.peek().map((spec) => spec.id)).toEqual(['main', 'RSI_0'])
     expect(m.readonly.paneRatios.peek()).toEqual({ main: 0.75, RSI_0: 0.25 })
-    expect(m.readonly.paneScaleTypes.peek().get('main')).toBe('log')
 
     m.actions.setActiveWorkspace('timeshare')
     expect(m.readonly.paneSpecs.peek()).toEqual([{ id: 'main', ratio: 1 }])
-    expect(m.readonly.paneScaleTypes.peek().get('main')).toBe('percent')
   })
 })

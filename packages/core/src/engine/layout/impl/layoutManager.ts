@@ -4,21 +4,19 @@ import {
   type DocumentStore,
 } from '../../../foundation/persistence/index.js'
 import { asReadonlySignal, batch, createSignal } from '../../../foundation/reactivity/signal.js'
-import { isDrawingsDocument } from '../../drawing/index.js'
+import { isDurableDrawingTool } from '../../drawing/index.js'
 import {
-  LAYOUT_DOCUMENT_VERSION,
+  CHART_DOCUMENT_VERSION,
   type LayoutApi,
   type LayoutArchive,
   type LayoutDocument,
   type LayoutSummary,
   type NamedLayoutDocument,
 } from '../types.js'
-import { layoutDatabase } from './layoutDatabase.js'
-import { withLegacyLayoutSymbol } from './layoutSymbol.js'
-import { migrateLayoutDocument } from './migrateLayoutDocument.js'
+import { migrateLegacyLayoutArchive } from './layoutArchiveMigration.js'
+import { chartDocumentDatabase } from './layoutDatabase.js'
+import { DEFAULT_LAYOUT_ID, DEFAULT_LAYOUT_NAME } from './layoutDefaults.js'
 
-const DEFAULT_LAYOUT_ID = 'default'
-const DEFAULT_LAYOUT_NAME = '默认布局'
 const AUTO_SAVE_DEBOUNCE_MS = 600
 /** 高频来源（视口滚动、缩放）静止多久后再比较配置。 */
 const COALESCED_CHECK_IDLE_MS = 250
@@ -28,22 +26,93 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-
-/** 具名文档的最小结构校验：版本与工作区形状；价格轴等可选字段由恢复 layer 补齐。 */
-function isNamedLayoutDocument(value: unknown): value is NamedLayoutDocument {
+/** 百分比基准：自动无值，手动必须是有限非零数值。 */
+function isAxisBase(value: unknown): boolean {
+  if (!isRecord(value)) return false
+  if (value.mode === 'auto') return true
   return (
-    isRecord(value) &&
-    value.version === LAYOUT_DOCUMENT_VERSION &&
-    typeof value.id === 'string' &&
-    typeof value.name === 'string' &&
-    isRecord(value.workspaces) &&
-    isRecord(value.panePriceAxisModes)
+    value.mode === 'manual' &&
+    typeof value.value === 'number' &&
+    Number.isFinite(value.value) &&
+    value.value !== 0
   )
 }
 
+/** 刻度配置：只有百分比携带基准。 */
+function isAxisScale(value: unknown): boolean {
+  if (!isRecord(value)) return false
+  if (value.type === 'linear' || value.type === 'log') return true
+  return value.type === 'percent' && isAxisBase(value.base)
+}
 
-/** 归档存储校验：只接受结构完整的文档，其余内容留给内存状态重建。 */
-function decodeArchive(value: unknown, legacySymbol: unknown): LayoutArchive | null {
+/** 范围配置：手动必须给出范围；null 表示等待首帧回填。 */
+function isAxisRange(value: unknown): boolean {
+  if (!isRecord(value)) return false
+  if (value.mode === 'all' || value.mode === 'bars' || value.mode === 'ratio') return true
+  if (value.mode !== 'manual') return false
+  if (value.range === null) return true
+  return (
+    isRecord(value.range) &&
+    typeof value.range.minPrice === 'number' &&
+    typeof value.range.maxPrice === 'number' &&
+    Number.isFinite(value.range.minPrice) &&
+    Number.isFinite(value.range.maxPrice) &&
+    value.range.minPrice <= value.range.maxPrice
+  )
+}
+
+/** 单条轴的完整配置校验；不完整或非法组合在存储边界被拒绝。 */
+function isAxisConfig(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    (value.side === 'left' || value.side === 'right') &&
+    isAxisScale(value.scale) &&
+    isAxisRange(value.range)
+  )
+}
+
+/** 工作区必须是新结构：实例数组、pane 数组与完整轴配置记录。 */
+function isWorkspace(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    Array.isArray(value.instances) &&
+    Array.isArray(value.paneSpecs) &&
+    isRecord(value.axes) &&
+    Object.entries(value.axes).every(
+      ([axisId, config]) => axisId.startsWith('axis:') && isAxisConfig(config),
+    )
+  )
+}
+
+/** 工具栏快照必须能被 Kernel 直接接受；未知工具在这里拒绝。 */
+function isInteraction(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    typeof value.tool === 'string' &&
+    isDurableDrawingTool(value.tool) &&
+    isRecord(value.groupMemory) &&
+    (value.magnetMode === 'off' || value.magnetMode === 'weak' || value.magnetMode === 'strong') &&
+    typeof value.continuousDrawing === 'boolean' &&
+    typeof value.globalDrawingLock === 'boolean'
+  )
+}
+
+/** 具名文档的结构校验：版本、工作区、轴覆盖与交互快照。 */
+function isNamedLayoutDocument(value: unknown): value is NamedLayoutDocument {
+  return (
+    isRecord(value) &&
+    value.version === CHART_DOCUMENT_VERSION &&
+    typeof value.id === 'string' &&
+    typeof value.name === 'string' &&
+    isRecord(value.workspaces) &&
+    isWorkspace(value.workspaces.kline) &&
+    isWorkspace(value.workspaces.timeshare) &&
+    isInteraction(value.interaction)
+  )
+}
+
+/** 归档存储校验：只接受结构完整的文档，其余内容明确拒绝。 */
+function decodeArchive(value: unknown): LayoutArchive | null {
   if (
     !isRecord(value) ||
     typeof value.activeId !== 'string' ||
@@ -53,13 +122,12 @@ function decodeArchive(value: unknown, legacySymbol: unknown): LayoutArchive | n
     return null
   const documents: Record<string, NamedLayoutDocument> = {}
   for (const [id, raw] of Object.entries(value.documents)) {
-    if (!isRecord(raw) || !isDrawingsDocument(raw) || !isRecord(raw.workspaces) || !isRecord(raw.panePriceAxisModes)) return null
-    const fromTab = id === value.activeId && raw.currentSymbol == null ? legacySymbol : undefined
-    const current = migrateLayoutDocument(raw, LAYOUT_DOCUMENT_VERSION, fromTab)
-    if (!isNamedLayoutDocument(current) || current.id !== id) return null
-    documents[id] = current
+    if (!isNamedLayoutDocument(raw) || raw.id !== id) return null
+    documents[id] = raw
   }
-  if (!Object.hasOwn(documents, DEFAULT_LAYOUT_ID) || !Object.hasOwn(documents, value.activeId)) return null
+  if (!Object.hasOwn(documents, DEFAULT_LAYOUT_ID) || !Object.hasOwn(documents, value.activeId)) {
+    return null
+  }
   return { documents, activeId: value.activeId, autoSave: value.autoSave }
 }
 
@@ -113,14 +181,14 @@ export class LayoutManager implements LayoutApi {
      * `restore: false` 时归档只作为手动保存/切换的仓库：
      * 读取但不把活动布局应用到图表，避免每次启动或标签切换产生意外覆盖。
      */
-    private readonly options: { restore?: boolean; storageId?: string; legacyLayoutSymbol?: unknown } = {},
+    private readonly options: { restore?: boolean; storageId?: string } = {},
   ) {
     this.archiveStore = createIndexedDbDocumentStore<LayoutArchive>({
-      database: layoutDatabase,
+      database: chartDocumentDatabase,
       storeName: 'layouts',
       // 每个工作区独立占用自己的归档键，避免跨工作区写入覆盖。
       key: options.storageId === undefined ? 'documents' : ['documents', options.storageId],
-      codec: { decode: (value) => decodeArchive(value, options.legacyLayoutSymbol), encode: (value) => value },
+      codec: { decode: (value) => decodeArchive(value), encode: (value) => value },
     })
     globalThis.addEventListener?.('pagehide', this.onPageHide)
   }
@@ -236,7 +304,7 @@ export class LayoutManager implements LayoutApi {
 
   /** 把文档恢复到图表；用于恢复或重载，文档由调用方或索引提供。 */
   async applyLayout(input: LayoutDocument): Promise<void> {
-    this.applySnapshot(migrateLayoutDocument(input))
+    this.applySnapshot(input)
     this.loaded = true
   }
 
@@ -258,16 +326,14 @@ export class LayoutManager implements LayoutApi {
   private async load(): Promise<NamedLayoutDocument | null> {
     if (this.archiveReady) return null
     const stored = await this.archiveStore.read()
-    const legacy = this.options.legacyLayoutSymbol
     if (stored) this.archive = stored
     else {
       this.archive = await this.archiveStore.update((current) => {
         if (current) return current
         const snapshot = this.exportLayout()
-        const document = legacy == null ? snapshot : withLegacyLayoutSymbol(snapshot, legacy)
         return {
           documents: {
-            [DEFAULT_LAYOUT_ID]: { ...document, id: DEFAULT_LAYOUT_ID, name: DEFAULT_LAYOUT_NAME },
+            [DEFAULT_LAYOUT_ID]: { ...snapshot, id: DEFAULT_LAYOUT_ID, name: DEFAULT_LAYOUT_NAME },
           },
           activeId: DEFAULT_LAYOUT_ID,
           autoSave: true,
@@ -276,7 +342,7 @@ export class LayoutManager implements LayoutApi {
     }
     this.archiveReady = true
     this.publish()
-    if (this.options.restore === false || (!stored && legacy == null)) {
+    if (this.options.restore === false || !stored) {
       this.markClean()
       return null
     }
@@ -290,6 +356,7 @@ export class LayoutManager implements LayoutApi {
    */
   initialize(): Promise<void> {
     return this.run(async () => {
+      await this.migrateLegacyArchive()
       const active = await this.load()
       if (!active) {
         this.loaded = true
@@ -299,6 +366,23 @@ export class LayoutManager implements LayoutApi {
       this.loaded = true
       this.markClean()
     }).catch((error: unknown) => this.reportError(error, '布局读取失败'))
+  }
+
+  /**
+   * 旧 v8 / v1 归档一次性翻译成 v2，写进当前库。
+   *
+   * 迁移失败不阻断启动：旧记录保留，当前库没有 v2 时由 load 创建默认归档。
+   */
+  private async migrateLegacyArchive(): Promise<void> {
+    try {
+      await migrateLegacyLayoutArchive({
+        target: this.archiveStore,
+        ...(this.options.storageId === undefined ? {} : { storageId: this.options.storageId }),
+        report: (error) => this.reportError(error, '旧布局迁移失败'),
+      })
+    } catch (error) {
+      this.reportError(error, '旧布局迁移失败')
+    }
   }
 
   /** 配置按防抖写回，品种切换立即入队，缩短窗口移交前的保存间隔。 */

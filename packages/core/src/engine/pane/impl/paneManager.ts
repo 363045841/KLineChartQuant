@@ -6,7 +6,6 @@
  */
 
 import { GENERIC_ERROR_CODES, KLineChartError } from '@/errors.js'
-import { objectAxisId } from '@/foundation/geometry/axisBinding.js'
 import { batch } from '../../../foundation/reactivity/signal.js'
 import { generateUUID } from '../../../foundation/utils/uuid.js'
 import { resolveDefinitionDefaultInputs } from '../../indicators/defaultInputs.js'
@@ -167,8 +166,6 @@ export class PaneManager {
       )
       indicator.actions.applyPaneInstanceOrder(resolved.paneId, ordered)
       pane.actions.commitLayout(this.withRatios(nextSpecs, ratios))
-      if (!nextSpecs.some((spec) => spec.id === current.paneId))
-        pane.actions.removePaneScaleType(current.paneId)
     })
     return true
   }
@@ -233,10 +230,9 @@ export class PaneManager {
     })
   }
 
-  /** 删除实例自身与实例级轴偏好；布局由调用方在 batch 内统一提交。 */
+  /** 删除实例自身；轴覆盖由投影回收。 */
   private detachInstance(instanceId: string): void {
     this.dependencies.indicator.actions.removeInstance(instanceId)
-    this.dependencies.pane.actions.removePaneScaleType(objectAxisId(instanceId))
   }
 
   /** 更新实例参数、显隐、排序或定义；归属变化走 moveInstance。 */

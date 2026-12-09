@@ -19,7 +19,7 @@ function sameAxes(
   return true
 }
 
-/** 身份、显示配置和格式器共同组成一条轴声明。 */
+/** 身份、完整配置和格式器共同组成一条轴声明。 */
 function sameAxis(previous: PaneAxisSpec, next: PaneAxisSpec): boolean {
   return (
     previous.objectIds.length === next.objectIds.length &&
@@ -27,7 +27,8 @@ function sameAxis(previous: PaneAxisSpec, next: PaneAxisSpec): boolean {
     previous.paneId === next.paneId &&
     previous.axisId === next.axisId &&
     previous.visible === next.visible &&
-    previous.scaleType === next.scaleType &&
+    previous.isPriceSeries === next.isPriceSeries &&
+    previous.config === next.config &&
     previous.decimals === next.decimals &&
     previous.format === next.format
   )
@@ -70,7 +71,11 @@ export class RuntimeProjectionCoordinator {
   /** 所有依赖在同一个订阅中捕获，阶段之间没有独立订阅竞争。 */
   start(): void {
     if (this.disposeEffect !== null || this.stopped) return
-    this.disposeEffect = effect(() => this.synchronize(this.deps.capture()))
+    this.disposeEffect = effect(() => {
+      // 轴集合变化时先补齐完整配置，再由投影只读消费。
+      this.deps.synchronizeAxes()
+      this.synchronize()
+    })
   }
 
   /** 合并阶段内的绘制请求；只有完整提交成功后才能交给帧渲染器。 */
@@ -120,17 +125,12 @@ export class RuntimeProjectionCoordinator {
       previous.panes !== snapshot.panes ||
       previous.layoutOptions !== snapshot.layoutOptions
     const axesChanged = previous === null || !sameAxes(previous.axes, snapshot.axes)
-    const configurationChanged =
-      previous === null ||
-      previous.ranges !== snapshot.ranges ||
-      previous.pricePaneId !== snapshot.pricePaneId ||
-      previous.leftAxisVisible !== snapshot.leftAxisVisible
     const indicatorsChanged =
       previous === null ||
       previous.indicators.instances !== snapshot.indicators.instances ||
       previous.indicators.colors !== snapshot.indicators.colors ||
       previous.indicators.definitionRevision !== snapshot.indicators.definitionRevision
-    if (!panesChanged && !axesChanged && !configurationChanged && !indicatorsChanged) return
+    if (!panesChanged && !axesChanged && !indicatorsChanged) return
 
     if (panesChanged) this.deps.projectPanes(snapshot)
     this.deps.projectAxes(snapshot)

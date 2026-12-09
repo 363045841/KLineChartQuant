@@ -5,6 +5,8 @@ import { ScaleType } from '../../../../foundation/types/scaleType.js'
 import type { ChartDom, Viewport } from '../../../chart/index.js'
 import type { PaneStateModule } from '../../../state/paneState.js'
 import type { ViewportStateModule } from '../../../state/viewportState.js'
+import { primaryAxisOf } from '../../axisResolver.js'
+import type { PaneAxisSpec } from '../../axisTypes.js'
 import {
   MAIN_PANE_ID,
   type PaneAxisColumn,
@@ -43,9 +45,6 @@ export interface PaneLayoutDependencies {
 export class ChartPaneLayout {
   private deps: PaneLayoutDependencies
   private paneRenderers: PaneRenderer[] = []
-  /** 左轴是否可见；只有可见时主图 pane 才分配左轴表面。 */
-  private leftAxisVisible = false
-  private leftAxisPaneId: string | null = null
   /** 配置只从 Kernel 读取，布局模块不持有规格或比例的工作副本。 */
   private get paneSpecs(): ReadonlyArray<PaneSpec> {
     return this.deps.pane.readonly.paneSpecs.peek()
@@ -61,19 +60,26 @@ export class ChartPaneLayout {
   }
 
   /** 应用框架派生的对象轴绑定；Pane 只消费绑定，不反向解释指标能力。 */
-  setPaneAxes(
-    axesByPane: ReadonlyMap<
-      string,
-      ReadonlyArray<{ readonly objectIds: readonly string[]; readonly axisId: string }>
-    >,
-  ): boolean {
+  setPaneAxes(axesByPane: ReadonlyMap<string, ReadonlyArray<PaneAxisSpec>>): boolean {
     let changed = false
     for (const renderer of this.paneRenderers) {
       const pane = renderer.getPane()
       const axes = axesByPane.get(pane.id)
       if (!axes)
         throw new KLineChartError(GENERIC_ERROR_CODES.INVALID_STATE, `Pane ${pane.id} 缺少轴声明`)
-      if (pane.setAxes(axes)) changed = true
+      if (
+        pane.setAxes(
+          axes.map((axis) => ({
+            axisId: axis.axisId,
+            objectIds: axis.objectIds,
+            side: axis.config.side,
+          })),
+          primaryAxisOf(axes),
+        )
+      ) {
+        changed = true
+        this.syncLeftAxis(renderer)
+      }
     }
     return changed
   }
@@ -117,7 +123,6 @@ export class ChartPaneLayout {
   ): PaneSurfaceFactory {
     const leftAxisHost = this.deps.getDom().leftAxisLayer
     return {
-      leftAxisHostMeasurable: leftAxisHost !== undefined,
       createMainGpuCanvas: () => {
         // GPU 直接呈现主图带几何；2D 主画布在其上承载文字与 ctx 图层。
         const gpuCanvas = document.createElement('canvas')
@@ -145,9 +150,9 @@ export class ChartPaneLayout {
         const base = this.createAxisCanvas(spec, 'left')
         const overlay = this.createAxisCanvas(spec, 'left', 'overlay')
         const host = leftAxisHost ?? this.deps.getDom().canvasLayer
+        // 与右侧共用 createAxisCanvas 的层序：静态 0、动态 1，Vue 轴控件层在其上。
         for (const canvas of [base, overlay]) {
           canvas.style.pointerEvents = 'none'
-          canvas.style.zIndex = '3'
           host.appendChild(canvas)
         }
         return { base, overlay }
@@ -318,11 +323,17 @@ export class ChartPaneLayout {
    * 提交本帧轴列几何。
    *
    * @param columnsByPane Pane → 列几何；缺项按空轴区处理
+   * @param leftAxisWidth 左侧轴带宽度
+   * @param rightAxisWidth 右侧轴带宽度
    */
-  commitAxisColumns(columnsByPane: ReadonlyMap<string, ReadonlyArray<PaneAxisColumn>>): void {
+  commitAxisColumns(
+    columnsByPane: ReadonlyMap<string, ReadonlyArray<PaneAxisColumn>>,
+    leftAxisWidth: number,
+    rightAxisWidth: number,
+  ): void {
     for (const renderer of this.paneRenderers) {
       const pane = renderer.getPane()
-      pane.setAxisColumns(columnsByPane.get(pane.id) ?? [])
+      pane.setAxisColumns(columnsByPane.get(pane.id) ?? [], leftAxisWidth, rightAxisWidth)
     }
   }
 
@@ -337,17 +348,8 @@ export class ChartPaneLayout {
     return this.paneSpecs.map((spec) => ({ ...spec }))
   }
 
-  /** 同步左轴可见性：可见时为主图 pane 创建左轴表面，隐藏时释放其后备存储。 */
-  setLeftAxisVisible(visible: boolean, paneId: string): void {
-    this.leftAxisVisible = visible
-    this.leftAxisPaneId = paneId
-    for (const renderer of this.paneRenderers) this.syncLeftAxis(renderer)
-  }
-
   private syncLeftAxis(renderer: PaneRenderer): void {
-    renderer.setLeftAxisVisible(
-      this.leftAxisVisible && renderer.getPane().id === this.leftAxisPaneId,
-    )
+    renderer.setLeftAxisVisible(renderer.getPane().axes.some((axis) => axis.side === 'left'))
   }
 
   hasPane(paneId: string): boolean {

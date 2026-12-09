@@ -2,14 +2,14 @@
 
 import { primitiveSink, submitPrimitives } from '@/rendering/primitives/impl/paint.js'
 import type { PaintPrimitive } from '@/rendering/primitives/types.js'
-import { RENDERER_PRIORITY, type RenderContext } from '../../foundation/plugin/index.js'
+import { type BoundRenderContext, RENDERER_PRIORITY } from '../../foundation/plugin/index.js'
 import { resolveThemeColors } from '../../foundation/tokens/index.js'
 import { ChartDataViewId } from '../../foundation/types/chartView.js'
 import type { Layer } from '../../rendering/scene/types.js'
 import { COMPARISON_LINE_LAYER_ID } from './rendererIds.js'
 
 /** 创建 K 线主图比较 Layer，数据计算由共享比较投影负责。 */
-export function createComparisonLineLayer(paneId: string): Layer<RenderContext> {
+export function createComparisonLineLayer(paneId: string): Layer<BoundRenderContext> {
   return {
     kind: 'draw-list',
     id: COMPARISON_LINE_LAYER_ID,
@@ -28,7 +28,7 @@ export function createComparisonLineLayer(paneId: string): Layer<RenderContext> 
       const commands: PaintPrimitive[] = []
 
       // 基准横跨整个内容区，包括品种尚无数据的时间段，不补造行情折线。
-      const baselineY = context.pane.yAxis.priceToY(projection.basePrice)
+      const baselineY = context.axis.priceToY(projection.basePrice)
       if (Number.isFinite(baselineY)) {
         commands.push({
           kind: 'stroke',
@@ -50,7 +50,7 @@ export function createComparisonLineLayer(paneId: string): Layer<RenderContext> 
           x:
             (context.kLineCenters[point.index - context.range.start] ?? Number.NaN) -
             context.scrollLeft,
-          y: point.price === null ? Number.NaN : context.pane.yAxis.priceToY(point.price),
+          y: point.price === null ? Number.NaN : context.axis.priceToY(point.price),
         }))
         commands.push(
           ...buildStrip(

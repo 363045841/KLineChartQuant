@@ -1,26 +1,26 @@
 /**
- * 图表布局文档契约。
+ * 图表文档契约：界面上用户可控配置的唯一持久化载体。
  *
- * @remarks
- * 把此前分散在 engine/state 各模块的持久化快照类型（视图工作区、各 Pane 价格轴模式、
- * 可恢复视口位置）集中为一份版本化文档；序列化、存储与恢复实现位于同模块 impl/。
- * 本文件只描述文档形状，不依赖同模块 impl/。
+ * 轴配置属于工作区，每条轴保存完整配置；默认值只在创建时写入，读取不再补默认值。
+ * 工具栏交互状态同属文档，和图表内容一起原子导出、恢复。
  */
 
 import type { SymbolSpec } from '@/data/symbolSpec.js'
 import type { ChartSettings } from '../../foundation/config/chartSettings.js'
-import type { PriceAxisRangeMode } from '../../foundation/config/priceAxisRangeMode.js'
 import type { ChartWorkspaceId } from '../../foundation/types/chartView.js'
-import type { ScaleType } from '../../foundation/types/scaleType.js'
-import type { DrawingObject } from '../drawing/index.js'
-import type { PriceRange } from '../scale/index.js'
-import type { IndicatorInstanceConfig } from '../state/indicatorState.js'
+import type {
+  ActiveMagnetMode,
+  DrawingObject,
+  DrawingToolId,
+  MagnetMode,
+} from '../drawing/index.js'
+import type { DrawingToolbarGroupId } from '../drawing/model/impl/drawingToolbar.js'
+import type { AxisConfigMap } from '../pane/axisTypes.js'
 import type { SystemObjectSnapshot } from '../state/systemObjectState.js'
 import type { SeriesViewportSnapshot } from '../viewport/viewMemory/index.js'
 
-/** 第 7 版把 Fib 档位标签改成索引身份并补齐档位显示参数。 */
-export const LAYOUT_DOCUMENT_VERSION = 8
-export const LEGACY_LAYOUT_DOCUMENT_VERSION = 5
+/** 文档格式版本；旧格式不进入运行时，存储边界之外没有兼容分支。 */
+export const CHART_DOCUMENT_VERSION = 2
 
 /** 行情目录元数据不进入布局，代码仅供旧目录接口查询和离线显示。 */
 export interface LayoutSymbolSelection extends Omit<SymbolSpec, 'instrument'> {
@@ -28,9 +28,6 @@ export interface LayoutSymbolSelection extends Omit<SymbolSpec, 'instrument'> {
   readonly instrumentId: string
   readonly symbol: string
 }
-
-/** 单个数据视图可恢复的横向位置：锚点时间 + 相对偏移 + 缩放等级。 */
-/** 单个视图可恢复的横向位置：锚点时间 + 锚点槽位偏移（以槽位计）+ 缩放等级。 */
 
 /** 单个视图工作区中需要跨会话恢复的用户配置。 */
 export interface LayoutPaneConfig {
@@ -41,39 +38,44 @@ export interface LayoutPaneConfig {
 }
 
 export interface LayoutWorkspace {
-  readonly instances: ReadonlyArray<IndicatorInstanceConfig>
+  readonly instances: ReadonlyArray<import('../state/indicatorState.js').IndicatorInstanceConfig>
   /** 顺序、可见性和高度权重的唯一来源，与指标实现是否就绪无关。 */
   readonly paneSpecs: ReadonlyArray<LayoutPaneConfig>
-  readonly paneScaleTypes: Readonly<Record<string, ScaleType>>
+  /** 每条轴的完整配置；轴身份 → 完整状态，不存在“缺字段等默认”。 */
+  readonly axes: AxisConfigMap
 }
 
 /** K 线与分时工作区的完整可恢复快照。 */
 export type LayoutWorkspaces = Readonly<Record<ChartWorkspaceId, LayoutWorkspace>>
 
-/** paneId → 范围模式（全并 / 仅 K 线 / 固定占比 / 手动）。 */
-export type LayoutPanePriceAxisModes = Readonly<Record<string, PriceAxisRangeMode>>
+/** 绘图工具栏的耐久选择；当前临时模式由运行时会话单独管理。 */
+export interface LayoutInteractionConfig {
+  /** 当前耐久工具；cursor/box-select/drawing tool。 */
+  readonly tool: DrawingToolId
+  /** 非当前绘图分组上次使用的工具。 */
+  readonly groupMemory: Readonly<Partial<Record<DrawingToolbarGroupId, DrawingToolId>>>
+  readonly magnetMode: MagnetMode
+  /** 仅在磁吸关闭时存在的恢复档位。 */
+  readonly resumeMagnetMode?: ActiveMagnetMode
+  readonly continuousDrawing: boolean
+  readonly globalDrawingLock: boolean
+}
 
 /**
  * 图表布局文档：界面上用户可控配置的唯一持久化载体。
  *
  * @remarks
- * 应用级/设备级偏好（渲染后端、缓存上限、调试开关、自选列表、Agent 设置）不属于本
- * 文档，由各自存储管理；行情数据与运行时交互态同样不入文档。
+ * 应用级/设备级偏好（自选列表、Agent 设置）不属于本文档，由各自存储管理；
+ * 行情数据与运行时交互态同样不入文档。
  */
 export interface LayoutDocument {
-  readonly version: typeof LAYOUT_DOCUMENT_VERSION
+  readonly version: typeof CHART_DOCUMENT_VERSION
   /** 布局的主品种选择，省略时沿用当前选择。 */
   readonly currentSymbol?: LayoutSymbolSelection | null
   /** 无法转换的旧选择，保留到用户明确选择另一个品种。 */
   readonly unreadableSymbol?: unknown
-  /** 各视图工作区的用户指标与 pane 布局。 */
+  /** 各视图工作区的用户指标、pane 布局与轴覆盖。 */
   readonly workspaces: LayoutWorkspaces
-  /** 各轴的自动口径 / 手动模式。 */
-  readonly panePriceAxisModes: LayoutPanePriceAxisModes
-  /** 手动模式的显示范围，与模式一起保存和恢复；自动口径不写入。 */
-  readonly panePriceAxisRanges?: Readonly<Record<string, PriceRange>>
-  /** 对象轴显式配置的百分比基准，按 axisId 存档。 */
-  readonly axisBaseValues?: Readonly<Record<string, number>>
   /** 图表级设置白名单子集；省略表示沿用当前设置。 */
   readonly settings?: Partial<ChartSettings>
   /** 已确认的用户绘图；导出始终携带，省略或空数组表示没有绘图。 */
@@ -84,6 +86,8 @@ export interface LayoutDocument {
   readonly favoriteIndicatorIds?: ReadonlyArray<string>
   /** 按 品种+周期+复权+数据视图 键的可恢复视口位置；省略表示不携带。 */
   readonly viewport?: Readonly<Record<string, SeriesViewportSnapshot>>
+  /** 绘图工具栏耐久状态。 */
+  readonly interaction: LayoutInteractionConfig
 }
 
 /** 具名归档在文档上附加身份；运行时状态仍由 Kernel 管理。 */

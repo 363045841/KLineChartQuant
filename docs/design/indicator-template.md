@@ -19,7 +19,7 @@
 | 商品与周期 | 存 | 不存 |
 | 图表设置、绘图、视口、价格轴 | 存 | 不存 |
 | 「当前」概念 | 有活动布局 | 无，只有最近使用顺序 |
-| 存储 | `@363045841yyt/klinechart-layouts` | `@363045841yyt/klinechart-indicator-templates` |
+| 存储 | `@363045841yyt/klinechart-chart-documents-v2` | `@363045841yyt/klinechart-indicator-templates` |
 | 自动保存 | 有 | 无，只在用户显式保存时写 |
 
 两者分开存储是刻意的：模板是跨图表复用的，如果跟着布局走，切换布局会带走模板，
@@ -51,7 +51,7 @@
 type TemplateWorkspace = Pick<LayoutWorkspace, 'instances' | 'paneSpecs'>
 ```
 
-`LayoutWorkspace` 还有 `paneScaleTypes`。模板不收它，因为轴类型描述「这张图表怎么显示」，
+`LayoutWorkspace` 还有 `axes`。模板不收它，因为轴配置描述「这张图表怎么显示」，
 不是「用了哪些指标」。用投影而不是重写一份类型：布局工作区增删字段时，
 模板这边的差异会直接由类型检查暴露，不会静默继承或静默丢失。
 

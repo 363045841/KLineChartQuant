@@ -7,7 +7,7 @@ import {
   formatScaleValue,
   resolveAdaptiveDecimals,
 } from '@/engine/renderers/Indicator/scale/scaleFormat.js'
-import type { PaneInfo } from '@/foundation/plugin/index.js'
+import type { PaneAxisInfo } from '@/foundation/plugin/index.js'
 import { ScaleType } from '@/foundation/types/scaleType.js'
 import type { AxisColumnProjection } from '../types.js'
 
@@ -23,7 +23,7 @@ type ValueColumnUnit = 'axis' | 'raw'
  * @returns 值 → 纵坐标与值 → 文本的列投影
  */
 export function createValueProjection(
-  axis: PaneInfo['yAxis'],
+  axis: PaneAxisInfo,
   spec: Pick<PaneAxisSpec, 'decimals' | 'format'>,
   unit: ValueColumnUnit,
 ): AxisColumnProjection {

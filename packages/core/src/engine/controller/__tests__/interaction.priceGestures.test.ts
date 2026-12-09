@@ -18,12 +18,26 @@ function mountGestures() {
   const panPane = vi.fn<(paneId: string, deltaY: number) => boolean>(() => true)
   const zoomAxis = vi.fn<(axisId: string, deltaY: number, anchorY?: number) => void>()
   const chart = createChartStub({ dpr: 1, plotWidth: 300, plotHeight: 160, panPane, zoomAxis })
-  const interaction = new InteractionController(chart as never, createMockInteractionState())
+  const state = createMockInteractionState()
+  const interaction = new InteractionController(chart as never, state)
   interaction.setViewSnapshot(chart.kernel.viewport.readonly.viewSnapshot.peek())
-  return { interaction, panPane, zoomAxis }
+  return { interaction, state, panPane, zoomAxis }
 }
 
 describe('价格轴缩放手势', () => {
+  it('轴带移动把命中轴写入交互快照，离开轴带清空', () => {
+    const { interaction, state } = mountGestures()
+
+    interaction.onAxisPointerMove({ ...AXIS_POINT, isPrimary: true } as PointerEvent, 'left')
+    expect(state.readonly.hoveredAxisId.peek()).toBe('main')
+
+    interaction.onAxisPointerLeave(
+      { isPrimary: true, relatedTarget: null } as unknown as PointerEvent,
+      'left',
+    )
+    expect(state.readonly.hoveredAxisId.peek()).toBeNull()
+  })
+
   it.each([
     { name: '归一到拖动像素', deltaY: -50, expected: -5 },
     { name: '超过单次上限截断', deltaY: -10_000, expected: -10 },
@@ -31,7 +45,7 @@ describe('价格轴缩放手势', () => {
     const { interaction, zoomAxis } = mountGestures()
     const wheel = new WheelEvent('wheel', { ...AXIS_POINT, deltaY, cancelable: true })
 
-    interaction.onRightAxisWheel(wheel)
+    interaction.onAxisWheel(wheel)
 
     // 滚轮增量 ×0.1 折算成拖动像素；锚点取指针在 pane 内的 Y。
     expect(zoomAxis).toHaveBeenCalledWith('main', expected, 80)
@@ -40,7 +54,7 @@ describe('价格轴缩放手势', () => {
 
   it('轴拖动以抓取位置为锚点，按下不写状态，单次增量截断', () => {
     const { interaction, zoomAxis } = mountGestures()
-    interaction.onRightAxisPointerDown({
+    interaction.onAxisPointerDown({
       ...AXIS_POINT,
       isPrimary: true,
       pointerId: 1,
@@ -48,7 +62,7 @@ describe('价格轴缩放手势', () => {
     } as PointerEvent)
     expect(zoomAxis).not.toHaveBeenCalled()
 
-    interaction.onRightAxisPointerMove({
+    interaction.onAxisPointerMove({
       clientX: AXIS_POINT.clientX,
       clientY: -2000,
       isPrimary: true,

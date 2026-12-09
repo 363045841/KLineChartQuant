@@ -10,10 +10,6 @@ import {
 } from '../../foundation/config/chartSettings.js'
 import type { MarketSessionRegistry } from '../../foundation/config/marketSession/marketSessionRegistry.js'
 import { resolveSymbolMarketSession } from '../../foundation/config/marketSession/resolveSymbolMarketSession.js'
-import {
-  PRICE_AXIS_RANGE_MODE,
-  type PriceAxisRangeMode,
-} from '../../foundation/config/priceAxisRangeMode.js'
 import { makePluginLayerId } from '../../foundation/plugin/impl/rendererLayerId.js'
 import { batch, computed, type ReadonlySignal } from '../../foundation/reactivity/signal.js'
 import { ChartWorkspaceId } from '../../foundation/types/chartView.js'
@@ -31,24 +27,28 @@ import {
   resolveChartWorkspaceId,
 } from '../chartModel/index.js'
 import { symbolInstrumentIdentityKey, symbolSpecIdentityKey } from '../data/symbolIdentity.js'
-import { type DrawingToolId, normalizeImportedDrawing } from '../drawing/index.js'
+import {
+  DEFAULT_DRAWING_TOOLBAR,
+  type DrawingToolId,
+  normalizeImportedDrawing,
+} from '../drawing/index.js'
 import { belongsToDrawingSymbol, bindDrawingSymbol } from '../drawing/model/impl/drawingScope.js'
 import { createIndicatorLayerId } from '../indicators/indicatorLayerNaming.js'
 import type { IndicatorMetadata } from '../indicators/indicatorMetadata.js'
 import type { DefinitionRegistry } from '../indicators/registry/index.js'
 import type { TemplateWorkspace, TemplateWorkspaces } from '../indicatorTemplate/index.js'
+import { createDefaultLayoutWorkspace } from '../layout/impl/layoutDefaults.js'
 import { selectLayoutSettings } from '../layout/impl/layoutSettings.js'
 import {
-  LAYOUT_DOCUMENT_VERSION,
+  CHART_DOCUMENT_VERSION,
   type LayoutDocument,
   type LayoutWorkspaces,
 } from '../layout/index.js'
 import { PaneManager } from '../pane/index.js'
-import { MAIN_PANE_ID, type PaneSpec } from '../pane/types.js'
+import type { PaneSpec } from '../pane/types.js'
 import {
   COMPARISON_LINE_LAYER_ID,
   COMPARISON_LINE_RENDERER_NAME,
-  PRICE_SERIES_AXIS_ID,
 } from '../renderers/rendererIds.js'
 import { SCALE_X_STRATEGIES } from '../scale/index.js'
 import {
@@ -333,9 +333,7 @@ export class ChartStateKernel extends StateKernel {
       dataView$: this.mode.readonly.dataView,
       visibleRange$: this.viewport.readonly.visibleRange,
     })
-    this.axesState = createAxisState({
-      [PRICE_SERIES_AXIS_ID]: PRICE_AXIS_RANGE_MODE.All,
-    })
+    this.axesState = createAxisState(this.pane.readonly.activeWorkspace)
     this.renderer = createRendererState(
       deps.initialRendererRuntime ?? { effective: 'webgl', status: 'ready', error: null },
     )
@@ -429,10 +427,14 @@ export class ChartStateKernel extends StateKernel {
       effectivePrimaryRenderer: this.mode.readonly.effectivePrimaryRenderer,
       interactionCapabilities: this.mode.readonly.interactionCapabilities,
       activeRenderers: this.activeRenderers$,
-      // Pane scale types
-      paneScaleTypes: this.pane.readonly.paneScaleTypes,
+      // Axis configs
+      axisConfigs: this.axesState.readonly.configs,
+      axisWorkspaces: this.axesState.readonly.workspaces,
       // Drawing
       drawingTool: this.drawing.readonly.drawingTool,
+      drawingToolbar: this.drawing.readonly.toolbar,
+      magnetMode: this.drawing.readonly.magnetMode,
+      continuousDrawing: this.drawing.readonly.continuousDrawing,
       drawings: this.drawing.readonly.drawings,
       selectedDrawingIds: this.drawing.readonly.selectedDrawingIds,
       // Interaction
@@ -473,7 +475,6 @@ export class ChartStateKernel extends StateKernel {
         this.data.actions.setSymbolCatalog(catalog),
       resetData: () => this.data.actions.reset(),
       setPaneRatios: (ratios: Record<string, number>) => this.pane.actions.setPaneRatios(ratios),
-      setPaneSpecs: (specs: PaneSpec[]) => this.pane.actions.setPaneSpecs(specs),
       commitPaneLayout: (specs: PaneSpec[]) => this.pane.actions.commitLayout(specs),
       setTheme: (theme: 'light' | 'dark') => this.settings.actions.patch({ theme }),
       setSystemTheme: (theme: 'light' | 'dark') => this.systemTheme.actions.setSystemTheme(theme),
@@ -509,8 +510,7 @@ export class ChartStateKernel extends StateKernel {
       setDragMode: (mode: DragMode) => this.interaction.actions.setDragMode(mode),
       setSeparatorHover: (paneId: string | null) =>
         this.interaction.actions.setSeparatorHover(paneId),
-      setRightAxisHover: (paneId: string | null) =>
-        this.interaction.actions.setRightAxisHover(paneId),
+      setAxisHover: (axisId: string | null) => this.interaction.actions.setAxisHover(axisId),
       updateTooltip: (pos: { x: number; y: number }) => this.interaction.actions.updateTooltip(pos),
       resetInteraction: () => this.interaction.actions.reset(),
       setComparisonColors: (colors: ReadonlyMap<string, string>) =>
@@ -547,6 +547,7 @@ export class ChartStateKernel extends StateKernel {
   snapshotViewWorkspaces(): LayoutWorkspaces {
     const indicatorWorkspaces = this.indicator.readonly.configurations.peek()
     const paneWorkspaces = this.pane.readonly.workspaces.peek()
+    const axisWorkspaces = this.axesState.readonly.workspaces.peek()
     const snapshot = (workspaceId: ChartWorkspaceId) => {
       const pane = paneWorkspaces[workspaceId]
       return {
@@ -560,7 +561,8 @@ export class ChartStateKernel extends StateKernel {
           visible,
           minHeightPx,
         })),
-        paneScaleTypes: Object.fromEntries(pane.paneScaleTypes),
+        // 轴配置是完整快照，不做默认值裁剪；文档与运行时是同一份事实。
+        axes: axisWorkspaces[workspaceId],
       }
     }
     return {
@@ -573,49 +575,32 @@ export class ChartStateKernel extends StateKernel {
   exportLayout(): LayoutDocument {
     const spec = this.dataManager.readonly.currentSpec.peek()
     return structuredClone({
-      version: LAYOUT_DOCUMENT_VERSION,
+      version: CHART_DOCUMENT_VERSION,
       currentSymbol: spec ? layoutSymbolFromSpec(spec) : null,
       workspaces: this.snapshotViewWorkspaces(),
-      panePriceAxisModes: Object.fromEntries(
-        Object.entries(this.axesState.readonly.paneRanges.peek()).map(([id, state]) => [
-          id,
-          state.rangeMode,
-        ]),
-      ),
-      panePriceAxisRanges: Object.fromEntries(
-        Object.entries(this.axesState.readonly.paneRanges.peek()).flatMap(([id, state]) =>
-          state.range ? [[id, state.range]] : [],
-        ),
-      ),
       settings: selectLayoutSettings(this.settings.readonly.settings.peek()),
-      axisBaseValues: Object.fromEntries(
-        Object.entries(this.axesState.readonly.paneRanges.peek()).flatMap(([axisId, state]) =>
-          state.baseValue === undefined ? [] : [[axisId, state.baseValue]],
-        ),
-      ),
       drawings: this.drawing.readonly.drawings.peek(),
       systemObjects: this.systemObjects.readonly.state.peek(),
       favoriteIndicatorIds: this.indicator.readonly.favoriteIndicatorIds.peek(),
       viewport: this.viewMemory.exportMap(),
+      interaction: this.drawing.readonly.toolbar.peek(),
     })
   }
 
   /** 新布局从默认图表设置和单主窗格开始，不复制用户指标。 */
   createLayout(): LayoutDocument {
-    const workspace = () => ({
-      instances: [],
-      paneSpecs: [{ id: MAIN_PANE_ID, ratio: 1 }],
-      paneScaleTypes: {},
-    })
     const spec = this.dataManager.readonly.currentSpec.peek()
     return {
-      version: LAYOUT_DOCUMENT_VERSION,
+      version: CHART_DOCUMENT_VERSION,
       currentSymbol: spec ? layoutSymbolFromSpec(spec) : null,
-      workspaces: { kline: workspace(), timeshare: workspace() },
-      panePriceAxisModes: { [PRICE_SERIES_AXIS_ID]: PRICE_AXIS_RANGE_MODE.All },
+      workspaces: {
+        kline: createDefaultLayoutWorkspace(ChartWorkspaceId.KLine),
+        timeshare: createDefaultLayoutWorkspace(ChartWorkspaceId.TimeShare),
+      },
       drawings: [],
       favoriteIndicatorIds: [],
       settings: selectLayoutSettings(normalizeSettings()),
+      interaction: DEFAULT_DRAWING_TOOLBAR,
     }
   }
 
@@ -634,11 +619,11 @@ export class ChartStateKernel extends StateKernel {
       this.indicator.actions.restoreFavorites(document.favoriteIndicatorIds ?? [])
       this.pane.actions.restoreWorkspaces(document.workspaces)
       this.settings.actions.replace(selectLayoutSettings(document.settings ?? {}))
-      this.axesState.actions.restoreModes(
-        document.panePriceAxisModes,
-        document.panePriceAxisRanges,
-        document.axisBaseValues,
-      )
+      this.axesState.actions.restore({
+        kline: document.workspaces.kline.axes,
+        timeshare: document.workspaces.timeshare.axes,
+      })
+      this.drawing.actions.restoreToolbar(document.interaction)
       this.drawing.actions.commitDocument(
         (document.drawings ?? []).map((drawing) =>
           normalizeImportedDrawing(bindDrawingSymbol(drawing, drawingSymbol)),
@@ -661,16 +646,16 @@ export class ChartStateKernel extends StateKernel {
    * @param workspaces 模板的两个数据视图快照。
    */
   applyIndicatorTemplate(workspaces: TemplateWorkspaces): void {
-    const paneWorkspaces = this.pane.readonly.workspaces.peek()
+    const axisWorkspaces = this.axesState.readonly.workspaces.peek()
     batch(() => {
       // 复用布局恢复路径：两者对指标与窗格的写入语义完全相同。
-      // 轴类型不属于模板，沿用当前图表已有偏好。
+      // 轴覆盖不属于模板，沿用当前图表已有偏好。
       const asLayout = (
         workspace: TemplateWorkspace,
         workspaceId: ChartWorkspaceId,
       ): LayoutWorkspaces[ChartWorkspaceId] => ({
         ...workspace,
-        paneScaleTypes: Object.fromEntries(paneWorkspaces[workspaceId].paneScaleTypes),
+        axes: axisWorkspaces[workspaceId],
       })
       const restored: LayoutWorkspaces = {
         [ChartWorkspaceId.KLine]: asLayout(
@@ -694,6 +679,7 @@ export class ChartStateKernel extends StateKernel {
     this.data.dispose()
     this.viewport.dispose()
     this.pane.dispose()
+    this.axesState.dispose()
     this.settings.dispose()
     this.systemTheme.dispose()
     this.mode.dispose()

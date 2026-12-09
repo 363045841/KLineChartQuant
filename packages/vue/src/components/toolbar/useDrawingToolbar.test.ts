@@ -3,10 +3,11 @@
 import {
   type DrawingToolbarGroup,
   type DrawingToolbarGroupId,
+  type DrawingToolId,
   resolveDrawingToolbar,
 } from '@363045841yyt/klinechart-core/engine/drawing'
-import { effectScope, nextTick, ref } from 'vue'
 import { describe, expect, it } from 'vitest'
+import { ref } from 'vue'
 import { primaryDrawingTool, useDrawingToolbar } from './useDrawingToolbar.js'
 
 const GROUPS = resolveDrawingToolbar()
@@ -37,24 +38,17 @@ describe('useDrawingToolbar', () => {
     expect(primaryDrawingTool(group, active, history).kind).toBe(expected)
   })
 
-  it('active 离开组时记录历史，主工具优先 active', async () => {
-    const scope = effectScope()
-    const active = ref('trend-line')
-    const model = scope.run(() => useDrawingToolbar(active))
-    if (!model) throw new Error('Failed to create drawing toolbar model')
-    try {
-      expect(model.primaryTool(lines).kind).toBe('trend-line')
+  it('reads active and Core group memory without local history', () => {
+    const active = ref<DrawingToolId>('position')
+    const memory = ref<Partial<Record<DrawingToolbarGroupId, DrawingToolId>>>({
+      lines: 'horizontal-line',
+    })
+    const model = useDrawingToolbar(active, memory)
 
-      active.value = 'horizontal-line'
-      await nextTick()
-      expect(model.primaryTool(lines).kind).toBe('horizontal-line')
+    expect(model.primaryTool(lines).kind).toBe('horizontal-line')
+    expect(model.primaryTool(measure).kind).toBe('position')
 
-      active.value = 'position'
-      await nextTick()
-      expect(model.primaryTool(lines).kind).toBe('horizontal-line')
-      expect(model.primaryTool(measure).kind).toBe('position')
-    } finally {
-      scope.stop()
-    }
+    active.value = 'trend-line'
+    expect(model.primaryTool(lines).kind).toBe('trend-line')
   })
 })

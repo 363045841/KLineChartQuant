@@ -7,7 +7,15 @@ import { createYAxisTicks } from '../axisTicks.js'
 
 /** 用真实 PriceScale 构造 PaneInfo，其余字段复用共享夹具。 */
 function paneFor(scale: PriceScale): PaneInfo {
-  return { ...createMockPaneInfo({ height: 400 }), yAxis: scale }
+  return {
+    ...createMockPaneInfo({ height: 400 }),
+    primaryAxisId: 'main',
+    axes: [{ axisId: 'main', yAxis: scale }],
+    axis: (axisId) => {
+      if (axisId !== 'main') throw new Error(`测试未声明目标轴：${axisId}`)
+      return scale
+    },
+  }
 }
 
 describe('value-anchored Y axis ticks', () => {
@@ -16,18 +24,10 @@ describe('value-anchored Y axis ticks', () => {
     scale.setHeight(400)
     scale.setContentInsets(20, 20)
     scale.setRange({ minPrice: 0, maxPrice: 100 })
-    const initial = createYAxisTicks(
-      paneFor(scale).yAxis,
-      { rightTypeSetting: ScaleType.Linear },
-      true,
-    )
+    const initial = createYAxisTicks(paneFor(scale).axis('main'), true)
     // 纵向平移：18px 对应 100 跨度中的 5 个价格（viewHeight 360）。
     scale.setRange(scale.translateRange(scale.getRange(), 18))
-    const moved = createYAxisTicks(
-      paneFor(scale).yAxis,
-      { rightTypeSetting: ScaleType.Linear },
-      true,
-    )
+    const moved = createYAxisTicks(paneFor(scale).axis('main'), true)
     const shared = initial.filter((tick) => moved.some((next) => next.value === tick.value))
     expect(shared.length).toBeGreaterThan(1)
     for (const tick of shared) {
@@ -43,18 +43,10 @@ describe('value-anchored Y axis ticks', () => {
     scale.setBasePrice(100)
     scale.setRange({ minPrice: 90, maxPrice: 110 })
     scale.setScaleType(ScaleType.Percent)
-    const before = createYAxisTicks(
-      paneFor(scale).yAxis,
-      { rightTypeSetting: ScaleType.Percent },
-      true,
-    )
+    const before = createYAxisTicks(paneFor(scale).axis('main'), true)
     // 百分比空间平移 1 个点，等价于价格区间整体 +1。
     scale.setRange({ minPrice: 91, maxPrice: 111 })
-    const after = createYAxisTicks(
-      paneFor(scale).yAxis,
-      { rightTypeSetting: ScaleType.Percent },
-      true,
-    )
+    const after = createYAxisTicks(paneFor(scale).axis('main'), true)
     expect(
       before.some((tick) => after.some((next) => next.value === tick.value && next.y !== tick.y)),
     ).toBe(true)
@@ -67,7 +59,7 @@ describe('value-anchored Y axis ticks', () => {
     scale.setContentInsets(20, 20)
     scale.setRange({ minPrice: 1, maxPrice: 1000 })
     scale.setScaleType(ScaleType.Log)
-    const ticks = createYAxisTicks(paneFor(scale).yAxis, { rightTypeSetting: ScaleType.Log }, true)
+    const ticks = createYAxisTicks(paneFor(scale).axis('main'), true)
     expect(ticks.length).toBeGreaterThan(1)
     for (const tick of ticks) {
       expect(tick.value).toBeGreaterThan(0)

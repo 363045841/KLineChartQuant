@@ -3,7 +3,7 @@ import type { ColumnsPlot } from '@363045841yyt/klinechart-plot-contracts'
 import { plotPointAt } from '@363045841yyt/klinechart-plot-contracts'
 import { barVerticalRect } from '@/engine/renderers/barGeometry/impl/projectBars.js'
 import { slotWorldX } from '@/foundation/geometry/slotGrid.js'
-import type { PrimitiveRenderContext } from '@/foundation/plugin/index.js'
+import type { BoundPrimitiveRenderContext } from '@/foundation/plugin/index.js'
 import { worldXToScreenX } from '@/foundation/utils/pixelAlign.js'
 import type { PaintPrimitive } from '@/rendering/primitives/types.js'
 
@@ -14,10 +14,13 @@ const COLUMN_SLOT_INSET_PX = 1
 export function projectColumnPrimitives(
   plot: ColumnsPlot,
   points: ReadonlyMap<number, { y: number }>,
-  context: Pick<PrimitiveRenderContext, 'slotGrid' | 'scrollLeft' | 'dpr' | 'paneWidth' | 'pane'>,
+  context: Pick<
+    BoundPrimitiveRenderContext,
+    'slotGrid' | 'scrollLeft' | 'dpr' | 'paneWidth' | 'axis'
+  >,
 ): PaintPrimitive[] {
   const { slotGrid, scrollLeft, dpr } = context
-  const baselineY = context.pane.yAxis.priceToY(plot.baseline)
+  const baselineY = context.axis.priceToY(plot.baseline)
   if (!Number.isFinite(baselineY)) return []
   const batches = new Map<string, number[]>()
   for (const [index, point] of points) {

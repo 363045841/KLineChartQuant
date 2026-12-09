@@ -1,8 +1,8 @@
 /**
- * Manages drawing interaction state (selected drawings, drawings list),
- * tool activation, style updates, and deletion.
- * Provides setupDrawing() to initialize DrawingInteractionController
- * while confirmed drawings and selections are read directly from Core signals.
+ * 绘图交互状态：选中图元、工具切换与会话创建。
+ *
+ * 工具栏耐久状态（工具、磁吸、连续绘图、全局锁）只存在于 Kernel；
+ * 这里只暴露只读投影和命令入口，不保存第二份副本。
  */
 import {
   type ChartController,
@@ -21,8 +21,16 @@ import { useControllerSignal } from './useControllerSignal.js'
 
 export function useDrawingManager(ctrl: Ref<ChartController | null>) {
   const drawingController = shallowRef<DrawingInteractionController | null>(null)
-  const magnetMode = shallowRef<MagnetMode>('off')
-  const continuousDrawing = shallowRef(false)
+  const magnetMode = useControllerSignal<MagnetMode>(
+    ctrl,
+    (chart) => chart.magnetMode,
+    () => 'off',
+  )
+  const continuousDrawing = useControllerSignal(
+    ctrl,
+    (chart) => chart.continuousDrawing,
+    () => false,
+  )
   const selectedDrawingIds = useControllerSignal<ReadonlyArray<string>>(
     ctrl,
     (chart) => chart.selectedDrawingIds,
@@ -49,19 +57,17 @@ export function useDrawingManager(ctrl: Ref<ChartController | null>) {
     () => false,
   )
 
-  function handleSelectTool(toolId: string) {
-    // Chart 单写路径：kernel + session side effects
-    ctrl.value?.setDrawingToolId(toolId as DrawingToolId)
+  /** 工具切换只走 Chart 单写路径：kernel 写工具，会话清理副作用。 */
+  function handleSelectTool(toolId: DrawingToolId) {
+    ctrl.value?.setDrawingToolId(toolId)
   }
 
   function setMagnetMode(mode: MagnetMode) {
-    magnetMode.value = mode
-    drawingController.value?.setMagnetMode(mode)
+    ctrl.value?.setMagnetMode(mode)
   }
 
   function setContinuousDrawing(enabled: boolean) {
-    continuousDrawing.value = enabled
-    drawingController.value?.setContinuousDrawing(enabled)
+    ctrl.value?.setContinuousDrawing(enabled)
   }
 
   function onUpdateDrawingStyle(style: Partial<DrawingStyle>) {
@@ -131,10 +137,9 @@ export function useDrawingManager(ctrl: Ref<ChartController | null>) {
     ctrl.value?.setGlobalDrawingLock(locked)
   }
 
+  /** 会话只读 Kernel 快照；创建时不写默认值，避免覆盖恢复结果。 */
   function setupDrawing(chartCtrl: ChartController): void {
     drawingController.value = new DrawingInteractionController(chartCtrl)
-    drawingController.value.setMagnetMode(magnetMode.value)
-    drawingController.value.setContinuousDrawing(continuousDrawing.value)
     chartCtrl.registerDrawingSession(drawingController.value)
   }
 

@@ -9,6 +9,7 @@ import { extractTemplate } from '@/engine/indicatorTemplate/impl/templateExtract
 import { IndicatorTemplateManager } from '@/engine/indicatorTemplate/impl/templateManager.js'
 import { collectLayoutIndicatorIds } from '@/engine/layout/impl/layoutIndicators.js'
 import { LayoutManager } from '@/engine/layout/impl/layoutManager.js'
+import { selectLayoutSettings } from '@/engine/layout/impl/layoutSettings.js'
 import { layoutSymbolFromSpec } from '@/engine/layout/impl/layoutSymbol.js'
 import { MAIN_PANE_ID } from '@/engine/pane/types.js'
 import { CONTROLLER_ERROR_CODES, KLineChartError } from '@/errors.js'
@@ -238,7 +239,6 @@ export async function createChartController(opts: ChartMountOptions): Promise<Ch
     {
       restore: opts.layoutRestore !== false,
       storageId: opts.layoutStorageId,
-      legacyLayoutSymbol: opts.legacyLayoutSymbol,
     },
   )
   scheduleSettingsAutoSave = () => layoutManager.scheduleAutoSave()
@@ -272,6 +272,7 @@ export async function createChartController(opts: ChartMountOptions): Promise<Ch
       chart.layoutInputs.paneWorkspaces,
       chart.layoutInputs.settings,
       chart.layoutInputs.systemObjects,
+      chart.layoutInputs.drawingToolbar,
     ].map((signal) => signal.subscribe(() => layoutManager.scheduleAutoSave())),
     // 设置预览会逐次写图元；事务结束才允许自动保存，避免中间态落盘。
     chart.layoutInputs.drawings.subscribe(() => {
@@ -279,10 +280,13 @@ export async function createChartController(opts: ChartMountOptions): Promise<Ch
       layoutManager.scheduleAutoSave()
     }),
     // 价格轴与视口在手势内逐帧变化：静止后先记录当前视口，再比较布局。
-    ...[chart.uiState.paneRanges, chart.navigation].map((signal) =>
+    ...[chart.layoutInputs.axes, chart.navigation].map((signal) =>
       signal.subscribe(() => layoutManager.scheduleCoalescedAutoSave()),
     ),
   ]
+
+  // 宿主显式 settings 是恢复输入的一部分，在控制器返回前一次性生效；订阅已建立。
+  if (opts.settings !== undefined) chart.updateSettings(selectLayoutSettings(opts.settings))
 
   const marketRegistry = marketContext.registry
   const marketFormatter = createMarketDataTextFormatter()
@@ -433,8 +437,9 @@ export async function createChartController(opts: ChartMountOptions): Promise<Ch
     symbols: chart.symbols,
     theme: themeSignal,
     settings: chart.layoutInputs.settings,
-    paneScaleTypes: chart.uiState.paneScaleTypes,
-    panePriceAxisRanges: chart.uiState.paneRanges,
+    axisConfigs: chart.uiState.axisConfigs,
+    pricePaneId: chart.uiState.pricePaneId,
+    hoveredAxisId: chart.uiState.hoveredAxisId,
     rendererRuntime: chart.uiState.rendererRuntime,
     chartMode: chart.uiState.chartMode,
     lastBarPeriod: chart.uiState.lastBarPeriod,
@@ -442,6 +447,9 @@ export async function createChartController(opts: ChartMountOptions): Promise<Ch
     indicators,
     subPanes,
     drawingTool: chart.drawing.tool,
+    drawingToolbar: chart.layoutInputs.drawingToolbar,
+    magnetMode: chart.drawing.magnetMode,
+    continuousDrawing: chart.drawing.continuousDrawing,
     drawings: chart.drawing.drawings,
     canUndoDrawing: chart.drawingCommands.history.canUndo,
     canRedoDrawing: chart.drawingCommands.history.canRedo,

@@ -2,12 +2,13 @@
 
 import { isDrawingInteractive } from '@363045841yyt/klinechart-plot-contracts'
 import type { AxisLabel } from '@/engine/axisLabels/index.js'
-import { resolveChartWorkspaceId, type PrimaryRendererType } from '@/engine/chartModel/index.js'
+import { type PrimaryRendererType, resolveChartWorkspaceId } from '@/engine/chartModel/index.js'
 import { createFrameCoordinates } from '@/engine/coordinates/impl/frameCoordinates.js'
+import { GENERIC_ERROR_CODES, KLineChartError } from '@/errors.js'
 import { bindRenderAxis } from '@/foundation/geometry/axisBinding.js'
 import type { Point } from '@/foundation/geometry/index.js'
-import { periodMs } from '@/foundation/time/period.js'
 import {
+  type BoundRenderContext,
   type DrawingFrameProjection,
   type DrawingPrimitive,
   type DrawingStyle,
@@ -18,13 +19,14 @@ import {
   type XAxisRange,
   type YAxisRange,
 } from '@/foundation/plugin/index.js'
+import { periodMs } from '@/foundation/time/period.js'
 import { createScriptColorResolver, resolveThemeColors } from '@/foundation/tokens/index.js'
 import { isIntradayPeriod } from '@/foundation/types/chartPeriod.js'
 import type { KLineData } from '@/foundation/types/price.js'
-import { resolveAnchorHandles, resolveLineMidHandles } from '../../handles/impl/layout.js'
-import type { DrawingHandlePort } from '../../handles/types.js'
 import type { DrawingSeriesReader } from '../../data/impl/DrawingSeriesReader.js'
 import type { DrawingDataProjection } from '../../data/types.js'
+import { resolveAnchorHandles, resolveLineMidHandles } from '../../handles/impl/layout.js'
+import type { DrawingHandlePort } from '../../handles/types.js'
 import { createSelectionMarqueePrimitives } from '../../interaction/impl/selectionMarquee.js'
 import type { DrawingSelectionMarquee, DrawingSnapIndicator } from '../../interaction/types.js'
 import { drawingKindAxisLabels } from '../../model/impl/drawingKindSpecs.js'
@@ -43,8 +45,8 @@ import type {
 } from '../../types.js'
 import { resolveDrawingRenderAxis } from './drawingAxis.js'
 import { intersectsDrawingRange } from './drawingExtent.js'
-import { resolveDrawingColors } from './resolveDrawingColors.js'
 import { lineLabelBaseline } from './labelLayout.js'
+import { resolveDrawingColors } from './resolveDrawingColors.js'
 
 type MutableDrawingFrameProjection = {
   primitives: DrawingPrimitive[]
@@ -68,7 +70,7 @@ function createToScreen(context: RenderContext): (anchor: ResolvedDrawingAnchor)
 
 /** 基于当前帧坐标服务构造单轴投影；形状不读取视口全局状态。 */
 function createProjection(
-  context: RenderContext,
+  context: BoundRenderContext,
   data?: DrawingDataProjection,
   selected = false,
   preview = false,
@@ -87,7 +89,7 @@ function createProjection(
       return width
     },
     scrollLeft: context.viewport.scrollLeft,
-    isLogAxis: context.pane.yAxis.isLogScale(),
+    isLogAxis: context.axis.isLogScale(),
     xOf: (index) => context.coordinates.logicalToX(index) ?? Number.NaN,
     yOf: (price) => context.coordinates.priceToY(price) ?? Number.NaN,
     ...(data === undefined ? {} : { data }),
@@ -260,14 +262,14 @@ function resolveAnchorTimestamp(
 
 /** 价格轴标签：以轴值域里的价格进入帧级收集，文本与精度由列投影决定。 */
 function pushPriceAxisLabel(
-  context: RenderContext,
+  context: BoundRenderContext,
   price: number,
   color: string,
   output: MutableDrawingFrameProjection,
 ): void {
   output.axisLabels.push({
     kind: 'value',
-    axisId: context.axisId!,
+    axisId: context.axisId,
     role: 'tag',
     value: price,
     background: color,
@@ -306,7 +308,7 @@ function projectAnchorAxisLabels(
   priceLabelOnly: boolean,
   timeLabelOnly: boolean,
   color: string,
-  context: RenderContext,
+  context: BoundRenderContext,
   output: MutableDrawingFrameProjection,
 ): void {
   // 水平类图元横贯整个视口，价格轴标签不依赖锚点时间是否在可视范围内。
@@ -323,7 +325,7 @@ function projectAnchorAxisLabels(
 function projectAxisRangeBands(
   anchors: ReadonlyArray<ResolvedDrawingAnchor>,
   color: string,
-  context: RenderContext,
+  context: BoundRenderContext,
   toScreen: (anchor: ResolvedDrawingAnchor) => Point,
   output: MutableDrawingFrameProjection,
 ): void {
@@ -343,7 +345,7 @@ function projectAxisRangeBands(
   const bottomY = coordinates.priceToY(minPrice)
   if (minPrice !== maxPrice && topY !== null && bottomY !== null) {
     output.yAxisRanges.push({
-      axisId: context.axisId!,
+      axisId: context.axisId,
       topY,
       bottomY,
       color,
@@ -362,7 +364,7 @@ function projectAxisDecorations(
   kind: DrawingKind,
   anchors: ReadonlyArray<ResolvedDrawingAnchor>,
   style: DrawingStyle,
-  context: RenderContext,
+  context: BoundRenderContext,
   toScreen: (anchor: ResolvedDrawingAnchor) => Point,
   output: MutableDrawingFrameProjection,
 ): void {
@@ -378,7 +380,7 @@ function projectAxisDecorations(
 /** 单帧投影的共享状态；把长参数表收敛成一份，避免辅助函数逐个透传。 */
 interface FrameProjectionState {
   readonly definitions: DrawingTypeRegistry
-  readonly context: RenderContext
+  readonly context: BoundRenderContext
   readonly selectedIds: ReadonlySet<string>
   readonly toScreen: (anchor: ResolvedDrawingAnchor) => Point
   readonly handlePort: DrawingHandlePort<ResolvedDrawingAnchor>
@@ -439,7 +441,12 @@ function resolveStoredDrawing(
   const resolve = createScriptColorResolver(
     resolveThemeColors(context.theme, context.isAsiaMarket, context.colorPresetSettings),
   )
-  const colors = resolveDrawingColors(frameDrawing.kind, frameDrawing.style, frameDrawing.params, resolve)
+  const colors = resolveDrawingColors(
+    frameDrawing.kind,
+    frameDrawing.style,
+    frameDrawing.params,
+    resolve,
+  )
   return { ...frameDrawing, style: colors.style, params: colors.params }
 }
 
@@ -460,7 +467,7 @@ function resolveVisibleDrawing(
 export function computeDrawingPriceRange(
   drawings: readonly DrawingObject[],
   definitions: DrawingTypeRegistry,
-  context: RenderContext,
+  context: BoundRenderContext,
 ): { min: number; max: number } | null {
   let min = Infinity
   let max = -Infinity
@@ -503,7 +510,7 @@ function projectStoredDrawing(
       kWidth: bound.kWidth,
       kGap: bound.kGap,
       dataView: bound.dataView,
-      priceAxis: bound.pane.yAxis,
+      priceAxis: bound.axis,
     }),
   }
   const toScreen = createToScreen(context)
@@ -517,9 +524,7 @@ function projectStoredDrawing(
   const chartBarMs = periodMs(context.period)
   let data: DrawingDataProjection | undefined
   if (scope === 'committed' && state.series !== undefined && state.seriesRenderer !== undefined) {
-    const query = definitions
-      .get(drawing.kind)
-      ?.dataQuery?.(drawing, { seriesData, chartBarMs })
+    const query = definitions.get(drawing.kind)?.dataQuery?.(drawing, { seriesData, chartBarMs })
     if (query) {
       data = {
         state: state.series.read(query),
@@ -581,18 +586,23 @@ export function projectDrawingsForFrame(
     axisLabels: [],
     snapLines: [],
   }
-  const toScreen = createToScreen(context)
-  const themeColors = resolveThemeColors(
-    context.theme,
-    context.isAsiaMarket,
-    context.colorPresetSettings,
-  )
+  const primaryAxisId = context.pane.primaryAxisId
+  if (primaryAxisId === null)
+    throw new KLineChartError(
+      GENERIC_ERROR_CODES.INVALID_STATE,
+      `Pane ${context.pane.id} 没有主轴，不能投影绘图`,
+    )
+  // 根上下文没有当前轴；投影入口显式绑定窗格主轴，单个图元再按自身轴重绑。
+  // 入口绑定只用于主轴语义，不携带帧变换；每个图元绑定时再从自己的轴派生。
+  const bound = { ...bindRenderAxis(context, primaryAxisId), dataTransform: undefined }
+  const toScreen = createToScreen(bound)
+  const themeColors = resolveThemeColors(bound.theme, bound.isAsiaMarket, bound.colorPresetSettings)
   const state: FrameProjectionState = {
     definitions,
-    context,
+    context: bound,
     selectedIds: new Set(store.getSelectedIds()),
     toScreen,
-    handlePort: createHandlePort(context, toScreen),
+    handlePort: createHandlePort(bound, toScreen),
     themeColors,
     // 手柄统一在所有图元之后压入，保证不被后画的图元遮住。
     handlePrimitives: [],

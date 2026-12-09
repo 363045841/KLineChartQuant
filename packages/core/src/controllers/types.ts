@@ -24,7 +24,9 @@ import type {
   DrawingObject,
   DrawingStyle,
   DrawingTimeframeVisibility,
+  DrawingToolbarSnapshot,
   DrawingToolId,
+  MagnetMode,
   PersistedDrawingAnchor,
   UpdateDrawingPatch,
 } from '../engine/drawing/index.js'
@@ -249,6 +251,13 @@ export interface DrawingDocumentPort {
   setDrawingToolId(toolId: import('../engine/drawing/index.js').DrawingToolId): void
   /** read current drawing tool id from kernel */
   getDrawingToolId(): import('../engine/drawing/index.js').DrawingToolId
+  /** 当前工具栏快照；唯一事实来源在 Kernel。 */
+  getDrawingToolbar(): DrawingToolbarSnapshot
+  getMagnetMode(): MagnetMode
+  isContinuousDrawing(): boolean
+  /** 写磁吸档位；与工具栏共用同一个 Kernel 快照。 */
+  setMagnetMode(mode: MagnetMode): void
+  setContinuousDrawing(enabled: boolean): void
   /** 读取全局绘图锁定：全局锁只冻结移动，不阻止删除。 */
   isGlobalDrawingLocked(): boolean
 }
@@ -375,8 +384,6 @@ export interface ChartMountOptions {
   layoutRestore?: boolean
   /** 布局归档的稳定持有者身份；多标签使用标签 ID，省略时使用默认共享归档。 */
   layoutStorageId?: string
-  /** 仅在没有布局归档时导入旧标签的品种选择。 */
-  legacyLayoutSymbol?: unknown
 
   /**
    * 指标实现的加载策略。
@@ -474,6 +481,12 @@ export interface ChartController
   readonly subPanes: ReadonlySignal<ReadonlyArray<SubPaneInfo>>
   /** 当前绘图工具（DrawingToolId，默认 cursor） */
   readonly drawingTool: ReadonlySignal<import('../engine/drawing/index.js').DrawingToolId>
+  /** 当前绘图工具栏快照（Kernel SSOT）。 */
+  readonly drawingToolbar: ReadonlySignal<
+    import('../engine/drawing/index.js').DrawingToolbarSnapshot
+  >
+  readonly magnetMode: ReadonlySignal<import('../engine/drawing/index.js').MagnetMode>
+  readonly continuousDrawing: ReadonlySignal<boolean>
   readonly drawings: ReadonlySignal<ReadonlyArray<DrawingObject>>
   readonly canUndoDrawing: ReadonlySignal<boolean>
   readonly canRedoDrawing: ReadonlySignal<boolean>
@@ -485,24 +498,12 @@ export interface ChartController
   readonly paneLayout: ReadonlySignal<ReadonlyArray<PaneSpec>>
   /** Core 已提交的可见 Pane 像素布局，不进入用户配置。 */
   readonly paneGeometry: ReadonlySignal<ReadonlyArray<PaneGeometry>>
-  /** 每个 Pane 的有效刻度和独立范围状态。 */
-  readonly paneScaleTypes: ReadonlySignal<
-    ReadonlyMap<string, import('../foundation/types/scaleType.js').ScaleType>
-  >
-  readonly panePriceAxisRanges: ReadonlySignal<
-    Readonly<Record<string, import('../engine/state/axisState.js').PanePriceAxisRange>>
-  >
-  /** 设置目标 Pane 的轴状态；百分比仅支持主图。 */
-  setPanePriceAxisScaleType(
-    paneId: string,
-    type: import('../foundation/types/scaleType.js').ScaleType,
-  ): void
-  setPanePriceAxisRangeMode(
-    paneId: string,
-    mode: import('../foundation/config/priceAxisRangeMode.js').PriceAxisRangeMode,
-  ): void
-  /** 重置目标 Pane 的范围变换，保留自动/手动模式。 */
-  resetPanePriceAxis(paneId: string): void
+  /** 当前工作区的完整轴配置；轴身份 → 完整配置。 */
+  readonly axisConfigs: ReadonlySignal<import('../engine/pane/axisTypes.js').AxisConfigMap>
+  /** 主价格序列所在 Pane；宿主覆盖层按它决定投影目标。 */
+  readonly pricePaneId: ReadonlySignal<string>
+  /** 指针命中的轴身份；轴带悬停的唯一来源。 */
+  readonly hoveredAxisId: ReadonlySignal<string | null>
   readonly interactionState: ReadonlySignal<InteractionSnapshot>
   /** 在当前十字线所在的 K 线上锁定垂直光标；索引无效时返回 false。 */
   lockCrosshairAt(index: number): boolean

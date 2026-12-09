@@ -4,11 +4,15 @@
  * 定义注册表只保存计算描述；渲染器与标题投影是图表的绑定数据，不属于注册契约。
  * 因此这里可以依赖渲染上下文，而 Node 侧的定义链不会碰到它。
  */
-import type { IndicatorRenderStateReader, RenderContext } from '@/foundation/plugin/types.js'
+import type { BoundRenderContext, IndicatorRenderStateReader } from '@/foundation/plugin/types.js'
 import type { ColorTokens } from '@/foundation/tokens/index.js'
 import type { KLineData } from '@/foundation/types/price.js'
 import type { Layer } from '@/rendering/scene/types.js'
-import type { IndicatorId, IndicatorMetadata, TitleInfo } from '../../indicators/indicatorMetadata.js'
+import type {
+  IndicatorId,
+  IndicatorMetadata,
+  TitleInfo,
+} from '../../indicators/indicatorMetadata.js'
 
 /** 渲染器实例化参数：框架在绑定实例时算好并传入。 */
 export interface IndicatorRendererOptions {
@@ -24,7 +28,7 @@ export interface IndicatorRendererOptions {
 }
 
 /** 渲染器工厂：返回可直接绘制的 Layer。 */
-export type RendererFactory = (options: IndicatorRendererOptions) => Layer<RenderContext>
+export type RendererFactory = (options: IndicatorRendererOptions) => Layer<BoundRenderContext>
 
 /** 标题信息回调：主副图统一由图例管理器调用。 */
 export type GetTitleInfoFn = (

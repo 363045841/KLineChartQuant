@@ -1,6 +1,6 @@
 /** K 线蜡烛图 Layer：投影实体与影线，通过公共原语写入 Scene 指定目标。 */
 import { HOLLOW_BODY_KLINE_SHAPES } from '../../foundation/config/chartSettings.js'
-import type { RenderContext } from '../../foundation/plugin/index.js'
+import type { BoundRenderContext, RenderContext } from '../../foundation/plugin/index.js'
 import { resolveThemeColors } from '../../foundation/tokens/index.js'
 import { ChartDataViewId } from '../../foundation/types/chartView.js'
 import { getKLineTrend } from '../../foundation/types/kLine.js'
@@ -46,15 +46,18 @@ type PreparedCandles = {
 /**
  * 创建 K 线画笔；归属、身份和显示形态分派由行情对象统一负责。
  */
-export function createCandlePainter(): Pick<DrawListLayer<RenderContext>, 'paint' | 'dispose'> {
+export function createCandlePainter(): Pick<
+  DrawListLayer<BoundRenderContext>,
+  'paint' | 'dispose'
+> {
   const buffers: CandleBuffers = { upBody: null, downBody: null, upWick: null, downWick: null }
   const retained = createRetainedGeometry<PreparedCandles, ProjectionRevision>(
     sameProjectionRevision,
   )
   return {
-    paint(context) {
+    paint(context: BoundRenderContext) {
       if (context.dataView !== ChartDataViewId.KLine) return
-      const { pane, data, range, kWidthPx, dpr, kLineCenters, settings } = context
+      const { axis, data, range, kWidthPx, dpr, kLineCenters, settings } = context
       const klineShape = settings?.klineShape
       if (klineShape === 'line' || klineShape === 'area') {
         paintCloseSeries(context, klineShape)
@@ -77,7 +80,7 @@ export function createCandlePainter(): Pick<DrawListLayer<RenderContext>, 'paint
 
       const build = () =>
         prepareCandles({
-          pane,
+          axis,
           data: klineData,
           range,
           kWidthPx,
@@ -119,7 +122,7 @@ export function createCandlePainter(): Pick<DrawListLayer<RenderContext>, 'paint
 }
 
 function prepareCandles(args: {
-  pane: RenderContext['pane']
+  axis: RenderContext['pane']['axes'][number]['yAxis']
   data: KLineData[]
   range: { start: number; end: number }
   kWidthPx: number
@@ -129,7 +132,7 @@ function prepareCandles(args: {
   buffers: CandleBuffers
   shape: OhlcGeometryInput['shape']
 }): PreparedCandles {
-  const { pane, data, range, kWidthPx, dpr, kLineCenters, buffers } = args
+  const { axis, data, range, kWidthPx, dpr, kLineCenters, buffers } = args
 
   const maxRects = Math.max(1, range.end - range.start)
   const bodyRectsPerBar =
@@ -148,10 +151,10 @@ function prepareCandles(args: {
   let downWickCount = 0
 
   // 预取 displayRange，避免循环内每根 K 线 4 次 getDisplayRange()
-  const { maxPrice, minPrice } = pane.yAxis.getDisplayRange()
-  const contentTop = pane.yAxis.getContentTop()
-  const viewHeight = pane.yAxis.getContentHeight()
-  const isLinear = pane.yAxis.getScaleType() === ScaleType.Linear
+  const { maxPrice, minPrice } = axis.getDisplayRange()
+  const contentTop = axis.getContentTop()
+  const viewHeight = axis.getContentHeight()
+  const isLinear = axis.getScaleType() === ScaleType.Linear
   let fastPriceToY: (price: number) => number
   if (isLinear) {
     const priceRange = maxPrice - minPrice || 1
@@ -159,7 +162,7 @@ function prepareCandles(args: {
     const scaleB = contentTop + viewHeight
     fastPriceToY = (price: number) => scaleB - (price - minPrice) * scaleK
   } else {
-    fastPriceToY = (price: number) => pane.yAxis.priceToY(price)
+    fastPriceToY = (price: number) => axis.priceToY(price)
   }
 
   for (let i = range.start; i < range.end && i < data.length; i++) {

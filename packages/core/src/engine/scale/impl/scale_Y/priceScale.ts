@@ -26,8 +26,7 @@ export class PriceScale {
   /** 百分比轴基准价（可见区首根 close / 分时昨收） */
   private basePrice: number | null = null
 
-  /** 获取百分比轴基准价 */
-  // 经 PaneInfo（wrapPaneInfo）与 PaneInfo.yAxis（axisTicks）结构类型调用，静态分析无法识别接口接收者。
+  /** 获取百分比轴基准价；经 PaneAxisInfo 结构类型被轴投影与刻度读取。 */
   // fallow-ignore-next-line unused-class-member
   getBasePrice(): number | null {
     return this.basePrice

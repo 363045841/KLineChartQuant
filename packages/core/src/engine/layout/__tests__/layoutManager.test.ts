@@ -7,17 +7,24 @@ import type { DefinitionRegistry } from '@/engine/indicators/registry/index.js'
 import { createIndicatorCatalog } from '../../../controllers/indicatorCatalog/index.js'
 import { PRICE_AXIS_RANGE_MODE } from '../../../foundation/config/priceAxisRangeMode.js'
 import { createIndexedDbDocumentStore } from '../../../foundation/persistence/index.js'
+import { ensureStore } from '../../../foundation/persistence/migration/impl/database.js'
+import type { DatabaseDefinition } from '../../../foundation/persistence/migration/types.js'
+import { ChartWorkspaceId } from '../../../foundation/types/chartView.js'
+import { ScaleType } from '../../../foundation/types/scaleType.js'
 import { drawingKindDefaultStyle } from '../../drawing/index.js'
 import type { DrawingObject } from '../../drawing/types.js'
 import { registerEmptyPlot } from '../../indicators/__tests__/helpers/plotIndicatorTestKit.js'
+import { priceAxisId } from '../../pane/axisGroups.js'
 import { MAIN_PANE_ID } from '../../pane/types.js'
-import { PRICE_SERIES_AXIS_ID } from '../../renderers/rendererIds.js'
 import { createTestChartStateKernel } from '../../state/__tests__/helpers/createTestChartStateKernel.js'
-import { layoutDatabase } from '../impl/layoutDatabase.js'
+import {
+  chartDocumentDatabase,
+  LEGACY_CHART_DOCUMENT_DATABASE_NAME,
+  LEGACY_LAYOUT_DATABASE_NAME,
+} from '../impl/layoutDatabase.js'
 import { LayoutManager } from '../impl/layoutManager.js'
 import {
-  LEGACY_LAYOUT_DOCUMENT_VERSION,
-  LAYOUT_DOCUMENT_VERSION,
+  CHART_DOCUMENT_VERSION,
   type LayoutDocument,
   type LayoutSymbolSelection,
 } from '../types.js'
@@ -28,11 +35,17 @@ let definitions: DefinitionRegistry
 /** 每个用例使用独立数据库与注册表，避免归档与定义相互污染。 */
 beforeEach(async () => {
   definitions = createTestDefinitions()
-  await new Promise<void>((resolve, reject) => {
-    const request = indexedDB.deleteDatabase('@363045841yyt/klinechart-layouts')
-    request.onsuccess = () => resolve()
-    request.onerror = () => reject(request.error)
-  })
+  for (const name of [
+    chartDocumentDatabase.name,
+    LEGACY_CHART_DOCUMENT_DATABASE_NAME,
+    LEGACY_LAYOUT_DATABASE_NAME,
+  ]) {
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.deleteDatabase(name)
+      request.onsuccess = () => resolve()
+      request.onerror = () => reject(request.error)
+    })
+  }
 })
 
 afterEach(() => vi.useRealTimers())
@@ -54,7 +67,7 @@ function createManager(restore = true, storageId?: string) {
 /** 绕过当前文档编码，模拟浏览器里已有的旧记录。 */
 function createRawLayoutStorage() {
   return createIndexedDbDocumentStore<unknown>({
-    database: layoutDatabase,
+    database: chartDocumentDatabase,
     storeName: 'layouts',
     key: 'documents',
     codec: { decode: (value) => value ?? null, encode: (value) => value },
@@ -151,12 +164,12 @@ it('布局保存一份高度，并支持未注册指标重载', async () => {
           { id: 'main', ratio: 0.83 },
           { id: 'pending-pane', ratio: 0.17 },
         ],
-        paneScaleTypes: { 'pending-pane': 'log' },
+        axes: {},
       },
     },
   })
   const snapshot = source.kernel.exportLayout()
-  expect(snapshot.version).toBe(LAYOUT_DOCUMENT_VERSION)
+  expect(snapshot.version).toBe(CHART_DOCUMENT_VERSION)
   expect(snapshot.workspaces.kline).not.toHaveProperty('paneRatios')
   source.manager.scheduleAutoSave()
   await source.manager.dispose()
@@ -174,70 +187,6 @@ it('布局保存一份高度，并支持未注册指标重载', async () => {
   } finally {
     await restored.manager.dispose()
     restored.kernel.dispose()
-  }
-})
-
-it('restores indexed labels and saves named targets in the same IndexedDB store', async () => {
-  const { manager, kernel } = createManager()
-  const storage = createRawLayoutStorage()
-  const support = { text: 'Support', position: 'start' }
-  const range = { text: 'Range', position: 'center' }
-  const event = { text: 'Listing', position: 'end' }
-  const common = { paneId: MAIN_PANE_ID, visible: true, style: { stroke: '#486cff' }, params: {} }
-  try {
-    await storage.write({
-      activeId: 'default',
-      autoSave: false,
-      documents: {
-        default: {
-          ...kernel.createLayout(),
-          version: LEGACY_LAYOUT_DOCUMENT_VERSION,
-          id: 'default',
-          name: 'Saved chart',
-          drawings: [
-            {
-              ...common,
-              id: 'rectangle',
-              kind: 'rectangle',
-              extend: 'right',
-              anchors: [
-                { id: 'a', type: 'point', time: 1_000, price: 20 },
-                { id: 'b', type: 'point', time: 2_000, price: 20 },
-                { id: 'c', type: 'point', time: 2_000, price: 10 },
-                { id: 'd', type: 'point', time: 1_000, price: 10 },
-              ],
-              labels: { line: { 1: support }, area: { 0: range } },
-            },
-            {
-              ...common,
-              id: 'vertical',
-              kind: 'vertical-line',
-              anchors: [{ id: 'a', type: 'vertical', time: 1_000 }],
-              labels: { line: { 0: event, 2: { text: 'Unbound', position: 'start' } }, area: {} },
-            },
-          ],
-        },
-      },
-    })
-    await manager.initialize()
-    const labels = [{ bottom: support, inside: range }, { line: event }]
-    expect(kernel.exportLayout().drawings?.map((drawing) => drawing.labels)).toEqual(labels)
-
-    await manager.saveLayout({ id: 'default', name: 'Saved chart' })
-    expect(await storage.read()).toEqual(
-      expect.objectContaining({
-        documents: expect.objectContaining({
-          default: expect.objectContaining({
-            version: LAYOUT_DOCUMENT_VERSION,
-            drawings: labels.map((entry) => expect.objectContaining({ labels: entry })),
-          }),
-        }),
-      }),
-    )
-  } finally {
-    await manager.dispose()
-    await storage.dispose()
-    kernel.dispose()
   }
 })
 
@@ -562,7 +511,13 @@ it('布局只持久化稳定品种身份和序列选择，重新打开交给恢�
   await first.manager.initialize()
   first.kernel.actions.setSymbols([symbol])
   const snapshot = first.kernel.exportLayout()
-  const selection = { source: 'fixture', instrumentId: 'NASDAQ:AAPL', symbol: 'AAPL', period: 'D', adjust: 'splits' }
+  const selection = {
+    source: 'fixture',
+    instrumentId: 'NASDAQ:AAPL',
+    symbol: 'AAPL',
+    period: 'D',
+    adjust: 'splits',
+  }
   expect(snapshot.currentSymbol).toEqual(selection)
   const id = await first.manager.saveLayout({ name: 'Apple 日线' })
   // 品种切换也会触发自动保存；这里直接调用调度入口以隔离行情网络请求。
@@ -617,19 +572,25 @@ it('视口快照随布局文档归档', async () => {
 
 it('手动范围随布局归档往返，自动口径的范围值不落盘', async () => {
   const { kernel, manager } = createManager()
+  const axisId = priceAxisId(MAIN_PANE_ID)
   try {
     await manager.initialize()
     // 自动口径不保存范围：轴范围由每帧重新拟合。
-    kernel.axesState.actions.useAutoMode(PRICE_SERIES_AXIS_ID, PRICE_AXIS_RANGE_MODE.Ratio)
-    expect(manager.exportLayout().panePriceAxisRanges?.[PRICE_SERIES_AXIS_ID]).toBeUndefined()
+    kernel.axesState.actions.setRange(axisId, { mode: PRICE_AXIS_RANGE_MODE.Ratio })
+    expect(manager.exportLayout().workspaces.kline.axes[axisId]?.range).toEqual({
+      mode: PRICE_AXIS_RANGE_MODE.Ratio,
+    })
 
     const manualRange = { minPrice: 1, maxPrice: 2 }
-    kernel.axesState.actions.useManualMode(manualRange, PRICE_SERIES_AXIS_ID)
+    kernel.axesState.actions.setRange(axisId, {
+      mode: PRICE_AXIS_RANGE_MODE.Manual,
+      range: manualRange,
+    })
     await manager.saveLayout({ name: '手动范围' })
-    expect(manager.exportLayout().panePriceAxisModes[PRICE_SERIES_AXIS_ID]).toBe(
-      PRICE_AXIS_RANGE_MODE.Manual,
-    )
-    expect(manager.exportLayout().panePriceAxisRanges?.[PRICE_SERIES_AXIS_ID]).toEqual(manualRange)
+    expect(manager.exportLayout().workspaces.kline.axes[axisId]?.range).toEqual({
+      mode: PRICE_AXIS_RANGE_MODE.Manual,
+      range: manualRange,
+    })
   } finally {
     await manager.dispose()
     kernel.dispose()
@@ -638,9 +599,8 @@ it('手动范围随布局归档往返，自动口径的范围值不落盘', asyn
   const restored = createManager()
   try {
     await restored.manager.initialize()
-    expect(restored.kernel.axesState.readonly.paneRanges.peek()[PRICE_SERIES_AXIS_ID]).toEqual({
-      rangeMode: PRICE_AXIS_RANGE_MODE.Manual,
-      range: { minPrice: 1, maxPrice: 2 },
+    expect(restored.kernel.axesState.readonly.workspaces.peek().kline[axisId]).toMatchObject({
+      range: { mode: PRICE_AXIS_RANGE_MODE.Manual, range: { minPrice: 1, maxPrice: 2 } },
     })
   } finally {
     await restored.manager.dispose()
@@ -794,94 +754,204 @@ it('归档无法恢复时保留原始记录，不创建默认布局', async () =
   }
 })
 
-it('读取第 6 版布局时把 Fib 档位标签迁移为索引并补齐方向', async () => {
-  const kernel = createTestChartStateKernel({ initialSettings: { theme: 'light' }, definitions })
-  const storage = createRawLayoutStorage()
-  const fib: DrawingObject = {
-    id: 'fib',
-    kind: 'fib-retracement',
-    paneId: MAIN_PANE_ID,
-    visible: true,
-    anchors: [
-      { id: 'a', type: 'point', time: 1_000, price: 100 },
-      { id: 'b', type: 'point', time: 2_000, price: 200 },
-    ],
-    labels: { 'level:0.5': { text: 'mid', position: 'center' } },
-    params: {
-      levels: [
-        { ratio: 0, color: '#111111', enabled: true, label: '0' },
-        { ratio: 0.5, color: '#222222', enabled: true, label: '0.5' },
-      ],
-    },
-    style: { stroke: '#2962ff' },
-  }
-  const record = {
-    activeId: 'default',
-    autoSave: true,
-    documents: {
-      default: {
-        ...kernel.createLayout(),
-        version: 6,
-        id: 'default',
-        name: 'Fib',
-        drawings: [fib],
-      },
-    },
-  }
-  const applyLayout = vi.fn((document: LayoutDocument) => kernel.applyLayout(document))
-  const manager = new LayoutManager(
-    {
-      exportLayout: () => kernel.exportLayout(),
-      createLayout: () => kernel.createLayout(),
-      applyLayout,
-    },
-    { restore: true },
-  )
+it('轴配置按工作区独立往返，工具栏快照随布局恢复', async () => {
+  const { kernel, manager } = createManager()
+  const axisId = priceAxisId(MAIN_PANE_ID)
   try {
-    await storage.write(record)
     await manager.initialize()
-    const applied = applyLayout.mock.calls.at(-1)?.[0]
-    expect(applied?.version).toBe(LAYOUT_DOCUMENT_VERSION)
-    expect(applied?.drawings?.[0]?.labels).toEqual({
-      'level:1': { text: 'mid', position: 'center' },
+    kernel.axesState.actions.setScale(axisId, { type: ScaleType.Log })
+    kernel.axesState.actions.setSide(axisId, 'left')
+    kernel.axesState.actions.setRange(axisId, {
+      mode: PRICE_AXIS_RANGE_MODE.Manual,
+      range: { minPrice: 1, maxPrice: 2 },
     })
-    expect(applied?.drawings?.[0]?.params).toMatchObject({ reverse: true, showRatios: true })
+    kernel.pane.actions.setActiveWorkspace(ChartWorkspaceId.TimeShare)
+    kernel.axesState.actions.setScale(axisId, {
+      type: ScaleType.Percent,
+      base: { mode: 'manual', value: 100 },
+    })
+
+    kernel.drawing.actions.setDrawingTool('trend-line')
+    kernel.drawing.actions.setMagnetMode('weak')
+    kernel.drawing.actions.setContinuousDrawing(true)
+    kernel.drawing.actions.setGlobalDrawingLock(true)
+    await manager.saveLayout({ name: '轴与工具栏' })
   } finally {
     await manager.dispose()
-    await storage.dispose()
     kernel.dispose()
+  }
+
+  const restored = createManager()
+  try {
+    await restored.manager.initialize()
+    const workspaces = restored.kernel.axesState.readonly.workspaces.peek()
+    expect(workspaces.kline[axisId]).toMatchObject({
+      side: 'left',
+      scale: { type: ScaleType.Log },
+      range: { mode: PRICE_AXIS_RANGE_MODE.Manual, range: { minPrice: 1, maxPrice: 2 } },
+    })
+    expect(workspaces.timeshare[axisId]).toMatchObject({
+      scale: { type: ScaleType.Percent, base: { mode: 'manual', value: 100 } },
+    })
+    const toolbar = restored.kernel.drawing.readonly.toolbar.peek()
+    expect(toolbar).toMatchObject({
+      tool: 'trend-line',
+      magnetMode: 'weak',
+      continuousDrawing: true,
+      globalDrawingLock: true,
+    })
+  } finally {
+    await restored.manager.dispose()
+    restored.kernel.dispose()
   }
 })
 
-it('迁移尚未保存品种的旧布局，保留其设置并采用旧标签上的选择', async () => {
-  const kernel = createTestChartStateKernel()
-  const storage = createRawLayoutStorage()
-  const spec = { instrument: { id: 'OANDA:XAUUSD', source: 'tradingview', symbol: 'XAUUSD' }, period: 'daily' }
-  const record = {
-    activeId: 'default',
-    autoSave: true,
-    documents: {
-      default: {
-        ...kernel.createLayout(), version: LEGACY_LAYOUT_DOCUMENT_VERSION,
-        id: 'default', name: '黄金', settings: { theme: 'dark' },
+/** 旧库结构：只建 layouts store，版本与历史库一致。 */
+function legacyDatabase(name: string, version: number): DatabaseDefinition {
+  return {
+    name,
+    stores: [{ name: 'layouts' }],
+    steps: [{ version, execute: (database) => ensureStore(database, { name: 'layouts' }) }],
+  }
+}
+
+async function writeLegacyArchive(name: string, version: number, archive: unknown): Promise<void> {
+  const store = createIndexedDbDocumentStore<unknown>({
+    database: legacyDatabase(name, version),
+    storeName: 'layouts',
+    key: 'documents',
+    codec: { decode: (value) => value ?? null, encode: (value) => value },
+  })
+  try {
+    await store.write(archive)
+  } finally {
+    await store.dispose()
+  }
+}
+
+async function readLegacyArchive(name: string, version: number): Promise<unknown> {
+  const store = createIndexedDbDocumentStore<unknown>({
+    database: legacyDatabase(name, version),
+    storeName: 'layouts',
+    key: 'documents',
+    codec: { decode: (value) => value ?? null, encode: (value) => value },
+  })
+  try {
+    return await store.read()
+  } finally {
+    await store.dispose()
+  }
+}
+
+it('把旧 v8 与 v1 布局一次性翻译成 v2，旧记录保留', async () => {
+  const axisId = priceAxisId(MAIN_PANE_ID)
+  const v1Document = {
+    version: 1,
+    id: 'default',
+    name: 'v1 默认',
+    workspaces: {
+      kline: {
+        instances: [],
+        paneSpecs: [{ id: MAIN_PANE_ID, ratio: 1 }],
+        axes: {
+          [axisId]: {
+            side: 'left',
+            rangeMode: PRICE_AXIS_RANGE_MODE.Manual,
+            range: { minPrice: 1, maxPrice: 2 },
+          },
+        },
+      },
+      timeshare: {
+        instances: [],
+        paneSpecs: [{ id: MAIN_PANE_ID, ratio: 1 }],
+        axes: {},
       },
     },
+    settings: { theme: 'dark' },
+    drawings: [],
+    favoriteIndicatorIds: [],
+    interaction: {
+      tool: 'cursor',
+      groupMemory: {},
+      magnetMode: 'off',
+      continuousDrawing: false,
+      globalDrawingLock: false,
+    },
   }
-  const applyLayout = vi.fn((document: ReturnType<typeof kernel.exportLayout>) => kernel.applyLayout(document))
-  const manager = new LayoutManager({
-    exportLayout: () => kernel.exportLayout(), createLayout: () => kernel.createLayout(), applyLayout,
-  }, { legacyLayoutSymbol: spec })
+  const v8Document = {
+    version: 8,
+    id: 'v8-only',
+    name: 'v8 独有',
+    workspaces: {
+      kline: {
+        instances: [],
+        paneSpecs: [{ id: MAIN_PANE_ID, ratio: 1 }],
+        paneScaleTypes: { 'object:plugin:candle': 'log' },
+      },
+      timeshare: {
+        instances: [],
+        paneSpecs: [{ id: MAIN_PANE_ID, ratio: 1 }],
+        paneScaleTypes: {},
+      },
+    },
+    panePriceAxisModes: { 'object:plugin:candle': 'manual' },
+    panePriceAxisRanges: { 'object:plugin:candle': { minPrice: 5, maxPrice: 6 } },
+    axisBaseValues: {},
+    settings: { theme: 'light', priceAxisPosition: 'left', mainRightAxisTypeSetting: 'log' },
+    drawings: [],
+    systemObjects: { hidden: [], z: {}, paneId: {} },
+    viewport: {},
+  }
+  await writeLegacyArchive(LEGACY_CHART_DOCUMENT_DATABASE_NAME, 1, {
+    documents: {
+      default: v1Document,
+      'v1-only': { ...v1Document, id: 'v1-only', name: 'v1 独有' },
+    },
+    activeId: 'default',
+    autoSave: false,
+  })
+  await writeLegacyArchive(LEGACY_LAYOUT_DATABASE_NAME, 6, {
+    documents: {
+      default: { ...v8Document, id: 'default', name: 'v8 默认' },
+      'v8-only': v8Document,
+    },
+    activeId: 'v8-only',
+    autoSave: true,
+  })
+
+  const { kernel, manager } = createManager()
   try {
-    await storage.write(record)
     await manager.initialize()
-    expect(kernel.settings.readonly.settings.peek().theme).toBe('dark')
-    expect(applyLayout).toHaveBeenCalledWith(expect.objectContaining({ currentSymbol: {
-      source: 'tradingview', instrumentId: 'OANDA:XAUUSD', symbol: 'XAUUSD', period: 'D',
-    } }))
-    expect(await storage.read()).toEqual(record)
+    expect(manager.layoutSaveError.peek()).toBeNull()
+    expect(manager.layoutAutoSave.peek()).toBe(false)
+    expect(manager.activeLayoutId.peek()).toBe('default')
+    expect((await manager.listLayouts()).map((layout) => layout.id)).toEqual([
+      'default',
+      'v1-only',
+      'legacy-default',
+      'v8-only',
+    ])
+    const active = kernel.exportLayout()
+    expect(active.version).toBe(CHART_DOCUMENT_VERSION)
+    expect(active.settings?.theme).toBe('dark')
+    expect(active.workspaces.kline.axes[axisId]).toMatchObject({
+      side: 'left',
+      range: { mode: PRICE_AXIS_RANGE_MODE.Manual, range: { minPrice: 1, maxPrice: 2 } },
+    })
+
+    await manager.switchLayout({ id: 'legacy-default' })
+    const migrated = kernel.exportLayout()
+    expect(migrated.workspaces.kline.axes[axisId]).toMatchObject({
+      side: 'left',
+      scale: { type: ScaleType.Log },
+      range: { mode: PRICE_AXIS_RANGE_MODE.Manual, range: { minPrice: 5, maxPrice: 6 } },
+    })
+    expect(migrated.settings?.theme).toBe('light')
+
+    expect(await readLegacyArchive(LEGACY_CHART_DOCUMENT_DATABASE_NAME, 1)).not.toBeNull()
+    expect(await readLegacyArchive(LEGACY_LAYOUT_DATABASE_NAME, 6)).not.toBeNull()
   } finally {
     await manager.dispose()
-    await storage.dispose()
     kernel.dispose()
   }
 })

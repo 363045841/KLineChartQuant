@@ -5,17 +5,17 @@
  */
 
 import { batch } from '../../../foundation/reactivity/signal.js'
-import { isTimeShareDataView, ChartDataViewId } from '../../../foundation/types/chartView.js'
-import { PRICE_SERIES_AXIS_ID } from '../../renderers/rendererIds.js'
+import { ChartDataViewId, isTimeShareDataView } from '../../../foundation/types/chartView.js'
 import type { ChartAxisColumns } from '../../axisWidth/chartAxisColumns.js'
 import type { AxisWidths } from '../../axisWidth/types.js'
-import type { ChartDom } from '../types.js'
-import type { ChartPaneLayout } from '../../pane/index.js'
-import type { ChartRenderer } from '../../frame/index.js'
 import type { InteractionController } from '../../controller/interaction.js'
+import type { ChartRenderer } from '../../frame/index.js'
+import { priceAxisId } from '../../pane/axisGroups.js'
+import type { ObjectAxesApi } from '../../pane/axisTypes.js'
+import type { ChartPaneLayout } from '../../pane/index.js'
 import type { ChartStateKernel } from '../../state/chartStateKernel.js'
 import type { ChartTimeNavigation } from '../../viewport/chartTimeNavigation.js'
-import type { ObjectAxesApi } from '../../pane/axisTypes.js'
+import type { ChartDom } from '../types.js'
 
 /** 视口命令依赖。 */
 export interface ChartViewportCommandsDeps {
@@ -72,7 +72,9 @@ export class ChartViewportCommands {
     batch(() => {
       if (this.deps.kernel.mode.readonly.dataView.peek() === ChartDataViewId.KLine)
         this.deps.timeNavigation.reset()
-      this.deps.axes.resetRange(PRICE_SERIES_AXIS_ID)
+      this.deps.axes.resetAxis(
+        priceAxisId(this.deps.kernel.systemObjects.readonly.pricePaneId.peek()),
+      )
     })
     this.deps.axisColumns.unlock()
     this.deps.scheduleDraw()

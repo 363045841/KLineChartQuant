@@ -41,6 +41,7 @@ export type {
   DrawingDragTarget,
   DrawingSelectionMarquee,
   DrawingSnapIndicator,
+  DrawingToolbarSnapshot,
   DrawingToolId,
   HitResult,
   LineLabelTarget,
@@ -49,6 +50,7 @@ export type {
 export {
   BOX_SELECT_DRAWING_TOOL_ID,
   CURSOR_DRAWING_TOOL_ID,
+  DEFAULT_DRAWING_TOOLBAR,
 } from './interaction/types.js'
 
 export { snapPointer } from './magnet/impl/snapPointer.js'
@@ -86,14 +88,6 @@ export {
   readDrawingLabel,
 } from './model/impl/drawingLabels.js'
 export { normalizeImportedDrawing } from './model/impl/drawingNormalization.js'
-export {
-  type DrawingsDocument,
-  isDrawingsDocument,
-  migrateDrawingsV7,
-} from './model/impl/migrateDrawingsV7.js'
-export {
-  migrateDrawingsV8,
-} from './model/impl/migrateDrawingsV8.js'
 export { filterDrawingsInScope, isDrawingInScope } from './model/impl/drawingScope.js'
 export {
   applyDrawingSettings,
@@ -112,6 +106,7 @@ export type {
 export {
   DRAWING_TOOLBAR_CATALOG,
   drawingToolbarGroupTitle,
+  isDurableDrawingTool,
   resolveDrawingToolbar,
 } from './model/impl/drawingToolbar.js'
 export { getDrawingInputAnchorCount } from './model/impl/materializeAnchors.js'
@@ -154,13 +149,13 @@ export {
   registerBuiltinDrawingTypes,
   requireDrawingType,
 } from './shape/registry.js'
+export type { StyleFieldSpec } from './shape/style.js'
 export {
+  allStyleFields,
   DRAWING_ARROW_OPTIONS,
   DRAWING_LINE_STYLE_OPTIONS,
   DRAWING_STYLE_FIELDS,
-  allStyleFields,
 } from './shape/style.js'
-export type { StyleFieldSpec } from './shape/style.js'
 export type {
   DrawingGroupId,
   DrawingProjection,

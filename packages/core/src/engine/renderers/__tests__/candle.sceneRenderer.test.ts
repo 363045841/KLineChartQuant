@@ -10,7 +10,6 @@ import type { RenderContext } from '@/foundation/plugin/index'
 import { createMockRenderer } from '@/rendering/render/__tests__/helpers/rendererTestKit'
 import type { Renderer, RendererName } from '@/rendering/render/Renderer'
 import { createPriceSeriesLayer as createCandleLayer } from '../priceSeries'
-import { PRICE_SERIES_AXIS_ID } from '../rendererIds.js'
 
 /** 以主图身份调用 K 线 Layer.paint；sceneRenderer 由上下文携带。 */
 function paint(context: RenderContext): void {
@@ -23,7 +22,6 @@ function makePane(): MockPaneInfoOverrides {
     id: 'main',
     top: 0,
     height: 400,
-    priceRange: { minPrice: 90, maxPrice: 110 },
     yAxis: {
       getDisplayRange: () => ({ maxPrice: 110, minPrice: 90 }),
       getContentTop: () => 10,
@@ -50,7 +48,7 @@ function createCtx(
     sceneRenderer,
     zoomLevel: 1,
     ...overrides,
-    pane: { ...makePane(), ...overrides.pane, axisIds: [PRICE_SERIES_AXIS_ID] },
+    pane: { ...makePane(), ...overrides.pane, axisIds: ['axis:main:price'] },
   })
 }
 
@@ -454,5 +452,4 @@ describe('candle preparation', () => {
     expect(vi.mocked(changed.ctx.fillRect).mock.calls).toEqual(actual)
     retainedLayer.dispose()
   })
-
 })

@@ -8,9 +8,7 @@ describe('settingsState', () => {
     const s = createSettingsState()
     const resolved = normalizeSettings({})
     expect(s.readonly.settings.peek().showGridLines).toBe(resolved.showGridLines)
-    expect(s.readonly.settings.peek().mainRightAxisTypeSetting).toBe(
-      resolved.mainRightAxisTypeSetting,
-    )
+    expect(s.readonly.settings.peek().showLastPriceCountdown).toBe(resolved.showLastPriceCountdown)
   })
 
   it('replace fills omitted settings with defaults', () => {
@@ -23,9 +21,9 @@ describe('settingsState', () => {
   it('patch merges onto current then re-resolves', () => {
     const s = createSettingsState()
     s.actions.replace({ showGridLines: false })
-    s.actions.patch({ mainRightAxisTypeSetting: 'log' })
+    s.actions.patch({ theme: 'dark' })
     expect(s.readonly.settings.peek().showGridLines).toBe(false)
-    expect(s.readonly.settings.peek().mainRightAxisTypeSetting).toBe('log')
+    expect(s.readonly.settings.peek().theme).toBe('dark')
   })
 
   it('equal-skip does not notify on identical replace', () => {

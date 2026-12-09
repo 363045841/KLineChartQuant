@@ -61,9 +61,11 @@ describe('PaneRenderer resize DPR mapping', () => {
     renderer.destroy()
   })
 
-  it('keeps the left axis visible when axis width is supplied only by price labels', () => {
+  it('sizes the left axis surface from the committed left band width', () => {
     const dom = createDom()
-    const renderer = new PaneRenderer(dom, new Pane('main'), {
+    const pane = new Pane('main')
+    pane.setAxisColumns([], 60, 0)
+    const renderer = new PaneRenderer(dom, pane, {
       rightAxisWidth: 0,
       leftAxisWidth: 0,
       priceLabelWidth: 60,
@@ -136,7 +138,7 @@ describe('PaneRenderer resize DPR mapping', () => {
     host.appendChild(dom.yAxisOverlayCanvas)
 
     const pane = new Pane('main')
-    pane.setAxisColumns([{ axisId: 'main', left: 0, width: 48 }])
+    pane.setAxisColumns([{ axisId: 'main', side: 'right', left: 0, width: 48 }], 0, 48)
     const renderer = new PaneRenderer(dom, pane, {
       rightAxisWidth: 100,
       leftAxisWidth: 60,

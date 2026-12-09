@@ -1,33 +1,34 @@
-# 价格轴展示与生效刻度
+# 轴显示配置
 
-## 偏好与生效拆分
+轴的显示侧、刻度类型、范围模式与百分比基准都属于轴配置，统一保存在
+`LayoutWorkspace.axes[axisId]`。不存在整图级的价格轴类型或位置设置。
 
-`settings` 只保存用户偏好，`kernel.pane.paneScaleTypes` 只保存当前生效刻度。
+## 配置与解析
 
-| 字段 | 含义 |
-| --- | --- |
-| `mainRightAxisTypeSetting` | 用户希望主图右轴是什么：`none / linear / log / percent`。`linear/log/percent` 同时决定坐标怎么算 |
-| `mainLeftAxisDisplaySetting` | 用户希望左轴显示什么：`none / price / percent` |
-| `paneScaleTypes` | 每个 pane 当前真正使用的坐标类型 |
+- 轴配置是完整事实；不存在“缺失字段等默认”的读取语义。
+- 分时工作区的价格轴在创建时初始化为左侧、百分比；其余轴为右侧、线性。用户改成线性后照配置渲染。
+- 比较激活不覆盖价格轴刻度；比较线以等价价格渲染，百分比只是显示口径。
+- 创建之外没有视图特判：分时和比较都不再改写已保存的刻度。
+- 渲染、轴标签和 UI 消费同一份完整配置，不各自解析默认值。
 
-分时/比较只覆盖 `paneScaleTypes` 和展示推算，不改 Setting。退出后恢复进入前的 `paneScaleTypes`。`none` 只隐藏右轴，不改当前刻度。
+## 显示侧
 
-展示由 `resolveEffectiveAxisDisplay()` 推算：分时固定左百分比、右价格；比较视图右轴默认百分比。轴标签、渲染与刻度格式统一经该函数，不再各自判断视图。
+`side` 是轴配置的一部分：
 
-旧键 `rightAxisType` / `leftAxisType`，以及短暂存在的 `mainPriceScaleTypeSetting` / `mainRightAxisDisplaySetting`，在 `migrateStoredSettings` 中迁到 `mainRightAxisTypeSetting`。
+- 每条轴独立选择左侧或右侧；
+- 轴列按侧落进左右轴带，轴带宽度由布局层解一次；
+- 命中、菜单定位、时间轴和十字线使用同一份绘图矩形；
+- 不再存在“价格轴宿主”全局分支，也没有分时左轴特判。
 
-## 分时左右价格轴
+## 刻度类型
 
-单日和五日分时统一在右侧显示相对昨收的百分比，左侧显示实际价格。模式覆盖规则集中在 `resolveEffectiveAxisDisplay`，不修改用户的 K 线轴偏好。
+支持线性、对数、百分比。百分比需要非零基准：
 
-左右刻度共用同一组 Y 坐标和原始价格，右侧换算为百分比，左侧直接格式化价格。价格 Pane 补齐左轴画布与上下文。Vue 提供独立的左轴 flex 容器并传给 Core，分时显示时为价格刻度预留宽度，容器宽度变化通过已有 ResizeObserver 更新行情视口。分时右轴固定在右侧，离开分时后恢复用户的轴位置偏好。副图保留自身指标数值刻度。
+- 用户显式设置的基准随轴配置持久化；
+- 数据推导的基准只存在于帧结果；
+- 没有基准时百分比不可选，且不会写入伪造基准。
 
-回归测试检查单日、五日的左右展示规则和实际刻度文本。
+## 旧设置
 
-## 布局细节
-
-Vue 默认 `rightAxisWidth` 为 0，实际轴宽还包含 `priceLabelWidth`。左轴容器及画布必须计入标签宽度，避免挂载后产生零宽画布。组件挂载测试检查左轴 DOM 传递、非零宽度及分时切换时两侧同时显示。
-
-双轴模式的竖直分隔线仅由轴容器绘制，行情区两侧不添加边框和圆角，避免相邻边框叠加变粗。左轴画布按容器内部宽度缩放，避免盖住边框。
-
-Pane 间的水平分隔线统一由宿主的 pane 分隔层绘制，横跨行情区与左右轴。Core 网格层不再额外绘制副图顶部线，贴在 Pane 上下边界的刻度网格也不绘制，避免 Canvas 线与 DOM 边框叠加。Pane 内部刻度网格保持不变。
+`mainRightAxisTypeSetting`、`mainLeftAxisDisplaySetting`、`priceAxisPosition`
+不再存在；它们曾被写进图表设置并与轴运行态互相覆盖。文档版本 2 不读取旧键。

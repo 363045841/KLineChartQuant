@@ -16,9 +16,9 @@ import type {
   PaneLayoutInfo,
 } from '@/controllers/types'
 import { createMockRenderContext } from '@/engine/__tests__/helpers/renderTestKit.js'
+import type { RenderContext } from '@/foundation/plugin/types.js'
 import { createScriptColorResolver } from '@/foundation/tokens/scriptColorResolver.js'
 import { lightTheme } from '@/foundation/tokens/theme-light.js'
-import type { RenderContext } from '@/foundation/plugin/types.js'
 import type { KLineData } from '@/foundation/types/price'
 import { DrawingInteractionController } from '../../interaction/impl/interaction'
 import type { DrawingToolId } from '../../interaction/impl/toolConfig'
@@ -98,13 +98,15 @@ export function createDrawingFrame(
 ): RenderContext {
   // 夹具只有一个 Pane 轴：所有图元共享它，与"绘图借用已有轴"的投影一致。
   const axisId = DRAWING_FRAME_AXIS_ID
-  const axes = [{ axisId, yAxis: context.pane.yAxis }]
+  const sourceAxis = context.pane.axis(axisId)
+  const axes = [{ axisId, yAxis: sourceAxis }]
   const pane = {
     ...context.pane,
+    primaryAxisId: axisId,
     axes,
     axis: (requested: string) => {
       if (requested !== axisId) throw new Error(`测试没有安装对象轴 ${requested}`)
-      return context.pane.yAxis
+      return sourceAxis
     },
     objectAxis: () => axisId,
   }
@@ -364,6 +366,8 @@ function createDrawingDocumentPort(
 ): DrawingDocumentPort {
   let selectedIds: ReadonlyArray<string> = []
   let toolId: DrawingToolId = 'cursor'
+  let magnetMode: MagnetMode = 'off'
+  let continuousDrawing = false
   return {
     replaceDrawings: vi.fn(),
     getFullDrawings: () => drawings,
@@ -394,6 +398,21 @@ function createDrawingDocumentPort(
       toolId = next
     }),
     getDrawingToolId: () => toolId,
+    getDrawingToolbar: () => ({
+      tool: toolId,
+      groupMemory: {},
+      magnetMode,
+      continuousDrawing,
+      globalDrawingLock: false,
+    }),
+    getMagnetMode: () => magnetMode,
+    isContinuousDrawing: () => continuousDrawing,
+    setMagnetMode: vi.fn((mode: MagnetMode) => {
+      magnetMode = mode
+    }),
+    setContinuousDrawing: vi.fn((enabled: boolean) => {
+      continuousDrawing = enabled
+    }),
     isGlobalDrawingLocked: () => false,
     ...overrides,
   } satisfies DrawingDocumentPort

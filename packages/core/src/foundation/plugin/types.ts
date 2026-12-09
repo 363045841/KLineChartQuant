@@ -134,43 +134,49 @@ export interface PaneCapabilities {
   supportsPriceTranslate: boolean
 }
 
+/** 一条轴的坐标映射；轴身份由所属 Pane 与量纲组决定。 */
+export interface PaneAxisInfo {
+  priceToY(price: number): number
+  yToPrice(y: number): number
+  /** 内容区上边界：视觉留白之后，价格从这里开始绘制。 */
+  getContentTop(): number
+  /** 内容区下边界。 */
+  getContentBottom(): number
+  /** 内容区高度。 */
+  getContentHeight(): number
+  getDisplayRange(baseRange?: { maxPrice: number; minPrice: number }): {
+    maxPrice: number
+    minPrice: number
+  }
+  getScaleType(): ScaleType
+  /** 当前实际生效的是否为对数轴；范围含非正价格时轴按线性投影，返回 false。 */
+  isLogScale(): boolean
+  getBasePrice(): number | null
+  toPercent(price: number): number
+  fromPercent(pct: number): number
+  getDisplayPercentRange(): { minPct: number; maxPct: number }
+}
+
 /** Pane 信息接口 */
 export interface PaneInfo {
   id: string
   capabilities: PaneCapabilities
   top: number
   height: number
-  yAxis: {
-    priceToY(price: number): number
-    yToPrice(y: number): number
-    /** 内容区上边界：视觉留白之后，价格从这里开始绘制。 */
-    getContentTop(): number
-    /** 内容区下边界。 */
-    getContentBottom(): number
-    /** 内容区高度。 */
-    getContentHeight(): number
-    getDisplayRange(baseRange?: { maxPrice: number; minPrice: number }): {
-      maxPrice: number
-      minPrice: number
-    }
-    getScaleType(): ScaleType
-    /** 当前实际生效的是否为对数轴；范围含非正价格时轴按线性投影，返回 false。 */
-    isLogScale(): boolean
-    getBasePrice(): number | null
-    toPercent(price: number): number
-    fromPercent(pct: number): number
-    getDisplayPercentRange(): { minPct: number; maxPct: number }
-  }
-  /** Pane 内全部轴；顺序即右侧轴列顺序。 */
-  axes: ReadonlyArray<{ readonly axisId: string; readonly yAxis: PaneInfo['yAxis'] }>
-  /** 按轴身份取坐标映射；轴不存在时回落到主轴。 */
-  axis(axisId: string): PaneInfo['yAxis']
+  /** 窗格主轴：投影显式给出；空窗格为 null。 */
+  primaryAxisId: string | null
+  /** Pane 内全部轴；顺序即轴列顺序。 */
+  axes: ReadonlyArray<{ readonly axisId: string; readonly yAxis: PaneAxisInfo }>
+  /** 按轴身份取坐标映射；轴不存在时抛异常，不替换为其他轴。 */
+  axis(axisId: string): PaneAxisInfo
   /** 对象绑定的轴身份；未绑定的对象返回 null。绘图等派生对象借用已有轴。 */
   objectAxis(objectId: string): string | null
-  priceRange: {
-    maxPrice: number
-    minPrice: number
-  }
+}
+
+/** 绑定上下文：图层已经声明目标轴；根上下文没有当前轴。 */
+export interface BoundRenderAxis {
+  readonly axisId: string
+  readonly axis: PaneAxisInfo
 }
 
 /** Y轴范围带（半透明填充区域） */
@@ -234,7 +240,7 @@ export interface SnapLine {
 export interface YAxisTick {
   /** Y像素位置（相对 pane 顶部，逻辑像素） */
   y: number
-  /** 刻度锚定的价格值，Y 位置通过 pane.yAxis.priceToY 投影 */
+  /** 刻度锚定的价格值，Y 位置通过绑定轴的 priceToY 投影 */
   value: number
 }
 
@@ -319,8 +325,6 @@ export interface DataTransform {
 
 /** 渲染几何子契约：Pane、视口、K 线位置与缩放。 */
 export interface RenderGeometryContext {
-  /** 当前对象显式绑定的 Y 轴；全局绘制阶段为空。 */
-  axisId?: string
   pane: PaneInfo
   range: { start: number; end: number }
   scrollLeft: number
@@ -338,9 +342,7 @@ export interface RenderGeometryContext {
   /** 本帧 K 线实体宽度（物理像素），由帧准备阶段统一计算。 */
   kWidthPx: number
   /** K 线真正可视区的 high/low 及其索引；由帧准备阶段计算，供多个 renderer 共享。 */
-  visiblePriceExtrema?:
-    | import('../types/visiblePriceExtrema.js').VisiblePriceExtrema
-    | null
+  visiblePriceExtrema?: import('../types/visiblePriceExtrema.js').VisiblePriceExtrema | null
   viewport: {
     scrollLeft: number
     plotWidth: number
@@ -463,6 +465,11 @@ export type PrimitiveRenderContext = Omit<RenderContext, 'ctx'> & {
   /** 仅用于文字度量；禁止用于绘制。Scene 注入当前目标，测试注入替身。 */
   measureContext?: CanvasRenderingContext2D
 }
+
+/** 已绑定轴的完整渲染上下文；所有价格读取都走该轴。 */
+export type BoundRenderContext = RenderContext & BoundRenderAxis
+/** 已绑定轴的图元上下文。 */
+export type BoundPrimitiveRenderContext = PrimitiveRenderContext & BoundRenderAxis
 
 /** 绘图渲染 primitive 契约：样式引用公共图形模型，屏幕图元由 foundation 拥有。 */
 import type {

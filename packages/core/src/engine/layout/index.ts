@@ -1,11 +1,12 @@
 /** layout 模块公开出口：只做重导出。 */
 
 export {
-  LAYOUT_DOCUMENT_VERSION,
+  CHART_DOCUMENT_VERSION,
   type LayoutApi,
   type LayoutDocument,
-  type LayoutPanePriceAxisModes,
+  type LayoutInteractionConfig,
   type LayoutSummary,
+  type LayoutWorkspace,
   type LayoutWorkspaces,
   type NamedLayoutDocument,
 } from './types.js'

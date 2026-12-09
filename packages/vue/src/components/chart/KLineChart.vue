@@ -65,7 +65,9 @@
           :scripts-ready="scriptEditorSession.ready.value"
           :effective-settings="chartSettings"
           :drawing-tool-id="drawingToolId"
+          :group-memory="drawingToolbar.groupMemory"
           :magnet-mode="magnetMode"
+          :resume-magnet-mode="drawingToolbar.resumeMagnetMode"
           :continuous-drawing="continuousDrawing"
           :has-drawings="drawings.length > 0"
           :has-indicators="activeIndicators.length > 0"
@@ -129,11 +131,7 @@
               target="_blank"
               rel="noopener noreferrer"
               :style="{
-                '--chart-brand-axis-width': `${
-                  chartMode === 'timeshare'
-                    ? leftAxisHostWidth
-                    : priceAxisPosition === 'left' ? axisHostWidth : 0
-                }px`,
+                '--chart-brand-axis-width': `${leftAxisHostWidth}px`,
               }"
               :aria-label="BRAND_NAME"
             >
@@ -150,11 +148,22 @@
             </a>
             <div
               ref="leftAxisLayerRef"
-              v-show="chartMode === 'timeshare'"
+              v-show="leftAxisHostWidth > 0"
               class="left-axis-host"
               :style="{ width: leftAxisHostWidth + 'px' }"
-              aria-label="价格轴"
-            ></div>
+              aria-label="左侧坐标轴"
+            >
+              <PaneAxisControls
+                v-for="band in leftAxisBands"
+                :key="band.key"
+                :controller="controller"
+                :top="band.top"
+                :height="band.height"
+                :width="leftAxisHostWidth"
+                :columns="band.columns"
+                :hovered-axis-id="hoveredAxisId"
+              />
+            </div>
             <div class="pane-separator-layer" aria-hidden="true">
               <div
                 v-for="line in paneSeparatorLines"
@@ -324,18 +333,18 @@
             <div
               ref="rightAxisLayerRef"
               class="right-axis-host"
-              :class="{ 'price-axis-host--left': chartMode !== 'timeshare' && priceAxisPosition === 'left' }"
               :style="{ width: axisHostWidth + 'px' }"
               @contextmenu.prevent
             >
               <PaneAxisControls
-                v-for="entry in paneAxisEntries"
-                :key="entry.pane.id"
+                v-for="band in rightAxisBands"
+                :key="band.key"
                 :controller="controller"
-                :pane="entry.pane"
-                :columns="entry.columns"
-                :ends-at-chart-bottom="entry.endsAtChartBottom"
-                @settings-change="handleSettingsChange"
+                :top="band.top"
+                :height="band.height"
+                :width="axisHostWidth"
+                :columns="band.columns"
+                :hovered-axis-id="hoveredAxisId"
               />
             </div>
           </div>
@@ -450,7 +459,11 @@
 
 <script setup lang="ts">
   import type { SymbolSpec } from '@363045841yyt/klinechart-core'
-  import { FOOTPRINT_SHAPE } from '@363045841yyt/klinechart-core'
+  import {
+    DEFAULT_DRAWING_TOOLBAR,
+    type DrawingToolbarSnapshot,
+    FOOTPRINT_SHAPE,
+  } from '@363045841yyt/klinechart-core'
   import {
     type ChartSettings,
     normalizeSettings,
@@ -468,7 +481,6 @@
     isTimeShareDataView,
     type LegendOptions,
     type LegendTemplateContext,
-    MAIN_PANE_ID,
     type RendererBackendRuntime,
     type SettingsPatch,
     type SettingsReading,
@@ -538,6 +550,8 @@
   import LeftToolbar from '@vue-src/components/toolbar/LeftToolbar.vue'
   import TopToolbar, { type SymbolItem } from '@vue-src/components/toolbar/TopToolbar.vue'
   import { RANGE_SELECT_UI_TOOL_ID } from '@vue-src/components/toolbar/toolbarToolIds.js'
+  import type { ToolbarToolId } from '@vue-src/components/toolbar/useDrawingToolbar.js'
+  import { createPaneAxisBands } from '@vue-src/composables/chart/paneAxisBands.js'
   import { SCRIPT_SOURCE_STORE_KEY } from '@vue-src/composables/chart/scriptEditor/types.js'
   import { useCanvasDrawingTemplates } from '@vue-src/composables/chart/useCanvasDrawingTemplates.js'
   import { useChartContextMenu } from '@vue-src/composables/chart/useChartContextMenu.js'
@@ -561,7 +575,6 @@
   import { useKLineTooltip } from '@vue-src/composables/chart/useKLineTooltip.js'
   import { useLegendMoveMenu } from '@vue-src/composables/chart/useLegendMoveMenu.js'
   import { useLegendUi } from '@vue-src/composables/chart/useLegendUi.js'
-  import { usePaneAxisItems } from '@vue-src/composables/chart/usePaneAxisItems.js'
   import { useRangeSelection } from '@vue-src/composables/chart/useRangeSelection.js'
   import { useScriptEditor } from '@vue-src/composables/chart/useScriptEditor.js'
   import { useScriptEditorWindow } from '@vue-src/composables/chart/useScriptEditorWindow.js'
@@ -606,7 +619,6 @@
       restoreLayout?: boolean
       /** 布局持久化身份；标签页传自身稳定 ID。 */
       layoutStorageId?: string
-      legacyLayoutSymbol?: unknown
       /** 受控指标实例列表；传入时完整替换当前指标实例。 */
       indicators?: ReadonlyArray<ChartIndicatorConfig>
 
@@ -1037,6 +1049,11 @@
     (ctrl) => ctrl.drawingTool,
     () => CURSOR_DRAWING_TOOL_ID,
   )
+  const drawingToolbar = useControllerSignal<DrawingToolbarSnapshot>(
+    controller,
+    (ctrl) => ctrl.drawingToolbar,
+    () => DEFAULT_DRAWING_TOOLBAR,
+  )
   const canUndoDrawing = useControllerSignal(
     controller,
     (ctrl) => ctrl.canUndoDrawing,
@@ -1151,20 +1168,24 @@
     handleUpdateParams,
   } = useIndicatorManager(controller, props.runtime.definitions)
 
-  const paneAxisItems = usePaneAxisItems(controller)
-  /** 按 Pane 分区：带子上界是本 Pane 顶，最后一条带子延伸到图表底。 */
-  const paneAxisEntries = computed(() => {
-    const entries = paneAxisItems.value
-      .map((pane) => ({
-        pane,
-        columns: pane.axisColumns,
-      }))
-      .filter((entry) => entry.columns.length > 0)
-    return entries.map((entry, index) => ({
-      ...entry,
-      endsAtChartBottom: index === entries.length - 1,
-    }))
-  })
+  const paneAxisItems = useControllerSignal(
+    controller,
+    (ctrl) => ctrl.paneGeometry,
+    () => [],
+  )
+  /** Pane 带子只覆盖绘图区；右侧最后一条轴列单独生成时间轴角落带子。 */
+  const paneAxisBands = computed(() =>
+    createPaneAxisBands(paneAxisItems.value, props.bottomAxisHeight),
+  )
+  const leftAxisBands = computed(() => paneAxisBands.value.filter((band) => band.side === 'left'))
+  const rightAxisBands = computed(() => paneAxisBands.value.filter((band) => band.side === 'right'))
+
+  /** 轴带悬停由 Core 统一发布；快捷按钮只显示指针所在的那一条轴列。 */
+  const hoveredAxisId = useControllerSignal(
+    controller,
+    (ctrl) => ctrl.hoveredAxisId,
+    () => null,
+  )
 
   const scriptSourceStore = inject(SCRIPT_SOURCE_STORE_KEY, undefined)
   const scriptEditorSession = useScriptEditor(scriptSourceStore, controller)
@@ -1573,7 +1594,7 @@
     batchSymbols.value = codes
   }
 
-  function handleSelectTool(toolId: string) {
+  function handleSelectTool(toolId: ToolbarToolId) {
     if (toolId === RANGE_SELECT_UI_TOOL_ID) {
       isRangeSelectMode.value = true
       controller.value?.setDrawingToolId(CURSOR_DRAWING_TOOL_ID)
@@ -1682,11 +1703,12 @@
     if (source.kind === 'drawing') captureDrawingContextMenu(source.drawingId)
     else {
       const y = event.clientY - rect.top
-      const pane = paneAxisItems.value.find((item) => item.id === MAIN_PANE_ID)
       const chart = controller.value
+      const pricePaneId = chart?.pricePaneId.peek()
+      const pane = paneAxisItems.value.find((item) => item.id === pricePaneId)
       const price =
-        chart && pane && y >= pane.top && y < pane.top + pane.height
-          ? chart.yToPrice(MAIN_PANE_ID, y - pane.top)
+        chart && pricePaneId && pane && y >= pane.top && y < pane.top + pane.height
+          ? chart.yToPrice(pricePaneId, y - pane.top)
           : null
       captureContextMenuPrice(price)
     }
@@ -1807,25 +1829,12 @@
   )
   const leftAxisHostWidth = computed(() => effectiveLeftAxisWidth.value)
 
-  // 位置只改变同一 DOM 轴的 flex 顺序，Canvas、范围与交互实例保持同一份。
-  const priceAxisPosition = useControllerSignalValue(
-    controller,
-    (ctrl) => ctrl.settings,
-    (settings) => settings.priceAxisPosition,
-    () => _initialResolved.priceAxisPosition,
-  )
-
   /**
    * 导航浮层相对 .chart-main 的水平偏移。
    * 浮层挂在含轴的图表外框上，外框中点比可见绘图区中点偏出两轴宽度差的一半，
-   * 传入该差值让浮层对准绘图区；价格轴换边后轴移到左侧，偏移方向随之翻转。
+   * 传入该差值让浮层对准绘图区；轴换到左侧后偏移方向自然翻转。
    */
-  const navOffsetX = computed(() => {
-    if (chartMode.value === 'timeshare') {
-      return (leftAxisHostWidth.value - axisHostWidth.value) / 2
-    }
-    return priceAxisPosition.value === 'left' ? axisHostWidth.value / 2 : -axisHostWidth.value / 2
-  })
+  const navOffsetX = computed(() => (leftAxisHostWidth.value - axisHostWidth.value) / 2)
 
   function applyZoomToLevel(targetLevel: number, anchorX?: number) {
     controller.value?.zoomToLevel(targetLevel, anchorX)
@@ -1877,7 +1886,6 @@
       settings: props.settings,
       layoutRestore: props.restoreLayout,
       layoutStorageId: props.layoutStorageId,
-      legacyLayoutSymbol: props.legacyLayoutSymbol,
       scripts: appRuntime?.scriptTools,
     })
     return ctrl
@@ -1899,13 +1907,6 @@
     return Object.fromEntries(
       Object.entries(settings).filter(([, value]) => value !== undefined),
     ) as Partial<ChartSettings>
-  }
-
-  /**
-   * 活动布局恢复后，只把 props 显式声明的 key 覆盖到内核。
-   */
-  function applyInitialSettings(ctrl: ChartController): void {
-    if (props.settings !== undefined) ctrl.updateSettingsFacade(declaredSettings(props.settings))
   }
 
   /** 受控指标引用的定义实现按需加载；加载失败时由同步方法拒绝写入并给出提示。 */
@@ -1984,7 +1985,9 @@
       {
         surface: container,
         wheelTarget: chartMain,
-        axisTargets: rightAxisLayer ? [rightAxisLayer] : [],
+        axisTargets: [leftAxisLayerRef.value, rightAxisLayer].filter(
+          (element): element is HTMLDivElement => element !== null && element !== undefined,
+        ),
       },
       chartInputHooks,
     )
@@ -1999,13 +2002,10 @@
     // 指标必须在 data source 首次加载前创建，避免 scheduler 漏掉首帧计算。
     applyControlledChartProps(ctrl, true)
 
-    // 4) 工具栏初始设置
-    applyInitialSettings(ctrl)
-
-    // 5) 绘图交互控制器
+    // 4) 绘图交互控制器
     setupDrawing(ctrl)
 
-    // 6) 交互初始化与图例接线（interactionState 订阅由 useInteractionBridge 管理）
+    // 5) 交互初始化与图例接线（interactionState 订阅由 useInteractionBridge 管理）
     applyLegendRenderMode(ctrl, hasLegendSlot.value)
   })
 
@@ -2203,7 +2203,7 @@
     cursor: pointer;
   }
 
-  .chart-stage.is-hovering-right-axis {
+  .chart-stage.is-hovering-axis {
     cursor: ns-resize;
   }
 
@@ -2309,7 +2309,7 @@
     border-left: 1px solid var(--chart-border);
   }
 
-  /* 分时左轴独立占据 flex 宽度，容器缩放由 Core 的 ResizeObserver 感知。 */
+  /* 左侧轴带独立占据 flex 宽度，容器缩放由 Core 的 ResizeObserver 感知。 */
   .left-axis-host {
     position: relative;
     flex: 0 0 auto;
@@ -2318,13 +2318,6 @@
 
   .left-axis-host > canvas {
     display: block;
-  }
-
-  .price-axis-host--left {
-    order: -1;
-    border-left: 0;
-    border-right: 1px solid var(--chart-border);
-    border-radius: 0;
   }
 
   /* 轴画布由 Core 动态创建，定位与叠层由 Core 管理，Vue 只负责显示样式。 */

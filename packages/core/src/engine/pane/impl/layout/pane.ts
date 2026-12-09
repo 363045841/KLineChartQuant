@@ -3,7 +3,8 @@
 import { GENERIC_ERROR_CODES, KLineChartError } from '@/errors.js'
 import type { PaneCapabilities } from '../../../../foundation/plugin/index.js'
 import type { AxisColumnLayout } from '../../../axisWidth/types.js'
-import { type PriceRange, PriceScale } from '../../../scale/index.js'
+import { PriceScale } from '../../../scale/index.js'
+import type { AxisSide } from '../../axisGroups.js'
 import type { PaneAxisColumn } from '../../types.js'
 
 /**
@@ -40,35 +41,46 @@ export class Pane {
   height = 0
 
   private axisScales = new Map<string, PriceScale>()
+  /** 每条轴声明的显示侧；列布局与绘制共用这一份。 */
+  private axisSides = new Map<string, AxisSide>()
   /** 对象 → 轴身份；绘图等派生对象借用已有轴，不自行派生。 */
   private readonly objectAxes = new Map<string, string>()
-  /** 绑定签名：只有对象归属或轴顺序变化时才重建轴资源。 */
+  /** 绑定签名：只有对象归属、轴顺序或显示侧变化时才重建轴资源。 */
   private axisSignature = ''
   /** 已提交的轴列布局：绘制、命中与宿主控件区共用这一份。 */
   private committedColumns: ReadonlyArray<PaneAxisColumn> = []
   private committedAxisLayout: Readonly<Record<string, AxisColumnLayout>> = {}
-  private committedAxisWidth = 0
+  private committedLeftAxisWidth = 0
+  private committedRightAxisWidth = 0
+  private committedPrimaryAxisId: string | null = null
   private paddingTop = 0
   private paddingBottom = 0
-
-  /** 单轴容器的便捷查询；多轴必须显式提供 axisId。 */
-  get yAxis(): PriceScale {
-    if (this.axisScales.size !== 1)
-      throw new KLineChartError(
-        GENERIC_ERROR_CODES.INVALID_STATE,
-        `Pane ${this.id} 有 ${this.axisScales.size} 条轴，必须指定 axisId`,
-      )
-    return this.axisScales.values().next().value!
-  }
 
   /** 空容器没有隐式轴；交互只在已有坐标对象的区域解析数值。 */
   get hasAxes(): boolean {
     return this.axisScales.size > 0
   }
 
-  /** 全部轴；顺序即右侧轴列顺序。 */
-  get axes(): ReadonlyArray<{ readonly axisId: string; readonly yAxis: PriceScale }> {
-    return [...this.axisScales].map(([axisId, yAxis]) => ({ axisId, yAxis }))
+  /** 窗格主轴：投影显式给出，消费方不再按轴数组顺序猜测。 */
+  get primaryAxisId(): string | null {
+    return this.committedPrimaryAxisId
+  }
+
+  /** 全部轴；顺序即声明顺序。显示侧与轴资源同批写入，缺失即为非法状态。 */
+  get axes(): ReadonlyArray<{
+    readonly axisId: string
+    readonly yAxis: PriceScale
+    readonly side: AxisSide
+  }> {
+    return [...this.axisScales].map(([axisId, yAxis]) => {
+      const side = this.axisSides.get(axisId)
+      if (side === undefined)
+        throw new KLineChartError(
+          GENERIC_ERROR_CODES.INVALID_STATE,
+          `Pane ${this.id} 的轴 ${axisId} 缺少显示侧`,
+        )
+      return { axisId, yAxis, side }
+    })
   }
 
   /** 对象绑定的轴身份；未绑定的对象返回 null，由调用方决定是否降级。 */
@@ -76,7 +88,7 @@ export class Pane {
     return this.objectAxes.get(objectId) ?? null
   }
 
-  /** 已提交的轴列几何；列宽之和即 `axisWidth`。 */
+  /** 已提交的轴列几何；left 相对所在侧轴带。 */
   get axisColumns(): ReadonlyArray<PaneAxisColumn> {
     return this.committedColumns
   }
@@ -86,29 +98,37 @@ export class Pane {
     return this.committedAxisLayout
   }
 
-  /** 轴区宽度：各轴列宽度之和。 */
-  get axisWidth(): number {
-    return this.committedAxisWidth
+  /** 左轴带宽度。 */
+  get leftAxisWidth(): number {
+    return this.committedLeftAxisWidth
+  }
+
+  /** 右轴带宽度。 */
+  get rightAxisWidth(): number {
+    return this.committedRightAxisWidth
   }
 
   /**
    * 应用本帧轴宽提交。
    *
-   * @param columns 由 `layoutAxisColumns` 生成的列几何，列宽之和即轴区宽度
+   * @param columns 由布局函数生成的列几何，left 相对所在侧轴带
+   * @param leftAxisWidth 左侧轴带宽度
+   * @param rightAxisWidth 右侧轴带宽度
    */
-  setAxisColumns(columns: ReadonlyArray<PaneAxisColumn>): void {
+  setAxisColumns(
+    columns: ReadonlyArray<PaneAxisColumn>,
+    leftAxisWidth: number,
+    rightAxisWidth: number,
+  ): void {
     this.committedColumns = columns
     this.committedAxisLayout = Object.fromEntries(
-      columns.map((column) => [column.axisId, { left: column.left, width: column.width }]),
+      columns.map((column) => [
+        column.axisId,
+        { left: column.left, width: column.width, side: column.side },
+      ]),
     )
-    this.committedAxisWidth = columns.reduce((total, column) => total + column.width, 0)
-  }
-
-  /** 当前 pane 的有效基础价格范围。 */
-  // 由 wrapPaneInfo 以结构类型 PaneInfo 暴露给插件消费，静态分析无法识别接口接收者上的访问。
-  // fallow-ignore-next-line unused-class-member
-  get priceRange(): PriceRange {
-    return this.yAxis.getRange()
+    this.committedLeftAxisWidth = leftAxisWidth
+    this.committedRightAxisWidth = rightAxisWidth
   }
 
   constructor(id: string, options: PaneInitOptions = {}) {
@@ -135,17 +155,27 @@ export class Pane {
    *
    * 保留已有轴实例及其范围，按声明顺序排列轴列。
    *
-   * @param axes 窗格轴及其绑定对象
-   * @returns 轴列表或对象绑定是否变化
+   * @param axes 窗格轴、显示侧及其绑定对象
+   * @param primaryAxisId 投影显式给出的主轴；空窗格为 null
+   * @returns 轴列表、主轴或对象绑定是否变化
    */
   setAxes(
-    axes: ReadonlyArray<{ readonly objectIds: readonly string[]; readonly axisId: string }>,
+    axes: ReadonlyArray<{
+      readonly objectIds: readonly string[]
+      readonly axisId: string
+      readonly side: AxisSide
+    }>,
+    primaryAxisId: string | null,
   ): boolean {
-    const signature = JSON.stringify(axes.map(({ axisId, objectIds }) => [axisId, objectIds]))
-    if (signature === this.axisSignature) return false
+    const signature = JSON.stringify(
+      axes.map(({ axisId, objectIds, side }) => [axisId, objectIds, side]),
+    )
+    if (signature === this.axisSignature && primaryAxisId === this.committedPrimaryAxisId)
+      return false
     const scales = new Map<string, PriceScale>()
+    const sides = new Map<string, AxisSide>()
     const objectAxes = new Map<string, string>()
-    for (const { axisId, objectIds } of axes) {
+    for (const { axisId, objectIds, side } of axes) {
       let scale = this.axisScales.get(axisId)
       if (scale === undefined) {
         scale = new PriceScale()
@@ -153,10 +183,13 @@ export class Pane {
         scale.setContentInsets(this.paddingTop, this.paddingBottom)
       }
       scales.set(axisId, scale)
+      sides.set(axisId, side)
       for (const objectId of objectIds) objectAxes.set(objectId, axisId)
     }
     this.axisSignature = signature
+    this.committedPrimaryAxisId = primaryAxisId
     this.axisScales = scales
+    this.axisSides = sides
     this.objectAxes.clear()
     for (const [objectId, axisId] of objectAxes) this.objectAxes.set(objectId, axisId)
     return true

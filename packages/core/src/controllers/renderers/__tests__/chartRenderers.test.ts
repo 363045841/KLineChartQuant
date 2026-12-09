@@ -9,19 +9,19 @@ import {
   installAnimationFrameQueue,
   installChartDomStubs,
 } from '@/engine/__tests__/helpers/chartDomTestKit'
-import { registerPlotIndicatorFixture } from '@/engine/indicators/__tests__/helpers/plotIndicatorTestKit'
 import { createTestDefinitions } from '@/engine/indicators/__tests__/helpers/definitionsTestKit.js'
+import { registerPlotIndicatorFixture } from '@/engine/indicators/__tests__/helpers/plotIndicatorTestKit'
 import { createIndicatorLayerId } from '@/engine/indicators/indicatorLayerNaming.js'
 import { PRICE_AXIS_RANGE_MODE } from '@/foundation/config/priceAxisRangeMode.js'
 import {
   type ChartController,
   type ChartRendererAccess,
   getChartRenderers,
-  type RenderableIndicator,
   type IndicatorRendererOptions,
   type Layer,
   makePluginLayerId,
   type Plugin,
+  type RenderableIndicator,
   type RenderContext,
 } from '@/index'
 import { createTestChartController as createChartController } from '../../__tests__/helpers/controllerTestKit'
@@ -213,7 +213,7 @@ describe('public chart renderer access', () => {
       const latest = vi.mocked(context.fillText).mock.calls.filter(([text]) => text === '12.00')
       expect(latest.length).toBeGreaterThan(0)
       for (const [, x] of latest)
-        expect(controller.axes.hitTest(price.paneId, x)).toBe(price.axisId)
+        expect(controller.axes.hitTest(price.paneId, x, 'right')).toBe(price.axisId)
     })
     frames.flush()
     await captured
@@ -350,4 +350,3 @@ describe('public chart renderer access', () => {
     expect(layer.dispose).toHaveBeenCalledTimes(1)
   })
 })
-

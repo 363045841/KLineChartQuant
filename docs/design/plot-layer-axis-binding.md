@@ -2,7 +2,7 @@
 
 同一个 Pane 可以包含多个量级不同的指标，例如 MACD 与 ENE。框架通过轴解析器为实例派生轴身份，并分别计算可见范围。
 
-`createPlotLayer` 必须把收到的 `axisId` 传入 `createIndicatorRendererLayer`，由公共的 `bindIndicatorAxis` 同步切换 `pane.yAxis` 和数据空间变换。这样屏幕空间投影与数据空间图元都使用实例所属的轴，避免错误使用 Pane 首轴后落到可视区域之外。
+`createPlotLayer` 必须把收到的 `axisId` 传入 `createIndicatorRendererLayer`，由公共的 `bindRenderAxis` 在绘制上下文上显式绑定 `axis`，并同步派生数据空间变换。这样屏幕空间投影与数据空间图元都使用实例所属的轴，避免错误使用 Pane 首轴后落到可视区域之外。
 
 轴身份继续由框架统一派生，Plot 渲染层只负责传递，不自行推导轴或合并不同指标的数值范围。
 

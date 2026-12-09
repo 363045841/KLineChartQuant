@@ -11,8 +11,13 @@ import {
 } from '@/engine/__tests__/helpers/chartDomTestKit'
 import { makeSymbolSpec } from '@/engine/data/__tests__/helpers/symbolSpecFixture'
 import {
-  createTestBars,
+  CHART_DOCUMENT_DATABASE_NAME,
+  LEGACY_CHART_DOCUMENT_DATABASE_NAME,
+  LEGACY_LAYOUT_DATABASE_NAME,
+} from '@/engine/layout/impl/layoutDatabase.js'
+import {
   createTestChartController as createChartController,
+  createTestBars,
 } from './helpers/controllerTestKit'
 
 /** jsdom 没有布局：只给自建的绘图区一个尺寸，宿主保持 0，与真实浏览器里 Core 读取的元素一致。 */
@@ -45,11 +50,17 @@ describe('createChartController direct mount', () => {
   let restoreSize: () => void
 
   beforeEach(async () => {
-    // 布局归档存于 IndexedDB；每个用例从空库开始。
-    await new Promise<void>((resolve) => {
-      const request = indexedDB.deleteDatabase('@363045841yyt/klinechart-layouts')
-      request.onsuccess = request.onerror = request.onblocked = () => resolve()
-    })
+    // 布局归档存于 IndexedDB；每个用例从空库开始，旧库也一并隔离。
+    for (const name of [
+      CHART_DOCUMENT_DATABASE_NAME,
+      LEGACY_CHART_DOCUMENT_DATABASE_NAME,
+      LEGACY_LAYOUT_DATABASE_NAME,
+    ]) {
+      await new Promise<void>((resolve) => {
+        const request = indexedDB.deleteDatabase(name)
+        request.onsuccess = request.onerror = request.onblocked = () => resolve()
+      })
+    }
     vi.stubGlobal('ResizeObserver', ResizeObserverMock)
     stubAnimationFrame()
     HTMLCanvasElement.prototype.getContext = createCanvasGetContextMock()

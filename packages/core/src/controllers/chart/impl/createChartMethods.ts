@@ -287,22 +287,6 @@ export function createChartMethods(
     reorderPanes: (paneIds: ReadonlyArray<string>): boolean =>
       !isDisposed() && chart.panes.reorderPanes(paneIds),
     /** 逐 Pane 轴命令与 UI 共用核心入口。 */
-    setPanePriceAxisScaleType: (
-      paneId: string,
-      type: import('../../../foundation/types/scaleType.js').ScaleType,
-    ) => {
-      if (!isDisposed()) chart.setPanePriceAxisScaleType(paneId, type)
-    },
-    setPanePriceAxisRangeMode: (
-      paneId: string,
-      mode: import('../../../foundation/config/priceAxisRangeMode.js').PriceAxisRangeMode,
-    ) => {
-      if (isDisposed()) return
-      chart.setPanePriceAxisRangeMode(paneId, mode)
-    },
-    resetPanePriceAxis: (paneId: string) => {
-      if (!isDisposed()) chart.resetPriceTransform(paneId)
-    },
     getZoomLevelCount,
     setTheme,
     setSystemTheme,

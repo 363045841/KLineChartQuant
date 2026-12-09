@@ -4,7 +4,6 @@ import type { PanePlacement } from '../../foundation/types/pane.js'
 import type { IndicatorMetadata } from '../indicators/indicatorMetadata.js'
 import type { IndicatorInstancePatch, IndicatorStateModule } from '../state/indicatorState.js'
 import type { PaneStateModule } from '../state/paneState.js'
-import type { ObjectAxesApi } from './axisTypes.js'
 
 export type { PanePlacement } from '../../foundation/types/pane.js'
 
@@ -29,9 +28,10 @@ export type PaneSpec = {
   capabilities?: Partial<PaneCapabilities>
 }
 
-/** 一条已提交的右轴列：left 为 Pane 轴区内的左偏移，width 已含下限差额。 */
+/** 一条已提交的轴列：left 相对所在侧轴带，width 已含下限差额。 */
 export interface PaneAxisColumn {
   readonly axisId: string
+  readonly side: import('./axisGroups.js').AxisSide
   readonly left: number
   readonly width: number
 }
@@ -41,14 +41,12 @@ export interface PaneGeometry {
   readonly id: string
   readonly top: number
   readonly height: number
-  /** 该 Pane 的轴区宽度，等于各轴列宽度之和。 */
-  readonly axisWidth: number
-  /** 同一次提交的轴身份、配置与列几何；消费方不再反查运行时轴。 */
-  readonly axisColumns: ReadonlyArray<
-    PaneAxisColumn & {
-      readonly configuration: ReturnType<ObjectAxesApi['configuration']>
-    }
-  >
+  /** 该 Pane 左侧轴带宽度。 */
+  readonly leftAxisWidth: number
+  /** 该 Pane 右侧轴带宽度。 */
+  readonly rightAxisWidth: number
+  /** 同一次提交的轴身份、显示侧与列几何；消费方不再反查运行时轴。 */
+  readonly axisColumns: ReadonlyArray<PaneAxisColumn>
 }
 
 /** 拖拽期间总位移始终相对按下时的布局，外部布局变化后会话失效。 */
@@ -85,8 +83,6 @@ export interface PaneSurfaceFactory {
   createDrawingCanvas(): HTMLCanvasElement
   /** 创建左轴静态与动态表面，并挂到左轴宿主。 */
   createLeftAxisCanvases(): { base: HTMLCanvasElement; overlay: HTMLCanvasElement }
-  /** 左轴宿主是否为专用左轴层；只有专用层的宽度才代表轴宽。 */
-  readonly leftAxisHostMeasurable: boolean
 }
 
 /** 单个 Pane 的绘图上下文集合，价格轴与左右摆放位置无关。 */
@@ -120,7 +116,6 @@ export type PanePatch = Partial<Omit<PaneSpec, 'id'>>
 export const INSTANCE_MOVE_KIND = {
   PANE: 'pane',
 } as const
-
 
 /**
  * 实例移动目标。菜单项、公开命令与 Agent 工具共用同一形状。

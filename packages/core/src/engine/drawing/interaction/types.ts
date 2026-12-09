@@ -8,6 +8,8 @@
 import type { Point } from '@/foundation/geometry/types.js'
 import type { DrawingLabelPosition } from '@/foundation/plugin/types.js'
 import type { DrawingDragCursor } from '../handles/types.js'
+import type { ActiveMagnetMode, MagnetMode } from '../magnet/types.js'
+import type { DrawingToolbarGroupId } from '../model/impl/drawingToolbar.js'
 import type { DrawingKind, DrawingLabelTarget, DrawingObject } from '../types.js'
 
 /**
@@ -23,6 +25,27 @@ export const CURSOR_DRAWING_TOOL_ID = 'cursor' as const
 
 /** 框选模式的绘图工具 ID。 */
 export const BOX_SELECT_DRAWING_TOOL_ID = 'box-select' as const
+
+/** 绘图工具栏的耐久状态；唯一可写载体在 Kernel。 */
+export interface DrawingToolbarSnapshot {
+  readonly tool: DrawingToolId
+  /** 非当前分组上次使用的工具；当前组由 tool 表达。 */
+  readonly groupMemory: Readonly<Partial<Record<DrawingToolbarGroupId, DrawingToolId>>>
+  readonly magnetMode: MagnetMode
+  /** 只有磁吸关闭时才存在。 */
+  readonly resumeMagnetMode?: ActiveMagnetMode
+  readonly continuousDrawing: boolean
+  readonly globalDrawingLock: boolean
+}
+
+/** 新图表/新布局的工具栏默认值；不复制当前会话。 */
+export const DEFAULT_DRAWING_TOOLBAR: DrawingToolbarSnapshot = Object.freeze({
+  tool: CURSOR_DRAWING_TOOL_ID,
+  groupMemory: Object.freeze({}),
+  magnetMode: 'off',
+  continuousDrawing: false,
+  globalDrawingLock: false,
+})
 
 /** 锚点跟随位移的分量系数：1 同向、-1 反向、0 不跟随，缺省为 1。 */
 export interface DragFollow {

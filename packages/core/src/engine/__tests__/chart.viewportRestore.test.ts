@@ -5,13 +5,13 @@ import { MarketDataContext } from '@/data/management/context.js'
 import { MarketDataProviderRegistry } from '@/data/provider/registry.js'
 import { ERROR_CODES, KLineChartError } from '@/errors.js'
 import { Chart, type ChartOptions } from '../chart/index'
+import { layoutSymbolFromSpec } from '../layout/impl/layoutSymbol'
 import type { LayoutDocument } from '../layout/index.js'
 import { MAIN_PANE_ID } from '../pane/types'
 import { seriesViewportKey } from '../viewport/viewMemory/index.js'
 import { createChartDom, installChartDomStubs, ResizeObserverMock } from './helpers/chartDomTestKit'
 import { createTestChartRuntime } from './helpers/chartLifecycleTestKit'
 import { dailySpec, installDailySource } from './helpers/dailyBarsTestKit'
-import { layoutSymbolFromSpec } from '../layout/impl/layoutSymbol'
 
 const options: ChartOptions = {
   yPaddingPx: 0,
@@ -99,10 +99,14 @@ describe('Chart viewport restore', () => {
     }
 
     const selection = layoutSymbolFromSpec(currentSymbol)
-    const committed = chart.applyLayout({ ...chart.kernel.createLayout(), currentSymbol: selection, viewport })
-    expect(chart.exportLayout().currentSymbol).toEqual(selection)
+    const committed = chart.applyLayout({
+      ...chart.kernel.createLayout(),
+      currentSymbol: selection,
+      viewport,
+    })
     expect(chart.getData()).toHaveLength(0)
     await committed
+    expect(chart.exportLayout().currentSymbol).toEqual(selection)
 
     const bars = chart.getData()
     expect(fetch.mock.calls.map(([query]) => query.beforeTimestamp)).toEqual([
@@ -123,7 +127,11 @@ describe('Chart viewport restore', () => {
       [seriesViewportKey(currentSymbol)]: { fromTime: dataset[30]!, toTime: dataset[50]! },
     }
 
-    const committed = chart.applyLayout({ ...chart.kernel.createLayout(), currentSymbol: layoutSymbolFromSpec(currentSymbol), viewport })
+    const committed = chart.applyLayout({
+      ...chart.kernel.createLayout(),
+      currentSymbol: layoutSymbolFromSpec(currentSymbol),
+      viewport,
+    })
     expect(chart.getData()).toHaveLength(0)
     expect(chart.viewport.peek().plotWidth).toBe(0)
 
@@ -187,7 +195,11 @@ describe('Chart viewport restore', () => {
     const { catalog } = mount(DAY_COUNT)
     const currentSymbol = layoutSymbolFromSpec(dailySpec())
     catalog.search.mockRejectedValueOnce(new Error('目录离线'))
-    const pending = chart.applyLayout({ ...chart.createLayout(), currentSymbol, settings: { theme: 'dark' } })
+    const pending = chart.applyLayout({
+      ...chart.createLayout(),
+      currentSymbol,
+      settings: { theme: 'dark' },
+    })
     expect(chart.kernel.settings.readonly.settings.peek().theme).toBe('dark')
     expect(chart.symbols.peek()).toEqual([])
     await pending

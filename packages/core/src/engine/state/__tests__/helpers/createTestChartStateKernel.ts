@@ -5,12 +5,14 @@
  * DEFAULT_OPTS 对齐），用例只声明自己真正关心的差异项。
  */
 
+import { createTestDefinitions } from '@/engine/indicators/__tests__/helpers/definitionsTestKit.js'
+import { priceAxisId } from '@/engine/pane/axisGroups'
+import { MAIN_PANE_ID } from '@/engine/pane/types'
 import {
   DEFAULT_MAX_K_WIDTH,
   DEFAULT_MIN_K_WIDTH,
   DEFAULT_ZOOM_LEVEL_COUNT,
 } from '@/engine/viewport/zoom'
-import { createTestDefinitions } from '@/engine/indicators/__tests__/helpers/definitionsTestKit.js'
 import { ChartStateKernel, type ChartStateKernelDeps } from '../../chartStateKernel'
 
 /** 测试默认布局，与生产 DEFAULT_OPTS 保持一致。 */
@@ -47,11 +49,16 @@ export function createTestChartStateKernel(
   overrides: TestChartStateKernelOverrides = {},
 ): ChartStateKernel {
   const { options, initialZoomLevel = 3, scheduleDraw = () => {}, ...rest } = overrides
-  return new ChartStateKernel({
+  const kernel = new ChartStateKernel({
     ...rest,
     definitions: rest.definitions ?? createTestDefinitions(),
     initialZoomLevel,
     scheduleDraw,
     initialOptions: { ...TEST_KERNEL_OPTIONS, ...options },
   })
+  // 测试内核没有 RuntimeProjectionCoordinator；默认价格轴是两个工作区都存在的完整配置。
+  const defaultAxis = new Set([priceAxisId(MAIN_PANE_ID)])
+  kernel.axesState.actions.synchronize('kline', defaultAxis)
+  kernel.axesState.actions.synchronize('timeshare', defaultAxis)
+  return kernel
 }

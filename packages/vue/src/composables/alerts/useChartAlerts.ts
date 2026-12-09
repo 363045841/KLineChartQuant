@@ -1,5 +1,10 @@
 /** 图表警报的坐标投影、预览和规则编辑。 */
-import { formatLegendPrice, type RenderContext, type SymbolSpec } from '@363045841yyt/klinechart-core'
+import {
+  formatLegendPrice,
+  priceAxisId,
+  type RenderContext,
+  type SymbolSpec,
+} from '@363045841yyt/klinechart-core'
 import {
   type AlertDraft,
   type AlertLine,
@@ -8,12 +13,12 @@ import {
   type ChartController,
   createAlertCatalog,
   type DefinitionRegistry,
-  MAIN_PANE_ID,
   PRICE_ALERT_ID,
 } from '@363045841yyt/klinechart-core/controllers'
 import { useToast } from '@vue-src/composables/toast/useToast.js'
 import { coreSignalToVueRef, useSignalSource } from '@vue-src/utils/signalBridge.js'
 import { computed, onScopeDispose, type Ref, shallowRef, watch } from 'vue'
+import { useControllerSignal } from '../chart/useControllerSignal.js'
 import { useAlertEditor } from './useAlertEditor.js'
 import type { AlertPreviewBar, PriceAlertTarget } from './usePriceAlertForm.js'
 
@@ -52,7 +57,12 @@ function stepValue(tick: number, step: number): number {
 }
 
 /** 返回满足边界的第一档步长，direction 指向允许值域。 */
-function boundaryTick(bound: number | undefined, step: number, direction: 1 | -1, exclusive = false): number {
+function boundaryTick(
+  bound: number | undefined,
+  step: number,
+  direction: 1 | -1,
+  exclusive = false,
+): number {
   if (bound === undefined) return -direction * Infinity
   const tick = Math.round(bound / step)
   const distance = direction * (stepValue(tick, step) - bound)
@@ -66,16 +76,32 @@ function previewPrice(drag: AlertDrag): number {
 
 /** 图表警报：参考线投影、拖动、新建与关闭。 */
 export function useChartAlerts(
-  controller: Readonly<Ref<Pick<ChartController, 'useRenderer' | 'removeRenderer'> | null>>,
+  controller: Readonly<
+    Ref<Pick<ChartController, 'useRenderer' | 'removeRenderer' | 'pricePaneId'> | null>
+  >,
   primary: () => SymbolSpec | undefined,
   alerts: () => AlertService | null,
   definitions: DefinitionRegistry,
   sample: () => AlertPreviewBar | undefined,
 ) {
   const toast = useToast()
+  // 价格警报跟随主价格序列所在 Pane；轴身份由 Pane 当前轴列表显式解析。
+  const pricePaneId = useControllerSignal(
+    controller,
+    (chart) => chart.pricePaneId,
+    () => '',
+  )
   const scripts = coreSignalToVueRef(createAlertCatalog(definitions))
-  const lines = useSignalSource(() => alerts()?.lines, (value) => value, () => [])
-  const rules = useSignalSource(() => alerts()?.rules, (value) => value, () => [])
+  const lines = useSignalSource(
+    () => alerts()?.lines,
+    (value) => value,
+    () => [],
+  )
+  const rules = useSignalSource(
+    () => alerts()?.rules,
+    (value) => value,
+    () => [],
+  )
   const { canEdit, ...editor } = useAlertEditor(alerts, rules, scripts, (message) => {
     if (message) toast.show({ message, tone: 'danger' })
   })
@@ -86,31 +112,38 @@ export function useChartAlerts(
     sample?: AlertPreviewBar
   } | null>(null)
   const projected = shallowRef<readonly ChartAlertLine[]>([])
-  let pending: { ruleId: AlertRuleId; calculationKey: string; lines: readonly AlertLine[] } | undefined
+  let pending:
+    | { ruleId: AlertRuleId; calculationKey: string; lines: readonly AlertLine[] }
+    | undefined
   let drag: AlertDrag | undefined
   let pane: RenderContext['pane'] | undefined
+  let alertAxis: RenderContext['pane']['axes'][number]['yAxis'] | null = null
   let dragFrame: number | undefined
 
   /** 参考线只属于当前品种与复权；周期可以不同。 */
   const visibleLines = computed(() => {
     const spec = primary()
     if (!spec) return []
-    return lines.value.filter((line) => (
-      line.instrument.id === spec.instrument.id &&
-      line.instrument.source === spec.instrument.source &&
-      line.adjust === spec.adjust
-    ))
+    return lines.value.filter(
+      (line) =>
+        line.instrument.id === spec.instrument.id &&
+        line.instrument.source === spec.instrument.source &&
+        line.adjust === spec.adjust,
+    )
   })
   const chartScope = computed(() => {
     const spec = primary()
-    return spec && JSON.stringify([spec.instrument.source, spec.instrument.id, spec.adjust, spec.period])
+    return (
+      spec && JSON.stringify([spec.instrument.source, spec.instrument.id, spec.adjust, spec.period])
+    )
   })
 
   /** 帧内按价格轴把参考价换算成主图 Y；轴外的线不渲染，避免投影溢出。 */
   function project(): void {
-    if (!pane) return
-    if (pending && alerts()?.pendingLineKey(pending.ruleId) !== pending.calculationKey) pending = undefined
-    const axis = pane.yAxis
+    if (!pane || !alertAxis) return
+    if (pending && alerts()?.pendingLineKey(pending.ruleId) !== pending.calculationKey)
+      pending = undefined
+    const axis = alertAxis
     const source = pending ? [...visibleLines.value, ...pending.lines] : visibleLines.value
     if (source.length === 0 && projected.value.length === 0) return
     const next: ChartAlertLine[] = []
@@ -131,12 +164,21 @@ export function useChartAlerts(
       })
     }
     const previous = projected.value
-    if (next.length === previous.length && next.every((line, index) => {
-      const old = previous[index]!
-      return line.key === old.key && line.priceText === old.priceText &&
-        line.condition === old.condition && line.top === old.top && line.draggable === old.draggable &&
-        line.editable === old.editable
-    })) return
+    if (
+      next.length === previous.length &&
+      next.every((line, index) => {
+        const old = previous[index]!
+        return (
+          line.key === old.key &&
+          line.priceText === old.priceText &&
+          line.condition === old.condition &&
+          line.top === old.top &&
+          line.draggable === old.draggable &&
+          line.editable === old.editable
+        )
+      })
+    )
+      return
     projected.value = next
   }
 
@@ -149,31 +191,44 @@ export function useChartAlerts(
 
   /** 读取脚本参数约束和抓取偏移，通道严格保持下沿低于上沿。 */
   function beginDrag(key: string, overlay: HTMLElement): void {
-    if (drag || pending || !pane) return
+    if (drag || pending || !pane || !alertAxis) return
     const line = visibleLines.value.find((item) => lineKey(item) === key)
     const binding = line?.alertInput
     if (!line || !binding) return
     const { value, step, min, max } = binding
-    const minTick = Math.max(boundaryTick(min, step, 1), boundaryTick(binding.minExclusive, step, 1, true))
-    const maxTick = Math.min(boundaryTick(max, step, -1), boundaryTick(binding.maxExclusive, step, -1, true))
+    const minTick = Math.max(
+      boundaryTick(min, step, 1),
+      boundaryTick(binding.minExclusive, step, 1, true),
+    )
+    const maxTick = Math.min(
+      boundaryTick(max, step, -1),
+      boundaryTick(binding.maxExclusive, step, -1, true),
+    )
     if (minTick > maxTick) return
     drag = {
-      line, binding, overlay, value, minTick, maxTick, deltaY: 0,
-      anchorY: overlay.getBoundingClientRect().top + pane.top + pane.yAxis.priceToY(line.price),
+      line,
+      binding,
+      overlay,
+      value,
+      minTick,
+      maxTick,
+      deltaY: 0,
+      anchorY: overlay.getBoundingClientRect().top + pane.top + alertAxis.priceToY(line.price),
     }
     project()
   }
 
   /** 从最新指针坐标反算参数，并对齐到脚本声明的步长。 */
   function updateDragValue(current: AlertDrag): void {
-    if (!pane) return
+    if (!pane || !alertAxis) return
     if (current.deltaY === 0) {
       current.value = current.binding.value
       return
     }
     const { basePrice, pricePerUnit, step } = current.binding
-    const y = current.anchorY + current.deltaY - current.overlay.getBoundingClientRect().top - pane.top
-    const price = pane.yAxis.yToPrice(y)
+    const y =
+      current.anchorY + current.deltaY - current.overlay.getBoundingClientRect().top - pane.top
+    const price = alertAxis.yToPrice(y)
     const tick = Math.round((price - basePrice) / pricePerUnit / step)
     const value = stepValue(Math.min(current.maxTick, Math.max(current.minTick, tick)), step)
     if (Number.isFinite(value)) current.value = value
@@ -193,7 +248,9 @@ export function useChartAlerts(
 
   /** 只有同一条线、同一个计算任务仍可见，才可提交手势。 */
   function isCurrent(line: AlertLine): boolean {
-    return visibleLines.value.some((item) => lineKey(item) === lineKey(line) && item.calculationKey === line.calculationKey)
+    return visibleLines.value.some(
+      (item) => lineKey(item) === lineKey(line) && item.calculationKey === line.calculationKey,
+    )
   }
 
   /** 使用松手坐标提交一次参数更新，取消手势时直接清理预览。 */
@@ -210,50 +267,73 @@ export function useChartAlerts(
       if (current.value !== current.binding.value) {
         try {
           const retained = visibleLines.value.filter((line) => line.ruleId === ruleId)
-          service.update(ruleId, { inputs: { ...rule.inputs, [current.binding.input]: current.value } })
+          service.update(ruleId, {
+            inputs: { ...rule.inputs, [current.binding.input]: current.value },
+          })
           const calculationKey = service.pendingLineKey(ruleId)
           if (calculationKey !== undefined) {
-            const lines = retained.map((line) => line.plotId === current.line.plotId
-              ? { ...line, price: previewPrice(current) } : line)
+            const lines = retained.map((line) =>
+              line.plotId === current.line.plotId
+                ? { ...line, price: previewPrice(current) }
+                : line,
+            )
             pending = { ruleId, calculationKey, lines }
           }
         } catch (cause) {
-          toast.show({ message: cause instanceof Error ? cause.message : String(cause), tone: 'danger' })
+          toast.show({
+            message: cause instanceof Error ? cause.message : String(cause),
+            tone: 'danger',
+          })
         }
       }
     }
     project()
   }
 
-  watch([controller, alerts], ([chart, service], _, onCleanup) => {
-    if (!chart || !service) return
-    chart.useRenderer({
-      id: LAYER_ID,
-      role: 'overlay',
-      pane: MAIN_PANE_ID,
-      z: 0,
-      visible: true,
-      paint: (context) => {
-        pane = context.pane
-        project()
-      },
-      dispose: () => {
-        pane = undefined
-        projected.value = []
-      },
-    })
-    onCleanup(() => chart.removeRenderer(LAYER_ID))
-  }, { flush: 'post', immediate: true })
-  watch([controller, chartScope, alerts], () => {
-    clearDrag()
-    pending = undefined
-    pane = undefined
-    projected.value = []
-  }, { flush: 'sync' })
-  watch([visibleLines, rules, scripts], () => {
-    if (drag && !isCurrent(drag.line)) clearDrag()
-    project()
-  }, { flush: 'post' })
+  watch(
+    [controller, alerts, pricePaneId],
+    ([chart, service, paneId], _, onCleanup) => {
+      if (!chart || !service || !paneId) return
+      chart.useRenderer({
+        id: LAYER_ID,
+        role: 'overlay',
+        pane: paneId,
+        z: 0,
+        visible: true,
+        paint: (context) => {
+          pane = context.pane
+          alertAxis = context.pane.axis(priceAxisId(context.pane.id))
+          project()
+        },
+        dispose: () => {
+          pane = undefined
+          alertAxis = null
+          projected.value = []
+        },
+      })
+      onCleanup(() => chart.removeRenderer(LAYER_ID))
+    },
+    { flush: 'post', immediate: true },
+  )
+  watch(
+    [controller, chartScope, alerts],
+    () => {
+      clearDrag()
+      pending = undefined
+      pane = undefined
+      alertAxis = null
+      projected.value = []
+    },
+    { flush: 'sync' },
+  )
+  watch(
+    [visibleLines, rules, scripts],
+    () => {
+      if (drag && !isCurrent(drag.line)) clearDrag()
+      project()
+    },
+    { flush: 'post' },
+  )
   onScopeDispose(clearDrag)
 
   /** 只有已绑定支持周期的主品种且内置脚本已注册时提供创建上下文。 */
@@ -261,8 +341,14 @@ export function useChartAlerts(
     const spec = primary()
     const service = alerts()
     const script = scripts.value.find(({ id }) => id === PRICE_ALERT_ID)
-    if (!spec?.period || !spec.adjust || !service || !script ||
-      !spec.instrument.capabilities.bars?.periods.some((period) => period === spec.period)) return null
+    if (
+      !spec?.period ||
+      !spec.adjust ||
+      !service ||
+      !script ||
+      !spec.instrument.capabilities.bars?.periods.some((period) => period === spec.period)
+    )
+      return null
     return {
       alerts: service,
       script,
@@ -289,9 +375,22 @@ export function useChartAlerts(
     try {
       alerts()?.setEnabled(ruleId, false)
     } catch (cause) {
-      toast.show({ message: cause instanceof Error ? cause.message : String(cause), tone: 'danger' })
+      toast.show({
+        message: cause instanceof Error ? cause.message : String(cause),
+        tone: 'danger',
+      })
     }
   }
 
-  return { dialog, projected, canCreate: () => creationContext.value !== null, create, disable, beginDrag, moveDrag, endDrag, ...editor }
+  return {
+    dialog,
+    projected,
+    canCreate: () => creationContext.value !== null,
+    create,
+    disable,
+    beginDrag,
+    moveDrag,
+    endDrag,
+    ...editor,
+  }
 }

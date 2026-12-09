@@ -2,16 +2,14 @@
 /** 指标实例的增删、迁移、对象树投影、轴合并与图元借用轴回归。 */
 import { describe, expect, it, vi } from 'vitest'
 import { PRICE_AXIS_RANGE_MODE } from '@/foundation/config/priceAxisRangeMode.js'
-import { objectAxisId } from '@/foundation/geometry/axisBinding.js'
 import { ScaleType } from '@/foundation/types/scaleType'
 import {
   indicatorLayerId,
   registerEmptyPlot,
   registerPlotDefinition,
 } from '../indicators/__tests__/helpers/plotIndicatorTestKit'
-import { AXIS_GROUP_DRAWING, axisGroupId } from '../pane/axisGroups.js'
+import { AXIS_GROUP_DRAWING, axisGroupId, priceAxisId } from '../pane/axisGroups.js'
 import { MAIN_PANE_ID } from '../pane/types'
-import { PRICE_SERIES_AXIS_ID } from '../renderers/rendererIds.js'
 import {
   importPaneFixture,
   installChartTestHooks,
@@ -116,21 +114,13 @@ describe('Chart indicator commands', () => {
       expect(chart.indicators.add('clear-all-sub')).not.toBeNull()
       const instances = chart.kernel.indicator.readonly.instances.peek()
       const subPane = instances.find((instance) => instance.paneId !== MAIN_PANE_ID)
-      const mainInstance = instances.find((instance) => instance.paneId === MAIN_PANE_ID)
-      if (subPane?.paneId === undefined || mainInstance === undefined)
-        throw new Error('fixture requires main and sub instances')
-      const subAxisKey = objectAxisId(subPane.instanceId)
-      chart.kernel.pane.actions.setPaneScaleType(subAxisKey, ScaleType.Log)
+      if (subPane?.paneId === undefined) throw new Error('fixture requires a sub instance')
 
       chart.indicators.clear()
 
       expect(chart.indicators.instances.peek()).toHaveLength(0)
       expect(chart.panes.getLayoutSpecs().map((spec) => spec.id)).toEqual([MAIN_PANE_ID])
       expect(chart.panes.hasPane(subPane.paneId)).toBe(false)
-      expect(chart.kernel.pane.readonly.paneScaleTypes.peek().has(subAxisKey)).toBe(false)
-      expect(
-        chart.kernel.pane.readonly.paneScaleTypes.peek().has(objectAxisId(mainInstance.instanceId)),
-      ).toBe(false)
       chart.indicators.clear()
       expect(chart.indicators.instances.peek()).toHaveLength(0)
     } finally {
@@ -150,8 +140,6 @@ describe('Chart indicator commands', () => {
       const second = instances.find((instance) => instance.indicatorId === 'definition-b')
       if (first?.paneId === undefined || second?.paneId === undefined)
         throw new Error('fixture requires two sub panes')
-      const firstAxisKey = objectAxisId(first.instanceId)
-      chart.kernel.pane.actions.setPaneScaleType(firstAxisKey, ScaleType.Log)
 
       chart.indicators.removeByDefinition('definition-a')
 
@@ -160,7 +148,6 @@ describe('Chart indicator commands', () => {
       ).toEqual(['definition-b'])
       expect(chart.panes.hasPane(first.paneId)).toBe(false)
       expect(chart.panes.hasPane(second.paneId)).toBe(true)
-      expect(chart.kernel.pane.readonly.paneScaleTypes.peek().has(firstAxisKey)).toBe(false)
     } finally {
       await chart.destroy()
     }
@@ -180,11 +167,21 @@ describe('Chart indicator commands', () => {
       const first = chart.indicators.add(definition.id)
       chart.kernel.actions.setDataView('timeshare')
       const second = chart.indicators.add(definition.id)
-      const baseline = chart.kernel.snapshotViewWorkspaces()
+      const placement = (snapshot: ReturnType<typeof chart.kernel.snapshotViewWorkspaces>) => ({
+        kline: {
+          instances: snapshot.kline.instances,
+          paneSpecs: snapshot.kline.paneSpecs,
+        },
+        timeshare: {
+          instances: snapshot.timeshare.instances,
+          paneSpecs: snapshot.timeshare.paneSpecs,
+        },
+      })
+      const baseline = placement(chart.kernel.snapshotViewWorkspaces())
       registerPlotDefinition(definitions, { ...definition, position: 'main' })
-      expect(chart.kernel.snapshotViewWorkspaces()).toEqual(baseline)
+      expect(placement(chart.kernel.snapshotViewWorkspaces())).toEqual(baseline)
       registerPlotDefinition(definitions, { ...definition, position: 'sub' })
-      expect(chart.kernel.snapshotViewWorkspaces()).toEqual(baseline)
+      expect(placement(chart.kernel.snapshotViewWorkspaces())).toEqual(baseline)
       expect(first).not.toBeNull()
       expect(second).not.toBeNull()
     } finally {
@@ -235,12 +232,7 @@ describe('Chart indicator commands', () => {
           const current = chart.kernel.indicator.readonly.instances
             .peek()
             .find((instance) => instance.instanceId === instanceId)!
-          const layerId = indicatorLayerId(
-            definitions,
-            definitionId,
-            current.paneId,
-            instanceId,
-          )
+          const layerId = indicatorLayerId(definitions, definitionId, current.paneId, instanceId)
           const layer = chart.getRenderer(layerId)!
           expect(layer).toBeDefined()
           expect(layer.pane).toBe(current.paneId)
@@ -287,9 +279,8 @@ describe('Chart indicator commands', () => {
         expect(chart.indicators.update(instanceId, { hidden: true })).toBe(true)
         // 隐藏只关闭可见性：对象常驻，才能从对象树重新打开。
         expect(
-          chart.getRenderer(
-            indicatorLayerId(definitions, definitionId, MAIN_PANE_ID, instanceId),
-          )?.visible,
+          chart.getRenderer(indicatorLayerId(definitions, definitionId, MAIN_PANE_ID, instanceId))
+            ?.visible,
         ).toBe(false)
         expect(chart.legend.moveTo(instanceId, { kind: 'pane', paneId: targetPaneId })).toBe(true)
         expect(chart.indicators.update(instanceId, { hidden: false, params: { custom: 9 } })).toBe(
@@ -365,12 +356,7 @@ describe('Chart indicator commands', () => {
       const firstId = chart.indicators.add(definitionId)!
       const secondId = chart.indicators.add(definitionId)!
       const firstLayerId = indicatorLayerId(definitions, definitionId, MAIN_PANE_ID, firstId)
-      const secondLayerId = indicatorLayerId(
-        definitions,
-        definitionId,
-        MAIN_PANE_ID,
-        secondId,
-      )
+      const secondLayerId = indicatorLayerId(definitions, definitionId, MAIN_PANE_ID, secondId)
       expect(chart.getRenderer(secondLayerId)!.z).toBeGreaterThan(
         chart.getRenderer(firstLayerId)!.z,
       )
@@ -421,7 +407,7 @@ describe('Chart indicator commands', () => {
     try {
       // 主图指标与价格序列共用价格轴，右轴列数不随对象增加。
       const overlay = chart.indicators.add('axis-main-overlay', {}, 'main')!
-      expect(chart.axes.bindingFor(overlay).axisId).toBe(PRICE_SERIES_AXIS_ID)
+      expect(chart.axes.bindingFor(overlay).axisId).toBe(priceAxisId(MAIN_PANE_ID))
       expect(axesOf(MAIN_PANE_ID)).toHaveLength(1)
 
       // 副图：不同定义各一条轴，同一定义的多实例合并。
@@ -439,13 +425,16 @@ describe('Chart indicator commands', () => {
 
       // 轴配置按轴生效，同轴对象共享同一份坐标语义。
       chart.axes.setScaleType(b.axisId, ScaleType.Log)
-      expect(chart.axes.configuration(a.axisId).scaleType).toBe(ScaleType.Linear)
-      expect(chart.axes.configuration(b.axisId).scaleType).toBe(ScaleType.Log)
+      expect(chart.axes.configuration(a.axisId).config.scale.type).toBe(ScaleType.Linear)
+      expect(chart.axes.configuration(b.axisId).config.scale.type).toBe(ScaleType.Log)
       expect(() => chart.axes.setScaleType(a.axisId, ScaleType.Percent)).toThrow('基准值')
-      expect(chart.axes.configuration(a.axisId).scaleType).toBe(ScaleType.Linear)
+      expect(chart.axes.configuration(a.axisId).config.scale.type).toBe(ScaleType.Linear)
       chart.axes.setScaleType(a.axisId, ScaleType.Percent, 100)
       expect(chart.axes.get(a.axisId).toPercent(110)).toBe(10)
-      expect(chart.kernel.exportLayout().axisBaseValues?.[a.axisId]).toBe(100)
+      expect(chart.kernel.exportLayout().workspaces.kline.axes[a.axisId]?.scale).toEqual({
+        type: ScaleType.Percent,
+        base: { mode: 'manual', value: 100 },
+      })
       chart.axes.setRangeMode(b.axisId, PRICE_AXIS_RANGE_MODE.Manual)
 
       // 迁移到新 Pane：轴属于 Pane 的量纲组，对象重绑目标轴，旧轴配置不随对象走。
@@ -454,9 +443,9 @@ describe('Chart indicator commands', () => {
       const moved = chart.axes.bindingFor(second)
       expect(moved.paneId).toBe(destination)
       expect(moved.axisId).not.toBe(b.axisId)
-      expect(chart.axes.configuration(moved.axisId)).toMatchObject({
-        scaleType: ScaleType.Linear,
-        rangeMode: PRICE_AXIS_RANGE_MODE.All,
+      expect(chart.axes.configuration(moved.axisId).config).toMatchObject({
+        scale: { type: ScaleType.Linear },
+        range: { mode: PRICE_AXIS_RANGE_MODE.All },
       })
       // 源 Pane 仍保留同定义另一实例的轴。
       expect(chart.axes.bindingFor(third).axisId).toBe(b.axisId)
@@ -492,7 +481,7 @@ describe('Chart indicator commands', () => {
         anchors: [{ price: 100 }],
         style: { stroke: '#2962ff' },
       })
-      expect(pane.axes).toEqual([{ axisId, yAxis: axis }])
+      expect(pane.axes).toEqual([{ axisId, yAxis: axis, side: 'right' }])
       expect(pane.objectAxis(drawing.id)).toBeNull()
       expect(chart.axes.list().filter((binding) => binding.paneId === paneId)).toEqual([
         { paneId, axisId, objectId: indicatorId },
@@ -500,9 +489,12 @@ describe('Chart indicator commands', () => {
 
       chart.indicators.remove(indicatorId)
       const sharedAxis = axisGroupId(paneId, AXIS_GROUP_DRAWING)
-      expect(pane.axes).toEqual([{ axisId: sharedAxis, yAxis: chart.axes.get(sharedAxis) }])
+      expect(pane.axes).toEqual([
+        { axisId: sharedAxis, yAxis: chart.axes.get(sharedAxis), side: 'right' },
+      ])
       expect(pane.objectAxis(drawing.id)).toBeNull()
       expect(chart.drawingCommands.remove(drawing.id)).toBe(true)
+      expect(chart.axes.list().filter((binding) => binding.paneId === paneId)).toEqual([])
       expect(() => chart.axes.get(sharedAxis)).toThrow(sharedAxis)
     } finally {
       await chart.destroy()

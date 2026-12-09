@@ -42,9 +42,22 @@ export class ChartDrawingFacade {
     })
   }
 
+  /** 当前绘图工具栏快照。 */
+  get toolbar() {
+    return this.deps.kernel.drawing.readonly.toolbar
+  }
+
   /** 当前绘图工具信号。 */
   get tool(): ReadonlySignal<DrawingToolId> {
     return this.deps.kernel.drawing.readonly.drawingTool
+  }
+
+  get magnetMode() {
+    return this.deps.kernel.drawing.readonly.magnetMode
+  }
+
+  get continuousDrawing() {
+    return this.deps.kernel.drawing.readonly.continuousDrawing
   }
 
   /** 当前已确认绘图对象信号。 */
@@ -107,6 +120,15 @@ export class ChartDrawingFacade {
     // 悬停目标只对 cursor/box-select 有效；换工具后由下一个 hover flush 重算
     this.deps.kernel.interaction.actions.setDrawingHover(null)
     this.deps.scheduleDraw()
+  }
+
+  /** 磁吸档位写入 Kernel；交互会话只读。 */
+  setMagnetMode(mode: import('../../drawing/index.js').MagnetMode): void {
+    this.deps.kernel.drawing.actions.setMagnetMode(mode)
+  }
+
+  setContinuousDrawing(enabled: boolean): void {
+    this.deps.kernel.drawing.actions.setContinuousDrawing(enabled)
   }
 
   /** 清除全部已确认图元。 */

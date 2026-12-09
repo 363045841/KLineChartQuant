@@ -12,7 +12,7 @@
  */
 
 import { GENERIC_ERROR_CODES, INDICATOR_SERIES_ERROR_CODES, KLineChartError } from '@/errors.js'
-import type { ObjectAxisBinding } from '@/foundation/geometry/axisBinding.js'
+import type { AxisBinding } from '@/foundation/geometry/axisBinding.js'
 import { generateUUID } from '@/foundation/utils/uuid.js'
 import type {
   IndicatorRenderStateReader,

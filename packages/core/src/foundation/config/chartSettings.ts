@@ -13,9 +13,9 @@ import {
 } from '../../components/footprint/types.js'
 import type { SettingField, SettingValue } from '../settings/index.js'
 import { settingVisible } from '../settings/index.js'
-import { AXIS_TYPE_NONE, ScaleType } from '../types/scaleType.js'
 
 export { ScaleType } from '../types/scaleType.js'
+export type { AutoPriceAxisRangeMode } from './priceAxisRangeMode.js'
 export {
   AUTO_PRICE_AXIS_RANGE_MODES,
   availablePriceRangeModes,
@@ -23,7 +23,6 @@ export {
   PRICE_AXIS_RATIO_SHARE,
   resolvePriceAxisRangeMode,
 } from './priceAxisRangeMode.js'
-export type { AutoPriceAxisRangeMode } from './priceAxisRangeMode.js'
 
 export interface SettingItem extends Omit<SettingField, 'kind'> {
   readonly kind: 'boolean' | 'select' | 'number'
@@ -222,42 +221,6 @@ export const DEFAULT_SETTINGS = [
     group: 'main',
   },
   {
-    path: 'mainRightAxisTypeSetting',
-    label: '主图右轴类型',
-    kind: 'select',
-    default: ScaleType.Linear,
-    group: 'priceAxis',
-    options: [
-      { value: AXIS_TYPE_NONE, label: '不显示' },
-      { value: ScaleType.Linear, label: '常规轴' },
-      { value: ScaleType.Log, label: '对数轴' },
-      { value: ScaleType.Percent, label: '百分比轴' },
-    ],
-  },
-  {
-    path: 'priceAxisPosition',
-    label: '价格轴位置',
-    kind: 'select',
-    default: 'right',
-    group: 'priceAxis',
-    options: [
-      { value: 'left', label: '左侧' },
-      { value: 'right', label: '右侧' },
-    ],
-  },
-  {
-    path: 'mainLeftAxisDisplaySetting',
-    label: '左轴显示',
-    kind: 'select',
-    default: 'none',
-    group: 'priceAxis',
-    options: [
-      { value: 'none', label: '不显示' },
-      { value: 'price', label: '价格' },
-      { value: 'percent', label: '百分比' },
-    ],
-  },
-  {
     path: 'klineDensity',
     label: 'K 线密度',
     kind: 'select',
@@ -454,16 +417,3 @@ import {
   normalizeColorPresetSettings,
 } from '../tokens/colorPresetSettings.js'
 import { detectRendererTier, type RendererTier } from '../utils/rendererCapability.js'
-
-export type {
-  AxisDisplaySetting,
-  PriceScaleTypeSetting,
-  RightAxisTypeSetting,
-} from './axisSettings.js'
-export {
-  resolveAxisDisplaySetting,
-  resolveEffectiveAxisDisplay,
-  resolvePriceScaleTypeSetting,
-  resolveRightAxisDisplayFromType,
-  resolveRightAxisTypeSetting,
-} from './axisSettings.js'

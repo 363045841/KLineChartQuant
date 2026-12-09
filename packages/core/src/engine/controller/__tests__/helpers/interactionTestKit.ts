@@ -99,31 +99,38 @@ export function createChartStub(args: {
       id: pane.id,
       top: pane.top,
       height: pane.height,
-      axisWidth: 0,
+      leftAxisWidth: 0,
+      rightAxisWidth: 0,
       axisColumns: [],
     })),
   )
-  const paneRenderers = paneDefs.map((paneDef) => ({
-    getPane: () => ({
-      id: paneDef.id,
-      top: paneDef.top,
-      height: paneDef.height,
-      hasAxes: true,
-      axes: [{ axisId: paneDef.id }],
-      capabilities: {
-        supportsPriceTranslate: true,
-      },
-      yAxis: {
-        yToPrice: (y: number) => y,
-        priceToY: (p: number) => p,
-        getContentTop: () => 0,
-        getContentBottom: () => paneDef.height,
-        getContentHeight: () => paneDef.height,
-      },
-    }),
-  }))
+  const axisFor = (paneDef: (typeof paneDefs)[number]) => ({
+    yToPrice: (y: number) => y,
+    priceToY: (p: number) => p,
+    getContentTop: () => 0,
+    getContentBottom: () => paneDef.height,
+    getContentHeight: () => paneDef.height,
+  })
+  const paneRenderers = paneDefs.map((paneDef) => {
+    const axis = axisFor(paneDef)
+    return {
+      getPane: () => ({
+        id: paneDef.id,
+        top: paneDef.top,
+        height: paneDef.height,
+        hasAxes: true,
+        primaryAxisId: paneDef.id,
+        axes: [{ axisId: paneDef.id, yAxis: axis }],
+        axis: (_axisId: string) => axis,
+        capabilities: {
+          supportsPriceTranslate: true,
+        },
+      }),
+    }
+  })
 
   const rightAxisLayer = document.createElement('div') as HTMLDivElement
+  const leftAxisLayer = document.createElement('div') as HTMLDivElement
   // 与生产同源：快照由当前视图策略按 dpr 派生，测试只改 view / data / scroll 输入。
   const viewSnapshot = () =>
     SCALE_X_STRATEGIES[view].project({
@@ -141,7 +148,7 @@ export function createChartStub(args: {
     })
 
   const chart = {
-    getDom: () => ({ container, rightAxisLayer }),
+    getDom: () => ({ container, leftAxisLayer, rightAxisLayer }),
     getViewport: () => ({
       viewWidth: 320,
       viewHeight: 200,
@@ -193,9 +200,8 @@ export function createChartStub(args: {
         if (!pane) throw new Error('测试未声明行情对象所在窗口')
         return { objectId: 'plugin:candle', paneId: pane.id, axisId: 'object:plugin:candle' }
       },
-      get: () => paneRenderers[0]!.getPane().yAxis,
+      get: () => paneRenderers[0]!.getPane().axis(''),
       list: () => paneDefs.map((pane) => ({ objectId: pane.id, paneId: pane.id, axisId: pane.id })),
-      configuration: () => ({ scaleType: 'linear', rangeMode: 'all' }),
       hitTest: (paneId: string) => paneId,
       panPane: (paneId: string, deltaY: number) => chart.panPane(paneId, deltaY),
       zoomAxis: (axisId: string, deltaY: number, anchorY?: number) =>

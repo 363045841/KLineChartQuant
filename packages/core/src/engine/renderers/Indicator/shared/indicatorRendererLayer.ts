@@ -7,9 +7,9 @@
 
 import { bindRenderAxis } from '@/foundation/geometry/axisBinding.js'
 import type {
-  PrimitiveRenderContext,
+  BoundPrimitiveRenderContext,
+  BoundRenderContext,
   RenderContext,
-  RenderGeometryContext,
 } from '@/foundation/plugin/index.js'
 import { ScaleType } from '@/foundation/types/scaleType.js'
 import type { DrawListLayer, Layer, LayerRole } from '@/rendering/scene/types.js'
@@ -20,7 +20,7 @@ type IndicatorRendererLayerIdentity = {
   layerId: string
   /** 绘制目标 pane，具体 paneId。 */
   paneId: string
-  /** 框架派生的轴身份；绘制时把 pane.yAxis 绑定到该轴。 */
+  /** 框架派生的轴身份；绘制上下文绑定到该轴。 */
   axisId: string
   /** 叠放优先级，取 RENDERER_PRIORITY.*。 */
   z: number
@@ -33,13 +33,13 @@ type IndicatorRendererLayerIdentity = {
 /** 纯增量图层：只能提交原语，可与相邻同类图层合并成一次合成。 */
 export type IndicatorDrawListLayerSpec = IndicatorRendererLayerIdentity & {
   kind: 'draw-list'
-  draw: (context: PrimitiveRenderContext) => void
+  draw: (context: BoundPrimitiveRenderContext) => void
 }
 
 /** 完整上下文图层：可自带裁剪或直接写 canvas，Scene 在其前后立即合成。 */
 export type IndicatorContextLayerSpec = IndicatorRendererLayerIdentity & {
   kind: 'context'
-  draw: (context: RenderContext) => void
+  draw: (context: BoundRenderContext) => void
 }
 
 /** 组装指标 Layer 所需参数。 */
@@ -47,11 +47,6 @@ export type IndicatorRendererLayerSpec = IndicatorDrawListLayerSpec | IndicatorC
 
 /** 无资源需释放的 Layer 的缺省 dispose。 */
 function noopDispose(): void {}
-
-/** 把上下文的价格轴切换到图层绑定的轴；无轴声明时保持 Pane 主轴。 */
-export function bindIndicatorAxis<T extends RenderGeometryContext>(context: T, axisId: string): T {
-  return bindRenderAxis(context, axisId)
-}
 
 /** 身份与生命周期字段，两种 Layer 共用。 */
 function base(spec: IndicatorRendererLayerSpec): Layer<RenderContext> {
@@ -67,13 +62,13 @@ function base(spec: IndicatorRendererLayerSpec): Layer<RenderContext> {
     return {
       ...identity,
       kind: 'draw-list',
-      paint: (context) => spec.draw(bindIndicatorAxis(context, spec.axisId)),
+      paint: (context) => spec.draw(bindRenderAxis(context, spec.axisId)),
     }
   }
   return {
     ...identity,
     kind: 'context',
-    paint: (context) => spec.draw(bindIndicatorAxis(context, spec.axisId)),
+    paint: (context) => spec.draw(bindRenderAxis(context, spec.axisId)),
   }
 }
 

@@ -92,10 +92,6 @@ export class DrawingInteractionController {
   readonly pointerActive: ReadonlySignal<boolean> = computed(
     () => this.pointerSessionSignal().kind !== 'idle',
   )
-  /** 磁吸档位（会话级交互配置，不进 StateKernel；见 docs/design 引擎绘图硬化文档）。 */
-  private magnetMode: MagnetMode = MagnetMode.Off
-  /** 完成图元后是否继续使用当前绘图工具。 */
-  private continuousDrawing = false
   /** 最近一次落点命中的吸附候选，供渲染层画高亮；仅会话态，不进 kernel。 */
   private pointerSnap: DrawingSnapIndicator | null = null
 
@@ -161,11 +157,11 @@ export class DrawingInteractionController {
    * cursor 命中、框选、标签路径不受磁吸影响。
    */
   setMagnetMode(mode: MagnetMode): void {
-    this.magnetMode = mode
+    this.adapter.setMagnetMode(mode)
   }
 
   setContinuousDrawing(enabled: boolean): void {
-    this.continuousDrawing = enabled
+    this.adapter.setContinuousDrawing(enabled)
   }
 
   /** 查找指针命中的文本热点（线段中点/填充中心）；只在光标模式且非拖拽时可编辑，锁定图元同样可编辑文本。 */
@@ -197,7 +193,8 @@ export class DrawingInteractionController {
     if (this.pointerSessionSignal.peek().kind === 'duplicate-pending')
       return this.handleDuplicatePendingMove(e, container)
     if (this.pointerSessionSignal.peek().kind === 'drag') return this.handleDragMove(e, container)
-    if (this.pointerSessionSignal.peek().kind === 'marquee') return this.handleSelectionMarqueeMove(e, container)
+    if (this.pointerSessionSignal.peek().kind === 'marquee')
+      return this.handleSelectionMarqueeMove(e, container)
     if (this.pointerSessionSignal.peek().kind === 'place-drag')
       return this.handlePlaceDragMove(e, container)
 
@@ -344,15 +341,14 @@ export class DrawingInteractionController {
     e: PointerEvent,
     origin: Point | null,
   ): Pick<ResolveDrawingPointerOptions, 'magnet' | 'angleLock'> {
+    const magnetMode = this.adapter.getMagnetMode()
     if (e.shiftKey) return origin === null ? {} : { angleLock: { origin } }
     if (e.ctrlKey || e.metaKey) {
-      return this.magnetMode === MagnetMode.Off
+      return magnetMode === MagnetMode.Off
         ? { magnet: this.createMagnetConfig(MagnetMode.Strong) }
         : {}
     }
-    return this.magnetMode === MagnetMode.Off
-      ? {}
-      : { magnet: this.createMagnetConfig(this.magnetMode) }
+    return magnetMode === MagnetMode.Off ? {} : { magnet: this.createMagnetConfig(magnetMode) }
   }
 
   /**
@@ -473,7 +469,10 @@ export class DrawingInteractionController {
   getHoveredHit(pointer: PointerCoordinates, container: HTMLElement): HitResult | null {
     const tool = this.getActiveTool()
     if (tool !== CURSOR_DRAWING_TOOL_ID && tool !== BOX_SELECT_DRAWING_TOOL_ID) return null
-    if (this.dragHandler.isDragging() || this.pointerSessionSignal.peek().kind === 'duplicate-pending')
+    if (
+      this.dragHandler.isDragging() ||
+      this.pointerSessionSignal.peek().kind === 'duplicate-pending'
+    )
       return null
     const resolved = resolveDrawingLocation(pointer, container, this.adapter)
     if (!resolved) return null
@@ -766,7 +765,7 @@ export class DrawingInteractionController {
   ): void {
     this.sessionOverlay.removePreview()
     // 工具切换会清空选中，必须在创建（原子选中新图元）之前完成。
-    if (!this.continuousDrawing) this.adapter.setDrawingToolId(CURSOR_DRAWING_TOOL_ID)
+    if (!this.adapter.isContinuousDrawing()) this.adapter.setDrawingToolId(CURSOR_DRAWING_TOOL_ID)
     // 水平/垂直输入只保存自己拥有的轴；混合槽位工具（如 position）按输入槽位逐位裁剪。
     const spec = requireDrawingType(kind).anchorSpec()
     this.adapter.createDrawing({

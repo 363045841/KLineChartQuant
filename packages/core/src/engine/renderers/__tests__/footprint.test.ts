@@ -6,8 +6,8 @@ import {
   type FootprintRenderState,
 } from '@/components/footprint/types.js'
 import {
+  createMockBoundRenderContext,
   createMockCanvasContext,
-  createMockRenderContext,
   paintTestLayer,
 } from '@/engine/__tests__/helpers/renderTestKit.js'
 import { computeFootprintPriceRange, createFootprintLayer } from '../footprint.js'
@@ -48,7 +48,7 @@ describe('Footprint Layer', () => {
     expect(layer.role).toBe('overlay')
     paintTestLayer(
       layer,
-      createMockRenderContext({
+      createMockBoundRenderContext({
         ctx: mainCtx,
         overlayCtx,
         range: { start: 0, end: 1 },
@@ -63,7 +63,7 @@ describe('Footprint Layer', () => {
     expect(mainCtx.fillRect).not.toHaveBeenCalled()
     expect(mainCtx.fillText).not.toHaveBeenCalled()
     state = null
-    paintTestLayer(layer, createMockRenderContext({ overlayCtx }))
+    paintTestLayer(layer, createMockBoundRenderContext({ overlayCtx }))
     expect(overlayCtx.fillRect).toHaveBeenCalledTimes(4)
     expect(computeFootprintPriceRange(state, { start: 0, end: 1 })).toBeNull()
   })
@@ -79,7 +79,7 @@ describe('Footprint Layer', () => {
     const ctx = createMockCanvasContext()
     paintTestLayer(
       createFootprintLayer(() => state, 'main'),
-      createMockRenderContext({
+      createMockBoundRenderContext({
         ctx,
         overlayCtx: ctx,
         range: { start: 0, end: 1 },
@@ -114,7 +114,7 @@ describe('Footprint Layer', () => {
       const ctx = createMockCanvasContext()
       paintTestLayer(
         createFootprintLayer(() => state, 'main'),
-        createMockRenderContext({
+        createMockBoundRenderContext({
           ctx,
           overlayCtx: ctx,
           dpr,
@@ -153,7 +153,7 @@ describe('Footprint Layer', () => {
     vi.mocked(ctx.measureText).mockReturnValue({ ...ctx.measureText(''), width: 8 })
     paintTestLayer(
       createFootprintLayer(() => state, 'main'),
-      createMockRenderContext({
+      createMockBoundRenderContext({
         ctx,
         overlayCtx: ctx,
         range: { start: 0, end: 1 },

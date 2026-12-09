@@ -5,14 +5,10 @@ import { createFrameCoordinates } from '@/engine/coordinates/impl/frameCoordinat
 import { symbolSpecIdentityKey } from '@/engine/data/symbolIdentity.js'
 import { resolveDrawingRenderAxis } from '@/engine/drawing/geometry/impl/drawingAxis.js'
 import { computeDrawingPriceRange } from '@/engine/drawing/geometry/impl/frameProjection.js'
-import { bindRenderAxis, objectAxisId } from '@/foundation/geometry/axisBinding.js'
+import { bindRenderAxis } from '@/foundation/geometry/axisBinding.js'
 import type { SnapLine } from '@/foundation/plugin/index.js'
 import { GENERIC_ERROR_CODES, KLineChartError } from '../../../errors.js'
 import type { ChartSettings } from '../../../foundation/config/chartSettings.js'
-import {
-  PRICE_AXIS_RANGE_MODE,
-  resolvePriceAxisRangeMode,
-} from '../../../foundation/config/priceAxisRangeMode.js'
 import type {
   DrawingPrimitive,
   IndicatorRenderStateReader,
@@ -61,13 +57,13 @@ import {
 } from '../../axisLabels/index.js'
 import { estimateAxisWidths } from '../../axisWidth/impl/axisWidths.js'
 import type { KLinePositions, Viewport } from '../../chart/index.js'
-import { ChartDataViewId, CHART_VIEW_DEFINITIONS } from '../../chartModel/index.js'
+import { CHART_VIEW_DEFINITIONS, ChartDataViewId } from '../../chartModel/index.js'
 import type { ChartDataManager } from '../../data/chartDataManager.js'
-import type { DrawingObject, SnapIndicatorValue } from '../../drawing/index.js'
 import {
   createDrawingSeriesReader,
   type DrawingSeriesReader,
 } from '../../drawing/data/impl/DrawingSeriesReader.js'
+import type { DrawingObject, SnapIndicatorValue } from '../../drawing/index.js'
 import {
   createDrawingOverlayLayer,
   createDrawingSessionLayer,
@@ -89,7 +85,7 @@ import {
 import { computeFootprintPriceRange } from '../../renderers/footprint.js'
 import { createGridLinesLayer } from '../../renderers/gridLines.js'
 import { paintAxisRanges } from '../../renderers/paintAxisRanges.js'
-import { COMPARISON_LINE_LAYER_ID, PRICE_SERIES_AXIS_ID } from '../../renderers/rendererIds.js'
+import { COMPARISON_LINE_LAYER_ID } from '../../renderers/rendererIds.js'
 import { paintTimeAxis } from '../../renderers/timeAxis.js'
 import { createYAxisTicks, type PriceRange } from '../../scale/index.js'
 import type { VisibleRange } from '../../viewport/viewport.js'
@@ -232,7 +228,6 @@ type PanePriceRangeInputs = Pick<FrameContext, 'comparisonActive' | 'comparisonP
   dataManager: ChartDataManager
   indicatorManager: ReturnType<RendererDependencies['getIndicatorManager']>
   mode: ReturnType<RendererDependencies['getActiveMode']>
-  axisStates: ReturnType<RendererDependencies['axesState']['readonly']['paneRanges']['peek']>
   /** 足迹范围；只在价格轴且没有比较投影时参与，缓存帧不计算。 */
   footprintRange: PriceRange | null
 }
@@ -398,7 +393,7 @@ export class ChartRenderer {
       this.deps.options.readonly.options.peek(),
       this.deps.settings$.peek(),
       this.deps.theme$.peek(),
-      this.deps.axesState.readonly.paneRanges.peek(),
+      this.deps.axesState.readonly.workspaces.peek(),
       this.deps.getIndicatorManager().getRenderStatesSnapshot(),
       // Legend 顺序也属于展示输入，实例重排无需计算变化即可刷新 DOM。
       this.deps.getIndicatorManager().indicatorsComputed.peek(),
@@ -616,8 +611,8 @@ export class ChartRenderer {
     const symbol = dataManager.symbols.peek()[0]
     const symbolKey = symbol === undefined ? undefined : symbolSpecIdentityKey(symbol)
     if (context.symbolKey !== symbolKey || context.period !== dataManager.currentPeriod) return null
-    // 未指定轴时使用 Pane 的主轴（轴列第一条），与绘图/交互的默认坐标一致。
-    const targetAxisId = axisId ?? context.pane.axes[0]?.axisId
+    // 未指定轴时使用投影显式给出的窗格主轴，不再按轴数组顺序猜测。
+    const targetAxisId = axisId ?? context.pane.primaryAxisId ?? undefined
     if (targetAxisId === undefined) return context.coordinates
     return createFrameCoordinates({
       data: context.data,
@@ -1002,7 +997,6 @@ export class ChartRenderer {
       mode: this.deps.getActiveMode(),
       comparisonActive,
       comparisonProjection,
-      axisStates: this.deps.axesState.readonly.paneRanges.peek(),
       // 缓存帧保留上一帧轴范围，不再重算会在帧内被丢弃的来源。
       footprintRange: frame.useCachedFrame
         ? null
@@ -1018,9 +1012,10 @@ export class ChartRenderer {
     const panePriceRanges: Record<string, ResolvedPanePriceRange> = {}
     // 收集阶段只做决策，不写内核；待初始化的手动范围先收集，循环后统一提交。
     const pendingManualRanges: Array<{ axisId: string; range: PriceRange }> = []
-    const pricePaneId = this.deps.getPricePaneId()
     for (const renderer of this.deps.getPaneRenderers()) {
       const pane = renderer.getPane()
+      // 空 Pane 没有轴可解析，也没有帧坐标；跳过即可。
+      if (!pane.hasAxes) continue
       // 每个 Pane 只构造一次帧上下文，绘图按其所属轴一次分组，避免轴数乘绘图数。
       const context = this.createPaneRenderContext(
         frame,
@@ -1031,13 +1026,10 @@ export class ChartRenderer {
       )
       const drawingRanges = this.collectPaneDrawingRanges(pane, context)
       for (const axis of pane.axes) {
-        const axisState = inputs.axisStates[axis.axisId]
-        const isPriceSeries = pane.id === pricePaneId && axis.axisId === PRICE_SERIES_AXIS_ID
-        // 状态保存用户选择；当前模式没有 K 线可拟合时按全并处理，条件恢复后自动生效。
-        const rangeMode = resolvePriceAxisRangeMode(
-          isPriceSeries && inputs.mode.fitsPriceBars,
-          axisState?.rangeMode ?? PRICE_AXIS_RANGE_MODE.All,
-        )
+        const spec = this.axisSpec(pane, axis.axisId)
+        const isPriceSeries = spec.isPriceSeries
+        const rangeConfig = spec.config.range
+        const rangeMode = rangeConfig.mode
         const indicatorRange = frame.useCachedFrame
           ? null
           : inputs.indicatorManager.getAxisIndicatorRange(axis.axisId)
@@ -1064,7 +1056,7 @@ export class ChartRenderer {
         })
         const resolved = resolvePanePriceRange({
           rangeMode,
-          currentRange: axisState?.range ?? null,
+          currentRange: rangeConfig.mode === 'manual' ? rangeConfig.range : null,
           autoRange,
           basePrice: basis?.basePrice ?? null,
         })
@@ -1113,7 +1105,11 @@ export class ChartRenderer {
     }
     const drawingRanges = new Map<string, PriceRange>()
     for (const [axisId, group] of drawingsByAxis) {
-      const range = computeDrawingPriceRange(group, this.drawingDefinitions, context)
+      const range = computeDrawingPriceRange(
+        group,
+        this.drawingDefinitions,
+        bindRenderAxis(context, axisId),
+      )
       if (range) drawingRanges.set(axisId, { minPrice: range.min, maxPrice: range.max })
     }
     return drawingRanges
@@ -1172,12 +1168,12 @@ export class ChartRenderer {
     frame.panePriceRanges = result.panePriceRanges
   }
 
-  /** 唯一业务状态写入边界：一次 Action 初始化所有待保存的手动范围。 */
+  /** 唯一业务状态写入边界：一次 Action 回填所有等待首帧的手动范围。 */
   private initializePendingManualRanges(
     pendingManualRanges: PanePriceRangeResult['pendingManualRanges'],
   ): void {
     if (pendingManualRanges.length > 0) {
-      this.deps.axesState.actions.initializeManualRanges(pendingManualRanges)
+      this.deps.axesState.actions.seedManualRanges(pendingManualRanges)
     }
   }
 
@@ -1281,29 +1277,19 @@ export class ChartRenderer {
     return estimateAxisWidths({
       axes: this.deps.getPaneRenderers().flatMap((renderer) => {
         const pane = renderer.getPane()
-        const primary = pane.axes[0]
         return pane.axes.map((axis) => {
           const projection = this.valueProjection(pane, axis.axisId)
           const axisLabels = labels.forAxis(axis.axisId)
           const staticLabels = axisLabels.filter((label) => label.role !== 'marker')
-          const mirrorsLeft =
-            primary !== undefined &&
-            primary.axisId === axis.axisId &&
-            primary.yAxis.getScaleType() === ScaleType.Percent
           return {
             axisId: axis.axisId,
             paneId: pane.id,
+            side: axis.side,
             staticWidth: measureAxisLabels(staticLabels, projection),
             overlayWidth: measureAxisLabels(
               axisLabels.filter((label) => label.role === 'marker'),
               projection,
             ),
-            leftWidth: mirrorsLeft
-              ? measureAxisLabels(
-                  staticLabels.filter((label) => label.role === 'tick'),
-                  createValueProjection(primary.yAxis, this.axisSpec(pane, axis.axisId), 'raw'),
-                )
-              : 0,
           }
         })
       }),
@@ -1330,58 +1316,30 @@ export class ChartRenderer {
         if (pane.axisLayout[axis.axisId] === undefined) continue
         const column = this.createValueColumn(pane, axis.axisId, vp.dpr)
         const axisLabels = labels.forAxis(axis.axisId)
+        const baseCtx = axis.side === 'left' ? contexts.leftAxisCtx : contexts.yAxisCtx
+        const overlayCtx =
+          axis.side === 'left' ? contexts.leftAxisOverlayCtx : contexts.yAxisOverlayCtx
         // 选中图元的区间带铺在静态层，标签随后覆盖其上。
-        if (contexts.yAxisCtx) {
+        if (baseCtx) {
           paintAxisRanges(
-            contexts.yAxisCtx,
+            baseCtx,
             ranges.filter((range) => range.axisId === axis.axisId),
             column,
           )
           paintAxisLabels(
-            contexts.yAxisCtx,
+            baseCtx,
             axisLabels.filter((label) => label.role !== 'marker'),
             column,
           )
         }
-        if (contexts.yAxisOverlayCtx)
+        if (overlayCtx)
           paintAxisLabels(
-            contexts.yAxisOverlayCtx,
+            overlayCtx,
             axisLabels.filter((label) => label.role === 'marker'),
             column,
           )
       }
-      this.paintLeftAxis(contexts, pane, vp.dpr, labels)
     }
-  }
-
-  /**
-   * 左轴是主轴的原始价镜像：只在主轴为百分比语义时显示刻度。
-   *
-   * @param contexts 该 Pane 的画布上下文
-   * @param pane 该 Pane
-   * @param dpr 设备像素比
-   * @param labels 本帧标签快照
-   */
-  private paintLeftAxis(
-    contexts: PaneContexts,
-    pane: PaneLayout,
-    dpr: number,
-    labels: AxisLabelsFrame,
-  ): void {
-    const primary = pane.axes[0]
-    const ctx = contexts.leftAxisCtx
-    if (!primary || !ctx) return
-    if (primary.yAxis.getScaleType() !== ScaleType.Percent) return
-    const column: AxisColumn = {
-      dpr,
-      width: ctx.canvas.width / dpr,
-      height: pane.height,
-      offsetX: 0,
-      projection: createValueProjection(primary.yAxis, this.axisSpec(pane, primary.axisId), 'raw'),
-      palette: this.axisPalette(),
-    }
-    const ticks = labels.forAxis(primary.axisId).filter((label) => label.role === 'tick')
-    paintAxisLabels(ctx, ticks, column)
   }
 
   /** 轴规格；轴不存在时抛异常，不选择其他轴。 */
@@ -1447,10 +1405,15 @@ export class ChartRenderer {
   ): void {
     if (useCachedFrame) return
     for (const axis of pane.axes) {
+      const spec = this.axisSpec(pane, axis.axisId)
       const resolved = frame.panePriceRanges[axis.axisId]
       if (!resolved) continue
-      const override = this.deps.axesState.readonly.paneRanges.peek()[axis.axisId]?.baseValue
-      axis.yAxis.setBasePrice(override === undefined ? resolved.basePrice : override)
+      const scale = spec.config.scale
+      const base =
+        scale.type === 'percent' && scale.base.mode === 'manual'
+          ? scale.base.value
+          : resolved.basePrice
+      axis.yAxis.setBasePrice(base)
       if (resolved.range) axis.yAxis.setRange(resolved.range)
     }
   }
@@ -1483,6 +1446,14 @@ export class ChartRenderer {
     const opt = this.deps.getOption()
     const symbol = dataManager.symbols.peek()[0]
     const paneInfo = wrapPaneInfo(pane)
+    const primaryAxisId = paneInfo.primaryAxisId
+    if (primaryAxisId === null)
+      throw new KLineChartError(
+        GENERIC_ERROR_CODES.INVALID_STATE,
+        `Pane ${paneInfo.id} 没有主轴，不能构造帧坐标`,
+      )
+    // 窗格级帧坐标使用投影显式给出的主轴；图层需要别的轴时由 bindRenderAxis 重建。
+    const primaryAxis = paneInfo.axis(primaryAxisId)
     const dataView = this.deps.dataView$.peek()
     return {
       symbolKey: symbol === undefined ? undefined : symbolSpecIdentityKey(symbol),
@@ -1507,8 +1478,8 @@ export class ChartRenderer {
         kGap: opt.kGap,
         dataView,
         priceAxis: {
-          priceToY: (value) => paneInfo.yAxis.priceToY(value),
-          yToPrice: (value) => paneInfo.yAxis.yToPrice(value),
+          priceToY: (value) => primaryAxis.priceToY(value),
+          yToPrice: (value) => primaryAxis.yToPrice(value),
         },
       }),
       marketSession: this.deps.getMarketSession(),
@@ -1819,13 +1790,7 @@ export class ChartRenderer {
         axisTicks.set(
           axis.axisId,
           createYAxisTicks(
-            bindRenderAxis(context, axis.axisId).pane.yAxis,
-            {
-              period: context.period,
-              comparisonActive: (context.comparisonSymbols?.length ?? 0) > 0,
-              leftSetting: context.settings?.mainLeftAxisDisplaySetting,
-              rightTypeSetting: context.settings?.mainRightAxisTypeSetting,
-            },
+            bindRenderAxis(context, axis.axisId).axis,
             axis.yAxis.getScaleType() === ScaleType.Percent,
           ),
         )

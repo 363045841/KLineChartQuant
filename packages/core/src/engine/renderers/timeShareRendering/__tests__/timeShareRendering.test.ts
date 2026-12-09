@@ -9,7 +9,6 @@ import {
 import { ChartDataViewId } from '@/foundation/types/chartView.js'
 import type { PaintPrimitive } from '@/rendering/primitives/types.js'
 import { createPriceSeriesLayer } from '../../priceSeries.js'
-import { PRICE_SERIES_AXIS_ID } from '../../rendererIds.js'
 
 /** 复用共享帧夹具，去掉 ctx，只暴露 Scene 的原语提交入口。 */
 function frame() {
@@ -18,7 +17,7 @@ function frame() {
     pane: {
       id: 'market-pane',
       height: 400,
-      axisIds: [PRICE_SERIES_AXIS_ID],
+      axisIds: ['axis:market-pane:price'],
       yAxis: { priceToY: (price) => 200 - (price - 10) * 50 },
     },
     centers: [10, 30, 50],

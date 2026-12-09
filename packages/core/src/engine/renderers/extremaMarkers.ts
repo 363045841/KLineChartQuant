@@ -3,7 +3,7 @@
 import { submitPrimitives } from '@/rendering/primitives/impl/paint.js'
 import type { PaintPrimitive } from '@/rendering/primitives/types.js'
 import { makePluginLayerId } from '../../foundation/plugin/impl/rendererLayerId.js'
-import type { RenderContext } from '../../foundation/plugin/index.js'
+import type { BoundRenderContext } from '../../foundation/plugin/index.js'
 import { RENDERER_PRIORITY } from '../../foundation/plugin/index.js'
 import { getFont } from '../../foundation/tokens/fonts.js'
 import { resolveThemeColors } from '../../foundation/tokens/index.js'
@@ -73,7 +73,7 @@ function buildMarkers(
 }
 
 /** 可视区最高/最低价标注 Layer（绘制到所有 pane 的 overlay 层）。 */
-export function createExtremaMarkersLayer(paneId: string): Layer<RenderContext> {
+export function createExtremaMarkersLayer(paneId: string): Layer<BoundRenderContext> {
   return {
     kind: 'draw-list',
     id: makePluginLayerId('extremaMarkers'),
@@ -83,7 +83,7 @@ export function createExtremaMarkersLayer(paneId: string): Layer<RenderContext> 
     visible: true,
     paint(context) {
       if (context.dataView !== ChartDataViewId.KLine) return
-      const { pane, range, scrollLeft, dpr, paneWidth, kLineCenters, visiblePriceExtrema } = context
+      const { axis, range, scrollLeft, dpr, paneWidth, kLineCenters, visiblePriceExtrema } = context
       const colors = resolveThemeColors(
         context.theme,
         context.isAsiaMarket,
@@ -103,7 +103,7 @@ export function createExtremaMarkersLayer(paneId: string): Layer<RenderContext> 
       const pushMarker = (index: number, value: number): void => {
         const screenX = getScreenCenterX(index)
         if (!Number.isFinite(screenX)) return
-        markers.push(createMarkerData(screenX, pane.yAxis.priceToY(value), value, dpr, paneWidth))
+        markers.push(createMarkerData(screenX, axis.priceToY(value), value, dpr, paneWidth))
       }
 
       pushMarker(maxIndex, max)

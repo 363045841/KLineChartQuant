@@ -1,9 +1,8 @@
 import type { Bar, IndicatorMarketContext } from '@363045841yyt/klinechart-plot-contracts'
 import type { SymbolSpec } from '@/data/symbolSpec.js'
-import type { FootprintController } from '@/engine/footprint/index.js'
 import { symbolSpecIdentityKey } from '@/engine/data/symbolIdentity.js'
+import type { FootprintController } from '@/engine/footprint/index.js'
 import type { ObjectAxesApi } from '@/engine/pane/axisTypes.js'
-import { PRICE_SERIES_AXIS_ID } from '@/engine/renderers/rendererIds.js'
 import { RuntimeProjectionCoordinator } from '@/engine/runtimeProjection/impl/runtimeProjectionCoordinator.js'
 import type { RuntimeProjectionSnapshot } from '@/engine/runtimeProjection/types.js'
 import type { ChartFrameCaptureContext } from '../../../controllers/screenshot/types.js'
@@ -12,70 +11,85 @@ import type { CoverageResult } from '../../../data/buffer/types.js'
 import type { KLinePeriod } from '../../../data/provider/types.js'
 import type { MarketDataService } from '../../../data/service/index.js'
 import { GENERIC_ERROR_CODES, KLineChartError } from '../../../errors.js'
-import { type ChartSettings, resolvePriceScaleTypeSetting } from '../../../foundation/config/chartSettings.js'
+import type { ChartSettings } from '../../../foundation/config/chartSettings.js'
 import { MarketSessionRegistry } from '../../../foundation/config/marketSession/marketSessionRegistry.js'
-import type { PriceAxisRangeMode } from '../../../foundation/config/priceAxisRangeMode.js'
 import type { RenderContext } from '../../../foundation/plugin/index.js'
 import { type PluginHostImpl } from '../../../foundation/plugin/index.js'
-import { batch, computed, createSignal, type ReadonlySignal } from '../../../foundation/reactivity/signal.js'
+import {
+  batch,
+  computed,
+  createSignal,
+  type ReadonlySignal,
+} from '../../../foundation/reactivity/signal.js'
 import { resolveDisplayTimeZone } from '../../../foundation/time/index.js'
 import type { KLineData } from '../../../foundation/types/price.js'
-import { AXIS_TYPE_NONE, ScaleType } from '../../../foundation/types/scaleType.js'
 import { type RendererHost } from '../../../rendering/render/index.js'
-import type { Layer, RenderObjectCommands, RenderObjectMoveTarget } from '../../../rendering/scene/types.js'
+import type { Layer, RenderObjectCommands } from '../../../rendering/scene/types.js'
 import { ChartAxisColumns } from '../../axisWidth/chartAxisColumns.js'
-import { ChartDataViewId, type ChartModeHandler, isTimeShareDataView, KLineMode, TimeShareMode } from '../../chartModel/index.js'
+import {
+  ChartDataViewId,
+  type ChartModeHandler,
+  isTimeShareDataView,
+  KLineMode,
+  TimeShareMode,
+} from '../../chartModel/index.js'
 import { InteractionController, type InteractionSnapshot } from '../../controller/interaction.js'
 import { ChartDataManager } from '../../data/chartDataManager.js'
 import { ComparisonCommands } from '../../data/comparisonCommands.js'
-import { createDrawingObjectLayers, DrawingCommands, DrawingDocument, type DrawingInteractionController } from '../../drawing/index.js'
+import {
+  createDrawingObjectLayers,
+  DrawingCommands,
+  DrawingDocument,
+  type DrawingInteractionController,
+} from '../../drawing/index.js'
 import { ChartRenderer } from '../../frame/index.js'
 import { ChartIndicatorManager } from '../../indicators/chartIndicatorManager.js'
 import { toPlotBar } from '../../indicators/plotBars.js'
 import type { DefinitionRegistry } from '../../indicators/registry/index.js'
-import type { LayoutDocument } from '../../layout/index.js'
 import type { TemplateWorkspaces } from '../../indicatorTemplate/index.js'
+import type { LayoutDocument } from '../../layout/index.js'
 import { LegendManager } from '../../legend/impl/LegendManager.js'
 import { createSystemObjects } from '../../objects/impl/systemObjects.js'
 import type { ObjectTree } from '../../objects/types.js'
-import { ChartPaneLayout, type PaneRenderer, runInNewPane, UpdateLevel } from '../../pane/index.js'
-import { INSTANCE_MOVE_KIND, type PaneSpec } from '../../pane/types.js'
+import { ChartPaneLayout, type PaneRenderer, UpdateLevel } from '../../pane/index.js'
+import type { PaneSpec } from '../../pane/types.js'
 import { ChartStateKernel } from '../../state/chartStateKernel.js'
 import type { RangeSelectionState } from '../../state/interactionState.js'
-import { observeViewport } from '../../viewport/observeViewport.js'
-import { IncrementalLoadHint } from '../../viewport/incrementalLoadHint.js'
+import { ChartTimeNavigation } from '../../viewport/chartTimeNavigation.js'
 import { ChartZoomController } from '../../viewport/chartZoomController.js'
+import { IncrementalLoadHint } from '../../viewport/incrementalLoadHint.js'
+import type { PlotNavigation } from '../../viewport/navigation.js'
+import { observeViewport } from '../../viewport/observeViewport.js'
 import {
   coarsestPeriod,
   matchActiveRangePreset,
   pickRangePeriod,
-  rangeBarCapacity,
   type RangePreset,
   type RangeWindow,
+  rangeBarCapacity,
   resolveRangeWindow,
 } from '../../viewport/rangePreset.js'
 import { ViewportScrollBridge } from '../../viewport/viewportScrollBridge.js'
-import { ChartTimeNavigation } from '../../viewport/chartTimeNavigation.js'
-import type { PlotNavigation } from '../../viewport/navigation.js'
 import { ChartDrawingFacade } from '../facade/chartDrawingFacade.js'
 import { ChartIndicatorFacade } from '../facade/chartIndicatorFacade.js'
 import { ChartPaneFacade } from '../facade/chartPaneFacade.js'
 import { ChartThemeFacade } from '../facade/chartThemeFacade.js'
 import { ChartZoomFacade } from '../facade/chartZoomFacade.js'
 import type { ChartDom, ChartOptions, Viewport, ViewportState } from '../types.js'
+
 export type { InteractionSnapshot }
 
-import { ChartInputSurface, type DrawingPointerController } from './input.js'
-import { ChartMarketCommands } from './market.js'
-import { createChartServices } from './graph.js'
-import type { ChartRuntime } from './runtime.js'
-import { captureChartProjection } from './projection.js'
-import { projectChartSettings } from './settingsProjection.js'
-import { installLayerVisibilityProjection } from './layerVisibility.js'
-import { buildIndicatorObjectCommands } from './indicatorObjects.js'
-import { ChartViewportCommands } from './viewportCommands.js'
-import { ChartDrawingSessionCommands } from './drawingSessionCommands.js'
 import type { AxisWidths } from '../../axisWidth/types.js'
+import { ChartDrawingSessionCommands } from './drawingSessionCommands.js'
+import { createChartServices } from './graph.js'
+import { buildIndicatorObjectCommands } from './indicatorObjects.js'
+import { ChartInputSurface, type DrawingPointerController } from './input.js'
+import { installLayerVisibilityProjection } from './layerVisibility.js'
+import { ChartMarketCommands } from './market.js'
+import { captureChartProjection } from './projection.js'
+import type { ChartRuntime } from './runtime.js'
+import { projectChartSettings } from './settingsProjection.js'
+import { ChartViewportCommands } from './viewportCommands.js'
 
 function resolveInitialZoomLevel(opt: ChartOptions): number {
   return opt.initialZoomLevel ?? 1
@@ -326,8 +340,7 @@ export class Chart {
       },
       wheelZoom: (deltaY, viewportX, deltaMode, ctrlKey) =>
         this.zoomController.handleWheel(deltaY, viewportX, deltaMode, ctrlKey),
-      pinchZoom: (delta, centerClientX) =>
-        this.zoomController.handlePinch(delta, centerClientX),
+      pinchZoom: (delta, centerClientX) => this.zoomController.handlePinch(delta, centerClientX),
     })
     this.market = new ChartMarketCommands({
       kernel: this.kernel,
@@ -445,27 +458,6 @@ export class Chart {
     )
   }
 
-  /** 同 pane 换位、跨 pane 迁移或先建 Pane 再迁移；统一落到 Pane 领域命令。 */
-  private moveIndicatorObject(instanceId: string, target: RenderObjectMoveTarget): boolean {
-    const current = this.kernel.indicator.readonly.instances
-      .peek()
-      .find((instance) => instance.instanceId === instanceId)
-    if (current === undefined) return false
-    if (target.kind === 'newPane') {
-      return runInNewPane(this.panes, target.anchorPaneId, target.placement, (paneId) =>
-        this.indicators.move(instanceId, {
-          kind: INSTANCE_MOVE_KIND.PANE,
-          paneId,
-        }),
-      )
-    }
-    return this.indicators.move(instanceId, {
-      kind: INSTANCE_MOVE_KIND.PANE,
-      paneId: target.paneId,
-      index: target.index,
-    })
-  }
-
   /** 获取已注册渲染器 Layer。 */
   /** 当前 Pane 已提交层的图元线段，供绘图磁吸候选。 */
   getSnapLines(paneId: string): ReadonlyArray<import('../../drawing/index.js').SnapLine> {
@@ -507,36 +499,12 @@ export class Chart {
     })
   }
 
-  
-
-  
-
-  /**
-   * 将用户坐标偏好写入 paneScaleTypes。
-   * 分时覆盖期间保留用户 Setting，由 dataView 返回 K 线时重新派生生效刻度。
-   */
-  private applyPriceScaleSettingToKernel(setting: ScaleType): void {
-    const next = new Map(this.kernel.pane.getScalePreferences())
-    next.set(PRICE_SERIES_AXIS_ID, setting)
-    this.kernel.pane.actions.replacePaneScaleTypes(next)
-  }
-
   /**
    * 更新用户设置（触发重绘）—— 业务态只写 kernel.settings。
    * 使用 patch 合并到当前 resolved，避免 partial 覆盖把未传 key 打回默认。
    */
   updateSettings(settings: ChartSettings): void {
-    const prev = this.kernel.settings.readonly.settings.peek()
     this.kernel.settings.actions.patch(settings)
-    const next = this.kernel.settings.readonly.settings.peek()
-    if (
-      prev.mainRightAxisTypeSetting !== next.mainRightAxisTypeSetting &&
-      next.mainRightAxisTypeSetting !== AXIS_TYPE_NONE
-    ) {
-      this.applyPriceScaleSettingToKernel(
-        resolvePriceScaleTypeSetting(next.mainRightAxisTypeSetting),
-      )
-    }
   }
 
   /** 将内核设置变更应用到交互、缓存和渲染后端，不回写业务设置。 */
@@ -606,35 +574,6 @@ export class Chart {
   /** 按 pane ID 查找运行时渲染器。 */
   private paneRenderer(paneId: string): PaneRenderer | undefined {
     return this.paneRenderers.find((renderer) => renderer.getPane().id === paneId)
-  }
-
-  /** 仅适用于单轴容器的便捷 API；多轴必须由调用方使用 axes 显式寻址。 */
-  private requirePaneAxisId(paneId: string): string {
-    const pane = this.paneRenderer(paneId)?.getPane()
-    if (!pane)
-      throw new KLineChartError(GENERIC_ERROR_CODES.NOT_REGISTERED, `Pane 未注册：${paneId}`)
-    if (pane.axes.length !== 1)
-      throw new KLineChartError(
-        GENERIC_ERROR_CODES.INVALID_PARAM,
-        `Pane ${paneId} 有 ${pane.axes.length} 条轴，必须明确指定 axisId`,
-      )
-    return pane.axes[0]!.axisId
-  }
-
-  /** 清除纵轴变换，主图下一帧按当前可见 range 的 Max/Min 重新适配。 */
-  resetPriceTransform(paneId: string): void {
-    this.axes.resetRange(this.requirePaneAxisId(paneId))
-    this.scheduleDraw()
-  }
-
-  /** 设置目标 Pane 的范围模式；切到手动时保存该轴当前显示范围。 */
-  setPanePriceAxisRangeMode(paneId: string, mode: PriceAxisRangeMode): void {
-    this.axes.setRangeMode(this.requirePaneAxisId(paneId), mode)
-  }
-
-  /** 只修改目标 Pane 刻度；百分比仅允许主图使用。 */
-  setPanePriceAxisScaleType(paneId: string, type: ScaleType): void {
-    this.axes.setScaleType(this.requirePaneAxisId(paneId), type)
   }
 
   /** 获取当前数据源（供 renderers 和 interaction 使用） */
@@ -961,8 +900,10 @@ export class Chart {
       indicatorWorkspaces: this.kernel.indicator.readonly.workspaces,
       favoriteIndicatorIds: this.kernel.indicator.readonly.favoriteIndicatorIds,
       paneWorkspaces: this.kernel.pane.readonly.workspaces,
+      axes: this.kernel.axesState.readonly.workspaces,
       settings: this.kernel.settings.readonly.settings,
       drawings: this.kernel.drawing.readonly.drawings,
+      drawingToolbar: this.kernel.drawing.readonly.toolbar,
       systemObjects: this.kernel.systemObjects.readonly.state,
     }
   }
@@ -970,14 +911,15 @@ export class Chart {
   /** 宿主 UI 所需的只读投影。 */
   get uiState() {
     return {
-      paneRanges: this.kernel.axesState.readonly.paneRanges,
+      axisConfigs: this.kernel.axesState.readonly.configs,
       indicatorConfigurations: this.kernel.indicator.readonly.configurations,
-      paneScaleTypes: this.kernel.pane.readonly.paneScaleTypes,
       rendererRuntime: this.kernel.renderer.readonly.runtime,
       chartMode: this.kernel.mode.readonly.chartMode,
       lastBarPeriod: this.kernel.mode.readonly.lastBarPeriod,
       footprintSupported: this.kernel.footprint.readonly.supported,
       paneGeometry: this.kernel.pane.readonly.paneGeometry,
+      pricePaneId: this.kernel.systemObjects.readonly.pricePaneId,
+      hoveredAxisId: this.kernel.interaction.readonly.hoveredAxisId,
     }
   }
 
@@ -990,7 +932,9 @@ export class Chart {
   }
 
   /** 当前活动行情快照，供 Agent 与宿主读取。 */
-  get activeBuffer(): ReadonlySignal<ReturnType<ChartStateKernel['data']['readonly']['activeBuffer']>> {
+  get activeBuffer(): ReadonlySignal<
+    ReturnType<ChartStateKernel['data']['readonly']['activeBuffer']>
+  > {
     return this.kernel.data.readonly.activeBuffer
   }
 
@@ -1147,11 +1091,6 @@ export class Chart {
   setComparisonSpecs(specs: ReadonlyArray<SymbolSpec>): void {
     batch(() => {
       this.kernel.actions.setComparisonSpecs(specs)
-      this.applyPriceScaleSettingToKernel(
-        resolvePriceScaleTypeSetting(
-          this.kernel.settings.readonly.settings.peek().mainRightAxisTypeSetting,
-        ),
-      )
     })
     this.scheduleDraw()
   }

@@ -1,22 +1,9 @@
 // 计算 Y 轴刻度：按可见价格范围与像素间距选取易读步长，输出刻度坐标和原始价格。
-import {
-  AXIS_DISPLAY,
-  type AxisDisplaySetting,
-  type EffectiveAxisDisplayInput,
-  resolveEffectiveAxisDisplay,
-} from '../../../../foundation/config/axisSettings.js'
-import type { PaneInfo, YAxisTick } from '../../../../foundation/plugin/types.js'
+import type { PaneAxisInfo, YAxisTick } from '../../../../foundation/plugin/types.js'
 import { ScaleType } from '../../../../foundation/types/scaleType.js'
 
 const TARGET_TICK_SPACING_PX = 42
 const MIN_TICK_SPACING_PX = 28
-
-/** 共享网格优先使用右轴的显示单位；右轴隐藏时使用左轴。 */
-function usesPercentAxis(right: AxisDisplaySetting, left: AxisDisplaySetting): boolean {
-  return (
-    right === AXIS_DISPLAY.PERCENT || (right === AXIS_DISPLAY.NONE && left === AXIS_DISPLAY.PERCENT)
-  )
-}
 
 /** 选择接近目标像素间距的易读步长；平移不会改变可见轴范围的跨度。 */
 function niceStep(rough: number, pixelsPerUnit: number): number {
@@ -38,8 +25,7 @@ function niceStep(rough: number, pixelsPerUnit: number): number {
 
 /** 返回 pane 内的刻度坐标和原始价格；标签文本由列投影格式化。 */
 export function createYAxisTicks(
-  yAxis: PaneInfo['yAxis'],
-  display: EffectiveAxisDisplayInput,
+  yAxis: PaneAxisInfo,
   usePercentDisplay = yAxis.getScaleType() === ScaleType.Percent,
 ): YAxisTick[] {
   const top = yAxis.getContentTop()
@@ -47,10 +33,7 @@ export function createYAxisTicks(
   const topPrice = yAxis.yToPrice(top)
   const bottomPrice = yAxis.yToPrice(bottom)
   const scaleType = yAxis.getScaleType()
-  const right = resolveEffectiveAxisDisplay('right', display)
-  const left = resolveEffectiveAxisDisplay('left', display)
-  const percent =
-    usePercentDisplay && (yAxis.getBasePrice() ?? 0) > 0 && usesPercentAxis(right, left)
+  const percent = usePercentDisplay && (yAxis.getBasePrice() ?? 0) > 0
   const log = !percent && scaleType === ScaleType.Log && topPrice > 0 && bottomPrice > 0
   const toAxis = (price: number) =>
     percent ? yAxis.toPercent(price) : log ? Math.log10(price) : price

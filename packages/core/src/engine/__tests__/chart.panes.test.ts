@@ -9,10 +9,9 @@ import {
   registerEmptyPlot,
   registerPlotDefinition,
 } from '../indicators/__tests__/helpers/plotIndicatorTestKit'
-import { LAYOUT_DOCUMENT_VERSION } from '../layout/types'
-import { AXIS_GROUP_PRICE, axisGroupId } from '../pane/axisGroups.js'
+import { CHART_DOCUMENT_VERSION } from '../layout/types'
+import { AXIS_GROUP_PRICE, axisGroupId, priceAxisId } from '../pane/axisGroups.js'
 import { INSTANCE_MOVE_KIND, MAIN_PANE_ID } from '../pane/types'
-import { PRICE_SERIES_AXIS_ID } from '../renderers/rendererIds.js'
 import { ResizeObserverMock } from './helpers/chartDomTestKit'
 import {
   importPaneFixture,
@@ -35,17 +34,47 @@ describe('Chart pane layout', () => {
         chart['commitAxisWidths']({
           left: 0,
           right: requested,
-          rightByAxis: { [PRICE_SERIES_AXIS_ID]: requested, [binding.axisId]: 40 },
+          byAxis: { [priceAxisId(MAIN_PANE_ID)]: requested, [binding.axisId]: 40 },
         })
         const geometry = chart.kernel.pane.readonly.paneGeometry.peek()
         for (const renderer of chart.getPaneRenderers()) {
           const pane = renderer.getPane()
-          expect(pane.axisWidth).toBe(requested)
+          expect(pane.rightAxisWidth).toBe(requested)
           expect(pane.axisColumns[0]!.width).toBe(requested)
-          expect(geometry.find((entry) => entry.id === pane.id)?.axisWidth).toBe(requested)
+          expect(geometry.find((entry) => entry.id === pane.id)?.rightAxisWidth).toBe(requested)
         }
         expect(chart.getDom().rightAxisLayer.style.width).toBe(`${requested}px`)
       }
+    } finally {
+      await chart.destroy()
+    }
+  })
+
+  it('主价格窗格绘图不额外声明轴，分时刻度按用户配置渲染', async () => {
+    const { chart } = mountChart()
+    try {
+      chart.drawingCommands.create({
+        kind: 'horizontal-line',
+        paneId: MAIN_PANE_ID,
+        anchors: [{ price: 100 }],
+        style: { stroke: '#2962ff' },
+      })
+      const main = chart
+        .getPaneRenderers()
+        .find((renderer) => renderer.getPane().id === MAIN_PANE_ID)!
+        .getPane()
+      expect(main.axes.map((axis) => axis.axisId)).toEqual([priceAxisId(MAIN_PANE_ID)])
+
+      chart.kernel.actions.setDataView('timeshare')
+      const priceAxis = priceAxisId(MAIN_PANE_ID)
+      const timeshareMain = chart
+        .getPaneRenderers()
+        .find((renderer) => renderer.getPane().id === MAIN_PANE_ID)!
+        .getPane()
+      expect(timeshareMain.axis(priceAxis).getScaleType()).toBe(ScaleType.Percent)
+      chart.axes.setScaleType(priceAxis, ScaleType.Linear)
+      expect(timeshareMain.axis(priceAxis).getScaleType()).toBe(ScaleType.Linear)
+      expect(chart.axes.configuration(priceAxis).config.scale.type).toBe(ScaleType.Linear)
     } finally {
       await chart.destroy()
     }
@@ -82,10 +111,7 @@ describe('Chart pane layout', () => {
       for (const paneId of [first, second, MAIN_PANE_ID]) {
         batch(() => {
           chart.indicators.move(instanceId, { kind: INSTANCE_MOVE_KIND.PANE, paneId })
-          chart.kernel.pane.actions.setPaneScaleType(
-            paneId === MAIN_PANE_ID ? PRICE_SERIES_AXIS_ID : axisGroupId(paneId, AXIS_GROUP_PRICE),
-            ScaleType.Log,
-          )
+          chart.axes.setScaleType(axisGroupId(paneId, AXIS_GROUP_PRICE), ScaleType.Log)
         })
         const binding = chart.axes.bindingFor(instanceId)
         expect(binding.paneId).toBe(paneId)
@@ -94,10 +120,12 @@ describe('Chart pane layout', () => {
           .find((renderer) => renderer.getPane().id === paneId)!
           .getPane()
         expect(pane.axis(binding.axisId).getScaleType()).toBe(ScaleType.Log)
-        expect(
-          chart.getRenderer(indicatorLayerId(definitions, id, paneId, instanceId))?.pane,
-        ).toBe(paneId)
-        expect(chart.axes.configuration(binding.axisId).rangeMode).toBe(PRICE_AXIS_RANGE_MODE.All)
+        expect(chart.getRenderer(indicatorLayerId(definitions, id, paneId, instanceId))?.pane).toBe(
+          paneId,
+        )
+        expect(chart.axes.configuration(binding.axisId).config.range.mode).toBe(
+          PRICE_AXIS_RANGE_MODE.All,
+        )
       }
       expect(chart.panes.hasPane(first)).toBe(false)
       expect(chart.panes.hasPane(second)).toBe(false)
@@ -120,9 +148,9 @@ describe('Chart pane layout', () => {
       chart.axes.setScaleType(original.axisId, ScaleType.Log)
       expect(chart.getRenderer(layerId)).toBe(layer)
       chart.panes.updatePane(original.paneId, { ratio: 0.4 })
-      expect(chart.axes.configuration(original.axisId).scaleType).toBe(ScaleType.Log)
-      chart.kernel.pane.actions.setPaneScaleType(original.axisId, ScaleType.Linear)
-      expect(chart.axes.configuration(original.axisId).scaleType).toBe(ScaleType.Linear)
+      expect(chart.axes.configuration(original.axisId).config.scale.type).toBe(ScaleType.Log)
+      chart.axes.setScaleType(original.axisId, ScaleType.Linear)
+      expect(chart.axes.configuration(original.axisId).config.scale.type).toBe(ScaleType.Linear)
       chart.axes.setScaleType(original.axisId, ScaleType.Percent, 10)
       expect(chart.axes.configuration(original.axisId).baseValue).toBe(10)
       expect(chart.getRenderer(layerId)).toBe(layer)
@@ -130,20 +158,6 @@ describe('Chart pane layout', () => {
       expect(chart.axes.bindingFor(instanceId).paneId).toBe(MAIN_PANE_ID)
       expect(chart.panes.hasPane(original.paneId)).toBe(false)
       expect(errors).not.toHaveBeenCalled()
-    } finally {
-      await chart.destroy()
-    }
-  })
-
-  it('derives the initial primary scale from settings without writing projection defaults into layout', async () => {
-    const { chart } = mountChart({
-      width: 1000,
-      height: 600,
-      initialSettings: { mainRightAxisTypeSetting: ScaleType.Log },
-    })
-    try {
-      expect(chart.axes.configuration(PRICE_SERIES_AXIS_ID).scaleType).toBe(ScaleType.Log)
-      expect(chart.kernel.pane.readonly.paneScaleTypes.peek().has(PRICE_SERIES_AXIS_ID)).toBe(false)
     } finally {
       await chart.destroy()
     }
@@ -172,7 +186,7 @@ describe('Chart pane layout', () => {
               params: {},
             })),
             paneSpecs,
-            paneScaleTypes: { 'late-pane-a': 'log' },
+            axes: {},
           },
         },
       })
@@ -211,7 +225,6 @@ describe('Chart pane layout', () => {
       }
       expect(panes.map((pane) => pane.height)).toEqual(heights)
       expect(commit).not.toHaveBeenCalled()
-      expect(chart.kernel.pane.readonly.paneScaleTypes.peek().get('late-pane-a')).toBe('log')
     } finally {
       await chart.destroy()
     }
@@ -358,7 +371,7 @@ describe('Chart pane layout', () => {
           .getPaneRenderers()
           .find((renderer) => renderer.getPane().id === MAIN_PANE_ID)!
           .getPane()
-          .axes.some((axis) => axis.axisId === PRICE_SERIES_AXIS_ID),
+          .axes.some((axis) => axis.axisId === priceAxisId(MAIN_PANE_ID)),
       ).toBe(true)
       expect(chart.panes.getLayoutSpecs()).toEqual(chart.paneLayout.peek())
       expect(notify).toHaveBeenCalledOnce()
@@ -476,30 +489,28 @@ describe('Chart pane layout', () => {
     }
   })
 
-  it('can turn off a restored main log axis when settings are already linear', async () => {
+  it('restores a log axis and can switch it back to linear', async () => {
     const { chart: source } = mountChart()
-    source.axes.setScaleType(PRICE_SERIES_AXIS_ID, ScaleType.Log)
+    const sourceAxisId = priceAxisId(source.kernel.systemObjects.readonly.pricePaneId.peek())
+    source.axes.setScaleType(sourceAxisId, ScaleType.Log)
     const workspaces = source.kernel.snapshotViewWorkspaces()
     await source.destroy()
-    const { chart } = mountChart({
-      width: 1000,
-      height: 600,
-      initialSettings: { mainRightAxisTypeSetting: ScaleType.Linear },
-    })
+    const { chart } = mountChart({ width: 1000, height: 600 })
     try {
+      const axisId = priceAxisId(chart.kernel.systemObjects.readonly.pricePaneId.peek())
       chart.kernel.applyLayout({
-        version: LAYOUT_DOCUMENT_VERSION,
+        ...chart.kernel.createLayout(),
         workspaces,
-        panePriceAxisModes: {},
+        currentSymbol: null,
       })
-      expect(chart.kernel.pane.readonly.paneScaleTypes.peek().get(PRICE_SERIES_AXIS_ID)).toBe(
+      expect(chart.kernel.axesState.readonly.workspaces.peek().kline[axisId]?.scale.type).toBe(
         ScaleType.Log,
       )
-      chart.axes.setScaleType(PRICE_SERIES_AXIS_ID, ScaleType.Linear)
-      expect(chart.kernel.pane.readonly.paneScaleTypes.peek().get(PRICE_SERIES_AXIS_ID)).toBe(
+      chart.axes.setScaleType(axisId, ScaleType.Linear)
+      expect(chart.kernel.axesState.readonly.workspaces.peek().kline[axisId]?.scale.type).toBe(
         ScaleType.Linear,
       )
-      expect(chart.getPaneRenderers()[0]?.getPane().yAxis.getScaleType()).toBe(ScaleType.Linear)
+      expect(chart.axes.get(axisId).getScaleType()).toBe(ScaleType.Linear)
     } finally {
       await chart.destroy()
     }

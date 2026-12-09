@@ -64,9 +64,13 @@ export class CrosshairOverlay {
 
     const { activePane, price } = frame
     // 先在 chart 坐标中确定价格交点，再只对齐一次，避免各 pane 分别舍入导致相位偏差。
+    const activeAxis =
+      activePane && activePane.primaryAxisId !== null
+        ? activePane.axis(activePane.primaryAxisId)
+        : null
     const globalY =
-      pos && activePane && price !== null
-        ? activePane.top + activePane.yAxis.priceToY(price)
+      pos && activePane && activeAxis && price !== null
+        ? activePane.top + activeAxis.priceToY(price)
         : (pos?.y ?? null)
     // 锁定后鼠标侧竖线不再跟随，只保留锁定位置这一条。
     const verticalX = lockedX ?? pos?.x ?? null

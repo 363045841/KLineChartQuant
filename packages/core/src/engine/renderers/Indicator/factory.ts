@@ -1,18 +1,19 @@
 /**
  * 指标渲染器 Layer 工厂。
  *
- * 指标定义的 `rendererFactory` 现已直接返回原生 `Layer`；本工厂负责两处：
+ * 指标定义的 `rendererFactory` 直接返回原生 `Layer`；本工厂负责两处：
  * 按显式 role 覆盖 role，以及按 `visiblePeriods` 拦截不在当前周期内的绘制。
+ * 绘制前统一绑定指标轴，渲染器只消费绑定上下文。
  */
 
 import type { TimeframeVisibility } from '@363045841yyt/klinechart-plot-contracts'
-import type { RenderContext } from '@/foundation/plugin/index.js'
+import type { BoundRenderContext, RenderContext } from '@/foundation/plugin/index.js'
 import type { Layer, RenderObjectDescriptor } from '@/rendering/scene/types.js'
+import { bindRenderAxis } from '../../../foundation/geometry/axisBinding.js'
 import { createIndicatorLayerId } from '../../indicators/indicatorLayerNaming.js'
 import type { IndicatorMetadata } from '../../indicators/indicatorMetadata.js'
 import { isIndicatorVisibleOnPeriod } from '../../indicators/indicatorPeriodVisibility.js'
 import type { IndicatorRendererOptions, RenderableIndicator } from './types.js'
-import { bindIndicatorAxis } from './shared/indicatorRendererLayer.js'
 
 /** createIndicatorLayer 选项：指标渲染器参数 + 目标 role。 */
 export interface IndicatorLayerOptions extends Omit<IndicatorRendererOptions, 'layerId'> {
@@ -31,10 +32,10 @@ export interface IndicatorLayerOptions extends Omit<IndicatorRendererOptions, 'l
  * @returns 受可见范围约束的 Layer
  */
 function withPeriodVisibility(
-  layer: Layer<RenderContext>,
+  layer: Layer<BoundRenderContext>,
   definition: IndicatorMetadata,
   timeframeVisibility: TimeframeVisibility | undefined,
-): Layer<RenderContext> {
+): Layer<BoundRenderContext> {
   const ranges = definition.visiblePeriods
   if (!ranges?.length && (!timeframeVisibility || timeframeVisibility.mode === 'all')) return layer
   return {
@@ -77,6 +78,6 @@ export function createIndicatorLayer(options: IndicatorLayerOptions): Layer<Rend
     ...layer,
     ...identity,
     object: options.object,
-    paint: (context) => layer.paint(bindIndicatorAxis(context, options.axisId)),
+    paint: (context: RenderContext) => layer.paint(bindRenderAxis(context, options.axisId)),
   }
 }

@@ -8,7 +8,7 @@ import type {
 import { FOOTPRINT_TEXT_MODES } from '@/components/footprint/types.js'
 import { MAIN_PANE_ID } from '@/engine/pane/types.js'
 import { makePluginLayerId } from '@/foundation/plugin/impl/rendererLayerId.js'
-import type { RenderContext } from '@/foundation/plugin/index.js'
+import type { BoundRenderContext } from '@/foundation/plugin/index.js'
 import { RENDERER_PRIORITY } from '@/foundation/plugin/index.js'
 import { getFont } from '@/foundation/tokens/fonts.js'
 import { resolveThemeColors } from '@/foundation/tokens/index.js'
@@ -176,7 +176,7 @@ function measureMaxValue(
  * @returns 各子步骤只读的帧级快照
  */
 function createFootprintFrame(
-  context: PrimitiveDrawContext<RenderContext>,
+  context: PrimitiveDrawContext<BoundRenderContext>,
   state: FootprintRenderState,
   start: number,
   end: number,
@@ -189,7 +189,7 @@ function createFootprintFrame(
   return {
     measure: context.measureContext,
     commands: [],
-    priceToY: (price) => context.pane.yAxis.priceToY(price),
+    priceToY: (price) => context.axis.priceToY(price),
     paneHeight: context.pane.height,
     dpr: context.dpr,
     pixel: 1 / context.dpr,
@@ -461,7 +461,7 @@ function paintColumnSummary(column: ColumnFrame, deltaText: string, lowestVisibl
 export function createFootprintLayer(
   readState: () => FootprintRenderState | null,
   paneId: string,
-): Layer<RenderContext> {
+): Layer<BoundRenderContext> {
   return {
     kind: 'draw-list',
     id: makePluginLayerId('footprint'),

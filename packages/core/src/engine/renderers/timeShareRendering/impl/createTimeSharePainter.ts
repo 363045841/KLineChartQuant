@@ -4,7 +4,7 @@ import {
   sameProjectionRevision,
 } from '@/engine/frame/impl/retainedProjection.js'
 import type { ProjectionRevision } from '@/engine/frame/types.js'
-import type { PrimitiveRenderContext } from '@/foundation/plugin/index.js'
+import type { BoundPrimitiveRenderContext } from '@/foundation/plugin/index.js'
 import { resolveThemeColors } from '@/foundation/tokens/index.js'
 import { submitPrimitives } from '@/rendering/primitives/impl/paint.js'
 import type { PaintPrimitive } from '@/rendering/primitives/types.js'
@@ -13,7 +13,7 @@ import type { TimeShareAreaProjection, TimeShareProjection } from '../types.js'
 import { projectTimeShare } from './projectTimeShare.js'
 
 /** 捕获影响投影的分时语义；日/段按值比较，允许帧准备重新包装几何对象。 */
-function revision(context: PrimitiveRenderContext): ProjectionRevision {
+function revision(context: BoundPrimitiveRenderContext): ProjectionRevision {
   const geometry = context.timeShareGeometry
   return createProjectionRevision(context, [
     context.dataRevision,
@@ -56,7 +56,7 @@ export function createTimeSharePainter() {
     sameProjectionRevision,
   )
   return {
-    paint(context: PrimitiveRenderContext): void {
+    paint(context: BoundPrimitiveRenderContext): void {
       if (context.dataRevision === undefined) retained.clear()
       const geometry =
         context.dataRevision === undefined

@@ -2,15 +2,15 @@
 /** 与行情数组注入无关的 Chart 生命周期、DPR、渲染调度与设置回归。 */
 import { describe, expect, it, vi } from 'vitest'
 import { Chart } from '@/core/chart/index'
-import { makeTestSymbolSpec } from '../data/__tests__/helpers/chartDataManagerTestKit'
 import { PRICE_AXIS_RANGE_MODE } from '@/foundation/config/priceAxisRangeMode.js'
 import { makePluginLayerId } from '@/foundation/plugin/impl/rendererLayerId'
+import { makeTestSymbolSpec } from '../data/__tests__/helpers/chartDataManagerTestKit'
 import {
   registerEmptyPlot,
   registerPlotDefinition,
 } from '../indicators/__tests__/helpers/plotIndicatorTestKit'
+import { priceAxisId } from '../pane/axisGroups.js'
 import { MAIN_PANE_ID } from '../pane/types'
-import { PRICE_SERIES_AXIS_ID } from '../renderers/rendererIds.js'
 import { createChartDom, ResizeObserverMock } from './helpers/chartDomTestKit'
 import {
   createTestChartRuntime,
@@ -41,7 +41,7 @@ describe('Chart lifecycle without a market selection', () => {
     registerEmptyPlot(definitions, 'range-axis-indicator')
     try {
       // 主价格轴承载行情：三档自动口径与手动都可用。
-      expect(chart.axes.configuration(PRICE_SERIES_AXIS_ID).availableRangeModes).toEqual([
+      expect(chart.axes.configuration(priceAxisId(MAIN_PANE_ID)).availableRangeModes).toEqual([
         PRICE_AXIS_RANGE_MODE.All,
         PRICE_AXIS_RANGE_MODE.Bars,
         PRICE_AXIS_RANGE_MODE.Ratio,
@@ -64,10 +64,10 @@ describe('Chart lifecycle without a market selection', () => {
     try {
       const initialZoom = chart.viewport.peek().zoomLevel
       chart.zoom.toLevel(initialZoom + 2)
-      const price = vi.spyOn(chart.axes, 'resetRange')
+      const price = vi.spyOn(chart.axes, 'resetAxis')
       chart.resetChart()
       expect(chart.viewport.peek().zoomLevel).toBeCloseTo(initialZoom, 5)
-      expect(price).toHaveBeenCalledWith(PRICE_SERIES_AXIS_ID)
+      expect(price).toHaveBeenCalledWith(priceAxisId(MAIN_PANE_ID))
     } finally {
       await chart.destroy()
     }
@@ -352,11 +352,11 @@ describe('Chart lifecycle without a market selection', () => {
     const { chart } = mountChart()
     try {
       chart.updateSettings({ showGridLines: false })
-      chart.updateSettings({ mainRightAxisTypeSetting: 'log' })
+      chart.updateSettings({ showLastPriceCountdown: false })
       expect(chart.kernel.settings.readonly.settings.peek().showGridLines).toBe(false)
-      expect(chart.kernel.settings.readonly.settings.peek().mainRightAxisTypeSetting).toBe('log')
+      expect(chart.kernel.settings.readonly.settings.peek().showLastPriceCountdown).toBe(false)
       expect(chart['renderer'].getSettings().showGridLines).toBe(false)
-      expect(chart['renderer'].getSettings().mainRightAxisTypeSetting).toBe('log')
+      expect(chart['renderer'].getSettings().showLastPriceCountdown).toBe(false)
     } finally {
       await chart.destroy()
     }

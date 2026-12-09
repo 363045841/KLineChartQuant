@@ -1,5 +1,6 @@
 /** 绘图大类：图标、菜单勾选与主按钮都由组的主工具投影驱动。 */
 
+import type { DrawingToolId } from '@363045841yyt/klinechart-core/engine/drawing'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import { nextTick } from 'vue'
@@ -7,10 +8,20 @@ import { DRAWING_TOOL_ICON_SPECS } from './icons/drawingToolIcons.js'
 import LeftToolbar from './LeftToolbar.vue'
 
 /** 挂载工具栏；菜单通过 teleport 渲染到 body。 */
-function mountToolbar(drawingToolId: string): VueWrapper {
+function mountToolbar(
+  drawingToolId: DrawingToolId,
+  groupMemory: Readonly<
+    Partial<
+      Record<
+        import('@363045841yyt/klinechart-core/engine/drawing').DrawingToolbarGroupId,
+        DrawingToolId
+      >
+    >
+  > = {},
+): VueWrapper {
   return mount(LeftToolbar, {
     attachTo: document.body,
-    props: { drawingToolId },
+    props: { drawingToolId, groupMemory },
     global: { stubs: { ChartSettingsDialog: true } },
   })
 }
@@ -56,7 +67,10 @@ describe('LeftToolbar 绘图分组', () => {
       await nextTick()
       expect(iconPath(wrapper, '线条')).toBe(DRAWING_TOOL_ICON_SPECS['horizontal-line'].paths[0])
 
-      await wrapper.setProps({ drawingToolId: 'position' })
+      await wrapper.setProps({
+        drawingToolId: 'position',
+        groupMemory: { lines: 'horizontal-line' },
+      })
       await nextTick()
       expect(iconPath(wrapper, '线条')).toBe(DRAWING_TOOL_ICON_SPECS['horizontal-line'].paths[0])
       expect(iconPath(wrapper, '测量')).toBe(DRAWING_TOOL_ICON_SPECS['position'].paths[0])
@@ -85,7 +99,10 @@ describe('LeftToolbar 绘图分组', () => {
 
       await wrapper.setProps({ drawingToolId: 'horizontal-line' })
       await nextTick()
-      await wrapper.setProps({ drawingToolId: 'position' })
+      await wrapper.setProps({
+        drawingToolId: 'position',
+        groupMemory: { lines: 'horizontal-line' },
+      })
       await nextTick()
       expect(iconPath(wrapper, '线条')).toBe(DRAWING_TOOL_ICON_SPECS['horizontal-line'].paths[0])
 

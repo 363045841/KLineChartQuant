@@ -11,10 +11,18 @@ import { createFrameCoordinates } from '@/engine/coordinates/impl/frameCoordinat
 import { projectFrameTimeTicks } from '@/engine/frame/impl/timeTicks.js'
 import { getPhysicalKLineConfig } from '@/engine/viewport/klineConfig'
 import { createKLineSlotGrid } from '@/engine/viewport/slotGrid'
+import { bindRenderAxis } from '@/foundation/geometry/axisBinding.js'
 import { createTimeFormatter } from '@/foundation/time/index.js'
 import { resolveThemeColors } from '@/foundation/tokens/index.js'
 import { ChartDataViewId } from '@/foundation/types/chartView'
-import type { IndicatorRenderStateReader, PaneInfo, PluginHost, RenderContext } from '@/plugin'
+import type {
+  BoundRenderContext,
+  IndicatorRenderStateReader,
+  PaneAxisInfo,
+  PaneInfo,
+  PluginHost,
+  RenderContext,
+} from '@/plugin'
 import { createCanvas2DRenderer } from '@/rendering/render/backend/createCanvas2DRenderer.js'
 import { createScene } from '@/rendering/scene/createScene.js'
 import type { KLineData } from '@/types/price'
@@ -170,7 +178,7 @@ const DEFAULT_PANE_CAPABILITIES: PaneInfo['capabilities'] = {
 }
 
 /** 默认 PaneInfo Y 轴，价格与像素按 10:1 线性映射。 */
-const DEFAULT_PANE_Y_AXIS: PaneInfo['yAxis'] = {
+const DEFAULT_PANE_Y_AXIS: PaneAxisInfo = {
   priceToY: (price) => price * 10,
   yToPrice: (y) => y / 10,
   getContentTop: () => 0,
@@ -185,16 +193,21 @@ const DEFAULT_PANE_Y_AXIS: PaneInfo['yAxis'] = {
   getDisplayPercentRange: () => ({ minPct: 0, maxPct: 100 }),
 }
 
-/** PaneInfo 夹具入参：yAxis 只声明差异项。 */
-export interface MockPaneInfoOverrides extends Partial<Omit<PaneInfo, 'yAxis'>> {
+/** PaneInfo 夹具入参：yAxis 只声明差异项，不进入 PaneInfo。 */
+export interface MockPaneInfoOverrides
+  extends Partial<Omit<PaneInfo, 'axes' | 'axis' | 'objectAxis' | 'primaryAxisId'>> {
   /** 明确声明测试坐标映射的轴身份；未声明的轴查询必须失败。 */
   axisIds?: ReadonlyArray<string>
-  yAxis?: Partial<PaneInfo['yAxis']>
+  yAxis?: Partial<PaneAxisInfo>
+  axes?: ReadonlyArray<{ readonly axisId: string; readonly yAxis: PaneAxisInfo }>
+  axis?: (axisId: string) => PaneAxisInfo
+  objectAxis?: (objectId: string) => string | null
+  primaryAxisId?: string | null
 }
 
 /** 构造完整 PaneInfo，只覆盖调用方声明的字段。 */
 export function createMockPaneInfo(overrides: MockPaneInfoOverrides = {}): PaneInfo {
-  const { yAxis, axes, axis, axisIds, objectAxis, ...rest } = overrides
+  const { yAxis, axes, axis, axisIds, objectAxis, primaryAxisId, ...rest } = overrides
   const resolvedAxis = { ...DEFAULT_PANE_Y_AXIS, ...yAxis }
   const declaredAxes =
     axes ?? (axisIds ?? ['main']).map((axisId) => ({ axisId, yAxis: resolvedAxis }))
@@ -203,9 +216,8 @@ export function createMockPaneInfo(overrides: MockPaneInfoOverrides = {}): PaneI
     capabilities: { ...DEFAULT_PANE_CAPABILITIES },
     top: 0,
     height: 200,
-    priceRange: { minPrice: 0, maxPrice: 200 },
     ...rest,
-    yAxis: resolvedAxis,
+    primaryAxisId: primaryAxisId ?? declaredAxes[0]?.axisId ?? null,
     axes: declaredAxes,
     axis:
       axis ??
@@ -274,6 +286,9 @@ export function createMockRenderContext(overrides: MockRenderContextOverrides = 
     theme: 'light',
   } satisfies Omit<RenderContext, 'coordinates'>
   const resolved = { ...defaults, ...rest }
+  const primaryAxisId = resolved.pane.primaryAxisId
+  if (primaryAxisId === null) throw new Error('测试上下文缺少窗格主轴')
+  const priceAxis = resolved.pane.axis(primaryAxisId)
   return {
     ...resolved,
     coordinates: createFrameCoordinates({
@@ -285,9 +300,20 @@ export function createMockRenderContext(overrides: MockRenderContextOverrides = 
       kWidth: resolved.kWidth,
       kGap: resolved.kGap,
       dataView: resolved.dataView,
-      priceAxis: resolved.pane.yAxis,
+      priceAxis,
     }),
   }
+}
+
+/** 把 mock 上下文绑定到窗格主轴（或指定轴），供只接受绑定上下文的绘制器使用。 */
+export function createMockBoundRenderContext(
+  overrides: MockRenderContextOverrides = {},
+  axisId?: string,
+): BoundRenderContext {
+  const context = createMockRenderContext(overrides)
+  const target = axisId ?? context.pane.primaryAxisId
+  if (target === null) throw new Error('测试上下文缺少窗格主轴')
+  return bindRenderAxis(context, target)
 }
 
 /** 构造只按 instanceId 命中状态的帧上下文，覆盖项声明差异。 */
