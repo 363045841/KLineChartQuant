@@ -1,7 +1,9 @@
 /**
  * useChartDocumentTitle —— 将图表主品种与最新行情同步到浏览器 Tab 标题。
- * 标题格式为「symbol 价格 ▲/▼ 涨跌幅」；持平或涨跌未知时省略三角标记。
+ * 标题格式为「symbol · name · 价格 ▲/▼ 涨跌幅」；无 name 时省略名称段，
+ * 价格固定三位小数，持平或涨跌未知时省略三角标记。
  */
+import type { SymbolSpec } from '@363045841yyt/klinechart-core'
 import type { ChartController } from '@363045841yyt/klinechart-core/controllers'
 import { onScopeDispose } from 'vue'
 
@@ -23,13 +25,21 @@ export function useChartDocumentTitle(): ChartDocumentTitleBinding {
   const baseTitle = document.title
   let unsubscribe: (() => void) | null = null
 
-  /** 拼接 symbol、最新收盘价、涨跌方向与涨跌幅；无有效行情时仅显示 symbol。 */
+  /** 品种展示名：有 name 且不等于代码时拼成「代码 · 名称」，否则只显示代码。 */
+  function instrumentLabel(spec: SymbolSpec): string {
+    const { symbol, name } = spec.instrument
+    const trimmed = name.trim()
+    return trimmed && trimmed !== symbol ? `${symbol} · ${trimmed}` : symbol
+  }
+
+  /** 拼接品种标签、最新收盘价、涨跌方向与涨跌幅；无有效行情时仅显示品种标签。 */
   function format(controller: ChartController): string {
     const primary = controller.symbols.peek()[0]
     if (!primary) return baseTitle
+    const label = instrumentLabel(primary)
     const data = controller.data.peek()
     const latest = data.at(-1)
-    if (!latest || !Number.isFinite(latest.close)) return primary.instrument.symbol
+    if (!latest || !Number.isFinite(latest.close)) return label
 
     // 优先沿用数据源的涨跌口径，未提供时比较相邻 K 线收盘价。
     const previous = data.at(-2)
@@ -54,7 +64,7 @@ export function useChartDocumentTitle(): ChartDocumentTitleBinding {
       changePercent !== undefined && Number.isFinite(changePercent)
         ? ` ${changePercent > 0 ? '+' : ''}${changePercent.toFixed(2)}%`
         : ''
-    return `${primary.instrument.symbol} ${latest.close}${direction}${percentTitle}`
+    return `${label} · ${latest.close.toFixed(3)}${direction}${percentTitle}`
   }
 
   /** 同时订阅品种与行情，并在重新绑定时释放全部旧订阅。 */
