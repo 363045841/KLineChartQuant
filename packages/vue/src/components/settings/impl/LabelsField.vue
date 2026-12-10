@@ -1,11 +1,11 @@
 <!-- 图元标签：目标、可用位置与上下侧全部来自形状声明的 spec。 -->
 <template>
   <div v-if="drawing" class="labels-field">
-    <SettingsRow v-if="targets.length > 1" label="目标" label-width="48px" :inset="false">
+    <SettingsRow v-if="targets.length > 1" label="目标" label-width="48px">
       <SettingsSelect :value="target ?? ''" :options="targetOptions" @update="setTarget" />
     </SettingsRow>
 
-    <SettingsRow layout="block" :inset="false">
+    <SettingsSection>
       <BaseTextarea
         :model-value="text"
         class="labels-field__text"
@@ -13,13 +13,13 @@
         aria-label="图元文本"
         @update:model-value="setText"
       />
-    </SettingsRow>
+    </SettingsSection>
 
-    <SettingsRow label="位置" label-width="48px" :inset="false">
+    <SettingsRow label="位置" label-width="48px">
       <SettingsSelect :value="position" :options="positionOptions" @update="setPosition" />
     </SettingsRow>
 
-    <SettingsRow v-if="supportsSide" label="侧" label-width="48px" :inset="false">
+    <SettingsRow v-if="supportsSide" label="侧" label-width="48px">
       <SettingsSelect :value="side" :options="SIDE_OPTIONS" @update="setSide" />
     </SettingsRow>
   </div>
@@ -39,6 +39,7 @@
   import BaseTextarea from '@vue-src/components/common/form/BaseTextarea.vue'
   import { computed, ref } from 'vue'
   import SettingsRow from './SettingsRow.vue'
+  import SettingsSection from './SettingsSection.vue'
   import SettingsSelect from './SettingsSelect.vue'
 
   const props = defineProps<{
