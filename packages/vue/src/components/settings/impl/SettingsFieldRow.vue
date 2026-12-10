@@ -6,12 +6,15 @@
     :inert="field.disabled ? true : undefined"
     :aria-disabled="field.disabled ? 'true' : undefined"
   >
-    <SettingsRow
-      :label="field.label"
-      :title="field.tooltip"
-      :layout="control.layout"
-      :mixed="mixed"
-    >
+    <SettingsSection v-if="isSection" :label="field.label" :title="field.tooltip" :mixed="mixed">
+      <component
+        :is="control.component"
+        :value="value"
+        v-bind="controlProps"
+        @update="(next: unknown) => emit('update', next)"
+      />
+    </SettingsSection>
+    <SettingsRow v-else :label="field.label" :title="field.tooltip" :mixed="mixed">
       <component
         :is="control.component"
         :value="value"
@@ -28,6 +31,7 @@
   import { computed } from 'vue'
   import { SETTINGS_CONTROLS } from './controls.js'
   import SettingsRow from './SettingsRow.vue'
+  import SettingsSection from './SettingsSection.vue'
 
   const props = defineProps<{
     field: SettingField
@@ -39,6 +43,7 @@
   const emit = defineEmits<{ update: [value: unknown] }>()
 
   const control = computed(() => SETTINGS_CONTROLS[props.field.kind])
+  const isSection = computed(() => control.value.layout === 'section')
   const controlProps = computed(() => ({
     ...(control.value.field === false ? {} : { field: props.field }),
     ...(control.value.drawing ? { drawing: props.drawing } : {}),

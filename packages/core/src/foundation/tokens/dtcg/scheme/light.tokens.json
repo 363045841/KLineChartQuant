@@ -435,6 +435,15 @@
             "hex": "#D9A600"
           }
         },
+        "valueAreaBand": {
+          "$type": "color",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [0.1765, 0.498, 0.9765],
+            "alpha": 0.14,
+            "hex": "#2D7FF9"
+          }
+        },
         "pointOfControl": {
           "$type": "color",
           "$value": {

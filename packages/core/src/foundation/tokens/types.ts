@@ -278,6 +278,8 @@ export interface VolumeProfileColors {
   readonly valueAreaUp: ColorValue
   /** 价值区内的下跌成交量横条颜色。 */
   readonly valueAreaDown: ColorValue
+  /** 活动期价值区的低透明度底色；与直方条分离，避免遮挡 K 线。 */
+  readonly valueAreaBand: ColorValue
   /** POC（成交最密集价位）横线颜色。 */
   readonly pointOfControl: ColorValue
   /** 价值区上边界（VAH）横线颜色。 */

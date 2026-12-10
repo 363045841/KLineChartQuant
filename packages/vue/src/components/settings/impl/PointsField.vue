@@ -8,7 +8,6 @@
         class="points-row__cell"
         :label="priceOnly ? (POSITION_NAMES[index] ?? `价位 ${index + 1}`) : '价格'"
         :label-width="priceOnly ? '48px' : '36px'"
-        :inset="false"
       >
         <SettingsNumber
           :value="priceOf(anchor)"
@@ -22,7 +21,6 @@
         class="points-row__cell"
         label="时间"
         label-width="36px"
-        :inset="false"
       >
         <BaseInput
           type="datetime-local"

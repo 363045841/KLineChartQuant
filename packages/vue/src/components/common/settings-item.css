@@ -15,7 +15,7 @@
   padding-block: var(--klc-space-8, 8px);
 }
 
-/* 普通设置行：标签左、控件右，行高本身提供上下留白。 */
+/* 单行设置：标签左、控件右，行高本身提供上下留白。 */
 .settings-item {
   box-sizing: border-box;
   display: flex;
@@ -24,39 +24,19 @@
   gap: var(--klc-spacing-md);
   min-block-size: var(--klc-density-comfortable, 40px);
   padding-block: 0;
-  /* 行自己消费弹窗的横向 inset：hover/选中背景通栏，文字仍停在统一键线。 */
-  padding-inline: var(--base-modal-content-inset);
+  /* 行自己消费横向 inset：hover/选中背景通栏，文字仍停在统一键线。
+     区块体可以用组件局部 token 归零，不必改写弹窗的全局契约。 */
+  padding-inline: var(--settings-row-inset, var(--base-modal-content-inset));
   border-radius: 6px;
   font: inherit;
   color: inherit;
   transition: background-color var(--klc-motion-dur-fast) var(--klc-motion-ease-standard);
 }
 
-/* 复杂字段：标签作为区块标题，编辑器独占下一行。 */
-.settings-item--block {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: start;
-  gap: var(--klc-space-8, 8px);
-  min-block-size: 0;
-  padding-block: var(--klc-space-12, 12px);
-}
-
-/* 复杂编辑器内部的子行不再重复消费弹窗 inset。 */
-.settings-item--flat {
-  padding-inline: 0;
-}
-
 .settings-item__label {
   flex: 0 0 auto;
   min-inline-size: var(--settings-label-width, 96px);
   line-height: var(--klc-text-copy-12-line-height, 16px);
-}
-
-.settings-item--block .settings-item__label {
-  min-inline-size: 0;
-  color: var(--klc-color-ui-muted);
-  font-size: var(--klc-text-label-12-font-size, 12px);
 }
 
 .settings-item__control {
@@ -67,12 +47,31 @@
   min-inline-size: 0;
 }
 
-.settings-item--block .settings-item__control {
-  display: block;
-  width: 100%;
+/* 区块字段：标题独占一行，编辑器占满下一行；内部可以再放普通设置行。 */
+.settings-section {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--klc-space-8, 8px);
+  padding: var(--klc-space-12, 12px) var(--base-modal-content-inset);
 }
 
-.settings-item__mixed {
+.settings-section__label {
+  min-inline-size: 0;
+  color: var(--klc-color-ui-muted);
+  font-size: var(--klc-text-label-12-font-size, 12px);
+  line-height: var(--klc-text-copy-12-line-height, 16px);
+}
+
+/* 区块体已经消费横向 inset；内部行通过组件局部 token 归零，不改弹窗契约。 */
+.settings-section__body {
+  --settings-row-inset: 0px;
+
+  min-inline-size: 0;
+}
+
+.settings-mixed {
   margin-inline-start: var(--klc-space-4, 4px);
   font-size: var(--klc-text-copy-12-font-size, 12px);
   color: var(--klc-color-ui-muted);

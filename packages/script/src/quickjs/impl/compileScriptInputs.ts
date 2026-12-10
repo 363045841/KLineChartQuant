@@ -19,6 +19,7 @@ const INPUT_METHODS: Readonly<Record<keyof ScriptInput, true>> = {
   bool: true,
   string: true,
   timeframe: true,
+  detailTimeframe: true,
   session: true,
 }
 

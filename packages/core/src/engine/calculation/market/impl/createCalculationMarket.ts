@@ -14,6 +14,9 @@ import { readIndicatorBars } from './readIndicatorBars.js'
 export function createCalculationMarket(data: MarketDataService, sessions: MarketSessionRegistry): CalculationMarketData {
   return (bars, session) => Object.freeze({
     symbol: session === undefined ? '' : session.instrument.symbol,
+    ...(session === undefined || session.instrument.tickSize === undefined
+      ? {}
+      : { tickSize: session.instrument.tickSize }),
     ...(session === undefined ? {} : { time: createScriptTimeContext(session, sessions) }),
     loadBars: (request: IndicatorBarsRequest, signal?: AbortSignal) =>
       readIndicatorBars({ data, sessions }, bars, request, session ?? null, signal),

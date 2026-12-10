@@ -43,7 +43,11 @@ describe.each(BACKENDS)('$name lower timeframe', ({ prepare }) => {
     const output = script.run(
       main,
       {},
-      { symbol: 'TEST', time: context, snapshots: [{ id: '0', bars: details, change: RESET_CHANGE }] },
+      {
+        symbol: 'TEST',
+        time: context,
+        snapshots: [{ id: '0', bars: details, change: RESET_CHANGE }],
+      },
     )
     expect(requireValues(output, 'volume')).toEqual([30, 0, 40])
     expect(requireValues(output, 'count')).toEqual([2, 0, 1])
@@ -72,10 +76,29 @@ describe.each(BACKENDS)('$name lower timeframe', ({ prepare }) => {
     const repeated = script.run(
       [bar(day, 30), bar(day + 86400000, 40)],
       { rowSize: 4, periodUnit: 'day' },
-      { symbol: 'TEST', time: context, snapshots: [{ id: '0', bars: details, change: RESET_CHANGE }] },
+      {
+        symbol: 'TEST',
+        time: context,
+        snapshots: [{ id: '0', bars: details, change: RESET_CHANGE }],
+      },
     )
     expect(repeated).toEqual(output)
     expect(script.run([]).drawings).toEqual([])
+  })
+
+  it.each([
+    // SVP 是自然日阶段：默认保留 8 期，窗口下限 12 天。
+    ['svp', 12 * 1440],
+    // PVP 的自动单位在日线以上落到月，声明期按最粗的月估窗口：9 期 × 31 天。
+    ['pvp', 9 * 31 * 1440],
+  ])('随包 %s 把明细请求限制在保留期数内', (name, expectedLookback) => {
+    const source = readFileSync(new URL(`../../../scripts/${name}.ts`, import.meta.url), 'utf8')
+    const script = prepare(source)
+    const request = script.requests()[0]
+    expect(request?.mode).toBe('lower_tf')
+    // auto 只声明窗口；显式周期才声明根数，避免把分钟值塞进「根数」字段。
+    expect(request?.calcLookbackMinutes).toBe(expectedLookback)
+    expect(request?.calcBarsCount).toBeUndefined()
   })
 
   it('reuses completed volume profiles when only the active period changes', () => {
@@ -88,7 +111,11 @@ describe.each(BACKENDS)('$name lower timeframe', ({ prepare }) => {
       bar(day + 172_800_000, 60),
     ]
     const bars = [bar(day, 30), bar(day + 86_400_000, 40), bar(day + 172_800_000, 60)]
-    const market = { symbol: 'TEST', time: context, snapshots: [{ id: '0', bars: details, change: RESET_CHANGE }] }
+    const market = {
+      symbol: 'TEST',
+      time: context,
+      snapshots: [{ id: '0', bars: details, change: RESET_CHANGE }],
+    }
     const config = { rowSize: 4, periodUnit: 'day' }
     const first = script.output(bars, config, market, undefined, RESET_CHANGE)
     const nextDetails = [...details, bar(day + 172_800_000 + 60_000, 70)]
@@ -180,14 +207,22 @@ describe.each(BACKENDS)('$name lower timeframe', ({ prepare }) => {
       { time: day, open: 0, low: 0, high: 1, close: 1, volume: 70 },
       { time: day + 60000, open: 2, low: 1, high: 2, close: 1, volume: 30 },
     ]
-    const market = { symbol: 'TEST', time: context, snapshots: [{ id: '0', bars: details, change: RESET_CHANGE }] }
+    const market = {
+      symbol: 'TEST',
+      time: context,
+      snapshots: [{ id: '0', bars: details, change: RESET_CHANGE }],
+    }
     const result = script.run([bar(day, 100)], { rowSize: 4 }, market)
     const lines = result.drawings!.filter((drawing) => drawing.kind === 'trend-line')
     expect(lines.map((line) => line.anchors[0]!.price)).toEqual([0.25, 1.5, 0])
     const changed = script.run([bar(day, 100)], { rowSize: 4, showPoc: false }, market)
     expect(changed.drawings!.filter((drawing) => drawing.kind === 'trend-line')).toHaveLength(2)
     expect(() =>
-      script.run([bar(day, 100)], {}, { ...market, snapshots: [{ id: '0', bars: [], change: RESET_CHANGE }] }),
+      script.run(
+        [bar(day, 100)],
+        {},
+        { ...market, snapshots: [{ id: '0', bars: [], change: RESET_CHANGE }] },
+      ),
     ).toThrow('没有可用的低周期')
   })
 
@@ -198,7 +233,11 @@ describe.each(BACKENDS)('$name lower timeframe', ({ prepare }) => {
       const [t,v]=request.securityLowerTf(syminfo.tickerId,Timeframe.week,()=>[time,volume] as const,{ignoreInvalidTimeframe:${ignore}});
       plot.Line(t.length+v.length,'count');
     }})`
-    const market = { symbol: 'TEST', time: context, snapshots: [{ id: '0', bars: [bar(day, 1)], change: RESET_CHANGE }] }
+    const market = {
+      symbol: 'TEST',
+      time: context,
+      snapshots: [{ id: '0', bars: [bar(day, 1)], change: RESET_CHANGE }],
+    }
     expect(() => prepare(source(false)).run([bar(day, 1)], {}, market)).toThrow('不能高于主图')
     expect(requireValues(prepare(source(true)).run([bar(day, 1)], {}, market), 'count')).toEqual([
       0,
@@ -258,8 +297,3 @@ describe('exchange clock', () => {
     )
   })
 })
-
-
-
-
-

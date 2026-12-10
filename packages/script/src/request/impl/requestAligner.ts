@@ -1,6 +1,6 @@
 /** Request 结果对齐：保留上一轮的主图结果，只重算受影响的尾部 bar。 */
 import type { Bar } from '@363045841yyt/klinechart-plot-contracts'
-import { timeframeSeconds, timeValue } from '@363045841yyt/klinechart-plot-contracts'
+import { Timeframe, timeframeSeconds, timeValue } from '@363045841yyt/klinechart-plot-contracts'
 import type { RequestValue, ScriptRequestContext, SecurityRequest } from '../types.js'
 
 /** 对齐更新输入；startIndex 为第一根需要重算的主图 bar。 */
@@ -43,8 +43,10 @@ export function createRequestAligner(request: SecurityRequest): RequestAligner {
     const columns = request.tupleSize ?? (Array.isArray(sample) ? sample.length : undefined)
     const empty = (): RequestValue =>
       columns === undefined ? [] : Array.from({ length: columns }, () => [])
+    // 「自动」由宿主解析成不高于主图的明细周期，这里不需要再比较。
     if (
       context.time &&
+      request.timeframe !== Timeframe.auto &&
       timeframeSeconds(request.timeframe) > timeframeSeconds(context.time.period)
     ) {
       if (!request.ignoreInvalidTimeframe) throw new TypeError('securityLowerTf的周期不能高于主图')
