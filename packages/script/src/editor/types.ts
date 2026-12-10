@@ -161,6 +161,8 @@ interface ScriptDeclaration {
 export interface ScriptIndicatorDeclaration extends ScriptDeclaration {
   readonly position: Position
   readonly format?: Format
+  /** 选择器分区：缺省进「指标」，scripts 进「用户自定义脚本」。 */
+  readonly panelSection?: 'indicators' | 'scripts'
   readonly maxLinesCount?: number
   readonly maxBoxesCount?: number
   readonly maxLabelsCount?: number

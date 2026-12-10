@@ -32,8 +32,9 @@ export function useIndicatorFavorites(
       ? availableIndicators.value.filter((indicator) => favoriteSet.value.has(indicator.id))
       : availableIndicators.value.filter((indicator) =>
           section.value === INDICATOR_SELECTOR_SECTIONS.scripts
-            ? indicator.documentIdentity === 'user'
-            : indicator.source !== 'script' || indicator.documentIdentity === 'builtin',
+            ? indicator.documentIdentity === 'user' || indicator.panelSection === 'scripts'
+            : indicator.source !== 'script' ||
+              (indicator.documentIdentity === 'builtin' && indicator.panelSection !== 'scripts'),
         ),
   )
 

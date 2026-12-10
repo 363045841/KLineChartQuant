@@ -115,6 +115,8 @@ export interface IndicatorPeriodVisibility {
 export type IndicatorMetadata<_T = unknown> = ScriptDefinitionKind & {
   source?: IndicatorSource
   document?: IndicatorSourceDocument
+  /** 选择器分区：缺省进「指标」，scripts 进「用户自定义脚本」。 */
+  panelSection?: 'indicators' | 'scripts'
   /** 序列和绘图对象统一声明公共 Plot 输出。 */
   plots?: IndicatorPlotDefinition
   /**

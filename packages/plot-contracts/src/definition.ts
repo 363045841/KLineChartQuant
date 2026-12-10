@@ -136,6 +136,8 @@ export type IndicatorDefinition<P> = ScriptDefinitionKind & {
   /** 来源分类；缺省由消费方决定。 */
   readonly source?: IndicatorSource
   readonly document?: IndicatorSourceDocument
+  /** 选择器分区：缺省进「指标」，scripts 进「用户自定义脚本」。 */
+  readonly panelSection?: 'indicators' | 'scripts'
   /** 输入参数声明。 */
   readonly inputs: InputSchema<P>
   /** 有状态的独立计算会话；最后一个消费者退出时释放运行态。 */
