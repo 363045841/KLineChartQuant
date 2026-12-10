@@ -16,11 +16,32 @@ type ProfileConfig = {
   side: string
   mode: string
   showPoc: boolean
+  /**
+   * POC 线末端的文字标签；为空时不画。用于区分周线/月线等阶段单位。
+   *
+   * offsetMs 是相对阶段末端的偏移量。调用方按主图 K 线根数换算成时间：
+   * 文字在屏幕上的宽度相对 K 线密度稳定，按阶段百分比算会随阶段长短漂移
+   * （同一句「周线POC」在 15m 图上要 50 多根，在日线图上不到 1 根）。
+   */
+  pocLabel?: { readonly text: string; readonly offsetMs: number }
   showVah: boolean
   showVal: boolean
   extendPoc: boolean
   extendVah: boolean
   extendVal: boolean
+  /**
+   * 活动期（正在形成的阶段）的 POC/VAH/VAL 是否单独画成实时线。
+   *
+   * 与 showPoc/showVah/showVal 的区别：那三个控制静态分布里的线，
+   * 这三个只画活动期的实时值，即使静态线关掉也能单独看当前分布的关键价位。
+   */
+  developingPoc?: boolean
+  developingVah?: boolean
+  developingVal?: boolean
+  /** 每行 tick 数；给出时按 tick 计算行数，忽略 rows。 */
+  rowTicks?: number
+  /** 最小报价单位；与 rowTicks 配合把价格区间换算成行数。 */
+  tickSize?: number
   count: number
   keep: number
 }
@@ -31,17 +52,29 @@ let profileBars: ProfileBar[] = []
 let stageGroups: ProfileBar[][] = []
 
 /** 从明细数组重建自然期分组；仅在同 bar 撤销或裁剪后使用。 */
+/**
+ * 按阶段 key 分组，返回按 key 升序排列的阶段列表。
+ *
+ * 明细不保证按时间到达：增量执行、回滚历史与重复计算都会打乱顺序。
+ * 因此按 key 归组而不是按相邻段切分，避免同一阶段被拆成多段、旧阶段挤掉新阶段。
+ *
+ * @param bars 明细
+ * @returns 按 key 升序的阶段数组
+ */
 function buildGroups(bars: readonly ProfileBar[]): ProfileBar[][] {
-  const groups: ProfileBar[][] = []
+  const byKey = new Map<number, ProfileBar[]>()
   for (const bar of bars) {
-    let group = groups[groups.length - 1]
-    if (!group || group[0]!.key !== bar.key) {
-      group = []
-      groups.push(group)
-    }
-    group.push(bar)
+    const group = byKey.get(bar.key)
+    if (group) group.push(bar)
+    else byKey.set(bar.key, [bar])
   }
-  return groups
+  return [...byKey.keys()]
+    .sort((left, right) => left - right)
+    .map((key) => {
+      const group = byKey.get(key)!
+      group.sort((left, right) => left.time - right.time)
+      return group
+    })
 }
 
 /** 追加已按主图bar分组的低周期明细；cutoff 为当前主图 bar 起点，同 bar 重算先撤销旧明细。 */
@@ -84,7 +117,27 @@ function collectProfile(
 }
 
 /** 一段的聚合结果；单价成交落入最高桶时也要保留总量。 */
-function buildProfile(bars: readonly ProfileBar[], rows: number, area: number) {
+/**
+ * 取当前阶段的行数预览值：按 tick 布局时先用保留期的价格区间估算。
+ *
+ * 真正的行数在每个阶段内部按该阶段自己的高低价换算，这里只用于绘图预算上限。
+ *
+ * @param rowTicks 每行 tick 数
+ * @param tickSize 最小报价单位
+ * @returns 估算行数
+ */
+function resolveTickRows(rowTicks: number, tickSize?: number): number {
+  if (tickSize === undefined || tickSize <= 0) return 200
+  return Math.max(1, Math.min(4000, Math.round(100 / (rowTicks * tickSize))))
+}
+
+function buildProfile(
+  bars: readonly ProfileBar[],
+  requestedRows: number,
+  area: number,
+  rowTicks?: number,
+  tickSize?: number,
+) {
   let bottom = Infinity
   let top = -Infinity
   for (const bar of bars) {
@@ -92,6 +145,11 @@ function buildProfile(bars: readonly ProfileBar[], rows: number, area: number) {
     top = Math.max(top, bar.high)
   }
   if (!(top > bottom)) return undefined
+  // 行布局按 tick 给定时，行数由价格区间与每行 tick 数换算；上限仍由绘图预算控制。
+  const rows =
+    rowTicks !== undefined && rowTicks > 0 && tickSize !== undefined && tickSize > 0
+      ? Math.max(1, Math.min(4000, Math.round((top - bottom) / (rowTicks * tickSize))))
+      : requestedRows
   const step = (top - bottom) / rows
   const up = new Array<number>(rows).fill(0)
   const down = new Array<number>(rows).fill(0)
@@ -192,12 +250,23 @@ type StageLine = {
   extending: boolean
 }
 /** 已完成阶段的全部绘图引用；保留期裁剪时精确删除，不依赖全局上限。 */
-type StageDrawings = { readonly boxes: readonly ProfileRef[]; readonly lines: readonly StageLine[] }
+type StageDrawings = {
+  readonly boxes: readonly ProfileRef[]
+  readonly lines: readonly StageLine[]
+  readonly labels: readonly ProfileRef[]
+}
+
+/** 单个指标的绘图对象预算，与契约 MAX_DRAWING_COUNT 一致。 */
+const DRAWING_BUDGET = 2000
+/** 折让行数的下限；再低就看不出分布形状。 */
+const MIN_ROWS = 24
 
 /** 已完成阶段；活动阶段不进入此集合，每轮重算。 */
 const renderedStages = new Set<string>()
 /** 已完成阶段的绘图引用，按阶段 key 复用与回收。 */
 const stageDrawings = new Map<string, StageDrawings>()
+/** 活动期的绘图引用；每轮重算前先删除，避免跨 bar 累积把旧阶段挤出额度。 */
+let activeDrawings: StageDrawings | null = null
 
 /** 参考线延伸到后续第一根覆盖价格的明细；未触及时使用公共right延长语义。 */
 function profileLine(
@@ -245,6 +314,27 @@ function updateStageLine(stage: StageLine): void {
   }
 }
 
+/**
+ * 在绘图对象预算内解析实际行数与保留期数。
+ *
+ * 用户设定的保留期数优先：期数超预算时先按行数折让，最少保留 MIN_ROWS 行，
+ * 折让仍不够才削减期数。这样设 30 期也能看到 30 天，只是每档更粗。
+ *
+ * @param rows 用户设定的行数
+ * @param requested 用户设定的保留期数
+ * @returns 实际行数与实际保留期数
+ */
+function resolveBudget(rows: number, requested: number): { rows: number; keep: number } {
+  const fit = (value: number): number => Math.max(1, Math.floor(DRAWING_BUDGET / (value * 2 + 1)))
+  let resolvedRows = rows
+  let keep = Math.min(requested, fit(resolvedRows))
+  if (keep < requested) {
+    resolvedRows = Math.max(MIN_ROWS, Math.floor((DRAWING_BUDGET / requested - 1) / 2))
+    keep = Math.min(requested, fit(resolvedRows))
+  }
+  return { rows: resolvedRows, keep }
+}
+
 /** 合并相邻自然期；count 为 1 时直接复用现有分组，不复制数组。 */
 function mergeStageGroups(groups: readonly ProfileBar[][], count: number): ProfileBar[][] {
   const merged: ProfileBar[][] = []
@@ -256,8 +346,16 @@ function mergeStageGroups(groups: readonly ProfileBar[][], count: number): Profi
 function renderProfiles(config: ProfileConfig, isLast: boolean): void {
   // 历史阶段不输出；只在末根渲染保留期内的完成期与活动期，避免全历史建图。
   if (!isLast) return
+  // 明细到达顺序不保证（增量执行、回滚历史、重复计算都会打乱），
+  // 渲染前按阶段 key 重建，保证保留期取到的是最新阶段。
+  stageGroups = buildGroups(profileBars)
   const groups = config.count === 1 ? stageGroups : mergeStageGroups(stageGroups, config.count)
-  const keep = Math.max(1, Math.min(config.keep, Math.floor(2000 / (config.rows * 2 + 1))))
+  const { rows, keep } = resolveBudget(
+    config.rowTicks !== undefined && config.rowTicks > 0
+      ? resolveTickRows(config.rowTicks, config.tickSize)
+      : config.rows,
+    config.keep,
+  )
   if (isLast && groups.length > keep) console.info(`成交量分布保留最近${keep}期（绘图对象预算）`)
   if (!profileBars.length) throw new Error('没有可用的低周期成交量明细，请检查行情源及计算周期')
   const kept = groups.slice(-keep)
@@ -267,6 +365,7 @@ function renderProfiles(config: ProfileConfig, isLast: boolean): void {
     if (keptKeys.has(key)) continue
     for (const ref of drawings.boxes) box.delete(ref)
     for (const stageLine of drawings.lines) line.delete(stageLine.ref)
+    for (const ref of drawings.labels) label.delete(ref)
     stageDrawings.delete(key)
   }
   // 只保留当前保留期内的明细，历史分布不再随保留期增长。
@@ -286,7 +385,16 @@ function renderProfiles(config: ProfileConfig, isLast: boolean): void {
     const key = String(first.key)
     const active = index === kept.length - 1
     // 完成期已输出后冻结；活动期在提交检查点之后单独渲染。
-    if (active) __commitCheckpoint()
+    if (active) {
+      __commitCheckpoint()
+      // 活动期每根 K 线都重算：先撤销上一轮图元，否则累计越过 2000 后
+      // 额度淘汰会静默删掉最早的阶段，表现为历史分布缺行或整期消失。
+      if (activeDrawings) {
+        for (const ref of activeDrawings.boxes) box.delete(ref)
+        for (const stageLine of activeDrawings.lines) line.delete(stageLine.ref)
+        activeDrawings = null
+      }
+    }
     if (!active && renderedStages.has(key)) {
       const drawings = stageDrawings.get(key)
       if (drawings) for (const stageLine of drawings.lines) updateStageLine(stageLine)
@@ -294,20 +402,24 @@ function renderProfiles(config: ProfileConfig, isLast: boolean): void {
     }
     const boxes: ProfileRef[] = []
     const lines: StageLine[] = []
-    const profile = buildProfile(group, config.rows, config.area)
+    const labels: ProfileRef[] = []
+    const profile = buildProfile(group, rows, config.area, config.rowTicks, config.tickSize)
     if (!profile) continue
     const last = group[group.length - 1]!
     const width = ((last.end - first.time) * config.width) / 100
+    // 直方图按「位置」参数贴在自己那一侧；活动期与完成期同一规则。
     const left = config.side === 'left' ? first.time : last.end - width
+    // 背景标的是这一期的时间跨度，必须从阶段开盘铺到阶段结束：活动期没有结束边界，
+    // 右端就是最新一根明细；直方图宽度另由「宽度」参数控制。
     const background = profileBox(
-      left,
-      left + width,
+      first.time,
+      last.end,
       profile.bottom,
       profile.top,
       '@token:volumeProfile.boxBackground',
     )
     if (background) boxes.push(background)
-    for (let row = 0; row < config.rows; row++) {
+    for (let row = 0; row < rows; row++) {
       const inside = row >= profile.lo && row <= profile.hi
       const upColor = inside ? '@token:volumeProfile.valueAreaUp' : '@token:volumeProfile.up'
       const downColor = inside ? '@token:volumeProfile.valueAreaDown' : '@token:volumeProfile.down'
@@ -344,14 +456,27 @@ function renderProfiles(config: ProfileConfig, isLast: boolean): void {
         '@token:volumeProfile.pointOfControl',
         config.extendPoc,
       )
-      if (!active)
-        lines.push({
-          key,
-          ref: result.ref,
-          price: profile.bottom + (profile.poc + 0.5) * profile.step,
-          end: result.end,
-          extending: result.extending,
-        })
+      lines.push({
+        key,
+        ref: result.ref,
+        price: profile.bottom + (profile.poc + 0.5) * profile.step,
+        end: result.end,
+        extending: result.extending,
+      })
+      if (config.pocLabel && config.pocLabel.offsetMs > 0) {
+        // 标签放在 POC 线末端右侧：贴在线尾会压在最后一根 K 线上，偏移由调用方按主图根数给出。
+        labels.push(
+          label.new({
+            x: result.end + config.pocLabel.offsetMs,
+            xloc: xloc.barTime,
+            y: profile.bottom + (profile.poc + 0.5) * profile.step,
+            text: config.pocLabel.text,
+            color: '@token:volumeProfile.pointOfControl',
+            size: 11,
+            offsetY: 8,
+          }),
+        )
+      }
     }
     if (config.showVah) {
       const result = profileLine(
@@ -361,14 +486,13 @@ function renderProfiles(config: ProfileConfig, isLast: boolean): void {
         '@token:volumeProfile.valueAreaHigh',
         config.extendVah,
       )
-      if (!active)
-        lines.push({
-          key,
-          ref: result.ref,
-          price: profile.bottom + (profile.hi + 1) * profile.step,
-          end: result.end,
-          extending: result.extending,
-        })
+      lines.push({
+        key,
+        ref: result.ref,
+        price: profile.bottom + (profile.hi + 1) * profile.step,
+        end: result.end,
+        extending: result.extending,
+      })
     }
     if (config.showVal) {
       const result = profileLine(
@@ -378,17 +502,55 @@ function renderProfiles(config: ProfileConfig, isLast: boolean): void {
         '@token:volumeProfile.valueAreaLow',
         config.extendVal,
       )
-      if (!active)
-        lines.push({
-          key,
-          ref: result.ref,
-          price: profile.bottom + profile.lo * profile.step,
-          end: result.end,
-          extending: result.extending,
-        })
+      lines.push({
+        key,
+        ref: result.ref,
+        price: profile.bottom + profile.lo * profile.step,
+        end: result.end,
+        extending: result.extending,
+      })
     }
-    if (!active) {
-      stageDrawings.set(key, { boxes, lines })
+    // 活动期的价值区带：与 TV 的「发展中 VA」一致，把 VAL~VAH 之间的整段涂成带状，
+    // 而不是只画上下两条线。放在直方条之前，避免盖住成交量。
+    if (active && config.developingVah === true && config.developingVal === true) {
+      const band = profileBox(
+        first.time,
+        last.end,
+        profile.bottom + profile.lo * profile.step,
+        profile.bottom + (profile.hi + 1) * profile.step,
+        '@token:volumeProfile.valueAreaUp',
+      )
+      if (band) boxes.unshift(band)
+    }
+    // 活动期的实时关键价位：只在活动期画，且静态线关闭时才补，避免重复覆盖。
+    if (active) {
+      const developing = [
+        {
+          enabled: config.developingPoc === true && !config.showPoc,
+          row: profile.poc + 0.5,
+          color: '@token:volumeProfile.pointOfControl',
+        },
+        {
+          enabled: config.developingVah === true && !config.showVah,
+          row: profile.hi + 1,
+          color: '@token:volumeProfile.valueAreaHigh',
+        },
+        {
+          enabled: config.developingVal === true && !config.showVal,
+          row: profile.lo,
+          color: '@token:volumeProfile.valueAreaLow',
+        },
+      ]
+      for (const item of developing) {
+        if (!item.enabled) continue
+        const price = profile.bottom + item.row * profile.step
+        const result = profileLine(first.time, last.end, price, item.color, true)
+        lines.push({ key, ref: result.ref, price, end: result.end, extending: result.extending })
+      }
+    }
+    if (active) activeDrawings = { boxes, lines }
+    else {
+      stageDrawings.set(key, { boxes, lines, labels })
       renderedStages.add(key)
     }
   }
@@ -419,7 +581,11 @@ const profileState = {
       stages: [...renderedStages],
       drawings: [...stageDrawings.entries()].map(([key, drawings]) => [
         key,
-        { boxes: drawings.boxes.slice(), lines: drawings.lines.map((line) => ({ ...line })) },
+        {
+          boxes: drawings.boxes.slice(),
+          lines: drawings.lines.map((line) => ({ ...line })),
+          labels: drawings.labels.slice(),
+        },
       ]),
     }
   },
@@ -430,6 +596,7 @@ const profileState = {
     renderedStages.clear()
     for (const key of value.stages) renderedStages.add(key)
     stageDrawings.clear()
+    activeDrawings = null
     for (const [key, drawings] of value.drawings) stageDrawings.set(key, drawings)
   },
 }
