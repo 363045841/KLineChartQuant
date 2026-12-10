@@ -23,14 +23,14 @@ import type {
 
 // 协议名称
 export const V2_PROTOCOL_NAME = 'market-data-v2' as const
-// 协议版本
-export const V2_PROTOCOL_VERSION = 1 as const
+// 协议版本；与 Connector 的 protocol.Version 保持一致
+export const V2_PROTOCOL_VERSION = '2' as const
 
-// V1 协议 HTTP 端点基路径
+// v2 协议 HTTP 端点基路径
 const V2_API_BASE = '/api/v2/market-data'
 
-/** V1 协议端点路径；wire 契约的单一来源。 */
-export const V1_ENDPOINTS = {
+/** v2 协议端点路径；wire 契约的单一来源。 */
+export const V2_ENDPOINTS = {
   footprintRange: `${V2_API_BASE}/footprint/range`,
   /** 数据源相关端点基路径（probe / stream 在其下拼接 sourceId）。 */
   sources: `${V2_API_BASE}/sources`,
@@ -49,11 +49,19 @@ export interface ProtocolEnvelope<T> {
 
 // 错误 envelope：请求失败时返回统一错误结构
 export interface ProtocolErrorEnvelope {
-  error: { code: ProtocolErrorCode; message: string; details?: Readonly<Record<string, unknown>> }
+  error: {
+    code: ProtocolErrorCode
+    message: string
+    /** 调用方是否可以重试这一跳；连接器已重试过的失败为 false。 */
+    retryable?: boolean
+    /** 建议等待时长；仅 429 等场景提供。 */
+    retryAfterMs?: number
+    details?: Readonly<Record<string, unknown>>
+  }
   requestId: string
 }
 
-// V1 后端可返回的错误码；INTERNAL 保留给尚未完成领域错误映射的服务
+// v2 后端可返回的错误码；INTERNAL 保留给尚未完成领域错误映射的服务
 export type ProtocolErrorCode = MarketDataErrorCode | 'INTERNAL'
 
 // 源明确无法完成请求时的确定性错误码；触发请求流转

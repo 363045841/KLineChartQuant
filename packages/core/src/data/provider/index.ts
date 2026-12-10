@@ -28,20 +28,31 @@ export type {
 } from '../stream/index.js'
 export { STREAM_ERROR_CODES } from '../stream/index.js'
 export type {
-  InstrumentLookupRequest,
-  InstrumentSearchRequest,
-  InstrumentSearchResult,
-} from './instrumentSearch.js'
-export { lookupInstrumentsBySymbol, searchInstruments } from './instrumentSearch.js'
-export { MarketDataProviderRegistry } from './registry.js'
-export { SourceRouter, SourceRoutingError } from './impl/router.js'
+  EventStream,
+  EventStreamFactory,
+  EventStreamHandlers,
+} from '../stream/types.js'
+export type { SymbolSpec } from '../symbolSpec.js'
+export { isSymbolSpec } from '../symbolSpecGuard.js'
 export {
   supportedBarPeriods,
   supportsLiveBars,
   supportsTimeShare,
 } from './capability.js'
+export { SourceRouter, SourceRoutingError } from './impl/router.js'
 export type { DataSourceRegistration } from './impl/sourceRegistry.js'
 export { dataSourceRegistry } from './impl/sourceRegistry.js'
+export type {
+  InstrumentLookupRequest,
+  InstrumentSearchRequest,
+  InstrumentSearchResult,
+} from './instrumentSearch.js'
+export { lookupInstrumentsBySymbol, searchInstruments } from './instrumentSearch.js'
+export {
+  migrateLegacyInstrument,
+  migrateLegacyPeriod,
+  migrateLegacySymbolSpec,
+} from './legacyPeriods.js'
 export type {
   HttpTransportOptions,
   MarketDataProviderOptions,
@@ -73,20 +84,16 @@ export type {
   ProtocolTradingCalendar,
   ProtocolTradingCalendarRequest,
 } from './protocol/index.js'
-export type {
-  EventStream,
-  EventStreamFactory,
-  EventStreamHandlers,
-} from '../stream/types.js'
 export {
   createHttpMarketDataTransport,
   createMarketDataProvider,
   DEFAULT_V1_BASE_URL,
   SOURCE_REJECTION_CODES,
-  V1_ENDPOINTS,
+  V2_ENDPOINTS,
   V2_PROTOCOL_NAME,
   V2_PROTOCOL_VERSION,
 } from './protocol/index.js'
+export { MarketDataProviderRegistry } from './registry.js'
 export type {
   BarAggregation,
   BarCapability,
@@ -111,6 +118,7 @@ export type {
   MarketDataSourceConfigPatch,
   MarketDataSourceStatus,
   ProviderRef,
+  ProviderTimeShareSeries,
   RoutedMarketData,
   SourceCapabilities,
   SourceCapabilityQuery,
@@ -127,7 +135,6 @@ export type {
   TimeShareRangeCapability,
   TimeShareRangeDataSource,
   TimeShareRangeQuery,
-  ProviderTimeShareSeries,
   TradingCalendar,
   TradingCalendarDataSource,
   TradingCalendarQuery,
@@ -149,10 +156,3 @@ export {
   ORIGINAL_BAR_AGGREGATION,
   UTC_BAR_AGGREGATION,
 } from './types.js'
-export {
-  migrateLegacyInstrument,
-  migrateLegacyPeriod,
-  migrateLegacySymbolSpec,
-} from './legacyPeriods.js'
-export { isSymbolSpec } from '../symbolSpecGuard.js'
-export type { SymbolSpec } from '../symbolSpec.js'

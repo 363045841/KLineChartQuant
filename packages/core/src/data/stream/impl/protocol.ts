@@ -1,8 +1,8 @@
-/** V1.1 流协议：URL 组装与帧解析。任何不符合契约的帧都视为协议错误，不做猜测。 */
+/** v2 流协议：URL 组装与帧解析。任何不符合契约的帧都视为协议错误，不做猜测。 */
 
 import { GENERIC_ERROR_CODES, KLineChartError } from '@/errors.js'
+import { V2_ENDPOINTS } from '../../provider/protocol/types.js'
 import type { BarAggregation, KLineAdjustment, KLinePeriod } from '../../provider/types.js'
-import { V1_ENDPOINTS } from '../../provider/protocol/types.js'
 import type {
   StreamBar,
   StreamChannel,
@@ -208,7 +208,7 @@ export function buildStreamUrl(request: StreamRequest, baseUrl: string): string 
     if (request.aggregation !== undefined) params.set('aggregation', request.aggregation)
   }
   const source = encodeURIComponent(request.source)
-  return `${baseUrl}${V1_ENDPOINTS.sources}/${source}/${CHANNEL_PATHS[request.channel]}?${params.toString()}`
+  return `${baseUrl}${V2_ENDPOINTS.sources}/${source}/${CHANNEL_PATHS[request.channel]}?${params.toString()}`
 }
 
 /**

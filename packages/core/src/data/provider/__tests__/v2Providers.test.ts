@@ -4,13 +4,13 @@
  * 数据源差异（默认端口、品种形状、成交量口径）只体现在参数表里；装配差异
  * （fetch、事件流）由宿主注入，测试显式提供替身而不依赖全局状态。
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DataSource } from '@363045841yyt/klinechart-plot-contracts'
-import type { BarSeries, MarketDataProvider } from '../types'
-import { MarketDataProviderRegistry } from '../registry'
-import { installBuiltinProviders } from '../impl/sources/index'
-import { unavailableEventStream } from '../../stream/__tests__/helpers/eventStreamKit'
 
+import { DataSource } from '@363045841yyt/klinechart-plot-contracts'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { unavailableEventStream } from '../../stream/__tests__/helpers/eventStreamKit'
+import { installBuiltinProviders } from '../impl/sources/index'
+import { MarketDataProviderRegistry } from '../registry'
+import type { BarSeries, MarketDataProvider } from '../types'
 
 const fetchMock = vi.fn<typeof fetch>()
 const registry = new MarketDataProviderRegistry()
@@ -82,17 +82,7 @@ const mt5Instrument = {
   providerRef: { symbol: 'XAUUSD' },
   capabilities: {
     bars: {
-      periods: [
-        '1',
-        '5',
-        '15',
-        '30',
-        '60',
-        '240',
-        'D',
-        'W',
-        'M',
-      ] as const,
+      periods: ['1', '5', '15', '30', '60', '240', 'D', 'W', 'M'] as const,
       adjustments: ['none'] as const,
     },
   },
@@ -138,9 +128,7 @@ const sources = [
       adjustment: 'none',
       aggregation: 'original',
       timezone: 'UTC',
-      items: [
-        { timestamp: 1000, open: 1, high: 2, low: 0, close: 1.5, volume: 10, turnover: 15 },
-      ],
+      items: [{ timestamp: 1000, open: 1, high: 2, low: 0, close: 1.5, volume: 10, turnover: 15 }],
       olderData: 'available',
     },
     expectedBar: { close: 1.5, turnover: 15 },
@@ -202,13 +190,15 @@ describe('V1 provider 契约', () => {
     )
   })
 
-  it.each(sources)('$id 通过 V1 取 K 线并映射字段', async ({ provider, instrument, barsData, expectedBar }) => {
-    fetchMock.mockResolvedValue(
-      jsonResponse({
-        data: { instrumentId: instrument.id, ...barsData },
-        requestId: 'r3',
-      }),
-    )
+  it.each(sources)(
+    '$id 通过 V1 取 K 线并映射字段',
+    async ({ provider, instrument, barsData, expectedBar }) => {
+      fetchMock.mockResolvedValue(
+        jsonResponse({
+          data: { instrumentId: instrument.id, ...barsData },
+          requestId: 'r3',
+        }),
+      )
 
       const series: BarSeries = await barsOf(provider).fetch({
         instrument,

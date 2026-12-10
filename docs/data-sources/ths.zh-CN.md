@@ -2,7 +2,7 @@
 
 ## 简介
 
-`KCQ-THS-connector` 是同花顺金融数据 API（[fuyao.aicubes.cn](https://fuyao.aicubes.cn)）的行情连接器：把上游 REST 适配为 KCQ market-data V1 协议（probe / instruments/search / bars / trading-calendar），覆盖 **A 股 / 指数 / ETF / 期货 / 期权**。依赖同花顺 API Key，不纳入 `pnpm dev -c all`。
+`KCQ-THS-connector` 是同花顺金融数据 API（[fuyao.aicubes.cn](https://fuyao.aicubes.cn)）的行情连接器：把上游 REST 适配为 KCQ market-data 协议（probe / instruments/search / bars / trading-calendar），覆盖 **A 股 / 指数 / ETF / 期货 / 期权**。依赖同花顺 API Key，不纳入 `pnpm dev -c all`。
 
 > **能力边界（重要）**：同花顺**端外（`X-api-key`）只提供日线级行情**。A 股分钟线与分时「未开放外部接入」（上游返回 `code=2004`，同花顺 AI 客户端专用），期货与期权端外仅有日线。因此本连接器**只声明并只提供 `D`**——这不是实现取舍，是上游数据可得性的硬约束。需要分钟级请使用 `mt5`（:8090）或 `gotdx`（:8080）。
 >

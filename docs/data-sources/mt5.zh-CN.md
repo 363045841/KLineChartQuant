@@ -2,7 +2,7 @@
 
 ## 简介
 
-`KCQ-MT5-connector` 是 MT5（Exness）的本地终端行情连接器：通过 MetaTrader5 Python 包 IPC 读取本机已登录的 MT5 终端，提供 KCQ market-data V1 协议（probe / instruments/search / bars）与 SSE 实时 K 线流（`snapshot` / `forming` / `closed` / `status`）。依赖 Windows + 已登录的 MT5 (Exness) 终端，不纳入 `pnpm dev -c all`。
+`KCQ-MT5-connector` 是 MT5（Exness）的本地终端行情连接器：通过 MetaTrader5 Python 包 IPC 读取本机已登录的 MT5 终端，提供 KCQ market-data 协议（probe / instruments/search / bars）与 SSE 实时 K 线流（`snapshot` / `forming` / `closed` / `status`）。依赖 Windows + 已登录的 MT5 (Exness) 终端，不纳入 `pnpm dev -c all`。
 
 本地仓库与 `KCQ-MT5-connector` 保持同级目录（不在本 monorepo 内）。用 `pnpm setup:backends` 一键克隆：
 

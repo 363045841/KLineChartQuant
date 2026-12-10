@@ -31,11 +31,11 @@ data/
 
 ### buffer/ — 数据缓冲层
 
-面向 UI、图表和 Agent 的统一行情缓存。`MarketDataCache` 以 `limit`/`before` 游标直接提供 K 线分页、重试和 in-flight 去重；`DataBuffer` / `TimeShareBuffer` 只将查询结果投影为图表响应式快照。
+面向 UI、图表和 Agent 的统一行情缓存。`MarketDataCache` 以 `limit`/`before` 游标直接提供 K 线分页和 in-flight 去重；`DataBuffer` / `TimeShareBuffer` 只将查询结果投影为图表响应式快照。
 
-- `impl/marketDataCache.ts`：统一查询、内存缓存、`limit`/`before` 游标分页、重试与请求去重。
+- `impl/marketDataCache.ts`：统一查询、内存缓存、`limit`/`before` 游标分页与请求去重。
 - `impl/dataBuffer.ts` / `impl/timeShareBuffer.ts`：图表数据、loading 和 error 快照适配。
-- `impl/marketDataPolicy.ts`：页大小、初始窗口和重试退避策略。
+- `impl/marketDataPolicy.ts`：页大小与初始窗口。
 - `impl/kLineDataStore.ts` / `impl/uniqueTimestampIndex.ts`：K 线快照合并与时间轴索引。
 
 UI、Agent 与图表都通过同一 `MarketDataService` 取数；缓存与在途请求由服务持有，缓冲对象不接收 fetcher。
