@@ -121,6 +121,7 @@ enum Timeframe
 
 | 成员 | 值 | 说明 |
 | --- | --- | --- |
+| `Timeframe.auto` | `"auto"` | 自动 只用于低周期请求：宿主按主图周期选一个不粗于主图、且明细根数不超过预算的明细周期。 用在 request.security 上会被拒绝。 |
 | `Timeframe.minute1` | `"1"` | 1 分钟 |
 | `Timeframe.minute5` | `"5"` | 5 分钟 |
 | `Timeframe.minute15` | `"15"` | 15 分钟 |
