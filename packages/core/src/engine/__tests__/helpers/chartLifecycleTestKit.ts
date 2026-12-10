@@ -34,6 +34,7 @@ export function createTestChartRuntime(overrides: Partial<ChartRuntime> = {}): C
     marketDataContext,
     data: runtime.data,
     definitions,
+    optionFeed: runtime.optionFeed,
     ...overrides,
   }
 }

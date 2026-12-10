@@ -33,6 +33,8 @@ import { GENERIC_ERROR_CODES, KLineChartError } from '../../errors.js'
 import type { MarketSessionRegistry } from '../../foundation/config/marketSession/marketSessionRegistry.js'
 import { batch, type ReadonlySignal } from '../../foundation/reactivity/signal.js'
 import type { KLineData, TimeShareData } from '../../foundation/types/price.js'
+import { resolveOptionUnderlying } from '../../foundation/config/optionUnderlying.js'
+import type { OptionFeed } from '../calculation/market/types.js'
 import { createScriptTimeContext } from './series/scriptTimeContext.js'
 import { readIndicatorBars } from '../calculation/market/impl/readIndicatorBars.js'
 import type { ComparisonStateModule } from '../chartModel/index.js'
@@ -60,6 +62,8 @@ import type { BarsSeries, MarketDataService, TimeShareSeries } from '../../data/
 export interface DataDependencies {
   readonly data: MarketDataService
   readonly marketSessions: MarketSessionRegistry
+  /** 期权数据端；由共享运行时归一化后注入，图表临时计算与计算层共用同一份。 */
+  readonly optionFeed: OptionFeed
   /** scroll / dpr / 可见区间 / 几何 SSOT */
   viewport: Pick<ViewportStateModule, 'readonly'>
   preserveViewOnPrepend: (previousScroll: number, count: number) => void
@@ -625,6 +629,8 @@ export class ChartDataManager {
     }
     return compute({
       symbol: session.instrument.symbol,
+      // 图表品种映射到的期权标的；没有映射时为 null，脚本据此判定本图没有期权数据。
+      optionUnderlying: resolveOptionUnderlying(session.instrument.symbol),
       tickSize: session.instrument.tickSize,
       time: createScriptTimeContext(session, this.deps.marketSessions),
       loadBars: (request, signal) =>
@@ -635,6 +641,11 @@ export class ChartDataManager {
           session,
           signal,
         ),
+      loadOptionLevels: (request, signal) => this.deps.optionFeed.loadLevels(request, signal),
+      loadOptionVolHistory: (request, signal) =>
+        this.deps.optionFeed.loadVolHistory(request, signal),
+      loadOptionHistorical: (request, signal) =>
+        this.deps.optionFeed.loadHistorical(request, signal),
     })
   }
 

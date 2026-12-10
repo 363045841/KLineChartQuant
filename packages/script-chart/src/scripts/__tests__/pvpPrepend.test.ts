@@ -39,6 +39,10 @@ describe('PVP service prepend', () => {
     ]
     const market = {
       symbol: 'TEST',
+      optionUnderlying: null,
+      loadOptionLevels: async () => [],
+      loadOptionVolHistory: async () => [],
+      loadOptionHistorical: async () => [],
       time: {
         period: 'D',
         session: {

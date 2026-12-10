@@ -125,6 +125,134 @@ export type IndicatorBarsRequest = PeriodIndicatorBarsRequest | AutoIndicatorBar
 /** 自动明细周期的默认根数预算。 */
 export const DEFAULT_AUTO_DETAIL_BARS = 20000
 
+/** 期权关键位请求：按期权标的取最近若干条快照。 */
+export interface OptionLevelsRequest {
+  /** 期权标的，形如 `BTC`、`ETH`、`XAUUSD`。 */
+  readonly underlying: string
+  /** 最多取多少条历史快照，缺省 1 表示只要最新一条。 */
+  readonly historyLimit?: number
+}
+
+/**
+ * 一条期权关键位快照。
+ *
+ * 主图默认口径是近月（最近一个到期日）；`allChain*` 是 90 天内全链聚合，作参考线。
+ * `gammaFlipSource` 说明主图翻转位来自近月还是全链兜底。
+ */
+export interface OptionLevelsRow {
+  /** 采集时刻（毫秒，UTC） */
+  readonly capturedAt: number
+  /** 近月到期日 */
+  readonly nearTermExpiryIso: string
+  /** 近月剩余天数 */
+  readonly nearTermDteDays: number
+  /** 近月平值隐含波动率，百分数（44.4 表示 44.4%）；缺失为 null */
+  readonly atmIvPercent: number | null
+  /** 最近一次采集的现货指数 */
+  readonly spotIndex: number
+  /** 主图翻转位；缺失为 null */
+  readonly gammaFlipUsd: number | null
+  /** 主图翻转位来源 */
+  readonly gammaFlipSource: 'near-term' | 'all-chain'
+  /** 近月 Call 墙行权价（OI 口径：该方向持仓最集中）；缺失为 null */
+  readonly callWallUsd: number | null
+  /** 近月 Put 墙行权价（OI 口径）；缺失为 null */
+  readonly putWallUsd: number | null
+  /** 近月 Gamma 加权 Call 墙行权价（OI×Γ 最大，主口径：日内对冲火力最密集处）；缺失为 null */
+  readonly callGammaWallUsd: number | null
+  /** 近月 Gamma 加权 Put 墙行权价（OI×Γ 最大）；缺失为 null */
+  readonly putGammaWallUsd: number | null
+  /** 近月最大痛点；缺失为 null */
+  readonly maxPainUsd: number | null
+  /** 近月 ±1σ 下沿；缺失为 null */
+  readonly sigmaLowerUsd: number | null
+  /** 近月 ±1σ 上沿；缺失为 null */
+  readonly sigmaUpperUsd: number | null
+  /** 近月 ±2σ 下沿；缺失为 null */
+  readonly sigma2LowerUsd: number | null
+  /** 近月 ±2σ 上沿；缺失为 null */
+  readonly sigma2UpperUsd: number | null
+  /** 全链翻转位；缺失为 null */
+  readonly allChainGammaFlipUsd: number | null
+  /** 全链 Call 墙行权价；缺失为 null */
+  readonly allChainCallWallUsd: number | null
+  /** 全链 Put 墙行权价；缺失为 null */
+  readonly allChainPutWallUsd: number | null
+  /** 全链最大痛点；缺失为 null */
+  readonly allChainMaxPainUsd: number | null
+  /** 近月 P/C 持仓比；缺失为 null */
+  readonly putCallOiRatio: number | null
+  /** 全链 P/C 持仓比；缺失为 null */
+  readonly allChainPutCallOiRatio: number | null
+}
+
+/** 历史聚合位的默认窗口天数：那批数据只覆盖一个季度左右。 */
+export const DEFAULT_OPTION_HISTORICAL_DAYS = 120
+
+/** 历史聚合位请求。 */
+export interface OptionHistoricalRequest {
+  /** 期权标的，形如 `BTC`。 */
+  readonly underlying: string
+  /** 最多取最近多少天。 */
+  readonly days?: number
+}
+
+/**
+ * 一条历史聚合位。
+ *
+ * 只有 5 个价位，**没有持仓、IV 与全链字段**：它不是按全链本地反算的，
+ * 而是对方算好的非等间隔快照（中位 16 分钟一条）。与主序列不是同一口径，
+ * 画图时必须让读取方区分来源，不能拼成一条曲线。
+ */
+export interface OptionHistoricalRow {
+  /** 采集时刻（毫秒，UTC） */
+  readonly capturedAt: number
+  /** Gamma 翻转位（近月口径）；缺失为 null */
+  readonly gammaFlipUsd: number | null
+  /** 全链 Gamma 翻转位；遗留数据没有该字段时为 null */
+  readonly allChainGammaFlipUsd: number | null
+  /** Call 墙行权价；缺失为 null */
+  readonly callWallUsd: number | null
+  /** Put 墙行权价；缺失为 null */
+  readonly putWallUsd: number | null
+  /** 最大痛点；缺失为 null */
+  readonly maxPainUsd: number | null
+  /** 现货价 */
+  readonly spotUsd: number
+}
+
+/** 历史回填 IV 的默认窗口天数：一年足够覆盖任何副图窗口。 */
+export const DEFAULT_OPTION_VOL_HISTORY_DAYS = 400
+
+/** 历史回填 IV 请求。 */
+export interface OptionVolHistoryRequest {
+  /** 期权标的，形如 `BTC`。 */
+  readonly underlying: string
+  /** 最多取最近多少天，缺省 30。 */
+  readonly days?: number
+}
+
+/**
+ * 一天的历史回填波动率。
+ *
+ * 它来自期权交易所的历史成交，只有波动率侧字段：**没有持仓**，因此不能用来算
+ * 净 GEX、翻转位或墙位。平值 IV 取固定 30 天到期，与主图近月口径不是同一期限。
+ */
+export interface OptionVolHistoryRow {
+  /** UTC 日期 `YYYY-MM-DD` */
+  readonly day: string
+  /** 该日 00:00 UTC 毫秒 */
+  readonly capturedAt: number
+  /** 30 天常数到期的平值 IV 百分数；当天没有可用成交时为 null */
+  readonly atmIvPercent: number | null
+  /** 当天最短到期的平值 IV 百分数，仅作参照；缺失为 null */
+  readonly nearTermIvPercent: number | null
+  /** 25Δ 风险逆转，波动点；缺失为 null */
+  readonly skew25dVolPoints: number | null
+  /** 当天指数极差占中位数的比例；越大说明日内漂移越重 */
+  readonly indexSpreadRatio: number
+}
+
 export interface IndicatorMarketContext {
   readonly symbol: string
   /**
@@ -134,8 +262,46 @@ export interface IndicatorMarketContext {
    */
   readonly tickSize?: number
   readonly time?: ScriptTimeContext
+  /**
+   * 当前图表品种映射到的期权标的，例如 `BTCUSDT` 映射到 `BTC`。
+   *
+   * 映射由宿主配置层维护；没有映射时为 null，脚本据此判定本图没有期权数据。
+   */
+  readonly optionUnderlying: string | null
   /** 本次计算的生命周期；只在宿主使用，不传入脚本或跨线程消息。 */
   readonly signal?: AbortSignal
   /** 根据主图已加载历史与预热根数准备快照，分页仍由游标驱动。 */
   loadBars(request: IndicatorBarsRequest, signal?: AbortSignal): Promise<readonly Bar[]>
+
+  /**
+   * 读期权关键位快照，按采集时刻升序返回。
+   *
+   * 数据由宿主注入的数据端提供；没有数据端或查询失败时返回空数组，由脚本自行处理缺失。
+   */
+  loadOptionLevels(
+    request: OptionLevelsRequest,
+    signal?: AbortSignal,
+  ): Promise<readonly OptionLevelsRow[]>
+
+  /**
+   * 读历史回填的波动率序列（日粒度）。
+   *
+   * 与 `loadOptionLevels` 是两条独立序列：它只覆盖波动率侧，时间跨度可达一年。
+   * 没有数据端或没有回填数据时返回空数组。
+   */
+  loadOptionVolHistory(
+    request: OptionVolHistoryRequest,
+    signal?: AbortSignal,
+  ): Promise<readonly OptionVolHistoryRow[]>
+
+  /**
+   * 读历史聚合位。
+   *
+   * 与 `loadOptionLevels` 是两条独立序列：它只有 5 个价位、采样更稀、口径不同。
+   * 没有数据端或没有历史数据时返回空数组。
+   */
+  loadOptionHistorical(
+    request: OptionHistoricalRequest,
+    signal?: AbortSignal,
+  ): Promise<readonly OptionHistoricalRow[]>
 }

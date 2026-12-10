@@ -173,6 +173,7 @@ export async function createChartController(opts: ChartMountOptions): Promise<Ch
           definitions: runtime.definitions,
           marketDataContext: runtime.market,
           data: runtime.data,
+          optionFeed: runtime.optionFeed,
         },
       )
       return { mounted, chart }
