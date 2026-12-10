@@ -6,8 +6,14 @@ import { describe, expect, it } from 'vitest'
 import { isKLinePeriod, KLINE_PERIODS } from '../types.js'
 
 describe('KLinePeriod', () => {
-  it('与脚本 Timeframe 共用同一张值表', () => {
-    expect(KLINE_PERIODS).toEqual(Object.values(Timeframe))
+  it('与脚本 Timeframe 共用同一张值表，但不含 auto', () => {
+    // auto 是低周期请求的虚拟档位，由宿主解析成真实周期后再取数，不是可请求的 K 线周期。
+    const requested = Object.values(Timeframe).filter((value) => value !== Timeframe.auto)
+    expect(KLINE_PERIODS).toEqual(requested)
+  })
+
+  it('拒绝把 auto 当成 K 线周期', () => {
+    expect(isKLinePeriod(Timeframe.auto)).toBe(false)
   })
 
   it.each(KLINE_PERIODS)('接受 %s', (period) => {
