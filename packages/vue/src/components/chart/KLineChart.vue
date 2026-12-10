@@ -780,6 +780,8 @@
   // Local feedback describes rejected/pending UI commands, not a copy of Core loading state.
   const localSymbolStatus = ref<'loading' | 'error' | null>(null)
   const localSymbolError = ref<string | null>(null)
+  let symbolSwitchSeq = 0
+  let symbolSwitchPending = false
   const symbolStatus = computed(
     () =>
       localSymbolStatus.value ??
@@ -795,6 +797,8 @@
   watch(
     [data, dataLoading, dataError],
     () => {
+      // 新主品种仍在后台准备首屏历史时，旧品种的实时增量不能提前冲掉切换中的 loading 状态。
+      if (symbolSwitchPending) return
       localSymbolStatus.value = null
       localSymbolError.value = null
     },
@@ -877,15 +881,30 @@
     ) {
       return
     }
+    const seq = ++symbolSwitchSeq
+    symbolSwitchPending = true
     localSymbolStatus.value = 'loading'
     localSymbolError.value = null
     try {
-      switchChartSymbol(ctrl, item, {
+      void switchChartSymbol(ctrl, item, {
         period: kLineLevel.value,
         adjust: kLineAdjust.value,
         bounds: props.symbols?.[0],
       })
+        .catch((error: unknown) => {
+          if (seq !== symbolSwitchSeq) return
+          localSymbolStatus.value = 'error'
+          localSymbolError.value = formatUnsupportedSymbolMessage(item, error)
+        })
+        .finally(() => {
+          if (seq !== symbolSwitchSeq) return
+          symbolSwitchPending = false
+          if (localSymbolStatus.value === 'loading') {
+            localSymbolStatus.value = null
+          }
+        })
     } catch (error) {
+      symbolSwitchPending = false
       localSymbolStatus.value = 'error'
       localSymbolError.value = formatUnsupportedSymbolMessage(item, error)
     }
