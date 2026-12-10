@@ -14,7 +14,12 @@ import type { BarsSeries } from '../../../data/service/index.js'
 import type { SymbolSpec } from '../../../data/symbolSpec.js'
 import type { MarketSessionRegistry } from '../../../foundation/config/marketSession/marketSessionRegistry.js'
 import { resolveSymbolMarketSession } from '../../../foundation/config/marketSession/resolveSymbolMarketSession.js'
-import { batch } from '../../../foundation/reactivity/signal.js'
+import {
+  asReadonlySignal,
+  batch,
+  createSignal,
+  type ReadonlySignal,
+} from '../../../foundation/reactivity/signal.js'
 import { isTimeSharePeriod } from '../../../foundation/types/chartPeriod.js'
 import type { ChartDataView } from '../../../foundation/types/chartView.js'
 import { isTimeShareDataView } from '../../../foundation/types/chartView.js'
@@ -59,8 +64,15 @@ export type SavedViewport = { readonly fromTime: number; readonly toTime: number
 export class ChartMarketCommands {
   private request: AbortController | null = null
   private unresolved: Pick<LayoutDocument, 'currentSymbol' | 'unreadableSymbol'> | undefined
+  /** 切换进行中：选择已提交、首屏数据尚未就绪；宿主据此派生加载态。 */
+  private readonly switchingSignal = createSignal(false)
 
   constructor(private readonly ports: ChartMarketPorts) {}
+
+  /** 切换进行中信号；宿主直接派生加载态，不再各自维护镜像状态。 */
+  get switching(): ReadonlySignal<boolean> {
+    return asReadonlySignal(this.switchingSignal)
+  }
 
   /** 整体替换主品种（含周期、复权与来源）。 */
   setPrimaryMarket(spec: SymbolSpec | null, options?: { date?: number }): Promise<void> {
@@ -140,6 +152,7 @@ export class ChartMarketCommands {
   dispose(): void {
     this.request?.abort()
     this.request = null
+    this.switchingSignal.set(false)
   }
 
   /**
@@ -164,6 +177,7 @@ export class ChartMarketCommands {
     this.request?.abort()
     const request = new AbortController()
     this.request = request
+    this.switchingSignal.set(true)
     this.ports.setSelectionError(null)
     const previous = this.unresolved
     this.unresolved = unresolved
@@ -172,7 +186,10 @@ export class ChartMarketCommands {
     } catch (error) {
       this.unresolved = previous
       prepared.bars?.dispose()
-      if (this.request === request) this.request = null
+      if (this.request === request) {
+        this.request = null
+        this.switchingSignal.set(false)
+      }
       throw error
     }
     return this.hydrate(prepared, dataView, request, saved)
@@ -241,7 +258,10 @@ export class ChartMarketCommands {
       if (!request.signal.aborted)
         this.ports.setSelectionError(error instanceof Error ? error.message : String(error))
     } finally {
-      if (this.request === request) this.request = null
+      if (this.request === request) {
+        this.request = null
+        this.switchingSignal.set(false)
+      }
     }
   }
 

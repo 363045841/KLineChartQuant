@@ -450,6 +450,8 @@ export interface ChartController
   readonly rightAxisEffectiveWidth: ReadonlySignal<number>
   readonly leftAxisEffectiveWidth: ReadonlySignal<number>
   readonly data: ReadonlySignal<ReadonlyArray<KLineData>>
+  /** 主序列切换进行中：新选择已提交、首屏数据尚未就绪；宿主据此派生加载态。 */
+  readonly switching: ReadonlySignal<boolean>
   readonly dataLoading: ReadonlySignal<boolean>
   /** 主品种最近一次显式拉取失败原因；成功或重置后为 null */
   readonly dataError: ReadonlySignal<string | null>

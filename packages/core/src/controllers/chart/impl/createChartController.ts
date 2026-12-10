@@ -435,6 +435,7 @@ export async function createChartController(opts: ChartMountOptions): Promise<Ch
     leftAxisEffectiveWidth: chart.leftAxisEffectiveWidth,
     data: chart.data,
     withIndicatorData: (compute) => chart.withIndicatorData(compute),
+    switching: chart.switching,
     dataLoading: chart.loading,
     dataError: chart.dataError,
     marketDataCacheStats: chart.getMarketData().stats,

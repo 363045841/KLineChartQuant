@@ -777,33 +777,20 @@
     // 读取 controllerSymbols 建立品种切换依赖；支持集合由数据源能力查询返回。
     return ctrl.supportedBarPeriods(spec)
   })
-  // Local feedback describes rejected/pending UI commands, not a copy of Core loading state.
-  const localSymbolStatus = ref<'loading' | 'error' | null>(null)
-  const localSymbolError = ref<string | null>(null)
-  let symbolSwitchSeq = 0
-  let symbolSwitchPending = false
-  const symbolStatus = computed(
-    () =>
-      localSymbolStatus.value ??
-      (dataLoading.value
-        ? 'loading'
-        : dataError.value
-          ? 'error'
-          : controller.value
-            ? 'ready'
-            : 'idle'),
+  // 本地反馈只记录“被拒绝的用户命令”；进行中的加载态由 Core 的 switching 与 dataLoading 派生。
+  const symbolCommandError = ref<string | null>(null)
+  const chartSwitching = useControllerSignal(
+    controller,
+    (ctrl) => ctrl.switching,
+    () => false,
   )
-  const symbolErrorMessage = computed(() => localSymbolError.value ?? dataError.value)
-  watch(
-    [data, dataLoading, dataError],
-    () => {
-      // 新主品种仍在后台准备首屏历史时，旧品种的实时增量不能提前冲掉切换中的 loading 状态。
-      if (symbolSwitchPending) return
-      localSymbolStatus.value = null
-      localSymbolError.value = null
-    },
-    { flush: 'sync' },
-  )
+  const symbolStatus = computed(() => {
+    if (symbolCommandError.value) return 'error'
+    if (chartSwitching.value || dataLoading.value) return 'loading'
+    if (dataError.value) return 'error'
+    return controller.value ? 'ready' : 'idle'
+  })
+  const symbolErrorMessage = computed(() => symbolCommandError.value ?? dataError.value)
   const symbolRetrying = computed(
     () => symbolStatus.value === 'loading' && Boolean(symbolErrorMessage.value),
   )
@@ -818,8 +805,7 @@
   function ensureTimeShareSupported(): boolean {
     const item = currentSymbolItem.value
     if (item?.capabilities && (item.capabilities.timeShare !== true || !item.marketModelId)) {
-      localSymbolStatus.value = 'error'
-      localSymbolError.value = `暂不支持该品种分时（${item.exchange || item.symbol}）`
+      symbolCommandError.value = `暂不支持该品种分时（${item.exchange || item.symbol}）`
       return false
     }
     return true
@@ -835,13 +821,14 @@
 
   function onKLineLevelChange(level: string) {
     if (level === 'timeshare' && !ensureTimeShareSupported()) return
+    // 新命令先撤销上一条被拒绝命令的反馈，避免错误态残留到下一种周期。
+    symbolCommandError.value = null
     emit('kLineLevelChange', level)
     try {
       applyPeriod(level)
     } catch (error) {
-      localSymbolStatus.value = 'error'
       if (currentSymbolItem.value) {
-        localSymbolError.value = formatUnsupportedSymbolMessage(currentSymbolItem.value, error)
+        symbolCommandError.value = formatUnsupportedSymbolMessage(currentSymbolItem.value, error)
       }
     }
   }
@@ -881,32 +868,17 @@
     ) {
       return
     }
-    const seq = ++symbolSwitchSeq
-    symbolSwitchPending = true
-    localSymbolStatus.value = 'loading'
-    localSymbolError.value = null
+    // 加载态由 Core 的 switching 派生；这里只清空并记录被拒绝的命令。
+    symbolCommandError.value = null
     try {
+      // 该 Promise 在首屏数据就绪时结算、数据失败不拒绝；失败原因由 Core 的 dataError 呈现。
       void switchChartSymbol(ctrl, item, {
         period: kLineLevel.value,
         adjust: kLineAdjust.value,
         bounds: props.symbols?.[0],
       })
-        .catch((error: unknown) => {
-          if (seq !== symbolSwitchSeq) return
-          localSymbolStatus.value = 'error'
-          localSymbolError.value = formatUnsupportedSymbolMessage(item, error)
-        })
-        .finally(() => {
-          if (seq !== symbolSwitchSeq) return
-          symbolSwitchPending = false
-          if (localSymbolStatus.value === 'loading') {
-            localSymbolStatus.value = null
-          }
-        })
     } catch (error) {
-      symbolSwitchPending = false
-      localSymbolStatus.value = 'error'
-      localSymbolError.value = formatUnsupportedSymbolMessage(item, error)
+      symbolCommandError.value = formatUnsupportedSymbolMessage(item, error)
     }
   }
 
@@ -1000,8 +972,7 @@
       currentSymbolItem.value ? toSymbolSpec(currentSymbolItem.value, currentSelection()) : null,
     toSpec: (item) => toSymbolSpec(item, currentSelection()),
     onError: (item, error) => {
-      localSymbolStatus.value = 'error'
-      localSymbolError.value = formatUnsupportedSymbolMessage(item, error)
+      symbolCommandError.value = formatUnsupportedSymbolMessage(item, error)
     },
   })
   const chartMode = useControllerSignal(
@@ -1814,6 +1785,7 @@
 
     // 双击进入分时前复用与分时下拉一致的品种能力校验；无会话的数据源（如 MT5）直接忽略，避免触发未注册会话异常。
     if (!ensureTimeShareSupported()) return
+    symbolCommandError.value = null
 
     const d = new Date(timestamp)
     const shD = new Date(d.toLocaleString('en-US', { timeZone: 'Asia/Shanghai' }))
@@ -1825,9 +1797,8 @@
       if (!ctrl || !current) return
       ctrl.setPrimaryMarket({ ...current, period: TIME_SHARE_PERIOD }, { date: yyyymmdd })
     } catch (error) {
-      localSymbolStatus.value = 'error'
       if (currentSymbolItem.value) {
-        localSymbolError.value = formatUnsupportedSymbolMessage(currentSymbolItem.value, error)
+        symbolCommandError.value = formatUnsupportedSymbolMessage(currentSymbolItem.value, error)
       }
       return
     }
