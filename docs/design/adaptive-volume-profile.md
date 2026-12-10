@@ -2,7 +2,7 @@
 
 # 自适应成交量分布
 
-SVP（交易时段成交量分布）与 PVP（周期成交量分布）共用 `volume-profile` 脚本库。本文记录这一轮把两者的明细粒度、价格分行、活动期画法与指标选择器分区改为自适应时确定的契约。
+SVP（交易时段成交量分布）与 PVP（周期成交量分布）共用 `volume-profile` 脚本库。本文记录把两者的明细粒度、价格分行、活动期画法与指标选择器分区改为自适应时确定的契约。
 
 ## 要解决的问题
 
@@ -15,11 +15,14 @@ SVP（交易时段成交量分布）与 PVP（周期成交量分布）共用 `vo
 
 ## 决策
 
-### 1. `Timeframe.auto` 是虚拟档位，不是 K 线周期
+### 1. `auto` 是明细档位，不是 K 线周期
 
-`auto` 登记在 `Timeframe` 枚举里，但**不是**可取的 K 线周期：`KLINE_PERIODS` 不含它，`requestPeriod` 不接受它，取数前由宿主解析成真实周期。
+`Timeframe` 仍是脚本周期取值的唯一表，但 `auto` 只允许出现在低周期请求里：
 
-约束是硬性的：只在低周期请求（`securityLowerTf`）上有效；用在 `request.security` 上直接抛 `TypeError('周期 auto 只能用于 request.securityLowerTf')`。脚本侧 `requestAligner` 跳过「明细周期不得高于主图」的静态比较，因为解析后必然不高于主图。
+- `KLineTimeframe = Exclude<Timeframe, 'auto'>` 与 `KLINE_TIMEFRAMES` 表示真实周期；`KLINE_PERIODS` 仍不含 `auto`。
+- `request.security` 的周期参数类型是 `KLineTimeframe`，运行时再拒绝一次；`request.securityLowerTf` 接受 `Timeframe`。
+- 参数面板拆成两个入口：`input.timeframe` 只列真实周期，`input.detailTimeframe` 额外提供「自动」。这样普通周期下拉不会出现 `auto`。
+- `requestAligner` 跳过「明细周期不得高于主图」的静态比较，因为 `auto` 解析后必然不高于主图；比较使用 `Timeframe.auto` 常量，不再是字符串字面量。
 
 不把 auto 做成脚本自己算周期，理由有二：脚本读不到连接器单页上限与宿主明细预算；周期解析是取数职责，放进脚本会让每个指标各自维护一张换算表。
 
@@ -27,40 +30,38 @@ SVP（交易时段成交量分布）与 PVP（周期成交量分布）共用 `vo
 
 `resolveAutoDetail(主图周期, 窗口分钟, 根数预算)` 分两步：
 
-1. **下限表**定「细到什么程度」，主图越长明细越粗：15 分钟内 → 1 分钟，1 小时内 → 5 分钟，4 小时内 → 15 分钟，日线内 → 1 小时，周线内 → 4 小时，更长 → 日线。
+1. **下限表**定「细到什么程度」，主图越长明细越粗：15 分钟内 → 1 分钟，1 小时内 → 5 分钟，4 小时内 → 15 分钟，日线内 → 1 小时，周线内 → 4 小时，更长（月/季/年）→ 日线。
 2. **预算兜底**：`ceil(窗口 / 明细周期)` 超过预算时，沿候选表逐档加粗，直到不超或已等于主图周期。
 
-取舍原则与 TradingView 一致：**先保精度，窗口放不下就加粗明细，而不是砍掉要显示的期数**。因此周期越长、保留期数越多，明细越粗，实际取数反而更少。
+周期宽度只由 `timeframeSeconds` 解释，`autoDetail` 复用 `periodMs`，不再维护第二张「周期 → 分钟」表；季线、年线也走同一张下限表，不再抛「不支持的主图周期」。
 
-返回的 `bars = min(预算, ceil(窗口 / 周期))`，由调用方当作明细总量使用。
+取舍原则与 TradingView 一致：**先保精度，窗口放不下就加粗明细，而不是砍掉要显示的期数**。最粗档位仍超预算时打印覆盖不足的提示，不静默截断。
 
-### 3. 窗口与预算由脚本显式声明，缺一即错
+### 3. 请求是判别联合，窗口与根数不混用
 
-`IndicatorBarsRequest` 增加两个字段：
+`IndicatorBarsRequest` 拆成两种形态：
 
-| 字段 | 含义 | 校验 |
+| 形态 | 必填 | 说明 |
 | --- | --- | --- |
-| `calcLookbackMinutes` | 要覆盖的窗口（分钟），`auto` 必填 | 正整数 |
-| `maxBars` | 明细根数预算，缺省 `DEFAULT_AUTO_DETAIL_BARS` = 20000 | 不小于 100 的整数 |
+| `{ timeframe: 'auto' }` | `calcLookbackMinutes`，可选 `maxBars` | 宿主解析周期；脚本只声明要覆盖的窗口 |
+| `{ timeframe: KLineTimeframe }` | `calcBarsCount` | 显式周期，按该周期的根数取数 |
 
-`auto` 缺 `calcLookbackMinutes` 时抛 `TypeError('周期 auto 必须同时给 calcLookbackMinutes')`。不设默认窗口，因为「默认覆盖多久」完全由指标的保留期数决定，宿主猜不出来。
-
-默认预算取 20000：默认保留 8 期、按 1 分钟明细估算约需 1.2 万根，留一倍余量给保留期数翻倍的情形。
+`auto` 缺 `calcLookbackMinutes`、或在显式周期上给 `calcLookbackMinutes` / `maxBars`，都在请求声明阶段直接拒绝。不再出现「把分钟值写进 `calcBarsCount`」的语义漂移。
 
 ### 4. 声明期读不到的值，用窗口下限兜底
 
 两个脚本的 Request 选项在**声明期**求值，那时拿不到 `timeframe.period`，也可能读到参数的默认值而非用户设定值。于是窗口一律按「下限」声明，真实单位在回调里按主图解析：
 
 - SVP：`max(DETAIL_WINDOW_DAYS = 12, 保留期数 + 1) × 1440`。12 天覆盖默认 8 期所需 9 天。
-- PVP：`max(12 × 1440, (保留期数 + 1) × 阶段数量 × 单位分钟)`；单位为 week 按 7 天、month 按 31 天、day/candle 按 1 天。
+- PVP：`max(12 × 1440, (保留期数 + 1) × 阶段数量 × 单位分钟)`。自动单位可能落到周或月，声明期按最粗的月估下限；月按 31 天、周按 7 天、日/K 线按 1 天。
 
 代价是窗口总是偏大一点。接受这个代价，因为窗口偏大只让明细更粗一档；偏小会直接丢掉要显示的期数。
 
-### 5. 明细分页按连接器单页上限取数
+### 5. 明细分页按品种声明的连接器上限取数
 
-`DEFAULT_INTRABAR_PAGE_LIMIT = 1000`：低周期明细只能按游标串行拉取（下一页依赖本页最早时间戳），单页太小会把一次覆盖数万根的请求拆成上百次往返。取 1000 是因为连接器单页上限就是 1000（MT5 连接器对 `limit > 1000` 返回 422），再大只会整页失败。
+单页根数取 `session.instrument.capabilities.bars.maxBarsPerRequest`，未声明时沿用 `DEFAULT_REQUEST_BARS`。低周期明细只能按游标串行拉取（下一页依赖本页最早时间戳），单页太小会把一次覆盖数万根的请求拆成上百次往返。
 
-预算是「总量」，单页是「每页」；两者不再共用 `DEFAULT_REQUEST_BARS`（300）。
+预算是「总量」，单页是「每页」；两者不再共用同一个常量，也不在脚本层硬编码连接器上限。
 
 ### 6. `syminfo.mintick` 透传宿主已解析的精度
 
@@ -70,7 +71,7 @@ SVP（交易时段成交量分布）与 PVP（周期成交量分布）共用 `vo
 
 - 只在宿主已解析出精度时出现，字段可选；脚本侧按 0 处理。
 - **宿主不在读取路径上猜默认值**（不写 `?? 0.01` 之类），精度归品种描述。
-- 脚本据此换算行数：`rows = (最高价 − 最低价) / (每行 tick 数 × tickSize)`，上下限 1..4000；未提供精度时退回固定 200 行的预算估算。
+- 脚本据此换算行数：`rows = (最高价 − 最低价) / (每行 tick 数 × tickSize)`，上下限 1..4000。选了 tick 布局但宿主没有精度时直接报错，要求切回「行数」，不退化成固定行数。
 
 价格分行由此与品种精度绑定，同一「每行 4 tick」在 0.01 与 0.1 报价单位上得到不同的行数，视觉密度一致。
 
@@ -85,35 +86,31 @@ SVP（交易时段成交量分布）与 PVP（周期成交量分布）共用 `vo
 
 活动期的线**只在对应静态线关闭时补画**（`developingPoc && !showPoc`）。同一价位画两条线没有意义，且会让 `line.delete` 的引用管理出现两份真相。
 
-另加一条活动期价值区带：`developingVah && developingVal` 同时开启时，把 VAL~VAH 整段涂成带状（对标 TV 的「发展中 VA」），并用 `unshift` 放到直方条之前，避免盖住成交量。
+活动期价值区带（`developingVah && developingVal`）使用专用低透明度 token `volumeProfile.valueAreaBand`，与直方条实色分离，不再遮挡 K 线。
 
-### 8. 活动期每轮重算先撤销上一轮图元
+### 8. 活动期与完成期共用一套图元回收
 
-活动期每根 K 线都重算，而图元预算 `MAX_DRAWING_COUNT = 2000`。原实现只在保存完成期时记录引用，活动期的图元无人回收：累计越过 2000 后，额度淘汰会**静默删掉最早的阶段**，表现为历史分布缺行或整期消失。
+活动期每根 K 线都重算，而图元预算上限是 2000。原实现只在保存完成期时记录引用，活动期图元无人回收：累计越过上限后，额度淘汰会**静默删掉最早的阶段**。
 
-现在活动期在每轮重算前删除上一轮的 `boxes` 与 `lines`（`activeDrawings`），完成期仍按阶段 key 复用与精确回收。
+现在完成期与活动期都存进同一份 `stageDrawings`（含 `boxes` / `lines` / `labels`）。活动期在每轮重算前 `deleteStage(key)`，新完成的期也先删掉上一轮的活动图元再重建；快照同样包含活动期，回滚后与完成期一致恢复。
 
 ### 9. 活动期背景矩形铺满阶段实际跨度
 
 背景的语义是「这一期的时间跨度」，必须从阶段开盘铺到阶段结束。活动期没有结束边界，右端取最新一根明细的时间。直方条的宽度另由「宽度」参数控制。
 
-原实现用 `left` 与 `left + 宽度` 画背景，背景宽度跟着直方条宽度走，与阶段跨度无关；参数调窄时背景缩成一条，调宽时溢出到下一期。
+### 10. 行数只算一次，预算按真实行数分配
 
-### 10. 保留期数优先于行数
+`resolveRows` 是唯一一次行数计算：tick 布局按该期自己的真实高低价换算，行布局直接用用户设定值，统一压到 1..4000。
 
-`DRAWING_BUDGET = 2000` 是每阶段的图元上限约束（一期 ≈ 行数 × 2 + 1）。`resolveBudget` 的优先级：
+`fitLayout` 先按每期真实行数求和；超过指标声明的 `maxBoxesCount` 时先折让行数（下限 `MIN_ROWS = 24`），折让仍不够才从最早一期开始削减期数，并打印保留期数。绘制循环遍历 `profile.up.length`，与预算使用同一个值，不再出现「预算用一个数、绘制用另一个数」。
 
-1. 期数按用户设定保留；
-2. 期数超预算时先折让行数，下限 `MIN_ROWS = 24`（再低看不出分布形状）；
-3. 折让仍不够才削减期数。
+直方条宽度保留百分比参数，但按主图根数封顶（`MAX_WIDTH_BARS = 80`），周/月阶段不会宽到盖住相邻期。
 
-这样设 30 期能看到 30 天，只是每档更粗；不会出现「设了 30 期只画 8 期、且不提示」的静默截断。
+### 11. 明细在写入端保持有序
 
-### 11. 明细乱序按阶段 key 归组
+明细到达顺序不保证：增量执行、回滚历史与重复计算都会打乱顺序。`collectProfile` 现在按时间有序插入（常见路径直接追加，乱序时二分定位），分组只看相邻阶段 key 是否相同。
 
-明细到达顺序不保证：增量执行、回滚历史、重复计算都会打乱顺序。原实现按相邻段切分（`groups[groups.length - 1]`），同一阶段被拆成多段后，靠后的段挤掉真实的旧阶段。
-
-现在 `buildGroups` 先按阶段 key 建 Map、键升序输出、组内按时间升序，并在每次渲染前重建。
+整个库不再维护 `stageGroups` 镜像：分组在渲染时一次线性扫描得到，截断、分组与触价都消费同一份有序数组。
 
 ### 12. 运行时重建后的追加必须整段重放
 
@@ -123,34 +120,29 @@ SVP（交易时段成交量分布）与 PVP（周期成交量分布）共用 `vo
 
 ### 13. POC 标签按主图根数换算偏移
 
-区分周线/月线阶段时 POC 线末端加文字标签（「周线POC」「月线POC」）。偏移 `POC_LABEL_BARS = 8` 根，按主图周期换算成毫秒。
+区分周线/月线阶段时 POC 线末端加文字标签（「周线POC」「月线POC」）。偏移 `POC_LABEL_BARS = 8` 根，按主图周期换算成毫秒；阶段单位到 `timeOpen` 的写法保持 `D` / `W` / `M`。
 
 不按阶段百分比算，因为文字在屏幕上的宽度相对 K 线密度稳定：同一句「周线POC」在 15 分钟图要 50 多根，在日线图不到 1 根，按百分比会随阶段长短漂移。
 
-### 14. 选择器分区用显式 `panelSection`，不按来源推断
+### 14. 选择器分区只有一个非默认值
 
-`IndicatorDefinition` / `IndicatorDescriptor` / 脚本声明增加 `panelSection?: 'indicators' | 'scripts'`，缺省由消费方决定进「指标」。SVP 与 PVP 声明 `'scripts'`。
+`IndicatorPanelSection = 'scripts'`：缺省进「指标」，声明 `'scripts'` 进「用户自定义脚本」。用户脚本无论声明什么都进自定义脚本区，两个分区互斥。
 
-不用「`source === 'script'` 就是自定义脚本」推断：内置指标里也有脚本实现的，来源标记分不出「随包分发的自写脚本」与「内置脚本指标」。分区判定改为 `documentIdentity === 'user' || panelSection === 'scripts'`。
-
-这是可选的展示契约，缺省值不写进定义，避免在定义里固化第二份真相。
+不用「`source === 'script'` 就是自定义脚本」推断：内置指标里也有脚本实现的，来源标记分不出「随包分发的自写脚本」与「内置脚本指标」。
 
 ## 契约变更清单
 
 | 位置 | 变更 |
 | --- | --- |
-| `plot-contracts` `Timeframe` | 新增 `auto`（虚拟档位） |
-| `plot-contracts` `IndicatorBarsRequest` | 新增 `calcLookbackMinutes`、`maxBars` |
-| `plot-contracts` | 新增常量 `DEFAULT_AUTO_DETAIL_BARS`、`DEFAULT_INTRABAR_PAGE_LIMIT` |
+| `plot-contracts` `Timeframe` | 新增虚拟档位 `auto`；新增 `KLineTimeframe` / `KLINE_TIMEFRAMES` / `isKLineTimeframe` |
+| `plot-contracts` `IndicatorBarsRequest` | 改为 `PeriodIndicatorBarsRequest \| AutoIndicatorBarsRequest` 判别联合 |
+| `plot-contracts` | 新增常量 `DEFAULT_AUTO_DETAIL_BARS`；删除单页上限常量 |
 | `plot-contracts` `IndicatorMarketContext` | 新增可选 `tickSize` |
-| `plot-contracts` / `core` `IndicatorDefinition` | 新增可选 `panelSection` |
-| 脚本 API | 新增 `syminfo.mintick`；`securityLowerTf` 选项新增 `calcLookbackMinutes`、`maxBars` |
-| `volume-profile` 库 `ProfileConfig` | 新增 `pocLabel`、`developingPoc/Vah/Val`、`rowTicks`、`tickSize` |
+| `plot-contracts` / `core` `IndicatorDefinition` | 新增可选 `panelSection: 'scripts'`（共享类型 `IndicatorPanelSection`） |
+| 脚本 API | 新增 `syminfo.mintick`、`input.detailTimeframe`；`securityLowerTf` 选项新增 `calcLookbackMinutes`、`maxBars` |
+| `volume-profile` 库 `ProfileConfig` | 新增 `pocLabel`、`developingPoc/Vah/Val`、`rowTicks`、`tickSize`、`barMs`、`maxBoxes`；宽度按主图根数封顶 |
+| 设计 Token | 新增 `volumeProfile.valueAreaBand` |
 
-## 未覆盖的情形
+## 非目标
 
-以下是本轮明确没做的，评审与后续改动按此判断现状，不要误以为已修：
-
-- **活动期 POC 标签未回收**：`pocLabel` 在活动期也会创建，但 `activeDrawings` 只记 `boxes` 与 `lines`，活动期的标签不在删除列表内；完成期的标签已纳入 `StageDrawings.labels`。
-- **快照不含活动期图元**：`profileState` 的快照只序列化完成期的 `boxes`/`lines`/`labels`，回滚后 `activeDrawings` 置空，活动期按下一轮重算。回滚点落在活动期时，活动期图元的删除依赖下一次重算，而不是快照恢复。
-- **与 TradingView 的发展中 VA/POC 仍有视觉差距**：TV 的价值区带在形成过程中带有渐变与边界强调，本实现的带状为单色填充；POC 实时线与 TV 的居中标签样式也不同。
+不与 TradingView 做像素级对齐：发展期价值区带用单色低透明度填充，POC 实时线样式也保持本项目既有风格。

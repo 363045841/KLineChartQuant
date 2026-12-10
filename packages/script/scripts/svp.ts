@@ -3,6 +3,8 @@ const vp = importLibrary('volumeProfile')
 
 /** 阶段单位是交易日，一个阶段最多 1440 根 1 分钟明细。 */
 const MINUTES_PER_DAY = 1440
+/** 指标声明的绘图对象预算；同一常量为声明与库的分期计算提供唯一来源。 */
+const MAX_BOXES = 2000
 /**
  * 明细窗口下限（天）。
  *
@@ -19,11 +21,11 @@ defineIndicator({
   // 自写脚本：按用户自定义脚本展示，不进内置指标区（便于单独分发）。
   panelSection: 'scripts',
   info: '按交易日统计各价格区间的成交量，可选择完整交易日、常规盘或自定义时段；横条越长，成交量越大。使用低周期 K 线的高低价区间近似分摊成交量，上/下按 K 线涨跌划分，并非逐笔成交或真实买卖量。POC 为成交量最大的价位，VAH/VAL 为价值区上下沿。计算周期控制明细粒度，行数控制价格分档，价值区百分比控制覆盖的成交量比例；自定义时区留空时使用交易所时区。宽度、位置和保留期数控制显示，延长线在后续价格首次触及时停止。日界时区留空时按交易所会话切分，填了则按该时区自然日切分（加密永续默认 UTC，日界在北京 08:00）。',
-  maxBoxesCount: 2000,
+  maxBoxesCount: MAX_BOXES,
   maxLinesCount: 2000,
   onBar() {
     // 明细周期默认自动：宿主按主图周期选档，并按下面的根数上限压窗口。
-    const calculationPeriod = input.timeframe(Timeframe.auto, {
+    const calculationPeriod = input.detailTimeframe(Timeframe.auto, {
       title: '明细周期',
       options: [
         Timeframe.auto,
@@ -38,7 +40,12 @@ defineIndicator({
     })
     // 上限要够覆盖「保留期数」：日线以下保 1 分钟明细时，8 个会话约需 1.2 万根，
     // 8 周的周期分布约需 1.8 万根。给到 10 万与宿主明细上限一致，避免保留期数与窗口脱节。
-    const detailBudget = input.int(20000, { title: '明细根数上限', min: 1000, max: 100000, step: 1000 })
+    const detailBudget = input.int(20000, {
+      title: '明细根数上限',
+      min: 1000,
+      max: 100000,
+      step: 1000,
+    })
     const sessionMode = input.string('all', {
       title: '交易时段',
       options: [
@@ -108,11 +115,19 @@ defineIndicator({
                 ? Number.NaN
                 : timeTradingDay,
         ] as const,
-      // 至少一个月，避免声明期读到的保留期数仍是默认值；上限由脚本声明控制。
+      // auto 只声明窗口；显式周期把窗口换算成该类 K 线的根数。选项只能引用参数与顶层常量。
       {
-        calcBarsCount: Math.max(DETAIL_WINDOW_DAYS, keepPeriods + 1) * MINUTES_PER_DAY,
-        calcLookbackMinutes: Math.max(DETAIL_WINDOW_DAYS, keepPeriods + 1) * MINUTES_PER_DAY,
-        maxBars: detailBudget,
+        ...(calculationPeriod === Timeframe.auto
+          ? {
+              calcLookbackMinutes: Math.max(DETAIL_WINDOW_DAYS, keepPeriods + 1) * MINUTES_PER_DAY,
+              maxBars: detailBudget,
+            }
+          : {
+              calcBarsCount: Math.ceil(
+                (Math.max(DETAIL_WINDOW_DAYS, keepPeriods + 1) * MINUTES_PER_DAY) /
+                  (timeframe.inSeconds(calculationPeriod) / 60),
+              ),
+            }),
       },
     )
     vp.collect(t, e, o, h, l, c, v, k, time[0])
@@ -122,6 +137,8 @@ defineIndicator({
         ...(rowLayout === 'ticks' ? { rowTicks, tickSize: syminfo.mintick } : {}),
         area: valueAreaPercent,
         width: boxWidthPercent,
+        barMs: timeframe.inSeconds(timeframe.period || 'D') * 1000,
+        maxBoxes: MAX_BOXES,
         side: boxPosition,
         mode: volumeMode,
         showPoc,

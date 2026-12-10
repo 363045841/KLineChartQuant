@@ -63,7 +63,8 @@ defineIndicator({
 | `const show = input.bool(true, { title: '显示' })` | 开关 |
 | `const name = input.string('MA', { title: '名称' })` | 文本输入 |
 | `const type = input.string('SMA', { options: ['SMA', 'EMA'] })` | 下拉选择 |
-| `const tf = input.timeframe(Timeframe.hour1)` | 周期选择 |
+| `const tf = input.timeframe(Timeframe.hour1)` | 周期选择（只列真实 K 线周期） |
+| `const detail = input.detailTimeframe(Timeframe.auto)` | 明细周期选择（多一个「自动」，只用于 `securityLowerTf`） |
 | `const hours = input.session('0930-1600')` | 时段字符串 |
 
 规则：

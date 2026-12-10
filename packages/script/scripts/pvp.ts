@@ -3,6 +3,8 @@ const vp = importLibrary('volumeProfile')
 
 /** 一天的分钟数；阶段单位换算成明细根数上界时使用。 */
 const MINUTES_PER_DAY = 1440
+/** 指标声明的绘图对象预算；同一常量为声明与库的分期计算提供唯一来源。 */
+const MAX_BOXES = 2000
 
 /**
  * POC 标签相对阶段末端的偏移根数。
@@ -44,10 +46,10 @@ function resolveUnit(periodUnit: string, mainMinutes: number): string {
  * 阶段单位到 timeOpen 的周期写法。
  *
  * @param unit 已解析的阶段单位
- * @returns 1D / 1W / 1M
+ * @returns D / W / M
  */
 function unitPeriodCode(unit: string): string {
-  return unit === 'day' ? '1D' : unit === 'week' ? '1W' : '1M'
+  return unit === 'day' ? 'D' : unit === 'week' ? 'W' : 'M'
 }
 
 defineIndicator({
@@ -58,11 +60,11 @@ defineIndicator({
   // 自写脚本：按用户自定义脚本展示，不进内置指标区（便于单独分发）。
   panelSection: 'scripts',
   info: '按指定数量的 K 线、天、周或月统计各价格区间的成交量，默认每 1 天一张分布；横条越长，成交量越大。使用低周期 K 线的高低价区间近似分摊成交量，上/下按 K 线涨跌划分，并非逐笔成交或真实买卖量。POC 为成交量最大的价位，VAH/VAL 为价值区上下沿。计算周期控制明细粒度，行数控制价格分档，价值区百分比控制覆盖的成交量比例；宽度、位置和保留期数控制显示，延长线在后续价格首次触及时停止。日界时区留空时按交易所会话切分，填了则按该时区自然日切分（加密永续默认 UTC，日界在北京 08:00）。',
-  maxBoxesCount: 2000,
+  maxBoxesCount: MAX_BOXES,
   maxLinesCount: 2000,
   onBar() {
     // 明细周期默认自动：宿主按主图周期选档，并按根数上限压窗口。
-    const calculationPeriod = input.timeframe(Timeframe.auto, {
+    const calculationPeriod = input.detailTimeframe(Timeframe.auto, {
       title: '明细周期',
       options: [
         Timeframe.auto,
@@ -77,7 +79,12 @@ defineIndicator({
     })
     // 上限要够覆盖「保留期数」：日线以下保 1 分钟明细时，8 个会话约需 1.2 万根，
     // 8 周的周期分布约需 1.8 万根。给到 10 万与宿主明细上限一致，避免保留期数与窗口脱节。
-    const detailBudget = input.int(20000, { title: '明细根数上限', min: 1000, max: 100000, step: 1000 })
+    const detailBudget = input.int(20000, {
+      title: '明细根数上限',
+      min: 1000,
+      max: 100000,
+      step: 1000,
+    })
     const periodCount = input.int(1, { title: '阶段数量', min: 1, max: 12 })
     const periodUnit = input.string('auto', {
       title: '阶段单位',
@@ -156,23 +163,30 @@ defineIndicator({
                 ),
               ),
         ] as const,
-      // 至少一个月，避免声明期读到的保留期数仍是默认值；上限由脚本声明控制。
+      // auto 只声明窗口；显式周期把窗口换算成该类 K 线的根数。选项只能引用参数与顶层常量。
+      // 声明期读不到主图周期：auto 可能落到周或月，窗口按最粗的月估下限。
       {
-        // 选项在声明期求值，读不到 timeframe.period：auto 按日线下限估窗口，
-        // 真实单位到回调里再按主图解析；不足 12 天时统一取窗口下限。
-        calcBarsCount: Math.max(
-          MINUTES_PER_DAY * 12,
-          (keepPeriods + 1) *
-            periodCount *
-            unitMinutesOf(periodUnit === 'auto' ? 'day' : periodUnit),
-        ),
-        calcLookbackMinutes: Math.max(
-          MINUTES_PER_DAY * 12,
-          (keepPeriods + 1) *
-            periodCount *
-            unitMinutesOf(periodUnit === 'auto' ? 'day' : periodUnit),
-        ),
-        maxBars: detailBudget,
+        ...(calculationPeriod === Timeframe.auto
+          ? {
+              calcLookbackMinutes: Math.max(
+                MINUTES_PER_DAY * 12,
+                (keepPeriods + 1) *
+                  periodCount *
+                  unitMinutesOf(periodUnit === 'auto' ? 'month' : periodUnit),
+              ),
+              maxBars: detailBudget,
+            }
+          : {
+              calcBarsCount: Math.ceil(
+                Math.max(
+                  MINUTES_PER_DAY * 12,
+                  (keepPeriods + 1) *
+                    periodCount *
+                    unitMinutesOf(periodUnit === 'auto' ? 'month' : periodUnit),
+                ) /
+                  (timeframe.inSeconds(calculationPeriod) / 60),
+              ),
+            }),
       },
     )
     const unit = resolveUnit(periodUnit, timeframe.inSeconds(timeframe.period || 'D') / 60)
@@ -183,6 +197,8 @@ defineIndicator({
         ...(rowLayout === 'ticks' ? { rowTicks, tickSize: syminfo.mintick } : {}),
         area: valueAreaPercent,
         width: boxWidthPercent,
+        barMs: timeframe.inSeconds(timeframe.period || 'D') * 1000,
+        maxBoxes: MAX_BOXES,
         side: boxPosition,
         mode: volumeMode,
         showPoc,

@@ -146,10 +146,25 @@ input.string(value: string, options?: StringInputOptions): string
 ### input.timeframe
 
 ```ts
-input.timeframe(value: Timeframe, options?: TimeframeInputOptions): Timeframe
+input.timeframe(value: KLineTimeframe, options?: TimeframeInputOptions): KLineTimeframe
 ```
 
-目标周期输入；缺省列出全部受支持周期，返回值可直接传给 request.security。
+目标周期输入；缺省列出全部真实 K 线周期，返回值可直接传给 request.security。
+
+| 选项 | 类型 | 说明 |
+| --- | --- | --- |
+| `options?` | `readonly KLineTimeframe[]` | — |
+| `title?` | `string` | 参数面板中的显示名；不填则显示参数名。 |
+
+<a id="input-detailtimeframe"></a>
+
+### input.detailTimeframe
+
+```ts
+input.detailTimeframe(value: Timeframe, options?: DetailTimeframeInputOptions): Timeframe
+```
+
+明细周期输入；在真实周期之外多一个「自动」，只用于 request.securityLowerTf。
 
 | 选项 | 类型 | 说明 |
 | --- | --- | --- |
@@ -183,7 +198,7 @@ request.securityLowerTf<T extends RequestValue | Series | readonly (RequestValue
 ### request.security
 
 ```ts
-request.security<T extends RequestValue | Series | readonly (RequestValue | Series)[]>(symbol: string, timeframe: Timeframe, expression: () => T, options?: SecurityOptions): RequestResult<T>
+request.security<T extends RequestValue | Series | readonly (RequestValue | Series)[]>(symbol: string, timeframe: KLineTimeframe, expression: () => T, options?: SecurityOptions): RequestResult<T>
 ```
 
 在指定品种、周期的上下文中计算 expression，再将计算结果对齐到当前图表品种的 K 线时间槽位上。

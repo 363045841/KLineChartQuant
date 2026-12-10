@@ -7,23 +7,41 @@ import {
   type Bar,
   DEFAULT_AUTO_DETAIL_BARS,
   DEFAULT_INTRABAR_LIMIT,
-  DEFAULT_INTRABAR_PAGE_LIMIT,
+  DEFAULT_REQUEST_BARS,
   type IndicatorBarsRequest,
   Timeframe,
   timeValue,
 } from '@363045841yyt/klinechart-plot-contracts'
-import { KLINE_PERIODS, type KLineAdjustment, OLDER_DATA_STATUS } from '@/data/provider/types.js'
+import {
+  type KLineAdjustment,
+  type KLinePeriod,
+  KLINE_PERIODS,
+  OLDER_DATA_STATUS,
+} from '@/data/provider/types.js'
 import type { MarketDataService } from '@/data/service/index.js'
 import type { MarketSessionRegistry } from '@/foundation/config/marketSession/marketSessionRegistry.js'
 import type { KLineData } from '@/foundation/types/price.js'
 import type { ScriptMarketIdentity } from '../../../data/series/types.js'
-import { type AutoDetail, resolveAutoDetail } from './autoDetail.js'
+import { resolveAutoDetail } from './autoDetail.js'
 import { marketClock, projectIndicatorBars } from './projectBars.js'
 import { assertSecurityPeriod, requestPeriod } from './requestPeriod.js'
 
 interface IndicatorBarsDependencies {
   readonly data: MarketDataService
   readonly sessions: MarketSessionRegistry
+}
+
+/**
+ * 单页根数：优先用品种声明的连接器上限，缺省沿用请求根数。
+ *
+ * 明细页只能按游标串行拉取，单页太小会把一次覆盖数万根的请求拆成上百次往返；
+ * 上限归品种能力描述，不在脚本层再写一个常量。
+ */
+function pageLimitOf(session: ScriptMarketIdentity): number {
+  const declared = session.instrument.capabilities.bars?.maxBarsPerRequest
+  return declared !== undefined && Number.isFinite(declared) && declared > 0
+    ? Math.floor(declared)
+    : DEFAULT_REQUEST_BARS
 }
 
 /** 读取脚本所需 K 线；范围不足时继续向前翻页，直到满足或数据源耗尽。 */
@@ -38,23 +56,27 @@ export async function readIndicatorBars(
   if (!session) throw new Error('Request 没有有效的行情会话')
   if (!bars.length) return []
 
-  // 「自动」周期由宿主解析：主图周期定明细下限，根数预算兜底；脚本只声明要覆盖多长的窗口。
-  let resolved: AutoDetail | null = null
+  let period: KLinePeriod
+  let budget: number
+  let explicitBars: number | undefined
   if (request.timeframe === Timeframe.auto) {
+    // 「自动」由宿主解析：主图周期定明细下限，根数预算兜底；脚本只声明要覆盖多长的窗口。
     if (request.mode !== 'lower_tf') {
       throw new TypeError('周期 auto 只能用于 request.securityLowerTf')
     }
-    const lookbackMinutes = request.calcLookbackMinutes
-    if (lookbackMinutes === undefined) {
-      throw new TypeError('周期 auto 必须同时给 calcLookbackMinutes')
-    }
-    resolved = resolveAutoDetail(
+    const resolved = resolveAutoDetail(
       session.selection.period,
-      lookbackMinutes,
+      request.calcLookbackMinutes,
       request.maxBars ?? DEFAULT_AUTO_DETAIL_BARS,
     )
+    period = resolved.period
+    budget = Math.min(resolved.bars, DEFAULT_INTRABAR_LIMIT)
+  } else {
+    period = requestPeriod(request.timeframe)
+    explicitBars = request.calcBarsCount
+    budget = Math.min(explicitBars, DEFAULT_INTRABAR_LIMIT)
   }
-  const period = resolved?.period ?? requestPeriod(request.timeframe)
+
   if (request.mode !== 'lower_tf') assertSecurityPeriod(period, session.selection.period)
   if (
     request.mode === 'lower_tf' &&
@@ -69,13 +91,8 @@ export async function readIndicatorBars(
   const source = request.source ?? session.instrument.source
   const adjustment: KLineAdjustment = session.selection.adjustment
   const aggregation = session.selection.aggregation
-  // 自动明细把解析出的根数当作预算；显式周期沿用脚本声明的根数，两者都受明细总上限约束。
-  const budget = Math.min(resolved?.bars ?? request.calcBarsCount, DEFAULT_INTRABAR_LIMIT)
-  // 低周期明细分页按连接器单页上限取数：单页根数太小会把一次覆盖数万根的明细拆成上百次往返。
   const limit =
-    request.mode === 'lower_tf'
-      ? Math.min(DEFAULT_INTRABAR_PAGE_LIMIT, budget)
-      : request.calcBarsCount
+    request.mode === 'lower_tf' ? Math.min(pageLimitOf(session), budget) : (explicitBars ?? budget)
   const clock = marketClock(session, deps.sessions)
   if (request.mode === 'lower_tf' && !clock) {
     throw new Error('低周期明细需要品种的市场时段配置')
@@ -115,7 +132,7 @@ export async function readIndicatorBars(
     const covered =
       request.mode === 'lower_tf'
         ? collected.length >= budget || (page.data[0]?.timestamp ?? Infinity) <= from
-        : warmup >= request.calcBarsCount
+        : warmup >= (explicitBars ?? 0)
     if (
       covered ||
       page.data.length === 0 ||

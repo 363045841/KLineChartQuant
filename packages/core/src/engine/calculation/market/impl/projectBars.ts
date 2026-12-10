@@ -4,6 +4,7 @@ import {
   DEFAULT_INTRABAR_LIMIT,
   type IndicatorBarsRequest,
   type ScriptTimeContext,
+  Timeframe,
   timeValue,
 } from '@363045841yyt/klinechart-plot-contracts'
 import type { MarketSessionRegistry } from '@/foundation/config/marketSession/marketSessionRegistry.js'
@@ -31,9 +32,12 @@ export function projectIndicatorBars(
 ): readonly Bar[] {
   const end = clock ? timeValue(clock, 'close', session.selection.period, to) : Infinity
   const available = bars.filter((bar) => bar.timestamp < end)
+  // 自动明细已经在读取阶段按预算截过；显式周期沿用请求声明的根数。两者都受明细总上限约束。
+  const limit =
+    request.timeframe === Timeframe.auto ? DEFAULT_INTRABAR_LIMIT : request.calcBarsCount
   const snapshot =
     request.mode === 'lower_tf'
-      ? available.slice(-Math.min(request.calcBarsCount, DEFAULT_INTRABAR_LIMIT))
+      ? available.slice(-Math.min(limit, DEFAULT_INTRABAR_LIMIT))
       : available
   return snapshot.map((bar) =>
     Object.freeze({

@@ -8,7 +8,10 @@ import {
   type ComputeChange,
   DEFAULT_INTRABAR_LIMIT,
   DEFAULT_REQUEST_BARS,
+  type IndicatorBarsRequest,
   type IndicatorMarketContext,
+  isKLineTimeframe,
+  Timeframe,
 } from '@363045841yyt/klinechart-plot-contracts'
 import type { ScriptWorkerPool } from '@363045841yyt/klinechart-script/worker'
 
@@ -68,23 +71,7 @@ export async function prepareScriptMarketData(
   })
   const snapshots = await Promise.all(
     requests.map(async (request) => {
-      const bars = await market.loadBars(
-        {
-          symbol: request.symbol,
-          mode: request.mode,
-          ignoreInvalidTimeframe: request.ignoreInvalidTimeframe,
-          timeframe: request.timeframe,
-          source: request.source,
-          calcBarsCount:
-            request.calcBarsCount ??
-            (request.mode === 'lower_tf' ? DEFAULT_INTRABAR_LIMIT : DEFAULT_REQUEST_BARS),
-          ...(request.calcLookbackMinutes === undefined
-            ? {}
-            : { calcLookbackMinutes: request.calcLookbackMinutes }),
-          ...(request.maxBars === undefined ? {} : { maxBars: request.maxBars }),
-        },
-        market.signal,
-      )
+      const bars = await market.loadBars(toBarsRequest(request), market.signal)
       const previous = tracker.get(request.id)
       const patch = diffBars(previous?.bars, bars)
       const revision = (previous?.revision ?? 0) + 1
@@ -95,6 +82,57 @@ export async function prepareScriptMarketData(
   )
   market.signal?.throwIfAborted()
   return buildContext(market, snapshots)
+}
+
+/**
+ * 把脚本声明映射成宿主请求。
+ *
+ * auto 与显式周期是两种请求形态：auto 只声明窗口，显式周期只声明根数。
+ * 周期合法性在这里收口，读取层不再接受未登记的值。
+ *
+ * @param request 脚本声明的请求
+ * @returns 宿主取数请求
+ */
+function toBarsRequest(request: {
+  readonly id: string
+  readonly symbol: string
+  readonly mode?: 'security' | 'lower_tf'
+  readonly ignoreInvalidTimeframe?: boolean
+  readonly source?: string
+  readonly timeframe: string
+  readonly calcBarsCount?: number
+  readonly calcLookbackMinutes?: number
+  readonly maxBars?: number
+}): IndicatorBarsRequest {
+  const base = {
+    symbol: request.symbol,
+    ...(request.mode === undefined ? {} : { mode: request.mode }),
+    ...(request.ignoreInvalidTimeframe === undefined
+      ? {}
+      : { ignoreInvalidTimeframe: request.ignoreInvalidTimeframe }),
+    ...(request.source === undefined ? {} : { source: request.source }),
+  }
+  if (request.timeframe === Timeframe.auto) {
+    if (request.calcLookbackMinutes === undefined) {
+      throw new Error(`周期 auto 必须同时给 calcLookbackMinutes：${request.id}`)
+    }
+    return {
+      ...base,
+      timeframe: Timeframe.auto,
+      calcLookbackMinutes: request.calcLookbackMinutes,
+      ...(request.maxBars === undefined ? {} : { maxBars: request.maxBars }),
+    }
+  }
+  if (!isKLineTimeframe(request.timeframe)) {
+    throw new Error(`不支持的 Request 周期：${request.timeframe}`)
+  }
+  return {
+    ...base,
+    timeframe: request.timeframe,
+    calcBarsCount:
+      request.calcBarsCount ??
+      (request.mode === 'lower_tf' ? DEFAULT_INTRABAR_LIMIT : DEFAULT_REQUEST_BARS),
+  }
 }
 
 /** 组装会话需要的请求上下文。 */

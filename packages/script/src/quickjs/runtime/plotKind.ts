@@ -117,12 +117,12 @@ declare enum DataSource {
 }
 
 /**
- * @summary 目标周期
+ * @summary 周期与明细档位
  *
- * 脚本 `request.security` 的目标周期，由宿主注入为 VM 全局枚举。
+ * 脚本周期取值的唯一表：真实 K 线周期 + 低周期请求专用的虚拟档位 `auto`。
  *
- * 取值是周期短写法，只登记图表已支持的周期；需要新周期时先扩 `KLinePeriod`，
- * 再在这里登记对应写法，宿主侧 `requestPeriod` 不接受未登记的值。
+ * `auto` 不是 K 线周期：它不进入 `KLinePeriod` / `KLINE_PERIODS`，由宿主按主图周期
+ * 与根数预算解析成具体周期后再取数，只允许用于 `request.securityLowerTf`。
  */
 declare enum Timeframe {
   /**

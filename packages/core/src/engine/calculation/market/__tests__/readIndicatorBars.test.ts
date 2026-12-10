@@ -54,6 +54,7 @@ const INSTRUMENT: InstrumentDescriptor = {
     bars: {
       periods: [KLinePeriod.Daily, KLinePeriod.Min60],
       adjustments: [KLineAdjustment.None],
+      maxBarsPerRequest: 1000,
     },
   },
 }
@@ -108,7 +109,9 @@ function pageFor(query: BarQuery): BarSeries {
 
 /** 一条用例独占的行情读取入口，以及 Provider 收到的查询。 */
 interface TestMarket {
-  readonly loadBars: (request: IndicatorBarsRequest) => Promise<readonly import('@363045841yyt/klinechart-plot-contracts').Bar[]>
+  readonly loadBars: (
+    request: IndicatorBarsRequest,
+  ) => Promise<readonly import('@363045841yyt/klinechart-plot-contracts').Bar[]>
   readonly queries: BarQuery[]
 }
 
@@ -122,6 +125,7 @@ function createTestMarket(): TestMarket {
       bars: {
         periods: [KLinePeriod.Daily, KLinePeriod.Min60],
         adjustments: [KLineAdjustment.None],
+        maxBarsPerRequest: 1000,
       },
     },
     fetchBars: async (query) => {
@@ -154,7 +158,6 @@ describe('readIndicatorBars auto 明细周期', () => {
       symbol: INSTRUMENT.symbol,
       timeframe: Timeframe.auto,
       mode: 'lower_tf',
-      calcBarsCount: 30 * 1440,
       calcLookbackMinutes: 30 * 1440,
       maxBars: 6000,
     })
@@ -166,6 +169,20 @@ describe('readIndicatorBars auto 明细周期', () => {
     expect(result.length).toBeLessThanOrEqual(720)
   })
 
+  it('单页根数取品种声明的连接器上限', async () => {
+    const { loadBars, queries } = createTestMarket()
+    await loadBars({
+      symbol: INSTRUMENT.symbol,
+      timeframe: Timeframe.auto,
+      mode: 'lower_tf',
+      calcLookbackMinutes: 365 * 1440,
+      maxBars: 20000,
+    })
+    // 日线下限 1 小时，预算远大于一页；单页必须用品种声明的 1000，而不是旧常量。
+    expect(queries[0]?.limit).toBe(1000)
+    expect(queries.every((query) => query.limit === 1000)).toBe(true)
+  })
+
   it('auto 用于 security 模式直接拒绝', async () => {
     const { loadBars, queries } = createTestMarket()
     await expect(
@@ -173,23 +190,9 @@ describe('readIndicatorBars auto 明细周期', () => {
         symbol: INSTRUMENT.symbol,
         timeframe: Timeframe.auto,
         mode: 'security',
-        calcBarsCount: 300,
         calcLookbackMinutes: 1440,
       }),
     ).rejects.toThrow('周期 auto 只能用于 request.securityLowerTf')
-    expect(queries).toEqual([])
-  })
-
-  it('auto 缺少 calcLookbackMinutes 时拒绝', async () => {
-    const { loadBars, queries } = createTestMarket()
-    await expect(
-      loadBars({
-        symbol: INSTRUMENT.symbol,
-        timeframe: Timeframe.auto,
-        mode: 'lower_tf',
-        calcBarsCount: 30 * 1440,
-      }),
-    ).rejects.toThrow('周期 auto 必须同时给 calcLookbackMinutes')
     expect(queries).toEqual([])
   })
 })

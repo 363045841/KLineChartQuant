@@ -2,6 +2,7 @@
 
 import type {
   DataSource,
+  KLineTimeframe,
   ScriptTimeContext,
   Timeframe,
 } from '@363045841yyt/klinechart-plot-contracts'
@@ -68,7 +69,7 @@ export interface ScriptRequest {
    */
   security<T extends RequestValue | Series | readonly (RequestValue | Series)[]>(
     symbol: string,
-    timeframe: Timeframe,
+    timeframe: KLineTimeframe,
     expression: () => T,
     options?: SecurityOptions,
   ): RequestResult<T>
