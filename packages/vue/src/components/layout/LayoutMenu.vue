@@ -1,46 +1,7 @@
 <!-- 布局管理菜单：触发器内嵌当前宫格拓扑几何图标，菜单内集成纯图标宫格选择器与四项多图联动开关。 -->
 <template>
   <button v-bind="menu.buttonProps.value" type="button" class="control-button layout-trigger" :disabled="!controller">
-    <svg class="layout-trigger__glyph" viewBox="0 0 18 14" aria-hidden="true">
-      <rect v-if="activeTopology === '1x1'" x="1" y="1" width="16" height="12" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.35" />
-      <template v-else-if="activeTopology === '1x2'">
-        <rect x="1" y="1" width="7.2" height="12" rx="1" fill="none" stroke="currentColor" stroke-width="1.35" />
-        <rect x="9.8" y="1" width="7.2" height="12" rx="1" fill="none" stroke="currentColor" stroke-width="1.35" />
-      </template>
-      <template v-else-if="activeTopology === '2x1'">
-        <rect x="1" y="1" width="16" height="5.2" rx="1" fill="none" stroke="currentColor" stroke-width="1.35" />
-        <rect x="1" y="7.8" width="16" height="5.2" rx="1" fill="none" stroke="currentColor" stroke-width="1.35" />
-      </template>
-      <template v-else-if="activeTopology === '1+2'">
-        <rect x="1" y="1" width="7.2" height="12" rx="1" fill="none" stroke="currentColor" stroke-width="1.35" />
-        <rect x="9.8" y="1" width="7.2" height="5.2" rx="1" fill="none" stroke="currentColor" stroke-width="1.35" />
-        <rect x="9.8" y="7.8" width="7.2" height="5.2" rx="1" fill="none" stroke="currentColor" stroke-width="1.35" />
-      </template>
-      <template v-else-if="activeTopology === '2x2'">
-        <rect x="1" y="1" width="7.2" height="5.2" rx="1" fill="none" stroke="currentColor" stroke-width="1.35" />
-        <rect x="9.8" y="1" width="7.2" height="5.2" rx="1" fill="none" stroke="currentColor" stroke-width="1.35" />
-        <rect x="1" y="7.8" width="7.2" height="5.2" rx="1" fill="none" stroke="currentColor" stroke-width="1.35" />
-        <rect x="9.8" y="7.8" width="7.2" height="5.2" rx="1" fill="none" stroke="currentColor" stroke-width="1.35" />
-      </template>
-      <template v-else-if="activeTopology === '2x3'">
-        <rect x="1" y="1" width="4.5" height="5.2" rx="0.8" fill="none" stroke="currentColor" stroke-width="1.2" />
-        <rect x="6.75" y="1" width="4.5" height="5.2" rx="0.8" fill="none" stroke="currentColor" stroke-width="1.2" />
-        <rect x="12.5" y="1" width="4.5" height="5.2" rx="0.8" fill="none" stroke="currentColor" stroke-width="1.2" />
-        <rect x="1" y="7.8" width="4.5" height="5.2" rx="0.8" fill="none" stroke="currentColor" stroke-width="1.2" />
-        <rect x="6.75" y="7.8" width="4.5" height="5.2" rx="0.8" fill="none" stroke="currentColor" stroke-width="1.2" />
-        <rect x="12.5" y="7.8" width="4.5" height="5.2" rx="0.8" fill="none" stroke="currentColor" stroke-width="1.2" />
-      </template>
-      <template v-else>
-        <rect x="1" y="1" width="3.2" height="5.2" rx="0.6" fill="none" stroke="currentColor" stroke-width="1.15" />
-        <rect x="5.25" y="1" width="3.2" height="5.2" rx="0.6" fill="none" stroke="currentColor" stroke-width="1.15" />
-        <rect x="9.5" y="1" width="3.2" height="5.2" rx="0.6" fill="none" stroke="currentColor" stroke-width="1.15" />
-        <rect x="13.8" y="1" width="3.2" height="5.2" rx="0.6" fill="none" stroke="currentColor" stroke-width="1.15" />
-        <rect x="1" y="7.8" width="3.2" height="5.2" rx="0.6" fill="none" stroke="currentColor" stroke-width="1.15" />
-        <rect x="5.25" y="7.8" width="3.2" height="5.2" rx="0.6" fill="none" stroke="currentColor" stroke-width="1.15" />
-        <rect x="9.5" y="7.8" width="3.2" height="5.2" rx="0.6" fill="none" stroke="currentColor" stroke-width="1.15" />
-        <rect x="13.8" y="7.8" width="3.2" height="5.2" rx="0.6" fill="none" stroke="currentColor" stroke-width="1.15" />
-      </template>
-    </svg>
+    <TopologyGlyph :topology="activeTopology" :width="15" :height="12" class="layout-trigger__glyph" />
     <span class="symbol-chip__code">
       {{ currentName }}{{ dirty ? ' *' : '' }}
     </span>
@@ -74,46 +35,7 @@
             :aria-pressed="multiGrid.topology.value === opt.id"
             @click.stop="multiGrid.setTopology(opt.id)"
           >
-            <svg class="layout-grid-btn__icon" viewBox="0 0 18 14" aria-hidden="true">
-              <rect v-if="opt.id === '1x1'" x="1" y="1" width="16" height="12" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.35" />
-              <template v-else-if="opt.id === '1x2'">
-                <rect x="1" y="1" width="7.2" height="12" rx="1" fill="none" stroke="currentColor" stroke-width="1.35" />
-                <rect x="9.8" y="1" width="7.2" height="12" rx="1" fill="none" stroke="currentColor" stroke-width="1.35" />
-              </template>
-              <template v-else-if="opt.id === '2x1'">
-                <rect x="1" y="1" width="16" height="5.2" rx="1" fill="none" stroke="currentColor" stroke-width="1.35" />
-                <rect x="1" y="7.8" width="16" height="5.2" rx="1" fill="none" stroke="currentColor" stroke-width="1.35" />
-              </template>
-              <template v-else-if="opt.id === '1+2'">
-                <rect x="1" y="1" width="7.2" height="12" rx="1" fill="none" stroke="currentColor" stroke-width="1.35" />
-                <rect x="9.8" y="1" width="7.2" height="5.2" rx="1" fill="none" stroke="currentColor" stroke-width="1.35" />
-                <rect x="9.8" y="7.8" width="7.2" height="5.2" rx="1" fill="none" stroke="currentColor" stroke-width="1.35" />
-              </template>
-              <template v-else-if="opt.id === '2x2'">
-                <rect x="1" y="1" width="7.2" height="5.2" rx="1" fill="none" stroke="currentColor" stroke-width="1.35" />
-                <rect x="9.8" y="1" width="7.2" height="5.2" rx="1" fill="none" stroke="currentColor" stroke-width="1.35" />
-                <rect x="1" y="7.8" width="7.2" height="5.2" rx="1" fill="none" stroke="currentColor" stroke-width="1.35" />
-                <rect x="9.8" y="7.8" width="7.2" height="5.2" rx="1" fill="none" stroke="currentColor" stroke-width="1.35" />
-              </template>
-              <template v-else-if="opt.id === '2x3'">
-                <rect x="1" y="1" width="4.5" height="5.2" rx="0.8" fill="none" stroke="currentColor" stroke-width="1.2" />
-                <rect x="6.75" y="1" width="4.5" height="5.2" rx="0.8" fill="none" stroke="currentColor" stroke-width="1.2" />
-                <rect x="12.5" y="1" width="4.5" height="5.2" rx="0.8" fill="none" stroke="currentColor" stroke-width="1.2" />
-                <rect x="1" y="7.8" width="4.5" height="5.2" rx="0.8" fill="none" stroke="currentColor" stroke-width="1.2" />
-                <rect x="6.75" y="7.8" width="4.5" height="5.2" rx="0.8" fill="none" stroke="currentColor" stroke-width="1.2" />
-                <rect x="12.5" y="7.8" width="4.5" height="5.2" rx="0.8" fill="none" stroke="currentColor" stroke-width="1.2" />
-              </template>
-              <template v-else>
-                <rect x="1" y="1" width="3.2" height="5.2" rx="0.6" fill="none" stroke="currentColor" stroke-width="1.15" />
-                <rect x="5.25" y="1" width="3.2" height="5.2" rx="0.6" fill="none" stroke="currentColor" stroke-width="1.15" />
-                <rect x="9.5" y="1" width="3.2" height="5.2" rx="0.6" fill="none" stroke="currentColor" stroke-width="1.15" />
-                <rect x="13.8" y="1" width="3.2" height="5.2" rx="0.6" fill="none" stroke="currentColor" stroke-width="1.15" />
-                <rect x="1" y="7.8" width="3.2" height="5.2" rx="0.6" fill="none" stroke="currentColor" stroke-width="1.15" />
-                <rect x="5.25" y="7.8" width="3.2" height="5.2" rx="0.6" fill="none" stroke="currentColor" stroke-width="1.15" />
-                <rect x="9.5" y="7.8" width="3.2" height="5.2" rx="0.6" fill="none" stroke="currentColor" stroke-width="1.15" />
-                <rect x="13.8" y="7.8" width="3.2" height="5.2" rx="0.6" fill="none" stroke="currentColor" stroke-width="1.15" />
-              </template>
-            </svg>
+            <TopologyGlyph :topology="opt.id" class="layout-grid-btn__icon" />
           </button>
         </BaseTooltip>
       </div>
@@ -194,6 +116,11 @@
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
   import { LAYOUT_MENU, useLayouts } from '@vue-src/composables/chart/useLayouts.js'
   import {
+    type ChartSyncFlags,
+    MULTI_CHART_GRID_KEY,
+    MULTI_CHART_TOPOLOGIES,
+  } from '@vue-src/features/multi-chart/multiChartGrid.js'
+  import {
     IconArrowsHorizontal,
     IconClock,
     IconCopy,
@@ -204,13 +131,9 @@
     IconTarget,
     IconTrash,
   } from '@vue-src/icons/index.js'
-  import {
-    type ChartSyncFlags,
-    MULTI_CHART_GRID_KEY,
-    MULTI_CHART_TOPOLOGIES,
-  } from '@vue-src/features/multi-chart/multiChartGrid.js'
   import { computed, inject, toRef } from 'vue'
   import LayoutNameDialog from './LayoutNameDialog.vue'
+  import TopologyGlyph from './TopologyGlyph.vue'
 
   const SYNC_GROUP_ID = 'multi-chart-sync'
   const SYNC_ITEMS: ReadonlyArray<{ id: keyof ChartSyncFlags; label: string }> = [

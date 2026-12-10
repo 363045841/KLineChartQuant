@@ -10,18 +10,55 @@ import type {
   MultiChartGridController,
   MultiChartGridPersistence,
   MultiChartTopology,
+  TopologyGrid,
   TopologyOption,
+  VisibleFrameGeometry,
 } from '../types.js'
 
-/** 标准分屏宫格模板清单。 */
+/** 标准分屏宫格模板清单；网格是唯一拓扑描述，窗格数由网格派生。 */
 export const MULTI_CHART_TOPOLOGIES: ReadonlyArray<TopologyOption> = Object.freeze([
-  { id: '1x1', label: '单图布局 (1)', shortLabel: '1', paneCount: 1 },
-  { id: '1x2', label: '双图并列 (1×2)', shortLabel: '1×2', paneCount: 2 },
-  { id: '2x1', label: '双图上下 (2×1)', shortLabel: '2×1', paneCount: 2 },
-  { id: '1+2', label: '主副三图 (1+2)', shortLabel: '1+2', paneCount: 3 },
-  { id: '2x2', label: '四宫格 (2×2)', shortLabel: '2×2', paneCount: 4 },
-  { id: '2x3', label: '六宫格 (2×3)', shortLabel: '2×3', paneCount: 6 },
-  { id: '2x4', label: '八宫格 (2×4)', shortLabel: '2×4', paneCount: 8 },
+  {
+    id: '1x1',
+    label: '单图布局 (1)',
+    shortLabel: '1',
+    grid: { columns: 1, rows: 1, primaryRowSpan: 1 },
+  },
+  {
+    id: '1x2',
+    label: '双图并列 (1×2)',
+    shortLabel: '1×2',
+    grid: { columns: 2, rows: 1, primaryRowSpan: 1 },
+  },
+  {
+    id: '2x1',
+    label: '双图上下 (2×1)',
+    shortLabel: '2×1',
+    grid: { columns: 1, rows: 2, primaryRowSpan: 1 },
+  },
+  {
+    id: '1+2',
+    label: '主副三图 (1+2)',
+    shortLabel: '1+2',
+    grid: { columns: 2, rows: 2, primaryRowSpan: 2 },
+  },
+  {
+    id: '2x2',
+    label: '四宫格 (2×2)',
+    shortLabel: '2×2',
+    grid: { columns: 2, rows: 2, primaryRowSpan: 1 },
+  },
+  {
+    id: '2x3',
+    label: '六宫格 (2×3)',
+    shortLabel: '2×3',
+    grid: { columns: 3, rows: 2, primaryRowSpan: 1 },
+  },
+  {
+    id: '2x4',
+    label: '八宫格 (2×4)',
+    shortLabel: '2×4',
+    grid: { columns: 4, rows: 2, primaryRowSpan: 1 },
+  },
 ])
 
 /** 多周期共振默认副窗格周期序列（60m -> 15m -> 周线 -> 5m -> 30m -> 4h -> 月线）。 */
@@ -46,6 +83,11 @@ export const DEFAULT_CHART_SYNC_FLAGS: ChartSyncFlags = Object.freeze({
 /** 判断输入是否为合法的宫格拓扑标识。 */
 export function isMultiChartTopology(value: unknown): value is MultiChartTopology {
   return MULTI_CHART_TOPOLOGIES.some((item) => item.id === value)
+}
+
+/** 由网格派生窗格总数：主图跨 rowSpan 行时少占一个槽位。 */
+export function topologyPaneCount(grid: TopologyGrid): number {
+  return grid.columns * grid.rows - (grid.primaryRowSpan - 1)
 }
 
 /**
@@ -81,6 +123,37 @@ export function findNearestVisibleTimestampIndex(
 }
 
 /**
+ * 把广播时间戳映射为目标窗格当前可见的绝对逻辑索引。
+ *
+ * 直接用帧几何的数据对象遍历，避免每次 hover 都为整段序列生成时间戳数组。
+ *
+ * @param geometry 目标窗格已提交的帧几何；未就绪时为 `null`
+ * @param timestamp 源窗格广播的毫秒时间戳；`null` 表示清空
+ * @returns 可交给 `lockCrosshairAt` 的绝对索引；无法映射时为 `null`
+ */
+export function findNearestVisibleFrameIndex(
+  geometry: VisibleFrameGeometry | null,
+  timestamp: number | null,
+): number | null {
+  if (!geometry || timestamp === null || !Number.isFinite(timestamp)) return null
+  const count = geometry.kLineCenters.length
+  const { start } = geometry.range
+  if (count <= 0) return null
+  let bestIdx = -1
+  let bestDiff = Number.POSITIVE_INFINITY
+  for (let i = 0; i < count; i++) {
+    const ts = geometry.data[start + i]?.timestamp
+    if (ts === undefined) continue
+    const diff = Math.abs(ts - timestamp)
+    if (diff < bestDiff) {
+      bestDiff = diff
+      bestIdx = i
+    }
+  }
+  return bestIdx < 0 ? null : start + bestIdx
+}
+
+/**
  * 创建框架无关的多图分屏状态协调器。
  *
  * @param persistence 可选外部持久化适配器
@@ -112,9 +185,18 @@ export function createMultiChartGridController(
   const maximizedCellId = createSignal<string | null>(null)
   const crosshairBroadcast = createSignal<CrosshairTimestampBroadcast | null>(null)
 
-  const paneCount = computed(
-    () => MULTI_CHART_TOPOLOGIES.find((item) => item.id === topology())?.paneCount ?? 1,
-  )
+  /** 拓扑的网格描述只从常量表读取一次，不在控制器里另存一份。 */
+  function topologyGrid(id: MultiChartTopology): TopologyGrid {
+    return (
+      MULTI_CHART_TOPOLOGIES.find((item) => item.id === id)?.grid ?? {
+        columns: 1,
+        rows: 1,
+        primaryRowSpan: 1,
+      }
+    )
+  }
+
+  const paneCount = computed(() => topologyPaneCount(topologyGrid(topology())))
   const secondaryCellIds = computed<ReadonlyArray<string>>(() => {
     const count = paneCount()
     if (count <= 1) return []
@@ -133,7 +215,7 @@ export function createMultiChartGridController(
     batch(() => {
       topology.set(next)
       maximizedCellId.set(null)
-      const maxIdx = (MULTI_CHART_TOPOLOGIES.find((item) => item.id === next)?.paneCount ?? 1) - 1
+      const maxIdx = topologyPaneCount(topologyGrid(next)) - 1
       const curMatch = /^cell-(\d+)$/.exec(activeCellId.peek())
       if (curMatch && Number(curMatch[1]) > maxIdx) {
         activeCellId.set('cell-0')
@@ -157,14 +239,21 @@ export function createMultiChartGridController(
     persistSnapshot()
   }
 
+  /** 焦点格必须是已存在的 `cell-N`；越界 id 直接忽略，避免把路由指向不存在的窗格。 */
   function focusCell(cellId: string): void {
-    if (!cellId.trim()) return
+    if (!/^cell-\d+$/.test(cellId)) return
+    const index = Number(cellId.slice('cell-'.length))
+    if (index < 0 || index >= paneCount.peek()) return
     activeCellId.set(cellId)
   }
 
+  /** 最大化只允许当前拓扑内的窗格；未知 id 忽略。 */
   function toggleMaximize(cellId?: string): void {
     if (paneCount.peek() <= 1) return
     const target = cellId ?? activeCellId.peek()
+    if (!/^cell-\d+$/.test(target)) return
+    const index = Number(target.slice('cell-'.length))
+    if (index < 0 || index >= paneCount.peek()) return
     maximizedCellId.set(maximizedCellId.peek() === target ? null : target)
   }
 

@@ -28,6 +28,8 @@ function projectFrame(kWidth: number, dpr: number, items = data) {
       scrollLeft: viewSnapshot.scroll, dpr,
     },
     data: items,
+    range: { start: viewSnapshot.range.start, end: viewSnapshot.range.end },
+    kLineCenters: viewSnapshot.centers,
   }
 }
 

@@ -510,6 +510,8 @@ export class ChartRenderer {
                   viewSnapshot: frame.viewSnapshot,
                   viewport: frame.vp,
                   data: frame.data,
+                  range: frame.range,
+                  kLineCenters: frame.kLineCenters,
                 })
             : null
         return {

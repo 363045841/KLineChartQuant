@@ -57,11 +57,12 @@ export type {
 } from '@363045841yyt/klinechart-core'
 export {
   createMultiChartGridController,
+  findNearestVisibleFrameIndex,
   findNearestVisibleTimestampIndex,
   INSTANCE_MOVE_KIND,
   MULTI_CHART_TOPOLOGIES,
-  objectAxisId,
   SECONDARY_DEFAULT_PERIODS,
+  topologyPaneCount,
 } from '@363045841yyt/klinechart-core'
 
 // ---------------------------------------------------------------------------

@@ -1,19 +1,20 @@
 /**
  * 分屏副窗格生命周期与联动 composable：
  * - 共享主图 MarketRuntime 连接池与行情缓存，默认启用 canvas 后端控制 WebGL 上下文开销；
- * - 协调品种联动、周期联动、可视时间范围联动及基于时间戳的十字线对齐。
+ * - 协调品种联动、周期联动、可视时间范围联动及基于时间戳的十字线对齐；
+ * - 十字线复用引擎的锁定竖线，不在宿主层自绘 DOM 线。
  */
 import {
   createChartController,
-  findNearestVisibleTimestampIndex,
+  findNearestVisibleFrameIndex,
   formatLegendPrice,
-  type KLineData,
   type MarketRuntime,
+  type RendererBackend,
   type SymbolSpec,
 } from '@363045841yyt/klinechart-core'
-import { type ChartController, MAIN_PANE_ID } from '@363045841yyt/klinechart-core/controllers'
+import type { ChartController } from '@363045841yyt/klinechart-core/controllers'
 import { bindChartInput } from '@363045841yyt/klinechart-core/input'
-import { KLinePeriod } from '@363045841yyt/klinechart-core/market-data'
+import { isKLinePeriod, KLinePeriod } from '@363045841yyt/klinechart-core/market-data'
 import type { SymbolLogoInput } from '@vue-src/components/symbol/logo/types.js'
 import { useControllerSignal } from '@vue-src/composables/chart/useControllerSignal.js'
 import type { CrosshairTimestampBroadcast } from '@vue-src/features/multi-chart/multiChartGrid.js'
@@ -36,6 +37,7 @@ export interface SecondaryChartPaneProps {
   readonly primarySpec: SymbolSpec | null
   readonly defaultPeriod: KLinePeriod
   readonly theme: 'light' | 'dark'
+  readonly rendererBackend: RendererBackend
   readonly focused: boolean
   readonly maximized: boolean
   readonly syncSymbol: boolean
@@ -53,23 +55,25 @@ export interface SecondaryChartPaneCallbacks {
   onCrosshairMove(cellId: string, timestamp: number | null): void
 }
 
-function isSupportedKLinePeriod(
-  supported: ReadonlyArray<KLinePeriod>,
-  candidate: string | undefined,
-): candidate is KLinePeriod {
-  return candidate !== undefined && supported.some((item) => item === candidate)
+/** 周期值是否属于该品种支持的周期集合。 */
+function isSupportedPeriod(
+  supported: ReadonlyArray<string> | undefined,
+  candidate: KLinePeriod,
+): boolean {
+  return supported === undefined || supported.length === 0 || supported.includes(candidate)
 }
 
-function toKLinePeriodOrFallback(
-  candidate: string | undefined,
-  fallback: KLinePeriod,
-): KLinePeriod {
-  const allPeriods: ReadonlyArray<KLinePeriod> = Object.values(KLinePeriod)
-  return isSupportedKLinePeriod(allPeriods, candidate) ? candidate : fallback
+/** 只接受已知周期；外部 spec 带未知字符串时保留当前周期。 */
+function resolvePeriod(value: string | undefined, fallback: KLinePeriod): KLinePeriod {
+  return value !== undefined && isKLinePeriod(value) ? value : fallback
 }
 
 /**
  * 挂载并管理单个分屏副窗格实例。
+ *
+ * @param props 窗格声明
+ * @param domRefs 宿主提供的图表 DOM 挂点
+ * @param callbacks 主工作台回调
  */
 export function useSecondaryChartPane(
   props: SecondaryChartPaneProps,
@@ -89,7 +93,6 @@ export function useSecondaryChartPane(
     () => [],
   )
   const localPeriod = ref<KLinePeriod>(props.defaultPeriod)
-  const syncedCrosshairX = ref<number | null>(null)
   const syncedBarSummary = ref('')
 
   const effectiveRightAxis = useControllerSignal(
@@ -99,15 +102,14 @@ export function useSecondaryChartPane(
   )
   const rightAxisWidthPx = computed(() => Math.max(56, effectiveRightAxis.value))
 
-  let frameGeometryCache: {
-    centers: readonly number[]
-    start: number
-    bars: readonly KLineData[]
-    timestamps: readonly number[]
-  } | null = null
   let disposeInput: (() => void) | null = null
   const unsubs: Array<() => void> = []
   let disposed = false
+  /** 当前竖线锁是否由同步写入；卸载或关闭联动时只回收自己写入的锁。 */
+  let syncedLockActive = false
+  /** 已写入的逻辑索引与时间戳；帧几何重复提交时避免重复触发重绘。 */
+  let syncedIndex: number | null = null
+  let syncedTimestamp: number | null = null
 
   const activeSpec = computed<SymbolSpec | null>(
     () => controllerSymbols.value[0] ?? props.primarySpec ?? null,
@@ -128,68 +130,87 @@ export function useSecondaryChartPane(
     }
   })
   const paneLabel = computed(() => `${symbolCode.value} ${localPeriod.value}`)
+  /** 顶栏快捷周期只展示该品种实际支持的项，避免点击后静默换周期。 */
+  const supportedPeriods = computed<ReadonlyArray<string> | null>(() => {
+    const periods = activeInstrument.value?.capabilities?.bars?.periods
+    return periods && periods.length > 0 ? periods : null
+  })
 
-  function resolveCompatiblePeriod(base: SymbolSpec | null, desired: KLinePeriod): KLinePeriod {
-    const supported = base?.instrument?.capabilities?.bars?.periods
-    if (!supported || supported.length === 0 || supported.includes(desired)) {
-      return desired
-    }
-    return supported[0] ?? KLinePeriod.Daily
-  }
+  const frameGeometry = useControllerSignal(
+    localController,
+    (ctrl) => ctrl.frameGeometry,
+    () => null,
+  )
 
+  /** 不支持的目标周期返回 null；调用方不再静默落到“第一个支持周期”。 */
   function buildTargetSpec(base: SymbolSpec | null, period: KLinePeriod): SymbolSpec | null {
     if (!base) return null
-    return {
-      ...base,
-      period: resolveCompatiblePeriod(base, period),
-    }
+    const supported = base.instrument?.capabilities?.bars?.periods
+    return isSupportedPeriod(supported, period) ? { ...base, period } : null
   }
 
   async function applySpec(next: SymbolSpec | null): Promise<void> {
     const ctrl = localController.value
     if (!ctrl || !next) return
-    localPeriod.value = toKLinePeriodOrFallback(next.period, localPeriod.value)
-    await ctrl.setPrimaryMarket(next)
+    localPeriod.value = resolvePeriod(next.period, localPeriod.value)
+    try {
+      await ctrl.setPrimaryMarket(next)
+    } catch {
+      // 数据失败由 controller 的 dataError 呈现，副窗格不重复维护错误态。
+    }
   }
 
   function selectPeriod(period: KLinePeriod): void {
-    const base = activeSpec.value
-    const nextSpec = buildTargetSpec(base, period)
-    localPeriod.value = toKLinePeriodOrFallback(nextSpec?.period, period)
+    const nextSpec = buildTargetSpec(activeSpec.value, period)
+    if (!nextSpec) return
+    localPeriod.value = period
     void applySpec(nextSpec)
-    callbacks.onPeriodChange(localPeriod.value)
+    callbacks.onPeriodChange(period)
   }
 
-  function recomputeSyncedCrosshair(): void {
+  function releaseSyncedCrosshair(): void {
+    if (!syncedLockActive) return
+    syncedLockActive = false
+    syncedIndex = null
+    syncedTimestamp = null
+    localController.value?.unlockCrosshair()
+  }
+
+  /** 把广播时间戳映射成可见索引，并用引擎的锁定竖线显示；同时刷新窗格读数。 */
+  function syncCrosshair(): void {
+    const controller = localController.value
     const broadcast = props.crosshairBroadcast
     if (
+      !controller ||
       !props.syncCrosshair ||
       !broadcast ||
-      broadcast.sourceCellId === props.cellId ||
-      !frameGeometryCache ||
-      frameGeometryCache.centers.length === 0
+      broadcast.sourceCellId === props.cellId
     ) {
-      syncedCrosshairX.value = null
+      releaseSyncedCrosshair()
       syncedBarSummary.value = ''
       return
     }
-    const { centers, start, bars, timestamps } = frameGeometryCache
-    const bestVisibleIdx = findNearestVisibleTimestampIndex(
-      timestamps,
-      start,
-      centers.length,
-      broadcast.timestamp,
-    )
-    if (bestVisibleIdx < 0) {
-      syncedCrosshairX.value = null
+    const index = findNearestVisibleFrameIndex(frameGeometry.value, broadcast.timestamp)
+    if (index === null) {
+      releaseSyncedCrosshair()
       syncedBarSummary.value = ''
       return
     }
-    const matchedBar = bars[start + bestVisibleIdx]
-    const center = centers[bestVisibleIdx]
-    syncedCrosshairX.value = center !== undefined ? Math.round(center) : null
-    syncedBarSummary.value = matchedBar ? formatLegendPrice(matchedBar.close) : ''
+    if (!syncedLockActive || syncedIndex !== index || syncedTimestamp !== broadcast.timestamp) {
+      if (controller.lockCrosshairAt(index)) {
+        syncedLockActive = true
+        syncedIndex = index
+        syncedTimestamp = broadcast.timestamp
+      }
+    }
+    const bar = frameGeometry.value?.data[index]
+    const close = bar && 'close' in bar ? bar.close : bar?.price
+    syncedBarSummary.value = close === undefined ? '' : formatLegendPrice(close)
   }
+
+  watch([() => props.crosshairBroadcast, frameGeometry, () => props.syncCrosshair], syncCrosshair, {
+    immediate: true,
+  })
 
   function onPointerLeave(): void {
     callbacks.onCrosshairMove(props.cellId, null)
@@ -205,10 +226,10 @@ export function useSecondaryChartPane(
 
     const desiredInitial =
       props.syncInterval && props.primarySpec?.period
-        ? toKLinePeriodOrFallback(props.primarySpec.period, props.defaultPeriod)
+        ? resolvePeriod(props.primarySpec.period, props.defaultPeriod)
         : props.defaultPeriod
     const initialSpec = buildTargetSpec(props.primarySpec, desiredInitial)
-    localPeriod.value = toKLinePeriodOrFallback(initialSpec?.period, desiredInitial)
+    localPeriod.value = resolvePeriod(initialSpec?.period, desiredInitial)
 
     const ctrl = await createChartController({
       container,
@@ -223,7 +244,7 @@ export function useSecondaryChartPane(
       layoutRestore: false,
       layoutStorageId: `multi-pane-${props.cellId}`,
       settings: {
-        rendererBackend: 'canvas',
+        rendererBackend: props.rendererBackend,
         theme: props.theme,
       },
     })
@@ -231,6 +252,8 @@ export function useSecondaryChartPane(
       await ctrl.dispose()
       return
     }
+    // 副窗格是纯展示实例：不参与工作台布局归档，也不写入隐藏归档。
+    void ctrl.setLayoutAutoSave({ enabled: false }).catch(() => {})
     localController.value = ctrl
     disposeInput = bindChartInput(ctrl, {
       surface: container,
@@ -242,33 +265,10 @@ export function useSecondaryChartPane(
     }
     callbacks.onControllerReady(props.cellId, ctrl)
 
-    ctrl.useRenderer({
-      id: `sync-probe-${props.cellId}`,
-      role: 'overlay',
-      pane: MAIN_PANE_ID,
-      z: 0,
-      visible: true,
-      paint: (ctx) => {
-        const bars = (ctx.data as readonly KLineData[]).slice()
-        frameGeometryCache = {
-          centers: ctx.kLineCenters.slice(),
-          start: ctx.range.start,
-          bars,
-          timestamps: bars.map((bar) => bar.timestamp),
-        }
-        recomputeSyncedCrosshair()
-      },
-      dispose: () => {
-        frameGeometryCache = null
-      },
-    })
-
     unsubs.push(
       ctrl.symbols.subscribe(() => {
         const currentPeriod = ctrl.symbols.peek()[0]?.period
-        if (currentPeriod) {
-          localPeriod.value = toKLinePeriodOrFallback(currentPeriod, localPeriod.value)
-        }
+        if (currentPeriod) localPeriod.value = resolvePeriod(currentPeriod, localPeriod.value)
       }),
       ctrl.interactionState.subscribe(() => {
         const snap = ctrl.interactionState.peek()
@@ -298,22 +298,16 @@ export function useSecondaryChartPane(
       if (!existing || props.syncSymbol) {
         const period =
           props.syncInterval && nextPrimary.period
-            ? toKLinePeriodOrFallback(nextPrimary.period, localPeriod.value)
+            ? resolvePeriod(nextPrimary.period, localPeriod.value)
             : localPeriod.value
         void applySpec(buildTargetSpec(nextPrimary, period))
       } else if (props.syncInterval && nextPrimary.period) {
-        const period = toKLinePeriodOrFallback(nextPrimary.period, localPeriod.value)
-        if (period !== localPeriod.value) {
-          void applySpec(buildTargetSpec(existing, period))
+        const period = resolvePeriod(nextPrimary.period, localPeriod.value)
+        const nextSpec = buildTargetSpec(existing, period)
+        if (nextSpec && period !== localPeriod.value) {
+          void applySpec(nextSpec)
         }
       }
-    },
-  )
-
-  watch(
-    () => props.crosshairBroadcast,
-    () => {
-      recomputeSyncedCrosshair()
     },
   )
 
@@ -327,6 +321,7 @@ export function useSecondaryChartPane(
 
   onBeforeUnmount(() => {
     disposed = true
+    releaseSyncedCrosshair()
     disposeInput?.()
     disposeInput = null
     for (const unsub of unsubs) unsub()
@@ -340,12 +335,12 @@ export function useSecondaryChartPane(
   return {
     localPeriod,
     rightAxisWidthPx,
-    syncedCrosshairX,
     syncedBarSummary,
     symbolCode,
     symbolName,
     avatarSymbol,
     paneLabel,
+    supportedPeriods,
     selectPeriod,
     onPointerLeave,
   }

@@ -1,12 +1,15 @@
 /**
  * MultiChartGridController 契约测试：覆盖 1/2/3/4/6/8 宫格切换、超界焦点回落、
- * 单格最大化、持久化恢复及跨周期时间戳最近邻槽位对齐。
+ * 单格最大化、持久化恢复、拓扑网格派生及跨周期时间戳最近邻槽位对齐。
  */
 import { describe, expect, it } from 'vitest'
 import {
   createMultiChartGridController,
+  findNearestVisibleFrameIndex,
   findNearestVisibleTimestampIndex,
+  MULTI_CHART_TOPOLOGIES,
   type MultiChartGridSnapshot,
+  topologyPaneCount,
 } from '../index'
 
 describe('createMultiChartGridController', () => {
@@ -43,6 +46,26 @@ describe('createMultiChartGridController', () => {
     expect(grid.activeCellId()).toBe('cell-0')
   })
 
+  it('每个拓扑的窗格数只由网格派生，主图跨行不额外占槽', () => {
+    const grid = createMultiChartGridController()
+    for (const option of MULTI_CHART_TOPOLOGIES) {
+      const { columns, rows, primaryRowSpan } = option.grid
+      expect(topologyPaneCount(option.grid)).toBe(columns * rows - (primaryRowSpan - 1))
+      grid.setTopology(option.id)
+      expect(grid.paneCount()).toBe(topologyPaneCount(option.grid))
+      expect(grid.secondaryCellIds()).toHaveLength(grid.paneCount() - 1)
+    }
+  })
+
+  it('越界的焦点格与最大化请求被忽略', () => {
+    const grid = createMultiChartGridController()
+    grid.setTopology('1x2')
+    grid.focusCell('cell-9')
+    expect(grid.activeCellId()).toBe('cell-0')
+    grid.toggleMaximize('cell-9')
+    expect(grid.maximizedCellId()).toBeNull()
+  })
+
   it('维护四项联动开关，关闭十字线联动时立即清空广播并支持按时间戳最近邻对齐', () => {
     const grid = createMultiChartGridController()
     grid.broadcastCrosshair('cell-1', 1_760_000_000_000)
@@ -59,5 +82,24 @@ describe('createMultiChartGridController', () => {
     const timestamps = [1_000, 2_000, 5_000, 9_000, 14_000]
     expect(findNearestVisibleTimestampIndex(timestamps, 1, 3, 5_400)).toBe(1)
     expect(findNearestVisibleTimestampIndex(timestamps, 1, 3, 8_600)).toBe(2)
+  })
+
+  it('把广播时间戳映射为帧几何内的绝对逻辑索引', () => {
+    const geometry = {
+      range: { start: 2, end: 5 },
+      kLineCenters: [0, 0, 0],
+      data: [
+        { timestamp: 1_000 },
+        { timestamp: 2_000 },
+        { timestamp: 3_000 },
+        { timestamp: 4_000 },
+        { timestamp: 5_000 },
+        { timestamp: 6_000 },
+      ],
+    }
+    // 可见窗口是 3_000..5_000：3_600 最近 4_000（绝对索引 3）
+    expect(findNearestVisibleFrameIndex(geometry, 3_600)).toBe(3)
+    expect(findNearestVisibleFrameIndex(geometry, null)).toBeNull()
+    expect(findNearestVisibleFrameIndex(null, 3_600)).toBeNull()
   })
 })

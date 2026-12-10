@@ -29,6 +29,7 @@
           class="secondary-chart-pane__period"
           :class="{ 'is-active': localPeriod === p.value }"
           :aria-pressed="localPeriod === p.value"
+          :disabled="supportedPeriods !== null && !supportedPeriods.includes(p.value)"
           @click.stop="selectPeriod(p.value)"
         >
           {{ p.label }}
@@ -44,8 +45,8 @@
             :label="maximized ? '还原多图宫格' : '最大化此窗格'"
             @click.stop="emit('toggle-maximize')"
           >
-            <IconTablerMinimize v-if="maximized" aria-hidden="true" />
-            <IconTablerMaximize v-else aria-hidden="true" />
+            <IconMinimize v-if="maximized" aria-hidden="true" />
+            <IconMaximize v-else aria-hidden="true" />
           </BaseIconButton>
         </BaseTooltip>
       </div>
@@ -69,12 +70,6 @@
         :style="{ width: `${rightAxisWidthPx}px` }"
         aria-label="价格轴"
       />
-      <div
-        v-if="syncedCrosshairX !== null"
-        class="secondary-chart-pane__sync-line"
-        :style="{ transform: `translateX(${syncedCrosshairX}px)` }"
-        aria-hidden="true"
-      />
     </div>
   </section>
 </template>
@@ -90,9 +85,8 @@
     type SecondaryChartPaneProps,
     useSecondaryChartPane,
   } from '@vue-src/composables/chart/useSecondaryChartPane.js'
+  import { IconMaximize, IconMinimize } from '@vue-src/icons/index.js'
   import { shallowRef } from 'vue'
-  import IconTablerMaximize from '~icons/tabler/maximize'
-  import IconTablerMinimize from '~icons/tabler/minimize'
 
   const props = defineProps<SecondaryChartPaneProps>()
 
@@ -113,12 +107,12 @@
   const {
     localPeriod,
     rightAxisWidthPx,
-    syncedCrosshairX,
     syncedBarSummary,
     symbolCode,
     symbolName,
     avatarSymbol,
     paneLabel,
+    supportedPeriods,
     selectPeriod,
     onPointerLeave,
   } = useSecondaryChartPane(
@@ -142,6 +136,7 @@
   .secondary-chart-pane {
     position: relative;
     display: flex;
+    flex: 1 1 auto;
     flex-direction: column;
     min-width: 0;
     min-height: 0;
@@ -208,6 +203,11 @@
   .secondary-chart-pane__period:hover {
     color: var(--klc-color-ui-text);
     background: var(--klc-color-ui-hover);
+  }
+
+  .secondary-chart-pane__period:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
   }
 
   .secondary-chart-pane__period.is-active {
@@ -282,17 +282,5 @@
     min-height: 0;
     touch-action: none;
     user-select: none;
-  }
-
-  .secondary-chart-pane__sync-line {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    width: 0;
-    border-left: 1px dashed var(--klc-color-ui-accent);
-    opacity: 0.72;
-    pointer-events: none;
-    z-index: var(--klc-z-index-chart-overlay);
   }
 </style>

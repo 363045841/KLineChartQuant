@@ -7,6 +7,18 @@ import type { ReadonlySignal } from '@/foundation/reactivity/index.js'
 /** 受支持的同屏分屏宫格拓扑标识。 */
 export type MultiChartTopology = '1x1' | '1x2' | '2x1' | '1+2' | '2x2' | '2x3' | '2x4'
 
+/**
+ * 一套宫格的网格描述；主图固定在左上角，其余窗格按行优先自动填充。
+ *
+ * 窗格总数由 `columns * rows - (primaryRowSpan - 1)` 派生，不再单独声明。
+ */
+export interface TopologyGrid {
+  readonly columns: number
+  readonly rows: number
+  /** 主图占用的行数；`1+2` 为 2，其余为 1。 */
+  readonly primaryRowSpan: number
+}
+
 /** 跨窗格选择性联动开关集合。 */
 export interface ChartSyncFlags {
   readonly symbol: boolean
@@ -21,12 +33,19 @@ export interface CrosshairTimestampBroadcast {
   readonly timestamp: number
 }
 
-/** 单个分屏宫格模板的展示与容量元数据。 */
+/** 帧几何的最小结构；与 ChartFrameGeometry 结构兼容，组件层不依赖渲染模块。 */
+export interface VisibleFrameGeometry {
+  readonly range: { readonly start: number; readonly end: number }
+  readonly kLineCenters: ReadonlyArray<number>
+  readonly data: ReadonlyArray<{ readonly timestamp: number }>
+}
+
+/** 单个分屏宫格模板的展示与网格元数据。 */
 export interface TopologyOption {
   readonly id: MultiChartTopology
   readonly label: string
   readonly shortLabel: string
-  readonly paneCount: number
+  readonly grid: TopologyGrid
 }
 
 /** 可持久化的分屏拓扑与同步配置快照。 */
