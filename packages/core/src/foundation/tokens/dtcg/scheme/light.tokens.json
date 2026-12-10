@@ -9,14 +9,14 @@
       },
       "surface": {
         "$type": "color",
-        "$value": { "colorSpace": "srgb", "components": [0.9765, 0.9765, 0.9765], "hex": "#F9F9F9" }
+        "$value": { "colorSpace": "srgb", "components": [0.9686, 0.9725, 0.9843], "hex": "#F7F8FB" }
       },
       "surroundBackground": {
         "$type": "color",
         "$value": {
           "colorSpace": "srgb",
-          "components": [0.9686, 0.9686, 0.9686],
-          "hex": "#F7F7F7"
+          "components": [0.9451, 0.9529, 0.9686],
+          "hex": "#F1F3F7"
         },
         "$description": "图表周围的工作区背景：标题栏、工具栏、侧边栏与面板外壳。"
       },
@@ -34,8 +34,8 @@
         "$type": "color",
         "$value": {
           "colorSpace": "srgb",
-          "components": [0.9686, 0.9686, 0.9686],
-          "hex": "#F7F7F7"
+          "components": [0.9451, 0.9529, 0.9686],
+          "hex": "#F1F3F7"
         },
         "$description": "输入区域的常驻背景，包含组合式数值输入框。"
       },
@@ -53,24 +53,24 @@
       },
       "controlBackground": {
         "$type": "color",
-        "$value": { "colorSpace": "srgb", "components": [0.9569, 0.9569, 0.9569], "hex": "#F4F4F4" }
+        "$value": { "colorSpace": "srgb", "components": [0.9098, 0.9255, 0.949], "hex": "#E8ECF2" }
       },
       "hover": {
         "$type": "color",
         "$value": {
           "colorSpace": "srgb",
-          "components": [0, 0, 0],
-          "alpha": 0.0392,
-          "hex": "#000000"
+          "components": [0.0588, 0.0902, 0.1647],
+          "alpha": 0.051,
+          "hex": "#0F172A"
         },
-        "$description": "黑色 3.9%：叠在任意表面色上都成立，不随背景换配方（参考 Vercel Light 的 interactive.hover #0000000a）。"
+        "$description": "冷石板黑 5.1%：叠在任意浅色表面上都清晰可辨且保持冷调技术质感。"
       },
       "selected": {
         "$type": "color",
         "$value": {
           "colorSpace": "srgb",
-          "components": [0.8941, 0.8941, 0.8941],
-          "hex": "#E4E4E4"
+          "components": [0.8863, 0.902, 0.9333],
+          "hex": "#E2E6EE"
         },
         "$description": "列表、菜单与导航的当前项底色；低强调常驻层，控件开关用 active。"
       },
@@ -126,46 +126,46 @@
         "$type": "color",
         "$value": {
           "colorSpace": "srgb",
-          "components": [0.0902, 0.0902, 0.0902],
+          "components": [0.0588, 0.0745, 0.102],
           "alpha": 0.55,
-          "hex": "#171717"
+          "hex": "#0F131A"
         },
-        "$description": "box-shadow 聚焦环：55% 墨黑，对白底约 4:1，满足非文本 3:1；组件不得再用 accent 百分比现算。"
+        "$description": "box-shadow 聚焦环：55% 冷墨黑，对白底满足非文本 3:1；组件不得再用 accent 百分比现算。"
       },
       "border": {
         "$type": "color",
         "$value": {
           "colorSpace": "srgb",
-          "components": [0, 0, 0],
-          "alpha": 0.0745,
-          "hex": "#000000"
+          "components": [0.0588, 0.0902, 0.1647],
+          "alpha": 0.0902,
+          "hex": "#0F172A"
         },
-        "$description": "黑色 7.5%：中性描边，压在白底上接近 Vercel Light 的 interactive.border #00000013。"
+        "$description": "冷石板黑 9.0%：克制的画布与轴线细描边，不制造多余框线感。"
       },
       "borderStrong": {
         "$type": "color",
-        "$value": { "colorSpace": "srgb", "components": [0.549, 0.549, 0.549], "hex": "#8C8C8C" }
+        "$value": { "colorSpace": "srgb", "components": [0.3922, 0.4549, 0.5451], "hex": "#64748B" }
       },
       "text": {
         "$type": "color",
-        "$value": { "colorSpace": "srgb", "components": [0.1922, 0.1922, 0.1922], "hex": "#313131" }
+        "$value": { "colorSpace": "srgb", "components": [0.0667, 0.0824, 0.1098], "hex": "#11151C" }
       },
       "textSoft": {
         "$type": "color",
-        "$value": { "colorSpace": "srgb", "components": [0.4235, 0.4235, 0.4235], "hex": "#6C6C6C" }
+        "$value": { "colorSpace": "srgb", "components": [0.3647, 0.4, 0.4667], "hex": "#5D6677" }
       },
       "muted": {
         "$type": "color",
-        "$value": { "colorSpace": "srgb", "components": [0.4, 0.4, 0.4], "hex": "#666666" }
+        "$value": { "colorSpace": "srgb", "components": [0.2941, 0.3255, 0.3882], "hex": "#4B5363" }
       },
       "accent": {
         "$type": "color",
         "$value": {
           "colorSpace": "srgb",
-          "components": [0.0902, 0.0902, 0.0902],
-          "hex": "#171717"
+          "components": [0.0588, 0.0745, 0.102],
+          "hex": "#0F131A"
         },
-        "$description": "浅色唯一的交互强调色取墨黑：交易界面里蓝色与涨跌色、状态色争夺注意力，改用灰阶深端做“墨”，白字 18.9:1。中间灰在近白底上会读作脏色，不用。"
+        "$description": "浅色唯一的交互强调色取冷墨黑：交易界面里蓝色与涨跌色、状态色争夺注意力，改用冷灰阶深端做“墨”，白字 18.8:1。"
       },
       "accentStrong": {
         "$type": "color",
@@ -176,8 +176,8 @@
         "$type": "color",
         "$value": {
           "colorSpace": "srgb",
-          "components": [0.0902, 0.0902, 0.0902],
-          "hex": "#171717"
+          "components": [0.0588, 0.0745, 0.102],
+          "hex": "#0F131A"
         },
         "$description": "焦点环与 accent 同色，靠 outline-offset 与元素分离；焦点不靠半透明自造。"
       },
@@ -223,7 +223,7 @@
       },
       "neutral": {
         "$type": "color",
-        "$value": { "colorSpace": "srgb", "components": [0.4, 0.4, 0.4], "hex": "#666666" }
+        "$value": { "colorSpace": "srgb", "components": [0.2941, 0.3255, 0.3882], "hex": "#4B5363" }
       },
       "onAccent": {
         "$type": "color",
@@ -231,7 +231,7 @@
       },
       "secondaryButtonText": {
         "$type": "color",
-        "$value": { "colorSpace": "srgb", "components": [0.4, 0.4, 0.4], "hex": "#666666" }
+        "$value": { "colorSpace": "srgb", "components": [0.2941, 0.3255, 0.3882], "hex": "#4B5363" }
       },
       "switchOn": {
         "$type": "color",
@@ -329,11 +329,11 @@
       "axisTick": { "$type": "color", "$value": "{light.interface.border}" },
       "gridMajor": {
         "$type": "color",
-        "$value": { "colorSpace": "srgb", "components": [0.9098, 0.9098, 0.9098], "hex": "#E8E8E8" }
+        "$value": { "colorSpace": "srgb", "components": [0.898, 0.9137, 0.9412], "hex": "#E5E9F0" }
       },
       "gridMinor": {
         "$type": "color",
-        "$value": { "colorSpace": "srgb", "components": [0.949, 0.949, 0.949], "hex": "#F2F2F2" }
+        "$value": { "colorSpace": "srgb", "components": [0.9333, 0.9451, 0.9647], "hex": "#EEF1F6" }
       },
       "tradingDaySeparator": {
         "$type": "color",
@@ -341,7 +341,7 @@
       },
       "crosshairLine": {
         "$type": "color",
-        "$value": { "colorSpace": "srgb", "components": [0.549, 0.549, 0.549], "hex": "#8C8C8C" }
+        "$value": { "colorSpace": "srgb", "components": [0.3922, 0.4549, 0.5451], "hex": "#64748B" }
       },
       "crosshairLabelBg": { "$type": "color", "$value": "{light.interface.text}" },
       "crosshairLabelText": { "$type": "color", "$value": "{light.interface.background}" },
@@ -349,15 +349,15 @@
         "$type": "color",
         "$value": {
           "colorSpace": "srgb",
-          "components": [0.0902, 0.0902, 0.0902],
+          "components": [0.0588, 0.0745, 0.102],
           "alpha": 0.2,
-          "hex": "#171717"
+          "hex": "#0F131A"
         },
         "$description": "= interface.accent at alpha 0.2；图表选区与界面强调色同源。"
       },
       "selectionStroke": {
         "$type": "color",
-        "$value": { "colorSpace": "srgb", "components": [0.0902, 0.0902, 0.0902], "hex": "#171717" }
+        "$value": { "colorSpace": "srgb", "components": [0.0588, 0.0745, 0.102], "hex": "#0F131A" }
       },
       "tooltipBg": { "$type": "color", "$value": "{light.interface.surface}" },
       "tooltipText": { "$type": "color", "$value": "{light.interface.text}" },
@@ -1436,8 +1436,8 @@
           "$type": "color",
           "$value": {
             "colorSpace": "srgb",
-            "components": [0.9176, 0.9176, 0.9333],
-            "hex": "#EAEAEE"
+            "components": [0.8941, 0.9098, 0.9412],
+            "hex": "#E4E8F0"
           }
         },
         "backdrop": {

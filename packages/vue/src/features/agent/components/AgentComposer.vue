@@ -213,13 +213,18 @@
 
 <style scoped>
   .composer__input {
-    --composer-inset: var(--klc-space-16, 16px);
+    --composer-inset: var(--klc-space-12, 12px);
 
     display: flex;
     flex-direction: column;
     min-width: 0;
     margin: 0 var(--agent-gutter, 12px);
-    /* 底色、圆角、边缘与深色薄光来自 .agent-raised-surface。 */
+    transition: box-shadow var(--klc-motion-dur-fast) var(--klc-motion-ease-standard);
+    /* 零厚度纯平面嵌合底色与圆角来自 .agent-raised-surface。 */
+  }
+
+  .composer__input:focus-within {
+    box-shadow: inset 0 0 0 1px var(--klc-color-ui-border-strong);
   }
 
   /* BaseTextarea 负责自增高（field-sizing）与无拖拽手柄；这里只定制外观。
@@ -241,7 +246,7 @@
     display: flex;
     align-items: center;
     gap: var(--klc-space-8, 8px);
-    padding: 0 var(--composer-inset) var(--composer-inset);
+    padding: 0 var(--klc-space-8, 8px) var(--klc-space-8, 8px);
   }
 
   .composer__meta {
@@ -255,8 +260,8 @@
   .composer__reasoning,
   .composer__mode {
     --control-button-height: var(--agent-chip-height, 26px);
-    --control-button-inline-padding: calc(var(--klc-space-8, 8px) + var(--klc-space-2, 2px));
-    --control-button-radius: var(--klc-radius-md, 8px);
+    --control-button-inline-padding: var(--klc-space-8, 8px);
+    --control-button-radius: var(--klc-radius-xs, 4px);
     --control-button-font-size: var(--klc-text-12-font-size, 12px);
     --control-button-active-background: var(--klc-color-ui-hover);
     --control-button-focus-shadow: none;
@@ -299,5 +304,10 @@
   .composer__primary--stop {
     --base-icon-button-background: var(--klc-color-ui-danger);
     --base-icon-button-hover-bg: var(--klc-color-ui-danger);
+  }
+
+  .composer__input .composer__primary:disabled {
+    --base-icon-button-background: var(--klc-color-ui-control-background);
+    --base-icon-button-color: var(--klc-color-ui-text-soft);
   }
 </style>

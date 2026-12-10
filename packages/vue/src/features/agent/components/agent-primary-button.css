@@ -1,9 +1,10 @@
-/* Agent 圆形发送按钮：把 agent 主题映射到 BaseIconButton 变量，不再自带实现。 */
+/* Agent 主操作发送按钮：高反差冷墨强调色焦点，把 agent 主题映射到 BaseIconButton 变量。 */
 .agent-primary-button {
-  --base-icon-button-size: var(--klc-space-24, 24px);
+  --base-icon-button-size: 26px;
   --base-icon-button-radius: var(--klc-radius-full, 9999px);
-  --base-icon-button-background: var(--klc-color-ui-control-background);
-  --base-icon-button-hover-bg: var(--klc-color-ui-hover);
-  --base-icon-button-color: var(--klc-color-ui-text);
+  --base-icon-button-background: var(--klc-color-ui-accent);
+  --base-icon-button-hover-bg: var(--klc-color-ui-accent-strong);
+  --base-icon-button-color: var(--klc-color-ui-on-accent);
+  --base-icon-button-hover-color: var(--klc-color-ui-on-accent);
   --base-icon-button-icon-size: 14px;
 }

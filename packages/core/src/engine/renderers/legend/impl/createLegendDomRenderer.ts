@@ -78,7 +78,8 @@ function createStyles(document: Document): HTMLStyleElement {
   style.textContent = `
     .klc-legend-root { position:absolute; inset:0; z-index:9; pointer-events:none; }
     .klc-legend-row { position:absolute; display:flex; align-items:center; gap:0; width:max-content; box-sizing:border-box; z-index:0;
-      font-family:${FONT_FAMILY}; font-size:12px; font-weight:400; font-style:normal;
+      font-family:${FONT_FAMILY}; font-size:12px; font-weight:500; font-style:normal; font-variant-numeric:tabular-nums;
+      -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale;
       line-height:${LEGEND_TEXT_LINE_HEIGHT}px; letter-spacing:normal; white-space:nowrap; pointer-events:none;
       margin-left:-4px; padding-inline:4px;
       background:var(--klc-color-legend-background); }

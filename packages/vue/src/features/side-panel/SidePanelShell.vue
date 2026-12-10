@@ -373,7 +373,7 @@
     height: 100%;
     position: relative;
     overflow: hidden;
-    background: var(--klc-color-ui-background);
+    background: var(--klc-color-ui-surround-background);
   }
 
   .side-panel-shell--left .side-panel-shell__chart {
@@ -484,7 +484,7 @@
   .side-panel-shell__rail-button.is-active {
     --klc-icon-feedback-color: currentColor;
     --klc-icon-feedback-hover-color: currentColor;
-    border-color: color-mix(in srgb, var(--klc-color-ui-accent) 26%, transparent);
+    /* 面板导航的当前项：保持零厚度平面选中底色，不引入投影厚度。 */
     background: var(--klc-color-ui-selected);
     color: var(--klc-color-ui-text);
   }

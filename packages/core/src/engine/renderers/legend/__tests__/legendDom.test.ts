@@ -319,4 +319,13 @@ describe('DOM Legend renderer', () => {
     renderer.dispose()
     expect(host.childElementCount).toBe(0)
   })
+
+  it('图例行样式声明 HarmonyOS Sans 字族、500 字重与等宽数字特性以对齐工作台锐利排版', () => {
+    const { host, renderer } = createHarness()
+    const styleText = host.querySelector('style')?.textContent ?? ''
+    expect(styleText).toContain('HarmonyOS Sans')
+    expect(styleText).toContain('font-weight:500')
+    expect(styleText).toContain('font-variant-numeric:tabular-nums')
+    renderer.dispose()
+  })
 })
