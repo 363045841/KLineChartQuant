@@ -62,7 +62,7 @@
 
 ## 图元接入
 
-- `DrawingType.settings()` 由 `shape/settings.ts` 统一拼装：样式能力（描边/填充/文字）、参数 codec 的 `fields()`、标签、点位、可见性。
+- `DrawingType.settings()` 由 `shape/settings.ts` 统一拼装：样式能力（描边/填充/文字）、参数 codec 的 `fields()`、标签、坐标、可见性。
 - 页签归属按语义固定：文字内容（`labels` / `text` / 图标 glyph）、文字排版（对齐/标签侧）、文字外观（`style.textColor` / `fontSize` / `bold` / `italic`）与纯文字显示开关全部进「文本」页；几何、数据与线条开关留在「参数」页。只画线、区域或轮廓的图元用 `defaultStyleSpec({ text: false })` 声明无文字能力，设置里不出现「文本」页。
 - 参数 codec 的字段路径以 `params.` 开头；样式字段以 `style.` 开头；标签、锚点、周期可见性是根字段。
 - `applyDrawingSettings(drawing, patch)` 是唯一写入函数：样式逐字段校验，参数走现有严格 codec，标签与锚点按当前 kind 校验，未知路径直接抛错。

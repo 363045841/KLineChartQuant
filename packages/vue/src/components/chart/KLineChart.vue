@@ -1313,7 +1313,7 @@
     return ctrl.getDrawingSettings([drawing.id])
   })
 
-  /** 所有图元设置走同一个 patch 入口；样式、参数、文本、点位不再分路。 */
+  /** 所有图元设置走同一个 patch 入口；样式、参数、文本、坐标不再分路。 */
   function onApplyDrawingSettings(patch: SettingsPatch) {
     const ids = selectedDrawingIds.value
     if (ids.length === 0) return

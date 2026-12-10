@@ -219,7 +219,7 @@ export interface DrawingType {
   readonly extendEditable?: boolean
   /** 是否以 DrawingText 为内容；字段由 base 统一生成。 */
   readonly textIsContent?: boolean
-  /** 是否暴露点位编辑；多空计划等有专用编辑器时关闭。 */
+  /** 是否暴露坐标编辑；多空计划等有专用编辑器时关闭。 */
   readonly pointsEditable?: boolean
   /** 整组拖拽是否钳制在已有数据右边界。 */
   readonly clampBodyToDataEnd?: boolean
@@ -239,7 +239,7 @@ export interface DrawingType {
   readonly params: TypedParamsCodec<Record<string, unknown>>
   /** 默认样式与可编辑能力。 */
   styleSpec(): StyleSpec
-  /** 该 kind 的全部可编辑设置；由样式、参数、标签、点位与可见性统一拼装。 */
+  /** 该 kind 的全部可编辑设置；由样式、参数、标签、坐标与可见性统一拼装。 */
   settings(): SettingsSchema
   /** 一键预设；缺省没有，由需要档位集合的形状覆盖。 */
   presets?(): readonly SettingsPreset[]

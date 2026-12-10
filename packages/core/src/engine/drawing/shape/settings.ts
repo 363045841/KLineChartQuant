@@ -1,5 +1,5 @@
 /**
- * 图元设置字段构造器：把样式、标签、点位与可见性统一成通用 SettingField。
+ * 图元设置字段构造器：把样式、标签、坐标与可见性统一成通用 SettingField。
  *
  * 形状类只声明样式能力与参数 codec；样式字段直接映射 `StyleFieldSpec`，
  * 文案、控件和默认值不再各维护一份。UI 不再按 kind 写分支。
@@ -13,7 +13,7 @@ export const DRAWING_SETTING_TAB = {
   style: '样式',
   params: '参数',
   text: '文本',
-  points: '点位',
+  points: '坐标',
   visibility: '可见性',
 } as const
 
@@ -71,15 +71,14 @@ export function textField(): SettingField {
   }
 }
 
-/** 锚点点位字段。 */
+/** 锚点坐标字段。 */
 export function pointsField(): SettingField {
   return {
     path: 'anchors',
-    /** 页签与分组已经表达“点位/锚点”，行内不再重复标题。 */
+    /** 页签已经表达“坐标”含义，行内不再重复标题，也不插分组标题。 */
     label: '',
     kind: 'points',
     tab: DRAWING_SETTING_TAB.points,
-    group: '锚点',
     persistable: false,
     batchable: false,
   }

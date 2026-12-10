@@ -1,4 +1,4 @@
-<!-- 锚点点位：每个锚点一行，价格与时间使用共享设置行和输入控件。 -->
+<!-- 锚点坐标：每个锚点一行，价格与时间使用共享设置行和输入控件。 -->
 <template>
   <div v-if="anchors.length" class="points-field">
     <div v-for="(anchor, index) in anchors" :key="anchor.id" class="points-row">
@@ -13,7 +13,7 @@
         <SettingsNumber
           :value="priceOf(anchor)"
           step="any"
-          :label="`点位 ${index + 1} 价格`"
+          :label="`坐标 ${index + 1} 价格`"
           @update="setPrice(index, $event)"
         />
       </SettingsRow>
@@ -27,7 +27,7 @@
         <BaseInput
           type="datetime-local"
           :model-value="timeInput(anchor)"
-          :aria-label="`点位 ${index + 1} 时间`"
+          :aria-label="`坐标 ${index + 1} 时间`"
           @update:model-value="setTime(index, $event)"
         />
       </SettingsRow>
