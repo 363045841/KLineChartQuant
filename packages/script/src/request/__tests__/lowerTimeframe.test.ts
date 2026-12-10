@@ -78,6 +78,16 @@ describe.each(BACKENDS)('$name lower timeframe', ({ prepare }) => {
     expect(script.run([]).drawings).toEqual([])
   })
 
+  it.each(['svp', 'pvp'])('随包 %s 把明细请求限制在保留期数内', (name) => {
+    const source = readFileSync(new URL(`../../../scripts/${name}.ts`, import.meta.url), 'utf8')
+    const script = prepare(source)
+    const request = script.requests()[0]
+    expect(request?.mode).toBe('lower_tf')
+    // 脚本声明「至少 12 天」的明细窗口（svp 的 DETAIL_WINDOW_DAYS、pvp 的 MINUTES_PER_DAY * 12），
+    // 默认保留 8 期只需要 9 天，所以取窗口下限：12 天 × 1440 根/天。
+    expect(request?.calcBarsCount).toBe(12 * 1440)
+  })
+
   it('reuses completed volume profiles when only the active period changes', () => {
     const source = readFileSync(new URL('../../../scripts/pvp.ts', import.meta.url), 'utf8')
     const script = prepare(source)
