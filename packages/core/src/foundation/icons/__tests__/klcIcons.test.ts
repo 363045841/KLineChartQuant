@@ -7,11 +7,30 @@ import {
   getKlcIconSpec,
   KLC_ALL_ICON_SPECS,
   KLC_ICON_SPECS,
+  type KlcCircleNode,
   type KlcMotionFx,
+  type KlcPathNode,
   renderKlcIconSvgString,
   requireKlcIconSpec,
   resolveKlcGridStrokeWidth,
 } from '../index.js'
+
+/** Mach 锥家族：两条激波线必须是波前圆环的精确外公切线。 */
+const MACH_CONE_ICON_IDS: readonly string[] = [
+  'sonic',
+  'supersonic',
+  'golden-sonic',
+  'golden-supersonic',
+]
+
+/** 从首条 path 的 `d` 中解出全部 `M x y L x y` 线段；家族内每段都从鼻点出发。 */
+function parseRaySegments(d: string): Array<{ from: [number, number]; to: [number, number] }> {
+  const pattern = /M(-?[\d.]+) (-?[\d.]+)L(-?[\d.]+) (-?[\d.]+)/g
+  return [...d.matchAll(pattern)].map((match) => ({
+    from: [Number(match[1]), Number(match[2])],
+    to: [Number(match[3]), Number(match[4])],
+  }))
+}
 
 /** 必须显式指定局部视口锚点 (ox, oy) 的旋转/缩放动效，杜绝绕画布中心公转。 */
 const EXPLICIT_ORIGIN_FX: ReadonlySet<KlcMotionFx> = new Set([
@@ -96,6 +115,33 @@ describe('KCQ Hairline Precision 图标系统契约', () => {
         } else {
           expect(node.dash && node.fx === 'draw', `${spec.id} 虚线不应使用 draw`).toBeFalsy()
         }
+      }
+    }
+  })
+
+  it.each(MACH_CONE_ICON_IDS)('%s 的激波线与波前圆环精确外切', (id) => {
+    const spec = requireKlcIconSpec(id)
+    const path = spec.nodes.find((node): node is KlcPathNode => node.tag === 'path')
+    if (!path) throw new Error(`${id} 缺少承载主结构的首条 path`)
+    const rays = parseRaySegments(path.d)
+    expect(rays).toHaveLength(2)
+    const circles = spec.nodes.filter((node): node is KlcCircleNode => node.tag === 'circle')
+    expect(circles.length).toBeGreaterThan(0)
+    for (const circle of circles) {
+      for (const ray of rays) {
+        const dx = ray.to[0] - ray.from[0]
+        const dy = ray.to[1] - ray.from[1]
+        const length = Math.hypot(dx, dy)
+        const vx = circle.cx - ray.from[0]
+        const vy = circle.cy - ray.from[1]
+        const distance = Math.abs(vx * (dy / length) - vy * (dx / length))
+        const reach = (vx * dx + vy * dy) / (length * length)
+        expect(
+          Math.abs(distance - circle.r),
+          `${id} 圆环 (${circle.cx},${circle.cy}) r=${circle.r} 与激波线未外切`,
+        ).toBeLessThanOrEqual(0.02)
+        expect(reach, `${id} 切点不在射线方向上`).toBeGreaterThan(0)
+        expect(reach).toBeLessThan(1)
       }
     }
   })

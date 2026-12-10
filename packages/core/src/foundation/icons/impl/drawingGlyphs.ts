@@ -796,24 +796,38 @@ export const KLC_DRAWING_ICON_SPECS: readonly KlcIconSpec[] = [
       },
     ),
   ]),
+  // Sonic 家族按 Mach 锥解析构造：两条激波线是外圆环的精确外公切线，圆环与鼻点距离 d = m·r，
+  // 因此内层波前圆的圆心沿同一轴线落在 d = (r_in / r_out) · d_out，同一对切线同时外切两个圆。
   drawing('sonic', 'Sonic', [
-    p('M4.5 18.5L16.2 5.8M4.5 18.5L18.8 14.2', { strokeTone: 'cyan', join: 'round', fx: 'draw' }),
+    p('M4.5 18.5L18.29 14.61M4.5 18.5L11.56 6.03', {
+      strokeTone: 'cyan',
+      join: 'round',
+      fx: 'draw',
+    }),
     c(13.8, 11.2, 4.5, { wash: true, fillTone: 'cyan', strokeTone: 'blue' }),
   ]),
   drawing('supersonic', 'Supersonic', [
-    p('M4 19L17.5 5.2M4 19L19.5 12.5', { strokeTone: 'cyan', join: 'round', fx: 'draw' }),
+    p('M4 19L18.49 13.11M4 19L12.33 5.76', { strokeTone: 'cyan', join: 'round', fx: 'draw' }),
     c(14.5, 10.2, 4.2, { wash: true, fillTone: 'cyan', strokeTone: 'blue', stagger: 0 }),
-    c(10.8, 13.8, 2.4, { strokeTone: 'cyan', stagger: 1 }),
+    c(10, 13.97, 2.4, { strokeTone: 'cyan', stagger: 1 }),
   ]),
   drawing('golden-sonic', 'Golden Sonic', [
-    p('M4.5 18.8L16.8 5.5M4.5 18.8L19.2 14.5', { strokeTone: 'gold', join: 'round', fx: 'draw' }),
+    p('M4.5 18.8L18.43 14.43M4.5 18.8L11.5 5.99', {
+      strokeTone: 'gold',
+      join: 'round',
+      fx: 'draw',
+    }),
     c(14, 11, 4.6, { wash: true, fillTone: 'gold', strokeTone: 'gold', stagger: 0 }),
-    c(14, 11, 1.5, { strokeTone: 'cyan', stagger: 1 }),
+    c(7.6, 16.26, 1.5, { strokeTone: 'cyan', stagger: 1 }),
   ]),
   drawing('golden-supersonic', 'Golden Supersonic', [
-    p('M4 19.2L17.8 5M4 19.2L19.6 12.8', { strokeTone: 'gold', join: 'round', fx: 'draw' }),
+    p('M4 19.2L18.59 12.97M4 19.2L12.22 5.63', {
+      strokeTone: 'gold',
+      join: 'round',
+      fx: 'draw',
+    }),
     c(14.6, 10, 4.3, { wash: true, fillTone: 'gold', strokeTone: 'gold', stagger: 0 }),
-    c(11, 13.6, 2.5, { strokeTone: 'gold', stagger: 1 }),
+    c(10.16, 13.85, 2.5, { strokeTone: 'gold', stagger: 1 }),
   ]),
   drawing('anchored-vwap', '锚定 VWAP', [
     p('M6.85 15.65C9.5 14.2 11.5 10.5 15 9.8C17.2 9.4 18.6 8.2 20 6.8', {
