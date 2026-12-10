@@ -78,6 +78,10 @@ export async function prepareScriptMarketData(
           calcBarsCount:
             request.calcBarsCount ??
             (request.mode === 'lower_tf' ? DEFAULT_INTRABAR_LIMIT : DEFAULT_REQUEST_BARS),
+          ...(request.calcLookbackMinutes === undefined
+            ? {}
+            : { calcLookbackMinutes: request.calcLookbackMinutes }),
+          ...(request.maxBars === undefined ? {} : { maxBars: request.maxBars }),
         },
         market.signal,
       )
@@ -102,5 +106,5 @@ function buildContext(
     readonly change: ComputeChange
   }[],
 ) {
-  return { symbol: market.symbol, time: market.time, snapshots }
+  return { symbol: market.symbol, time: market.time, tickSize: market.tickSize, snapshots }
 }

@@ -43,8 +43,10 @@ export function createRequestAligner(request: SecurityRequest): RequestAligner {
     const columns = request.tupleSize ?? (Array.isArray(sample) ? sample.length : undefined)
     const empty = (): RequestValue =>
       columns === undefined ? [] : Array.from({ length: columns }, () => [])
+    // 「自动」由宿主解析成不高于主图的明细周期，这里不需要再比较。
     if (
       context.time &&
+      request.timeframe !== 'auto' &&
       timeframeSeconds(request.timeframe) > timeframeSeconds(context.time.period)
     ) {
       if (!request.ignoreInvalidTimeframe) throw new TypeError('securityLowerTf的周期不能高于主图')

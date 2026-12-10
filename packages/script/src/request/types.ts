@@ -22,6 +22,10 @@ export interface SecurityOptions {
   readonly calcBarsCount?: number
   /** 缺口策略：`off` 延续最近可用结果，`on` 只在新目标结果出现时输出，其余点留空。 */
   readonly gaps?: 'off' | 'on'
+  /** 周期选「自动」时要覆盖的窗口（分钟）；仅 lower_tf 的 auto 生效。 */
+  readonly calcLookbackMinutes?: number
+  /** 周期选「自动」时的明细根数预算；仅 lower_tf 的 auto 生效。 */
+  readonly maxBars?: number
 }
 
 export interface LowerTimeframeOptions extends Omit<SecurityOptions, 'gaps'> {
@@ -96,12 +100,21 @@ export interface RequestSnapshot {
 export interface ScriptRequestContext {
   readonly symbol: string
   readonly time?: ScriptTimeContext
+  /**
+   * 图表品种的最小报价单位。
+   *
+   * 宿主从品种描述里取出后随上下文传入，脚本据此按品种精度格式化价格；
+   * 品种没有提供精度或宿主较旧时缺省，脚本侧按 0 处理。
+   */
+  readonly tickSize?: number
   readonly snapshots: readonly RequestSnapshot[]
 }
 
 export interface RequestExecution {
   readonly symbol: string
   readonly time?: ScriptTimeContext
+  /** 本次运行品种的最小报价单位；宿主没提供时缺省，脚本按 0 处理。 */
+  readonly tickSize?: number
   readonly expressionId?: string
   readonly results: Readonly<Record<string, readonly RequestValue[]>>
 }

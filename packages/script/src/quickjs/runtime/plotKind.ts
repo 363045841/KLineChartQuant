@@ -125,6 +125,13 @@ declare enum DataSource {
  * 再在这里登记对应写法，宿主侧 `requestPeriod` 不接受未登记的值。
  */
 declare enum Timeframe {
+  /**
+     * @summary 自动
+     *
+     * 只用于低周期请求：宿主按主图周期选一个不粗于主图、且明细根数不超过预算的明细周期。
+     * 用在 request.security 上会被拒绝。
+     */
+  auto = "auto",
   /** @summary 1 分钟 */
   minute1 = "1",
   /** @summary 5 分钟 */

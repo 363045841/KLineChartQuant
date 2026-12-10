@@ -625,6 +625,7 @@ export class ChartDataManager {
     }
     return compute({
       symbol: session.instrument.symbol,
+      tickSize: session.instrument.tickSize,
       time: createScriptTimeContext(session, this.deps.marketSessions),
       loadBars: (request, signal) =>
         readIndicatorBars(

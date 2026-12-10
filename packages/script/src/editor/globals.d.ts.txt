@@ -260,5 +260,11 @@ declare global {
   /** 获取指定品种周期的数据；`syminfo.tickerId` 是当前图表品种。 */
   const request: ScriptRequest
   /** 当前图表品种信息；`tickerId` 可直接传给 `request.security`。 */
-  const syminfo: { readonly tickerId: string; readonly timezone: string; readonly session: string }
+  const syminfo: {
+    readonly tickerId: string
+    /** 最小报价单位；宿主没提供品种精度时为 0。 */
+    readonly mintick: number
+    readonly timezone: string
+    readonly session: string
+  }
 }
