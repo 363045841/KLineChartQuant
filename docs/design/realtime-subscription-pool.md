@@ -30,10 +30,10 @@ Connector          按 instruments 批量推送
 连接就是一次订阅，URL 参数即订阅集合：
 
 ```
-GET /api/v1/market-data/sources/:source/stream
+GET /api/v2/market-data/sources/:source/stream
     ?instruments=<id>,<id>&period=<period>&barAggregation=<agg>&adjustment=<adjust>
 
-GET /api/v1/market-data/sources/:source/quotes
+GET /api/v2/market-data/sources/:source/quotes
     ?instruments=<id>,<id>
 ```
 

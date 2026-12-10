@@ -4,7 +4,7 @@
  * 只实现协议约定的 HTTP 语义；`fetch` 与地址都由宿主的 Provider 装配注入。
  */
 
-import type { KLineChartErrorCode } from '@/errors.js'
+import type { ErrorDetails, KLineChartErrorCode } from '@/errors.js'
 import { ERROR_CODES, KLineChartError } from '@/errors.js'
 import type { FootprintSeries } from '../../../footprint/types.js'
 import type {
@@ -24,13 +24,18 @@ import type {
   ProtocolTradingCalendar,
   ProtocolTradingCalendarRequest,
 } from '../types.js'
-import { SOURCE_REJECTION_CODES, V1_ENDPOINTS } from '../types.js'
-
+import { SOURCE_REJECTION_CODES, V2_ENDPOINTS } from '../types.js'
 
 export { DEFAULT_V1_BASE_URL } from '../../impl/sourceRegistry.js'
 
 // 统一 JSON 请求头；wire 层共用，不重复声明。
 const JSON_HEADERS = { 'Content-Type': 'application/json' } as const
+
+// 调用方预算头；服务端只会取更小值，不会放大。
+const BUDGET_HEADER = 'X-Request-Timeout-Ms'
+// 单次请求预算，与 Connector 的交互/范围档位保持一致。
+const INTERACTIVE_BUDGET_MS = 10_000
+const RANGE_BUDGET_MS = 90_000
 
 /** 数据源地址；支持静态字符串或在请求时求值。 */
 export type ProtocolBaseUrl = string | (() => string)
@@ -52,7 +57,19 @@ function mapServerErrorCode(code: ProtocolErrorCode): KLineChartErrorCode {
 }
 
 /** 把 fetch 原始异常（TypeError、AbortError 等）转为协议错误。 */
-function toFetchError(cause: unknown, label: string): KLineChartError {
+function toFetchError(
+  cause: unknown,
+  label: string,
+  timedOut: boolean,
+  budgetMs: number,
+): KLineChartError {
+  if (timedOut) {
+    return new KLineChartError(
+      ERROR_CODES.FETCH_FAILED,
+      `[${label}] request timed out after ${budgetMs}ms`,
+      { cause },
+    )
+  }
   const aborted = cause instanceof Error && cause.name === 'AbortError'
   const detail = cause instanceof Error ? cause.message : String(cause)
   return new KLineChartError(
@@ -62,14 +79,43 @@ function toFetchError(cause: unknown, label: string): KLineChartError {
   )
 }
 
+/** 原生网络异常只允许传输层重试一次；超时、取消与 HTTP 错误都不重试。 */
+function isTransientNetworkError(cause: unknown): boolean {
+  return cause instanceof TypeError
+}
+
+/** 在剩余预算内等待；预算或调用方取消时立即结束。 */
+function wait(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) {
+      reject(signal.reason)
+      return
+    }
+    let timer: ReturnType<typeof setTimeout>
+    const onAbort = (): void => {
+      clearTimeout(timer)
+      reject(signal.reason)
+    }
+    timer = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort)
+      resolve()
+    }, ms)
+    signal.addEventListener('abort', onAbort, { once: true })
+  })
+}
+
 /**
  * 请求指定 endpoint，并统一处理成功与失败 envelope。
+ *
+ * 一次请求只有一个预算：超时、传输层重试与等待都从同一份预算里扣。
+ * 重试只发生在 fetch 抛出原生网络异常时（最多一次），HTTP 错误与超时不重试。
  *
  * @param baseUrl - 数据源地址
  * @param path - 接口路径
  * @param init - fetch 初始化参数
  * @param fetchImpl - 宿主 fetch
  * @param label - 错误信息前缀
+ * @param budgetMs - 本次请求的总预算（毫秒）
  * @returns envelope 中的 data
  */
 async function request<T>(
@@ -78,13 +124,38 @@ async function request<T>(
   init: RequestInit,
   fetchImpl: typeof fetch,
   label: string,
+  budgetMs: number,
 ): Promise<T> {
-  let res: Response
-  try {
-    res = await fetchImpl(`${baseUrl}${path}`, init)
-  } catch (cause) {
-    // 连接被拒、DNS 失败、主动中止都统一转为标准错误。
-    throw toFetchError(cause, label)
+  const deadline = Date.now() + budgetMs
+  let res: Response | undefined
+  let lastError: unknown
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const remaining = deadline - Date.now()
+    if (remaining <= 0) {
+      break
+    }
+    const timeout = AbortSignal.timeout(remaining)
+    const signal = init.signal ? AbortSignal.any([init.signal, timeout]) : timeout
+    const headers = new Headers(init.headers)
+    headers.set(BUDGET_HEADER, String(remaining))
+    try {
+      res = await fetchImpl(`${baseUrl}${path}`, { ...init, signal, headers })
+      break
+    } catch (cause) {
+      lastError = cause
+      const timedOut = timeout.aborted && !init.signal?.aborted
+      if (attempt === 1 || timedOut || init.signal?.aborted || !isTransientNetworkError(cause)) {
+        throw toFetchError(cause, label, timedOut, budgetMs)
+      }
+      try {
+        await wait(50 + Math.random() * 100, signal)
+      } catch {
+        throw toFetchError(cause, label, false, budgetMs)
+      }
+    }
+  }
+  if (!res) {
+    throw toFetchError(lastError, label, false, budgetMs)
   }
 
   let body: unknown
@@ -92,11 +163,11 @@ async function request<T>(
     body = await res.json()
   } catch (cause) {
     if (init.signal?.aborted || (cause instanceof Error && cause.name === 'AbortError')) {
-      throw toFetchError(init.signal?.aborted ? init.signal.reason : cause, label)
+      throw toFetchError(init.signal?.aborted ? init.signal.reason : cause, label, false, budgetMs)
     }
     const message = res.ok
-      ? `[${label}] invalid V1 response envelope`
-      : `[${label}] V1 request failed: ${res.status} ${res.statusText}`
+      ? `[${label}] invalid v2 response envelope`
+      : `[${label}] v2 request failed: ${res.status} ${res.statusText}`
     throw new KLineChartError(ERROR_CODES.FETCH_FAILED, message, { cause })
   }
   const envelope = body !== null && typeof body === 'object' ? body : undefined
@@ -106,17 +177,24 @@ async function request<T>(
     const message =
       typeof responseError?.message === 'string'
         ? responseError.message
-        : `[${label}] V1 request failed: ${res.status} ${res.statusText}`
-    const serverErrorCode =
-      typeof responseError?.code === 'string' ? responseError.code : undefined
+        : `[${label}] v2 request failed: ${res.status} ${res.statusText}`
+    const serverErrorCode = typeof responseError?.code === 'string' ? responseError.code : undefined
+    const details: ErrorDetails = {}
+    if (typeof responseError?.retryable === 'boolean') {
+      details.retryable = responseError.retryable
+    }
+    if (typeof responseError?.retryAfterMs === 'number') {
+      details.retryAfterMs = responseError.retryAfterMs
+    }
     throw new KLineChartError(
       serverErrorCode ? mapServerErrorCode(serverErrorCode) : ERROR_CODES.FETCH_FAILED,
       message,
+      Object.keys(details).length > 0 ? { details } : undefined,
     )
   }
 
   if (!envelope || !('data' in envelope)) {
-    throw new KLineChartError(ERROR_CODES.FETCH_FAILED, `[${label}] invalid V1 response envelope`)
+    throw new KLineChartError(ERROR_CODES.FETCH_FAILED, `[${label}] invalid v2 response envelope`)
   }
 
   return (envelope as ProtocolEnvelope<T>).data
@@ -141,15 +219,23 @@ export function createHttpMarketDataTransport(options: HttpTransportOptions): Ma
     async fetchFootprintRange(req, signal) {
       return request<FootprintSeries>(
         baseUrl(),
-        V1_ENDPOINTS.footprintRange,
+        V2_ENDPOINTS.footprintRange,
         { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(req), signal },
         fetchImpl,
         label,
+        RANGE_BUDGET_MS,
       )
     },
     async probe(sourceId, signal) {
-      const path = `${V1_ENDPOINTS.sources}/${encodeURIComponent(sourceId)}/probe`
-      return request<ProtocolSourceProbe>(baseUrl(), path, { method: 'GET', signal }, fetchImpl, label)
+      const path = `${V2_ENDPOINTS.sources}/${encodeURIComponent(sourceId)}/probe`
+      return request<ProtocolSourceProbe>(
+        baseUrl(),
+        path,
+        { method: 'GET', signal },
+        fetchImpl,
+        label,
+        INTERACTIVE_BUDGET_MS,
+      )
     },
 
     async searchInstruments(req, signal) {
@@ -161,10 +247,11 @@ export function createHttpMarketDataTransport(options: HttpTransportOptions): Ma
       })
       return request<ProtocolInstrumentSearchResult>(
         baseUrl(),
-        V1_ENDPOINTS.instrumentsSearch,
+        V2_ENDPOINTS.instrumentsSearch,
         { method: 'POST', headers: JSON_HEADERS, body, signal },
         fetchImpl,
         label,
+        INTERACTIVE_BUDGET_MS,
       )
     },
 
@@ -180,17 +267,18 @@ export function createHttpMarketDataTransport(options: HttpTransportOptions): Ma
       })
       return request<ProtocolBarSeries>(
         baseUrl(),
-        V1_ENDPOINTS.bars,
+        V2_ENDPOINTS.bars,
         { method: 'POST', headers: JSON_HEADERS, body, signal },
         fetchImpl,
         label,
+        INTERACTIVE_BUDGET_MS,
       )
     },
 
     async fetchTradingCalendar(req: ProtocolTradingCalendarRequest, signal) {
       return request<ProtocolTradingCalendar>(
         baseUrl(),
-        V1_ENDPOINTS.tradingCalendar,
+        V2_ENDPOINTS.tradingCalendar,
         {
           method: 'POST',
           headers: JSON_HEADERS,
@@ -199,6 +287,7 @@ export function createHttpMarketDataTransport(options: HttpTransportOptions): Ma
         },
         fetchImpl,
         label,
+        INTERACTIVE_BUDGET_MS,
       )
     },
 
@@ -210,10 +299,11 @@ export function createHttpMarketDataTransport(options: HttpTransportOptions): Ma
       })
       return request<ProtocolTimeShareSeries>(
         baseUrl(),
-        V1_ENDPOINTS.timeShare,
+        V2_ENDPOINTS.timeShare,
         { method: 'POST', headers: JSON_HEADERS, body, signal },
         fetchImpl,
         label,
+        INTERACTIVE_BUDGET_MS,
       )
     },
 
@@ -226,10 +316,11 @@ export function createHttpMarketDataTransport(options: HttpTransportOptions): Ma
       })
       return request<ProtocolTimeShareRangeSeries>(
         baseUrl(),
-        V1_ENDPOINTS.timeShareRange,
+        V2_ENDPOINTS.timeShareRange,
         { method: 'POST', headers: JSON_HEADERS, body, signal },
         fetchImpl,
         label,
+        RANGE_BUDGET_MS,
       )
     },
   }

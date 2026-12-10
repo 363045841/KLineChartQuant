@@ -3,7 +3,6 @@ import { KLineChartError } from '@/errors'
 import { MarketDataCache } from '../buffer/impl/marketDataCache'
 import { MarketDataProviderRegistry } from '../provider/registry'
 
-
 function bar(timestamp: number) {
   return { timestamp, open: 1, high: 2, low: 0, close: 1, volume: 1 }
 }
@@ -262,7 +261,9 @@ describe('MarketDataCache window queries', () => {
     const fetch = pagedFetch()
     const { cache } = createCache(fetch)
 
-    const result = await cache.queryBarsWindow(windowQuery({ from: '2026-11-15', to: '2026-11-18' }))
+    const result = await cache.queryBarsWindow(
+      windowQuery({ from: '2026-11-15', to: '2026-11-18' }),
+    )
 
     expect(fetch).toHaveBeenCalledTimes(2)
     expect(result.series.data.map((item) => item.timestamp)).toEqual([

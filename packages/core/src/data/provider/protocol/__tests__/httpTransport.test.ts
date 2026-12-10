@@ -7,7 +7,6 @@ import {
   type HttpTransportOptions,
 } from '../impl/httpTransport'
 
-
 const fetchMock = vi.fn<typeof fetch>()
 
 /** 用默认地址与桩 fetch 创建传输，用例只覆盖差异项。 */
@@ -269,7 +268,7 @@ describe('createHttpMarketDataTransport', () => {
     fetchMock.mockResolvedValue(new Response('', { status: 500 }))
 
     const transport = createTransport({ sourceLabel: 'gotdx' })
-    await expect(transport.probe('gotdx')).rejects.toThrow(/\[gotdx\] V1 request failed: 500/)
+    await expect(transport.probe('gotdx')).rejects.toThrow(/\[gotdx\] v2 request failed: 500/)
   })
 
   // 验证成功响应缺少 data 字段时判定为非法 envelope。
@@ -279,7 +278,7 @@ describe('createHttpMarketDataTransport', () => {
     const transport = createTransport()
     const error = await transport.probe('gotdx').catch((e: unknown) => e)
     expect(error).toBeInstanceOf(KLineChartError)
-    expect((error as KLineChartError).message).toContain('invalid V1 response envelope')
+    expect((error as KLineChartError).message).toContain('invalid v2 response envelope')
   })
 
   // 验证原生网络异常统一包装为 FETCH_FAILED 并保留 cause。

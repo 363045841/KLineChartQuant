@@ -11,7 +11,7 @@
 
 ## 查询契约
 
-`POST /api/v1/market-data/footprint/range`
+`POST /api/v2/market-data/footprint/range`
 
 ```jsonc
 {

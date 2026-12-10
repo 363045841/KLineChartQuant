@@ -34,7 +34,7 @@ export type {
 } from './types.js'
 export {
   SOURCE_REJECTION_CODES,
-  V1_ENDPOINTS,
+  V2_ENDPOINTS,
   V2_PROTOCOL_NAME,
   V2_PROTOCOL_VERSION,
 } from './types.js'

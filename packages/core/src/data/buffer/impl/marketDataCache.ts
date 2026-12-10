@@ -1,22 +1,16 @@
 /** 图表实例级行情内存缓存：按领域请求补齐数据覆盖范围并复用 Provider 请求结果。 */
-import type { KLineData } from '@/foundation/types/bar.js'
-import type {
-  BarsCacheQuery,
-  BarsCacheResult,
-  BarsWindowCacheQuery,
-  BarsWindowCacheResult,
-  MarketDataCacheStats,
-  TimeShareCacheQuery,
-  TimeShareCacheResult,
-  TimeShareRangeCacheQuery,
-  TimeShareRangeCacheResult,
-} from '../types.js'
+
 import { ERROR_CODES, KLineChartError } from '@/errors.js'
-import { asReadonlySignal, createSignal, type ReadonlySignal } from '@/foundation/reactivity/signal.js'
+import {
+  asReadonlySignal,
+  createSignal,
+  type ReadonlySignal,
+} from '@/foundation/reactivity/signal.js'
 import { formatDateInTimeZone } from '@/foundation/time/index.js'
-import type { MarketDataProviderRegistry } from '../../provider/registry.js'
-import { SourceRouter } from '../../provider/impl/router.js'
+import type { KLineData } from '@/foundation/types/bar.js'
 import { barsLimit } from '../../provider/capability.js'
+import { SourceRouter } from '../../provider/impl/router.js'
+import type { MarketDataProviderRegistry } from '../../provider/registry.js'
 import type {
   BarAggregation,
   BarSeries,
@@ -36,17 +30,23 @@ import {
   ORIGINAL_BAR_AGGREGATION,
 } from '../../provider/types.js'
 import {
-  DEFAULT_MARKET_DATA_CACHE_MAX_BYTES,
-  FETCH_TOTAL_ATTEMPTS,
-  isRetryableFetchError,
-  retryBackoffMs,
-} from './marketDataPolicy.js'
-import {
+  type BarsSelection,
   instrumentKeyFromSpec,
   LATEST_TRADING_DATE,
   seriesSelectionKey,
-  type BarsSelection,
 } from '../seriesSelection.js'
+import type {
+  BarsCacheQuery,
+  BarsCacheResult,
+  BarsWindowCacheQuery,
+  BarsWindowCacheResult,
+  MarketDataCacheStats,
+  TimeShareCacheQuery,
+  TimeShareCacheResult,
+  TimeShareRangeCacheQuery,
+  TimeShareRangeCacheResult,
+} from '../types.js'
+import { DEFAULT_MARKET_DATA_CACHE_MAX_BYTES } from './marketDataPolicy.js'
 
 /** Agent 日期窗口查询最多向前翻的页数；用尽仍未覆盖 `from` 时如实标记截断。 */
 const BARS_WINDOW_PAGE_BUDGET = 12
@@ -54,7 +54,7 @@ const BARS_WINDOW_PAGE_BUDGET = 12
 /** 窗口查询尾页回源的间隔：10 秒足够跟上新 K 线，又不会把上游打成轮询。 */
 const TAIL_REFRESH_MS = 10 * 1000
 
-/** 成交查询沿用公共请求生命周期，范围由成交完整性记录决定。 */interface CacheEntry {
+/** 成交查询沿用公共请求生命周期，范围由成交完整性记录决定。 */ interface CacheEntry {
   source: string
   instrument: InstrumentDescriptor
   series: Omit<BarSeries, 'data' | 'olderData'>
@@ -65,7 +65,11 @@ const TAIL_REFRESH_MS = 10 * 1000
 type CacheEntryKind = 'bars' | 'timeShares' | 'timeShareRanges'
 
 /** 全部行情共用一个预算条目表；领域条目只声明大小，不重复保存数据引用。 */
-type CacheEntryMetadata = { readonly key: string; readonly bytes: number; readonly kind: CacheEntryKind }
+type CacheEntryMetadata = {
+  readonly key: string
+  readonly bytes: number
+  readonly kind: CacheEntryKind
+}
 
 /** 领域规则每次提供一个请求步骤，分页循环由公共协调器执行。 */
 interface QueryPlan {
@@ -120,28 +124,6 @@ function mergeBars(
   }
   merged.push(...existing.slice(existingIndex), ...normalizedIncoming.slice(incomingIndex))
   return merged
-}
-
-/** 将未知异常转换为统一的展示错误。 */
-function errorMessage(error: unknown): string {
-  if (error instanceof Error && error.message.trim()) return error.message
-  return String(error || 'Market data request failed')
-}
-
-/** 等待重试间隔，同时允许图表销毁立即取消等待。 */
-function waitForRetry(delay: number, signal: AbortSignal): Promise<void> {
-  signal.throwIfAborted()
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
-      signal.removeEventListener('abort', onAbort)
-      resolve()
-    }, delay)
-    const onAbort = () => {
-      clearTimeout(timer)
-      reject(signal.reason)
-    }
-    signal.addEventListener('abort', onAbort, { once: true })
-  })
 }
 
 /** 计算同一逻辑序列的稳定内存 key；auto 在首个成功响应后锁定实际来源。 */
@@ -202,7 +184,10 @@ export class MarketDataCache {
   readonly stats = asReadonlySignal(this.statsSignal)
 
   /** 创建绑定一个 Provider Registry 的图表实例级缓存。 */
-  constructor(registry: MarketDataProviderRegistry, private readonly readLiveBars: (selection: BarsSelection) => readonly KLineData[]) {
+  constructor(
+    registry: MarketDataProviderRegistry,
+    private readonly readLiveBars: (selection: BarsSelection) => readonly KLineData[],
+  ) {
     this.router = new SourceRouter(registry)
     this.registry = registry
     let previous = registry.state.peek()
@@ -358,11 +343,14 @@ export class MarketDataCache {
       data.length > 0
     ) {
       const beforeTimestamp = data[0].timestamp
-      result = await this.queryBars({
-        ...query,
-        beforeTimestamp,
-        limit: Math.min(query.limit - data.length, maximum),
-      }, false)
+      result = await this.queryBars(
+        {
+          ...query,
+          beforeTimestamp,
+          limit: Math.min(query.limit - data.length, maximum),
+        },
+        false,
+      )
       if (result.series.data.length === 0) break
       data = [...result.series.data, ...data]
     }
@@ -487,7 +475,8 @@ export class MarketDataCache {
     let completed = false
     return this.ensureQuery(this.entryId('bars', key), signal, {
       next: () =>
-        completed || (this.coversPage(this.bars.get(key), query) && !this.takeTailRefresh(key, query))
+        completed ||
+        (this.coversPage(this.bars.get(key), query) && !this.takeTailRefresh(key, query))
           ? null
           : async () => {
               await this.fetchPage(key, { ...query, signal })
@@ -599,13 +588,13 @@ export class MarketDataCache {
     }
   }
 
-  /** 执行一页 Provider 请求，并在暂时失败时在缓存层重试。 */
+  /** 执行一页 Provider 请求；重试只发生在传输层的连接失败，缓存层不再重试。 */
   private async requestPage(
     query: BarsCacheQuery,
     entry: CacheEntry | undefined,
   ): Promise<BarsCacheResult> {
     const signal = this.requestSignal(query.signal)
-    return this.requestWithRetry(signal, async () => {
+    try {
       const result = await this.router.bars({
         preferredSource: entry?.source ?? query.source,
         instrument: entry?.instrument ?? query.instrument,
@@ -624,22 +613,10 @@ export class MarketDataCache {
         instrument: result.instrument,
         series: result.series,
       }
-    })
-  }
-
-  /** 共用可取消的有限重试；只跳过确定性拒绝，其余失败按策略重试。 */
-  private async requestWithRetry<T>(signal: AbortSignal, request: () => Promise<T>): Promise<T> {
-    for (let attempt = 1; ; attempt++) {
+    } catch (error) {
+      // 取消必须冒泡为 AbortError，而不是被包装成取数失败。
       signal.throwIfAborted()
-      try {
-        const result = await request()
-        signal.throwIfAborted()
-        return result
-      } catch (error) {
-        signal.throwIfAborted()
-        if (!isRetryableFetchError(error) || attempt >= FETCH_TOTAL_ATTEMPTS) throw error
-        await waitForRetry(retryBackoffMs(attempt), signal)
-      }
+      throw error
     }
   }
 
