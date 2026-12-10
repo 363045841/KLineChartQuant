@@ -179,12 +179,19 @@ export function createScriptExecutionSession<Checkpoint>(
     readonly symbol: string
   }): RequestExecution {
     if (plan.length === 0) {
-      return { symbol: input.symbol, time: input.context?.time, results: {} }
+      return {
+        symbol: input.symbol,
+        time: input.context?.time,
+        tickSize: input.context?.tickSize,
+        results: {},
+      }
     }
     if (!input.context) throw new Error('Request 需要宿主提供行情上下文')
     const execution: RequestExecution = {
       symbol: input.symbol,
       time: input.context.time,
+      // 脚本侧 syminfo.mintick 读的就是这个值；宿主没解析出精度时缺省，脚本按 0 处理。
+      tickSize: input.context.tickSize,
       results: {},
     }
     const results = execution.results as Record<string, readonly RequestValue[]>
@@ -301,7 +308,12 @@ export function createScriptExecutionSession<Checkpoint>(
           reset = true
           start = 0
         } else if (change.kind === 'append') {
-          start = change.start
+          // 没有可用回滚点说明运行时刚被重建（参数、品种变化，请求声明阶段或失败后的
+          // 恢复都会走到这里），它只有空状态。只喂追加尾根会让逐 bar 累积的库状态
+          // （例如成交量分布明细）从尾部开始，绘图增量又沿用旧 id，表现为分布断在半途。
+          // 因此重建后的追加必须整段重放，并让消费端整体替换这一轮的输出。
+          reset = rewind === undefined
+          start = reset ? 0 : change.start
         } else if (rewind === undefined || change.start < bars.length - 1) {
           // 末根之外的修订没有可用回滚点，整段重放。
           resetMain(params, symbol)

@@ -3,9 +3,11 @@
 import type {
   BarPlotOptions,
   CandlePlotOptions,
+  DetailTimeframeInputOptions,
   Format,
   InputDef,
   InputOptions,
+  KLineTimeframe,
   NumberInputOptions,
   PlotCallOptions,
   PlotDeclaration,
@@ -41,10 +43,15 @@ export interface ScriptInput {
    */
   string(value: string, options?: StringInputOptions): string
   /**
-   * 目标周期输入；缺省列出全部受支持周期，返回值可直接传给 request.security。
+   * 目标周期输入；缺省列出全部真实 K 线周期，返回值可直接传给 request.security。
    * @summary 目标周期
    */
-  timeframe(value: Timeframe, options?: TimeframeInputOptions): Timeframe
+  timeframe(value: KLineTimeframe, options?: TimeframeInputOptions): KLineTimeframe
+  /**
+   * 明细周期输入；在真实周期之外多一个「自动」，只用于 request.securityLowerTf。
+   * @summary 明细周期
+   */
+  detailTimeframe(value: Timeframe, options?: DetailTimeframeInputOptions): Timeframe
 }
 
 /** 调用处的样式选项；绘图名称由绘图方法的位置参数提供，color 可逐点变化。 */
@@ -161,6 +168,8 @@ interface ScriptDeclaration {
 export interface ScriptIndicatorDeclaration extends ScriptDeclaration {
   readonly position: Position
   readonly format?: Format
+  /** 选择器分区；缺省进「指标」，`'scripts'` 进「用户自定义脚本」。 */
+  readonly panelSection?: import('@363045841yyt/klinechart-plot-contracts').IndicatorPanelSection
   readonly maxLinesCount?: number
   readonly maxBoxesCount?: number
   readonly maxLabelsCount?: number

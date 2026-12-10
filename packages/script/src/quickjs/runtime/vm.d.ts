@@ -21,6 +21,8 @@ type ScriptInput = import('../../editor/types.js').ScriptInput
 type NumberInputOptions = import('@363045841yyt/klinechart-plot-contracts').NumberInputOptions
 type StringInputOptions = import('@363045841yyt/klinechart-plot-contracts').StringInputOptions
 type TimeframeInputOptions = import('@363045841yyt/klinechart-plot-contracts').TimeframeInputOptions
+type DetailTimeframeInputOptions =
+  import('@363045841yyt/klinechart-plot-contracts').DetailTimeframeInputOptions
 
 /** 内置技术分析库的公开契约。 */
 type TechnicalAnalysisLibrary = import('../../Library/types.js').TechnicalAnalysisLibrary

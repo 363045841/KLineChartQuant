@@ -44,6 +44,7 @@ exports[`theme baseline — dark > CSS declaration block (snapshot) 1`] = `
   --klc-color-volume-profile-down: #9E9E9E99;
   --klc-color-volume-profile-value-area-up: #4A9EFFB3;
   --klc-color-volume-profile-value-area-down: #E8C15AB3;
+  --klc-color-volume-profile-value-area-band: #4A9EFF2E;
   --klc-color-volume-profile-point-of-control: #EF5350;
   --klc-color-volume-profile-value-area-high: #4A9EFFCC;
   --klc-color-volume-profile-value-area-low: #4A9EFFCC;
@@ -276,6 +277,7 @@ exports[`theme baseline — light > CSS declaration block (snapshot) 1`] = `
   --klc-color-volume-profile-down: #00000033;
   --klc-color-volume-profile-value-area-up: #2D7FF9B3;
   --klc-color-volume-profile-value-area-down: #D9A600B3;
+  --klc-color-volume-profile-value-area-band: #2D7FF924;
   --klc-color-volume-profile-point-of-control: #D9453F;
   --klc-color-volume-profile-value-area-high: #2D7FF9CC;
   --klc-color-volume-profile-value-area-low: #2D7FF9CC;

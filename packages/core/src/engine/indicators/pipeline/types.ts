@@ -53,6 +53,8 @@ export type IndicatorDescriptor = ScriptDefinitionKind & {
   readonly inputDefs?: Readonly<Record<string, IndicatorInputDisplay>>
   /** 脚本身份：内置只读或用户可编辑；原生指标没有该字段。 */
   readonly documentIdentity?: IndicatorDocumentIdentity
+  /** 选择器分区；缺省进「指标」，`'scripts'` 进「用户自定义脚本」。 */
+  readonly panelSection?: import('@363045841yyt/klinechart-plot-contracts').IndicatorPanelSection
   /** presentation.defaultOptions 的静态值。 */
   readonly defaultOptions?: Readonly<Record<string, unknown>>
 }

@@ -63,6 +63,7 @@ function descriptorFromMetadata(definition: IndicatorMetadata): IndicatorDescrip
     defaultOptions: definition.presentation?.defaultOptions,
     inputDefs: definition.runtime?.inputDefs,
     documentIdentity: definition.document?.identity,
+    panelSection: definition.panelSection,
   }
 }
 

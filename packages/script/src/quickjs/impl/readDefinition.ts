@@ -438,10 +438,7 @@ function readInputs(inputs: Record<string, unknown>): QuickJSScriptDefinition['i
 /** 读取已初始化脚本的定义；缺字段或错误类型统一作为编译错误报告。 */
 export function readDefinition(value: unknown, hasAlertCall: boolean): QuickJSScriptDefinition {
   if (!isDefinitionBase(value)) {
-    throw new ScriptExecutionError(
-      'compile',
-      '脚本需要 kind、name 与合法的 format/title/info',
-    )
+    throw new ScriptExecutionError('compile', '脚本需要 kind、name 与合法的 format/title/info')
   }
   const version = readVersion(value.version)
   if (version !== INDICATOR_API_VERSION)
@@ -458,15 +455,23 @@ export function readDefinition(value: unknown, hasAlertCall: boolean): QuickJSSc
   }
   if (value.kind === 'alert') {
     if (!isScriptAlertFrequency(value.frequency)) {
-      throw new ScriptExecutionError('compile', "警报需要 frequency，取值只能是 'once'、'per-bar'、'per-bar-close' 或 'all'")
+      throw new ScriptExecutionError(
+        'compile',
+        "警报需要 frequency，取值只能是 'once'、'per-bar'、'per-bar-close' 或 'all'",
+      )
     }
-    if (!hasAlertCall) throw new ScriptExecutionError('compile', '警报脚本必须包含直接的 alert() 调用')
+    if (!hasAlertCall)
+      throw new ScriptExecutionError('compile', '警报脚本必须包含直接的 alert() 调用')
     return { ...common, kind: 'alert', frequency: value.frequency }
   }
-  if (value.kind !== 'indicator') throw new ScriptExecutionError('compile', `未知的声明种类：${value.kind}`)
+  if (value.kind !== 'indicator')
+    throw new ScriptExecutionError('compile', `未知的声明种类：${value.kind}`)
   const position = value.position
   if (position !== Position.main && position !== Position.sub) {
-    throw new ScriptExecutionError('compile', `指标需要 position，取值只能是 ${Position.main} 或 ${Position.sub}`)
+    throw new ScriptExecutionError(
+      'compile',
+      `指标需要 position，取值只能是 ${Position.main} 或 ${Position.sub}`,
+    )
   }
   return {
     ...common,
@@ -475,6 +480,7 @@ export function readDefinition(value: unknown, hasAlertCall: boolean): QuickJSSc
     ...(typeof value.maxLinesCount === 'number' ? { maxLinesCount: value.maxLinesCount } : {}),
     ...(typeof value.maxBoxesCount === 'number' ? { maxBoxesCount: value.maxBoxesCount } : {}),
     ...(typeof value.maxLabelsCount === 'number' ? { maxLabelsCount: value.maxLabelsCount } : {}),
+    ...(value.panelSection === 'scripts' ? { panelSection: value.panelSection } : {}),
     ...(isFormat(value.format) ? { format: value.format } : {}),
   }
 }

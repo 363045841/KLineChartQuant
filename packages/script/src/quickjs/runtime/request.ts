@@ -3,6 +3,10 @@ const __requestExpressions = new Map<string, () => unknown>()
 const __requests: import('../../request/types.js').SecurityRequest[] = []
 const syminfo = Object.freeze({
   tickerId: __requestContext.symbol,
+  /** 最小报价单位，用于按品种精度格式化价格；宿主没提供时为 0。 */
+  get mintick() {
+    return __requestContext.tickSize ?? 0
+  },
   get timezone() {
     return __requestContext.time?.session.timeZone ?? ''
   },
@@ -18,7 +22,7 @@ function isNonEmptyText(value: unknown): value is string {
 
 /** Request 选项的校验规则；新增选项只需追加一行。 */
 const REQUEST_OPTION_RULES: readonly {
-  readonly key: 'source' | 'calcBarsCount' | 'gaps'
+  readonly key: 'source' | 'calcBarsCount' | 'gaps' | 'calcLookbackMinutes' | 'maxBars'
   readonly isValid: (value: unknown) => boolean
   readonly message: string
 }[] = [
@@ -36,6 +40,16 @@ const REQUEST_OPTION_RULES: readonly {
     key: 'gaps',
     isValid: (value) => value === 'off' || value === 'on',
     message: 'gaps 必须是 on 或 off',
+  },
+  {
+    key: 'calcLookbackMinutes',
+    isValid: (value) => typeof value === 'number' && Number.isSafeInteger(value) && value >= 1,
+    message: 'calcLookbackMinutes 必须是正整数',
+  },
+  {
+    key: 'maxBars',
+    isValid: (value) => typeof value === 'number' && Number.isSafeInteger(value) && value >= 100,
+    message: 'maxBars 必须是不小于 100 的整数',
   },
 ]
 
@@ -58,6 +72,19 @@ function __declareRequest(
   }
   if ('ignoreInvalidTimeframe' in options && typeof options.ignoreInvalidTimeframe !== 'boolean')
     throw new TypeError('ignoreInvalidTimeframe必须为布尔值')
+  // auto 与显式周期是两种请求形态：auto 只声明窗口，显式周期只声明根数。
+  const auto = timeframe === Timeframe.auto
+  if (auto) {
+    if (mode !== 'lower_tf') throw new TypeError('周期 auto 只能用于 request.securityLowerTf')
+    if (options.calcLookbackMinutes === undefined)
+      throw new TypeError('周期 auto 必须同时给 calcLookbackMinutes')
+    if (options.calcBarsCount !== undefined)
+      throw new TypeError('周期 auto 不能给 calcBarsCount，请改用 calcLookbackMinutes')
+  } else {
+    if (options.calcLookbackMinutes !== undefined)
+      throw new TypeError('calcLookbackMinutes 只用于周期 auto')
+    if (options.maxBars !== undefined) throw new TypeError('maxBars 只用于周期 auto')
+  }
   __requests.push(
     Object.freeze({
       id,

@@ -49,6 +49,7 @@
       "down": { "$type": "color", "$value": "{light.color.volumeProfile.down}" },
       "valueAreaUp": { "$type": "color", "$value": "{light.color.volumeProfile.valueAreaUp}" },
       "valueAreaDown": { "$type": "color", "$value": "{light.color.volumeProfile.valueAreaDown}" },
+      "valueAreaBand": { "$type": "color", "$value": "{light.color.volumeProfile.valueAreaBand}" },
       "pointOfControl": {
         "$type": "color",
         "$value": "{light.color.volumeProfile.pointOfControl}"

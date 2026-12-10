@@ -6,7 +6,7 @@
  */
 import type { Bar } from './bar.js'
 import type { Format } from './format.js'
-import type { IndicatorMarketContext, Timeframe } from './market.js'
+import type { IndicatorMarketContext, KLineTimeframe, Timeframe } from './market.js'
 import type { IndicatorSeries } from './plots.js'
 import type { ScriptAlertEvent, ScriptAlertFrequency, AlertLineReference } from './scriptAlert.js'
 
@@ -31,6 +31,14 @@ export type IndicatorSourceDefinition = ScriptDefinitionKind & {
 
 /** 指标来源分类：系统内置或扩展生产者（脚本）。 */
 export type IndicatorSource = 'native' | 'script'
+
+/**
+ * 选择器分区。
+ *
+ * 缺省进「指标」；`'scripts'` 进「用户自定义脚本」。只有一个非默认取值，
+ * 因为分区是单方向的：其余所有来源都回落到指标区。
+ */
+export type IndicatorPanelSection = 'scripts'
 
 /** 可编辑定义的版本化源码；随定义快照提交，消费者不能独立写入。 */
 export interface IndicatorSourceDocument {
@@ -62,8 +70,13 @@ export interface InputOption {
   readonly label: string
 }
 
-/** 周期输入的 options 只允许 Timeframe 中登记的周期。 */
+/** 周期输入的 options 只允许真实 K 线周期；auto 走明细周期输入。 */
 export interface TimeframeInputOptions extends InputOptions {
+  readonly options?: readonly KLineTimeframe[]
+}
+
+/** 明细周期输入：在真实周期之外允许 `auto`。 */
+export interface DetailTimeframeInputOptions extends InputOptions {
   readonly options?: readonly Timeframe[]
 }
 
@@ -136,6 +149,8 @@ export type IndicatorDefinition<P> = ScriptDefinitionKind & {
   /** 来源分类；缺省由消费方决定。 */
   readonly source?: IndicatorSource
   readonly document?: IndicatorSourceDocument
+  /** 选择器分区；缺省进「指标」，`'scripts'` 进「用户自定义脚本」。 */
+  readonly panelSection?: IndicatorPanelSection
   /** 输入参数声明。 */
   readonly inputs: InputSchema<P>
   /** 有状态的独立计算会话；最后一个消费者退出时释放运行态。 */

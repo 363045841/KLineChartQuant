@@ -75,6 +75,7 @@ export const lightTheme: Theme = {
       down: '#00000033',
       valueAreaUp: '#2D7FF9B3',
       valueAreaDown: '#D9A600B3',
+      valueAreaBand: '#2D7FF924',
       pointOfControl: '#D9453F',
       valueAreaHigh: '#2D7FF9CC',
       valueAreaLow: '#2D7FF9CC',

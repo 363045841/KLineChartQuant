@@ -27,15 +27,18 @@ export function useIndicatorFavorites(
     () => [],
   )
   const favoriteSet = computed(() => new Set(favoriteIds.value))
-  const filteredIndicators = computed(() =>
-    section.value === INDICATOR_SELECTOR_SECTIONS.favorites
-      ? availableIndicators.value.filter((indicator) => favoriteSet.value.has(indicator.id))
-      : availableIndicators.value.filter((indicator) =>
-          section.value === INDICATOR_SELECTOR_SECTIONS.scripts
-            ? indicator.documentIdentity === 'user'
-            : indicator.source !== 'script' || indicator.documentIdentity === 'builtin',
-        ),
-  )
+  const filteredIndicators = computed(() => {
+    if (section.value === INDICATOR_SELECTOR_SECTIONS.favorites) {
+      return availableIndicators.value.filter((indicator) => favoriteSet.value.has(indicator.id))
+    }
+    // 两个分区互斥：用户脚本与显式声明 scripts 的内置脚本进「用户自定义脚本」，其余进「指标」。
+    const wantsScripts = section.value === INDICATOR_SELECTOR_SECTIONS.scripts
+    return availableIndicators.value.filter(
+      (indicator) =>
+        wantsScripts ===
+        (indicator.documentIdentity === 'user' || indicator.panelSection === 'scripts'),
+    )
+  })
 
   /** 使用当前 Core 快照决定下一状态，不做本地乐观写入。 */
   function toggleFavorite(indicatorId: string): void {

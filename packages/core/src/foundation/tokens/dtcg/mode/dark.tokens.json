@@ -49,6 +49,7 @@
       "down": { "$type": "color", "$value": "{dark.color.volumeProfile.down}" },
       "valueAreaUp": { "$type": "color", "$value": "{dark.color.volumeProfile.valueAreaUp}" },
       "valueAreaDown": { "$type": "color", "$value": "{dark.color.volumeProfile.valueAreaDown}" },
+      "valueAreaBand": { "$type": "color", "$value": "{dark.color.volumeProfile.valueAreaBand}" },
       "pointOfControl": { "$type": "color", "$value": "{dark.color.volumeProfile.pointOfControl}" },
       "valueAreaHigh": { "$type": "color", "$value": "{dark.color.volumeProfile.valueAreaHigh}" },
       "valueAreaLow": { "$type": "color", "$value": "{dark.color.volumeProfile.valueAreaLow}" },

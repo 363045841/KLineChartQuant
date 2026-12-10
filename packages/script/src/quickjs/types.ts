@@ -67,6 +67,8 @@ export type QuickJSScriptDefinition = ScriptDefinitionKind & {
   readonly maxBoxesCount?: number
   /** 可保留的 Label 数量。 */
   readonly maxLabelsCount?: number
+  /** 选择器分区；缺省进「指标」，`'scripts'` 进「用户自定义脚本」。 */
+  readonly panelSection?: import('@363045841yyt/klinechart-plot-contracts').IndicatorPanelSection
   readonly inputs: InputSchema<Record<string, ScriptParamValue>>
 }
 

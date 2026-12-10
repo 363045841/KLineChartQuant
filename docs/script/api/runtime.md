@@ -37,6 +37,7 @@
 | `session.isFirstBar` | `boolean` | — |
 | `session.isFirstBarRegular` | `boolean` | — |
 | `syminfo.tickerId` | `string` | — |
+| `syminfo.mintick` | `number` | 最小报价单位；宿主没提供品种精度时为 0。 |
 | `syminfo.timezone` | `string` | — |
 | `syminfo.session` | `string` | — |
 
@@ -145,10 +146,25 @@ input.string(value: string, options?: StringInputOptions): string
 ### input.timeframe
 
 ```ts
-input.timeframe(value: Timeframe, options?: TimeframeInputOptions): Timeframe
+input.timeframe(value: KLineTimeframe, options?: TimeframeInputOptions): KLineTimeframe
 ```
 
-目标周期输入；缺省列出全部受支持周期，返回值可直接传给 request.security。
+目标周期输入；缺省列出全部真实 K 线周期，返回值可直接传给 request.security。
+
+| 选项 | 类型 | 说明 |
+| --- | --- | --- |
+| `options?` | `readonly KLineTimeframe[]` | — |
+| `title?` | `string` | 参数面板中的显示名；不填则显示参数名。 |
+
+<a id="input-detailtimeframe"></a>
+
+### input.detailTimeframe
+
+```ts
+input.detailTimeframe(value: Timeframe, options?: DetailTimeframeInputOptions): Timeframe
+```
+
+明细周期输入；在真实周期之外多一个「自动」，只用于 request.securityLowerTf。
 
 | 选项 | 类型 | 说明 |
 | --- | --- | --- |
@@ -174,13 +190,15 @@ request.securityLowerTf<T extends RequestValue | Series | readonly (RequestValue
 | `ignoreInvalidTimeframe?` | `boolean` | 高于主图的请求周期：默认报错，开启时返回空数组。 |
 | `source?` | `DataSource` | 目标来源的 source；仅当请求品种与图表品种不同时必须显式指定。 |
 | `calcBarsCount?` | `number` | 图表历史起点之前额外加载的目标周期预热根数，缺省 300。 |
+| `calcLookbackMinutes?` | `number` | 周期选「自动」时要覆盖的窗口（分钟）；仅 lower_tf 的 auto 生效。 |
+| `maxBars?` | `number` | 周期选「自动」时的明细根数预算；仅 lower_tf 的 auto 生效。 |
 
 <a id="request-security"></a>
 
 ### request.security
 
 ```ts
-request.security<T extends RequestValue | Series | readonly (RequestValue | Series)[]>(symbol: string, timeframe: Timeframe, expression: () => T, options?: SecurityOptions): RequestResult<T>
+request.security<T extends RequestValue | Series | readonly (RequestValue | Series)[]>(symbol: string, timeframe: KLineTimeframe, expression: () => T, options?: SecurityOptions): RequestResult<T>
 ```
 
 在指定品种、周期的上下文中计算 expression，再将计算结果对齐到当前图表品种的 K 线时间槽位上。
@@ -207,6 +225,8 @@ const [o, h, l, c] = request.security(syminfo.tickerId, Timeframe.hour1, () => [
 | `source?` | `DataSource` | 目标来源的 source；仅当请求品种与图表品种不同时必须显式指定。 |
 | `calcBarsCount?` | `number` | 图表历史起点之前额外加载的目标周期预热根数，缺省 300。 |
 | `gaps?` | `"off" \| "on"` | 缺口策略：`off` 延续最近可用结果，`on` 只在新目标结果出现时输出，其余点留空。 |
+| `calcLookbackMinutes?` | `number` | 周期选「自动」时要覆盖的窗口（分钟）；仅 lower_tf 的 auto 生效。 |
+| `maxBars?` | `number` | 周期选「自动」时的明细根数预算；仅 lower_tf 的 auto 生效。 |
 
 ## 声明与工具
 
