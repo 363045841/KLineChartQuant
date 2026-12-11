@@ -125,11 +125,23 @@ export type IndicatorBarsRequest = PeriodIndicatorBarsRequest | AutoIndicatorBar
 /** 自动明细周期的默认根数预算。 */
 export const DEFAULT_AUTO_DETAIL_BARS = 20000
 
+/**
+ * 一次脚本运行最多带多少条期权快照。
+ *
+ * 采集是分钟级，1440 条约一整天；更长的历史在图上已超出任何一段可视范围，
+ * 只会放大跨线程载荷。
+ */
+export const DEFAULT_OPTION_HISTORY_ROWS = 1440
+
 /** 期权关键位请求：按期权标的取最近若干条快照。 */
 export interface OptionLevelsRequest {
-  /** 期权标的，形如 `BTC`、`ETH`、`XAUUSD`。 */
+  /** 期权标的，形如 `BTC`、`SOL`；取值集合由数据端维护。 */
   readonly underlying: string
-  /** 最多取多少条历史快照，缺省 1 表示只要最新一条。 */
+  /**
+   * 最多取多少条快照，缺省 1 表示只要最新一条。
+   *
+   * 脚本一次运行按 `DEFAULT_OPTION_HISTORY_ROWS` 请求，够画一整天。
+   */
   readonly historyLimit?: number
 }
 
@@ -138,9 +150,12 @@ export interface OptionLevelsRequest {
  *
  * 主图默认口径是近月（最近一个到期日）；`allChain*` 是 90 天内全链聚合，作参考线。
  * `gammaFlipSource` 说明主图翻转位来自近月还是全链兜底。
+ *
+ * 取数约定：按 `capturedAt` 升序，行与行不重复；金额字段一律 USD，
+ * 波动率字段一律百分数（`68.76` 表示 68.76%），与图表报价同量纲，消费方不再换算。
  */
 export interface OptionLevelsRow {
-  /** 采集时刻（毫秒，UTC） */
+  /** 采集时刻（毫秒，UTC，服务端时钟）；升序排列依据 */
   readonly capturedAt: number
   /** 近月到期日 */
   readonly nearTermExpiryIso: string
@@ -193,7 +208,7 @@ export const DEFAULT_OPTION_HISTORICAL_DAYS = 120
 export interface OptionHistoricalRequest {
   /** 期权标的，形如 `BTC`。 */
   readonly underlying: string
-  /** 最多取最近多少天。 */
+  /** 最多取最近多少天，缺省 `DEFAULT_OPTION_HISTORICAL_DAYS`。 */
   readonly days?: number
 }
 
@@ -203,6 +218,9 @@ export interface OptionHistoricalRequest {
  * 只有 5 个价位，**没有持仓、IV 与全链字段**：它不是按全链本地反算的，
  * 而是对方算好的非等间隔快照（中位 16 分钟一条）。与主序列不是同一口径，
  * 画图时必须让读取方区分来源，不能拼成一条曲线。
+ *
+ * 取数约定：按 `capturedAt` 升序。这条序列只来自期权交易所的历史成交回填，
+ * 目前只有 BTC / ETH 有数据，其它标的恒为空数组，消费方不得据此判定"数据端故障"。
  */
 export interface OptionHistoricalRow {
   /** 采集时刻（毫秒，UTC） */
@@ -228,7 +246,7 @@ export const DEFAULT_OPTION_VOL_HISTORY_DAYS = 400
 export interface OptionVolHistoryRequest {
   /** 期权标的，形如 `BTC`。 */
   readonly underlying: string
-  /** 最多取最近多少天，缺省 30。 */
+  /** 最多取最近多少天，缺省 `DEFAULT_OPTION_VOL_HISTORY_DAYS`。 */
   readonly days?: number
 }
 
@@ -237,6 +255,8 @@ export interface OptionVolHistoryRequest {
  *
  * 它来自期权交易所的历史成交，只有波动率侧字段：**没有持仓**，因此不能用来算
  * 净 GEX、翻转位或墙位。平值 IV 取固定 30 天到期，与主图近月口径不是同一期限。
+ *
+ * 取数约定：按 `capturedAt` 升序，一天一行。目前只有 BTC / ETH 有回填数据。
  */
 export interface OptionVolHistoryRow {
   /** UTC 日期 `YYYY-MM-DD` */
@@ -276,7 +296,8 @@ export interface IndicatorMarketContext {
   /**
    * 读期权关键位快照，按采集时刻升序返回。
    *
-   * 数据由宿主注入的数据端提供；没有数据端或查询失败时返回空数组，由脚本自行处理缺失。
+   * 数据由宿主注入的数据端提供。空数组表示本次没有可用数据，包含「没有数据端」、
+   * 「没有采集」与「取数失败」三种情况；实现不得靠抛错表达失败，否则可选输入会打断指标计算。
    */
   loadOptionLevels(
     request: OptionLevelsRequest,
@@ -287,7 +308,8 @@ export interface IndicatorMarketContext {
    * 读历史回填的波动率序列（日粒度）。
    *
    * 与 `loadOptionLevels` 是两条独立序列：它只覆盖波动率侧，时间跨度可达一年。
-   * 没有数据端或没有回填数据时返回空数组。
+   * 空数组表示本次没有可用数据，包含「没有回填」与「取数失败」两种情况：
+   * 期权是可选输入，取数失败不得抛错让指标计算中断。
    */
   loadOptionVolHistory(
     request: OptionVolHistoryRequest,
@@ -298,7 +320,8 @@ export interface IndicatorMarketContext {
    * 读历史聚合位。
    *
    * 与 `loadOptionLevels` 是两条独立序列：它只有 5 个价位、采样更稀、口径不同。
-   * 没有数据端或没有历史数据时返回空数组。
+   * 空数组表示本次没有可用数据，包含「没有历史」与「取数失败」两种情况；
+   * 目前只有 BTC / ETH 有这条序列，其它标的恒为空。
    */
   loadOptionHistorical(
     request: OptionHistoricalRequest,

@@ -10,6 +10,8 @@
  * 期权标的映射表。
  *
  * 键是不带 `.P` 的画图代码；`.P` 只是永续的展示后缀，见 `formatInstrumentLabel`。
+ * 右侧标的必须是数据端确有采集的品种：没有期权源的品种一律不登记（返回 null），
+ * 否则脚本会把「服务不支持」误当成「本期没有数据」。
  */
 const OPTION_UNDERLYING_BY_SYMBOL: ReadonlyMap<string, string> = new Map([
   /** 币安 BTC 永续 / 现货 → Deribit BTC 期权 */
@@ -22,8 +24,6 @@ const OPTION_UNDERLYING_BY_SYMBOL: ReadonlyMap<string, string> = new Map([
   ['BNBUSDT', 'BNB'],
   /** 币安 XRP 永续 / 现货 → Binance XRP 期权 */
   ['XRPUSDT', 'XRP'],
-  /** 黄金：目前没有原生期权源；接入 GLD ETF 代理后把右侧改成 GLD，脚本不用动。 */
-  ['XAUUSD', 'XAUUSD'],
 ])
 
 /**
