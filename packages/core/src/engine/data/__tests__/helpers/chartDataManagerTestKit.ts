@@ -26,6 +26,7 @@ import type {
 import type { ChartDom } from '@/engine/chart/index'
 import { createComparisonState } from '@/engine/chartModel'
 import { ChartDataManager, type DataDependencies } from '@/engine/data/chartDataManager'
+import { NO_OPTION_FEED } from '@/engine/calculation/market/index'
 import {
   createDataManagerState,
   type DataManagerStateModule,
@@ -124,6 +125,8 @@ export interface MockDataDependenciesOptions {
   data?: DataDependencies['data']
   /** 透传给 createMockViewport 的差异项。 */
   viewport?: MockViewportOptions
+  /** 期权数据端；缺省用空端口，用例只在验证接线时注入替身。 */
+  optionFeed?: DataDependencies['optionFeed']
   /** 加载完成后的重绘回调。 */
   scheduleDraw?: () => void
   /** 数据变更后的交互重置回调；用例用它断言重置时机。 */
@@ -151,6 +154,7 @@ function createMockDataDependencies(
         clock: systemClock,
       }),
     marketSessions: new MarketSessionRegistry(),
+    optionFeed: options.optionFeed ?? NO_OPTION_FEED,
     viewport: mockViewport,
     preserveViewOnPrepend: (previous, count) => mockViewport.actions.commitScroll(previous + count * 10),
     showHistoryPrepend: () => {},

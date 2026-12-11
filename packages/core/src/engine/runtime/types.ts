@@ -10,6 +10,7 @@ import type { MarketSessionRegistry } from '@/foundation/config/marketSession/ma
 import type { MarketSessionConfig } from '@/foundation/utils/sessionTimeLabels.js'
 import type { Clock } from '@/foundation/utils/clock.js'
 import type { DefinitionRegistry } from '../indicators/registry/index.js'
+import type { OptionFeed } from '../calculation/market/types.js'
 
 export interface MarketRuntimeOptions {
   readonly market: MarketDataContext
@@ -18,6 +19,8 @@ export interface MarketRuntimeOptions {
   readonly marketSessions?: Readonly<Record<string, MarketSessionConfig>>
   /** 宿主持有的时钟；时间相关查询不读取全局时间。 */
   readonly clock: Clock
+  /** 宿主持有的期权数据端；没有期权数据环境不传，运行时按空端口处理。 */
+  readonly optionFeed?: OptionFeed
 }
 
 export interface MarketRuntime {
@@ -29,5 +32,7 @@ export interface MarketRuntime {
   readonly data: MarketDataService
   /** 运行时唯一的时间来源；所有消费者共用同一份时钟。 */
   readonly clock: Clock
+  /** 期权数据端；构造时已归一化，读取路径直接使用，不再判空。 */
+  readonly optionFeed: OptionFeed
   dispose(): void
 }

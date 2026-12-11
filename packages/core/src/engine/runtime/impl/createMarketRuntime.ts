@@ -11,7 +11,7 @@ import { MarketSessionRegistry } from '@/foundation/config/marketSession/marketS
 import { createCalculationHub } from '../../calculation/index.js'
 import { createCalculationDiagnostics } from './calculationDiagnostics.js'
 import { createCalculationFeedPump } from './calculationFeedPump.js'
-import { createCalculationMarket } from '../../calculation/market/index.js'
+import { createCalculationMarket, NO_OPTION_FEED } from '../../calculation/market/index.js'
 import { toCalculationDefinition } from '../../indicators/instances/assembly/toCalculationDefinition.js'
 import type { MarketRuntime, MarketRuntimeOptions } from '../types.js'
 
@@ -57,6 +57,8 @@ function scheduleMergeWindow(run: () => void): () => void {
 
 /** 创建共享运行时；所有资源由本对象持有并释放。 */
 export function createMarketRuntime(options: MarketRuntimeOptions): MarketRuntime {
+  // 端口归一化只在这一处：未注入期权数据端时用空端口，之后所有读取路径直接用结果。
+  const optionFeed = options.optionFeed ?? NO_OPTION_FEED
   const marketSessions = new MarketSessionRegistry()
   const applySessions = (): void => {
     const health = options.market.health.state.peek()
@@ -85,7 +87,7 @@ export function createMarketRuntime(options: MarketRuntimeOptions): MarketRuntim
       const metadata = options.definitions.getDefinition(definitionId)
       return metadata === undefined ? undefined : toCalculationDefinition(metadata)
     },
-    marketData: createCalculationMarket(data, marketSessions),
+    marketData: createCalculationMarket(data, marketSessions, optionFeed),
   })
 
   // 常驻诊断：每 30 秒按序列打一行，能看到推送、拦截、发布与最近耗时。
@@ -162,6 +164,7 @@ export function createMarketRuntime(options: MarketRuntimeOptions): MarketRuntim
     marketSessions,
     data,
     clock: options.clock,
+    optionFeed,
     dispose() {
       if (disposed) return
       disposed = true

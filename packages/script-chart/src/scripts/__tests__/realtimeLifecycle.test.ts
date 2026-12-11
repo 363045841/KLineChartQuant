@@ -107,8 +107,12 @@ describe('realtime script lifecycle', () => {
       resolveDefinition: (id) => definitions.get(id),
       marketData: () => ({
         symbol: 'TEST',
+        optionUnderlying: null,
         time: { period: '5', session: { timeZone: 'UTC', sessions: [{ open: 0, close: 1440 }] } },
         loadBars,
+        loadOptionLevels: async () => [],
+        loadOptionVolHistory: async () => [],
+        loadOptionHistorical: async () => [],
       }),
     })
     const feedKey: FeedKey = seriesSelectionKey(IDENTITY)

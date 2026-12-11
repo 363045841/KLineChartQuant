@@ -20,6 +20,8 @@ export {
 export type { SymbolSpec } from './data/symbolSpec.js'
 // ── Batch 4: Independent business features ────────────────────────────────
 export * from './engine/calculation/index.js'
+// 期权数据端由宿主注入；未注入时运行时用这个空端口，三个方法恒返回空数组。
+export { NO_OPTION_FEED, type OptionFeed } from './engine/calculation/market/index.js'
 export type { DrawingToolbarSnapshot } from './engine/drawing/index.js'
 export { DEFAULT_DRAWING_TOOLBAR } from './engine/drawing/index.js'
 export { createIndicatorLayerId } from './engine/indicators/indicatorLayerNaming.js'
@@ -111,6 +113,7 @@ export * from './features/input/index.js'
 export type { ChartSettings } from './foundation/config/chartSettings.js'
 export * from './foundation/config/marketSession/marketSessionRegistry.js'
 export * from './foundation/config/marketSession/resolveSymbolMarketSession.js'
+export { resolveOptionUnderlying } from './foundation/config/optionUnderlying.js'
 export type { AxisBinding } from './foundation/geometry/axisBinding.js'
 export type { FrameCoordinates } from './foundation/geometry/frameCoordinates.js'
 export * from './foundation/persistence/index.js'

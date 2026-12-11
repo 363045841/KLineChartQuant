@@ -6,6 +6,7 @@ import type { DefinitionRegistry } from '../../indicators/registry/index.js'
 import type { MarketSessionRegistry } from '../../../foundation/config/marketSession/marketSessionRegistry.js'
 import type { ChartSettings } from '../../../foundation/config/chartSettings.js'
 import type { RendererHost } from '../../../rendering/render/index.js'
+import type { OptionFeed } from '../../calculation/market/types.js'
 
 export interface ChartRuntime {
   rendererHost?: RendererHost
@@ -21,4 +22,6 @@ export interface ChartRuntime {
   readonly data: import('../../../data/service/index.js').MarketDataService
   /** 帧时间源，测试或宿主可注入 Unix 毫秒时钟。 */
   clock?: import('../../../foundation/utils/clock.js').Clock
+  /** 期权数据端；与共享运行时同一份，图表临时计算也要走它。 */
+  readonly optionFeed: OptionFeed
 }

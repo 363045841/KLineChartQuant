@@ -25,6 +25,7 @@ import { createSignal } from '@/foundation/reactivity/signal.js'
 import type { KLineData } from '@/foundation/types/price.js'
 import { systemClock } from '@/foundation/utils/clock.js'
 import { createCalculationMarket } from '../impl/createCalculationMarket.js'
+import { NO_OPTION_FEED } from '../types.js'
 
 const MS_PER_HOUR = 3_600_000
 const MS_PER_DAY = 86_400_000
@@ -144,7 +145,7 @@ function createTestMarket(): TestMarket {
     health: { state: createSignal({}) },
   })
   const data = service
-  const market = createCalculationMarket(data, sessions)
+  const market = createCalculationMarket(data, sessions, NO_OPTION_FEED)
   return {
     loadBars: (request) => market(MAIN_BARS, SESSION).loadBars(request),
     queries,

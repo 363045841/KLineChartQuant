@@ -157,6 +157,7 @@ export function createChartServices(input: ChartGraphInput) {
     {
       data: runtime.data,
       marketSessions: marketSessions,
+      optionFeed: runtime.optionFeed,
       viewport: kernel.viewport,
       comparison: kernel.comparison,
       preserveViewOnPrepend: (previousScroll, count) => {

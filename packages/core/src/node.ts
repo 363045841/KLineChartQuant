@@ -73,6 +73,7 @@ export type {
 } from './engine/indicators/series/types.js'
 export { createMarketRuntime } from './engine/runtime/impl/createMarketRuntime.js'
 export type { MarketRuntime, MarketRuntimeOptions } from './engine/runtime/types.js'
+export { NO_OPTION_FEED, type OptionFeed } from './engine/calculation/market/types.js'
 export {
   ERROR_CODES,
   GENERIC_ERROR_CODES,
