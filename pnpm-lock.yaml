@@ -855,7 +855,7 @@ importers:
   packages/web-component:
     dependencies:
       '@363045841yyt/klinechart-script-server':
-        specifier: workspace:^
+        specifier: workspace:*
         version: link:../script-server
     devDependencies:
       '@363045841yyt/klinechart-core':

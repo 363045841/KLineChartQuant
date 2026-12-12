@@ -1,6 +1,5 @@
 {
   "name": "@363045841yyt/klinechart-desktop",
-  "version": "0.11.1",
   "private": true,
   "description": "Electron desktop shell for @363045841yyt/klinechart",
   "license": "Apache-2.0",
@@ -10,7 +9,7 @@
     "dev": "electron-vite dev",
     "build": "node ../../scripts/build-desktop.mjs",
     "build:mac": "node ../../scripts/build-macos-desktop.mjs",
-    "build:unpack": "pnpm build:backends && electron-vite build && electron-builder --dir",
+    "build:unpack": "node ../../scripts/build-desktop.mjs --dir",
     "build:backends": "node ../../scripts/build-backends.mjs",
     "preview": "electron-vite preview",
     "test": "vitest run",

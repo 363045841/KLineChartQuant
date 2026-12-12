@@ -5,6 +5,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { macosDesktopTarget } from './macos-desktop-target.mjs'
+import { readProductVersion } from './product-version.mjs'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const desktop = path.join(root, 'packages/desktop-electron')
@@ -17,6 +18,8 @@ if (process.platform !== 'darwin') throw new Error('build:mac 需要在 macOS �
 if (!macosDesktopTarget.architectures.includes(values.arch)) {
   throw new Error(`Mac 架构只能是 ${macosDesktopTarget.architectures.join(' / ')}`)
 }
+// 夜间构建用 VERSION 覆盖，其余场景跟随产品版本；桌面清单本身不保存版本。
+const version = process.env.VERSION ?? readProductVersion(root)
 
 /** 在桌面包目录执行构建命令，保留完整输出并传播失败。 */
 function run(command, args) {
@@ -40,6 +43,7 @@ writeFileSync(
   configFile,
   JSON.stringify({
     extends: path.join(desktop, 'electron-builder.yml'),
+    extraMetadata: { version },
     mac: {
       minimumSystemVersion: macosDesktopTarget.minimumSystemVersion,
       artifactName: `\${productName}-\${version}-${macosDesktopTarget.label}-\${arch}.\${ext}`,

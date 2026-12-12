@@ -6,7 +6,7 @@ inputs:
     description: Target CPU architecture
     required: true
   version:
-    description: 覆盖桌面包版本（夜间构建传 <base>-nightly.<date>.<sha>）；留空沿用 package.json
+    description: 覆盖桌面包版本（夜间构建传 <base>-nightly.<date>.<sha>）；留空使用 packages/vue 的产品版本
     required: false
     default: ''
 runs:
@@ -33,13 +33,11 @@ runs:
     - name: Install dependencies
       shell: bash
       run: pnpm install --frozen-lockfile
-    # 夜间构建只在检出副本里改版本号；发版路径不传该输入，行为保持不变。
-    - name: Override desktop package version
+    # 版本不进工作区清单，夜间构建通过环境变量把覆盖值交给打包脚本。
+    - name: Export desktop package version
       if: inputs.version != ''
       shell: bash
-      env:
-        VERSION: ${{ inputs.version }}
-      run: node scripts/desktop-nightly-version.mjs --set "$VERSION"
+      run: echo "VERSION=${{ inputs.version }}" >> "$GITHUB_ENV"
     # Go connector 随包分发，构建机必须有 Go；源码按 backends.json 的 commit 克隆。
     - name: Setup Go for the bundled connectors
       uses: actions/setup-go@v6

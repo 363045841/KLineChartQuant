@@ -129,4 +129,3 @@ export type * from './rendering/render/index.js'
 // ── Batch 3: Scene abstraction (depends on render) ────────────────────────
 export * from './rendering/scene/index.js'
 export * from './scale/index.js'
-export { VERSION } from './version.js'

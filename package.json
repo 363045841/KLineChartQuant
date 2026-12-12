@@ -1,7 +1,6 @@
 {
   "name": "klinechart-monorepo",
   "private": true,
-  "version": "0.7.1",
   "description": "A lightweight financial K-line charting library with first-class AI Agent support, crisp ResizeObserver-driven rendering, and plugin-based architecture. Focused on quantitative trading scenarios with TradingView-level interaction experience.",
   "author": "363045841 <slslswbsy@qq.com>",
   "license": "Apache-2.0",
