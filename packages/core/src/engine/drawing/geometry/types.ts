@@ -165,6 +165,8 @@ export interface DrawingFrame {
   readonly plotWidth: number
   readonly paneHeight: number
   readonly scrollLeft: number
+  /** 价格文本小数位；跟随品种最小变动价位。 */
+  readonly priceDecimals?: number
   readonly range: { readonly start: number; readonly end: number }
   readonly period: string
   /** 当前帧的 K 线快照；数据型图元的窗口与几何共用这一份数组。 */

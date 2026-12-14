@@ -70,6 +70,7 @@ export function projectLegendContext(
     timeshare: projectTimeshareRow(context, targetIndex, colors),
     comparisons: collectComparisonRows(context, bar, colors),
     bar,
+    priceDecimals: context.priceDecimals ?? 2,
   }
 }
 

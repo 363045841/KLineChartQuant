@@ -15,6 +15,14 @@ describe('resolveAdaptiveDecimals', () => {
   })
 })
 
+describe('resolveAdaptiveDecimals with instrument precision', () => {
+  it('keeps the instrument precision for wide price ranges', () => {
+    const decimals = resolveAdaptiveDecimals({ minPrice: 1.07, maxPrice: 1.18 }, 5)
+    expect(decimals).toBe(5)
+    expect(formatScaleValue(1.07549, decimals)).toBe('1.07549')
+  })
+})
+
 describe('formatScaleValue', () => {
   it('normalizes values that round down to zero', () => {
     expect(formatScaleValue(-0.0004, 2)).toBe('0.00')

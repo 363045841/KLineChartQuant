@@ -28,14 +28,19 @@ export function projectMainLegendContents(legend: LegendTemplateContext): Legend
     rows.push({ key, texts, ...meta })
   }
 
-  if (legend.timeshare) pushTimeshareRows(legend.timeshare, layout, colors, add)
-  if (legend.currentBar) pushBarRows(legend.currentBar, layout, colors, add)
+  if (legend.timeshare)
+    pushTimeshareRows(legend.timeshare, layout, colors, add, legend.priceDecimals)
+  if (legend.currentBar) pushBarRows(legend.currentBar, layout, colors, add, legend.priceDecimals)
   for (const comparison of legend.comparisons) {
     if (!comparison.identity) continue
-    add(`comparison:${comparison.identity}`, projectComparisonTexts(comparison, colors), {
+    add(
+      `comparison:${comparison.identity}`,
+      projectComparisonTexts(comparison, colors, legend.priceDecimals),
+      {
       comparison: { identity: comparison.identity },
       hidden: comparison.hidden,
-    })
+      },
+    )
   }
   return rows
 }
@@ -46,12 +51,16 @@ function pushTimeshareRows(
   layout: LegendLayout,
   colors: LegendTemplateContext['colors'],
   add: AddRow,
+  priceDecimals: number,
 ): void {
   const price = [
-    { text: `现价 ${formatLegendPrice(ts.price)}`, color: ts.change?.color ?? colors.textPrimary },
-    { text: `均价 ${formatLegendPrice(ts.average)}`, color: colors.textPrimary },
+    {
+      text: `现价 ${formatLegendPrice(ts.price, priceDecimals)}`,
+      color: ts.change?.color ?? colors.textPrimary,
+    },
+    { text: `均价 ${formatLegendPrice(ts.average, priceDecimals)}`, color: colors.textPrimary },
   ]
-  const change = ts.change ? formatLegendChange(ts.change) : []
+  const change = ts.change ? formatLegendChange(ts.change, priceDecimals) : []
   const volume = ts.volumeText
     ? [{ text: `成交量 ${ts.volumeText}`, color: colors.textPrimary }]
     : []
@@ -70,15 +79,16 @@ function pushBarRows(
   layout: LegendLayout,
   colors: LegendTemplateContext['colors'],
   add: AddRow,
+  priceDecimals: number,
 ): void {
   const ohl = [
-    { text: `O ${formatLegendPrice(bar.open)}`, color: bar.color },
-    { text: `H ${formatLegendPrice(bar.high)}`, color: colors.textPrimary },
-    { text: `L ${formatLegendPrice(bar.low)}`, color: colors.textPrimary },
+    { text: `O ${formatLegendPrice(bar.open, priceDecimals)}`, color: bar.color },
+    { text: `H ${formatLegendPrice(bar.high, priceDecimals)}`, color: colors.textPrimary },
+    { text: `L ${formatLegendPrice(bar.low, priceDecimals)}`, color: colors.textPrimary },
   ]
-  const change = bar.change ? formatLegendChange(bar.change) : []
+  const change = bar.change ? formatLegendChange(bar.change, priceDecimals) : []
   const close = [
-    { text: `C ${formatLegendPrice(bar.close)}`, color: bar.color },
+    { text: `C ${formatLegendPrice(bar.close, priceDecimals)}`, color: bar.color },
     ...change,
     ...(bar.volumeText ? [{ text: `Vol ${bar.volumeText}`, color: colors.textPrimary }] : []),
   ]
@@ -92,6 +102,7 @@ function pushBarRows(
 function projectComparisonTexts(
   comparison: LegendComparisonRow,
   colors: LegendTemplateContext['colors'],
+  priceDecimals: number,
 ): LegendText[] {
   const name = comparison.name?.trim()
   return [
@@ -101,7 +112,10 @@ function projectComparisonTexts(
       color: colors.textPrimary,
     },
     {
-      text: comparison.price === null ? '现价 —' : `现价 ${formatLegendPrice(comparison.price)}`,
+      text:
+        comparison.price === null
+          ? '现价 —'
+          : `现价 ${formatLegendPrice(comparison.price, priceDecimals)}`,
       color: comparison.color,
     },
     {

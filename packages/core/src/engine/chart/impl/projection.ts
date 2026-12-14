@@ -18,6 +18,7 @@ import type { ObjectAxisSpec, PaneAxisDeclaration, PaneAxisSpec } from '@/engine
 import type { PaneSpec } from '@/engine/pane/types.js'
 import { formatPlotValue } from '@/engine/plots/impl/plotValueFormat.js'
 import { CANDLE_LAYER_ID } from '@/engine/renderers/rendererIds.js'
+import { priceDecimals } from '@/foundation/format/quoteText.js'
 import type { RuntimeProjectionSnapshot } from '@/engine/runtimeProjection/types.js'
 import { GENERIC_ERROR_CODES, KLineChartError } from '@/errors.js'
 import type { ChartWorkspaceId } from '../../../foundation/types/chartView.js'
@@ -104,6 +105,9 @@ export function captureChartProjection(deps: ChartProjectionDeps): RuntimeProjec
 function readObjectAxisDeclarations(deps: ChartProjectionDeps): ReadonlyArray<ObjectAxisSpec> {
   const { kernel, definitions } = deps
   const pricePaneId = kernel.systemObjects.readonly.pricePaneId()
+  const priceDecimalsValue = priceDecimals(
+    kernel.dataManager.readonly.currentSpec()?.instrument.tickSize,
+  )
   const indicatorAxes = [...kernel.indicator.readonly.instances()]
     .sort((left, right) => left.ordinal - right.ordinal)
     .map((instance) => {
@@ -137,7 +141,7 @@ function readObjectAxisDeclarations(deps: ChartProjectionDeps): ReadonlyArray<Ob
       paneId: pricePaneId,
       groupKey: AXIS_GROUP_PRICE,
       isPriceSeries: true,
-      decimals: 2,
+      decimals: priceDecimalsValue,
       visible: !seriesState.hidden.includes(CANDLE_RENDERER_NAME),
     }),
     ...indicatorAxes,
@@ -201,7 +205,7 @@ function readStandaloneDrawingAxes(
         paneId,
         axisId: axisGroupId(paneId, AXIS_GROUP_DRAWING),
         isPriceSeries: false,
-        decimals: 2,
+        decimals: priceDecimals(spec?.instrument.tickSize),
         visible: scoped.some((drawing) => drawing.visible),
       },
     ]

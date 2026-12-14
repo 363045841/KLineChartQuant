@@ -102,7 +102,9 @@ export class DatePriceRangeType extends BaseDrawingType {
     if (params.showPrice) {
       const delta = second.price - first.price
       const percent = first.price !== 0 ? (delta / first.price) * 100 : 0
-      lines.push(`${formatSignedText(delta)} (${formatSignedText(percent)}%)`)
+      lines.push(
+        `${formatSignedText(delta, projection.priceDecimals)} (${formatSignedText(percent)}%)`,
+      )
     }
     if (params.showDate) {
       const bars = Math.abs(Math.round(second.index - first.index))

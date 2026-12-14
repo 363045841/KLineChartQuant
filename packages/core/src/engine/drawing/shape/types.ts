@@ -120,6 +120,8 @@ export interface DrawingProjection {
   readonly scrollLeft: number
   /** 当前轴是否为实际生效的对数轴；仅用于“按轴可选”的参数门控。 */
   readonly isLogAxis: boolean
+  /** 价格文本小数位；跟随品种最小变动价位，缺省两位。 */
+  readonly priceDecimals?: number
   /** 逻辑索引 → Pane 内 X。 */
   xOf(index: number): number
   /** 价格 → Pane 内 Y。 */

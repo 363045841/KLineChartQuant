@@ -267,8 +267,12 @@ export class PositionType extends BaseDrawingType {
       const rewardPercent = priceBase > 0 ? (reward / priceBase) * 100 : 0
       const riskPercent = priceBase > 0 ? (risk / priceBase) * 100 : 0
       const topY = Math.min(entryY, stopY, targetY)
-      const targetText = `Target ${formatSignedText(rewardPercent)}%${params.showPrices ? ` @ ${formatPriceText(targetAnchor.price)}` : ''}`
-      const stopText = `Stop ${formatSignedText(-riskPercent)}%${params.showPrices ? ` @ ${formatPriceText(stopAnchor.price)}` : ''}`
+      const targetText = `Target ${formatSignedText(rewardPercent)}%${
+        params.showPrices ? ` @ ${formatPriceText(targetAnchor.price, projection.priceDecimals)}` : ''
+      }`
+      const stopText = `Stop ${formatSignedText(-riskPercent)}%${
+        params.showPrices ? ` @ ${formatPriceText(stopAnchor.price, projection.priceDecimals)}` : ''
+      }`
       const loss = (params.accountBalance * params.riskPercent) / 100
       const size = risk > 0 ? loss / risk : 0
       if (params.showHeader) {
@@ -281,7 +285,7 @@ export class PositionType extends BaseDrawingType {
       }
       if (params.showLossSize) {
         texts.push({
-          value: `亏损 ${formatPriceText(loss)} · 数量 ${formatQuantityText(size)}`,
+          value: `亏损 ${formatPriceText(loss, projection.priceDecimals)} · 数量 ${formatQuantityText(size)}`,
           point: { x: centerX, y: topY - 4 },
           align: 'center',
           baseline: 'bottom',

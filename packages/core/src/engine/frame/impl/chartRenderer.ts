@@ -10,6 +10,7 @@ import {
   type DrawingSeriesSnapshot,
 } from '@/engine/drawing/geometry/impl/drawingFrame.js'
 import { computeDrawingPriceRange } from '@/engine/drawing/geometry/impl/frameProjection.js'
+import { priceDecimals } from '@/foundation/format/quoteText.js'
 import { bindRenderAxis } from '@/foundation/geometry/axisBinding.js'
 import type { SnapLine } from '@/foundation/plugin/index.js'
 import { GENERIC_ERROR_CODES, KLineChartError } from '../../../errors.js'
@@ -1507,6 +1508,7 @@ export class ChartRenderer {
     const dataView = this.deps.dataView$.peek()
     const context: RenderContext = {
       symbolKey: symbol === undefined ? undefined : symbolSpecIdentityKey(symbol),
+      priceDecimals: priceDecimals(symbol?.instrument.tickSize),
       countdown: optional(frame.countdown.text),
       ctx: contexts.mainCtx!,
       overlayCtx: optional(contexts.overlayCtx),
