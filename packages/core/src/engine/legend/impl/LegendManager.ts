@@ -415,6 +415,7 @@ export class LegendManager implements LegendApi {
         index,
         colors,
         this.deps.definitions,
+        context.priceDecimals,
       )
       if (!title) continue
       rows.push({

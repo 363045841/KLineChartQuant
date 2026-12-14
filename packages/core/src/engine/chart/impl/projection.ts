@@ -117,19 +117,20 @@ function readObjectAxisDeclarations(deps: ChartProjectionDeps): ReadonlyArray<Ob
           ? AXIS_GROUP_PRICE
           : indicatorAxisGroupKey(instance.indicatorId)
       const isPriceSeries = instance.paneId === pricePaneId && groupKey === AXIS_GROUP_PRICE
+      const priceAxis = definition?.category === 'main'
       return declarationFor({
         objectId: instance.instanceId,
         paneId: instance.paneId,
         groupKey,
         isPriceSeries,
-        decimals: definition?.scale?.decimals ?? 2,
+        decimals: priceAxis ? priceDecimalsValue : (definition?.scale?.decimals ?? 2),
         visible: instance.hidden !== true,
         format:
           definition?.scale?.format ??
-          (definition?.plots?.format && definition.plots.format !== 'price'
+          (definition?.plots?.format
             ? (
                 (format) => (value: number) =>
-                  formatPlotValue(format, value)
+                  formatPlotValue(format, value, priceDecimalsValue)
               )(definition.plots.format)
             : undefined),
       })

@@ -70,7 +70,7 @@ export function projectLegendContext(
     timeshare: projectTimeshareRow(context, targetIndex, colors),
     comparisons: collectComparisonRows(context, bar, colors),
     bar,
-    priceDecimals: context.priceDecimals ?? 2,
+    priceDecimals: context.priceDecimals,
   }
 }
 
@@ -128,6 +128,8 @@ function projectCurrentBar(
  * 加载与错误直接读实例目录携带的唯一状态，不在图例侧组合计算任务或来源；
  * 只要定义已注册就返回一行：当前位置没有取值只表现为没有 values，
  * 不回退隐藏整个指标。主副图据此保持一致的可见性。
+ *
+ * @param priceDecimals 当前品种价格小数位，传给价格类指标的图例格式化
  */
 export function projectIndicator(
   instance: IndicatorInstanceDescriptor,
@@ -136,6 +138,7 @@ export function projectIndicator(
   index: number,
   colors: ColorTokens,
   definitions: DefinitionRegistry,
+  priceDecimals: number,
 ): LegendIndicatorRow | null {
   const meta = definitions.getDefinition(instance.definitionId)
   if (!meta) return null
@@ -157,6 +160,7 @@ export function projectIndicator(
           instance.instanceId,
           instance.paneId,
           colors,
+          priceDecimals,
         ) ?? null
       : null
   return {

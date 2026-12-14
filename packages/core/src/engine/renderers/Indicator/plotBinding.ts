@@ -11,5 +11,9 @@ export function resolveIndicatorRendering(definition: IndicatorMetadata): Render
   if (definition.kind !== 'indicator') return undefined
   if (isRenderableIndicator(definition)) return definition
   if (!definition.plots) return undefined
-  return { ...definition, rendererFactory: createPlotRenderer, getTitleInfo: createPlotTitleInfo(definition.displayName) }
+  return {
+    ...definition,
+    rendererFactory: createPlotRenderer,
+    getTitleInfo: createPlotTitleInfo(definition.displayName, definition.category === 'main'),
+  }
 }

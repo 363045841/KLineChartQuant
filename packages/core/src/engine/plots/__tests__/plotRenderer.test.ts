@@ -493,7 +493,7 @@ describe('Plot renderer', () => {
     if (!reader) throw new Error('Missing Plot state reader')
     const title = createPlotTitleInfo('OHLC')
     const readTitle = (index: number) =>
-      title([], index, {}, reader, 'plot-test', 'main', resolveThemeColors('light'))
+      title([], index, {}, reader, 'plot-test', 'main', resolveThemeColors('light'), 2)
     expect(readTitle(2)).toBeNull()
     expect(readTitle(3)?.values).toEqual([
       { label: 'candles O', value: 2, color: 'blue' },

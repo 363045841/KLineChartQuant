@@ -34,7 +34,7 @@ describe('indicator legend row', () => {
     [{ status: 'ready' }, false, undefined],
     [{ status: 'error', error: 'invalid plot' }, false, 'invalid plot'],
   ])('$status 映射为加载圈与错误条', (state, loading, error) => {
-    const row = projectIndicator(instance(state), undefined, [], 0, colors, definitions)!
+    const row = projectIndicator(instance(state), undefined, [], 0, colors, definitions, 2)!
 
     expect(row.loading).toBe(loading)
     expect(row.error).toBe(error)
