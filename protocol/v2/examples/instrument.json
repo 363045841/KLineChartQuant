@@ -1,0 +1,20 @@
+{
+  "id": "mt5:EURUSD",
+  "sourceId": "mt5",
+  "symbol": "EURUSD",
+  "name": "Euro vs US Dollar",
+  "instrumentType": "forex",
+  "exchange": "MT5",
+  "marketModelId": "MT5-FX",
+  "providerRef": { "symbol": "EURUSD" },
+  "currency": "USD",
+  "tickSize": 0.00001,
+  "lotSize": 0.01,
+  "capabilities": {
+    "bars": {
+      "periods": ["1", "5", "15", "30", "60", "240", "D", "W", "M"],
+      "adjustments": ["none"]
+    },
+    "tradingCalendar": true
+  }
+}

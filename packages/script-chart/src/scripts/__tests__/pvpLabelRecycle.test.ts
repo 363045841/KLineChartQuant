@@ -62,12 +62,9 @@ describe('PVP 活动期标签回收', () => {
     }))
     const market = {
       symbol: 'TEST',
-      optionUnderlying: null,
+      option: null,
       time: { period: 'D', session: { timeZone: 'UTC', sessions: [{ open: 0, close: 1440 }] } },
       loadBars: async () => details,
-      loadOptionLevels: async () => [],
-      loadOptionVolHistory: async () => [],
-      loadOptionHistorical: async () => [],
     }
     const session = runtime.createCompute?.()
     if (!session) throw new Error('PVP 缺少会话级计算入口')

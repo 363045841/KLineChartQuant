@@ -78,10 +78,9 @@ describe('SVP 阶段背景与位置', () => {
     )
     const market = {
       symbol: 'TEST',
-      optionUnderlying: null,
+      option: null,
       time: { period: '15', session: { timeZone: 'UTC', sessions: [{ open: 0, close: 1440 }] } },
       loadBars: async () => details,
-      loadOptionLevels: async () => [],loadOptionVolHistory: async () => [], loadOptionHistorical: async () => [],
     }
 
     try {

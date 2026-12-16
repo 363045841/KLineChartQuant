@@ -52,6 +52,7 @@ interface CompiledEntry {
   readonly source: string
   readonly libraries: readonly QuickJSLibrary[]
   readonly trusted: boolean
+  readonly definition: QuickJSScriptDefinition
   logId?: string
 }
 
@@ -84,9 +85,10 @@ export function createScriptExecutor(
     },
   })
 
-  /** 调试和图表计算共用 Request 准备及 Worker 执行入口。 */
+  /** 调试和图表计算共用 Request 准备及 Worker 执行入口；定义元数据由调用方绑定。 */
   async function compute(
     handle: string,
+    definition: QuickJSScriptDefinition,
     bars: readonly Bar[],
     params: Readonly<Record<string, number | string | boolean>>,
     market?: IndicatorMarketContext,
@@ -99,7 +101,16 @@ export function createScriptExecutor(
       snapshots = new Map<string, RequestSnapshotState>()
       requestSnapshots.set(handle, snapshots)
     }
-    const context = await prepareScriptMarketData(worker, handle, params, market, snapshots)
+    // 执行句柄独立于编译句柄，期权预取声明只看本次会话绑定的编译定义。
+    const loadOption = definition.option === true
+    const context = await prepareScriptMarketData(
+      worker,
+      handle,
+      params,
+      market,
+      snapshots,
+      loadOption,
+    )
     return worker.run(handle, {
       bars,
       change,
@@ -137,7 +148,7 @@ export function createScriptExecutor(
         return document === undefined || document.trusted
       })
     const definition = await worker.prepare(handle, source, selected, effectiveTrust)
-    compiled.set(handle, { source, libraries: selected, trusted: effectiveTrust })
+    compiled.set(handle, { source, libraries: selected, trusted: effectiveTrust, definition })
     return { handle, definition }
   }
 
@@ -183,6 +194,7 @@ export function createScriptExecutor(
         }
         return compute(
           handle,
+          entry.definition,
           options.bars,
           params,
           options.market,
@@ -230,7 +242,7 @@ export function createScriptExecutor(
     if (!entry) throw new Error('脚本编译句柄已释放')
     entry.logId = options.logId
     try {
-      await compute(script.handle, options.bars, {}, options.market)
+      await compute(script.handle, entry.definition, options.bars, {}, options.market)
     } finally {
       await releaseHandle(script.handle)
     }

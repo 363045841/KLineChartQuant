@@ -4,6 +4,15 @@
  */
 
 import { Timeframe } from '@363045841yyt/klinechart-plot-contracts'
+import type {
+  OptionChainData,
+  OptionChainRequest,
+  OptionIvHistoryData,
+  OptionIvHistoryRequest,
+  OptionMetricsData,
+  OptionMetricsRequest,
+  OptionSurface,
+} from '@363045841yyt/klinechart-plot-contracts'
 import type { KLineData, TimeShareData } from '../../foundation/types/bar.js'
 import type { MarketSessionConfig } from '../../foundation/utils/sessionTimeLabels.js'
 import type { StreamTransportFactory } from '../stream/types.js'
@@ -196,6 +205,15 @@ export interface TimeShareRangeCapability {
   maxTradingDays: number
 }
 
+/** 期权能力：原始链与分析结果共用同一数据源，读面按 surfaces 声明。 */
+export interface OptionCapability {
+  readonly surfaces: ReadonlyArray<OptionSurface>
+  /** 该源有采集的标的，例如 BTC、ETH。 */
+  readonly underlyings?: ReadonlyArray<string>
+  readonly maxRowsPerRequest?: number
+  readonly retentionDays?: number
+}
+
 /** 单个品种可被前端启用的行情能力。 */
 export interface InstrumentCapabilities {
   footprint?: FootprintCapability
@@ -220,6 +238,8 @@ export interface SourceCapabilities {
   liveBars?: boolean
   timeShare?: boolean
   timeShareRange?: TimeShareRangeCapability
+  /** 期权数据能力；缺失表示该源不提供期权。 */
+  option?: OptionCapability
 }
 
 /** 搜索、选择、加载和比较流程共用的稳定品种描述。 */
@@ -418,6 +438,15 @@ export interface TimeShareRangeDataSource {
   fetch(query: TimeShareRangeQuery): Promise<TimeShareRange>
 }
 
+/** 期权数据端：链与分析结果三个读面，标的由源解析。 */
+export interface OptionDataSource {
+  /** 图表品种映射到期权标的；没有映射返回 null。 */
+  resolveUnderlying(symbol: string): string | null
+  readChain(request: OptionChainRequest, signal?: AbortSignal): Promise<OptionChainData>
+  readMetrics(request: OptionMetricsRequest, signal?: AbortSignal): Promise<OptionMetricsData>
+  readIvHistory(request: OptionIvHistoryRequest, signal?: AbortSignal): Promise<OptionIvHistoryData>
+}
+
 /** 按能力组合的数据源接口，缺失模块表示数据源不支持该能力。 */
 export interface MarketDataProvider {
   readonly footprint?: FootprintDataSource
@@ -431,6 +460,7 @@ export interface MarketDataProvider {
   readonly stream?: StreamTransportFactory
   readonly timeShare?: TimeShareDataSource
   readonly timeShareRange?: TimeShareRangeDataSource
+  readonly option?: OptionDataSource
 }
 
 /** 宿主数据源品种，身份与能力复用聚合协议；来源由注册宿主补齐。 */
@@ -464,18 +494,20 @@ export interface HistoryPage {
 export interface MarketDataSource
   extends Pick<
     MarketDataProvider,
-    'footprint' | 'timeShare' | 'timeShareRange' | 'tradingCalendar'
+    'footprint' | 'timeShare' | 'timeShareRange' | 'tradingCalendar' | 'option'
   > {
   id: string
   name: string
   capabilities: SourceCapabilities
-  instruments: {
+  /** K 线源必须提供品种目录；纯期权源可以不提供。 */
+  instruments?: {
     search(query: InstrumentSearchQuery): Promise<ReadonlyArray<DataSourceInstrument>>
     resolve(id: string, signal: AbortSignal): Promise<DataSourceInstrument>
   }
   /** 实时流由宿主提供同形状传输；缺失表示该来源没有实时能力。 */
   readonly stream?: StreamTransportFactory
-  bars: {
+  /** K 线能力；纯期权源可以不提供。 */
+  bars?: {
     fetch(request: HistoryRequest): Promise<HistoryPage>
   }
 }
@@ -521,12 +553,14 @@ export type MarketDataSourceConfigPatch = Partial<MarketDataSourceConfig>
 
 /** 源级能力筛选条件。 */
 export interface SourceCapabilityQuery {
-  capability: 'bars' | 'timeShare' | 'timeShareRange'
+  capability: 'bars' | 'timeShare' | 'timeShareRange' | 'option'
   instrumentType?: InstrumentType
   period?: KLinePeriod
   adjustment?: KLineAdjustment
   aggregation?: BarAggregation
   days?: number
+  /** 期权读面筛选；只在 capability 为 option 时有意义。 */
+  surface?: OptionSurface
 }
 
 /** Router 识别的统一品种身份，不包含任何 Provider 私有路由字段。 */

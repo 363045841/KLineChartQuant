@@ -170,6 +170,8 @@ export interface ScriptIndicatorDeclaration extends ScriptDeclaration {
   readonly format?: Format
   /** 选择器分区；缺省进「指标」，`'scripts'` 进「用户自定义脚本」。 */
   readonly panelSection?: import('@363045841yyt/klinechart-plot-contracts').IndicatorPanelSection
+  /** 声明脚本读取期权快照；宿主仅在为 true 时预取。 */
+  readonly option?: boolean
   readonly maxLinesCount?: number
   readonly maxBoxesCount?: number
   readonly maxLabelsCount?: number

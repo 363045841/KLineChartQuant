@@ -43,7 +43,7 @@ export function createDataSourceFixture(bars: readonly KLineData[], realtime = t
       liveBars: realtime,
     },
   }))
-  const source: MarketDataSource = {
+  const source = {
     id: 'test',
     name: 'Test data source',
     capabilities: {
@@ -91,7 +91,7 @@ export function createDataSourceFixture(bars: readonly KLineData[], realtime = t
           },
         }
       : {}),
-  }
+  } satisfies MarketDataSource
   return { source, instruments, streams, requests }
 }
 

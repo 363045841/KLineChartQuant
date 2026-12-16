@@ -56,13 +56,10 @@ describe('SVP tick 行布局', () => {
     const bars = [{ timestamp: START, open: 100, high: 400.5, low: 99.5, close: 400, volume: 10 }]
     const market = {
       symbol: 'TEST',
-      optionUnderlying: null,
+      option: null,
       tickSize: 0.01,
       time: { period: 'D', session: { timeZone: 'UTC', sessions: [{ open: 0, close: 1440 }] } },
       loadBars: async () => details,
-      loadOptionLevels: async () => [],
-      loadOptionVolHistory: async () => [],
-      loadOptionHistorical: async () => [],
     }
 
     try {

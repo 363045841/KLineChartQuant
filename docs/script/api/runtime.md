@@ -250,6 +250,10 @@ line.setColor(id, Color.red)
 **ta** 内建技术分析库
 序列结果用 [0] 取当前值、[1] 取上一根值，例如 ta.sma(close, 20)[0]。
 
+| 名称 | 类型 | 说明 |
+| --- | --- | --- |
+| `option` | `ScriptOptionContext \| null` | 宿主预取的期权快照；当前图表没有期权能力时为 null。 |
+
 <a id="console-log"></a>
 
 ### console.log

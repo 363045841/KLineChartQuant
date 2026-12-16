@@ -5,6 +5,7 @@
  * 不再各自维护缓存、分页或实时补偿。
  */
 import type { SymbolSpec } from '@/data/symbolSpec.js'
+import type { OptionReader } from '@363045841yyt/klinechart-plot-contracts'
 import type { ReadonlySignal } from '@/foundation/reactivity/signal.js'
 import type { KLineData, TimeShareData } from '@/foundation/types/price.js'
 import type {
@@ -164,6 +165,13 @@ export interface MarketDataService {
    * 源级能力取宿主注册声明，品种级能力来自目录；设置面板、范围预置与放大镜共用这一份事实。
    */
   supportedBarPeriods(spec: SymbolSpec): readonly KLinePeriod[]
+  /**
+   * 解析当前品种可用的期权 reader。
+   *
+   * 按优先序在已启用的期权源中解析标的；没有映射或没有期权源时返回 null。
+   * reader 绑定解析出的标的，读面请求里不再重复。
+   */
+  optionFor(symbol: string): OptionReader | null
   /** 订阅分时序列；分时不建立实时连接。 */
   timeShare(spec: SymbolSpec, options: TimeShareOptions): TimeShareSeries
   /** 订阅足迹序列；历史按 bar 区间取桶，当前 bar 由调用方轮询刷新。 */

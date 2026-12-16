@@ -91,6 +91,7 @@ export type {
 export { Position } from './quickjs/types.js'
 export type {
   RequestSnapshot,
+  ScriptOptionContext,
   ScriptRequest,
   ScriptRequestContext,
   SecurityOptions,

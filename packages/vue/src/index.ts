@@ -178,7 +178,10 @@ export {
 export { createPersistedMarketDataHost } from '@vue-src/features/market/impl/persisted-market-data-host.js'
 export type { PersistedMarketDataHost } from '@vue-src/features/market/types.js'
 export { default as AlertNotificationStack } from './components/alert/AlertNotificationStack.vue'
-export { provideBrowserAppRuntime } from './composables/runtime/useAppRuntime.js'
+export {
+  provideBrowserAppRuntime,
+  type BrowserAppRuntimeOptions,
+} from './composables/runtime/useAppRuntime.js'
 export {
   createSidePanelSideStorage,
   createSidePanelWidthStorage,

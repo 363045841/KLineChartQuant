@@ -52,12 +52,21 @@ const BACKENDS = [
     purpose:
       '同花顺（A 股/指数/ETF/期货/期权）**日线**行情后端，FastAPI 默认端口 8092，启动命令：`pnpm connector ths`（需配置 THS_API_KEY 或 ~/.cloudtrade/config.json 的 ths.api_key）',
   },
+  {
+    name: 'KCQ-OptionData',
+    repo: 'https://github.com/EliteOtaku/KCQ-OptionData.git',
+    purpose:
+      '期权数据采集与只读服务（V2 扩展，默认端口 8095）；克隆后先在该目录运行 `pnpm install --config.minimumReleaseAge=0 && pnpm build`，再用 `pnpm dev -o` 同时启动采集循环与只读服务（可用 `KCQ_PROXY_HOST` / `KCQ_PROXY_PORT` 配置代理）',
+  },
 ]
 
 // 完成后的启动命令与说明
 const COMMANDS = [
   { command: 'pnpm dev -c all', comment: '# Vite 开发服务器 + 全部 connector（不含 mt5）' },
   { command: 'pnpm dev -c gotdx baostock', comment: '# 前端 + 指定的 connector' },
+  { command: 'pnpm dev -o', comment: '# 前端 + 期权服务（采集循环 + 只读 :8095）' },
+  { command: 'pnpm dev -c binance -o', comment: '# 前端 + 币安行情 + 期权服务' },
+  { command: 'pnpm connector -o', comment: '# 仅期权服务（采集 + 只读 :8095）' },
   { command: 'pnpm connector binance', comment: '# 仅 Binance 现货行情后端（K 线 / 逐笔成交）' },
   { command: 'pnpm connector baostock', comment: '# 仅 BaoStock / TradingView 后端' },
   {

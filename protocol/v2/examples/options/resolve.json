@@ -1,0 +1,7 @@
+{
+  "requestId": "option-resolve-example",
+  "data": {
+    "symbol": "BTCUSDT",
+    "underlying": "BTC"
+  }
+}

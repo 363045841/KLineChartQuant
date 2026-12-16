@@ -1,0 +1,23 @@
+{
+  "requestId": "bars-example",
+  "data": {
+    "instrumentId": "mt5:EURUSD",
+    "period": "D",
+    "adjustment": "none",
+    "aggregation": "ny-close",
+    "timezone": "UTC",
+    "volumeUnit": "tickVolume",
+    "items": [
+      {
+        "timestamp": 1796428800000,
+        "open": 1.1,
+        "high": 1.12,
+        "low": 1.09,
+        "close": 1.11,
+        "volume": 12345,
+        "turnover": 0
+      }
+    ],
+    "olderData": "available"
+  }
+}

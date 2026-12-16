@@ -4,6 +4,7 @@
  * 图表、计算与警报都从这里取数；任何调用方都不再自行查询 Provider 或订阅流。
  */
 import type { SymbolSpec } from '@/data/symbolSpec.js'
+import type { OptionReader } from '@363045841yyt/klinechart-plot-contracts'
 import { ERROR_CODES, KLineChartError } from '@/errors.js'
 import type { MarketSessionRegistry } from '@/foundation/config/marketSession/marketSessionRegistry.js'
 import {
@@ -206,6 +207,29 @@ export function createMarketDataService(options: MarketDataServiceOptions): Mark
 
   /** 查询一页 K 线；读路径与外部查询共用同一入口。 */
   const queryBars = (query: BarsCacheQuery): Promise<BarsCacheResult> => cache.queryBars(query)
+
+  /**
+   * 解析品种对应的期权 reader。
+   *
+   * 只在已启用的期权源中按优先序解析；没有映射即返回 null，
+   * 不按前缀猜、不跨源回退。
+   */
+  function optionFor(symbol: string): OptionReader | null {
+    if (disposed) return null
+    for (const provider of options.registry.getEnabledByCapability({ capability: 'option' })) {
+      const option = provider.option
+      if (option === undefined) continue
+      const underlying = option.resolveUnderlying(symbol)
+      if (underlying === null) continue
+      return {
+        underlying,
+        chain: (query, signal) => option.readChain({ ...query, underlying }, signal),
+        metrics: (query, signal) => option.readMetrics({ ...query, underlying }, signal),
+        ivHistory: (query, signal) => option.readIvHistory({ ...query, underlying }, signal),
+      }
+    }
+    return null
+  }
   let api: MarketDataService
 
   /** 读取一页历史；所有调用方共用同一缓存与在途请求。 */
@@ -805,6 +829,7 @@ export function createMarketDataService(options: MarketDataServiceOptions): Mark
         adjustment,
       )
     },
+    optionFor,
     timeShare: acquireTimeShare,
     footprint: acquireFootprint,
     read: readPage,

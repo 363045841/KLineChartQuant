@@ -33,8 +33,7 @@ import { GENERIC_ERROR_CODES, KLineChartError } from '../../errors.js'
 import type { MarketSessionRegistry } from '../../foundation/config/marketSession/marketSessionRegistry.js'
 import { batch, type ReadonlySignal } from '../../foundation/reactivity/signal.js'
 import type { KLineData, TimeShareData } from '../../foundation/types/price.js'
-import { createScriptTimeContext } from './series/scriptTimeContext.js'
-import { readIndicatorBars } from '../calculation/market/impl/readIndicatorBars.js'
+import { createIndicatorMarketContext } from '../calculation/market/impl/createIndicatorMarketContext.js'
 import type { ComparisonStateModule } from '../chartModel/index.js'
 import { type ComparisonProjection, projectComparison } from '../chartModel/index.js'
 import type { UpdateLevel } from '../pane/index.js'
@@ -623,19 +622,9 @@ export class ChartDataManager {
       instrument: series.instrument,
       selection: this.barsSelectionForSpec(spec),
     }
-    return compute({
-      symbol: session.instrument.symbol,
-      tickSize: session.instrument.tickSize,
-      time: createScriptTimeContext(session, this.deps.marketSessions),
-      loadBars: (request, signal) =>
-        readIndicatorBars(
-          { data: this.deps.data, sessions: this.deps.marketSessions },
-          bars,
-          request,
-          session,
-          signal,
-        ),
-    })
+    return compute(
+      createIndicatorMarketContext(this.deps.data, this.deps.marketSessions, session, bars),
+    )
   }
 
   // ── 内部辅助 ──

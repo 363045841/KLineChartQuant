@@ -117,6 +117,8 @@ export type {
   MarketDataSourceConfig,
   MarketDataSourceConfigPatch,
   MarketDataSourceStatus,
+  OptionCapability,
+  OptionDataSource,
   ProviderRef,
   ProviderTimeShareSeries,
   RoutedMarketData,

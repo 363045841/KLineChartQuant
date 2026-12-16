@@ -1,0 +1,51 @@
+{
+  "requestId": "probe-example",
+  "data": {
+    "protocolVersion": "2",
+    "status": "online",
+    "checkedAt": 1796462400000,
+    "latencyMs": 3.2,
+    "message": "对齐 utc · 偏移 +3h（实测）",
+    "alignment": {
+      "enabled": true,
+      "anchor": "utc",
+      "serverOffsetMinutes": 180,
+      "offsetMeasured": true
+    },
+    "marketModels": [
+      {
+        "id": "MT5-FX",
+        "timeZone": "UTC",
+        "dayBoundary": { "time": "17:00", "zone": "America/New_York" },
+        "sessions": [{ "open": 0, "close": 1440 }],
+        "slotMinutes": 1440,
+        "defaultAggregation": "ny-close",
+        "supportedAggregations": ["original", "utc", "ny-close"],
+        "pageLimit": 1000,
+        "tradingDays": [1, 2, 3, 4, 5]
+      },
+      {
+        "id": "MT5-CRYPTO",
+        "timeZone": "UTC",
+        "dayBoundary": { "time": "00:00", "zone": "UTC" },
+        "sessions": [{ "open": 0, "close": 1440 }],
+        "slotMinutes": 1440,
+        "defaultAggregation": "original",
+        "supportedAggregations": ["original", "utc"],
+        "pageLimit": 1000,
+        "tradingDays": [0, 1, 2, 3, 4, 5, 6]
+      }
+    ],
+    "capabilities": {
+      "instrumentTypes": ["stock", "index", "fund", "etf", "future", "option", "forex", "crypto", "unknown"],
+      "bars": {
+        "periods": ["1", "5", "15", "30", "60", "240", "D", "W", "M"],
+        "adjustments": ["none"],
+        "maxBarsPerRequest": 1000
+      },
+      "aggregations": ["original", "utc", "ny-close"],
+      "liveBars": true,
+      "tradingCalendar": true
+    }
+  }
+}

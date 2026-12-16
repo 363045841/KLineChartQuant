@@ -7,7 +7,7 @@ import { Position as PositionEnum } from '../quickjs/types.js'
 import type { ScriptParamValue } from '../quickjs/types.js'
 import type { Series as ScriptSeries } from '../series/types.js'
 import type { ScriptIndicatorDeclaration, ScriptAlertDeclaration, ScriptFillOptions, ScriptInput, ScriptPlot, PlotRef } from './types.js'
-import type { ScriptRequest } from '../request/types.js'
+import type { ScriptOptionContext, ScriptRequest } from '../request/types.js'
 import type { DrawingLineApi, DrawingBoxApi, DrawingLabelApi, ChartPoint, LineRef as ScriptLineRef, BoxRef as ScriptBoxRef, LabelRef as ScriptLabelRef, Color } from '@363045841yyt/klinechart-plot-contracts'
 
 declare global {
@@ -22,6 +22,11 @@ declare global {
 
   /** 行情与金融计算共用的只读序列契约。 */
   type Series = ScriptSeries
+
+  /** 宿主预取的期权快照行；脚本只读当前快照，不另行取数。 */
+  type OptionMetricsRow = import('@363045841yyt/klinechart-plot-contracts').OptionMetricsRow
+  type OptionIvHistoryRow =
+    import('@363045841yyt/klinechart-plot-contracts').OptionIvHistoryRow
 
   /** line.new 返回的线段引用；只在本次运行内有效，用于为接收引用的函数标注参数。 */
   type LineRef = ScriptLineRef
@@ -52,6 +57,8 @@ declare global {
   var close: Series
   var volume: Series
   var time: Series
+  /** 宿主预取的期权快照；当前图表没有期权能力时为 null。 */
+  var option: ScriptOptionContext | null
   /** 指定周期的开盘时间；自定义时段外返回 NaN。 */
   function timeOpen(period?: string, session?: string, timezone?: string): number
   /** 指定周期的收盘时间；自定义时段外返回 NaN。 */

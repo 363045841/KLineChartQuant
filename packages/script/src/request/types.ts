@@ -3,6 +3,9 @@
 import type {
   DataSource,
   KLineTimeframe,
+  OptionDataStatus,
+  OptionIvHistoryRow,
+  OptionMetricsRow,
   ScriptTimeContext,
   Timeframe,
 } from '@363045841yyt/klinechart-plot-contracts'
@@ -98,6 +101,16 @@ export interface RequestSnapshot {
   readonly change: import('@363045841yyt/klinechart-plot-contracts').ComputeChange
 }
 
+/** 宿主为一次脚本计算预取的期权快照；脚本内同步读取，不自行取数。 */
+export interface ScriptOptionContext {
+  readonly underlying: string
+  readonly status: OptionDataStatus
+  /** 按采集时刻升序的分析快照。 */
+  readonly metrics: readonly OptionMetricsRow[]
+  /** 按日期升序的历史回填 IV。 */
+  readonly ivHistory: readonly OptionIvHistoryRow[]
+}
+
 export interface ScriptRequestContext {
   readonly symbol: string
   readonly time?: ScriptTimeContext
@@ -108,6 +121,8 @@ export interface ScriptRequestContext {
    * 品种没有提供精度或宿主较旧时缺省，脚本侧按 0 处理。
    */
   readonly tickSize?: number
+  /** 期权快照；没有期权能力时为 null。 */
+  readonly option?: ScriptOptionContext | null
   readonly snapshots: readonly RequestSnapshot[]
 }
 
@@ -116,6 +131,8 @@ export interface RequestExecution {
   readonly time?: ScriptTimeContext
   /** 本次运行品种的最小报价单位；宿主没提供时缺省，脚本按 0 处理。 */
   readonly tickSize?: number
+  /** 宿主预取的期权快照；没有期权能力时为 null。 */
+  readonly option?: ScriptOptionContext | null
   readonly expressionId?: string
   readonly results: Readonly<Record<string, readonly RequestValue[]>>
 }

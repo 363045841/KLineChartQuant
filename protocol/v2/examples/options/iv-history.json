@@ -1,0 +1,26 @@
+{
+  "requestId": "option-iv-history-example",
+  "data": {
+    "underlying": "BTC",
+    "rows": [
+      {
+        "underlying": "BTC",
+        "day": "2026-12-09",
+        "atmIv": 61.2,
+        "frontIv": 64.8,
+        "riskReversal25d": 1.4,
+        "indexSpreadRatio": 0.018
+      },
+      {
+        "underlying": "BTC",
+        "day": "2026-12-10",
+        "atmIv": 62.4,
+        "frontIv": 66.1,
+        "riskReversal25d": 1.1,
+        "indexSpreadRatio": 0.021
+      }
+    ],
+    "truncated": false,
+    "status": "ok"
+  }
+}

@@ -25,6 +25,7 @@ const source: SourceCapabilities = {
   timeShare: true,
   timeShareRange: { maxTradingDays: 5 },
   liveBars: true,
+  option: { surfaces: ['chain', 'metrics'], underlyings: ['BTC'] },
 }
 
 const instrument: InstrumentCapabilities = {
@@ -74,6 +75,16 @@ describe('sourceServes', () => {
     {
       name: '多日分时超范围',
       query: { capability: 'timeShareRange', days: 6 },
+      expected: 'no',
+    },
+    {
+      name: '已声明的期权读面',
+      query: { capability: 'option', surface: 'chain' },
+      expected: 'yes',
+    },
+    {
+      name: '未声明的期权读面',
+      query: { capability: 'option', surface: 'ivHistory' },
       expected: 'no',
     },
   ])('$name', ({ query, expected }) => {
@@ -176,6 +187,18 @@ describe('声明校验', () => {
     { name: 'instrumentTypes 不是数组', value: { instrumentTypes: 'stock' } },
     { name: 'bars 缺少 periods', value: { instrumentTypes: ['stock'], bars: { adjustments: [] } } },
     { name: 'maxBarsPerRequest 不是有限数', value: { instrumentTypes: ['stock'], bars: { periods: [], adjustments: [], maxBarsPerRequest: Number.NaN } } },
+    {
+      name: '期权读面为空',
+      value: { instrumentTypes: ['stock'], option: { surfaces: [] } },
+    },
+    {
+      name: '期权读面不是枚举',
+      value: { instrumentTypes: ['stock'], option: { surfaces: ['chain', 'unknown'] } },
+    },
+    {
+      name: '期权标的不是字符串数组',
+      value: { instrumentTypes: ['stock'], option: { surfaces: ['chain'], underlyings: [1] } },
+    },
   ])('源级声明丢弃：$name', ({ value }) => {
     expect(readSourceCapabilities(value)).toBeUndefined()
   })
