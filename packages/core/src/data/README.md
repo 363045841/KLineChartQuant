@@ -71,7 +71,7 @@ UI、Agent 与图表都通过同一 `MarketDataService` 取数；缓存与在途
 
 #### 协议接口
 
-`provider/protocol/` 定义前端唯一的数据接入契约（`MarketDataTransport`），任何后端实现该契约即可接入。HTTP 实现位于 `impl/httpTransport.ts`，请求统一包装为 `ProtocolEnvelope<T>`，失败时返回 `ProtocolErrorEnvelope`。端点前缀 `/api/v2/market-data`，wire 协议版本 2。
+`provider/protocol/` 定义前端唯一的数据接入契约：`MarketDataTransport`，任何后端实现该契约即可接入。HTTP 实现位于 `impl/httpTransport.ts`，请求与响应统一经过 Schema 生成的类型与运行时守卫校验（成功 envelope、失败 envelope 与各端点 DTO 均不手写字段判断）；端点前缀 `/api/v2/market-data`，wire 协议版本 2。
 
 | Transport 方法 | HTTP 端点 | 方法 | 请求 | 响应 | 作用 |
 |---|---|---|---|---|---|
@@ -82,10 +82,10 @@ UI、Agent 与图表都通过同一 `MarketDataService` 取数；缓存与在途
 
 核心载荷类型：
 
-- `ProtocolInstrumentDescriptor`：品种目录描述（含 `capabilities`，声明 bars / timeShare 能力）。
-- `ProtocolInstrumentReference`：请求体中的品种身份引用，仅 `id` / `symbol` / `exchange` / `providerRef` 最小字段集。
-- `ProtocolBarRequest` / `ProtocolBarSeries`：K 线拉取，`limit` 控制页大小，`before` 为可选的 UTC 毫秒排他游标；不传游标返回最新一页。
-- `ProtocolTimeShareRequest` / `ProtocolTimeShareSeries`：分时拉取，按品种时区 `YYYY-MM-DD` 交易日，响应含 `preClose`。
+- `ProtocolInstrumentDescriptor`：品种目录描述；能力块必填 `bars`、`tradingCalendar`、`timeShare` 与可选 `timeShareRange`/`footprint`，成交量单位由 `volumeUnit` 一次声明。
+- `ProtocolInstrumentReference`：请求体中的品种身份引用，仅 `id` / `providerRef` 字段；wire DTO 全部来自 `protocol.schema.json` 生成的 `generated.ts`。
+- `ProtocolBarRequest` / `ProtocolBarSeries`：K 线拉取，`limit` 控制页大小，`beforeTimestamp` 为可选 UTC 毫秒排他游标；响应只返回 `items` 与 `olderData`。
+- `ProtocolTimeShareRequest` / `ProtocolTimeShareSeries`：分时拉取，按品种时区 `YYYY-MM-DD` 交易日，响应包含 `preClose` 与 `items`。
 
 ## 取数路径
 

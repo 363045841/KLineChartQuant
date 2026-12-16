@@ -81,10 +81,9 @@ describe('SVP 日界', () => {
     // 会话必须满足 ScriptMarketSession 契约：早期的 Record<string, unknown> 联合类型会让上下文失去类型约束。
     const market = (session: typeof EXCHANGE_SESSION) => ({
       symbol: 'TEST',
-      optionUnderlying: null,
+      option: null,
       time: { period: '15', session },
       loadBars: async () => details,
-      loadOptionLevels: async () => [],loadOptionVolHistory: async () => [], loadOptionHistorical: async () => [],
     })
 
     try {

@@ -1,0 +1,18 @@
+{
+  "requestId": "option-probe-example",
+  "data": {
+    "protocolVersion": "2",
+    "extension": "option",
+    "extensionVersion": "1",
+    "status": "online",
+    "checkedAt": 1797061936938,
+    "capabilities": {
+      "extension": "option",
+      "extensionVersion": "1",
+      "surfaces": ["chain", "metrics", "ivHistory"],
+      "underlyings": ["BTC", "ETH", "SOL", "BNB", "XRP"],
+      "maxRowsPerRequest": 2000,
+      "retentionDays": 90
+    }
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "name": "@363045841yyt/klinechart-option-data-client",
+  "private": true,
+  "description": "Host-side OptionDataSource adapter for the KCQ V2 option extension (HTTP + TTL cache + mapping).",
+  "license": "AGPL-3.0-or-later",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/363045841/KLineChartQuant.git"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@363045841yyt/klinechart-core": "workspace:*",
+    "@363045841yyt/klinechart-plot-contracts": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=26.0.0"
+  }
+}

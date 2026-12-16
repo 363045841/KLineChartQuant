@@ -1,5 +1,6 @@
 /** 指标读取宿主行情的中立契约；不暴露 Buffer、Provider 或可写状态。 */
 import type { Bar } from './bar.js'
+import type { OptionReader } from './option.js'
 import type { ScriptTimeContext } from './time.js'
 
 export type { ScriptMarketSession, ScriptSessionRange, ScriptTimeContext } from './time.js'
@@ -134,6 +135,13 @@ export interface IndicatorMarketContext {
    */
   readonly tickSize?: number
   readonly time?: ScriptTimeContext
+  /**
+   * 当前图表品种可用的期权 reader；没有映射或没有期权数据源时为 null。
+   *
+   * reader 绑定当前标的，请求里不再重复 `underlying`；没有 reader 就是“本图没有期权能力”，
+   * 拿到 reader 后的空数组才表示“本次没有数据”。
+   */
+  readonly option: OptionReader | null
   /** 本次计算的生命周期；只在宿主使用，不传入脚本或跨线程消息。 */
   readonly signal?: AbortSignal
   /** 根据主图已加载历史与预热根数准备快照，分页仍由游标驱动。 */

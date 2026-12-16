@@ -26,6 +26,8 @@ export type IndicatorSourceDefinition = ScriptDefinitionKind & {
   readonly position?: 'main' | 'sub'
   /** 指标级数值格式：驱动整条 y 轴与图例显示；缺省按价格。 */
   readonly format?: Format
+  /** 声明脚本读取期权快照；宿主只在为 true 时预取并在期权数据刷新时重算。 */
+  readonly option?: boolean
   readonly inputs: InputSchema<Record<string, number | string | boolean>>
 }
 

@@ -1,0 +1,348 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kcq.local/protocol/v2/extensions/options.schema.json",
+  "title": "KCQ Option Data Extension v2",
+  "description": "V2 协议的期权数据扩展。核心 v2 协议继续描述 K 线与连接器；本扩展描述期权原始链与分析结果。成功响应复用核心 { data, requestId }，错误响应复用核心 { error, requestId }。",
+  "$defs": {
+    "ExtensionId": {
+      "const": "option"
+    },
+    "ExtensionVersion": {
+      "const": "1"
+    },
+    "OptionSurface": {
+      "enum": ["chain", "metrics", "ivHistory"]
+    },
+    "OptionVenue": {
+      "enum": ["deribit", "binance"]
+    },
+    "OptionType": {
+      "enum": ["call", "put"]
+    },
+    "OptionDataStatus": {
+      "enum": ["ok", "stale", "unavailable"]
+    },
+    "OptionResolution": {
+      "enum": ["minute", "hour", "day"]
+    },
+    "OptionCapabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["extension", "extensionVersion", "surfaces"],
+      "properties": {
+        "extension": { "$ref": "#/$defs/ExtensionId" },
+        "extensionVersion": { "$ref": "#/$defs/ExtensionVersion" },
+        "surfaces": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/OptionSurface" }
+        },
+        "underlyings": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 },
+          "description": "该数据端有采集的期权标的，例如 BTC、ETH。"
+        },
+        "maxRowsPerRequest": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "单次请求最多返回多少行或多少条合约。"
+        },
+        "retentionDays": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "原始链的保留天数；分析结果按序列各自说明。"
+        }
+      }
+    },
+    "OptionProbeData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "protocolVersion",
+        "extension",
+        "extensionVersion",
+        "status",
+        "checkedAt",
+        "capabilities"
+      ],
+      "properties": {
+        "protocolVersion": { "const": "2" },
+        "extension": { "$ref": "#/$defs/ExtensionId" },
+        "extensionVersion": { "$ref": "#/$defs/ExtensionVersion" },
+        "status": { "enum": ["online", "degraded", "offline"] },
+        "checkedAt": { "type": "integer", "description": "毫秒时间戳。" },
+        "message": { "type": "string" },
+        "capabilities": { "$ref": "#/$defs/OptionCapabilities" }
+      }
+    },
+    "OptionResolveRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["symbol"],
+      "properties": {
+        "symbol": {
+          "type": "string",
+          "minLength": 1,
+          "description": "图表品种代码，例如 BTCUSDT 或 BTCUSDT.P。"
+        }
+      }
+    },
+    "OptionResolveData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["symbol", "underlying"],
+      "properties": {
+        "symbol": { "type": "string", "minLength": 1 },
+        "underlying": {
+          "type": ["string", "null"],
+          "description": "期权标的，例如 BTC；没有映射时为 null。"
+        }
+      }
+    },
+    "OptionChainRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["underlying"],
+      "properties": {
+        "underlying": { "type": "string", "minLength": 1 },
+        "expiry": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "只取该到期日的合约；省略表示最近一个到期日。"
+        },
+        "strikeMin": { "type": "number", "exclusiveMinimum": 0 },
+        "strikeMax": { "type": "number", "exclusiveMinimum": 0 },
+        "asOf": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "取该时刻最近的一条快照（毫秒）。省略表示当前时刻。"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "最多返回多少条合约；超过上限时显式标记 truncated。"
+        }
+      }
+    },
+    "OptionContract": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "expiry",
+        "strike",
+        "type",
+        "bid",
+        "ask",
+        "last",
+        "mark",
+        "impliedVolatility",
+        "delta",
+        "gamma",
+        "vega",
+        "theta",
+        "openInterest",
+        "volume"
+      ],
+      "properties": {
+        "expiry": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "到期日（UTC）。"
+        },
+        "strike": { "type": "number", "exclusiveMinimum": 0 },
+        "type": { "$ref": "#/$defs/OptionType" },
+        "bid": { "type": ["number", "null"] },
+        "ask": { "type": ["number", "null"] },
+        "last": { "type": ["number", "null"] },
+        "mark": { "type": ["number", "null"] },
+        "impliedVolatility": {
+          "type": ["number", "null"],
+          "description": "标记价隐含波动率，百分数（68.76 表示 68.76%）。"
+        },
+        "delta": { "type": ["number", "null"] },
+        "gamma": { "type": ["number", "null"] },
+        "vega": { "type": ["number", "null"] },
+        "theta": { "type": ["number", "null"] },
+        "openInterest": {
+          "type": "number",
+          "minimum": 0,
+          "description": "未平仓量，单位为基础资产。"
+        },
+        "volume": { "type": ["number", "null"], "minimum": 0 }
+      }
+    },
+    "OptionChainData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "underlying",
+        "capturedAt",
+        "venue",
+        "underlyingPrice",
+        "contracts",
+        "truncated",
+        "status"
+      ],
+      "properties": {
+        "underlying": { "type": "string", "minLength": 1 },
+        "capturedAt": {
+          "type": ["integer", "null"],
+          "description": "采集时刻（毫秒，UTC）；没有快照时为 null。"
+        },
+        "venue": { "enum": ["deribit", "binance", null] },
+        "underlyingPrice": {
+          "type": ["number", "null"],
+          "description": "快照的现货指数价；没有快照时为 null。"
+        },
+        "contracts": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/OptionContract" }
+        },
+        "truncated": { "type": "boolean" },
+        "status": { "$ref": "#/$defs/OptionDataStatus" }
+      }
+    },
+    "OptionMetricsRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["underlying"],
+      "properties": {
+        "underlying": { "type": "string", "minLength": 1 },
+        "days": { "type": "integer", "minimum": 1 },
+        "resolution": { "$ref": "#/$defs/OptionResolution" },
+        "limit": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "OptionMetricsRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "underlying",
+        "capturedAt",
+        "expiry",
+        "dte",
+        "atmIv",
+        "underlyingPrice",
+        "gammaFlip",
+        "gammaFlipSource",
+        "callWall",
+        "putWall",
+        "callGammaWall",
+        "putGammaWall",
+        "maxPain",
+        "sigmaLower",
+        "sigmaUpper",
+        "sigma2Lower",
+        "sigma2Upper",
+        "allExpiriesGammaFlip",
+        "allExpiriesCallWall",
+        "allExpiriesPutWall",
+        "allExpiriesMaxPain",
+        "putCallRatio",
+        "allExpiriesPutCallRatio"
+      ],
+      "properties": {
+        "underlying": { "type": "string", "minLength": 1 },
+        "capturedAt": { "type": "integer", "description": "采集时刻（毫秒，UTC）。" },
+        "expiry": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "近月到期日（UTC）。"
+        },
+        "dte": { "type": "number", "minimum": 0, "description": "距到期天数。" },
+        "atmIv": {
+          "type": ["number", "null"],
+          "description": "近月平值隐含波动率，百分数。"
+        },
+        "underlyingPrice": { "type": "number", "exclusiveMinimum": 0 },
+        "gammaFlip": { "type": ["number", "null"] },
+        "gammaFlipSource": { "enum": ["front-expiry", "all-expiries"] },
+        "callWall": { "type": ["number", "null"] },
+        "putWall": { "type": ["number", "null"] },
+        "callGammaWall": { "type": ["number", "null"] },
+        "putGammaWall": { "type": ["number", "null"] },
+        "maxPain": { "type": ["number", "null"] },
+        "sigmaLower": { "type": ["number", "null"] },
+        "sigmaUpper": { "type": ["number", "null"] },
+        "sigma2Lower": { "type": ["number", "null"] },
+        "sigma2Upper": { "type": ["number", "null"] },
+        "allExpiriesGammaFlip": { "type": ["number", "null"] },
+        "allExpiriesCallWall": { "type": ["number", "null"] },
+        "allExpiriesPutWall": { "type": ["number", "null"] },
+        "allExpiriesMaxPain": { "type": ["number", "null"] },
+        "putCallRatio": { "type": ["number", "null"] },
+        "allExpiriesPutCallRatio": { "type": ["number", "null"] }
+      }
+    },
+    "OptionMetricsData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["underlying", "resolution", "rows", "truncated", "status"],
+      "properties": {
+        "underlying": { "type": "string", "minLength": 1 },
+        "resolution": { "$ref": "#/$defs/OptionResolution" },
+        "rows": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/OptionMetricsRow" }
+        },
+        "truncated": { "type": "boolean" },
+        "status": { "$ref": "#/$defs/OptionDataStatus" }
+      }
+    },
+    "OptionIvHistoryRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["underlying"],
+      "properties": {
+        "underlying": { "type": "string", "minLength": 1 },
+        "days": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "OptionIvHistoryRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["underlying", "day", "atmIv", "frontIv", "riskReversal25d", "indexSpreadRatio"],
+      "properties": {
+        "underlying": { "type": "string", "minLength": 1 },
+        "day": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "UTC 日期。"
+        },
+        "atmIv": {
+          "type": ["number", "null"],
+          "description": "30 天常数到期的平值隐含波动率，百分数。"
+        },
+        "frontIv": {
+          "type": ["number", "null"],
+          "description": "当天最短到期的平值隐含波动率，百分数，仅作参照。"
+        },
+        "riskReversal25d": {
+          "type": ["number", "null"],
+          "description": "25Δ 风险逆转，波动点。"
+        },
+        "indexSpreadRatio": {
+          "type": "number",
+          "minimum": 0,
+          "description": "当天指数极差占中位数的比例。"
+        }
+      }
+    },
+    "OptionIvHistoryData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["underlying", "rows", "truncated", "status"],
+      "properties": {
+        "underlying": { "type": "string", "minLength": 1 },
+        "rows": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/OptionIvHistoryRow" }
+        },
+        "truncated": { "type": "boolean" },
+        "status": { "$ref": "#/$defs/OptionDataStatus" }
+      }
+    }
+  }
+}

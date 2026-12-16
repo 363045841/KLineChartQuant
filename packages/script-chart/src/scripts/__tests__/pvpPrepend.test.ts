@@ -39,6 +39,7 @@ describe('PVP service prepend', () => {
     ]
     const market = {
       symbol: 'TEST',
+      option: null,
       time: {
         period: 'D',
         session: {

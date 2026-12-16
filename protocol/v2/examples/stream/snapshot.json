@@ -1,0 +1,9 @@
+{
+  "type": "snapshot",
+  "seq": 1,
+  "ts": 1796428800001,
+  "instrumentId": "gotdx:stock:1:600519",
+  "bars": [
+    { "timestamp": 1796428800000, "open": 10, "high": 11, "low": 9.5, "close": 10.5, "volume": 100 }
+  ]
+}

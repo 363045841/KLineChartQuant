@@ -62,6 +62,10 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # Schema 是唯一契约源：examples 必须通过校验，生成物必须无 diff。
+      - name: Protocol contract (pnpm protocol:check) [REQUIRED]
+        run: pnpm protocol:check
+
       # 纯 Node 的脚本单测（版本号、Mach-O 解析、线程池环境），只依赖安装结果，不依赖构建产物。
       - name: Script unit tests (pnpm test:scripts) [REQUIRED]
         run: pnpm test:scripts

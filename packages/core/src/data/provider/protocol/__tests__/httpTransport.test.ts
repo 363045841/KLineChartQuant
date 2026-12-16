@@ -25,6 +25,33 @@ function jsonResponse(value: unknown, status = 200): Response {
   })
 }
 
+const MARKET_MODEL = {
+  id: 'CN',
+  timeZone: 'Asia/Shanghai',
+  dayBoundary: { time: '00:00', zone: 'Asia/Shanghai' },
+  sessions: [{ open: 570, close: 690 }],
+  slotMinutes: 1,
+  defaultAggregation: 'original',
+  supportedAggregations: ['original'],
+  pageLimit: 1000,
+  tradingDays: [1, 2, 3, 4, 5],
+}
+
+const SOURCE_CAPABILITIES = {
+  instrumentTypes: ['stock'],
+  aggregations: ['original'],
+  liveBars: false,
+  timeShare: false,
+}
+
+const PROBE_DATA = {
+  protocolVersion: '2',
+  status: 'online',
+  checkedAt: 1,
+  marketModels: [MARKET_MODEL],
+  capabilities: SOURCE_CAPABILITIES,
+}
+
 describe('createHttpMarketDataTransport', () => {
   beforeEach(() => {
     fetchMock.mockReset()
@@ -37,14 +64,16 @@ describe('createHttpMarketDataTransport', () => {
   it('requests future trading slots using the last bar timestamp and requested count', async () => {
     fetchMock.mockResolvedValue(
       jsonResponse({
-        data: { anchorTimestamp: 100, futureTimestamps: [200, 300] },
+        data: {
+          futureTimestamps: [200, 300],
+        },
         requestId: 'r',
       }),
     )
     const transport = createTransport()
     const calendar = await transport.fetchTradingCalendar!({
       sourceId: 'test',
-      instrument: { id: 'a', symbol: 'A', exchange: 'X' },
+      instrument: { id: 'gotdx:stock:1:600519', providerRef: { market: 1, kind: 'stock' } },
       period: 'D',
       adjustment: 'none',
       aggregation: 'original',
@@ -59,28 +88,21 @@ describe('createHttpMarketDataTransport', () => {
 
   // 验证 probe 走 GET 并返回解包后的探测结果。
   it('probes a source through GET and unwraps the envelope', async () => {
+    const capabilities = {
+      ...SOURCE_CAPABILITIES,
+      bars: { periods: ['D'], adjustments: ['none'] },
+    }
     fetchMock.mockResolvedValue(
-      jsonResponse({
-        data: {
-          status: 'online',
-          checkedAt: 1,
-          capabilities: {
-            instrumentTypes: ['stock'],
-            bars: { periods: ['D'], adjustments: ['none'] },
-          },
-        },
-        requestId: 'r',
-      }),
+      jsonResponse({ data: { ...PROBE_DATA, capabilities }, requestId: 'r' }),
     )
 
     const transport = createTransport()
     await expect(transport.probe('gotdx')).resolves.toEqual({
+      protocolVersion: '2',
       status: 'online',
       checkedAt: 1,
-      capabilities: {
-        instrumentTypes: ['stock'],
-        bars: { periods: ['D'], adjustments: ['none'] },
-      },
+      marketModels: [MARKET_MODEL],
+      capabilities,
     })
     expect(fetchMock).toHaveBeenCalledWith(
       `${DEFAULT_V1_BASE_URL}/api/v2/market-data/sources/gotdx/probe`,
@@ -91,7 +113,7 @@ describe('createHttpMarketDataTransport', () => {
   // 验证 sourceId 参与 URL 编码，避免特殊字符破坏路径。
   it('URL-encodes the sourceId in the probe path', async () => {
     fetchMock.mockResolvedValue(
-      jsonResponse({ data: { status: 'offline', checkedAt: 1 }, requestId: 'r' }),
+      jsonResponse({ data: { ...PROBE_DATA, status: 'offline' }, requestId: 'r' }),
     )
 
     const transport = createTransport()
@@ -128,13 +150,8 @@ describe('createHttpMarketDataTransport', () => {
     fetchMock.mockResolvedValue(
       jsonResponse({
         data: {
-          instrumentId: 'gotdx:stock:1:600519',
-          period: 'D',
-          adjustment: 'none',
-          aggregation: 'original',
-          timezone: 'Asia/Shanghai',
-          olderData: 'exhausted',
           items: [],
+          olderData: 'exhausted',
         },
         requestId: 'r',
       }),
@@ -143,7 +160,7 @@ describe('createHttpMarketDataTransport', () => {
     const transport = createTransport()
     const result = await transport.fetchBars({
       sourceId: 'gotdx',
-      instrument: { id: 'gotdx:stock:1:600519', symbol: '600519', exchange: 'SH' },
+      instrument: { id: 'gotdx:stock:1:600519', providerRef: { market: 1, kind: 'stock' } },
       period: 'D',
       adjustment: 'none',
       aggregation: 'original',
@@ -168,9 +185,6 @@ describe('createHttpMarketDataTransport', () => {
     fetchMock.mockResolvedValue(
       jsonResponse({
         data: {
-          instrumentId: 'gotdx:stock:1:600519',
-          tradingDate: '2026-08-06',
-          timezone: 'Asia/Shanghai',
           preClose: 1500,
           items: [],
         },
@@ -181,7 +195,7 @@ describe('createHttpMarketDataTransport', () => {
     const transport = createTransport()
     const result = await transport.fetchTimeShare({
       sourceId: 'gotdx',
-      instrument: { id: 'gotdx:stock:1:600519', symbol: '600519', exchange: 'SH' },
+      instrument: { id: 'gotdx:stock:1:600519', providerRef: { market: 1, kind: 'stock' } },
       tradingDate: '2026-08-06',
     })
 
@@ -190,7 +204,7 @@ describe('createHttpMarketDataTransport', () => {
     expect(url).toBe(`${DEFAULT_V1_BASE_URL}/api/v2/market-data/timeshare`)
     expect(JSON.parse(String(init?.body))).toEqual({
       sourceId: 'gotdx',
-      instrument: { id: 'gotdx:stock:1:600519', symbol: '600519', exchange: 'SH' },
+      instrument: { id: 'gotdx:stock:1:600519', providerRef: { market: 1, kind: 'stock' } },
       tradingDate: '2026-08-06',
     })
   })
@@ -200,9 +214,6 @@ describe('createHttpMarketDataTransport', () => {
     fetchMock.mockResolvedValue(
       jsonResponse({
         data: {
-          instrumentId: 'gotdx:stock:1:600519',
-          timezone: 'Asia/Shanghai',
-          requestedDays: 5,
           days: [],
           olderData: 'unknown',
         },
@@ -215,17 +226,17 @@ describe('createHttpMarketDataTransport', () => {
     if (!fetchTimeShareRange) throw new Error('HTTP transport must support timeshare ranges')
     const result = await fetchTimeShareRange({
       sourceId: 'gotdx',
-      instrument: { id: 'gotdx:stock:1:600519', symbol: '600519', exchange: 'SH' },
+      instrument: { id: 'gotdx:stock:1:600519', providerRef: { market: 1, kind: 'stock' } },
       endTradingDate: '2026-08-06',
       days: 5,
     })
 
-    expect(result.requestedDays).toBe(5)
+    expect(result.days).toEqual([])
     const [url, init] = fetchMock.mock.calls[0]!
     expect(url).toBe(`${DEFAULT_V1_BASE_URL}/api/v2/market-data/timeshare/range`)
     expect(JSON.parse(String(init?.body))).toEqual({
       sourceId: 'gotdx',
-      instrument: { id: 'gotdx:stock:1:600519', symbol: '600519', exchange: 'SH' },
+      instrument: { id: 'gotdx:stock:1:600519', providerRef: { market: 1, kind: 'stock' } },
       endTradingDate: '2026-08-06',
       days: 5,
     })
@@ -311,7 +322,7 @@ describe('createHttpMarketDataTransport', () => {
   // 验证 baseUrl 支持静态字符串。
   it('accepts a static base URL string', async () => {
     fetchMock.mockResolvedValue(
-      jsonResponse({ data: { status: 'online', checkedAt: 1 }, requestId: 'r' }),
+      jsonResponse({ data: PROBE_DATA, requestId: 'r' }),
     )
 
     const transport = createTransport({ baseUrl: 'http://static.test' })
@@ -325,7 +336,7 @@ describe('createHttpMarketDataTransport', () => {
   it('resolves the base URL lazily through the resolver', async () => {
     // Response body 只能读取一次，因此每次调用都构造新响应。
     fetchMock.mockImplementation(async () =>
-      jsonResponse({ data: { status: 'online', checkedAt: 1 }, requestId: 'r' }),
+      jsonResponse({ data: PROBE_DATA, requestId: 'r' }),
     )
 
     let baseUrl = 'http://a.test'
@@ -347,7 +358,7 @@ describe('createHttpMarketDataTransport', () => {
     const globalFetch = vi.fn<typeof fetch>()
     vi.stubGlobal('fetch', globalFetch)
     fetchMock.mockResolvedValue(
-      jsonResponse({ data: { status: 'online', checkedAt: 1 }, requestId: 'r' }),
+      jsonResponse({ data: PROBE_DATA, requestId: 'r' }),
     )
 
     const transport = createTransport()

@@ -6,6 +6,13 @@
  */
 
 import type { BarAggregation, KLineAdjustment, KLinePeriod } from '../provider/types.js'
+import type {
+  StreamBar as GeneratedStreamBar,
+  StreamErrorCode as GeneratedStreamErrorCode,
+  StreamFrame as GeneratedStreamFrame,
+  StreamQuote as GeneratedStreamQuote,
+  StreamStatus as GeneratedStreamStatus,
+} from '../provider/protocol/generated.js'
 
 /** 通道：K 线通道与报价通道各自独立。 */
 export type StreamChannel = 'bars' | 'quotes'
@@ -19,9 +26,9 @@ export const STREAM_STATUS = {
   marketClosed: 'market-closed',
   noData: 'no-data',
   upstreamError: 'upstream-error',
-} as const
+} as const satisfies Record<string, GeneratedStreamStatus>
 
-export type StreamStatus = (typeof STREAM_STATUS)[keyof typeof STREAM_STATUS]
+export type StreamStatus = GeneratedStreamStatus
 
 /** 稳定错误码；与 Connector 侧同一份字典。 */
 export const STREAM_ERROR_CODES = {
@@ -31,74 +38,22 @@ export const STREAM_ERROR_CODES = {
   upstreamUnavailable: 'upstream-unavailable',
   protocol: 'protocol',
   internal: 'internal',
-} as const
+} as const satisfies Record<string, GeneratedStreamErrorCode>
 
-export type StreamErrorCode = (typeof STREAM_ERROR_CODES)[keyof typeof STREAM_ERROR_CODES]
+export type StreamErrorCode = GeneratedStreamErrorCode
 
 /** 一根 K 线，时间为 UTC 的毫秒时间戳。 */
-export interface StreamBar {
-  timestamp: number
-  open: number
-  high: number
-  low: number
-  close: number
-  volume?: number
-  turnover?: number
-}
+export type StreamBar = GeneratedStreamBar
 
 /** 报价：只带最新价与前收，不携带序列。 */
-export interface StreamQuote {
-  last: number
-  prevClose: number
-  timestamp: number
-}
-
-/** 连接级信封：所有帧共享序号与服务器时间。 */
-interface FrameEnvelope {
-  seq: number
-  ts: number
-}
+export type StreamQuote = GeneratedStreamQuote
 
 /**
- * V1.1 帧联合。
+ * V1.1 帧联合；由 Schema 生成的 StreamFrame 唯一定义。
  *
  * 品种身份只出现在品种级帧上；`hello` 与 `ping` 不携带品种。
  */
-export type StreamFrame =
-  | (FrameEnvelope & {
-      type: 'hello'
-      instruments: ReadonlyArray<string>
-      snapshotSize: number
-      period?: KLinePeriod
-      adjustment?: KLineAdjustment
-      aggregation?: BarAggregation
-    })
-  | (FrameEnvelope & {
-      type: 'snapshot'
-      instrumentId: string
-      bars: ReadonlyArray<StreamBar>
-    })
-  | (FrameEnvelope & {
-      type: 'bar'
-      instrumentId: string
-      state: 'forming' | 'closed'
-      bar: StreamBar
-    })
-  | (FrameEnvelope & { type: 'quote'; instrumentId: string; quote: StreamQuote })
-  | (FrameEnvelope & {
-      type: 'status'
-      instrumentId: string
-      status: StreamStatus
-      detail?: string
-    })
-  | (FrameEnvelope & { type: 'ping' })
-  | (FrameEnvelope & {
-      type: 'error'
-      code: StreamErrorCode
-      message: string
-      retryable: boolean
-      instrumentId?: string
-    })
+export type StreamFrame = GeneratedStreamFrame
 
 /** 一条连接承载的品种与序列参数。 */
 export interface StreamRequest {

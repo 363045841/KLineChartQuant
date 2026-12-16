@@ -9,7 +9,7 @@ import { drawingKindSettings } from '../../model/impl/drawingKindSpecs.js'
 import { captureDrawingTemplate, templateSettingsFor } from '../impl/templateMapping.js'
 
 describe('templateMapping', () => {
-  it('抓取 schema 标记为可持久化的设置，不保存文字、点位与可见性', () => {
+  it('抓取 schema 标记为可持久化的设置，不保存文字、坐标与可见性', () => {
     const drawing = createDrawingObject({
       id: 'range',
       kind: 'date-price-range',

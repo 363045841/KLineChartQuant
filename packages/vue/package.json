@@ -52,7 +52,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "size": "node scripts/report-size.mjs",
-    "lint:publish": "publint --strict .",
+    "lint:publish": "publint --strict --pack false .",
     "prepublishOnly": "pnpm --dir ../.. build:product",
     "font:subset": "node scripts/build-font-subset.mjs"
   },
@@ -62,6 +62,7 @@
   "devDependencies": {
     "@363045841yyt/klinechart-agent-runtime": "workspace:*",
     "@363045841yyt/klinechart-core": "workspace:*",
+    "@363045841yyt/klinechart-option-data-client": "workspace:*",
     "@363045841yyt/klinechart-plot-contracts": "workspace:*",
     "@363045841yyt/klinechart-script": "workspace:*",
     "@363045841yyt/klinechart-script-chart": "workspace:*",

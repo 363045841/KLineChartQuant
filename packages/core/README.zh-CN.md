@@ -236,13 +236,12 @@ Chart
 
 | 导入路径 | 用途 |
 | --- | --- |
-| `@363045841yyt/klinechart-core` | Reactivity、Controller 导出、错误与恢复提示、输入契约、Scene 与渲染契约、图表功能、组件数据模型、`VERSION` |
+| `@363045841yyt/klinechart-core` | Reactivity、Controller 导出、错误与恢复提示、输入契约、Scene 与渲染契约、图表功能、组件数据模型 |
 | `@363045841yyt/klinechart-core/controllers` | 推荐的应用层 ChartController、数据/Provider facade、指标目录、绘图控制器 |
 | `@363045841yyt/klinechart-core/reactivity` | Signal 原语和 FrameTransaction 契约 |
 | `@363045841yyt/klinechart-core/market-data` | 行情 Provider、registry、source 契约和 query 类型 |
 | `@363045841yyt/klinechart-core/plugin` | 扩展用 PluginHost、事件和 plugin 契约 |
 | `@363045841yyt/klinechart-core/config` | 图表 settings 定义和默认值 |
-| `@363045841yyt/klinechart-core/version` | 包 `VERSION` |
 
 `engine/*` 子路径供高级集成使用，暴露更低层的契约。应用代码优先使用 controller、market-data、plugin 和 reactivity 入口。
 

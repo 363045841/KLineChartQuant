@@ -118,4 +118,6 @@ declare const params: Record<string, ScriptParamValue>
 
 /** 宿主注入的跨周期计算输入，仅包含可克隆数据。 */
 declare const __requestContext: import('../../request/types.js').RequestExecution
+/** 宿主预取的期权快照；没有期权能力时为 null。 */
+declare const option: import('../../request/types.js').ScriptOptionContext | null
 declare function __emitRequestResult(value: import('../../request/types.js').RequestValue): void

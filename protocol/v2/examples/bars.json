@@ -1,0 +1,21 @@
+{
+  "requestId": "bars-example",
+  "data": {
+    "items": [
+      {
+        "timestamp": 1796428800000,
+        "open": 1.1,
+        "high": 1.12,
+        "low": 1.09,
+        "close": 1.11,
+        "volume": 12345,
+        "turnover": 0,
+        "amplitude": 2.75,
+        "changePercent": 0.91,
+        "changeAmount": 0.01,
+        "turnoverRate": 1.2
+      }
+    ],
+    "olderData": "available"
+  }
+}

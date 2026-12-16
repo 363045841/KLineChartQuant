@@ -1,7 +1,6 @@
 {
   "name": "@363045841yyt/klinechart-core",
   "private": true,
-  "version": "0.11.1",
   "description": "Headless K-line chart engine + reactive controllers. Zero framework dependencies.",
   "license": "Apache-2.0",
   "repository": {
@@ -114,10 +113,6 @@
     "./engine/drawing": {
       "types": "./dist/engine/drawing/index.d.ts",
       "import": "./dist/engine/drawing/index.js"
-    },
-    "./version": {
-      "types": "./dist/version.d.ts",
-      "import": "./dist/version.js"
     }
   },
   "files": [
@@ -128,7 +123,6 @@
     "access": "public"
   },
   "scripts": {
-    "version": "node -e \"require('fs').writeFileSync('src/version.ts', 'export const VERSION = ' + JSON.stringify(require('./package.json').version) + '\\\\n')\" && git add src/version.ts",
     "build": "tsc -p tsconfig.build.json && tsc-alias -p tsconfig.build.json",
     "prepublishOnly": "npm run build",
     "test": "vitest run",

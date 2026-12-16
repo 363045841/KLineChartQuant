@@ -107,7 +107,7 @@
   width: 100%;
 }
 
-/* 点位：锚点序号 + 价格 + 时间；所有单元格允许缩小，避免 datetime-local 撑破弹窗。 */
+/* 坐标：锚点序号 + 价格 + 时间；所有单元格允许缩小，避免 datetime-local 撑破弹窗。 */
 .points-row {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.2fr);

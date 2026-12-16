@@ -125,7 +125,7 @@ export function sharedSettingFields(schemas: readonly SettingsSchema[]): readonl
   return first.fields.filter((field) => sharedPaths.has(field.path))
 }
 
-/** 结构相等：设置值可能包含档位、点位等数组，按 JSON 比较。 */
+/** 结构相等：设置值可能包含档位、坐标等数组，按 JSON 比较。 */
 export function settingValuesEqual(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true
   return JSON.stringify(a) === JSON.stringify(b)

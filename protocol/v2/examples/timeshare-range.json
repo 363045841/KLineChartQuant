@@ -1,0 +1,13 @@
+{
+  "requestId": "timeshare-range-example",
+  "data": {
+    "days": [
+      {
+        "tradingDate": "2026-12-15",
+        "preClose": 10.5,
+        "items": [{ "timestamp": 1797292800000, "price": 10.6, "average": 10.55 }]
+      }
+    ],
+    "olderData": "exhausted"
+  }
+}

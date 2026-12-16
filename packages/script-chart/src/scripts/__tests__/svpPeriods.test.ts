@@ -84,12 +84,9 @@ async function computeSvp(params: Record<string, number>) {
   )
   const market = {
     symbol: 'TEST',
-    optionUnderlying: null,
+    option: null,
     time: { period: '5', session: { timeZone: 'UTC', sessions: [{ open: 0, close: 1440 }] } },
     loadBars: async () => details,
-    loadOptionLevels: async () => [],
-    loadOptionVolHistory: async () => [],
-    loadOptionHistorical: async () => [],
   }
   try {
     return await runtime.compute(bars, params, market)

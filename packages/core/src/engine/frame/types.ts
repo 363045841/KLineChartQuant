@@ -18,6 +18,7 @@ import type { ScaleXSnapshot } from '../scale/index.js'
 import type { AxisStateModule } from '../state/axisState.js'
 import type { OptionsStateModule } from '../state/optionsState.js'
 import type { ViewportStateModule } from '../state/viewportState.js'
+import type { VisibleRange } from '../viewport/viewport.js'
 
 /** 帧使用的图表选项：在基础选项上附加由视口派生的 K 线宽度与间隙。 */
 export type ResolvedChartOptions = ChartOptions & {
@@ -30,6 +31,10 @@ export interface ChartFrameGeometry {
   readonly viewSnapshot: ScaleXSnapshot
   readonly viewport: Readonly<Viewport>
   readonly data: readonly ChartSeriesDatum[]
+  /** 本帧可见槽位区间；与 `kLineCenters` 一起供覆盖物把时间戳映射到屏幕。 */
+  readonly range: VisibleRange
+  /** 本帧每根 K 线中心的 x 坐标；数量即可见槽位数。 */
+  readonly kLineCenters: readonly number[]
 }
 
 /** 帧渲染器依赖注入契约；ChartRenderer 不直接持有状态，只从该接口读取。 */

@@ -1,19 +1,14 @@
 /**
- * 夜间桌面包版本号：<基础版本>-nightly.<上海日期>.<短 sha>。
- * 版本只在 CI 检出副本里写回桌面包清单，不提交进仓库。
+ * 夜间桌面包版本号：<产品版本>-nightly.<上海日期>.<短 sha>。
+ * 产品版本来自 packages/vue/package.json；夜间版本只作为构建参数传给打包脚本，
+ * 不回写任何清单。
  *
  * 用法：
- *   node scripts/desktop-nightly-version.mjs <sha>            # 打印夜间版本
- *   node scripts/desktop-nightly-version.mjs --set <version>  # 写回 packages/desktop-electron/package.json
+ *   node scripts/desktop-nightly-version.mjs <sha>
  */
-import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-
-/** 桌面包清单路径：读取基础版本与写回夜间版本都只碰这一处。 */
-export const DESKTOP_MANIFEST = fileURLToPath(
-  new URL('../packages/desktop-electron/package.json', import.meta.url),
-)
+import { readProductVersion } from './product-version.mjs'
 
 /**
  * 取上海时区的 YYYYMMDD。
@@ -36,26 +31,9 @@ export function nightlyVersion(baseVersion, sha, date) {
   return `${baseVersion}-nightly.${date}.${sha.slice(0, 7).toLowerCase()}`
 }
 
-/** 把夜间版本写回桌面包清单；只改 version，其余字段保持原样。 */
-export function writeDesktopVersion(version, manifest = DESKTOP_MANIFEST) {
-  if (!/^\d+\.\d+\.\d+(?:-[0-9a-z.-]+)?$/i.test(version)) {
-    throw new Error(`夜间版本不合法：${version}`)
-  }
-  const record = JSON.parse(readFileSync(manifest, 'utf8'))
-  record.version = version
-  writeFileSync(manifest, `${JSON.stringify(record, null, 2)}\n`)
-}
-
 const invokedPath = process.argv[1] ? path.resolve(process.argv[1]) : ''
 if (invokedPath === fileURLToPath(import.meta.url)) {
-  const [argument, value] = process.argv.slice(2)
-  if (argument === '--set') {
-    if (!value) throw new Error('--set 需要版本号')
-    writeDesktopVersion(value)
-  } else {
-    if (!argument)
-      throw new Error('用法：node scripts/desktop-nightly-version.mjs <sha> 或 --set <version>')
-    const baseVersion = JSON.parse(readFileSync(DESKTOP_MANIFEST, 'utf8')).version
-    process.stdout.write(`${nightlyVersion(baseVersion, argument, shanghaiDate())}\n`)
-  }
+  const [sha] = process.argv.slice(2)
+  if (!sha) throw new Error('用法：node scripts/desktop-nightly-version.mjs <sha>')
+  process.stdout.write(`${nightlyVersion(readProductVersion(), sha, shanghaiDate())}\n`)
 }

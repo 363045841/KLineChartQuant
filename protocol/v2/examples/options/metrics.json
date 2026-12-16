@@ -1,0 +1,36 @@
+{
+  "requestId": "option-metrics-example",
+  "data": {
+    "underlying": "BTC",
+    "resolution": "minute",
+    "rows": [
+      {
+        "underlying": "BTC",
+        "capturedAt": 1797061936938,
+        "expiry": "2026-12-25",
+        "dte": 13.01,
+        "atmIv": 63.7,
+        "underlyingPrice": 47458,
+        "gammaFlip": 52604.65,
+        "gammaFlipSource": "all-expiries",
+        "callWall": 80000,
+        "putWall": 35000,
+        "callGammaWall": 50000,
+        "putGammaWall": 45000,
+        "maxPain": 64000,
+        "sigmaLower": 41751.6,
+        "sigmaUpper": 53164.4,
+        "sigma2Lower": 36045.2,
+        "sigma2Upper": 58870.8,
+        "allExpiriesGammaFlip": 52604.65,
+        "allExpiriesCallWall": 60000,
+        "allExpiriesPutWall": 40000,
+        "allExpiriesMaxPain": 60000,
+        "putCallRatio": 0.76,
+        "allExpiriesPutCallRatio": 0.81
+      }
+    ],
+    "truncated": false,
+    "status": "ok"
+  }
+}

@@ -37,12 +37,18 @@ function toLegacySymbolInfo(item: InstrumentDescriptor): SymbolInfo {
   }
 }
 
+/** 主品种切换所需的最小控制器契约。 */
+export type ChartSymbolSwitchTarget = Pick<
+  ChartController,
+  'symbols' | 'chartMode' | 'registerSymbols' | 'setPrimaryMarket'
+>
+
 /**
  * 读取控制器当前的主品种选择。
  * @param controller 图表控制器
  * @returns 周期、复权与日期边界
  */
-function readChartSymbolSelection(controller: ChartController): ChartSymbolSelection {
+function readChartSymbolSelection(controller: ChartSymbolSwitchTarget): ChartSymbolSelection {
   const active = controller.symbols.peek()[0]
   return {
     period: isTimeShareDataView(controller.chartMode.peek())
@@ -84,13 +90,14 @@ function resolveSelection(
  * @param controller 图表控制器
  * @param item 目标品种
  * @param current 图表当前选择；缺省时从控制器读取，独立调用方无需重复推导
+ * @returns 主品种切换完成 Promise
  */
 export function switchChartSymbol(
-  controller: ChartController,
+  controller: ChartSymbolSwitchTarget,
   item: InstrumentDescriptor,
   current: ChartSymbolSelection = readChartSymbolSelection(controller),
-): void {
+): Promise<void> {
   const selection = { ...current, ...resolveSelection(item, current) }
   controller.registerSymbols([toLegacySymbolInfo(item)])
-  controller.setPrimaryMarket(toSymbolSpec(item, selection))
+  return controller.setPrimaryMarket(toSymbolSpec(item, selection))
 }

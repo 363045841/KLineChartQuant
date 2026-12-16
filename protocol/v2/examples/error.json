@@ -1,0 +1,8 @@
+{
+  "requestId": "error-example",
+  "error": {
+    "code": "UNSUPPORTED_CAPABILITY",
+    "message": "unsupported adjustment: splits",
+    "retryable": false
+  }
+}

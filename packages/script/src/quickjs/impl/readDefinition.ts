@@ -481,6 +481,7 @@ export function readDefinition(value: unknown, hasAlertCall: boolean): QuickJSSc
     ...(typeof value.maxBoxesCount === 'number' ? { maxBoxesCount: value.maxBoxesCount } : {}),
     ...(typeof value.maxLabelsCount === 'number' ? { maxLabelsCount: value.maxLabelsCount } : {}),
     ...(value.panelSection === 'scripts' ? { panelSection: value.panelSection } : {}),
+    ...(value.option === true ? { option: value.option } : {}),
     ...(isFormat(value.format) ? { format: value.format } : {}),
   }
 }

@@ -2,6 +2,7 @@ export * from './components/anchoredVwap/index.js'
 export * from './components/crosshairSync/index.js'
 export * from './components/footprint/index.js'
 export * from './components/mtfOverlay/index.js'
+export * from './components/multiChartGrid/index.js'
 // ── Batch 5: Component data models ────────────────────────────────────────
 export * from './components/volumeProfile/index.js'
 export * from './controllers/index.js'
@@ -128,4 +129,3 @@ export type * from './rendering/render/index.js'
 // ── Batch 3: Scene abstraction (depends on render) ────────────────────────
 export * from './rendering/scene/index.js'
 export * from './scale/index.js'
-export { VERSION } from './version.js'

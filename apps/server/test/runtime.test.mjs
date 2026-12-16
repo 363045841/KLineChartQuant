@@ -28,17 +28,10 @@ async function closeServer(server) {
 }
 
 /** 发布一页固定的日线，供行情与指标读取共用。 */
-function barResponse(instrumentId, bar) {
+function barResponse(bar) {
   return Response.json({
-    data: {
-      instrumentId,
-      period: 'D',
-      adjustment: 'none',
-      aggregation: 'original',
-      timezone: 'Asia/Shanghai',
-      items: [bar],
-      olderData: 'exhausted',
-    },
+    data: { items: [bar], olderData: 'exhausted' },
+    requestId: 'test-bars',
   })
 }
 
@@ -55,9 +48,15 @@ test('reads directory scripts, serves bars and computes indicators through HTTP'
   const sourceCapabilities = {
     instrumentTypes: ['stock'],
     bars: { periods: ['D'], adjustments: ['none'] },
+    aggregations: ['original'],
     liveBars: true,
+    timeShare: false,
   }
-  const instrumentCapabilities = { bars: { periods: ['D'], adjustments: ['none'] } }
+  const instrumentCapabilities = {
+    bars: { periods: ['D'], adjustments: ['none'] },
+    tradingCalendar: false,
+    timeShare: false,
+  }
   const instrument = {
     id: 'gotdx:stock:1:600519',
     source: 'gotdx',
@@ -66,6 +65,7 @@ test('reads directory scripts, serves bars and computes indicators through HTTP'
     instrumentType: 'stock',
     exchange: 'SH',
     marketModelId: 'CN',
+    providerRef: { market: 1, kind: 'stock' },
     capabilities: sourceCapabilities,
   }
   const listedInstrument = {
@@ -76,6 +76,7 @@ test('reads directory scripts, serves bars and computes indicators through HTTP'
     instrumentType: instrument.instrumentType,
     exchange: instrument.exchange,
     marketModelId: instrument.marketModelId,
+    providerRef: instrument.providerRef,
     capabilities: instrumentCapabilities,
   }
   const rule = {
@@ -115,13 +116,32 @@ test('reads directory scripts, serves bars and computes indicators through HTTP'
     if (path.endsWith('/probe')) {
       probes.push(path.split('/').at(-2))
       return Response.json({
-        data: { status: 'online', checkedAt: Date.now(), capabilities: sourceCapabilities },
+        data: {
+          protocolVersion: '2',
+          status: 'online',
+          checkedAt: Date.now(),
+          marketModels: [
+            {
+              id: 'CN',
+              timeZone: 'Asia/Shanghai',
+              dayBoundary: { time: '00:00', zone: 'Asia/Shanghai' },
+              sessions: [{ open: 570, close: 690 }],
+              slotMinutes: 1,
+              defaultAggregation: 'original',
+              supportedAggregations: ['original'],
+              pageLimit: 1000,
+              tradingDays: [1, 2, 3, 4, 5],
+            },
+          ],
+          capabilities: sourceCapabilities,
+        },
+        requestId: 'test-probe',
       })
     }
     if (path.endsWith('/instruments/search')) {
-      return Response.json({ data: { items: [listedInstrument] } })
+      return Response.json({ data: { items: [listedInstrument] }, requestId: 'test-search' })
     }
-    if (path.endsWith('/bars')) return barResponse(instrument.id, bar)
+    if (path.endsWith('/bars')) return barResponse(bar)
     assert.match(path, /\/gotdx\/stream$/)
     const body = new ReadableStream({
       start(controller) {

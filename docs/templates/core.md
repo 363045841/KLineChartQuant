@@ -237,13 +237,12 @@ For the runtime contract, extension rules, backend behavior, and diagnostics, se
 
 | Import path | Use |
 | --- | --- |
-| `@363045841yyt/klinechart-core` | Reactivity, controller exports, errors and recovery helpers, input contracts, Scene and renderer-facing contracts, chart features, component data models, `VERSION` |
+| `@363045841yyt/klinechart-core` | Reactivity, controller exports, errors and recovery helpers, input contracts, Scene and renderer-facing contracts, chart features, component data models |
 | `@363045841yyt/klinechart-core/controllers` | Recommended application-facing chart controller, data/provider facade, indicator catalog, drawing controller |
 | `@363045841yyt/klinechart-core/reactivity` | Signal primitives and frame transaction contracts |
 | `@363045841yyt/klinechart-core/market-data` | Market-data providers, registry, source contracts, and query types |
 | `@363045841yyt/klinechart-core/plugin` | Plugin host, events, and plugin contracts for extensions |
 | `@363045841yyt/klinechart-core/config` | Chart settings definitions and defaults |
-| `@363045841yyt/klinechart-core/version` | Package `VERSION` |
 
 Engine-prefixed subpaths are available for advanced integrations, but they expose lower-level contracts. Prefer the controller, market-data, plugin, and reactivity entry points for application code.
 

@@ -639,6 +639,11 @@ export class Chart {
     return this.market.setPrimaryMarket(spec, options)
   }
 
+  /** 主序列切换进行中：选择已提交、首屏数据尚未就绪。 */
+  get switching(): ReadonlySignal<boolean> {
+    return this.market.switching
+  }
+
   /** 让数据池覆盖到 `fromTs`；唯一的补历史入口，返回时窗口已齐或确认取不到。 */
   async ensureCoverageFrom(fromTs: number): Promise<CoverageResult> {
     return this.dataManager.ensureCoverageFrom(fromTs)

@@ -183,6 +183,7 @@ export function createScriptExecutionSession<Checkpoint>(
         symbol: input.symbol,
         time: input.context?.time,
         tickSize: input.context?.tickSize,
+        option: input.context?.option ?? null,
         results: {},
       }
     }
@@ -192,6 +193,7 @@ export function createScriptExecutionSession<Checkpoint>(
       time: input.context.time,
       // 脚本侧 syminfo.mintick 读的就是这个值；宿主没解析出精度时缺省，脚本按 0 处理。
       tickSize: input.context.tickSize,
+      option: input.context.option ?? null,
       results: {},
     }
     const results = execution.results as Record<string, readonly RequestValue[]>

@@ -15,6 +15,13 @@ const syminfo = Object.freeze({
   },
 })
 
+// 宿主预取的期权快照：脚本里 `option` 直接读取；没有能力时为 null。
+Object.defineProperty(globalThis, 'option', {
+  configurable: true,
+  enumerable: true,
+  get: () => __requestContext.option ?? null,
+})
+
 /** 判断非空字符串；品种与周期都不允许空白。 */
 function isNonEmptyText(value: unknown): value is string {
   return typeof value === 'string' && value.trim() !== ''

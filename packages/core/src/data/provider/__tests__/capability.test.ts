@@ -3,8 +3,6 @@ import { describe, expect, it } from 'vitest'
 import {
   barsLimit,
   instrumentServes,
-  readInstrumentCapabilities,
-  readSourceCapabilities,
   sourceServes,
   supportedBarPeriods,
   supportsBars,
@@ -22,9 +20,11 @@ import type {
 const source: SourceCapabilities = {
   instrumentTypes: ['stock'],
   bars: { periods: ['D', '60'], adjustments: ['none', 'qfq'], maxBarsPerRequest: 798 },
+  aggregations: ['original'],
   timeShare: true,
   timeShareRange: { maxTradingDays: 5 },
   liveBars: true,
+  option: { surfaces: ['chain', 'metrics'], underlyings: ['BTC'] },
 }
 
 const instrument: InstrumentCapabilities = {
@@ -74,6 +74,16 @@ describe('sourceServes', () => {
     {
       name: '多日分时超范围',
       query: { capability: 'timeShareRange', days: 6 },
+      expected: 'no',
+    },
+    {
+      name: '已声明的期权读面',
+      query: { capability: 'option', surface: 'chain' },
+      expected: 'yes',
+    },
+    {
+      name: '未声明的期权读面',
+      query: { capability: 'option', surface: 'ivHistory' },
       expected: 'no',
     },
   ])('$name', ({ query, expected }) => {
@@ -136,10 +146,10 @@ describe('展示类判定', () => {
     expect(supportsTradingCalendar({ source })).toBe(false)
     expect(
       supportsTradingCalendar({
-        source: { instrumentTypes: ['stock'], tradingCalendar: false },
-        instrument,
+        source,
+        instrument: { ...instrument, tradingCalendar: false },
       }),
-    ).toBe(true)
+    ).toBe(false)
   })
 
   it('实时与分时来自源级声明', () => {
@@ -166,33 +176,5 @@ describe('supportedBarPeriods', () => {
 
   it('品种没有 K 线能力时为空', () => {
     expect(supportedBarPeriods({ source, instrument: {} }, 'none')).toEqual([])
-  })
-})
-
-describe('声明校验', () => {
-  it.each<{ name: string; value: unknown }>([
-    { name: '旧方言 assetClasses', value: { assetClasses: ['stock'] } },
-    { name: '缺少 instrumentTypes', value: {} },
-    { name: 'instrumentTypes 不是数组', value: { instrumentTypes: 'stock' } },
-    { name: 'bars 缺少 periods', value: { instrumentTypes: ['stock'], bars: { adjustments: [] } } },
-    { name: 'maxBarsPerRequest 不是有限数', value: { instrumentTypes: ['stock'], bars: { periods: [], adjustments: [], maxBarsPerRequest: Number.NaN } } },
-  ])('源级声明丢弃：$name', ({ value }) => {
-    expect(readSourceCapabilities(value)).toBeUndefined()
-  })
-
-  it('保留符合协议的源级声明', () => {
-    expect(readSourceCapabilities(source)).toBe(source)
-  })
-
-  it.each<{ name: string; value: unknown }>([
-    { name: '标量', value: 1 },
-    { name: '数组', value: [] },
-    { name: 'bars 缺少 adjustments', value: { bars: { periods: ['D'] } } },
-  ])('品种级声明丢弃：$name', ({ value }) => {
-    expect(readInstrumentCapabilities(value)).toBeUndefined()
-  })
-
-  it('保留符合协议的品种级声明', () => {
-    expect(readInstrumentCapabilities(instrument)).toBe(instrument)
   })
 })

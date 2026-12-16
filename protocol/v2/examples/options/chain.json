@@ -1,0 +1,45 @@
+{
+  "requestId": "option-chain-example",
+  "data": {
+    "underlying": "BTC",
+    "capturedAt": 1797061936938,
+    "venue": "deribit",
+    "underlyingPrice": 47458,
+    "contracts": [
+      {
+        "expiry": "2026-12-25",
+        "strike": 47000,
+        "type": "call",
+        "bid": 1200.5,
+        "ask": 1240.5,
+        "last": 1220,
+        "mark": 1218.3,
+        "impliedVolatility": 63.7,
+        "delta": 0.52,
+        "gamma": 0.00012,
+        "vega": 45.2,
+        "theta": -120.4,
+        "openInterest": 8250.4,
+        "volume": 130
+      },
+      {
+        "expiry": "2026-12-25",
+        "strike": 47000,
+        "type": "put",
+        "bid": 980.2,
+        "ask": 1010.4,
+        "last": 995,
+        "mark": 992.7,
+        "impliedVolatility": 65.1,
+        "delta": -0.48,
+        "gamma": 0.00012,
+        "vega": 44.8,
+        "theta": -118.9,
+        "openInterest": 7447.6,
+        "volume": 96
+      }
+    ],
+    "truncated": false,
+    "status": "ok"
+  }
+}

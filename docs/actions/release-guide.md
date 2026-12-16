@@ -1,6 +1,6 @@
 # 发版流程指南
 
-本文档说明如何发布 `@363045841yyt/klinechart-core`、`@363045841yyt/klinechart-agent-runtime` 和 `@363045841yyt/klinechart` 的新版本。
+本文档说明如何发布 `@363045841yyt/klinechart`（Vue 产品包）的新版本。`packages/*` 下的其他包都是私有内联模块，随产品 tarball 一起打包，不单独发布到 npm。
 
 ## 概述
 
@@ -14,56 +14,40 @@
    - CI 测试通过
 
 2. **检查 npm 可信发布配置**
-   - 在 npm 侧为每个包配置 Trusted Publisher（GitHub Actions，仓库 `363045841/KLineChartQuant`）
+   - 在 npm 侧为产品包 `@363045841yyt/klinechart` 配置 Trusted Publisher（GitHub Actions，仓库 `363045841/KLineChartQuant`）
    - 发布 workflow 通过 OIDC 临时凭证认证，无需 `NPM_TOKEN`
 
 ## 发版步骤
 
 ### 1. 更新版本号
 
-需要更新以下文件中的版本号（可借助 `update-version` skill）：
-
-```bash
-# packages/core/package.json
-# packages/agent-runtime/package.json
-# packages/desktop-electron/package.json
-# packages/vue/package.json
-# packages/core/src/version.ts
-```
-
-例如，从 `0.11.0-alpha.3` 更新到 `0.11.0-alpha.4`：
+版本只有一个真源：`packages/vue/package.json` 的 `version`。桌面安装包与运行时 `VERSION` / `CORE_VERSION` 都从它派生，没有第二处需要同步：
 
 ```json
-// packages/core/package.json
 {
-  "version": "0.11.0-alpha.4"
+  "version": "0.12.0"
 }
-```
-
-```typescript
-// packages/core/src/version.ts
-export const VERSION = "0.11.0-alpha.4"
 ```
 
 ### 2. 编写 Release 日志（可选）
 
-发布前可用 `update-version` skill（或手动）生成 `docs/release/<tag>.md`（如 `docs/release/v0.7.5.md`），作为 GitHub Release 的日志内容。若未提供，CI 将回退为自动生成。
+发布前可用 `update-version` skill（或手动）生成 `docs/release/<tag>.md`（如 `docs/release/v0.12.0.md`），作为 GitHub Release 的日志内容。若未提供，CI 将回退为自动生成。
 
 ### 3. 提交版本更新
 
 ```bash
-git add packages/core/package.json packages/agent-runtime/package.json packages/desktop-electron/package.json packages/vue/package.json packages/core/src/version.ts docs/release/v0.11.0-alpha.4.md
-git commit -m "chore(release): v0.11.0-alpha.4"
+git add packages docs/release/v0.12.0.md
+git commit -m "chore(release): v0.12.0"
 ```
 
 ### 4. 创建并推送 Tag
 
 ```bash
 # 创建 tag
-git tag v0.11.0-alpha.4
+git tag v0.12.0
 
 # 推送 tag 到 GitHub（触发发布流程）
-git push origin v0.11.0-alpha.4
+git push origin v0.12.0
 ```
 
 ## CI/CD 流程说明
@@ -77,24 +61,25 @@ git push origin v0.11.0-alpha.4
 
 ### 阶段 2: 构建
 
-按依赖顺序构建 core → agent-runtime → vue：
+按 workspace 依赖顺序构建全部内联包：
 
 ```bash
 pnpm build:packages
 ```
 
-### 阶段 3: 发布到 npm
+### 阶段 3: 打包并发布到 npm
 
-发布阶段不再重新构建，也不改写工作区清单：先用 `pnpm pack` 生成 tarball（pnpm 会原生把 `workspace:` 协议替换为具体版本），再交给 npm 完成 OIDC 可信发布与 provenance。顺序为 core → agent-runtime → vue（vue 的 peerDependencies 指向前两者）：
+发布阶段不再重新构建，也不改写工作区清单。先用 `packages/vue/package.json` 生成产品 tarball（内部包已在构建时内联进 `dist`），再由 npm 完成 OIDC 可信发布与 provenance：
 
 ```bash
-# 以 core 为例，agent-runtime / vue 同理
-cd packages/core
-pnpm pack --ignore-scripts --pack-destination "$PACK_DIR"
-npm publish "$PACK_DIR"/*.tgz --access public --tag alpha
+pnpm pack:product
+pnpm test:product
+node scripts/publish-product.mjs
 ```
 
-> 不要改用 `pnpm publish`：自 pnpm 11 起它是原生实现，尚不支持 npm OIDC 可信发布。
+`pack-product.mjs` 会拒绝与 `v<产品版本>` 不一致的 tag，也会拒绝依赖未发布内部包的产品清单。
+
+> 不要直接 `pnpm publish` / `npm publish` workspace 包：内部包都是 `private: true`，只有 Vue 产品 tarball 会发布；`pnpm publish` 自 pnpm 11 起是原生实现，尚不支持 npm OIDC 可信发布。
 
 ### 阶段 4: 生成 Release Notes
 
@@ -132,9 +117,9 @@ npm publish "$PACK_DIR"/*.tgz --access public --tag alpha
 
 本项目使用 [Semantic Versioning](https://semver.org/lang/zh-CN/)：
 
-- **MAJOR**: 不兼容的 API 修改（如 0.7.x → 1.0.0）
-- **MINOR**: 向下兼容的功能新增（如 0.7.5 → 0.8.0）
-- **PATCH**: 向下兼容的问题修复（如 0.7.5 → 0.7.6）
+- **MAJOR**: 不兼容的 API 修改（如 0.11.x → 1.0.0）
+- **MINOR**: 向下兼容的功能新增（如 0.11.2 → 0.12.0）
+- **PATCH**: 向下兼容的问题修复（如 0.11.1 → 0.11.2）
 
 ### 预发布版本
 
@@ -142,7 +127,7 @@ npm publish "$PACK_DIR"/*.tgz --access public --tag alpha
 
 ```json
 {
-  "version": "0.8.0-alpha.1"
+  "version": "0.12.0-alpha.1"
 }
 ```
 
@@ -155,8 +140,6 @@ npm publish "$PACK_DIR"/*.tgz --access public --tag alpha
    - 确认 workflow 运行成功
 
 2. **npm 包版本**
-   - https://www.npmjs.com/package/@363045841yyt/klinechart-core
-   - https://www.npmjs.com/package/@363045841yyt/klinechart-agent-runtime
    - https://www.npmjs.com/package/@363045841yyt/klinechart
 
 3. **GitHub Release**
@@ -170,7 +153,7 @@ npm publish "$PACK_DIR"/*.tgz --access public --tag alpha
 ```
 npm error 404 Not Found - PUT ... / EOTP / ENEEDAUTH
 ```
-解决：确认 npm 侧已为该包配置 Trusted Publisher，且 workflow 具备 `id-token: write` 权限（npm >= 11.5.1）
+解决：确认 npm 侧已为产品包配置 Trusted Publisher，且 workflow 具备 `id-token: write` 权限（npm >= 11.5.1）
 
 **包名已存在：**
 ```
@@ -188,8 +171,8 @@ npm ERR! 403 Forbidden
 1. 修复问题
 2. 删除本地和远程 tag：
    ```bash
-   git tag -d v0.11.0-alpha.4
-   git push origin --delete v0.11.0-alpha.4
+   git tag -d v0.12.0
+   git push origin --delete v0.12.0
    ```
 3. 重新创建并推送 tag
 
@@ -201,7 +184,5 @@ npm ERR! 403 Forbidden
 - `.github/workflows/desktop.yml` - 手动桌面安装包（产物走 artifact）
 - `.github/actions/build-desktop` - 桌面安装包的共用构建步骤
 - `.github/workflows/publish-github-packages.yml` - GitHub Packages 镜像发布 workflow
-- `packages/core/package.json` - Core 包配置
-- `packages/agent-runtime/package.json` - Agent Runtime 包配置
-- `packages/vue/package.json` - Vue 包配置
-- `packages/core/src/version.ts` - 版本常量（运行时可用）
+- `packages/vue/package.json` - 产品清单与唯一版本真源（唯一发布包）
+- `scripts/product-version.mjs` - 读取产品版本的共享入口（桌面打包、夜间版本）

@@ -3,12 +3,14 @@ name: update-version
 description: 升级组件库发布包版本
 ---
 
-1. 需要且只要更新以下文件中的版本:
-@packages\core\package.json
-@packages\agent-runtime\package.json
-@packages\desktop-electron\package.json
-@packages\core\src\version.ts
-@packages\vue\package.json
+1. 只改 `packages/vue/package.json` 的 `version`,它是仓库唯一的版本真源:
+
+```json
+{ "version": "0.12.0" }
+```
+
+- 桌面安装包、运行时 `VERSION` / `CORE_VERSION` 都由它派生,没有别的清单需要同步。
+- 其余 `packages/*` 是随产品内联发布的私有模块,不携带 `version`;根 `package.json` 是私有 monorepo 清单,也不带 `version`。不要给它们添加版本号。
 
 版本格式eg:
 0.9.0-alpha.1 // alpha

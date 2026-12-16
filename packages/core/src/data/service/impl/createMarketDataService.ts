@@ -4,6 +4,8 @@
  * 图表、计算与警报都从这里取数；任何调用方都不再自行查询 Provider 或订阅流。
  */
 import type { SymbolSpec } from '@/data/symbolSpec.js'
+import type { OptionReader } from '@363045841yyt/klinechart-plot-contracts'
+import { ERROR_CODES, KLineChartError } from '@/errors.js'
 import type { MarketSessionRegistry } from '@/foundation/config/marketSession/marketSessionRegistry.js'
 import {
   asReadonlySignal,
@@ -15,6 +17,7 @@ import type { KLineData } from '@/foundation/types/price.js'
 import type { Clock } from '@/foundation/utils/clock.js'
 import { DataBuffer } from '../../buffer/impl/dataBuffer.js'
 import { MarketDataCache } from '../../buffer/impl/marketDataCache.js'
+import { DEFAULT_BAR_PAGE_LIMIT } from '../../buffer/impl/marketDataPolicy.js'
 import { TimeShareBufferImpl } from '../../buffer/impl/timeShareBuffer.js'
 import {
   type BarsSelection,
@@ -24,13 +27,26 @@ import {
   seriesSelectionKey,
   type TimeShareSelection,
 } from '../../buffer/seriesSelection.js'
-import { DEFAULT_BAR_PAGE_LIMIT } from '../../buffer/impl/marketDataPolicy.js'
-import { ERROR_CODES, KLineChartError } from '@/errors.js'
+import type {
+  BarsCacheQuery,
+  BarsCacheResult,
+  CoverageResult,
+  KLineBuffer,
+} from '../../buffer/types.js'
+import { FootprintBucketStore } from '../../footprint/impl/footprintBucketStore.js'
+import type { FootprintRange, FootprintSnapshot } from '../../footprint/types.js'
 import type { MarketDataHealth } from '../../management/impl/health.js'
 import type { MarketDataProviderRegistry } from '../../provider/registry.js'
 import { supportedBarPeriods } from '../../provider/capability.js'
+import {
+  type BarAggregation,
+  isKLineAdjustment,
+  isKLinePeriod,
+  OLDER_DATA_STATUS,
+  ORIGINAL_BAR_AGGREGATION,
+  type TradingDate,
+} from '../../provider/types.js'
 import type { StreamHub, StreamSubscription } from '../../stream/types.js'
-import { FootprintBucketStore } from '../../footprint/impl/footprintBucketStore.js'
 import type {
   BarsOptions,
   BarsPage,
@@ -44,21 +60,6 @@ import type {
   TimeShareOptions,
   TimeShareSeries,
 } from '../types.js'
-import type {
-  BarsCacheQuery,
-  BarsCacheResult,
-  CoverageResult,
-  KLineBuffer,
-} from '../../buffer/types.js'
-import type { FootprintRange, FootprintSnapshot } from '../../footprint/types.js'
-import {
-  type BarAggregation,
-  isKLineAdjustment,
-  isKLinePeriod,
-  OLDER_DATA_STATUS,
-  ORIGINAL_BAR_AGGREGATION,
-  type TradingDate,
-} from '../../provider/types.js'
 
 /** 二分定位窗口左边界，再按时间右边界切片；序列按时间升序。 */
 function sliceBarRange(
@@ -206,6 +207,29 @@ export function createMarketDataService(options: MarketDataServiceOptions): Mark
 
   /** 查询一页 K 线；读路径与外部查询共用同一入口。 */
   const queryBars = (query: BarsCacheQuery): Promise<BarsCacheResult> => cache.queryBars(query)
+
+  /**
+   * 解析品种对应的期权 reader。
+   *
+   * 只在已启用的期权源中按优先序解析；没有映射即返回 null，
+   * 不按前缀猜、不跨源回退。
+   */
+  function optionFor(symbol: string): OptionReader | null {
+    if (disposed) return null
+    for (const provider of options.registry.getEnabledByCapability({ capability: 'option' })) {
+      const option = provider.option
+      if (option === undefined) continue
+      const underlying = option.resolveUnderlying(symbol)
+      if (underlying === null) continue
+      return {
+        underlying,
+        chain: (query, signal) => option.readChain({ ...query, underlying }, signal),
+        metrics: (query, signal) => option.readMetrics({ ...query, underlying }, signal),
+        ivHistory: (query, signal) => option.readIvHistory({ ...query, underlying }, signal),
+      }
+    }
+    return null
+  }
   let api: MarketDataService
 
   /** 读取一页历史；所有调用方共用同一缓存与在途请求。 */
@@ -287,15 +311,15 @@ export function createMarketDataService(options: MarketDataServiceOptions): Mark
     const provider = options.registry.get(spec.instrument.source)
     return (
       provider?.source.liveBars === true &&
-      options.registry.getConfig(spec.instrument.source).enabled &&
-      spec.instrument.capabilities.liveBars !== false
+      options.registry.getConfig(spec.instrument.source).enabled
     )
   }
 
   /** 建立实时订阅；重连后先补历史，再按序重放期间收到的增量。 */
   function openStream(entry: BarsEntry, aggregation: BarAggregation): void {
     const { spec, selection, buffer } = entry
-    if (entry.disposed || entry.liveRefs === 0 || entry.subscription || !supportsLiveBars(spec)) return
+    if (entry.disposed || entry.liveRefs === 0 || entry.subscription || !supportsLiveBars(spec))
+      return
     const { period, adjustment } = selection
     let reconciling = false
     let catchingUp = false
@@ -315,10 +339,7 @@ export function createMarketDataService(options: MarketDataServiceOptions): Mark
       !entry.disposed && !entry.controller.signal.aborted && entry.subscription === subscription
 
     /** 增量写入：缓冲是唯一事实来源，收盘标记同步更新。 */
-    const write = (
-      incoming: readonly KLineData[],
-      realtime?: BarsUpdate['realtime'],
-    ): void => {
+    const write = (incoming: readonly KLineData[], realtime?: BarsUpdate['realtime']): void => {
       if (!current() || incoming.length === 0) return
       if (reconciling) {
         queued.push({ bars: incoming, realtime })
@@ -347,12 +368,24 @@ export function createMarketDataService(options: MarketDataServiceOptions): Mark
         if (!current()) return
         let oldest = page
         const pages = [page.data]
-        while (previousTail !== undefined && oldest.data[0] && oldest.data[0].timestamp > previousTail) {
+        while (
+          previousTail !== undefined &&
+          oldest.data[0] &&
+          oldest.data[0].timestamp > previousTail
+        ) {
           const cursor = oldest.data[0].timestamp
-          if (oldest.older === OLDER_DATA_STATUS.EXHAUSTED) throw new Error('历史与实时数据无法衔接')
-          oldest = await readPage({ spec, aggregation, limit: entry.initialBars, beforeTimestamp: cursor, signal: entry.controller.signal })
+          if (oldest.older === OLDER_DATA_STATUS.EXHAUSTED)
+            throw new Error('历史与实时数据无法衔接')
+          oldest = await readPage({
+            spec,
+            aggregation,
+            limit: entry.initialBars,
+            beforeTimestamp: cursor,
+            signal: entry.controller.signal,
+          })
           if (!current()) return
-          if (!oldest.data[0] || oldest.data[0].timestamp >= cursor) throw new Error('历史分页未覆盖实时缺口')
+          if (!oldest.data[0] || oldest.data[0].timestamp >= cursor)
+            throw new Error('历史分页未覆盖实时缺口')
           pages.push(oldest.data)
         }
         entry.instrument = page.instrument
@@ -362,7 +395,11 @@ export function createMarketDataService(options: MarketDataServiceOptions): Mark
         if (!first && previousTail !== undefined) throw new Error('实时交接未返回历史数据')
         if (first) {
           const prefix = buffer.getRawData().filter((bar) => bar.timestamp < first.timestamp)
-          buffer.replace([...prefix, ...refreshed], prefix.length ? buffer.olderData : oldest.older, page.timezone)
+          buffer.replace(
+            [...prefix, ...refreshed],
+            prefix.length ? buffer.olderData : oldest.older,
+            page.timezone,
+          )
         }
         publishBars(entry, before)
         reconciling = false
@@ -399,7 +436,8 @@ export function createMarketDataService(options: MarketDataServiceOptions): Mark
     subscription.onEvent((event) => {
       if (!current()) return
       if (event.kind === 'opened') {
-        buffer.setError(null)
+        // 空缓冲上的错误来自首屏历史拉取失败，流建连本身不代表已有可展示数据；待实际 K 线写入后再清错。
+        if (buffer.getRawData().length > 0) buffer.setError(null)
         if (event.reconnected) void resync()
         return
       }
@@ -695,7 +733,10 @@ export function createMarketDataService(options: MarketDataServiceOptions): Mark
   }
 
   /** 订阅或复用足迹序列；档位与口径决定缓存身份。 */
-  function acquireFootprint(spec: SymbolSpec, footprintOptions: FootprintOptions): FootprintSeriesHandle {
+  function acquireFootprint(
+    spec: SymbolSpec,
+    footprintOptions: FootprintOptions,
+  ): FootprintSeriesHandle {
     if (disposed) throw new TypeError('[MarketDataService] service is disposed')
     const key = JSON.stringify([
       instrumentKeyFromSpec(spec),
@@ -787,6 +828,7 @@ export function createMarketDataService(options: MarketDataServiceOptions): Mark
         adjustment,
       )
     },
+    optionFor,
     timeShare: acquireTimeShare,
     footprint: acquireFootprint,
     read: readPage,

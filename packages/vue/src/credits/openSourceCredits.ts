@@ -50,15 +50,23 @@ interface PackageMeta {
   homepage?: string
 }
 
+/**
+ * 内部包随产品一起内联发布，不单独维护版本文本；致谢统一展示产品版本，
+ * 避免出现与产品脱节的伪版本号。
+ */
+function withProductVersion(meta: Omit<PackageMeta, 'version'>): PackageMeta {
+  return { ...meta, version: vuePkg.version }
+}
+
 /** 白名单包 → package.json（构建时内联元数据） */
 const PACKAGE_META: Record<WhitelistName, PackageMeta> = {
   '@363045841yyt/klinechart': vuePkg,
-  '@363045841yyt/klinechart-core': corePkg,
-  '@363045841yyt/klinechart-agent-runtime': agentRuntimePkg,
-  '@363045841yyt/klinechart-plot-contracts': plotContractsPkg,
-  '@363045841yyt/klinechart-script': scriptPkg,
-  '@363045841yyt/klinechart-script-server': scriptServerPkg,
-  '@363045841yyt/klinechart-script-chart': scriptChartPkg,
+  '@363045841yyt/klinechart-core': withProductVersion(corePkg),
+  '@363045841yyt/klinechart-agent-runtime': withProductVersion(agentRuntimePkg),
+  '@363045841yyt/klinechart-plot-contracts': withProductVersion(plotContractsPkg),
+  '@363045841yyt/klinechart-script': withProductVersion(scriptPkg),
+  '@363045841yyt/klinechart-script-server': withProductVersion(scriptServerPkg),
+  '@363045841yyt/klinechart-script-chart': withProductVersion(scriptChartPkg),
   codemirror: codemirrorPkg,
   '@earendil-works/pi-ai': piAiPkg,
   vue: vueLibPkg,

@@ -4,6 +4,7 @@
     class="chart-wrapper"
     :data-theme="chartTheme"
     :style="[themeCssVars, { colorScheme: chartTheme }]"
+    @keydown.alt.enter.prevent="multiGrid.toggleMaximize()"
   >
     <div class="chart-workspace">
       <TopToolbar
@@ -87,10 +88,27 @@
         />
         <div class="chart-right">
           <div
-            ref="chartMainRef"
-            class="chart-main"
-            :style="{ '--chart-plot-bottom': `${props.bottomAxisHeight}px` }"
+            class="chart-grid-stage"
+            :style="gridStyle"
+            :class="{
+              'is-multi': multiGrid.paneCount.value > 1 && multiGrid.maximizedCellId.value === null,
+            }"
           >
+            <div
+              ref="chartMainRef"
+              v-show="
+                multiGrid.maximizedCellId.value === null ||
+                multiGrid.maximizedCellId.value === 'cell-0'
+              "
+              class="chart-main"
+              :class="{
+                'is-grid-focused':
+                  multiGrid.paneCount.value > 1 && multiGrid.activeCellId.value === 'cell-0',
+              }"
+              :style="[{ '--chart-plot-bottom': `${props.bottomAxisHeight}px` }, primaryGridStyle]"
+              @pointerdown="multiGrid.focusCell('cell-0')"
+              @pointerleave="multiGrid.broadcastCrosshair('cell-0', null)"
+            >
             <ChartNavigation
               v-if="hasPrimarySymbol"
               :controller="controller"
@@ -347,6 +365,34 @@
                 :hovered-axis-id="hoveredAxisId"
               />
             </div>
+            </div>
+            <SecondaryChartPane
+              v-for="(cellId, cellIdx) in multiGrid.secondaryCellIds.value"
+              v-show="
+                multiGrid.maximizedCellId.value === null ||
+                multiGrid.maximizedCellId.value === cellId
+              "
+              :key="cellId"
+              :cell-id="cellId"
+              :runtime="props.runtime"
+              :primary-spec="controllerSymbols[0] ?? null"
+              :default-period="secondaryDefaultPeriod(cellIdx)"
+              :theme="chartTheme"
+              :renderer-backend="secondaryRendererBackend"
+              :focused="multiGrid.activeCellId.value === cellId"
+              :maximized="multiGrid.maximizedCellId.value === cellId"
+              :sync-symbol="multiGrid.sync.value.symbol"
+              :sync-interval="multiGrid.sync.value.interval"
+              :sync-crosshair="multiGrid.sync.value.crosshair"
+              :sync-time-range="multiGrid.sync.value.timeRange"
+              :synced-range="primaryVisibleRange"
+              :crosshair-broadcast="multiGrid.crosshairBroadcast.value"
+              @focus="multiGrid.focusCell(cellId)"
+              @toggle-maximize="multiGrid.toggleMaximize(cellId)"
+              @controller-ready="onSecondaryControllerReady"
+              @period-change="onSecondaryPeriodChange"
+              @crosshair-move="onSecondaryCrosshairMove"
+            />
           </div>
           <RangePresetBar :controller="controller" :supported-periods="supportedPeriods" />
         </div>
@@ -511,6 +557,7 @@
     onBeforeUpdate,
     onMounted,
     onUnmounted,
+    provide,
     ref,
     shallowRef,
     useSlots,
@@ -518,6 +565,7 @@
   } from 'vue'
   import ChartNavigation from './ChartNavigation.vue'
   import RangePresetBar from './RangePresetBar.vue'
+  import SecondaryChartPane from './SecondaryChartPane.vue'
 
   if (!inject(TOAST_STORE_KEY, null)) provideToast()
   const toast = useToast()
@@ -575,6 +623,7 @@
   import { useKLineTooltip } from '@vue-src/composables/chart/useKLineTooltip.js'
   import { useLegendMoveMenu } from '@vue-src/composables/chart/useLegendMoveMenu.js'
   import { useLegendUi } from '@vue-src/composables/chart/useLegendUi.js'
+  import { usePrimaryMultiChartSync } from '@vue-src/composables/chart/usePrimaryMultiChartSync.js'
   import { useRangeSelection } from '@vue-src/composables/chart/useRangeSelection.js'
   import { useScriptEditor } from '@vue-src/composables/chart/useScriptEditor.js'
   import { useScriptEditorWindow } from '@vue-src/composables/chart/useScriptEditorWindow.js'
@@ -600,6 +649,11 @@
   } from '@vue-src/composables/symbol/symbolSpec.js'
   import { symbolIdentityKey } from '@vue-src/composables/symbol/useSymbolSearch.js'
   import { useWatchlist } from '@vue-src/composables/watchlist/useWatchlist.js'
+  import {
+    createMultiChartGridState,
+    MULTI_CHART_GRID_KEY,
+  } from '@vue-src/features/multi-chart/multiChartGrid.js'
+  import { topologyGridOf } from '@vue-src/features/multi-chart/topologyGlyph.js'
 
   // ── Props & Emits ──
   type ChartIndicatorConfig = {
@@ -639,6 +693,10 @@
       bottomAxisHeight?: number
       /** 价格标签额外宽度（用于显示涨跌幅，默认 60px） */
       priceLabelWidth?: number
+      /**
+       * 多图分屏副窗格的渲染后端；默认 canvas，避免多宫格并发挂载耗尽 WebGL 上下文。
+       */
+      secondaryRendererBackend?: import('@363045841yyt/klinechart-core').RendererBackend
 
       /** 缩放级别数量（默认 80） */
       zoomLevels?: number
@@ -667,6 +725,7 @@
       initialZoomLevel: 3,
       timezone: 'Asia/Shanghai',
       restoreLayout: true,
+      secondaryRendererBackend: 'canvas',
     },
   )
 
@@ -718,6 +777,21 @@
   // ── Symbol / Comparison State ──
 
   const controller = shallowRef<ChartController | null>(null)
+  const multiGrid = createMultiChartGridState(props.layoutStorageId ?? 'default')
+  provide(MULTI_CHART_GRID_KEY, multiGrid)
+  /** 宫格容器只从拓扑网格派生列/行，不再为每种拓扑写一段 CSS。 */
+  const gridStyle = computed(() => {
+    const grid = topologyGridOf(multiGrid.topology.value)
+    return {
+      gridTemplateColumns: `repeat(${grid.columns}, minmax(0, 1fr))`,
+      gridTemplateRows: `repeat(${grid.rows}, minmax(0, 1fr))`,
+    }
+  })
+  /** 主图跨行只在 `1+2` 这类拓扑里出现；其余拓扑返回空对象。 */
+  const primaryGridStyle = computed(() => {
+    const grid = topologyGridOf(multiGrid.topology.value)
+    return grid.primaryRowSpan > 1 ? { gridRow: `span ${grid.primaryRowSpan}` } : {}
+  })
   const chartState = useChartState(controller)
   const {
     data,
@@ -777,29 +851,20 @@
     // 读取 controllerSymbols 建立品种切换依赖；支持集合由数据源能力查询返回。
     return ctrl.supportedBarPeriods(spec)
   })
-  // Local feedback describes rejected/pending UI commands, not a copy of Core loading state.
-  const localSymbolStatus = ref<'loading' | 'error' | null>(null)
-  const localSymbolError = ref<string | null>(null)
-  const symbolStatus = computed(
-    () =>
-      localSymbolStatus.value ??
-      (dataLoading.value
-        ? 'loading'
-        : dataError.value
-          ? 'error'
-          : controller.value
-            ? 'ready'
-            : 'idle'),
+  // 本地反馈只记录“被拒绝的用户命令”；进行中的加载态由 Core 的 switching 与 dataLoading 派生。
+  const symbolCommandError = ref<string | null>(null)
+  const chartSwitching = useControllerSignal(
+    controller,
+    (ctrl) => ctrl.switching,
+    () => false,
   )
-  const symbolErrorMessage = computed(() => localSymbolError.value ?? dataError.value)
-  watch(
-    [data, dataLoading, dataError],
-    () => {
-      localSymbolStatus.value = null
-      localSymbolError.value = null
-    },
-    { flush: 'sync' },
-  )
+  const symbolStatus = computed(() => {
+    if (symbolCommandError.value) return 'error'
+    if (chartSwitching.value || dataLoading.value) return 'loading'
+    if (dataError.value) return 'error'
+    return controller.value ? 'ready' : 'idle'
+  })
+  const symbolErrorMessage = computed(() => symbolCommandError.value ?? dataError.value)
   const symbolRetrying = computed(
     () => symbolStatus.value === 'loading' && Boolean(symbolErrorMessage.value),
   )
@@ -814,30 +879,52 @@
   function ensureTimeShareSupported(): boolean {
     const item = currentSymbolItem.value
     if (item?.capabilities && (item.capabilities.timeShare !== true || !item.marketModelId)) {
-      localSymbolStatus.value = 'error'
-      localSymbolError.value = `暂不支持该品种分时（${item.exchange || item.symbol}）`
+      symbolCommandError.value = `暂不支持该品种分时（${item.exchange || item.symbol}）`
       return false
     }
     return true
   }
 
-  /** 用当前 spec 换周期：spec 整体替换，视图与数据由 Core 负责。 */
-  function applyPeriod(level: string): void {
-    const ctrl = controller.value
+  /** 把周期写到指定 controller；主图与副窗格共用同一份 spec 替换逻辑。 */
+  function applyPeriodToController(ctrl: ChartController | null, level: string): void {
     const current = ctrl?.symbols.peek()[0]
     if (!ctrl || !current) return
     ctrl.setPrimaryMarket({ ...current, period: level })
   }
 
+  /** 只改主图；副窗格的周期联动统一走这里，避免再经焦点路由写回副窗格。 */
+  function applyPrimaryPeriod(level: string): void {
+    applyPeriodToController(controller.value, level)
+  }
+
+  /** 顶栏周期：周期联动开启时全部跟随主图，否则只作用于当前焦点窗格。 */
+  function applyPeriod(level: string): void {
+    if (multiGrid.sync.value.interval) {
+      applyPrimaryPeriod(level)
+      return
+    }
+    applyPeriodToController(resolveSymbolTargetController(), level)
+  }
+
+  const {
+    primaryVisibleRange,
+    secondaryDefaultPeriod,
+    onSecondaryControllerReady,
+    onSecondaryPeriodChange,
+    onSecondaryCrosshairMove,
+    resolveSymbolTargetController,
+  } = usePrimaryMultiChartSync(controller, multiGrid, applyPrimaryPeriod)
+
   function onKLineLevelChange(level: string) {
     if (level === 'timeshare' && !ensureTimeShareSupported()) return
+    // 新命令先撤销上一条被拒绝命令的反馈，避免错误态残留到下一种周期。
+    symbolCommandError.value = null
     emit('kLineLevelChange', level)
     try {
       applyPeriod(level)
     } catch (error) {
-      localSymbolStatus.value = 'error'
       if (currentSymbolItem.value) {
-        localSymbolError.value = formatUnsupportedSymbolMessage(currentSymbolItem.value, error)
+        symbolCommandError.value = formatUnsupportedSymbolMessage(currentSymbolItem.value, error)
       }
     }
   }
@@ -868,26 +955,36 @@
   }
 
   function onSymbolChange(item: SymbolItem) {
-    const ctrl = controller.value
-    if (!ctrl) return
-    // 同一主品种已由 core 缓存并短路，不会产生加载完成事件，不能进入 loading 状态。
+    const targetCtrl = resolveSymbolTargetController()
+    if (!targetCtrl) return
+    // 针对主图切换时保留同品种短路与顶栏加载态；针对独立副窗格切换直接下发到焦点窗格。
+    if (targetCtrl !== controller.value) {
+      void switchChartSymbol(targetCtrl, item, {
+        period: targetCtrl.symbols.peek()[0]?.period ?? kLineLevel.value,
+        adjust: kLineAdjust.value,
+        bounds: props.symbols?.[0],
+      }).catch((error: unknown) => {
+        symbolCommandError.value = formatUnsupportedSymbolMessage(item, error)
+      })
+      return
+    }
     if (
       currentSymbolItem.value &&
       symbolIdentityKey(item) === symbolIdentityKey(currentSymbolItem.value)
     ) {
       return
     }
-    localSymbolStatus.value = 'loading'
-    localSymbolError.value = null
+    // 加载态由 Core 的 switching 派生；这里只清空并记录被拒绝的命令。
+    symbolCommandError.value = null
     try {
-      switchChartSymbol(ctrl, item, {
+      // 该 Promise 在首屏数据就绪时结算、数据失败不拒绝；失败原因由 Core 的 dataError 呈现。
+      void switchChartSymbol(targetCtrl, item, {
         period: kLineLevel.value,
         adjust: kLineAdjust.value,
         bounds: props.symbols?.[0],
       })
     } catch (error) {
-      localSymbolStatus.value = 'error'
-      localSymbolError.value = formatUnsupportedSymbolMessage(item, error)
+      symbolCommandError.value = formatUnsupportedSymbolMessage(item, error)
     }
   }
 
@@ -981,8 +1078,7 @@
       currentSymbolItem.value ? toSymbolSpec(currentSymbolItem.value, currentSelection()) : null,
     toSpec: (item) => toSymbolSpec(item, currentSelection()),
     onError: (item, error) => {
-      localSymbolStatus.value = 'error'
-      localSymbolError.value = formatUnsupportedSymbolMessage(item, error)
+      symbolCommandError.value = formatUnsupportedSymbolMessage(item, error)
     },
   })
   const chartMode = useControllerSignal(
@@ -1323,7 +1419,7 @@
     return ctrl.getDrawingSettings([drawing.id])
   })
 
-  /** 所有图元设置走同一个 patch 入口；样式、参数、文本、点位不再分路。 */
+  /** 所有图元设置走同一个 patch 入口；样式、参数、文本、坐标不再分路。 */
   function onApplyDrawingSettings(patch: SettingsPatch) {
     const ids = selectedDrawingIds.value
     if (ids.length === 0) return
@@ -1795,6 +1891,7 @@
 
     // 双击进入分时前复用与分时下拉一致的品种能力校验；无会话的数据源（如 MT5）直接忽略，避免触发未注册会话异常。
     if (!ensureTimeShareSupported()) return
+    symbolCommandError.value = null
 
     const d = new Date(timestamp)
     const shD = new Date(d.toLocaleString('en-US', { timeZone: 'Asia/Shanghai' }))
@@ -1806,9 +1903,8 @@
       if (!ctrl || !current) return
       ctrl.setPrimaryMarket({ ...current, period: TIME_SHARE_PERIOD }, { date: yyyymmdd })
     } catch (error) {
-      localSymbolStatus.value = 'error'
       if (currentSymbolItem.value) {
-        localSymbolError.value = formatUnsupportedSymbolMessage(currentSymbolItem.value, error)
+        symbolCommandError.value = formatUnsupportedSymbolMessage(currentSymbolItem.value, error)
       }
       return
     }
@@ -2385,6 +2481,24 @@
     inset: 0;
     pointer-events: none;
     z-index: 30;
+  }
+
+  .chart-grid-stage {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .chart-grid-stage.is-multi {
+    display: grid;
+    gap: var(--klc-space-4, 4px);
+  }
+
+  .chart-main.is-grid-focused {
+    border: 1px solid var(--klc-color-ui-accent);
+    box-sizing: border-box;
   }
 
 </style>

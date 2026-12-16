@@ -1,0 +1,7 @@
+{
+  "type": "quote",
+  "seq": 3,
+  "ts": 1796428800003,
+  "instrumentId": "gotdx:stock:1:600519",
+  "quote": { "last": 10.5, "prevClose": 10.2, "timestamp": 1796428800000 }
+}

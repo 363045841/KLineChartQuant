@@ -338,8 +338,12 @@ pnpm dev -c all               # frontend + all backends (gotdx + binance + baost
 pnpm dev -c gotdx baostock    # frontend + selected backends
 pnpm dev -c mt5               # frontend + MT5 local terminal (Windows + logged-in MT5 terminal)
 pnpm dev -c tdx               # aliases supported (tdx / g / b / bnb / m / all)
+pnpm dev -o                   # frontend + option service (collector loop + read-only HTTP :8095, not a connector)
+pnpm dev -c binance -o        # frontend + selected connector + option service
 pnpm dev -c all --lan         # same, dev server bound to 0.0.0.0 (LAN accessible)
 ```
+
+`-o` starts the standalone option data service `KCQ-OptionData`: a collection loop (every 60 s) plus the read-only HTTP service (`:8095`); it is not part of `-c` or `all`. After cloning, run `pnpm install --config.minimumReleaseAge=0 && pnpm build` in that directory. Collection connects directly to Deribit / Binance by default; set `KCQ_PROXY_HOST` / `KCQ_PROXY_PORT` to use a proxy. The service reads `<KCQ-OptionData>/data` by default (override with `KCQ_DATA_ROOT`); the frontend connects to `http://localhost:8095` by default (override with `VITE_OPTION_DATA_URL`). Historical IV (`iv-history`) still requires a separate backfill; the collection loop does not generate it.
 
 Common shorthands:
 
@@ -349,10 +353,11 @@ pnpm dev:g                    # frontend + gotdx (Tongdaxin)
 pnpm dev:b                    # frontend + BaoStock / TradingView
 pnpm dev:bnb                  # frontend + Binance spot market data
 pnpm dev:mt5                  # frontend + MT5 local terminal
+pnpm dev:option               # frontend + option service
 pnpm dev:lan:all              # frontend (0.0.0.0) + all backends
 ```
 
-Parallel process logs stay in one terminal and are separated by colored source prefixes: `[vite]`, `[gotdx]`, `[binance]`, `[baostock]`, and `[mt5]`.
+Parallel process logs stay in one terminal and are separated by colored source prefixes: `[vite]`, `[gotdx]`, `[binance]`, `[baostock]`, `[mt5]`, and `[option]`.
 
 In Windows PowerShell, run `node scripts/dev.mjs -c gotdx` (or use the other `-c` arguments above) to finish shutdown logs before the next prompt after Ctrl+C. `pnpm dev` adds a pnpm process that also receives Ctrl+C; the child script cannot control when pnpm prints `[ELIFECYCLE]`.
 
@@ -364,6 +369,7 @@ pnpm connector gotdx          # gotdx (Tongdaxin) :8080
 pnpm connector binance        # binance (Binance spot K-line & trades) :8091
 pnpm connector baostock       # BaoStock / TradingView :8000
 pnpm connector mt5            # MT5 local terminal :8090 (Windows + logged-in MT5 terminal)
+pnpm connector -o             # option service (collector + read-only HTTP) :8095 (not a connector)
 ```
 
 For backend only with the same shutdown ordering, run `node scripts/start-connector.mjs gotdx`.
@@ -392,7 +398,7 @@ node apps/server/dist/main.js \
 
 Read-only endpoints: `GET /health`, `/rules`, `/triggers`, `/instruments`, `/bars`, `/indicators`, plus `POST /indicators/series` to compute one indicator series over the shared runtime.
 
-See [apps/server/README.md](apps/server/README.md) for every flag and the script directory layout, and the [OpenAPI document](apps/server/openapi.yaml) for request and response shapes.
+See [apps/server/README.md](apps/server/README.md) for every flag and the script directory layout; request and response shapes are typed in `apps/server/src/http/server.ts` and `apps/server/src/http/handlers.ts`.
 
 
 ## 🚀 Quick Start

@@ -317,8 +317,12 @@ pnpm dev -c all               # 前端 + 全部后端（gotdx + binance + baosto
 pnpm dev -c gotdx baostock    # 前端 + 指定的后端
 pnpm dev -c mt5               # 前端 + MT5 本地终端（Windows + 已登录 MT5 (Exness) 终端）
 pnpm dev -c tdx               # 支持别名（tdx / g / b / bnb / m / all）
+pnpm dev -o                   # 前端 + 期权服务（采集循环 + 只读 :8095，不属于 connector）
+pnpm dev -c binance -o        # 前端 + 指定 connector + 期权服务
 pnpm dev -c all --lan         # 同上，前端绑定 0.0.0.0（局域网可访问）
 ```
+
+`-o` 启动独立的期权数据服务 `KCQ-OptionData`：采集循环（每 60 秒）与只读 HTTP 服务（`:8095`），不进入 `-c` 或 `all`；首次克隆后需在该目录执行 `pnpm install --config.minimumReleaseAge=0 && pnpm build`。采集默认直连 Deribit / Binance，可通过 `KCQ_PROXY_HOST` / `KCQ_PROXY_PORT` 配置代理。数据根默认 `<KCQ-OptionData>/data`（可用 `KCQ_DATA_ROOT` 覆盖），前端默认连接 `http://localhost:8095`（可用 `VITE_OPTION_DATA_URL` 覆盖）。历史波动率 `iv-history` 需单独回填，采集循环不会生成。
 
 常用简写命令：
 
@@ -328,10 +332,11 @@ pnpm dev:g                    # 前端 + gotdx 通达信
 pnpm dev:b                    # 前端 + BaoStock / TradingView
 pnpm dev:bnb                  # 前端 + Binance 现货行情
 pnpm dev:mt5                  # 前端 + MT5 本地终端
+pnpm dev:option               # 前端 + 期权服务
 pnpm dev:lan:all              # 前端（0.0.0.0）+ 全部后端
 ```
 
-并行进程的日志集中在同一终端，并用彩色来源前缀区分：`[vite]`、`[gotdx]`、`[binance]`、`[baostock]`、`[mt5]`。
+并行进程的日志集中在同一终端，并用彩色来源前缀区分：`[vite]`、`[gotdx]`、`[binance]`、`[baostock]`、`[mt5]`、`[option]`。
 
 Windows PowerShell 下如果要求 Ctrl+C 后先输出完关闭日志、最后才显示新提示符，请直接运行 `node scripts/dev.mjs -c gotdx`（其他 `-c` 参数同上）。`pnpm dev` 会额外启动一个 pnpm 进程，它自己也会收到 Ctrl+C，无法由子脚本控制它何时输出 `[ELIFECYCLE]`。
 
@@ -343,6 +348,7 @@ pnpm connector gotdx          # gotdx 通达信（:8080）
 pnpm connector binance        # Binance 现货 K 线 / 逐笔成交（:8091）
 pnpm connector baostock       # BaoStock / TradingView（:8000）
 pnpm connector mt5            # MT5 本地终端（:8090，Windows + 已登录 MT5 (Exness) 终端）
+pnpm connector -o             # 期权服务（采集 + 只读 :8095，不属于 connector）
 ```
 
 仅启动后端且需要相同的退出顺序时，运行 `node scripts/start-connector.mjs gotdx`。
@@ -371,7 +377,7 @@ node apps/server/dist/main.js \
 
 只读接口：`GET /health`、`/rules`、`/triggers`、`/instruments`、`/bars`、`/indicators`，以及用于在共享运行时上计算一次指标序列的 `POST /indicators/series`。
 
-全部启动参数与脚本目录规则见 [apps/server/README.md](apps/server/README.md)，请求与响应结构见 [OpenAPI 文档](apps/server/openapi.yaml)。
+全部启动参数与脚本目录规则见 [apps/server/README.md](apps/server/README.md)，请求与响应结构由 `apps/server/src/http/server.ts` 与 `apps/server/src/http/handlers.ts` 中的类型定义约束。
 
 
 ## 🚀 快速开始

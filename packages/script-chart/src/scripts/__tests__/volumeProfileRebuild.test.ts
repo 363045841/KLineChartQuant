@@ -94,12 +94,9 @@ describe('SVP 运行时重建后的分布完整性', () => {
     )
     const market = {
       symbol: 'TEST',
-      optionUnderlying: null,
+      option: null,
       time: { period: '5', session: { timeZone: 'UTC', sessions: [{ open: 0, close: 1440 }] } },
       loadBars: async () => details,
-      loadOptionLevels: async () => [],
-      loadOptionVolHistory: async () => [],
-      loadOptionHistorical: async () => [],
     }
     const session = runtime.createCompute?.()
     if (!session) throw new Error('SVP 缺少会话级计算入口')

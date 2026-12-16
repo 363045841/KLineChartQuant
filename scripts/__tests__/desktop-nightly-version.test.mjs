@@ -1,12 +1,13 @@
 /**
- * 校验夜间版本号的日期边界与 sha 规则，以及写回桌面包清单只改 version。
+ * 校验夜间版本号的日期边界与 sha 规则，以及产品版本只从 vue 清单读取。
  */
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { nightlyVersion, shanghaiDate, writeDesktopVersion } from '../desktop-nightly-version.mjs'
+import { nightlyVersion, shanghaiDate } from '../desktop-nightly-version.mjs'
+import { readProductVersion } from '../product-version.mjs'
 
 test('日期按上海时区跨零点', () => {
   assert.equal(shanghaiDate(new Date('2026-12-08T15:59:00Z')), '20261208')
@@ -31,16 +32,13 @@ test('非法 sha 直接拒绝', () => {
   assert.throws(() => nightlyVersion('0.11.1', 'xyz', '20261209'), /sha/)
 })
 
-test('写回清单只改 version', () => {
-  const directory = mkdtempSync(join(tmpdir(), 'desktop-nightly-version-'))
-  const manifest = join(directory, 'package.json')
-  const record = { name: '@363045841yyt/klinechart-desktop', version: '0.11.1', private: true }
-  writeFileSync(manifest, `${JSON.stringify(record, null, 2)}\n`)
+test('产品版本只从 packages/vue 清单读取', () => {
+  const root = mkdtempSync(join(tmpdir(), 'klinechart-product-version-'))
+  mkdirSync(join(root, 'packages/vue'), { recursive: true })
+  writeFileSync(
+    join(root, 'packages/vue/package.json'),
+    `${JSON.stringify({ name: '@363045841yyt/klinechart', version: '1.2.3' }, null, 2)}\n`,
+  )
 
-  writeDesktopVersion('0.11.1-nightly.20261209.abc1234', manifest)
-
-  assert.deepEqual(JSON.parse(readFileSync(manifest, 'utf8')), {
-    ...record,
-    version: '0.11.1-nightly.20261209.abc1234',
-  })
+  assert.equal(readProductVersion(root), '1.2.3')
 })

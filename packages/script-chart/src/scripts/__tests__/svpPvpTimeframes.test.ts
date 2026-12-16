@@ -94,12 +94,9 @@ async function compute(name: string, period: string, mainStep: number, mainCount
   )
   const market = {
     symbol: 'TEST',
-    optionUnderlying: null,
+    option: null,
     time: { period, session: { timeZone: 'UTC', sessions: [{ open: 0, close: 1440 }] } },
     loadBars: async () => details,
-    loadOptionLevels: async () => [],
-    loadOptionVolHistory: async () => [],
-    loadOptionHistorical: async () => [],
   }
   try {
     return summarize(await runtime.compute(bars, { rowSize: 4 }, market))

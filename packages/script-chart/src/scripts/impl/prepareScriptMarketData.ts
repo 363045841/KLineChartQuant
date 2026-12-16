@@ -11,8 +11,11 @@ import {
   type IndicatorBarsRequest,
   type IndicatorMarketContext,
   isKLineTimeframe,
+  type OptionMetricsRow,
+  type OptionReader,
   Timeframe,
 } from '@363045841yyt/klinechart-plot-contracts'
+import type { ScriptOptionContext } from '@363045841yyt/klinechart-script'
 import type { ScriptWorkerPool } from '@363045841yyt/klinechart-script/worker'
 
 /** 每个目标序列已加载的快照与修订号；由执行器持有，释放句柄时一并删除。 */
@@ -62,6 +65,7 @@ export async function prepareScriptMarketData(
   params: Readonly<Record<string, number | string | boolean>>,
   market: IndicatorMarketContext,
   tracker: RequestSnapshots,
+  loadOption = false,
 ): Promise<ReturnType<typeof buildContext>> {
   market.signal?.throwIfAborted()
   const requests = await worker.requests(handle, {
@@ -69,19 +73,58 @@ export async function prepareScriptMarketData(
     symbol: market.symbol,
     signal: market.signal,
   })
-  const snapshots = await Promise.all(
-    requests.map(async (request) => {
-      const bars = await market.loadBars(toBarsRequest(request), market.signal)
-      const previous = tracker.get(request.id)
-      const patch = diffBars(previous?.bars, bars)
-      const revision = (previous?.revision ?? 0) + 1
-      const change: ComputeChange = { ...patch, revision }
-      tracker.set(request.id, { bars, revision })
-      return { id: request.id, bars, change }
-    }),
-  )
+  const optionPromise: Promise<ScriptOptionContext | null> =
+    loadOption && market.option !== null
+      ? loadScriptOptionContext(market.option, market.signal)
+      : Promise.resolve(null)
+  const [snapshots, option] = await Promise.all([
+    Promise.all(
+      requests.map(async (request) => {
+        const bars = await market.loadBars(toBarsRequest(request), market.signal)
+        const previous = tracker.get(request.id)
+        const patch = diffBars(previous?.bars, bars)
+        const revision = (previous?.revision ?? 0) + 1
+        const change: ComputeChange = { ...patch, revision }
+        tracker.set(request.id, { bars, revision })
+        return { id: request.id, bars, change }
+      }),
+    ),
+    optionPromise,
+  ])
   market.signal?.throwIfAborted()
-  return buildContext(market, snapshots)
+  return buildContext(market, snapshots, option)
+}
+
+/**
+ * 预取脚本所需的期权快照：最近一天的分钟快照 + 30 天的整点快照 + 历史回填 IV。
+ *
+ * 分钟覆盖当前时段，整点覆盖历史台阶；同 capturedAt 以分钟为准。
+ */
+export async function loadScriptOptionContext(
+  reader: OptionReader,
+  signal: AbortSignal | undefined,
+): Promise<ScriptOptionContext> {
+  const [minute, hourly, ivHistory] = await Promise.all([
+    reader.metrics({ resolution: 'minute', days: 1, limit: 2_000 }, signal),
+    reader.metrics({ resolution: 'hour', days: 30, limit: 1_000 }, signal),
+    reader.ivHistory({ days: 400 }, signal),
+  ])
+  const byCapturedAt = new Map<number, OptionMetricsRow>()
+  for (const row of hourly.rows) byCapturedAt.set(row.capturedAt, row)
+  for (const row of minute.rows) byCapturedAt.set(row.capturedAt, row)
+  const metrics = [...byCapturedAt.values()].sort((left, right) => left.capturedAt - right.capturedAt)
+  const statuses = [minute.status, hourly.status, ivHistory.status]
+  const status = statuses.includes('unavailable')
+    ? 'unavailable'
+    : statuses.includes('stale')
+      ? 'stale'
+      : 'ok'
+  return {
+    underlying: reader.underlying,
+    status,
+    metrics,
+    ivHistory: ivHistory.rows,
+  }
 }
 
 /**
@@ -143,6 +186,13 @@ function buildContext(
     readonly bars: readonly Bar[]
     readonly change: ComputeChange
   }[],
+  option: ScriptOptionContext | null,
 ) {
-  return { symbol: market.symbol, time: market.time, tickSize: market.tickSize, snapshots }
+  return {
+    symbol: market.symbol,
+    time: market.time,
+    tickSize: market.tickSize,
+    option,
+    snapshots,
+  }
 }

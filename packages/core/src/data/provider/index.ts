@@ -64,7 +64,8 @@ export type {
   ProtocolEnvelope,
   ProtocolErrorCode,
   ProtocolErrorEnvelope,
-  ProtocolHistoryCoverage,
+  ProtocolFootprintData,
+  ProtocolFootprintRequest,
   ProtocolInstrumentCapabilities,
   ProtocolInstrumentDescriptor,
   ProtocolInstrumentReference,
@@ -93,6 +94,7 @@ export {
   V2_PROTOCOL_NAME,
   V2_PROTOCOL_VERSION,
 } from './protocol/index.js'
+export { isErrorEnvelope, isSuccessEnvelope } from './protocol/generated.js'
 export { MarketDataProviderRegistry } from './registry.js'
 export type {
   BarAggregation,
@@ -117,6 +119,8 @@ export type {
   MarketDataSourceConfig,
   MarketDataSourceConfigPatch,
   MarketDataSourceStatus,
+  OptionCapability,
+  OptionDataSource,
   ProviderRef,
   ProviderTimeShareSeries,
   RoutedMarketData,

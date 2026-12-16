@@ -1,0 +1,10 @@
+{
+  "type": "hello",
+  "seq": 0,
+  "ts": 1796428800000,
+  "instruments": ["gotdx:stock:1:600519"],
+  "snapshotSize": 1,
+  "period": "1",
+  "adjustment": "none",
+  "aggregation": "original"
+}

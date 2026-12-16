@@ -151,7 +151,7 @@ export class PositionType extends BaseDrawingType {
   readonly kind = 'position' as const
   readonly label = '多空计划'
   readonly group = 'measure'
-  /** 入场/止损/目标由专用控件写锚点，不暴露通用点位页签。 */
+  /** 入场/止损/目标由专用控件写锚点，不暴露通用坐标页签。 */
   override readonly pointsEditable = false
 
   /** 盈亏区填充是背景；选中后可从填充拖动。 */
