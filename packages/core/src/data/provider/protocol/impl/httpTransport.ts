@@ -6,7 +6,6 @@
 
 import type { ErrorDetails, KLineChartErrorCode } from '@/errors.js'
 import { ERROR_CODES, KLineChartError } from '@/errors.js'
-import type { FootprintSeries } from '../../../footprint/types.js'
 import type {
   MarketDataTransport,
   ProtocolBarRequest,
@@ -14,6 +13,8 @@ import type {
   ProtocolEnvelope,
   ProtocolErrorCode,
   ProtocolErrorEnvelope,
+  ProtocolFootprintData,
+  ProtocolFootprintRequest,
   ProtocolInstrumentSearchRequest,
   ProtocolInstrumentSearchResult,
   ProtocolSourceProbe,
@@ -216,8 +217,8 @@ export function createHttpMarketDataTransport(options: HttpTransportOptions): Ma
 
   return {
     /** 足迹区间查询；与 K 线共享同一份 envelope 与错误处理。 */
-    async fetchFootprintRange(req, signal) {
-      return request<FootprintSeries>(
+    async fetchFootprintRange(req: ProtocolFootprintRequest, signal) {
+      return request<ProtocolFootprintData>(
         baseUrl(),
         V2_ENDPOINTS.footprintRange,
         { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(req), signal },

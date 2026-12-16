@@ -1,38 +1,49 @@
 /**
- * 行情协议契约：前端唯一的数据接入层定义
- * DTO 与 Transport 接口集中于此，后端只要支持该契约即可接入数据
- * OpenAPI 文档为派生物，以本接口为唯一权威
+ * 行情协议传输层的类型入口：wire DTO 全部来自 Schema 生成的 generated.ts，
+ * 本文件只声明端点常量、传输接口和向后兼容的协议类型别名，不再手写字段定义。
  */
-import type { FootprintSeries } from '../../footprint/types.js'
 import type {
-  BarAggregation,
   BarCapability,
+  BarsData,
+  BarsRequest,
+  FootprintData as GeneratedFootprintData,
+  FootprintRequest,
   InstrumentCapabilities,
-  InstrumentType,
+  InstrumentDescriptor as GeneratedInstrumentDescriptor,
+  InstrumentReference,
+  InstrumentSearchData,
+  InstrumentSearchRequest,
   KLineAdjustment,
   KLinePeriod,
-  MarketDataErrorCode,
   MarketModel,
-  OlderDataStatus,
-  ProviderRef,
-  SourceCapabilities,
+  ProtocolErrorCode as GeneratedProtocolErrorCode,
+  ProbeData,
+  SourceCapabilities as GeneratedSourceCapabilities,
+  TimeShareData,
+  TimeShareDay,
+  TimeShareItem,
   TimeShareRangeCapability,
-  TradingDate,
-  VolumeUnit,
-} from '../types.js'
+  TimeShareRangeData,
+  TimeShareRangeRequest,
+  TimeShareRequest,
+  TradingCalendarData,
+  TradingCalendarRequest,
+  Bar as GeneratedBar,
+  ErrorEnvelope,
+} from './generated.js'
 
-// 协议名称
+// 协议名
 export const V2_PROTOCOL_NAME = 'market-data-v2' as const
-// 协议版本；与 Connector 的 protocol.Version 保持一致
+// 协议版本号；Connector 的 protocol.Version 必须与之一致
 export const V2_PROTOCOL_VERSION = '2' as const
 
-// v2 协议 HTTP 端点基路径
+// v2 协议 HTTP 端点路径
 const V2_API_BASE = '/api/v2/market-data'
 
-/** v2 协议端点路径；wire 契约的单一来源。 */
+/** v2 协议端点路径；wire 契约的唯一来源是 Schema 与端点表。 */
 export const V2_ENDPOINTS = {
   footprintRange: `${V2_API_BASE}/footprint/range`,
-  /** 数据源相关端点基路径（probe / stream 在其下拼接 sourceId）。 */
+  /** 按来源分组的端点路径：probe / stream / quotes 由调用方拼接 sourceId。 */
   sources: `${V2_API_BASE}/sources`,
   instrumentsSearch: `${V2_API_BASE}/instruments/search`,
   bars: `${V2_API_BASE}/bars`,
@@ -41,30 +52,18 @@ export const V2_ENDPOINTS = {
   timeShareRange: `${V2_API_BASE}/timeshare/range`,
 } as const
 
-// 成功 envelope：服务端对每次请求包装的通用外壳
+/** 成功 envelope：每个端点统一包裹 data 与 requestId。 */
 export interface ProtocolEnvelope<T> {
   data: T
   requestId: string
 }
 
-// 错误 envelope：请求失败时返回统一错误结构
-export interface ProtocolErrorEnvelope {
-  error: {
-    code: ProtocolErrorCode
-    message: string
-    /** 调用方是否可以重试这一跳；连接器已重试过的失败为 false。 */
-    retryable?: boolean
-    /** 建议等待时长；仅 429 等场景提供。 */
-    retryAfterMs?: number
-    details?: Readonly<Record<string, unknown>>
-  }
-  requestId: string
-}
+/** 失败 envelope：复用 Schema 生成的 ErrorEnvelope 结构。 */
+export type ProtocolErrorEnvelope = ErrorEnvelope
 
-// v2 后端可返回的错误码；INTERNAL 保留给尚未完成领域错误映射的服务
-export type ProtocolErrorCode = MarketDataErrorCode | 'INTERNAL'
+/** v2 可返回的稳定错误码。 */
+export type ProtocolErrorCode = GeneratedProtocolErrorCode
 
-// 源明确无法完成请求时的确定性错误码；触发请求流转
 export const SOURCE_REJECTION_CODES = [
   'UNSUPPORTED_CAPABILITY',
   'INSTRUMENT_NOT_FOUND',
@@ -72,221 +71,53 @@ export const SOURCE_REJECTION_CODES = [
 
 export type ProtocolSourceRejectionCode = (typeof SOURCE_REJECTION_CODES)[number]
 
-// 数据源已知的历史数据粗粒度覆盖区间，UTC Unix 毫秒；具体品种可用范围可能更窄
-export interface ProtocolHistoryCoverage {
-  from?: number
-  to?: number
-}
-
-// 数据源级能力声明，用于请求流转前筛选候选源
-export type ProtocolSourceCapabilities = SourceCapabilities
-
-// 数据源探测结果
-export interface ProtocolSourceProbe {
-  protocolVersion?: string // 连接器协议版本；v2 起提供
-  status: 'online' | 'offline' | 'degraded' // 在线/离线/降级
-  checkedAt: number
-  latencyMs?: number
-  message?: string
-  marketModels?: ReadonlyArray<MarketModel> // 市场模型；运行时注册进会话表
-  capabilities?: ProtocolSourceCapabilities
-}
-
-// V1 协议直接采用领域层的能力模型
-export type ProtocolBarCapability = BarCapability
-
-// V1 协议直接采用领域层的品种能力模型
+// 以下别名全部指向 Schema 生成的 DTO；字段以 protocol.schema.json 为准。
+export type ProtocolSourceCapabilities = GeneratedSourceCapabilities
+export type ProtocolSourceProbe = ProbeData
+export type ProtocolInstrumentDescriptor = GeneratedInstrumentDescriptor
+export type ProtocolInstrumentReference = InstrumentReference
 export type ProtocolInstrumentCapabilities = InstrumentCapabilities
-
-// V1 协议直接采用领域层的多日分时能力模型
+export type ProtocolBarCapability = BarCapability
+export type ProtocolBarRequest = BarsRequest
+export type ProtocolBarSeries = BarsData
+export type ProtocolTradingCalendarRequest = TradingCalendarRequest
+export type ProtocolTradingCalendar = TradingCalendarData
+export type ProtocolKLineItem = GeneratedBar
+export type ProtocolTimeShareRequest = TimeShareRequest
+export type ProtocolTimeShareItem = TimeShareItem
+export type ProtocolTimeShareSeries = TimeShareData
 export type ProtocolTimeShareRangeCapability = TimeShareRangeCapability
+export type ProtocolTimeShareRangeRequest = TimeShareRangeRequest
+export type ProtocolTimeShareDay = TimeShareDay
+export type ProtocolTimeShareRangeSeries = TimeShareRangeData
+export type ProtocolInstrumentSearchRequest = InstrumentSearchRequest
+export type ProtocolInstrumentSearchResult = InstrumentSearchData
+export type ProtocolFootprintRequest = FootprintRequest
+export type ProtocolFootprintData = GeneratedFootprintData
+export type ProtocolMarketModel = MarketModel
+export type ProtocolKLinePeriod = KLinePeriod
+export type ProtocolKLineAdjustment = KLineAdjustment
 
-// 品种描述：搜索目录与请求体共用的稳定品种信息
-export interface ProtocolInstrumentDescriptor {
-  id: string // 品种唯一标识
-  sourceId: string // 所属数据源 ID
-  symbol: string // 品种代码
-  name: string // 品种名称
-  // 品种类别；旧连接器（只报 assetClass）不提供，映射时归为 unknown
-  instrumentType?: InstrumentType
-  exchange: string // 交易所标识
-  marketModelId?: string // 交易时段标识
-  currency?: string // 计价货币
-  tickSize?: number // 最小报价单位
-  lotSize?: number // 最小交易手数
-  logoUrl?: string // 品种矢量品牌图标地址
-  providerRef?: ProviderRef // 数据源私有路由引用
-  capabilities: ProtocolInstrumentCapabilities // 可被前端启用的行情能力
-}
-
-/**
- * 请求体中的品种身份引用：相比目录描述只带定位品种所需的最小字段集
- * 后端凭 id 直接获取行情，无需再次搜索品种目录
- * providerRef 为数据源私有路由参数，客户端只原样带回、不得解析
- */
-export interface ProtocolInstrumentReference {
-  id: string // 数据源范围内稳定且唯一的品种标识
-  symbol: string // 品种代码
-  exchange: string // 交易所标识
-  providerRef?: ProviderRef // 数据源私有路由参数，仅原样带回，不得解析
-}
-
-// 品种目录搜索请求
-export interface ProtocolInstrumentSearchRequest {
-  sourceId: string
-  keyword: string
-  limit: number
-  instrumentTypes?: ReadonlyArray<InstrumentType>
-}
-
-// 品种目录搜索结果
-export interface ProtocolInstrumentSearchResult {
-  items: ReadonlyArray<ProtocolInstrumentDescriptor>
-}
-
-// 足迹请求：ranges 由图表按自己的 bar 边界切好，后端只负责按档位聚合
-export interface ProtocolFootprintRequest {
-  sourceId: string
-  instrument: ProtocolInstrumentReference
-  rowSize: string
-  ranges: ReadonlyArray<{ from: number; to: number }>
-}
-
-// K 线请求：beforeTimestamp 为可选的 UTC Unix 毫秒排他游标，不传时返回最新一页
-export interface ProtocolBarRequest {
-  sourceId: string
-  instrument: ProtocolInstrumentReference
-  period: KLinePeriod
-  adjustment: KLineAdjustment
-  aggregation: BarAggregation
-  limit: number
-  beforeTimestamp?: number
-}
-
-/** 请求最后一根 K 线之后的 count 个交易槽位。 */
-export interface ProtocolTradingCalendarRequest {
-  sourceId: string
-  instrument: ProtocolInstrumentReference
-  period: KLinePeriod
-  adjustment: KLineAdjustment
-  aggregation: BarAggregation
-  anchorTimestamp: number
-  count: number
-}
-
-export interface ProtocolTradingCalendar {
-  anchorTimestamp: number
-  futureTimestamps: ReadonlyArray<number>
-}
-
-// K 线条目
-export interface ProtocolKLineItem {
-  timestamp: number
-  /** 数据源方言的日历字符串；领域层不消费，日期一律由时间戳派生。 */
-  date?: string
-  open: number
-  high: number
-  low: number
-  close: number
-  volume?: number
-  turnover?: number
-  amplitude?: number
-  changePercent?: number
-  changeAmount?: number
-  turnoverRate?: number
-}
-
-// K 线序列
-export interface ProtocolBarSeries {
-  instrumentId: string
-  period: KLinePeriod
-  adjustment: KLineAdjustment
-  aggregation: BarAggregation
-  timezone: string
-  volumeUnit?: VolumeUnit
-  items: ReadonlyArray<ProtocolKLineItem>
-  /** 当前游标之前是否还有可继续加载的历史数据。 */
-  olderData: OlderDataStatus
-}
-
-// 分时请求：tradingDate 为品种时区内的 YYYY-MM-DD 交易日
-export interface ProtocolTimeShareRequest {
-  sourceId: string
-  instrument: ProtocolInstrumentReference
-  tradingDate: TradingDate
-}
-
-// 分时条目
-export interface ProtocolTimeShareItem {
-  timestamp: number
-  price: number
-  average: number
-  volume?: number
-  amount?: number
-}
-
-// 分时序列
-export interface ProtocolTimeShareSeries {
-  instrumentId: string
-  tradingDate: TradingDate
-  timezone: string
-  preClose: number | null
-  volumeUnit?: VolumeUnit
-  items: ReadonlyArray<ProtocolTimeShareItem>
-}
-
-// 多日分时请求：endTradingDate 包含在结果内，days 按实际交易日计数
-export interface ProtocolTimeShareRangeRequest {
-  sourceId: string
-  instrument: ProtocolInstrumentReference
-  endTradingDate: TradingDate
-  days: number
-}
-
-// 多日分时中的单个交易日；每天独立保留涨跌基准
-export interface ProtocolTimeShareDay {
-  tradingDate: TradingDate
-  preClose: number | null
-  items: ReadonlyArray<ProtocolTimeShareItem>
-}
-
-// 多日分时序列；days 按交易日升序排列
-export interface ProtocolTimeShareRangeSeries {
-  instrumentId: string
-  timezone: string
-  requestedDays: number
-  days: ReadonlyArray<ProtocolTimeShareDay>
-  olderData: OlderDataStatus
-}
-
-/**
- * 协议传输接口：实现负责 wire 语义（URL、envelope 解包、错误解析）
- * 返回统一解包后的 data 载荷，不掺领域映射逻辑
- */
+/** 协议传输接口：实现者负责 URL、信封与错误映射，业务层只调用这些方法。 */
 export interface MarketDataTransport {
   fetchFootprintRange?(
     request: ProtocolFootprintRequest,
     signal?: AbortSignal,
-  ): Promise<FootprintSeries>
-  // 探测指定数据源可用性
+  ): Promise<ProtocolFootprintData>
   probe(sourceId: string, signal?: AbortSignal): Promise<ProtocolSourceProbe>
-  // 搜索数据源内的标准品种目录
   searchInstruments(
     request: ProtocolInstrumentSearchRequest,
     signal?: AbortSignal,
   ): Promise<ProtocolInstrumentSearchResult>
-  // 拉取指定品种、周期的游标分页 K 线
   fetchBars(request: ProtocolBarRequest, signal?: AbortSignal): Promise<ProtocolBarSeries>
   fetchTradingCalendar?(
     request: ProtocolTradingCalendarRequest,
     signal?: AbortSignal,
   ): Promise<ProtocolTradingCalendar>
-  // 拉取指定品种在单个交易日内的分时序列
   fetchTimeShare(
     request: ProtocolTimeShareRequest,
     signal?: AbortSignal,
   ): Promise<ProtocolTimeShareSeries>
-  // 拉取截止交易日前若干个实际交易日的分时序列
   fetchTimeShareRange?(
     request: ProtocolTimeShareRangeRequest,
     signal?: AbortSignal,

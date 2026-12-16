@@ -1,0 +1,21 @@
+{
+  "items": [
+    {
+      "id": "gotdx:stock:1:600519",
+      "sourceId": "gotdx",
+      "symbol": "600519",
+      "name": "贵州茅台",
+      "instrumentType": "stock",
+      "exchange": "SH",
+      "marketModelId": "CN",
+      "currency": "CNY",
+      "providerRef": { "market": 1, "kind": "stock" },
+      "capabilities": {
+        "bars": { "periods": ["1", "5", "15", "30", "60", "240", "D", "W", "M"], "adjustments": ["qfq", "hfq", "none"] },
+        "tradingCalendar": true,
+        "timeShare": true,
+        "timeShareRange": { "maxTradingDays": 20 }
+      }
+    }
+  ]
+}

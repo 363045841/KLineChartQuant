@@ -3,7 +3,12 @@
  * 后端只要实现该契约即可接入数据，接入方仅需提供 source 元信息与可选的本地规则
  */
 
-import { createMissingSessionError, ERROR_CODES, KLineChartError } from '@/errors.js'
+import {
+  createMissingSessionError,
+  ERROR_CODES,
+  GENERIC_ERROR_CODES,
+  KLineChartError,
+} from '@/errors.js'
 import { MarketSessionRegistry } from '@/foundation/config/marketSession/marketSessionRegistry.js'
 import type { KLineData, TimeShareData } from '@/foundation/types/bar.js'
 import type {
@@ -17,7 +22,7 @@ import type {
   TimeShareRangeQuery,
   VolumeUnit,
 } from '../../types.js'
-import { InstrumentType, isFilterableInstrumentType } from '../../types.js'
+import { InstrumentType, isFilterableInstrumentType, isTradingDate } from '../../types.js'
 import { parseFootprintSeries } from '../../../footprint/impl/parseFootprintSeries.js'
 import type {
   MarketDataTransport,
@@ -64,19 +69,17 @@ function mapInstrument(item: ProtocolInstrumentDescriptor): InstrumentDescriptor
   if (capabilities === undefined) return undefined
   return {
     id: item.id,
-    // wire 字段名由后端 Go 结构体绑定，领域层统一叫 source。
+    // wire 字段名由 Schema 生成；领域层统一把 sourceId 映射为 source。
     source: item.sourceId,
     symbol: item.symbol,
     name: item.name,
-    // 旧方言连接器不报 instrumentType；缺省归为 unknown 而不是留空，
-    // 否则持久化的品种规格过不了 isSymbolSpec，标签记录会整体失效。
-    instrumentType: item.instrumentType ?? InstrumentType.Unknown,
+    instrumentType: item.instrumentType,
     exchange: item.exchange,
     marketModelId: item.marketModelId,
     currency: item.currency,
     tickSize: item.tickSize,
     lotSize: item.lotSize,
-    ...(item.logoUrl?.trim() ? { logoUrl: item.logoUrl.trim() } : {}),
+    volumeUnit: item.volumeUnit,
     providerRef: item.providerRef,
     capabilities,
   }
@@ -148,21 +151,30 @@ export function createMarketDataProvider(options: MarketDataProviderOptions): Ma
       : {
           footprint: {
             async fetch(query) {
+              const [firstRange, ...restRanges] = query.ranges
+              if (firstRange === undefined)
+                throw new KLineChartError(
+                  GENERIC_ERROR_CODES.INVALID_PARAM,
+                  `[${source.id}] footprint requires at least one range`,
+                )
+              const ranges: [
+                { from: number; to: number },
+                ...{ from: number; to: number }[],
+              ] = [{ from: firstRange.from, to: firstRange.to }]
+              for (const range of restRanges) ranges.push({ from: range.from, to: range.to })
               const result = await fetchFootprint(
                 {
                   sourceId: source.id,
                   instrument: {
                     id: query.instrument.id,
-                    symbol: query.instrument.symbol,
-                    exchange: query.instrument.exchange,
-                    providerRef: query.instrument.providerRef,
+                    providerRef: query.instrument.providerRef ?? {},
                   },
                   rowSize: query.rowSize,
-                  ranges: query.ranges,
+                  ranges,
                 },
                 query.signal,
               )
-              return parseFootprintSeries(result)
+              return parseFootprintSeries(result, query.rowSize)
             },
           },
         }),
@@ -200,7 +212,9 @@ export function createMarketDataProvider(options: MarketDataProviderOptions): Ma
             sourceId: source.id,
             keyword: query.keyword,
             limit: query.limit,
-            instrumentTypes: query.instrumentTypes,
+            ...(query.instrumentTypes === undefined
+              ? {}
+              : { instrumentTypes: [...query.instrumentTypes] }),
           },
           query.signal,
         )
@@ -234,9 +248,7 @@ export function createMarketDataProvider(options: MarketDataProviderOptions): Ma
             sourceId: source.id,
             instrument: {
               id: query.instrument.id,
-              symbol: query.instrument.symbol,
-              exchange: query.instrument.exchange,
-              providerRef: query.instrument.providerRef,
+              providerRef: query.instrument.providerRef ?? {},
             },
             period: query.period,
             adjustment: query.adjustment,
@@ -252,9 +264,9 @@ export function createMarketDataProvider(options: MarketDataProviderOptions): Ma
           instrumentId: query.instrument.id,
           period: query.period,
           adjustment: query.adjustment,
-          aggregation: result.aggregation,
-          timezone: result.timezone || timeZone,
-          volumeUnit: result.volumeUnit ?? resolveVolumeUnit(query.instrument),
+          aggregation: query.aggregation,
+          timezone: timeZone,
+          volumeUnit: query.instrument.volumeUnit ?? resolveVolumeUnit(query.instrument),
           data: result.items.map((item) => mapBar(item)),
           olderData: result.olderData,
         }
@@ -275,14 +287,12 @@ export function createMarketDataProvider(options: MarketDataProviderOptions): Ma
                   `[${source.id}] trading calendar is unavailable`,
                 )
               }
-              return transport.fetchTradingCalendar!(
+              const result = await transport.fetchTradingCalendar!(
                 {
                   sourceId: source.id,
                   instrument: {
                     id: query.instrument.id,
-                    symbol: query.instrument.symbol,
-                    exchange: query.instrument.exchange,
-                    providerRef: query.instrument.providerRef,
+                    providerRef: query.instrument.providerRef ?? {},
                   },
                   period: query.period,
                   adjustment: query.adjustment,
@@ -292,6 +302,10 @@ export function createMarketDataProvider(options: MarketDataProviderOptions): Ma
                 },
                 query.signal,
               )
+              return {
+                anchorTimestamp: query.anchorTimestamp,
+                futureTimestamps: result.futureTimestamps,
+              }
             },
           },
         }
@@ -307,9 +321,7 @@ export function createMarketDataProvider(options: MarketDataProviderOptions): Ma
             sourceId: source.id,
             instrument: {
               id: query.instrument.id,
-              symbol: query.instrument.symbol,
-              exchange: query.instrument.exchange,
-              providerRef: query.instrument.providerRef,
+              providerRef: query.instrument.providerRef ?? {},
             },
             tradingDate: query.tradingDate,
           },
@@ -318,9 +330,9 @@ export function createMarketDataProvider(options: MarketDataProviderOptions): Ma
         return {
           instrumentId: query.instrument.id,
           tradingDate: query.tradingDate,
-          timezone: result.timezone || timezone,
+          timezone,
           preClose: result.preClose,
-          volumeUnit: result.volumeUnit ?? resolveVolumeUnit(query.instrument),
+          volumeUnit: query.instrument.volumeUnit ?? resolveVolumeUnit(query.instrument),
           data: result.items.map(mapTimeShare),
         }
       },
@@ -344,9 +356,7 @@ export function createMarketDataProvider(options: MarketDataProviderOptions): Ma
                   sourceId: source.id,
                   instrument: {
                     id: query.instrument.id,
-                    symbol: query.instrument.symbol,
-                    exchange: query.instrument.exchange,
-                    providerRef: query.instrument.providerRef,
+                    providerRef: query.instrument.providerRef ?? {},
                   },
                   endTradingDate: query.endTradingDate,
                   days: query.days,
@@ -355,14 +365,21 @@ export function createMarketDataProvider(options: MarketDataProviderOptions): Ma
               )
               return {
                 instrumentId: query.instrument.id,
-                timezone: result.timezone || timezone,
-                requestedDays: result.requestedDays,
+                timezone,
+                requestedDays: query.days,
                 olderData: result.olderData,
-                days: result.days.map((day) => ({
-                  tradingDate: day.tradingDate,
-                  preClose: day.preClose,
-                  data: day.items.map(mapTimeShare),
-                })),
+                days: result.days.map((day) => {
+                  if (!isTradingDate(day.tradingDate))
+                    throw new KLineChartError(
+                      ERROR_CODES.FETCH_FAILED,
+                      `[${source.id}] invalid tradingDate in timeshare range: ${day.tradingDate}`,
+                    )
+                  return {
+                    tradingDate: day.tradingDate,
+                    preClose: day.preClose,
+                    data: day.items.map(mapTimeShare),
+                  }
+                }),
               }
             },
           },

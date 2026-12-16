@@ -10,11 +10,13 @@
   "currency": "USD",
   "tickSize": 0.00001,
   "lotSize": 0.01,
+  "volumeUnit": "tickVolume",
   "capabilities": {
     "bars": {
       "periods": ["1", "5", "15", "30", "60", "240", "D", "W", "M"],
       "adjustments": ["none"]
     },
-    "tradingCalendar": true
+    "tradingCalendar": true,
+    "timeShare": false
   }
 }

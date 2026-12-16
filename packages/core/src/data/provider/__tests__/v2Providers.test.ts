@@ -52,6 +52,7 @@ const gotdxInstrument = {
   providerRef: { market: 1, kind: 'stock' },
   capabilities: {
     bars: { periods: ['D'] as const, adjustments: ['none'] as const },
+    tradingCalendar: true,
     timeShare: true,
   },
 }
@@ -65,9 +66,12 @@ const thsInstrument = {
   exchange: 'SH',
   marketModelId: 'CN',
   currency: 'CNY',
+  volumeUnit: 'share' as const,
   providerRef: { thscode: '600519.SH', assetType: 'a-share' },
   capabilities: {
     bars: { periods: ['D'] as const, adjustments: ['none', 'qfq', 'hfq'] as const },
+    tradingCalendar: true,
+    timeShare: false,
   },
 }
 
@@ -79,12 +83,15 @@ const mt5Instrument = {
   instrumentType: 'forex' as const,
   exchange: 'MT5',
   marketModelId: 'MT5',
+  volumeUnit: 'tickVolume' as const,
   providerRef: { symbol: 'XAUUSD' },
   capabilities: {
     bars: {
       periods: ['1', '5', '15', '30', '60', '240', 'D', 'W', 'M'] as const,
       adjustments: ['none'] as const,
     },
+    tradingCalendar: true,
+    timeShare: false,
   },
 }
 
@@ -95,10 +102,9 @@ const sources = [
     baseUrl: 'http://127.0.0.1:8080',
     instrument: gotdxInstrument,
     barsData: {
-      period: 'D',
-      adjustment: 'none',
       timezone: 'Asia/Shanghai',
       items: [{ timestamp: 1704067200000, open: 1, high: 2, low: 0.5, close: 1.5 }],
+      olderData: 'available',
     },
     expectedBar: { close: 1.5 },
   },
@@ -108,11 +114,6 @@ const sources = [
     baseUrl: 'http://127.0.0.1:8092',
     instrument: thsInstrument,
     barsData: {
-      period: 'D',
-      adjustment: 'none',
-      aggregation: 'original',
-      timezone: 'Asia/Shanghai',
-      volumeUnit: 'share',
       items: [{ timestamp: 1704067200000, open: 1, high: 2, low: 0.5, close: 1.5 }],
       olderData: 'available',
     },
@@ -124,10 +125,6 @@ const sources = [
     baseUrl: 'http://127.0.0.1:8090',
     instrument: mt5Instrument,
     barsData: {
-      period: '240',
-      adjustment: 'none',
-      aggregation: 'original',
-      timezone: 'UTC',
       items: [{ timestamp: 1000, open: 1, high: 2, low: 0, close: 1.5, volume: 10, turnover: 15 }],
       olderData: 'available',
     },
@@ -202,14 +199,14 @@ describe('V1 provider 契约', () => {
 
       const series: BarSeries = await barsOf(provider).fetch({
         instrument,
-        period: barsData.period,
+        period: 'D',
         adjustment: 'none',
         aggregation: 'original',
         limit: 300,
       })
 
       expect(series.data[0]).toMatchObject(expectedBar)
-      expect(series.timezone).toBe(barsData.timezone)
+      expect(series.timezone).toBe(instrument.marketModelId === 'MT5' ? 'UTC' : 'Asia/Shanghai')
       expect(fetchMock.mock.calls[0]?.[0]).toMatch(new RegExp(`/api/v2/market-data/bars$`))
     },
   )
@@ -220,9 +217,6 @@ describe('GOTDX 源行为', () => {
     fetchMock.mockResolvedValue(
       jsonResponse({
         data: {
-          instrumentId: gotdxInstrument.id,
-          tradingDate: '2026-08-06',
-          timezone: 'Asia/Shanghai',
           preClose: 1500,
           items: [{ timestamp: 1704067200000, price: 1501, average: 1500.5, amount: 100 }],
         },
@@ -295,7 +289,6 @@ describe('MT5 源行为', () => {
       sourceId: 'mt5',
       keyword: 'gold',
       limit: 10,
-      instrumentTypes: undefined,
     })
   })
 })

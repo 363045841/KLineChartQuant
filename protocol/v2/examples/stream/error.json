@@ -1,0 +1,8 @@
+{
+  "type": "error",
+  "seq": 6,
+  "ts": 1796428800006,
+  "code": "upstream-unavailable",
+  "message": "upstream stream closed",
+  "retryable": true
+}

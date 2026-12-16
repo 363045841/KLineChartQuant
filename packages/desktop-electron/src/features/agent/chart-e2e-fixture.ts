@@ -46,7 +46,7 @@ export function createE2eDataSource(onSubscriptionChange?: (active: number) => v
     instrumentType: 'crypto',
     marketModelId: 'CN',
     timezone: 'Asia/Shanghai',
-    capabilities: { bars: { periods: ['D'], adjustments: ['none'] }, liveBars: true },
+    capabilities: { bars: { periods: ['D'], adjustments: ['none'] } },
   }
   const source: MarketDataSource = {
     id: 'e2e-fixture',
@@ -106,7 +106,7 @@ export function createE2eDataSource(onSubscriptionChange?: (active: number) => v
             seq: seq++,
             ts: Date.now(),
             type: 'hello',
-            instruments: request.instrumentIds,
+            instruments: [...request.instrumentIds],
             snapshotSize: 2,
           })
           handlers.onFrame({

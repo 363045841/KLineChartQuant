@@ -32,7 +32,8 @@ export function createMockDataSource(): MarketDataSource {
     volumeUnit: 'share',
     capabilities: {
       bars: { periods: [KLinePeriod.Daily], adjustments: [KLineAdjustment.None] },
-      liveBars: true,
+      tradingCalendar: false,
+      timeShare: false,
     },
   }
   /** 当日收盘的实时覆盖层；历史仍是生成器的纯函数，只有被推送过的日子会被改写。 */
@@ -126,7 +127,12 @@ export function createMockDataSource(): MarketDataSource {
         open() {
           if (timer !== null) return
           handlers.onOpen()
-          emit({ ...envelope(), type: 'hello', instruments: request.instrumentIds, snapshotSize: 2 })
+          emit({
+            ...envelope(),
+            type: 'hello',
+            instruments: [...request.instrumentIds],
+            snapshotSize: 2,
+          })
           if (request.instrumentIds.includes(instrument.id)) {
             const day = mockDayIndex(Date.now())
             const bars = generateMockBars(mockSeedFor(instrument.symbol), day, 2).map(

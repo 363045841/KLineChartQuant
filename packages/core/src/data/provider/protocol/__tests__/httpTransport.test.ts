@@ -37,14 +37,16 @@ describe('createHttpMarketDataTransport', () => {
   it('requests future trading slots using the last bar timestamp and requested count', async () => {
     fetchMock.mockResolvedValue(
       jsonResponse({
-        data: { anchorTimestamp: 100, futureTimestamps: [200, 300] },
+        data: {
+          futureTimestamps: [200, 300],
+        },
         requestId: 'r',
       }),
     )
     const transport = createTransport()
     const calendar = await transport.fetchTradingCalendar!({
       sourceId: 'test',
-      instrument: { id: 'a', symbol: 'A', exchange: 'X' },
+      instrument: { id: 'gotdx:stock:1:600519', providerRef: { market: 1, kind: 'stock' } },
       period: 'D',
       adjustment: 'none',
       aggregation: 'original',
@@ -128,13 +130,8 @@ describe('createHttpMarketDataTransport', () => {
     fetchMock.mockResolvedValue(
       jsonResponse({
         data: {
-          instrumentId: 'gotdx:stock:1:600519',
-          period: 'D',
-          adjustment: 'none',
-          aggregation: 'original',
-          timezone: 'Asia/Shanghai',
-          olderData: 'exhausted',
           items: [],
+          olderData: 'exhausted',
         },
         requestId: 'r',
       }),
@@ -143,7 +140,7 @@ describe('createHttpMarketDataTransport', () => {
     const transport = createTransport()
     const result = await transport.fetchBars({
       sourceId: 'gotdx',
-      instrument: { id: 'gotdx:stock:1:600519', symbol: '600519', exchange: 'SH' },
+      instrument: { id: 'gotdx:stock:1:600519', providerRef: { market: 1, kind: 'stock' } },
       period: 'D',
       adjustment: 'none',
       aggregation: 'original',
@@ -168,9 +165,6 @@ describe('createHttpMarketDataTransport', () => {
     fetchMock.mockResolvedValue(
       jsonResponse({
         data: {
-          instrumentId: 'gotdx:stock:1:600519',
-          tradingDate: '2026-08-06',
-          timezone: 'Asia/Shanghai',
           preClose: 1500,
           items: [],
         },
@@ -181,7 +175,7 @@ describe('createHttpMarketDataTransport', () => {
     const transport = createTransport()
     const result = await transport.fetchTimeShare({
       sourceId: 'gotdx',
-      instrument: { id: 'gotdx:stock:1:600519', symbol: '600519', exchange: 'SH' },
+      instrument: { id: 'gotdx:stock:1:600519', providerRef: { market: 1, kind: 'stock' } },
       tradingDate: '2026-08-06',
     })
 
@@ -190,7 +184,7 @@ describe('createHttpMarketDataTransport', () => {
     expect(url).toBe(`${DEFAULT_V1_BASE_URL}/api/v2/market-data/timeshare`)
     expect(JSON.parse(String(init?.body))).toEqual({
       sourceId: 'gotdx',
-      instrument: { id: 'gotdx:stock:1:600519', symbol: '600519', exchange: 'SH' },
+      instrument: { id: 'gotdx:stock:1:600519', providerRef: { market: 1, kind: 'stock' } },
       tradingDate: '2026-08-06',
     })
   })
@@ -200,9 +194,6 @@ describe('createHttpMarketDataTransport', () => {
     fetchMock.mockResolvedValue(
       jsonResponse({
         data: {
-          instrumentId: 'gotdx:stock:1:600519',
-          timezone: 'Asia/Shanghai',
-          requestedDays: 5,
           days: [],
           olderData: 'unknown',
         },
@@ -215,17 +206,17 @@ describe('createHttpMarketDataTransport', () => {
     if (!fetchTimeShareRange) throw new Error('HTTP transport must support timeshare ranges')
     const result = await fetchTimeShareRange({
       sourceId: 'gotdx',
-      instrument: { id: 'gotdx:stock:1:600519', symbol: '600519', exchange: 'SH' },
+      instrument: { id: 'gotdx:stock:1:600519', providerRef: { market: 1, kind: 'stock' } },
       endTradingDate: '2026-08-06',
       days: 5,
     })
 
-    expect(result.requestedDays).toBe(5)
+    expect(result.days).toEqual([])
     const [url, init] = fetchMock.mock.calls[0]!
     expect(url).toBe(`${DEFAULT_V1_BASE_URL}/api/v2/market-data/timeshare/range`)
     expect(JSON.parse(String(init?.body))).toEqual({
       sourceId: 'gotdx',
-      instrument: { id: 'gotdx:stock:1:600519', symbol: '600519', exchange: 'SH' },
+      instrument: { id: 'gotdx:stock:1:600519', providerRef: { market: 1, kind: 'stock' } },
       endTradingDate: '2026-08-06',
       days: 5,
     })

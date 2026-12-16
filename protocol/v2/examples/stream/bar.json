@@ -1,0 +1,8 @@
+{
+  "type": "bar",
+  "seq": 2,
+  "ts": 1796428800002,
+  "instrumentId": "gotdx:stock:1:600519",
+  "state": "forming",
+  "bar": { "timestamp": 1796428800000, "open": 10, "high": 10.6, "low": 9.9, "close": 10.5, "volume": 120 }
+}

@@ -73,7 +73,6 @@
         "extensionVersion": { "$ref": "#/$defs/ExtensionVersion" },
         "status": { "enum": ["online", "degraded", "offline"] },
         "checkedAt": { "type": "integer", "description": "毫秒时间戳。" },
-        "latencyMs": { "type": "number", "minimum": 0 },
         "message": { "type": "string" },
         "capabilities": { "$ref": "#/$defs/OptionCapabilities" }
       }

@@ -22,6 +22,7 @@ import type {
 const source: SourceCapabilities = {
   instrumentTypes: ['stock'],
   bars: { periods: ['D', '60'], adjustments: ['none', 'qfq'], maxBarsPerRequest: 798 },
+  aggregations: ['original'],
   timeShare: true,
   timeShareRange: { maxTradingDays: 5 },
   liveBars: true,
@@ -147,10 +148,10 @@ describe('展示类判定', () => {
     expect(supportsTradingCalendar({ source })).toBe(false)
     expect(
       supportsTradingCalendar({
-        source: { instrumentTypes: ['stock'], tradingCalendar: false },
-        instrument,
+        source,
+        instrument: { ...instrument, tradingCalendar: false },
       }),
-    ).toBe(true)
+    ).toBe(false)
   })
 
   it('实时与分时来自源级声明', () => {
@@ -181,23 +182,29 @@ describe('supportedBarPeriods', () => {
 })
 
 describe('声明校验', () => {
+  const validSource = {
+    instrumentTypes: ['stock'],
+    aggregations: ['original'],
+    liveBars: false,
+    timeShare: false,
+  }
   it.each<{ name: string; value: unknown }>([
     { name: '旧方言 assetClasses', value: { assetClasses: ['stock'] } },
-    { name: '缺少 instrumentTypes', value: {} },
-    { name: 'instrumentTypes 不是数组', value: { instrumentTypes: 'stock' } },
-    { name: 'bars 缺少 periods', value: { instrumentTypes: ['stock'], bars: { adjustments: [] } } },
-    { name: 'maxBarsPerRequest 不是有限数', value: { instrumentTypes: ['stock'], bars: { periods: [], adjustments: [], maxBarsPerRequest: Number.NaN } } },
+    { name: '缺少 instrumentTypes', value: { aggregations: ['original'], liveBars: false, timeShare: false } },
+    { name: '缺少 aggregations', value: { ...validSource, aggregations: [] } },
+    { name: 'liveBars 不是布尔值', value: { ...validSource, liveBars: 'yes' } },
+    { name: 'timeShare 不是布尔值', value: { ...validSource, timeShare: 1 } },
+    { name: 'bars 缺少 periods', value: { ...validSource, bars: { adjustments: ['none'] } } },
     {
-      name: '期权读面为空',
-      value: { instrumentTypes: ['stock'], option: { surfaces: [] } },
+      name: 'maxBarsPerRequest 不是有限数',
+      value: {
+        ...validSource,
+        bars: { periods: ['D'], adjustments: ['none'], maxBarsPerRequest: Number.NaN },
+      },
     },
     {
-      name: '期权读面不是枚举',
-      value: { instrumentTypes: ['stock'], option: { surfaces: ['chain', 'unknown'] } },
-    },
-    {
-      name: '期权标的不是字符串数组',
-      value: { instrumentTypes: ['stock'], option: { surfaces: ['chain'], underlyings: [1] } },
+      name: 'footprint 缺少 live',
+      value: { ...validSource, footprint: { history: true } },
     },
   ])('源级声明丢弃：$name', ({ value }) => {
     expect(readSourceCapabilities(value)).toBeUndefined()
@@ -210,7 +217,18 @@ describe('声明校验', () => {
   it.each<{ name: string; value: unknown }>([
     { name: '标量', value: 1 },
     { name: '数组', value: [] },
-    { name: 'bars 缺少 adjustments', value: { bars: { periods: ['D'] } } },
+    {
+      name: 'bars 缺少 adjustments',
+      value: { bars: { periods: ['D'] }, tradingCalendar: true, timeShare: true },
+    },
+    {
+      name: '缺少 tradingCalendar',
+      value: { bars: { periods: ['D'], adjustments: ['none'] }, timeShare: true },
+    },
+    {
+      name: '缺少 timeShare',
+      value: { bars: { periods: ['D'], adjustments: ['none'] }, tradingCalendar: true },
+    },
   ])('品种级声明丢弃：$name', ({ value }) => {
     expect(readInstrumentCapabilities(value)).toBeUndefined()
   })

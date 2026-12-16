@@ -62,7 +62,6 @@ export interface OptionProbeData {
    * 毫秒时间戳。
    */
   checkedAt: number
-  latencyMs?: number
   message?: string
   capabilities: OptionCapabilities
 }

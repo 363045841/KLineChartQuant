@@ -13,7 +13,6 @@ import type {
   KLineAdjustment,
   KLinePeriod,
   MarketModel,
-  OptionCapability,
   SourceCapabilities,
   SourceCapabilityQuery,
   TimeShareRangeCapability,
@@ -75,23 +74,14 @@ function isTimeShareRangeCapability(value: unknown): value is TimeShareRangeCapa
   return isRecord(value) && isFiniteNumber(value.maxTradingDays)
 }
 
-/** 期权能力：读面是非空枚举数组，可选取值必须是有限正数。 */
-function isOptionCapability(value: unknown): value is OptionCapability {
-  return (
-    isRecord(value) &&
-    Array.isArray(value.surfaces) &&
-    value.surfaces.length > 0 &&
-    value.surfaces.every(
-      (surface) => surface === 'chain' || surface === 'metrics' || surface === 'ivHistory',
-    ) &&
-    (value.underlyings === undefined ||
-      (Array.isArray(value.underlyings) &&
-        value.underlyings.every((item) => typeof item === 'string' && item.length > 0))) &&
-    (value.maxRowsPerRequest === undefined ||
-      (isFiniteNumber(value.maxRowsPerRequest) && value.maxRowsPerRequest > 0)) &&
-    (value.retentionDays === undefined ||
-      (isFiniteNumber(value.retentionDays) && value.retentionDays > 0))
-  )
+/** 品种能力里的布尔标志必须显式给出 true / false。 */
+function isBoolean(value: unknown): value is boolean {
+  return typeof value === 'boolean'
+}
+
+/** 足迹能力声明是否完整。 */
+function isFootprintCapability(value: unknown): boolean {
+  return isRecord(value) && isBoolean(value.history) && isBoolean(value.live)
 }
 
 /** 参与筛选与请求的字段形状；未列出的字段不校验。 */
@@ -99,9 +89,26 @@ function hasUsableShapes(value: Record<string, unknown>): boolean {
   return (
     (value.bars === undefined || isBarCapability(value.bars)) &&
     (value.aggregations === undefined ||
-      (Array.isArray(value.aggregations) && value.aggregations.every(isBarAggregation))) &&
+      (Array.isArray(value.aggregations) &&
+        value.aggregations.length > 0 &&
+        value.aggregations.every(isBarAggregation))) &&
     (value.timeShareRange === undefined || isTimeShareRangeCapability(value.timeShareRange)) &&
-    (value.option === undefined || isOptionCapability(value.option))
+    (value.footprint === undefined || isFootprintCapability(value.footprint))
+  )
+}
+
+/**
+ * 校验品种级能力声明形状。
+ * @param value 网络响应中的能力字段，未经类型系统保证
+ * @returns 是否为符合协议形状的品种级能力声明
+ */
+function isInstrumentCapabilities(value: unknown): value is InstrumentCapabilities {
+  return (
+    isRecord(value) &&
+    isBarCapability(value.bars) &&
+    isBoolean(value.tradingCalendar) &&
+    isBoolean(value.timeShare) &&
+    hasUsableShapes(value)
   )
 }
 
@@ -113,7 +120,25 @@ function hasUsableShapes(value: Record<string, unknown>): boolean {
 export function readInstrumentCapabilities(
   value: unknown,
 ): InstrumentCapabilities | undefined {
-  return isRecord(value) && hasUsableShapes(value) ? (value as InstrumentCapabilities) : undefined
+  return isInstrumentCapabilities(value) ? value : undefined
+}
+
+/**
+ * 校验源级能力声明形状。
+ * @param value 网络响应中的能力字段，未经类型系统保证
+ * @returns 是否为符合协议形状的源级能力声明
+ */
+function isSourceCapabilities(value: unknown): value is SourceCapabilities {
+  return (
+    isRecord(value) &&
+    Array.isArray(value.instrumentTypes) &&
+    Array.isArray(value.aggregations) &&
+    value.aggregations.length > 0 &&
+    value.aggregations.every(isBarAggregation) &&
+    isBoolean(value.liveBars) &&
+    isBoolean(value.timeShare) &&
+    hasUsableShapes(value)
+  )
 }
 
 /**
@@ -123,9 +148,7 @@ export function readInstrumentCapabilities(
  * @returns 合法的源级能力声明；缺失必需字段或形状不合协议时返回 undefined
  */
 export function readSourceCapabilities(value: unknown): SourceCapabilities | undefined {
-  return isRecord(value) && Array.isArray(value.instrumentTypes) && hasUsableShapes(value)
-    ? (value as unknown as SourceCapabilities)
-    : undefined
+  return isSourceCapabilities(value) ? value : undefined
 }
 
 /**

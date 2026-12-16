@@ -179,7 +179,7 @@ export const OLDER_DATA_STATUS = {
 export type OlderDataStatus = (typeof OLDER_DATA_STATUS)[keyof typeof OLDER_DATA_STATUS]
 
 /** 成交量数值对应的业务单位。 */
-export type VolumeUnit = 'share' | 'lot' | 'contract' | 'baseAsset'
+export type VolumeUnit = 'share' | 'lot' | 'contract' | 'baseAsset' | 'tickVolume'
 
 /** 品种所在交易时区的 YYYY-MM-DD 日历日。 */
 export type TradingDate = `${number}-${number}-${number}`
@@ -220,8 +220,6 @@ export interface InstrumentCapabilities {
   bars?: BarCapability
   /** 能按末根 K 线时间戳提供后续槽位的真实交易日历。 */
   tradingCalendar?: boolean
-  /** 是否支持实时 K 线流。 */
-  liveBars?: boolean
   timeShare?: boolean
   timeShareRange?: TimeShareRangeCapability
 }
@@ -233,7 +231,6 @@ export interface SourceCapabilities {
   bars?: BarCapability
   /** 源实际支持的 K 线聚合口径；缺省表示只支持 original。 */
   aggregations?: ReadonlyArray<BarAggregation>
-  tradingCalendar?: boolean
   /** 是否支持实时 K 线流。 */
   liveBars?: boolean
   timeShare?: boolean
@@ -258,6 +255,8 @@ export interface InstrumentDescriptor {
   lotSize?: number
   /** 品种矢量品牌图标地址；省略时由视图层按市场目录解析或生成语义徽标。 */
   logoUrl?: string
+  /** 成交量单位；由 Connector 在品种描述里一次声明，不在每个响应里重复。 */
+  volumeUnit?: VolumeUnit
   providerRef?: ProviderRef
   capabilities: InstrumentCapabilities
 }

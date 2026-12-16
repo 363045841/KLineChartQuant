@@ -1,0 +1,13 @@
+{
+  "requestId": "footprint-example",
+  "data": {
+    "bars": [
+      {
+        "timestamp": 1796428800000,
+        "cells": [
+          { "tier": "10", "price": "100", "bid": "1", "ask": "2", "bidTurnover": "100", "askTurnover": "200" }
+        ]
+      }
+    ]
+  }
+}

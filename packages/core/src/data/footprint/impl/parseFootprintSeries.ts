@@ -56,10 +56,11 @@ function parseBar(value: unknown): FootprintBar {
 }
 
 /** 一次区间查询的完整响应。 */
-export function parseFootprintSeries(value: unknown): FootprintSeries {
+export function parseFootprintSeries(value: unknown, rowSize: string): FootprintSeries {
   if (!isRecord(value) || !Array.isArray(value.bars)) protocolError('足迹响应不符合协议')
+  if (typeof rowSize !== 'string' || rowSize === '') protocolError('足迹 rowSize 不符合协议')
   return {
-    rowSize: readString(value, 'rowSize', '足迹响应不符合协议'),
+    rowSize,
     bars: value.bars.map(parseBar),
   }
 }

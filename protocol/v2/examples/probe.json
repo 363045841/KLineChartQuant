@@ -4,14 +4,7 @@
     "protocolVersion": "2",
     "status": "online",
     "checkedAt": 1796462400000,
-    "latencyMs": 3.2,
-    "message": "对齐 utc · 偏移 +3h（实测）",
-    "alignment": {
-      "enabled": true,
-      "anchor": "utc",
-      "serverOffsetMinutes": 180,
-      "offsetMeasured": true
-    },
+    "message": "MT5 终端已连接",
     "marketModels": [
       {
         "id": "MT5-FX",
@@ -45,7 +38,7 @@
       },
       "aggregations": ["original", "utc", "ny-close"],
       "liveBars": true,
-      "tradingCalendar": true
+      "timeShare": false
     }
   }
 }

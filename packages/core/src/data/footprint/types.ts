@@ -5,6 +5,10 @@
  * 后端按同一宽度分桶。成交量与成交额同时返回，切换展示口径不需要重新请求。
  */
 import type { InstrumentDescriptor } from '../provider/types.js'
+import type {
+  FootprintBar as GeneratedFootprintBar,
+  FootprintCell as GeneratedFootprintCell,
+} from '../provider/protocol/generated.js'
 
 /** 足迹数值口径：成交量（base asset）或成交额（价 × 量）。 */
 export type FootprintMetric = 'volume' | 'turnover'
@@ -15,27 +19,13 @@ export interface FootprintRange {
   readonly to: number
 }
 
-/** 单个价格档位的聚合结果；tier 保留 wire 字符串，展示时再转数字。 */
-export interface FootprintCell {
-  readonly tier: string
-  readonly price: string
-  /** 主动卖成交量；不平衡固定按成交量判定。 */
-  readonly bid: string
-  /** 主动买成交量；不平衡固定按成交量判定。 */
-  readonly ask: string
-  /** 主动卖成交额。 */
-  readonly bidTurnover: string
-  /** 主动买成交额。 */
-  readonly askTurnover: string
-}
+/** 单个价格档位的聚合结果；字段定义由公共 Schema 生成。 */
+export type FootprintCell = GeneratedFootprintCell
 
 /** 一根 bar 的足迹聚合；cells 按价格档位升序。 */
-export interface FootprintBar {
-  readonly timestamp: number
-  readonly cells: ReadonlyArray<FootprintCell>
-}
+export type FootprintBar = GeneratedFootprintBar
 
-/** 一次区间查询的结果；与 wire 响应共用同一形状，客户端只取实际消费的字段。 */
+/** 一次区间查询的结果；rowSize 由请求参数决定，不从响应重复读取。 */
 export interface FootprintSeries {
   readonly rowSize: string
   readonly bars: ReadonlyArray<FootprintBar>

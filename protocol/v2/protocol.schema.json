@@ -2,44 +2,166 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://kcq.local/protocol/v2/protocol.schema.json",
   "title": "KCQ Market Data Protocol v2",
-  "description": "行情连接器与客户端之间的 v2 数据契约。成功响应包在 { data, requestId }，错误包在 { error, requestId }。",
+  "description": "KCQ 行情客户端与行情连接器之间的 V2 公共契约。成功响应为 { data, requestId }，错误响应为 { error, requestId }；所有 DTO 均以本文件为唯一事实来源。",
   "$defs": {
     "ProtocolVersion": {
-      "const": "2"
+      "enum": [
+        "2"
+      ]
     },
     "InstrumentType": {
-      "enum": ["stock", "index", "fund", "etf", "future", "option", "forex", "crypto", "unknown"]
+      "enum": [
+        "stock",
+        "index",
+        "fund",
+        "etf",
+        "future",
+        "option",
+        "forex",
+        "crypto",
+        "unknown"
+      ]
     },
-    "AggregationId": {
-      "enum": ["original", "utc", "ny-close"]
+    "BarAggregation": {
+      "enum": [
+        "original",
+        "utc",
+        "ny-close"
+      ]
+    },
+    "KLinePeriod": {
+      "enum": [
+        "1",
+        "5",
+        "15",
+        "30",
+        "60",
+        "240",
+        "D",
+        "W",
+        "M",
+        "3M",
+        "12M"
+      ]
+    },
+    "KLineAdjustment": {
+      "enum": [
+        "qfq",
+        "hfq",
+        "splits",
+        "none"
+      ]
+    },
+    "VolumeUnit": {
+      "enum": [
+        "share",
+        "lot",
+        "contract",
+        "baseAsset",
+        "tickVolume"
+      ]
     },
     "OlderDataStatus": {
-      "enum": ["available", "exhausted", "unknown"]
+      "enum": [
+        "available",
+        "exhausted",
+        "unknown"
+      ]
+    },
+    "MarketDataStatus": {
+      "enum": [
+        "online",
+        "degraded",
+        "offline"
+      ]
+    },
+    "StreamStatus": {
+      "enum": [
+        "live",
+        "market-closed",
+        "no-data",
+        "upstream-error"
+      ]
+    },
+    "StreamErrorCode": {
+      "enum": [
+        "bad-request",
+        "unsupported-capability",
+        "unknown-instrument",
+        "upstream-unavailable",
+        "protocol",
+        "internal"
+      ]
+    },
+    "ProtocolErrorCode": {
+      "enum": [
+        "INVALID_REQUEST",
+        "UNSUPPORTED_CAPABILITY",
+        "INSTRUMENT_NOT_FOUND",
+        "UPSTREAM_UNAVAILABLE",
+        "TIMEOUT",
+        "ABORTED",
+        "INVALID_RESPONSE",
+        "UNKNOWN",
+        "INTERNAL",
+        "RATE_LIMITED",
+        "ACCESS_DENIED",
+        "ARCHIVE_UNAVAILABLE",
+        "REPLAY_GAP",
+        "TRADE_GAP",
+        "RESOURCE_EXHAUSTED",
+        "NOT_FOUND",
+        "STREAM_CAPACITY"
+      ]
+    },
+    "ProviderRef": {
+      "type": "object",
+      "additionalProperties": {
+        "type": [
+          "string",
+          "number",
+          "boolean"
+        ]
+      }
     },
     "DayBoundary": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["time", "zone"],
+      "required": [
+        "time",
+        "zone"
+      ],
       "properties": {
         "time": {
           "type": "string",
           "pattern": "^([01]?[0-9]|2[0-3]):[0-5][0-9]$",
-          "description": "本地墙钟换日时刻，HH:mm。"
+          "description": "交易日边界时刻（HH:mm）。"
         },
         "zone": {
           "type": "string",
           "minLength": 1,
-          "description": "IANA 时区名，例如 America/New_York。"
+          "description": "IANA 时区名称，例如 America/New_York。"
         }
       }
     },
     "SessionRange": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["open", "close"],
+      "required": [
+        "open",
+        "close"
+      ],
       "properties": {
-        "open": { "type": "integer", "minimum": 0, "maximum": 1440 },
-        "close": { "type": "integer", "minimum": 0, "maximum": 1440 }
+        "open": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1440
+        },
+        "close": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1440
+        }
       }
     },
     "MarketModel": {
@@ -53,30 +175,138 @@
         "slotMinutes",
         "defaultAggregation",
         "supportedAggregations",
-        "pageLimit"
+        "pageLimit",
+        "tradingDays"
       ],
       "properties": {
-        "id": { "type": "string", "minLength": 1 },
-        "timeZone": { "type": "string", "minLength": 1 },
-        "dayBoundary": { "$ref": "#/$defs/DayBoundary" },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "timeZone": {
+          "type": "string",
+          "minLength": 1
+        },
+        "dayBoundary": {
+          "$ref": "#/$defs/DayBoundary"
+        },
         "sessions": {
           "type": "array",
           "minItems": 1,
-          "items": { "$ref": "#/$defs/SessionRange" }
+          "items": {
+            "$ref": "#/$defs/SessionRange"
+          }
         },
-        "slotMinutes": { "type": "integer", "minimum": 1 },
-        "defaultAggregation": { "$ref": "#/$defs/AggregationId" },
+        "slotMinutes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "defaultAggregation": {
+          "$ref": "#/$defs/BarAggregation"
+        },
         "supportedAggregations": {
           "type": "array",
           "minItems": 1,
           "uniqueItems": true,
-          "items": { "$ref": "#/$defs/AggregationId" }
+          "items": {
+            "$ref": "#/$defs/BarAggregation"
+          }
         },
-        "pageLimit": { "type": "integer", "minimum": 1 },
+        "pageLimit": {
+          "type": "integer",
+          "minimum": 1
+        },
         "tradingDays": {
           "type": "array",
           "uniqueItems": true,
-          "items": { "type": "integer", "minimum": 0, "maximum": 6 }
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 6
+          }
+        }
+      }
+    },
+    "BarCapability": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "periods",
+        "adjustments"
+      ],
+      "properties": {
+        "periods": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/KLinePeriod"
+          }
+        },
+        "adjustments": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/KLineAdjustment"
+          }
+        },
+        "maxBarsPerRequest": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "TimeShareRangeCapability": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "maxTradingDays"
+      ],
+      "properties": {
+        "maxTradingDays": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "FootprintCapability": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "history",
+        "live"
+      ],
+      "properties": {
+        "history": {
+          "type": "boolean"
+        },
+        "live": {
+          "type": "boolean"
+        }
+      }
+    },
+    "InstrumentCapabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "bars",
+        "tradingCalendar",
+        "timeShare"
+      ],
+      "properties": {
+        "bars": {
+          "$ref": "#/$defs/BarCapability"
+        },
+        "tradingCalendar": {
+          "type": "boolean"
+        },
+        "timeShare": {
+          "type": "boolean"
+        },
+        "timeShareRange": {
+          "$ref": "#/$defs/TimeShareRangeCapability"
+        },
+        "footprint": {
+          "$ref": "#/$defs/FootprintCapability"
         }
       }
     },
@@ -85,79 +315,77 @@
       "additionalProperties": false,
       "required": [
         "instrumentTypes",
-        "bars",
         "aggregations",
         "liveBars",
-        "tradingCalendar"
+        "timeShare"
       ],
       "properties": {
         "instrumentTypes": {
           "type": "array",
-          "items": { "$ref": "#/$defs/InstrumentType" }
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/InstrumentType"
+          }
         },
         "bars": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["periods", "adjustments"],
-          "properties": {
-            "periods": { "type": "array", "minItems": 1, "items": { "type": "string" } },
-            "adjustments": { "type": "array", "minItems": 1, "items": { "type": "string" } },
-            "maxBarsPerRequest": { "type": "integer", "minimum": 1 }
-          }
+          "$ref": "#/$defs/BarCapability"
         },
         "aggregations": {
           "type": "array",
           "minItems": 1,
-          "items": { "$ref": "#/$defs/AggregationId" }
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/BarAggregation"
+          }
         },
-        "liveBars": { "type": "boolean" },
-        "tradingCalendar": { "type": "boolean" }
+        "liveBars": {
+          "type": "boolean"
+        },
+        "timeShare": {
+          "type": "boolean"
+        },
+        "timeShareRange": {
+          "$ref": "#/$defs/TimeShareRangeCapability"
+        },
+        "footprint": {
+          "$ref": "#/$defs/FootprintCapability"
+        }
       }
     },
     "ProbeData": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["protocolVersion", "status", "checkedAt", "marketModels", "capabilities"],
+      "required": [
+        "protocolVersion",
+        "status",
+        "checkedAt",
+        "marketModels",
+        "capabilities"
+      ],
       "properties": {
-        "protocolVersion": { "$ref": "#/$defs/ProtocolVersion" },
-        "status": { "enum": ["online", "degraded", "offline"] },
-        "checkedAt": { "type": "integer", "description": "毫秒时间戳。" },
-        "latencyMs": { "type": "number", "minimum": 0 },
-        "message": { "type": "string" },
-        "alignment": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["enabled", "anchor"],
-          "properties": {
-            "enabled": { "type": "boolean" },
-            "anchor": { "enum": ["utc", "off"] },
-            "serverOffsetMinutes": { "type": ["integer", "null"] },
-            "offsetMeasured": { "type": "boolean" }
-          }
+        "protocolVersion": {
+          "$ref": "#/$defs/ProtocolVersion"
+        },
+        "status": {
+          "$ref": "#/$defs/MarketDataStatus"
+        },
+        "checkedAt": {
+          "type": "integer",
+          "description": "探测时间戳（毫秒）。"
+        },
+        "message": {
+          "type": "string"
         },
         "marketModels": {
           "type": "array",
           "minItems": 1,
-          "items": { "$ref": "#/$defs/MarketModel" }
-        },
-        "capabilities": { "$ref": "#/$defs/SourceCapabilities" }
-      }
-    },
-    "InstrumentCapabilities": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["bars"],
-      "properties": {
-        "bars": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["periods", "adjustments"],
-          "properties": {
-            "periods": { "type": "array", "items": { "type": "string" } },
-            "adjustments": { "type": "array", "items": { "type": "string" } }
+          "items": {
+            "$ref": "#/$defs/MarketModel"
           }
         },
-        "tradingCalendar": { "type": "boolean" }
+        "capabilities": {
+          "$ref": "#/$defs/SourceCapabilities"
+        }
       }
     },
     "InstrumentDescriptor": {
@@ -175,60 +403,196 @@
         "capabilities"
       ],
       "properties": {
-        "id": { "type": "string" },
-        "sourceId": { "type": "string" },
-        "symbol": { "type": "string" },
-        "name": { "type": "string" },
-        "instrumentType": { "$ref": "#/$defs/InstrumentType" },
-        "exchange": { "type": "string" },
-        "marketModelId": { "type": "string", "minLength": 1 },
-        "providerRef": { "type": "object" },
-        "currency": { "type": "string" },
-        "tickSize": { "type": "number" },
-        "lotSize": { "type": "number" },
-        "capabilities": { "$ref": "#/$defs/InstrumentCapabilities" }
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sourceId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "symbol": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string"
+        },
+        "instrumentType": {
+          "$ref": "#/$defs/InstrumentType"
+        },
+        "exchange": {
+          "type": "string"
+        },
+        "marketModelId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "currency": {
+          "type": "string"
+        },
+        "tickSize": {
+          "type": "number",
+          "minimum": 0
+        },
+        "lotSize": {
+          "type": "number",
+          "minimum": 0
+        },
+        "volumeUnit": {
+          "$ref": "#/$defs/VolumeUnit"
+        },
+        "providerRef": {
+          "$ref": "#/$defs/ProviderRef"
+        },
+        "capabilities": {
+          "$ref": "#/$defs/InstrumentCapabilities"
+        }
       }
     },
     "InstrumentReference": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "symbol"],
+      "required": [
+        "id",
+        "providerRef"
+      ],
       "properties": {
-        "id": { "type": "string" },
-        "symbol": { "type": "string" },
-        "exchange": { "type": ["string", "null"] },
-        "providerRef": { "type": ["object", "null"] }
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "providerRef": {
+          "$ref": "#/$defs/ProviderRef"
+        }
+      }
+    },
+    "InstrumentSearchRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sourceId",
+        "keyword",
+        "limit"
+      ],
+      "properties": {
+        "sourceId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "keyword": {
+          "type": "string"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "instrumentTypes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/InstrumentType"
+          }
+        }
+      }
+    },
+    "InstrumentSearchData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "items"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/InstrumentDescriptor"
+          }
+        }
       }
     },
     "Bar": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["timestamp", "open", "high", "low", "close", "volume"],
+      "required": [
+        "timestamp",
+        "open",
+        "high",
+        "low",
+        "close"
+      ],
       "properties": {
-        "timestamp": { "type": "integer", "description": "毫秒时间戳。" },
-        "open": { "type": "number" },
-        "high": { "type": "number" },
-        "low": { "type": "number" },
-        "close": { "type": "number" },
-        "volume": { "type": "number" },
-        "turnover": { "type": "number" }
+        "timestamp": {
+          "type": "integer",
+          "description": "K 线起始时间，UTC 毫秒戳。"
+        },
+        "open": {
+          "type": "number"
+        },
+        "high": {
+          "type": "number"
+        },
+        "low": {
+          "type": "number"
+        },
+        "close": {
+          "type": "number"
+        },
+        "volume": {
+          "type": "number"
+        },
+        "turnover": {
+          "type": "number"
+        },
+        "amplitude": {
+          "type": "number"
+        },
+        "changePercent": {
+          "type": "number"
+        },
+        "changeAmount": {
+          "type": "number"
+        },
+        "turnoverRate": {
+          "type": "number"
+        }
       }
     },
     "BarsRequest": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["sourceId", "instrument", "period", "adjustment", "limit"],
+      "required": [
+        "sourceId",
+        "instrument",
+        "period",
+        "adjustment",
+        "aggregation",
+        "limit"
+      ],
       "properties": {
-        "sourceId": { "type": "string" },
-        "instrument": { "$ref": "#/$defs/InstrumentReference" },
-        "period": { "type": "string" },
-        "adjustment": { "type": "string" },
-        "aggregation": { "$ref": "#/$defs/AggregationId" },
-        "limit": { "type": "integer", "minimum": 1 },
+        "sourceId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "instrument": {
+          "$ref": "#/$defs/InstrumentReference"
+        },
+        "period": {
+          "$ref": "#/$defs/KLinePeriod"
+        },
+        "adjustment": {
+          "$ref": "#/$defs/KLineAdjustment"
+        },
+        "aggregation": {
+          "$ref": "#/$defs/BarAggregation"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1
+        },
         "beforeTimestamp": {
           "type": "integer",
           "minimum": 0,
-          "description": "排他上界，毫秒。省略表示从最新一根开始。"
+          "description": "分页上界，不含该时间戳；省略表示取最新一页。"
         }
       }
     },
@@ -236,51 +600,712 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "instrumentId",
-        "period",
-        "adjustment",
-        "aggregation",
-        "timezone",
-        "volumeUnit",
         "items",
         "olderData"
       ],
       "properties": {
-        "instrumentId": { "type": "string" },
-        "period": { "type": "string" },
-        "adjustment": { "type": "string" },
-        "aggregation": { "$ref": "#/$defs/AggregationId" },
-        "timezone": { "type": "string" },
-        "volumeUnit": { "type": "string" },
-        "items": { "type": "array", "items": { "$ref": "#/$defs/Bar" } },
-        "olderData": { "$ref": "#/$defs/OlderDataStatus" }
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Bar"
+          }
+        },
+        "olderData": {
+          "$ref": "#/$defs/OlderDataStatus"
+        }
+      }
+    },
+    "TradingCalendarRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sourceId",
+        "instrument",
+        "period",
+        "adjustment",
+        "aggregation",
+        "anchorTimestamp",
+        "count"
+      ],
+      "properties": {
+        "sourceId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "instrument": {
+          "$ref": "#/$defs/InstrumentReference"
+        },
+        "period": {
+          "$ref": "#/$defs/KLinePeriod"
+        },
+        "adjustment": {
+          "$ref": "#/$defs/KLineAdjustment"
+        },
+        "aggregation": {
+          "$ref": "#/$defs/BarAggregation"
+        },
+        "anchorTimestamp": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "TradingCalendarData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "futureTimestamps"
+      ],
+      "properties": {
+        "futureTimestamps": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "TimeShareRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sourceId",
+        "instrument",
+        "tradingDate"
+      ],
+      "properties": {
+        "sourceId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "instrument": {
+          "$ref": "#/$defs/InstrumentReference"
+        },
+        "tradingDate": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "品种交易时区内的 YYYY-MM-DD 交易日。"
+        }
+      }
+    },
+    "TimeShareItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "timestamp",
+        "price",
+        "average"
+      ],
+      "properties": {
+        "timestamp": {
+          "type": "integer"
+        },
+        "price": {
+          "type": "number"
+        },
+        "average": {
+          "type": "number"
+        },
+        "volume": {
+          "type": "number"
+        },
+        "amount": {
+          "type": "number"
+        }
+      }
+    },
+    "TimeShareData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "preClose",
+        "items"
+      ],
+      "properties": {
+        "preClose": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TimeShareItem"
+          }
+        }
+      }
+    },
+    "TimeShareRangeRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sourceId",
+        "instrument",
+        "endTradingDate",
+        "days"
+      ],
+      "properties": {
+        "sourceId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "instrument": {
+          "$ref": "#/$defs/InstrumentReference"
+        },
+        "endTradingDate": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "days": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "TimeShareDay": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tradingDate",
+        "preClose",
+        "items"
+      ],
+      "properties": {
+        "tradingDate": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "preClose": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TimeShareItem"
+          }
+        }
+      }
+    },
+    "TimeShareRangeData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "days",
+        "olderData"
+      ],
+      "properties": {
+        "days": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TimeShareDay"
+          }
+        },
+        "olderData": {
+          "$ref": "#/$defs/OlderDataStatus"
+        }
+      }
+    },
+    "FootprintRange": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from",
+        "to"
+      ],
+      "properties": {
+        "from": {
+          "type": "integer"
+        },
+        "to": {
+          "type": "integer"
+        }
+      }
+    },
+    "FootprintRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sourceId",
+        "instrument",
+        "rowSize",
+        "ranges"
+      ],
+      "properties": {
+        "sourceId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "instrument": {
+          "$ref": "#/$defs/InstrumentReference"
+        },
+        "rowSize": {
+          "type": "string",
+          "minLength": 1
+        },
+        "ranges": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/FootprintRange"
+          }
+        }
+      }
+    },
+    "FootprintCell": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tier",
+        "price",
+        "bid",
+        "ask",
+        "bidTurnover",
+        "askTurnover"
+      ],
+      "properties": {
+        "tier": {
+          "type": "string",
+          "minLength": 1
+        },
+        "price": {
+          "type": "string",
+          "minLength": 1
+        },
+        "bid": {
+          "type": "string"
+        },
+        "ask": {
+          "type": "string"
+        },
+        "bidTurnover": {
+          "type": "string"
+        },
+        "askTurnover": {
+          "type": "string"
+        }
+      }
+    },
+    "FootprintBar": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "timestamp",
+        "cells"
+      ],
+      "properties": {
+        "timestamp": {
+          "type": "integer"
+        },
+        "cells": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FootprintCell"
+          }
+        }
+      }
+    },
+    "FootprintData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "bars"
+      ],
+      "properties": {
+        "bars": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FootprintBar"
+          }
+        }
+      }
+    },
+    "ErrorBody": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "message"
+      ],
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/ProtocolErrorCode"
+        },
+        "message": {
+          "type": "string"
+        },
+        "retryable": {
+          "type": "boolean"
+        },
+        "retryAfterMs": {
+          "type": "integer",
+          "minimum": 0
+        }
       }
     },
     "SuccessEnvelope": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["data", "requestId"],
+      "required": [
+        "data",
+        "requestId"
+      ],
       "properties": {
-        "data": { "type": "object" },
-        "requestId": { "type": "string" }
+        "data": {},
+        "requestId": {
+          "type": "string"
+        }
       }
     },
     "ErrorEnvelope": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["error", "requestId"],
+      "required": [
+        "error",
+        "requestId"
+      ],
       "properties": {
         "error": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["code", "message"],
-          "properties": {
-            "code": { "type": "string" },
-            "message": { "type": "string" }
+          "$ref": "#/$defs/ErrorBody"
+        },
+        "requestId": {
+          "type": "string"
+        }
+      }
+    },
+    "StreamBar": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "timestamp",
+        "open",
+        "high",
+        "low",
+        "close"
+      ],
+      "properties": {
+        "timestamp": {
+          "type": "integer"
+        },
+        "open": {
+          "type": "number"
+        },
+        "high": {
+          "type": "number"
+        },
+        "low": {
+          "type": "number"
+        },
+        "close": {
+          "type": "number"
+        },
+        "volume": {
+          "type": "number"
+        },
+        "turnover": {
+          "type": "number"
+        }
+      }
+    },
+    "StreamQuote": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "last",
+        "prevClose",
+        "timestamp"
+      ],
+      "properties": {
+        "last": {
+          "type": "number"
+        },
+        "prevClose": {
+          "type": "number"
+        },
+        "timestamp": {
+          "type": "integer"
+        }
+      }
+    },
+    "HelloFrame": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "seq",
+        "ts",
+        "instruments",
+        "snapshotSize"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "hello"
+          ]
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ts": {
+          "type": "integer"
+        },
+        "instruments": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
           }
         },
-        "requestId": { "type": "string" }
+        "snapshotSize": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "period": {
+          "$ref": "#/$defs/KLinePeriod"
+        },
+        "adjustment": {
+          "$ref": "#/$defs/KLineAdjustment"
+        },
+        "aggregation": {
+          "$ref": "#/$defs/BarAggregation"
+        }
       }
+    },
+    "SnapshotFrame": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "seq",
+        "ts",
+        "instrumentId",
+        "bars"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "snapshot"
+          ]
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ts": {
+          "type": "integer"
+        },
+        "instrumentId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "bars": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StreamBar"
+          }
+        }
+      }
+    },
+    "BarFrame": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "seq",
+        "ts",
+        "instrumentId",
+        "state",
+        "bar"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "bar"
+          ]
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ts": {
+          "type": "integer"
+        },
+        "instrumentId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "state": {
+          "enum": [
+            "forming",
+            "closed"
+          ]
+        },
+        "bar": {
+          "$ref": "#/$defs/StreamBar"
+        }
+      }
+    },
+    "QuoteFrame": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "seq",
+        "ts",
+        "instrumentId",
+        "quote"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "quote"
+          ]
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ts": {
+          "type": "integer"
+        },
+        "instrumentId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "quote": {
+          "$ref": "#/$defs/StreamQuote"
+        }
+      }
+    },
+    "StatusFrame": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "seq",
+        "ts",
+        "instrumentId",
+        "status"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "status"
+          ]
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ts": {
+          "type": "integer"
+        },
+        "instrumentId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "$ref": "#/$defs/StreamStatus"
+        },
+        "detail": {
+          "type": "string"
+        }
+      }
+    },
+    "PingFrame": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "seq",
+        "ts"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "ping"
+          ]
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ts": {
+          "type": "integer"
+        }
+      }
+    },
+    "ErrorFrame": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "seq",
+        "ts",
+        "code",
+        "message",
+        "retryable"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "error"
+          ]
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ts": {
+          "type": "integer"
+        },
+        "code": {
+          "$ref": "#/$defs/StreamErrorCode"
+        },
+        "message": {
+          "type": "string"
+        },
+        "retryable": {
+          "type": "boolean"
+        },
+        "instrumentId": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "StreamFrame": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/HelloFrame"
+        },
+        {
+          "$ref": "#/$defs/SnapshotFrame"
+        },
+        {
+          "$ref": "#/$defs/BarFrame"
+        },
+        {
+          "$ref": "#/$defs/QuoteFrame"
+        },
+        {
+          "$ref": "#/$defs/StatusFrame"
+        },
+        {
+          "$ref": "#/$defs/PingFrame"
+        },
+        {
+          "$ref": "#/$defs/ErrorFrame"
+        }
+      ]
     }
   }
 }

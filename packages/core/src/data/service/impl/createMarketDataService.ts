@@ -311,8 +311,7 @@ export function createMarketDataService(options: MarketDataServiceOptions): Mark
     const provider = options.registry.get(spec.instrument.source)
     return (
       provider?.source.liveBars === true &&
-      options.registry.getConfig(spec.instrument.source).enabled &&
-      spec.instrument.capabilities.liveBars !== false
+      options.registry.getConfig(spec.instrument.source).enabled
     )
   }
 

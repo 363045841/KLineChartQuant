@@ -103,7 +103,7 @@ export function parseStreamFrame(value: unknown): StreamFrame {
       return {
         ...envelope,
         type,
-        instruments: instruments as ReadonlyArray<string>,
+        instruments: [...instruments] as string[],
         snapshotSize,
         ...readSerial(raw),
       }

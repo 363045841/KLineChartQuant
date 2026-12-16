@@ -13,7 +13,7 @@ const instrument: InstrumentDescriptor = {
   name: 'BTC / USDT',
   instrumentType: 'crypto',
   exchange: 'BINANCE',
-  capabilities: { bars: { periods: ['1'], adjustments: ['none'] }, liveBars: true },
+  capabilities: { bars: { periods: ['1'], adjustments: ['none'] }, tradingCalendar: false, timeShare: false },
 }
 
 const rule: AlertRule = {
