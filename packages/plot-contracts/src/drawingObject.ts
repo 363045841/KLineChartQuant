@@ -1,5 +1,11 @@
 /** 公共图形构造入口：手绘文档和脚本 API 统一补齐对象与样式。 */
-import type { DrawingObject, DrawingObjectStore, DrawingPatch, DrawingStyle } from './drawing.js'
+import type {
+  DrawingObject,
+  DrawingObjectStore,
+  DrawingPatch,
+  DrawingStyle,
+  PriceActionOrigin,
+} from './drawing.js'
 
 /** 对象构造输入；可见性、参数与周期可见性由构造层补默认值，样式仍由调用方给全。 */
 export type DrawingObjectInput = Omit<DrawingObject, 'visible' | 'params' | 'style'> & {
@@ -41,7 +47,15 @@ function snapshotDrawingObject(input: DrawingObject): DrawingObject {
       : { timeframeVisibility: { ...input.timeframeVisibility } }),
     style: { ...input.style },
     ...(input.text === undefined ? {} : { text: { ...input.text } }),
+    ...(input.priceActionOrigin === undefined
+      ? {}
+      : { priceActionOrigin: clonePriceActionOrigin(input.priceActionOrigin) }),
   }
+}
+
+/** 来源快照只含原始值，复制一层即与调用方输入断开引用。 */
+function clonePriceActionOrigin(origin: PriceActionOrigin): PriceActionOrigin {
+  return { ...origin }
 }
 
 /** 应用声明的 patch：undefined 字段保持原值，style 按字段合并，labels 整体替换。 */

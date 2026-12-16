@@ -232,6 +232,54 @@ export type TimeframeVisibility =
 
 export type DrawingTimeframeVisibility = TimeframeVisibility
 
+/** 形成时固化下来的来源周期、方向与区间；切换显示周期时不再用当前周期 K 线重算。 */
+export type PriceActionOriginKind = 'fair-value-gap' | 'order-block' | 'liquidity'
+
+/** 公允价值缺口的来源快照：方向、上下沿与形成时间都在来源周期确定。 */
+export interface FairValueGapOrigin {
+  readonly kind: 'fair-value-gap'
+  /** 创建时的来源周期标识。 */
+  readonly period: string
+  /** 形成左边界对应来源 K 线的开盘时间（毫秒）。 */
+  readonly startTime: number
+  /** 形成完成后第一根源 K 线的开盘时间（毫秒）；生命周期只从这里开始判断。 */
+  readonly activeFrom: number
+  readonly bull: boolean
+  readonly top: number
+  readonly bottom: number
+}
+
+/** 订单块的来源快照：保存信号 K 线 OHLC，以便切换 range 时仍能重算上下沿。 */
+export interface OrderBlockOrigin {
+  readonly kind: 'order-block'
+  readonly period: string
+  /** 信号 K 线的开盘时间（毫秒）。 */
+  readonly startTime: number
+  /** 信号 K 线后一根来源 K 线的开盘时间（毫秒）。 */
+  readonly activeFrom: number
+  readonly open: number
+  readonly high: number
+  readonly low: number
+  readonly close: number
+}
+
+/** 流动性的来源快照：保存信号 K 线 OHLC，以便切换 high/low 时仍能取得价位。 */
+export interface LiquidityOrigin {
+  readonly kind: 'liquidity'
+  readonly period: string
+  /** 信号 K 线的开盘时间（毫秒）。 */
+  readonly startTime: number
+  /** 信号 K 线后一根来源 K 线的开盘时间（毫秒）。 */
+  readonly activeFrom: number
+  readonly open: number
+  readonly high: number
+  readonly low: number
+  readonly close: number
+}
+
+/** 价格行为绘图的来源快照；缺省表示旧图元，回退到当前周期重算。 */
+export type PriceActionOrigin = FairValueGapOrigin | OrderBlockOrigin | LiquidityOrigin
+
 /** 唯一图形模型；ownerId 存在时归指标管理，不参与用户交互及历史。 */
 export type DrawingObject<TParams = Record<string, unknown>> = {
   id: string
@@ -255,6 +303,8 @@ export type DrawingObject<TParams = Record<string, unknown>> = {
   extend?: LineExtend
   /** Box 和 Label 的文字由公共 Text 图元绘制。 */
   text?: DrawingText
+  /** 价格行为图元创建时固化的来源快照；缺省表示旧图元，按旧逻辑回退。 */
+  priceActionOrigin?: PriceActionOrigin
 }
 
 /**

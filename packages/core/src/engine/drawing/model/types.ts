@@ -7,12 +7,13 @@
 
 import type {
   DrawingLabels,
-  DrawingText,
   DrawingPatch,
+  DrawingText,
   DrawingTimeframeVisibility,
 } from '@363045841yyt/klinechart-plot-contracts'
 import type { DrawingStyle } from '@/foundation/plugin/index.js'
 import type { SettingsPatch, SettingsReading } from '@/foundation/settings/index.js'
+import type { KLineData } from '@/foundation/types/price.js'
 import type { DrawingStateModule } from '../../state/drawingState.js'
 import type { DrawingHistoryDocumentPort } from '../history/types.js'
 import type {
@@ -77,12 +78,16 @@ export interface UpdateDrawingPatch extends Omit<DrawingPatch, 'anchors'> {
 /** DrawingStyle 的字段名；由公共契约统一拥有。 */
 export type { DrawingStyleKey } from '@363045841yyt/klinechart-plot-contracts'
 
-/** 绘图文档只依赖稳定领域值，不依赖当前周期的行情索引。 */
+/** 绘图文档只依赖稳定领域值；来源快照捕获按当前周期 K 线进行一次。 */
 export interface DrawingDocumentDependencies {
   readonly drawingState: DrawingStateModule
   readonly hasPaneId: (paneId: string) => boolean
   readonly getWorkspaceId: () => DrawingWorkspaceId
   readonly getSymbolKey: () => string | undefined
+  /** 当前显示周期；价格行为来源快照记录创建时的来源周期。 */
+  readonly getCurrentPeriod: () => string
+  /** 当前周期的 K 线序列；来源快照从中定位锚点与形成区间。 */
+  readonly getCurrentSeries: () => readonly KLineData[]
 }
 
 /** 克隆一个图元所需的源快照与目标锚点；源快照可以已不在文档中。 */

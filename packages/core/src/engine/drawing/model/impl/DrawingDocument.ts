@@ -1,6 +1,6 @@
 /** 绘图文档领域服务：为用户交互与 Agent 提供统一的已确认图元 CRUD。 */
 
-import type { DrawingObjectInput } from '@363045841yyt/klinechart-plot-contracts'
+import type { DrawingObjectInput, PriceActionOrigin } from '@363045841yyt/klinechart-plot-contracts'
 import { applyDrawingPatch, createDrawingObjectApi } from '@363045841yyt/klinechart-plot-contracts'
 import { DRAWING_ERROR_CODES, GENERIC_ERROR_CODES, KLineChartError } from '@/errors.js'
 import { batch } from '@/foundation/reactivity/signal.js'
@@ -9,6 +9,7 @@ import type { SettingsPatch, SettingsReading } from '@/foundation/settings/index
 import { generateUUID } from '@/foundation/utils/uuid.js'
 import type { DrawingDocumentSnapshot } from '../../history/types.js'
 import { PREVIEW_ID } from '../../session/impl/DrawingSessionOverlay.js'
+import { capturePriceActionOrigin, isPriceActionKind } from '../../shape/priceActionOrigin.js'
 import { requireDrawingType } from '../../shape/registry.js'
 import type { AnchorStorage } from '../../shape/types.js'
 import type { DrawingKind, DrawingObject, PersistedDrawingAnchor } from '../../types.js'
@@ -136,8 +137,7 @@ export class DrawingDocument {
       )
     }
     const anchors = this.resolveAnchors(input.kind, input.anchors)
-    return this.createAndSelect([
-      normalizeCurrentDrawing({
+    const normalized = normalizeCurrentDrawing({
         id: `drawing-${generateUUID()}`,
         kind: input.kind,
         paneId: input.paneId,
@@ -154,8 +154,8 @@ export class DrawingDocument {
         labels: input.labels,
         ...(input.text === undefined ? {} : { text: input.text }),
         style: { ...input.style },
-      }),
-    ])[0]!
+      })
+    return this.createAndSelect([this.withCapturedOrigin(normalized)])[0]!
   }
 
   /** 克隆整组图元的唯一实现；源快照可以已不在文档中，供复制、粘贴与拖拽复制共用。 */
@@ -170,7 +170,7 @@ export class DrawingDocument {
       if (!this.dependencies.hasPaneId(source.paneId)) return Object.freeze([])
       if (!this.hasValidAnchors(source, anchors)) return Object.freeze([])
       const copy = this.objects.clone(source)
-      copies.push({
+      copies.push(this.withCapturedOrigin({
         ...copy,
         visible: true,
         locked: false,
@@ -180,7 +180,7 @@ export class DrawingDocument {
           ...anchor,
           id: copy.anchors[anchorIndex]!.id,
         })),
-      })
+      }))
     }
     return this.createAndSelect(copies)
   }
@@ -195,7 +195,7 @@ export class DrawingDocument {
       !areAnchorsIdentical(current.anchors, drawing.anchors)
     )
       return null
-    return this.writeDrawing(drawing)
+    return this.writeDrawing(drawing, current)
   }
 
   /** 将外部声明式 patch 转换为完整模型快照后提交；移动被锁时只拒绝锚点 patch。 */
@@ -206,12 +206,59 @@ export class DrawingDocument {
     if (isDrawingMovementLocked(current, globalLocked) && patch.anchors !== undefined) return null
     const anchors =
       patch.anchors === undefined ? undefined : this.resolveAnchorsForUpdate(id, patch.anchors)
-    return this.writeDrawing(applyDrawingPatch(current, { ...patch, anchors }))
+    return this.writeDrawing(applyDrawingPatch(current, { ...patch, anchors }), current)
+  }
+
+  /** 捕获当前锚点对应的来源快照；锚点附近无缺口或当前没有可用 K 线时返回 undefined。 */
+  private captureOrigin(drawing: DrawingObject): PriceActionOrigin | undefined {
+    if (!isPriceActionKind(drawing.kind)) return undefined
+    const anchor = drawing.anchors[0]
+    if (!anchor || anchor.type === 'horizontal' || anchor.type === 'vertical') return undefined
+    const rawTime = anchor.time
+    if (rawTime === undefined) return undefined
+    const anchorTime = typeof rawTime === 'string' ? Date.parse(rawTime) : rawTime
+    if (!Number.isFinite(anchorTime)) return undefined
+    return capturePriceActionOrigin({
+      kind: drawing.kind,
+      period: this.dependencies.getCurrentPeriod(),
+      bars: this.dependencies.getCurrentSeries(),
+      anchorTime,
+      params: drawing.params,
+    }) ?? undefined
+  }
+
+  /** 去掉不再成立的来源快照；无快照的旧图元继续走当前周期重算回退。 */
+  private withoutOrigin(drawing: DrawingObject): DrawingObject {
+    const { priceActionOrigin: _stale, ...rest } = drawing
+    return rest
+  }
+
+  /** 创建或重新定位后按当前显示周期与序列重新捕获来源快照。 */
+  private withCapturedOrigin(drawing: DrawingObject): DrawingObject {
+    if (!isPriceActionKind(drawing.kind)) return drawing
+    const origin = this.captureOrigin(drawing)
+    return origin === undefined ? this.withoutOrigin(drawing) : { ...drawing, priceActionOrigin: origin }
+  }
+
+  /**
+   * 更新已有图元时解析来源快照。
+   *
+   * 锚点未变时保留来源快照（样式、可见性、延伸、range 或 side 的改动不重算）；
+   * 锚点变化时按当前显示周期重新捕获，捕获不到则去掉旧快照回退旧行为。
+   */
+  private resolveOriginForUpdate(next: DrawingObject, previous: DrawingObject): DrawingObject {
+    if (!isPriceActionKind(next.kind)) return next
+    if (areAnchorsIdentical(previous.anchors, next.anchors)) {
+      const origin = next.priceActionOrigin ?? previous.priceActionOrigin
+      return origin === undefined ? this.withoutOrigin(next) : { ...next, priceActionOrigin: origin }
+    }
+    return this.withCapturedOrigin(next)
   }
 
   /** 无策略的原子快照写入，仅校验 id/kind/pane 匹配；参数与标签统一归一化。 */
-  private writeDrawing(drawing: DrawingObject): DrawingObject | null {
-    return this.objects.update(normalizeCurrentDrawing(drawing))
+  private writeDrawing(drawing: DrawingObject, previous: DrawingObject): DrawingObject | null {
+    const normalized = normalizeCurrentDrawing(drawing)
+    return this.objects.update(this.resolveOriginForUpdate(normalized, previous))
   }
 
   /** 提交交互层已解析的拖拽锚点，不再转换为外部声明式输入。 */
@@ -239,7 +286,10 @@ export class DrawingDocument {
     for (const update of updates) {
       const drawing = drawings.find((item) => item.id === update.id)
       if (!drawing || !this.hasValidAnchors(drawing, update.anchors)) return Object.freeze([])
-      updatedById.set(drawing.id, { ...drawing, anchors: [...update.anchors] })
+      updatedById.set(
+        drawing.id,
+        this.resolveOriginForUpdate({ ...drawing, anchors: [...update.anchors] }, drawing),
+      )
     }
 
     return this.objects.updateMany(ids.map((id) => updatedById.get(id)!))
@@ -277,7 +327,11 @@ export class DrawingDocument {
       const globalLocked = this.dependencies.drawingState.readonly.globalDrawingLock.peek()
       if (drawings.some((drawing) => isDrawingMovementLocked(drawing, globalLocked))) return Object.freeze([])
     }
-    return this.objects.updateMany(drawings.map((drawing) => applyDrawingSettings(drawing, patch)))
+    return this.objects.updateMany(
+      drawings.map((drawing) =>
+        this.resolveOriginForUpdate(applyDrawingSettings(drawing, patch), drawing),
+      ),
+    )
   }
 
   /**

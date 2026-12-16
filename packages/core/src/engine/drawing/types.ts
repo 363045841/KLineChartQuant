@@ -22,8 +22,13 @@ export type {
   DrawingObject,
   DrawingTimeframeVisibility,
   DrawingWorkspaceId,
+  FairValueGapOrigin,
+  LiquidityOrigin,
+  OrderBlockOrigin,
   PersistedDrawingAnchor,
   PointDrawingAnchor,
+  PriceActionOrigin,
+  PriceActionOriginKind,
 } from '@363045841yyt/klinechart-plot-contracts'
 
 /** 当前帧或交互会话使用的已解析锚点；用户文档持久化时间，脚本结果可以显式使用索引。 */

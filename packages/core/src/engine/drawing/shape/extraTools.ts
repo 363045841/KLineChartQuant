@@ -23,10 +23,21 @@ import {
   projectPoint,
   projectPoints,
 } from './base.js'
-import { defineParams } from './params.js'
-import { DRAWING_SETTING_TAB } from './settings.js'
+import { extendRay } from './geometryHelpers.js'
 import { MagnifierType } from './magnifier.js'
-import { FixedRangeVpType } from './volumeProfile.js'
+import { defineParams } from './params.js'
+import {
+  blockState,
+  evaluateBlockEvents,
+  evaluateGapEvents,
+  evaluateLiquidityEvents,
+  gapState,
+  liquidityLevel,
+  liquidityState,
+  orderBlockRange,
+  type PriceActionBar,
+} from './priceAction.js'
+import { DRAWING_SETTING_TAB } from './settings.js'
 import type {
   AnchorSpec,
   DrawingProjection,
@@ -36,13 +47,22 @@ import type {
   StyleSpec,
   TypedParamsCodec,
 } from './types.js'
-import { extendRay } from './geometryHelpers.js'
-import {
-  blockState,
-  gapState,
-  liquidityState,
-  type PriceActionBar,
-} from './priceAction.js'
+import { FixedRangeVpType } from './volumeProfile.js'
+
+/** 当前周期第一根不早于来源形成完成时间（activeFrom）的 K 线下标。 */
+function firstBarFrom(
+  bars: ReadonlyArray<{ readonly timestamp: number }>,
+  activeFrom: number,
+): number {
+  let low = 0
+  let high = bars.length
+  while (low < high) {
+    const middle = (low + high) >> 1
+    if (bars[middle]!.timestamp < activeFrom) low = middle + 1
+    else high = middle
+  }
+  return low
+}
 
 /** 单锚点工具的锚点索引。 */
 function anchorIndex(drawing: ResolvedDrawingObject): number | null {
@@ -278,8 +298,34 @@ abstract class CandleZoneBase extends BaseDrawingType {
   }
 
   override extent(drawing: ResolvedDrawingObject): DrawingHorizontalExtent {
+    // 快照图元的形成区间与锚点可能相隔多个当前周期槽位，不能按锚点索引裁掉。
+    if (drawing.priceActionOrigin !== undefined) return { start: null, end: null }
     const index = anchorIndex(drawing)
     return { start: index === null ? null : index - 1, end: null }
+  }
+
+  /** 来源形成左边界：startTime 映射到当前连续索引后保留半根 K 线的左缘处理。 */
+  protected originLeftEdge(projection: DrawingProjection, startTime: number): number {
+    const mapped = projection.timeToIndex?.(startTime)
+    let slot: number | undefined
+    if (mapped !== undefined && Number.isFinite(mapped)) slot = mapped
+    else {
+      let nearest = -1
+      let best = Infinity
+      for (const [index, bar] of projection.seriesData.entries()) {
+        const diff = Math.abs(bar.timestamp - startTime)
+        if (diff < best) {
+          best = diff
+          nearest = index
+        }
+      }
+      if (nearest >= 0) slot = nearest
+    }
+    if (slot === undefined) return Number.NaN
+    const x = projection.xOf(slot)
+    if (!Number.isFinite(x)) return x
+    const previousX = projection.xOf(slot - 1)
+    return Number.isFinite(previousX) ? x - Math.abs(x - previousX) / 2 : x
   }
 
   /** 区间左边界：起始蜡烛的中点。 */
@@ -311,12 +357,13 @@ abstract class CandleZoneBase extends BaseDrawingType {
     start: number,
     end: number | null,
     reversal?: { start: number; end: number | null },
+    left = this.leftEdge(projection, bars, start),
   ): ShapeGeometry {
     const top = projection.yOf(state.top)
     const bottom = projection.yOf(state.bottom)
     const color = String(state.bull ? params.upColor : params.downColor)
     const base = zoneGeometry(
-      this.leftEdge(projection, bars, start), this.rightEdge(projection, bars, end), top, bottom,
+      left, this.rightEdge(projection, bars, end), top, bottom,
       end !== null && params.fade === true ? withAlpha(color, 0.3) : color,
       params.border === true, params.midline === true ? projection.yOf(state.mid) : null,
     )
@@ -412,8 +459,23 @@ class FairValueGapType extends CandleZoneBase {
   }
 
   override geometry(drawing: ResolvedDrawingObject, projection: DrawingProjection): ShapeGeometry | null {
-    const index = anchorIndex(drawing)
+    const origin = drawing.priceActionOrigin
     const bars = projection.seriesData
+    if (origin?.kind === 'fair-value-gap') {
+      const range = { bull: origin.bull, top: origin.top, bottom: origin.bottom }
+      const events = evaluateGapEvents(bars, range, firstBarFrom(bars, origin.activeFrom))
+      const state = { ...range, mid: (range.top + range.bottom) / 2 }
+      const { params } = drawing
+      const end = params.extend === 'always'
+        ? null
+        : events[params.extend as 'tested' | 'half' | 'filled']
+      const reversal = params.inverse === true && params.extend === 'filled' && events.inverted !== null
+        ? { start: events.inverted, end: null } : undefined
+      const left = this.originLeftEdge(projection, origin.startTime)
+      if (!Number.isFinite(left)) return null
+      return this.area(projection, bars, state, params, 0, end, reversal, left)
+    }
+    const index = anchorIndex(drawing)
     if (index === null || !bars[index]) return null
     const state = gapState(bars, index)
     if (!state) return null
@@ -435,10 +497,24 @@ class OrderBlockType extends CandleZoneBase {
   }
 
   override geometry(drawing: ResolvedDrawingObject, projection: DrawingProjection): ShapeGeometry | null {
-    const index = anchorIndex(drawing)
+    const origin = drawing.priceActionOrigin
     const bars = projection.seriesData
-    if (index === null || !bars[index]) return null
     const { params } = drawing
+    if (origin?.kind === 'order-block') {
+      const range = orderBlockRange(origin, params.range === 'wick' ? 'wick' : 'body')
+      const events = evaluateBlockEvents(bars, range, firstBarFrom(bars, origin.activeFrom))
+      const state = { ...range, mid: (range.top + range.bottom) / 2 }
+      const end = params.extend === 'always'
+        ? null
+        : events[params.extend as 'tested' | 'half' | 'broken']
+      const reversal = params.breaker === true && params.extend === 'broken' && events.broken !== null && events.retest !== null
+        ? { start: events.broken, end: events.retest } : undefined
+      const left = this.originLeftEdge(projection, origin.startTime)
+      if (!Number.isFinite(left)) return null
+      return this.area(projection, bars, state, params, 0, end, reversal, left)
+    }
+    const index = anchorIndex(drawing)
+    if (index === null || !bars[index]) return null
     const state = blockState(bars, index, params.range === 'wick' ? 'wick' : 'body')
     if (!state) return null
     const end = params.extend === 'always' ? null : state[params.extend as 'tested' | 'half' | 'broken']
@@ -458,10 +534,31 @@ class LiquidityType extends CandleZoneBase {
   }
 
   override geometry(drawing: ResolvedDrawingObject, projection: DrawingProjection): ShapeGeometry | null {
-    const index = anchorIndex(drawing)
+    const origin = drawing.priceActionOrigin
     const bars = projection.seriesData
-    if (index === null || !bars[index]) return null
     const { params } = drawing
+    if (origin?.kind === 'liquidity') {
+      const level = liquidityLevel(origin, params.side === 'low' ? 'low' : 'high')
+      const events = evaluateLiquidityEvents(bars, level, firstBarFrom(bars, origin.activeFrom))
+      const end = params.extend === 'always'
+        ? null
+        : events[params.extend as 'swept' | 'broken']
+      const left = this.originLeftEdge(projection, origin.startTime)
+      if (!Number.isFinite(left)) return null
+      const right = this.rightEdge(projection, bars, end)
+      const y = projection.yOf(level.price)
+      const color = level.high ? String(params.upColor) : String(params.downColor)
+      return {
+        segments: [{
+          a: { x: left, y },
+          b: { x: right, y },
+          dashed: true,
+          style: { stroke: color },
+        }],
+      }
+    }
+    const index = anchorIndex(drawing)
+    if (index === null || !bars[index]) return null
     const state = liquidityState(bars, index, params.side === 'low' ? 'low' : 'high')
     if (!state) return null
     const end = params.extend === 'always' ? null : state[params.extend as 'swept' | 'broken']
