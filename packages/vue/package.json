@@ -52,7 +52,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "size": "node scripts/report-size.mjs",
-    "lint:publish": "publint --strict .",
+    "lint:publish": "publint --strict --pack false .",
     "prepublishOnly": "pnpm --dir ../.. build:product",
     "font:subset": "node scripts/build-font-subset.mjs"
   },
