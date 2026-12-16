@@ -3,8 +3,6 @@ import { describe, expect, it } from 'vitest'
 import {
   barsLimit,
   instrumentServes,
-  readInstrumentCapabilities,
-  readSourceCapabilities,
   sourceServes,
   supportedBarPeriods,
   supportsBars,
@@ -178,62 +176,5 @@ describe('supportedBarPeriods', () => {
 
   it('品种没有 K 线能力时为空', () => {
     expect(supportedBarPeriods({ source, instrument: {} }, 'none')).toEqual([])
-  })
-})
-
-describe('声明校验', () => {
-  const validSource = {
-    instrumentTypes: ['stock'],
-    aggregations: ['original'],
-    liveBars: false,
-    timeShare: false,
-  }
-  it.each<{ name: string; value: unknown }>([
-    { name: '旧方言 assetClasses', value: { assetClasses: ['stock'] } },
-    { name: '缺少 instrumentTypes', value: { aggregations: ['original'], liveBars: false, timeShare: false } },
-    { name: '缺少 aggregations', value: { ...validSource, aggregations: [] } },
-    { name: 'liveBars 不是布尔值', value: { ...validSource, liveBars: 'yes' } },
-    { name: 'timeShare 不是布尔值', value: { ...validSource, timeShare: 1 } },
-    { name: 'bars 缺少 periods', value: { ...validSource, bars: { adjustments: ['none'] } } },
-    {
-      name: 'maxBarsPerRequest 不是有限数',
-      value: {
-        ...validSource,
-        bars: { periods: ['D'], adjustments: ['none'], maxBarsPerRequest: Number.NaN },
-      },
-    },
-    {
-      name: 'footprint 缺少 live',
-      value: { ...validSource, footprint: { history: true } },
-    },
-  ])('源级声明丢弃：$name', ({ value }) => {
-    expect(readSourceCapabilities(value)).toBeUndefined()
-  })
-
-  it('保留符合协议的源级声明', () => {
-    expect(readSourceCapabilities(source)).toBe(source)
-  })
-
-  it.each<{ name: string; value: unknown }>([
-    { name: '标量', value: 1 },
-    { name: '数组', value: [] },
-    {
-      name: 'bars 缺少 adjustments',
-      value: { bars: { periods: ['D'] }, tradingCalendar: true, timeShare: true },
-    },
-    {
-      name: '缺少 tradingCalendar',
-      value: { bars: { periods: ['D'], adjustments: ['none'] }, timeShare: true },
-    },
-    {
-      name: '缺少 timeShare',
-      value: { bars: { periods: ['D'], adjustments: ['none'] }, tradingCalendar: true },
-    },
-  ])('品种级声明丢弃：$name', ({ value }) => {
-    expect(readInstrumentCapabilities(value)).toBeUndefined()
-  })
-
-  it('保留符合协议的品种级声明', () => {
-    expect(readInstrumentCapabilities(instrument)).toBe(instrument)
   })
 })

@@ -1,25 +1,14 @@
 /** v2 流协议：URL 组装与帧解析。任何不符合契约的帧都视为协议错误，不做猜测。 */
 
 import { GENERIC_ERROR_CODES, KLineChartError } from '@/errors.js'
+import { isStreamFrame } from '../../provider/protocol/generated.js'
 import { V2_ENDPOINTS } from '../../provider/protocol/types.js'
-import type { BarAggregation, KLineAdjustment, KLinePeriod } from '../../provider/types.js'
 import type {
-  StreamBar,
   StreamChannel,
-  StreamErrorCode,
   StreamFrame,
   StreamRequest,
-  StreamStatus,
   StreamSubscriptionRequest,
 } from '../types.js'
-import { STREAM_ERROR_CODES, STREAM_STATUS } from '../types.js'
-
-/** bars 通道的序列参数；成组出现。 */
-interface StreamSerial {
-  period: KLinePeriod
-  adjustment: KLineAdjustment
-  aggregation: BarAggregation
-}
 
 /** 通道对应的端点路径段；两个通道都挂在 sources/:source 下。 */
 const CHANNEL_PATHS = {
@@ -27,159 +16,16 @@ const CHANNEL_PATHS = {
   quotes: 'quotes',
 } as const satisfies Record<StreamChannel, string>
 
-/** 状态词表是封闭集合；未知字符串直接拒绝。 */
-const STATUSES = new Set<string>(Object.values(STREAM_STATUS))
-
-/** 读取有限数字；缺失或类型不符返回 null。 */
-function readNumber(value: unknown): number | null {
-  return typeof value === 'number' && Number.isFinite(value) ? value : null
-}
-
-/** 读取非负安全整数；用于序号、时间戳与快照条数。 */
-function readCount(value: unknown): number | null {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null
-}
-
-/** 读取非空字符串。 */
-function readString(value: unknown): string | null {
-  return typeof value === 'string' && value !== '' ? value : null
-}
-
-/** 读取一根 K 线；字段缺失直接判为无效。 */
-function readBar(value: unknown): StreamBar {
-  if (!value || typeof value !== 'object') throw new TypeError('Bar must be an object')
-  const raw = value as Record<string, unknown>
-  const timestamp = readNumber(raw.timestamp)
-  const open = readNumber(raw.open)
-  const high = readNumber(raw.high)
-  const low = readNumber(raw.low)
-  const close = readNumber(raw.close)
-  if (timestamp === null || open === null || high === null || low === null || close === null)
-    throw new TypeError('Bar requires timestamp, open, high, low and close')
-  const volume = raw.volume === undefined ? null : readNumber(raw.volume)
-  const turnover = raw.turnover === undefined ? null : readNumber(raw.turnover)
-  if (raw.volume !== undefined && volume === null) throw new TypeError('Bar volume must be finite')
-  if (raw.turnover !== undefined && turnover === null)
-    throw new TypeError('Bar turnover must be finite')
-  return {
-    timestamp,
-    open,
-    high,
-    low,
-    close,
-    ...(volume === null ? {} : { volume }),
-    ...(turnover === null ? {} : { turnover }),
-  }
-}
-
-/** 读取帧信封；序号与服务端时间必须存在。 */
-function readEnvelope(raw: Record<string, unknown>): { seq: number; ts: number } {
-  const seq = readCount(raw.seq)
-  const ts = readCount(raw.ts)
-  if (seq === null || ts === null) throw new TypeError('Frame requires seq and ts')
-  return { seq, ts }
-}
-
 /**
- * 解析一帧；帧类型决定必需字段。
+ * 解析一帧；字段形状与帧类型完全由 Schema 生成的守卫判定。
  *
  * @param value - `data:` 解析后的原始载荷
  * @returns 通过校验的强类型帧
- * @throws 字段缺失、类型不符或未知帧类型
+ * @throws 不符合协议帧联合时抛出 TypeError
  */
 export function parseStreamFrame(value: unknown): StreamFrame {
-  if (!value || typeof value !== 'object') throw new TypeError('Frame must be an object')
-  const raw = value as Record<string, unknown>
-  const envelope = readEnvelope(raw)
-  const type = readString(raw.type)
-
-  switch (type) {
-    case 'hello': {
-      const instruments = raw.instruments
-      if (!Array.isArray(instruments) || instruments.some((id) => readString(id) === null))
-        throw new TypeError('hello requires instruments')
-      const snapshotSize = readCount(raw.snapshotSize)
-      if (snapshotSize === null) throw new TypeError('hello requires snapshotSize')
-      return {
-        ...envelope,
-        type,
-        instruments: [...instruments] as string[],
-        snapshotSize,
-        ...readSerial(raw),
-      }
-    }
-    case 'snapshot': {
-      const instrumentId = readString(raw.instrumentId)
-      if (instrumentId === null) throw new TypeError('snapshot requires instrumentId')
-      if (!Array.isArray(raw.bars)) throw new TypeError('snapshot requires bars')
-      return { ...envelope, type, instrumentId, bars: raw.bars.map(readBar) }
-    }
-    case 'bar': {
-      const instrumentId = readString(raw.instrumentId)
-      const state = raw.state
-      if (instrumentId === null) throw new TypeError('bar requires instrumentId')
-      if (state !== 'forming' && state !== 'closed') throw new TypeError('bar requires state')
-      return { ...envelope, type, instrumentId, state, bar: readBar(raw.bar) }
-    }
-    case 'quote': {
-      const instrumentId = readString(raw.instrumentId)
-      if (instrumentId === null) throw new TypeError('quote requires instrumentId')
-      if (!raw.quote || typeof raw.quote !== 'object') throw new TypeError('quote requires quote')
-      const quote = raw.quote as Record<string, unknown>
-      const last = readNumber(quote.last)
-      const prevClose = readNumber(quote.prevClose)
-      const timestamp = readCount(quote.timestamp)
-      if (last === null || prevClose === null || timestamp === null)
-        throw new TypeError('quote requires last, prevClose and timestamp')
-      return { ...envelope, type, instrumentId, quote: { last, prevClose, timestamp } }
-    }
-    case 'status': {
-      const instrumentId = readString(raw.instrumentId)
-      const status = readString(raw.status)
-      if (instrumentId === null) throw new TypeError('status requires instrumentId')
-      if (status === null || !STATUSES.has(status)) throw new TypeError('Unknown stream status')
-      return {
-        ...envelope,
-        type,
-        instrumentId,
-        status: status as StreamStatus,
-        ...(typeof raw.detail === 'string' ? { detail: raw.detail } : {}),
-      }
-    }
-    case 'ping':
-      return { ...envelope, type }
-    case 'error': {
-      const code = readString(raw.code)
-      const message = readString(raw.message)
-      const retryable = raw.retryable
-      if (code === null || !Object.values(STREAM_ERROR_CODES).includes(code as never))
-        throw new TypeError('Unknown stream error code')
-      if (message === null || typeof retryable !== 'boolean')
-        throw new TypeError('error requires message and retryable')
-      return {
-        ...envelope,
-        type,
-        code: code as StreamErrorCode,
-        message,
-        retryable,
-        ...(typeof raw.instrumentId === 'string' ? { instrumentId: raw.instrumentId } : {}),
-      }
-    }
-    default:
-      throw new TypeError(`Unknown stream frame: ${String(type)}`)
-  }
-}
-
-/** 序列参数只在 bars 通道出现；缺项保持 undefined，由订阅校验负责拒绝。 */
-function readSerial(raw: Record<string, unknown>): Partial<StreamSerial> {
-  const serial: Partial<StreamSerial> = {}
-  const period = readString(raw.period)
-  const adjustment = readString(raw.adjustment)
-  const aggregation = readString(raw.aggregation)
-  if (period !== null) serial.period = period as KLinePeriod
-  if (adjustment !== null) serial.adjustment = adjustment as KLineAdjustment
-  if (aggregation !== null) serial.aggregation = aggregation as BarAggregation
-  return serial
+  if (!isStreamFrame(value)) throw new TypeError('Invalid v2 stream frame')
+  return value
 }
 
 /**

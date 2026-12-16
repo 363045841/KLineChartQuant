@@ -377,7 +377,7 @@ node apps/server/dist/main.js \
 
 只读接口：`GET /health`、`/rules`、`/triggers`、`/instruments`、`/bars`、`/indicators`，以及用于在共享运行时上计算一次指标序列的 `POST /indicators/series`。
 
-全部启动参数与脚本目录规则见 [apps/server/README.md](apps/server/README.md)，请求与响应结构见 [OpenAPI 文档](apps/server/openapi.yaml)。
+全部启动参数与脚本目录规则见 [apps/server/README.md](apps/server/README.md)，请求与响应结构由 `apps/server/src/http/server.ts` 与 `apps/server/src/http/handlers.ts` 中的类型定义约束。
 
 
 ## 🚀 快速开始

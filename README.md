@@ -398,7 +398,7 @@ node apps/server/dist/main.js \
 
 Read-only endpoints: `GET /health`, `/rules`, `/triggers`, `/instruments`, `/bars`, `/indicators`, plus `POST /indicators/series` to compute one indicator series over the shared runtime.
 
-See [apps/server/README.md](apps/server/README.md) for every flag and the script directory layout, and the [OpenAPI document](apps/server/openapi.yaml) for request and response shapes.
+See [apps/server/README.md](apps/server/README.md) for every flag and the script directory layout; request and response shapes are typed in `apps/server/src/http/server.ts` and `apps/server/src/http/handlers.ts`.
 
 
 ## 🚀 Quick Start

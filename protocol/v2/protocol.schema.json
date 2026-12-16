@@ -873,23 +873,28 @@
       "properties": {
         "tier": {
           "type": "string",
-          "minLength": 1
+          "pattern": "^-?[0-9]+$",
+          "description": "价格档位索引（十进制整数字符串）"
         },
         "price": {
           "type": "string",
           "minLength": 1
         },
         "bid": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         },
         "ask": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         },
         "bidTurnover": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         },
         "askTurnover": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         }
       }
     },

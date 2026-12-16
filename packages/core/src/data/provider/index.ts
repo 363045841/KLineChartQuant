@@ -94,6 +94,7 @@ export {
   V2_PROTOCOL_NAME,
   V2_PROTOCOL_VERSION,
 } from './protocol/index.js'
+export { isErrorEnvelope, isSuccessEnvelope } from './protocol/generated.js'
 export { MarketDataProviderRegistry } from './registry.js'
 export type {
   BarAggregation,

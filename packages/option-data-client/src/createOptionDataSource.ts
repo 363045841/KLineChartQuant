@@ -5,16 +5,21 @@
  * 品种映射是宿主显式配置，不做前缀猜测。
  */
 import type { MarketDataSource, OptionDataSource } from '@363045841yyt/klinechart-core/market-data'
+import { isSuccessEnvelope } from '@363045841yyt/klinechart-core/market-data'
 import type {
   OptionChainData,
   OptionChainRequest,
-  OptionDataStatus,
   OptionIvHistoryData,
   OptionIvHistoryRequest,
   OptionMetricsData,
   OptionMetricsRequest,
   OptionResolution,
   OptionSurface,
+} from '@363045841yyt/klinechart-plot-contracts'
+import {
+  isOptionChainData,
+  isOptionIvHistoryData,
+  isOptionMetricsData,
 } from '@363045841yyt/klinechart-plot-contracts'
 
 /** 适配器配置。 */
@@ -78,19 +83,7 @@ function defaultResolveUnderlying(symbol: string): string | null {
   return DEFAULT_UNDERLYING.get(bare) ?? null
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function isResolution(value: unknown): value is OptionResolution {
-  return value === 'minute' || value === 'hour' || value === 'day'
-}
-
-function isStatus(value: unknown): value is OptionDataStatus {
-  return value === 'ok' || value === 'stale' || value === 'unavailable'
-}
-
-/** V2 成功信封的 data；错误信封与缺失 data 都按无效响应处理。 */
+/** V2 成功信封的 data；守卫完全由协议 Schema 生成。 */
 async function fetchEnvelopeData(
   url: string,
   fetchImpl: typeof globalThis.fetch,
@@ -105,44 +98,10 @@ async function fetchEnvelopeData(
     throw new OptionDataRequestError('HTTP_ERROR', `Option data request failed: ${response.status}`)
   }
   const body: unknown = await response.json()
-  if (!isRecord(body) || !isRecord(body.data)) {
-    throw new OptionDataRequestError('INVALID_RESPONSE', 'Option data response is missing data')
+  if (!isSuccessEnvelope(body)) {
+    throw new OptionDataRequestError('INVALID_RESPONSE', 'Option data response envelope is invalid')
   }
   return body.data
-}
-
-function isMetricsData(value: unknown): value is OptionMetricsData {
-  return (
-    isRecord(value) &&
-    typeof value.underlying === 'string' &&
-    isResolution(value.resolution) &&
-    Array.isArray(value.rows) &&
-    typeof value.truncated === 'boolean' &&
-    isStatus(value.status)
-  )
-}
-
-function isIvHistoryData(value: unknown): value is OptionIvHistoryData {
-  return (
-    isRecord(value) &&
-    typeof value.underlying === 'string' &&
-    Array.isArray(value.rows) &&
-    typeof value.truncated === 'boolean' &&
-    isStatus(value.status)
-  )
-}
-
-function isChainData(value: unknown): value is OptionChainData {
-  return (
-    isRecord(value) &&
-    typeof value.underlying === 'string' &&
-    (value.capturedAt === null || typeof value.capturedAt === 'number') &&
-    (value.venue === null || value.venue === 'deribit' || value.venue === 'binance') &&
-    (value.underlyingPrice === null || typeof value.underlyingPrice === 'number') &&
-    Array.isArray(value.contracts) &&
-    typeof value.truncated === 'boolean' &&
-    isStatus(value.status)
-  )
 }
 
 /**
@@ -261,9 +220,9 @@ export function createOptionDataSource(options: OptionDataSourceOptions): Market
   const onError = options.onError
   const urlOf = (path: string) => new URL(path, base).toString()
 
-  const metrics = createResource<OptionMetricsData>(fetchImpl, isMetricsData, now, ttlMs)
-  const ivHistory = createResource<OptionIvHistoryData>(fetchImpl, isIvHistoryData, now, ttlMs)
-  const chain = createResource<OptionChainData>(fetchImpl, isChainData, now, ttlMs)
+  const metrics = createResource<OptionMetricsData>(fetchImpl, isOptionMetricsData, now, ttlMs)
+  const ivHistory = createResource<OptionIvHistoryData>(fetchImpl, isOptionIvHistoryData, now, ttlMs)
+  const chain = createResource<OptionChainData>(fetchImpl, isOptionChainData, now, ttlMs)
 
   const option: OptionDataSource = {
     resolveUnderlying,

@@ -45,6 +45,15 @@ export type OptionMetricsQuery = Omit<OptionMetricsRequest, 'underlying'>
 /** 历史 IV 查询：标的由 reader 绑定，请求不再重复。 */
 export type OptionIvHistoryQuery = Omit<OptionIvHistoryRequest, 'underlying'>
 
+// Schema 生成的运行时守卫；消费端直接复用，不再手写字段校验。
+export {
+  isOptionChainData,
+  isOptionIvHistoryData,
+  isOptionMetricsData,
+  isOptionProbeData,
+  isOptionResolveData,
+} from './generated/options.js'
+
 /**
  * 绑定到单一标的的期权只读 reader。
  *

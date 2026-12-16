@@ -25,6 +25,33 @@ function jsonResponse(value: unknown, status = 200): Response {
   })
 }
 
+const MARKET_MODEL = {
+  id: 'CN',
+  timeZone: 'Asia/Shanghai',
+  dayBoundary: { time: '00:00', zone: 'Asia/Shanghai' },
+  sessions: [{ open: 570, close: 690 }],
+  slotMinutes: 1,
+  defaultAggregation: 'original',
+  supportedAggregations: ['original'],
+  pageLimit: 1000,
+  tradingDays: [1, 2, 3, 4, 5],
+}
+
+const SOURCE_CAPABILITIES = {
+  instrumentTypes: ['stock'],
+  aggregations: ['original'],
+  liveBars: false,
+  timeShare: false,
+}
+
+const PROBE_DATA = {
+  protocolVersion: '2',
+  status: 'online',
+  checkedAt: 1,
+  marketModels: [MARKET_MODEL],
+  capabilities: SOURCE_CAPABILITIES,
+}
+
 describe('createHttpMarketDataTransport', () => {
   beforeEach(() => {
     fetchMock.mockReset()
@@ -61,28 +88,21 @@ describe('createHttpMarketDataTransport', () => {
 
   // 验证 probe 走 GET 并返回解包后的探测结果。
   it('probes a source through GET and unwraps the envelope', async () => {
+    const capabilities = {
+      ...SOURCE_CAPABILITIES,
+      bars: { periods: ['D'], adjustments: ['none'] },
+    }
     fetchMock.mockResolvedValue(
-      jsonResponse({
-        data: {
-          status: 'online',
-          checkedAt: 1,
-          capabilities: {
-            instrumentTypes: ['stock'],
-            bars: { periods: ['D'], adjustments: ['none'] },
-          },
-        },
-        requestId: 'r',
-      }),
+      jsonResponse({ data: { ...PROBE_DATA, capabilities }, requestId: 'r' }),
     )
 
     const transport = createTransport()
     await expect(transport.probe('gotdx')).resolves.toEqual({
+      protocolVersion: '2',
       status: 'online',
       checkedAt: 1,
-      capabilities: {
-        instrumentTypes: ['stock'],
-        bars: { periods: ['D'], adjustments: ['none'] },
-      },
+      marketModels: [MARKET_MODEL],
+      capabilities,
     })
     expect(fetchMock).toHaveBeenCalledWith(
       `${DEFAULT_V1_BASE_URL}/api/v2/market-data/sources/gotdx/probe`,
@@ -93,7 +113,7 @@ describe('createHttpMarketDataTransport', () => {
   // 验证 sourceId 参与 URL 编码，避免特殊字符破坏路径。
   it('URL-encodes the sourceId in the probe path', async () => {
     fetchMock.mockResolvedValue(
-      jsonResponse({ data: { status: 'offline', checkedAt: 1 }, requestId: 'r' }),
+      jsonResponse({ data: { ...PROBE_DATA, status: 'offline' }, requestId: 'r' }),
     )
 
     const transport = createTransport()
@@ -302,7 +322,7 @@ describe('createHttpMarketDataTransport', () => {
   // 验证 baseUrl 支持静态字符串。
   it('accepts a static base URL string', async () => {
     fetchMock.mockResolvedValue(
-      jsonResponse({ data: { status: 'online', checkedAt: 1 }, requestId: 'r' }),
+      jsonResponse({ data: PROBE_DATA, requestId: 'r' }),
     )
 
     const transport = createTransport({ baseUrl: 'http://static.test' })
@@ -316,7 +336,7 @@ describe('createHttpMarketDataTransport', () => {
   it('resolves the base URL lazily through the resolver', async () => {
     // Response body 只能读取一次，因此每次调用都构造新响应。
     fetchMock.mockImplementation(async () =>
-      jsonResponse({ data: { status: 'online', checkedAt: 1 }, requestId: 'r' }),
+      jsonResponse({ data: PROBE_DATA, requestId: 'r' }),
     )
 
     let baseUrl = 'http://a.test'
@@ -338,7 +358,7 @@ describe('createHttpMarketDataTransport', () => {
     const globalFetch = vi.fn<typeof fetch>()
     vi.stubGlobal('fetch', globalFetch)
     fetchMock.mockResolvedValue(
-      jsonResponse({ data: { status: 'online', checkedAt: 1 }, requestId: 'r' }),
+      jsonResponse({ data: PROBE_DATA, requestId: 'r' }),
     )
 
     const transport = createTransport()

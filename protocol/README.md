@@ -20,7 +20,8 @@ v2/
 - 核心协议覆盖所有前端实际消费的 V2 行情 DTO 与端点；期权属于 V2 扩展，不修改核心 `capabilities` 的必填项。
 - 扩展是加法：加字段留在 `v2`；改 envelope、改枚举语义才升 `v3`。
 - 生成物禁止手改。改契约只改 schema，然后重新生成。
-- `examples/` 与 schema 一起进 CI：样例必须通过校验，生成物必须无 diff。
+- 每个 DTO 同时生成 TypeScript 类型与运行时守卫；HTTP / SSE / 下拉消费端边界直接调用生成守卫，不再手写第二套字段校验。
+- `examples/` 与 schema 一起进 CI：样例必须通过校验，生成物必须无 diff；测试夹具必须通过生成守卫，否则在断言前显式失败。
 - 字段名使用行业标准词；不造同义词、不在字段名里重复单位。
 - 只有真实可缺省且缺失有独立语义的字段才写可选；缺省不表示 `false`，也不与显式 `false` 并存。
 - 可缺失字段在 JSON 中应省略键；只有语义上确实允许空值的字段（如 `preClose`）才使用 `null`。
@@ -63,7 +64,7 @@ pnpm protocol:generate --go-out ../GoTDX-Connector/services/tdx-api/internal/pro
 pnpm protocol:generate --py-out ../KCQ-MT5-connector/mt5connector
 ```
 
-- 核心 TS 输出到 `packages/core/src/data/provider/protocol/generated.ts`；期权扩展输出到 `packages/plot-contracts/src/generated/options.ts`。
+- 核心 TS 输出到 `packages/core/src/data/provider/protocol/generated.ts`；期权扩展输出到 `packages/plot-contracts/src/generated/options.ts`。两个文件都包含类型与运行时守卫，禁止手改。
 - 所有 5 个行情 connector 的生成物均由上述命令写入各自仓库：Go 使用固定版本 `go-jsonschema`，Python 使用固定版本 `datamodel-code-generator`（Pydantic v2）。
 - `--check` 会同时校验 TS / Go / Python 生成物；工具缺失或版本缺失时命令显式失败。
 - CI 跑 `pnpm protocol:check`，生成物有 diff 即失败。

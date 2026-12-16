@@ -33,9 +33,6 @@ import type {
 import {
   barsLimit,
   instrumentServes,
-  readInstrumentCapabilities,
-  readMarketModels,
-  readSourceCapabilities,
   supportsTradingCalendar,
 } from '../../capability.js'
 
@@ -59,14 +56,8 @@ function defaultResolveVolumeUnit(instrument: InstrumentDescriptor): VolumeUnit 
     : undefined
 }
 
-/**
- * 将品种响应转换为前端领域模型。
- * 能力声明不合法的品种不可用于路由，返回 undefined 交由调用方丢弃，
- * 而不是让整份目录因一个坏条目失败。
- */
-function mapInstrument(item: ProtocolInstrumentDescriptor): InstrumentDescriptor | undefined {
-  const capabilities = readInstrumentCapabilities(item.capabilities)
-  if (capabilities === undefined) return undefined
+/** 将已通过 Schema 守卫校验的品种 DTO 转换为前端领域模型。 */
+function mapInstrument(item: ProtocolInstrumentDescriptor): InstrumentDescriptor {
   return {
     id: item.id,
     // wire 字段名由 Schema 生成；领域层统一把 sourceId 映射为 source。
@@ -81,7 +72,7 @@ function mapInstrument(item: ProtocolInstrumentDescriptor): InstrumentDescriptor
     lotSize: item.lotSize,
     volumeUnit: item.volumeUnit,
     providerRef: item.providerRef,
-    capabilities,
+    capabilities: item.capabilities,
   }
 }
 
@@ -184,15 +175,13 @@ export function createMarketDataProvider(options: MarketDataProviderOptions): Ma
       const startedAt = Date.now()
       try {
         const result = await transport.probe(source.id, signal)
-        const capabilities = readSourceCapabilities(result.capabilities)
-        const marketModels = readMarketModels(result.marketModels)
         return {
           status: result.status,
           checkedAt: result.checkedAt,
           latencyMs: Date.now() - startedAt,
           ...(result.message === undefined ? {} : { message: result.message }),
-          ...(capabilities === undefined ? {} : { capabilities }),
-          ...(marketModels === undefined ? {} : { marketModels }),
+          capabilities: result.capabilities,
+          marketModels: result.marketModels,
         }
       } catch (error) {
         return {
@@ -218,10 +207,7 @@ export function createMarketDataProvider(options: MarketDataProviderOptions): Ma
           },
           query.signal,
         )
-        const instruments = result.items.flatMap((item) => {
-          const instrument = mapInstrument(item)
-          return instrument === undefined ? [] : [instrument]
-        })
+        const instruments = result.items.map(mapInstrument)
         // unknown 不参与筛选：请求携带 unknown 时按无条件处理，避免误杀已归一化的同代码品种。
         const allowed = new Set<InstrumentType>(
           (query.instrumentTypes ?? []).filter(isFilterableInstrumentType),

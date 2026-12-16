@@ -7,15 +7,11 @@
  */
 
 import type {
-  BarAggregation,
-  BarCapability,
   InstrumentCapabilities,
   KLineAdjustment,
   KLinePeriod,
-  MarketModel,
   SourceCapabilities,
   SourceCapabilityQuery,
-  TimeShareRangeCapability,
 } from './types.js'
 import { BAR_AGGREGATIONS, isFilterableInstrumentType } from './types.js'
 
@@ -30,160 +26,6 @@ export interface CapabilityView {
 
 /** 品种级可请求的行情能力。 */
 export type InstrumentCapabilityKind = 'bars' | 'timeShare' | 'timeShareRange'
-
-// ── 声明校验 ──
-
-/** 只接受普通对象：null、数组和标量都不是能力声明。 */
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-/** 是否有限数；NaN 与 Infinity 进入比较或请求体后会把错误扩散到下游。 */
-function isFiniteNumber(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value)
-}
-
-/** 是否为受支持的聚合口径；未知取值按未声明处理。 */
-function isBarAggregation(value: unknown): value is BarAggregation {
-  return typeof value === 'string' && (BAR_AGGREGATIONS as readonly string[]).includes(value)
-}
-
-/** 市场常规时段形状。 */
-function isSessionRange(value: unknown): boolean {
-  return (
-    isRecord(value) &&
-    isFiniteNumber(value.open) &&
-    isFiniteNumber(value.close) &&
-    value.open >= 0 &&
-    value.close > value.open
-  )
-}
-
-/** K 线能力：periods/adjustments 由 `.includes` 读取，单页上限参与 Math.min。 */
-function isBarCapability(value: unknown): value is BarCapability {
-  return (
-    isRecord(value) &&
-    Array.isArray(value.periods) &&
-    Array.isArray(value.adjustments) &&
-    (value.maxBarsPerRequest === undefined || isFiniteNumber(value.maxBarsPerRequest))
-  )
-}
-
-/** 多日分时能力：可查询天数参与比较。 */
-function isTimeShareRangeCapability(value: unknown): value is TimeShareRangeCapability {
-  return isRecord(value) && isFiniteNumber(value.maxTradingDays)
-}
-
-/** 品种能力里的布尔标志必须显式给出 true / false。 */
-function isBoolean(value: unknown): value is boolean {
-  return typeof value === 'boolean'
-}
-
-/** 足迹能力声明是否完整。 */
-function isFootprintCapability(value: unknown): boolean {
-  return isRecord(value) && isBoolean(value.history) && isBoolean(value.live)
-}
-
-/** 参与筛选与请求的字段形状；未列出的字段不校验。 */
-function hasUsableShapes(value: Record<string, unknown>): boolean {
-  return (
-    (value.bars === undefined || isBarCapability(value.bars)) &&
-    (value.aggregations === undefined ||
-      (Array.isArray(value.aggregations) &&
-        value.aggregations.length > 0 &&
-        value.aggregations.every(isBarAggregation))) &&
-    (value.timeShareRange === undefined || isTimeShareRangeCapability(value.timeShareRange)) &&
-    (value.footprint === undefined || isFootprintCapability(value.footprint))
-  )
-}
-
-/**
- * 校验品种级能力声明形状。
- * @param value 网络响应中的能力字段，未经类型系统保证
- * @returns 是否为符合协议形状的品种级能力声明
- */
-function isInstrumentCapabilities(value: unknown): value is InstrumentCapabilities {
-  return (
-    isRecord(value) &&
-    isBarCapability(value.bars) &&
-    isBoolean(value.tradingCalendar) &&
-    isBoolean(value.timeShare) &&
-    hasUsableShapes(value)
-  )
-}
-
-/**
- * 校验品种级能力声明。
- * @param value 网络响应中的能力字段，未经类型系统保证
- * @returns 合法的能力声明；能力整体缺失或形状不合协议时返回 undefined
- */
-export function readInstrumentCapabilities(
-  value: unknown,
-): InstrumentCapabilities | undefined {
-  return isInstrumentCapabilities(value) ? value : undefined
-}
-
-/**
- * 校验源级能力声明形状。
- * @param value 网络响应中的能力字段，未经类型系统保证
- * @returns 是否为符合协议形状的源级能力声明
- */
-function isSourceCapabilities(value: unknown): value is SourceCapabilities {
-  return (
-    isRecord(value) &&
-    Array.isArray(value.instrumentTypes) &&
-    Array.isArray(value.aggregations) &&
-    value.aggregations.length > 0 &&
-    value.aggregations.every(isBarAggregation) &&
-    isBoolean(value.liveBars) &&
-    isBoolean(value.timeShare) &&
-    hasUsableShapes(value)
-  )
-}
-
-/**
- * 校验源级能力声明。
- * `instrumentTypes` 是流转筛选的必需条件，缺失或非数组时整份声明不可用。
- * @param value 网络响应中的能力字段，未经类型系统保证
- * @returns 合法的源级能力声明；缺失必需字段或形状不合协议时返回 undefined
- */
-export function readSourceCapabilities(value: unknown): SourceCapabilities | undefined {
-  return isSourceCapabilities(value) ? value : undefined
-}
-
-/**
- * 校验探测响应里的市场模型数组。
- *
- * @param value wire 上的 marketModels 原始值
- * @returns 合法模型数组；缺失表示未声明，形状不合法为 undefined
- */
-export function readMarketModels(value: unknown): ReadonlyArray<MarketModel> | undefined {
-  if (value === undefined) return undefined
-  if (!Array.isArray(value)) return undefined
-  for (const item of value) {
-    if (!isRecord(item)) return undefined
-    if (typeof item.id !== 'string' || !item.id.trim()) return undefined
-    if (typeof item.timeZone !== 'string' || !item.timeZone.trim()) return undefined
-    const boundary = item.dayBoundary
-    if (
-      !isRecord(boundary) ||
-      typeof boundary.time !== 'string' ||
-      typeof boundary.zone !== 'string'
-    )
-      return undefined
-    if (!Array.isArray(item.sessions) || !item.sessions.every(isSessionRange)) return undefined
-    if (!isFiniteNumber(item.slotMinutes) || item.slotMinutes <= 0) return undefined
-    if (!isBarAggregation(item.defaultAggregation)) return undefined
-    if (
-      !Array.isArray(item.supportedAggregations) ||
-      !item.supportedAggregations.every(isBarAggregation)
-    )
-      return undefined
-    if (!isFiniteNumber(item.pageLimit) || item.pageLimit <= 0) return undefined
-    if (!Array.isArray(item.tradingDays)) return undefined
-  }
-  return value as ReadonlyArray<MarketModel>
-}
 
 // ── 判定 ──
 

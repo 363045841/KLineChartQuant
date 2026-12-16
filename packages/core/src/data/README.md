@@ -71,7 +71,7 @@ UI、Agent 与图表都通过同一 `MarketDataService` 取数；缓存与在途
 
 #### 协议接口
 
-`provider/protocol/` 定义前端唯一的数据接入契约（`MarketDataTransport`），任何后端实现该契约即可接入。HTTP 实现位于 `impl/httpTransport.ts`，请求统一包装为 `ProtocolEnvelope<T>`，失败时返回 `ProtocolErrorEnvelope`。端点前缀 `/api/v2/market-data`，wire 协议版本 2。
+`provider/protocol/` 定义前端唯一的数据接入契约：`MarketDataTransport`，任何后端实现该契约即可接入。HTTP 实现位于 `impl/httpTransport.ts`，请求与响应统一经过 Schema 生成的类型与运行时守卫校验（成功 envelope、失败 envelope 与各端点 DTO 均不手写字段判断）；端点前缀 `/api/v2/market-data`，wire 协议版本 2。
 
 | Transport 方法 | HTTP 端点 | 方法 | 请求 | 响应 | 作用 |
 |---|---|---|---|---|---|

@@ -30,6 +30,7 @@ import type {
   TradingCalendarRequest,
   Bar as GeneratedBar,
   ErrorEnvelope,
+  SuccessEnvelope,
 } from './generated.js'
 
 // 协议名
@@ -52,11 +53,8 @@ export const V2_ENDPOINTS = {
   timeShareRange: `${V2_API_BASE}/timeshare/range`,
 } as const
 
-/** 成功 envelope：每个端点统一包裹 data 与 requestId。 */
-export interface ProtocolEnvelope<T> {
-  data: T
-  requestId: string
-}
+/** 成功 envelope 的泛型 data 视图；字段契约直接继承 Schema 生成的 SuccessEnvelope。 */
+export type ProtocolEnvelope<T> = Omit<SuccessEnvelope, 'data'> & { data: T }
 
 /** 失败 envelope：复用 Schema 生成的 ErrorEnvelope 结构。 */
 export type ProtocolErrorEnvelope = ErrorEnvelope

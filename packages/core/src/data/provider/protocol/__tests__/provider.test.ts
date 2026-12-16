@@ -292,7 +292,7 @@ describe('createMarketDataProvider', () => {
     ])
   })
 
-  it('drops catalog items whose capabilities are unusable', async () => {
+  it('rejects catalog responses whose capabilities violate the schema', async () => {
     const provider = createProvider(
       createHttpMarketDataTransport({
         baseUrl: 'http://127.0.0.1:8090',
@@ -303,14 +303,13 @@ describe('createMarketDataProvider', () => {
                 ...wireInstrument,
                 capabilities: { bars: { adjustments: ['none'] }, tradingCalendar: true, timeShare: true },
               },
-              wireInstrument,
             ],
           }),
       }),
     )
-    await expect(provider.catalog!.search({ keyword: '600519', limit: 10 })).resolves.toEqual([
-      instrument,
-    ])
+    await expect(provider.catalog!.search({ keyword: '600519', limit: 10 })).rejects.toThrow(
+      /invalid v2 response data/,
+    )
   })
 
   it('maps bars and falls back to lot for CN non-index instruments', async () => {

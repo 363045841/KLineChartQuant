@@ -30,6 +30,36 @@ function jsonResponse(value: unknown, status = 200): Response {
   })
 }
 
+const MARKET_MODEL = {
+  id: 'CN',
+  timeZone: 'Asia/Shanghai',
+  dayBoundary: { time: '00:00', zone: 'Asia/Shanghai' },
+  sessions: [{ open: 570, close: 690 }],
+  slotMinutes: 1,
+  defaultAggregation: 'original',
+  supportedAggregations: ['original'],
+  pageLimit: 1000,
+  tradingDays: [1, 2, 3, 4, 5],
+}
+
+const PROBE_DATA = {
+  protocolVersion: '2',
+  status: 'online',
+  checkedAt: 1,
+  marketModels: [MARKET_MODEL],
+  capabilities: {
+    instrumentTypes: ['stock'],
+    aggregations: ['original'],
+    liveBars: false,
+    timeShare: false,
+  },
+}
+
+function wireInstrument(instrument: { source: string } & Record<string, unknown>) {
+  const { source, ...rest } = instrument
+  return { ...rest, sourceId: source }
+}
+
 /** 只读取 catalog / bars 端口；缺失时显式失败而不是造空对象。 */
 function catalogOf(provider: MarketDataProvider) {
   if (!provider.catalog) throw new Error(`${provider.source.id} has no catalog`)
@@ -102,7 +132,6 @@ const sources = [
     baseUrl: 'http://127.0.0.1:8080',
     instrument: gotdxInstrument,
     barsData: {
-      timezone: 'Asia/Shanghai',
       items: [{ timestamp: 1704067200000, open: 1, high: 2, low: 0.5, close: 1.5 }],
       olderData: 'available',
     },
@@ -162,7 +191,7 @@ describe('V1 provider 契约', () => {
 
   it.each(sources)('$id 通过 V1 probe 端点探测', async ({ id, provider, baseUrl }) => {
     fetchMock.mockResolvedValue(
-      jsonResponse({ data: { status: 'online', checkedAt: 1 }, requestId: 'r1' }),
+      jsonResponse({ data: PROBE_DATA, requestId: 'r1' }),
     )
 
     await expect(provider.probe()).resolves.toMatchObject({ status: 'online' })
@@ -173,9 +202,8 @@ describe('V1 provider 契约', () => {
   })
 
   it.each(sources)('$id 通过 V1 检索到一个品种', async ({ provider, baseUrl, instrument }) => {
-    const wireInstrument = { ...instrument, sourceId: instrument.source }
     fetchMock.mockResolvedValue(
-      jsonResponse({ data: { items: [wireInstrument] }, requestId: 'r2' }),
+      jsonResponse({ data: { items: [wireInstrument(instrument)] }, requestId: 'r2' }),
     )
 
     await expect(catalogOf(provider).search({ keyword: '茅台', limit: 10 })).resolves.toEqual([
@@ -191,10 +219,7 @@ describe('V1 provider 契约', () => {
     '$id 通过 V1 取 K 线并映射字段',
     async ({ provider, instrument, barsData, expectedBar }) => {
       fetchMock.mockResolvedValue(
-        jsonResponse({
-          data: { instrumentId: instrument.id, ...barsData },
-          requestId: 'r3',
-        }),
+        jsonResponse({ data: barsData, requestId: 'r3' }),
       )
 
       const series: BarSeries = await barsOf(provider).fetch({
@@ -259,7 +284,7 @@ describe('THS 源行为', () => {
   it('运行时 baseUrl 覆盖默认源地址', async () => {
     registry.setConfig('ths', { baseUrl: 'http://127.0.0.1:9999' })
     fetchMock.mockResolvedValue(
-      jsonResponse({ data: { status: 'online', checkedAt: 1 }, requestId: 'r6' }),
+      jsonResponse({ data: PROBE_DATA, requestId: 'r6' }),
     )
 
     await thsMarketDataProvider.probe()
@@ -274,7 +299,7 @@ describe('MT5 源行为', () => {
   it('品种检索请求携带 sourceId 与查询词', async () => {
     fetchMock.mockResolvedValue(
       jsonResponse({
-        data: { items: [{ ...mt5Instrument, sourceId: 'mt5' }] },
+        data: { items: [wireInstrument(mt5Instrument)] },
         requestId: 'r7',
       }),
     )

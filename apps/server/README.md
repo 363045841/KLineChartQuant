@@ -57,14 +57,6 @@ node apps/server/dist/main.js --port=8787 --db=./data/state.db --scripts=./data/
 
 响应包含实际使用的品种、周期、时区、数据修订号，以及 `view.series.columns / rows`、`view.objects`、`view.hlines`；被 `limit` 截断时带 `view.truncated`。错误响应统一为 `{ error, message, details? }`；核心错误码映射为 400 / 404 / 409 / 422 / 502，未知错误为 500。
 
-## 接口文档
-
-[`openapi.yaml`](./openapi.yaml) 是完整的 OpenAPI 3.0 描述，可直接粘贴到 Swagger Editor，或用 VS Code 的 OpenAPI/Swagger 插件预览：
-
-```bash
-pnpm dlx @redocly/cli preview-docs apps/server/openapi.yaml
-```
-
 ## 验收
 
 ```bash

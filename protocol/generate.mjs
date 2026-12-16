@@ -29,6 +29,7 @@ const coreTsPath = join(
   'generated.ts',
 )
 
+/** 生成 CLI 参数的固定版本工具契约。 */
 const GO_JSONSCHEMA_VERSION = 'v0.24.1'
 const DATAMODEL_CODE_GENERATOR_VERSION = '0.112.0'
 
@@ -79,6 +80,174 @@ async function generateTypeScript(schemaPath, title) {
       bracketSpacing: true,
     },
   })
+}
+
+/**
+ * 从 Schema 生成运行时类型守卫，供 HTTP/SSE 边界直接校验 wire 数据。
+ * 规则完全由 JSON Schema 推导，避免消费端手写第二份校验逻辑。
+ */
+function generateValidators(schema, schemaLabel) {
+  const definitions = schema.$defs ?? {}
+  const patterns = new Map()
+  const patternOf = (source) => {
+    let name = patterns.get(source)
+    if (name === undefined) {
+      name = `PATTERN_${patterns.size}`
+      patterns.set(source, name)
+    }
+    return name
+  }
+  const literal = (value) => (value === null ? 'null' : JSON.stringify(value))
+  const defNameOfRef = (ref) => {
+    const prefix = '#/$defs/'
+    if (typeof ref !== 'string' || !ref.startsWith(prefix)) {
+      throw new Error(`不支持的 $ref：${String(ref)}`)
+    }
+    const name = ref.slice(prefix.length)
+    if (!(name in definitions)) throw new Error(`未知的定义引用：${ref}`)
+    return name
+  }
+  const objectKeysCheck = (keys, value) => {
+    if (keys.length === 0) return `Object.keys(${value}).length === 0`
+    return `Object.keys(${value}).every((key) => ${keys.map((key) => `key === ${literal(key)}`).join(' || ')})`
+  }
+  const numberChecks = (node, value) => {
+    const checks = [`typeof ${value} === 'number'`, `Number.isFinite(${value})`]
+    if (node.type === 'integer') checks.push(`Number.isInteger(${value})`)
+    if (node.minimum !== undefined) checks.push(`${value} >= ${node.minimum}`)
+    if (node.maximum !== undefined) checks.push(`${value} <= ${node.maximum}`)
+    if (node.exclusiveMinimum !== undefined) checks.push(`${value} > ${node.exclusiveMinimum}`)
+    return checks.join(' && ')
+  }
+  const compile = (node, value) => {
+    if (
+      node.$ref === undefined &&
+      node.const === undefined &&
+      node.enum === undefined &&
+      node.oneOf === undefined &&
+      node.type === undefined &&
+      node.properties === undefined &&
+      node.additionalProperties === undefined
+    )
+      return 'true'
+    if (node.$ref !== undefined) return `is${defNameOfRef(node.$ref)}(${value})`
+    if (node.const !== undefined) return `${value} === ${literal(node.const)}`
+    if (node.enum !== undefined) {
+      return node.enum.map((item) => `${value} === ${literal(item)}`).join(' || ')
+    }
+    if (node.oneOf !== undefined) {
+      const branches = node.oneOf.map((branch) => `(${compile(branch, value)} ? 1 : 0)`)
+      return `(${branches.join(' + ')} === 1)`
+    }
+    if (node.type === undefined) {
+      if (node.properties !== undefined || node.additionalProperties !== undefined) {
+        throw new Error('嵌套对象 Schema 需要定义为 $defs 引用')
+      }
+      throw new Error(`Schema 节点缺少 type/enum/const/oneOf：${JSON.stringify(node)}`)
+    }
+    const types = Array.isArray(node.type) ? node.type : [node.type]
+    const alternatives = types.map((type) => {
+      switch (type) {
+        case 'string': {
+          const checks = [`typeof ${value} === 'string'`]
+          if (node.minLength !== undefined) checks.push(`${value}.length >= ${node.minLength}`)
+          if (node.pattern !== undefined) checks.push(`${patternOf(node.pattern)}.test(${value})`)
+          return `(${checks.join(' && ')})`
+        }
+        case 'number':
+        case 'integer':
+          return `(${numberChecks({ ...node, type }, value)})`
+        case 'boolean':
+          return `typeof ${value} === 'boolean'`
+        case 'null':
+          return `${value} === null`
+        case 'object': {
+          if (node.properties !== undefined) {
+            throw new Error('嵌套对象 Schema 需要定义为 $defs 引用')
+          }
+          const checks = [`isRecord(${value})`]
+          if (node.additionalProperties === false) {
+            checks.push(objectKeysCheck([], value))
+          } else if (
+            node.additionalProperties !== undefined &&
+            typeof node.additionalProperties === 'object'
+          ) {
+            checks.push(
+              `Object.values(${value}).every((item) => ${compile(node.additionalProperties, 'item')})`,
+            )
+          }
+          return `(${checks.join(' && ')})`
+        }
+        case 'array': {
+          const checks = [`Array.isArray(${value})`]
+          if (node.minItems !== undefined) checks.push(`${value}.length >= ${node.minItems}`)
+          if (node.uniqueItems) checks.push(`new Set(${value}).size === ${value}.length`)
+          if (node.items !== undefined) {
+            checks.push(`${value}.every((item) => ${compile(node.items, 'item')})`)
+          }
+          return `(${checks.join(' && ')})`
+        }
+        default:
+          throw new Error(`不支持的 JSON Schema type：${String(type)}`)
+      }
+    })
+    return alternatives.length === 1 ? alternatives[0] : `(${alternatives.join(' || ')})`
+  }
+
+  const blocks = [
+    `/** 运行时类型守卫由 ${schemaLabel} 生成，禁止手改。 */`,
+    'function isRecord(value: unknown): value is Record<string, unknown> {',
+    "  return typeof value === 'object' && value !== null && !Array.isArray(value)",
+    '}',
+    '',
+  ]
+  for (const name of Object.keys(definitions)) {
+    const node = definitions[name]
+    const lines = [`export function is${name}(value: unknown): value is ${name} {`]
+    const isObjectDefinition =
+      node.type === 'object' ||
+      node.properties !== undefined ||
+      (node.additionalProperties !== undefined && node.$ref === undefined)
+    if (isObjectDefinition) {
+      lines.push('  if (!isRecord(value)) return false')
+      if (node.additionalProperties === false) {
+        lines.push(`  if (!${objectKeysCheck(Object.keys(node.properties ?? {}), 'value')}) return false`)
+      } else if (
+        node.additionalProperties !== undefined &&
+        typeof node.additionalProperties === 'object'
+      ) {
+        lines.push(
+          `  if (!Object.values(value).every((item) => ${compile(node.additionalProperties, 'item')})) return false`,
+        )
+      }
+      const required = new Set(node.required ?? [])
+      for (const key of required) {
+        lines.push(`  if (!Object.hasOwn(value, ${literal(key)})) return false`)
+      }
+      for (const [key, propertySchema] of Object.entries(node.properties ?? {})) {
+        const expression = `value[${literal(key)}]`
+        const check = compile(propertySchema, expression)
+        if (check === 'true') continue
+        if (required.has(key)) {
+          lines.push(`  if (!(${check})) return false`)
+        } else {
+          lines.push(`  if (${expression} !== undefined && !(${check})) return false`)
+        }
+      }
+      lines.push('  return true')
+    } else {
+      lines.push(`  return ${compile(node, 'value')}`)
+    }
+    lines.push('}')
+    blocks.push(lines.join('\n'))
+  }
+  if (patterns.size > 0) {
+    const declarations = [...patterns.entries()].map(
+      ([source, name]) => `const ${name} = new RegExp(${literal(source)})`,
+    )
+    blocks.splice(5, 0, declarations.join('\n'))
+  }
+  return blocks.join('\n\n')
 }
 
 /** 生成 Go 契约到临时目录，返回文件内容。 */
@@ -235,11 +404,18 @@ function writeOrCheck(path, content) {
   writeFileSync(path, content)
 }
 
+const coreSchema = readJson(coreSchemaPath)
+const optionsSchema = readJson(optionsSchemaPath)
 const coreTs = await generateTypeScript(coreSchemaPath, 'KCQ Market Data Protocol v2')
-writeOrCheck(coreTsPath, coreTs)
-
 const optionsTs = await generateTypeScript(optionsSchemaPath, 'KCQ Option Data Extension v2')
-writeOrCheck(optionsTsPath, optionsTs)
+writeOrCheck(
+  coreTsPath,
+  `${coreTs}\n${generateValidators(coreSchema, 'protocol/v2/protocol.schema.json')}`,
+)
+writeOrCheck(
+  optionsTsPath,
+  `${optionsTs}\n${generateValidators(optionsSchema, 'protocol/v2/extensions/options.schema.json')}`,
+)
 
 validateExamples()
 

@@ -5,14 +5,12 @@
  */
 
 import type { ErrorDetails, KLineChartErrorCode } from '@/errors.js'
-import { ERROR_CODES, KLineChartError } from '@/errors.js'
+import { ERROR_CODES, GENERIC_ERROR_CODES, KLineChartError } from '@/errors.js'
 import type {
   MarketDataTransport,
   ProtocolBarRequest,
   ProtocolBarSeries,
-  ProtocolEnvelope,
   ProtocolErrorCode,
-  ProtocolErrorEnvelope,
   ProtocolFootprintData,
   ProtocolFootprintRequest,
   ProtocolInstrumentSearchRequest,
@@ -26,6 +24,23 @@ import type {
   ProtocolTradingCalendarRequest,
 } from '../types.js'
 import { SOURCE_REJECTION_CODES, V2_ENDPOINTS } from '../types.js'
+import {
+  isBarsData,
+  isBarsRequest,
+  isErrorEnvelope,
+  isFootprintData,
+  isFootprintRequest,
+  isInstrumentSearchData,
+  isInstrumentSearchRequest,
+  isProbeData,
+  isSuccessEnvelope,
+  isTimeShareData,
+  isTimeShareRangeData,
+  isTimeShareRangeRequest,
+  isTimeShareRequest,
+  isTradingCalendarData,
+  isTradingCalendarRequest,
+} from '../generated.js'
 
 export { DEFAULT_V1_BASE_URL } from '../../impl/sourceRegistry.js'
 
@@ -105,6 +120,21 @@ function wait(ms: number, signal: AbortSignal): Promise<void> {
   })
 }
 
+/** 请求发出前校验 DTO 形状；规则来自 Schema 生成的守卫。 */
+function assertRequest<T>(
+  guard: (value: unknown) => value is T,
+  request: T,
+  label: string,
+  endpoint: string,
+): void {
+  if (!guard(request)) {
+    throw new KLineChartError(
+      GENERIC_ERROR_CODES.INVALID_PARAM,
+      `[${label}] invalid ${endpoint} request`,
+    )
+  }
+}
+
 /**
  * 请求指定 endpoint，并统一处理成功与失败 envelope。
  *
@@ -117,7 +147,8 @@ function wait(ms: number, signal: AbortSignal): Promise<void> {
  * @param fetchImpl - 宿主 fetch
  * @param label - 错误信息前缀
  * @param budgetMs - 本次请求的总预算（毫秒）
- * @returns envelope 中的 data
+ * @param guard - 响应 data 的 Schema 生成守卫
+ * @returns envelope 中通过协议校验的 data
  */
 async function request<T>(
   baseUrl: string,
@@ -126,6 +157,7 @@ async function request<T>(
   fetchImpl: typeof fetch,
   label: string,
   budgetMs: number,
+  guard: (value: unknown) => value is T,
 ): Promise<T> {
   const deadline = Date.now() + budgetMs
   let res: Response | undefined
@@ -174,31 +206,35 @@ async function request<T>(
   const envelope = body !== null && typeof body === 'object' ? body : undefined
 
   if (!res.ok) {
-    const responseError = (envelope as ProtocolErrorEnvelope | undefined)?.error
+    const responseError = isErrorEnvelope(envelope) ? envelope.error : undefined
     const message =
-      typeof responseError?.message === 'string'
+      responseError !== undefined
         ? responseError.message
         : `[${label}] v2 request failed: ${res.status} ${res.statusText}`
-    const serverErrorCode = typeof responseError?.code === 'string' ? responseError.code : undefined
     const details: ErrorDetails = {}
-    if (typeof responseError?.retryable === 'boolean') {
+    if (responseError?.retryable !== undefined) {
       details.retryable = responseError.retryable
     }
-    if (typeof responseError?.retryAfterMs === 'number') {
+    if (responseError?.retryAfterMs !== undefined) {
       details.retryAfterMs = responseError.retryAfterMs
     }
     throw new KLineChartError(
-      serverErrorCode ? mapServerErrorCode(serverErrorCode) : ERROR_CODES.FETCH_FAILED,
+      responseError !== undefined
+        ? mapServerErrorCode(responseError.code)
+        : ERROR_CODES.FETCH_FAILED,
       message,
       Object.keys(details).length > 0 ? { details } : undefined,
     )
   }
 
-  if (!envelope || !('data' in envelope)) {
+  if (!isSuccessEnvelope(envelope)) {
     throw new KLineChartError(ERROR_CODES.FETCH_FAILED, `[${label}] invalid v2 response envelope`)
   }
 
-  return (envelope as ProtocolEnvelope<T>).data
+  if (!guard(envelope.data)) {
+    throw new KLineChartError(ERROR_CODES.FETCH_FAILED, `[${label}] invalid v2 response data`)
+  }
+  return envelope.data
 }
 
 /**
@@ -218,6 +254,7 @@ export function createHttpMarketDataTransport(options: HttpTransportOptions): Ma
   return {
     /** 足迹区间查询；与 K 线共享同一份 envelope 与错误处理。 */
     async fetchFootprintRange(req: ProtocolFootprintRequest, signal) {
+      assertRequest(isFootprintRequest, req, label, 'footprint/range')
       return request<ProtocolFootprintData>(
         baseUrl(),
         V2_ENDPOINTS.footprintRange,
@@ -225,6 +262,7 @@ export function createHttpMarketDataTransport(options: HttpTransportOptions): Ma
         fetchImpl,
         label,
         RANGE_BUDGET_MS,
+        isFootprintData,
       )
     },
     async probe(sourceId, signal) {
@@ -236,15 +274,17 @@ export function createHttpMarketDataTransport(options: HttpTransportOptions): Ma
         fetchImpl,
         label,
         INTERACTIVE_BUDGET_MS,
+        isProbeData,
       )
     },
 
     async searchInstruments(req, signal) {
+      assertRequest(isInstrumentSearchRequest, req, label, 'instruments/search')
       const body = JSON.stringify({
         sourceId: req.sourceId,
         keyword: req.keyword,
         limit: req.limit,
-        instrumentTypes: req.instrumentTypes,
+        ...(req.instrumentTypes === undefined ? {} : { instrumentTypes: req.instrumentTypes }),
       })
       return request<ProtocolInstrumentSearchResult>(
         baseUrl(),
@@ -253,10 +293,12 @@ export function createHttpMarketDataTransport(options: HttpTransportOptions): Ma
         fetchImpl,
         label,
         INTERACTIVE_BUDGET_MS,
+        isInstrumentSearchData,
       )
     },
 
     async fetchBars(req, signal) {
+      assertRequest(isBarsRequest, req, label, 'bars')
       const body = JSON.stringify({
         sourceId: req.sourceId,
         instrument: req.instrument,
@@ -273,10 +315,12 @@ export function createHttpMarketDataTransport(options: HttpTransportOptions): Ma
         fetchImpl,
         label,
         INTERACTIVE_BUDGET_MS,
+        isBarsData,
       )
     },
 
     async fetchTradingCalendar(req: ProtocolTradingCalendarRequest, signal) {
+      assertRequest(isTradingCalendarRequest, req, label, 'trading-calendar')
       return request<ProtocolTradingCalendar>(
         baseUrl(),
         V2_ENDPOINTS.tradingCalendar,
@@ -289,10 +333,12 @@ export function createHttpMarketDataTransport(options: HttpTransportOptions): Ma
         fetchImpl,
         label,
         INTERACTIVE_BUDGET_MS,
+        isTradingCalendarData,
       )
     },
 
     async fetchTimeShare(req, signal) {
+      assertRequest(isTimeShareRequest, req, label, 'timeshare')
       const body = JSON.stringify({
         sourceId: req.sourceId,
         instrument: req.instrument,
@@ -305,10 +351,12 @@ export function createHttpMarketDataTransport(options: HttpTransportOptions): Ma
         fetchImpl,
         label,
         INTERACTIVE_BUDGET_MS,
+        isTimeShareData,
       )
     },
 
     async fetchTimeShareRange(req: ProtocolTimeShareRangeRequest, signal) {
+      assertRequest(isTimeShareRangeRequest, req, label, 'timeshare/range')
       const body = JSON.stringify({
         sourceId: req.sourceId,
         instrument: req.instrument,
@@ -322,6 +370,7 @@ export function createHttpMarketDataTransport(options: HttpTransportOptions): Ma
         fetchImpl,
         label,
         RANGE_BUDGET_MS,
+        isTimeShareRangeData,
       )
     },
   }
