@@ -3,6 +3,9 @@
   font-family: var(--klc-font-family-ui);
   font-weight: var(--klc-font-weight-ui);
   font-synthesis-weight: none;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 :where(.kline-workbench, .chart-wrapper, .tab-bar, .script-editor-window, .klc-overlay)
@@ -15,7 +18,8 @@
   font-weight: inherit;
 }
 
-:where(.kline-workbench, .chart-wrapper, .tab-bar, .script-editor-window, .klc-overlay) ::placeholder {
+:where(.kline-workbench, .chart-wrapper, .tab-bar, .script-editor-window, .klc-overlay)
+  ::placeholder {
   color: var(--klc-color-ui-muted);
   font: inherit;
   opacity: 1;
