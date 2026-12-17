@@ -174,10 +174,9 @@ export class InteractionController {
   }
 
   private samplePan(time: number): void {
-    this.panSamples.push({
-      scroll: this.chart.kernel.viewport.readonly.scroll.peek(),
-      time,
-    })
+    const scroll = this.chart.kernel.viewport.readonly.scroll.peek()
+    if (scroll === null) return
+    this.panSamples.push({ scroll, time })
     while (this.panSamples.length > 2 && this.panSamples[1]!.time <= time - 100) {
       this.panSamples.shift()
     }
@@ -193,7 +192,7 @@ export class InteractionController {
     if (Math.abs(velocity) < 0.15) return false
 
     const initialView = this.chart.kernel.viewport.readonly.viewSnapshot.peek()
-    if (!initialView.capabilities.allowPan) return false
+    if (!initialView?.capabilities.allowPan) return false
     let position = initialView.scroll
     let expectedScroll = initialView.scroll
     let lastTime = performance.now()
@@ -204,9 +203,11 @@ export class InteractionController {
     }
     const advance = (time: number) => {
       const view = this.chart.kernel.viewport.readonly.viewSnapshot.peek()
-      // 切换视图、缩放或外部导航后不再使用旧的运动轨迹。
+      const dpr = this.chart.getCurrentDpr()
+      // 切换视图、缩放、测量失效或外部导航后不再使用旧的运动轨迹。
       if (
-        !view.capabilities.allowPan ||
+        !view?.capabilities.allowPan ||
+        dpr === null ||
         view.view !== initialView.view ||
         view.grid.step !== initialView.grid.step ||
         view.scroll !== expectedScroll
@@ -221,12 +222,16 @@ export class InteractionController {
       velocity *= decay
       const { min, max } = view.scrollBounds
       const bounded = Math.max(min, Math.min(max, position))
-      const dpr = this.chart.getCurrentDpr()
       const aligned = Math.max(min, Math.min(max, Math.round(bounded * dpr) / dpr))
       if (this.chart.panTo(aligned)) {
         this.clearHover(true)
       }
-      expectedScroll = this.chart.kernel.viewport.readonly.scroll.peek()
+      const nextScroll = this.chart.kernel.viewport.readonly.scroll.peek()
+      if (nextScroll === null) {
+        finish()
+        return
+      }
+      expectedScroll = nextScroll
       if (bounded !== position || Math.abs(velocity) < 0.02) {
         finish()
         return
@@ -239,12 +244,11 @@ export class InteractionController {
   }
 
   private getHoverRenderKey(): string {
-    const crosshairX = this.crosshairPos
-      ? Math.round(this.crosshairPos.x * this.chart.getCurrentDpr())
-      : 'n'
-    const crosshairY = this.crosshairPos
-      ? Math.round(this.crosshairPos.y * this.chart.getCurrentDpr())
-      : 'n'
+    const dpr = this.chart.getCurrentDpr()
+    const crosshairX =
+      this.crosshairPos && dpr !== null ? Math.round(this.crosshairPos.x * dpr) : 'n'
+    const crosshairY =
+      this.crosshairPos && dpr !== null ? Math.round(this.crosshairPos.y * dpr) : 'n'
     return [
       this.crosshairIndex ?? 'n',
       this.hoveredIndex ?? 'n',
@@ -288,7 +292,7 @@ export class InteractionController {
       ? this.chart.panes.beginBoundaryResize(separatorUpperPaneId)
       : null
     if (resizeSession) {
-      this._state.actions.startDrag('resize-separator')
+      if (!this._state.actions.beginDrag('resize-separator')) return
       this.capturePointer(e, this.chart.getDom().container)
       this.dragStartY = e.clientY
       this.separatorResizeSession = resizeSession
@@ -306,14 +310,15 @@ export class InteractionController {
     }
 
     const pane = this.getPaneByY(mouseY)
-    this._state.actions.startDrag('pan')
+    const scroll = this.chart.kernel.viewport.readonly.scroll.peek()
+    if (scroll === null || !this._state.actions.beginDrag('pan')) return
     this.touchStartTime = Date.now()
     this.touchStartX = e.clientX
     this.touchStartY = e.clientY
     // 触屏始终以 pan 模式开始，长按后才切换为 explore
     this.dragStartX = e.clientX
     this.dragStartY = e.clientY
-    this.scrollStartX = this.chart.kernel.viewport.readonly.scroll.peek()
+    this.scrollStartX = scroll
     this.samplePan(e.timeStamp ?? performance.now())
     this.capturePointer(e, this.chart.getDom().container)
     this.activePaneIdOnDrag = pane?.id || null
@@ -464,7 +469,7 @@ export class InteractionController {
         const dx = Math.abs(e.clientX - this.touchStartX)
         const dy = Math.abs(e.clientY - this.touchStartY)
         if (elapsed >= InteractionController.LONG_PRESS_MS && dx < 10 && dy < 10) {
-          this._state.actions.setDragMode('explore')
+          this._state.actions.transitionDragMode('explore')
           this.queueHoverFlush()
           return
         }
@@ -479,6 +484,7 @@ export class InteractionController {
       if (this._state.readonly.dragMode.peek() === 'pan') {
         const deltaX = this.dragStartX - e.clientX
         const dpr = this.chart.getCurrentDpr()
+        if (dpr === null) return
         const logical = this.scrollStartX + deltaX
         if (this.chart.panTo(Math.round(logical * dpr) / dpr)) {
           // 平移期间隐藏十字线与 tooltip，但保留取值索引，Legend 数值不随视口变化。
@@ -571,6 +577,7 @@ export class InteractionController {
   getXAtLogicalIndex(index: number): number | null {
     if (!Number.isInteger(index)) return null
     const view = this.chart.kernel.viewport.readonly.viewSnapshot.peek()
+    if (!view) return null
     const world = view.worldAtIndex(index)
     return world === null ? null : world - view.scroll
   }
@@ -578,6 +585,7 @@ export class InteractionController {
   /** K 线直接求解指针槽位，分时按交易数据中心查找索引。 */
   getLogicalIndexAtScreenX(screenX: number): number | null {
     const view = this.chart.kernel.viewport.readonly.viewSnapshot.peek()
+    if (!view) return null
     return view.indexAtWorld(screenX + view.scroll)
   }
 
@@ -725,7 +733,7 @@ export class InteractionController {
     if (!pane) return false
     const axisId = this.chart.axes.hitTest(pane.id, mouseX, side)
     if (axisId === null) return false
-    this._state.actions.startDrag('scale-price')
+    this._state.actions.beginDrag('scale-price')
     this.dragStartY = clientY
     this.activePaneIdOnDrag = pane.id
     this.activeAxisIdOnDrag = axisId
@@ -842,7 +850,9 @@ export class InteractionController {
 
     this.positionCrosshair(ctx, bar)
 
-    if (this.chart.kernel.viewport.readonly.viewSnapshot.peek().hoverKind === 'point') {
+    const currentView = this.chart.kernel.viewport.readonly.viewSnapshot.peek()
+    if (!currentView) return
+    if (currentView.hoverKind === 'point') {
       this.handleTimeshareHover(ctx, bar)
       return
     }
@@ -878,20 +888,18 @@ export class InteractionController {
     if (!location) return null
 
     const { mouseX, mouseY } = location
-    const container = this.chart.getDom().container
     const viewport = this.chart.getViewport()
-    const viewWidth = viewport?.viewWidth ?? Math.max(1, Math.round(container.clientWidth))
-    const viewHeight = viewport?.viewHeight ?? Math.max(1, Math.round(container.clientHeight))
-    const plotWidth = viewport?.plotWidth ?? viewWidth
-    const plotHeight = viewport?.plotHeight ?? viewHeight
+    const scrollLeft = this.chart.kernel.viewport.readonly.scroll.peek()
+    if (!viewport || scrollLeft === null) {
+      this.clearHover()
+      return null
+    }
+    const { viewWidth, viewHeight, plotWidth, plotHeight, dpr } = viewport
 
     if (mouseX < 0 || mouseY < 0 || mouseX > plotWidth || mouseY > plotHeight) {
       this.clearHover()
       return null
     }
-
-    const scrollLeft = this.chart.kernel.viewport.readonly.scroll.peek()
-    const dpr = this.chart.getCurrentDpr()
 
     return {
       mouseX,

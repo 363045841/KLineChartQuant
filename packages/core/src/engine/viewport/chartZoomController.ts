@@ -74,9 +74,9 @@ export class ChartZoomController {
   }
 
   /** 将动画中的对数宽度还原成连续档位。 */
-  private positionLevel(position: number): number {
+  private positionLevel(position: number, current: number): number {
     const options = this.deps.options.readonly.options.peek()
-    if (options.maxKWidth === options.minKWidth) return this.currentZoomLevel
+    if (options.maxKWidth === options.minKWidth) return current
     const level =
       1 +
       ((Math.exp(position) - options.minKWidth) / (options.maxKWidth - options.minKWidth)) *
@@ -87,6 +87,7 @@ export class ChartZoomController {
   /** 外部导航、切换视图或尺寸写入后不再延续旧动画。 */
   private motionIsCurrent(motion: ZoomMotion): boolean {
     const view = this.deps.viewport.readonly.viewSnapshot.peek()
+    if (!view) return false
     return (
       view.view === motion.view &&
       view.capabilities.allowZoom &&
@@ -100,7 +101,7 @@ export class ChartZoomController {
     if (!Number.isFinite(level) || (pointerX !== undefined && !Number.isFinite(pointerX)))
       return null
     const initial = this.deps.viewport.readonly.viewSnapshot.peek()
-    if (!initial.capabilities.allowZoom || !(initial.grid.step > 0)) return null
+    if (!initial?.capabilities.allowZoom || !(initial.grid.step > 0)) return null
     return {
       initial,
       target: Math.max(1, Math.min(this.zoomLevelCount, level)),
@@ -117,9 +118,10 @@ export class ChartZoomController {
       this.retargetMotion(this.motion, start)
       return
     }
-    if (start.target === this.currentZoomLevel) return
+    const current = this.currentZoomLevel
+    if (current === null || start.target === current) return
     this.deps.onStart?.()
-    this.motion = this.createMotion(start)
+    this.motion = this.createMotion(start, current)
     this.animationFrame = requestAnimationFrame(this.advanceZoom)
   }
 
@@ -139,8 +141,7 @@ export class ChartZoomController {
   }
 
   /** 从当前档位创建一条新的临界阻尼运动。 */
-  private createMotion(start: ZoomStart): ZoomMotion {
-    const level = this.currentZoomLevel
+  private createMotion(start: ZoomStart, level: number): ZoomMotion {
     const position = this.zoomPosition(level)
     return {
       view: start.initial.view,
@@ -189,45 +190,57 @@ export class ChartZoomController {
       (motion.initialVelocity - ZOOM_FREQUENCY * coefficient * elapsed) * decay * window +
       residual * windowVelocity
     const finished = progress === 1
+    const current = this.currentZoomLevel
+    if (current === null) {
+      this.stopAnimation()
+      return
+    }
     this.applyZoom(
-      finished ? motion.targetLevel : this.positionLevel(motion.position),
+      finished ? motion.targetLevel : this.positionLevel(motion.position, current),
       motion.anchor,
       true,
       motion.slot,
     )
-    motion.expectedLevel = this.currentZoomLevel
-    motion.expectedScroll = this.deps.viewport.readonly.viewSnapshot.peek().scroll
+    const next = this.deps.viewport.readonly.projected.peek()
+    if (!next) {
+      this.stopAnimation()
+      return
+    }
+    motion.expectedLevel = next.level
+    motion.expectedScroll = next.snapshot.scroll
     motion.finalFrame = finished
     this.animationFrame = requestAnimationFrame(this.advanceZoom)
   }
 
   /** 输入反向时从当前尺寸响应，避免继续追赶旧方向的累计目标。 */
-  private inputBase(direction: number): number {
+  private inputBase(direction: number): number | null {
+    const current = this.currentZoomLevel
+    if (current === null) return null
     const motion = this.motion
-    if (!motion) return this.currentZoomLevel
+    if (!motion) return current
     if (!this.motionIsCurrent(motion)) {
       this.stopAnimation()
-      return this.currentZoomLevel
+      return current
     }
     if (motion.direction !== direction) {
       motion.direction = direction
       motion.velocity = 0
       motion.initialVelocity = 0
-      return this.currentZoomLevel
+      return current
     }
     return motion.targetLevel
   }
   /** 注入视口与选项；导航是唯一状态来源。 */
   constructor(private readonly deps: ZoomDependencies) {}
 
-  /** 当前缩放级别。 */
-  get currentZoomLevel(): number {
-    return this.deps.viewport.readonly.zoomLevel.peek()
+  /** 当前缩放级别；没有有效投影时为 null。 */
+  get currentZoomLevel(): number | null {
+    return this.deps.viewport.readonly.projected.peek()?.level ?? null
   }
 
-  /** 当前 K 线宽度。 */
-  get currentKWidth(): number {
-    return this.deps.viewport.readonly.viewSnapshot.peek().kWidth
+  /** 当前 K 线宽度；没有有效投影时为 null。 */
+  get currentKWidth(): number | null {
+    return this.deps.viewport.readonly.viewSnapshot.peek()?.kWidth ?? null
   }
 
   /** 配置中的缩放级别数量。 */
@@ -245,20 +258,26 @@ export class ChartZoomController {
 
   /** 围绕指针槽位放大一级。 */
   zoomIn(anchorX?: number): void {
-    this.animateZoom(clampZoomLevel(this.inputBase(1) + 1, this.zoomLevelCount), anchorX)
+    const base = this.inputBase(1)
+    if (base === null) return
+    this.animateZoom(clampZoomLevel(base + 1, this.zoomLevelCount), anchorX)
   }
 
   /** 围绕指针槽位缩小一级。 */
   zoomOut(anchorX?: number): void {
-    this.animateZoom(clampZoomLevel(this.inputBase(-1) - 1, this.zoomLevelCount), anchorX)
+    const base = this.inputBase(-1)
+    if (base === null) return
+    this.animateZoom(clampZoomLevel(base - 1, this.zoomLevelCount), anchorX)
   }
 
   /** 保留滚动量与单位；小像素增量及触控板捏合直接跟手，其余输入平滑追随。 */
   handleWheel(deltaY: number, viewportX: number, deltaMode = 0, ctrlKey = false): void {
     if (deltaY === 0 || !Number.isFinite(deltaY) || !Number.isFinite(viewportX)) return
-    const plotHeight = this.deps.viewport.readonly.viewport.peek().plotHeight
+    const plotHeight = this.deps.viewport.readonly.layout.peek()?.plotHeight
+    if (plotHeight === undefined) return
     this.trackWheelGesture(deltaY, deltaMode, ctrlKey)
     const level = this.wheelLevel(wheelPixels(deltaY, deltaMode, plotHeight), ctrlKey)
+    if (level === null) return
     if (!this.directWheelGesture) {
       this.animateZoom(level, viewportX)
       return
@@ -283,21 +302,25 @@ export class ChartZoomController {
   }
 
   /** 把像素增量映射为连续档位；跟手手势从当前尺寸起步，平滑手势沿用动画目标。 */
-  private wheelLevel(pixels: number, ctrlKey: boolean): number {
+  private wheelLevel(pixels: number, ctrlKey: boolean): number | null {
     const base = this.directWheelGesture
       ? this.currentZoomLevel
       : this.inputBase(Math.sign(-pixels))
+    if (base === null) return null
     const clamped = Math.max(-500, Math.min(500, pixels))
     return this.positionLevel(
       this.zoomPosition(base) - clamped * WHEEL_ZOOM_RATE * (ctrlKey ? 10 : 1),
+      base,
     )
   }
 
   /** 双指中心与鼠标使用相同的槽位变换。 */
   handlePinch(delta: number, viewportX: number): void {
+    const current = this.currentZoomLevel
+    if (current === null) return
     this.stopAnimation()
     this.deps.onStart?.()
-    this.applyZoom(this.currentZoomLevel + delta, viewportX, true)
+    this.applyZoom(current + delta, viewportX, true)
   }
 
   /** 校验并捕获一次缩放提交所需的输入、目标与锚点。 */
@@ -308,29 +331,22 @@ export class ChartZoomController {
       ? Math.max(1, Math.min(this.zoomLevelCount, level))
       : clampZoomLevel(level, this.zoomLevelCount)
     const current = this.currentZoomLevel
-    if (target === current) return null
+    if (current === null || target === current) return null
     const viewport = this.deps.viewport
-    const input = viewport.readonly.viewInput.peek()
-    const strategy = SCALE_X_STRATEGIES[input.view]
-    if (!strategy.capabilities.allowZoom) return null
     const before = viewport.readonly.viewSnapshot.peek()
-    if (!(before.grid.step > 0)) return null
+    if (!before?.capabilities.allowZoom || !(before.grid.step > 0)) return null
+    const plotWidth = viewport.readonly.plotWidth.peek()
+    if (plotWidth === null) return null
     return {
       target,
       current,
-      input,
-      strategy,
       before,
-      anchor: pointerX ?? viewport.readonly.plotWidth.peek() / 2,
+      anchor: pointerX ?? plotWidth / 2,
     }
   }
 
-  /** 优先用动画锚定的槽位求滚动；否则复用统一槽位变换。 */
   /**
-   * 唯一提交点：把目标档位与目标槽位一次性写成视口快照。
-   *
-   * 档位允许小数（预置拟合需要精确跨度），滚动由目标网格的槽位坐标反解，档位与滚动
-   * 在同一次 batch 内提交，渲染只会看到最终几何。
+   * 唯一提交点：把目标档位与槽位锚点交给视口所有者换算并原子提交。
    *
    * @param level 目标档位（会被钳制到可用范围）
    * @param anchorX 槽位锚点所在的视口 X（逻辑像素）
@@ -338,24 +354,10 @@ export class ChartZoomController {
    */
   private commitView(level: number, anchorX: number, anchorSlot: number): void {
     const viewport = this.deps.viewport
-    const input = viewport.readonly.viewInput.peek()
-    const strategy = SCALE_X_STRATEGIES[input.view]
-    if (!strategy.capabilities.allowZoom) return
     const before = viewport.readonly.viewSnapshot.peek()
-    if (!(before.grid.step > 0)) return
+    if (!before?.capabilities.allowZoom) return
     const target = Math.max(1, Math.min(this.zoomLevelCount, level))
-    const kWidth = zoomLevelToKWidth(target, this.deps.options.readonly.options.peek())
-    const nextInput = strategy.zoomInput(input, target - this.currentZoomLevel, kWidth)
-    const after = strategy.project(nextInput)
-    const nextScroll = after.grid.origin + anchorSlot * after.grid.step - anchorX
-    // 缩放、槽宽与滚动是一次导航提交，渲染只看到提交后的几何。
-    viewport.actions.commit({
-      kind: 'slots',
-      scroll: nextScroll,
-      zoomLevel: target,
-      sessionSlotWidth: nextInput.sessionSlotWidth,
-    })
-    this.deps.onChange?.()
+    if (viewport.commands.zoomAround(target, anchorSlot, anchorX)) this.deps.onChange?.()
   }
 
   /** 指针锚定的当前槽位；指针缩放与帧提交共用同一坐标语义。 */

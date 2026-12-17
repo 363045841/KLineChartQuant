@@ -448,14 +448,17 @@ export function createDrawingViewportPort(
       const data = port
         .getDrawingData()
         .map(({ timestamp }) => ({ timestamp, open: 1, high: 1, low: 1, close: 1 }))
-      const { kWidth, kGap } = port.getKWidthKGap()
+      const metrics = port.getKWidthKGap()
+      const dpr = port.getCurrentDpr()
+      if (!metrics || dpr === null) return null
+      const { kWidth, kGap } = metrics
       return createMockRenderContext({
         data,
         range: { start: 0, end: data.length },
         dataView: port.getDrawingWorkspaceId(),
         kWidth,
         kGap,
-        dpr: port.getCurrentDpr(),
+        dpr,
         kLineCenters: data.map((_, index) => port.getXAtLogicalIndex(index) ?? Number.NaN),
         pane: {
           id: paneId,

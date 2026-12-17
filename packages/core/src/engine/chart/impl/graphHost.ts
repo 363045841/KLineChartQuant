@@ -5,19 +5,19 @@
  * 端口按需增长，不允许把整个 Chart 传进来。
  */
 
-import type { ChartOptions } from '../types.js'
-import type { PaneSpec } from '../../pane/types.js'
 import type { ChartSettings } from '../../../foundation/config/chartSettings.js'
-import type { ReadonlySignal, WritableSignal } from '../../../foundation/reactivity/signal.js'
-import type { UpdateLevel, PaneRenderer } from '../../pane/index.js'
-import type { Layer, RenderObjectCommands } from '../../../rendering/scene/types.js'
 import type { RenderContext } from '../../../foundation/plugin/index.js'
-import type { RuntimeProjectionSnapshot } from '../../runtimeProjection/types.js'
-import type { ChartModeHandler } from '../../chartModel/index.js'
-import type { DrawingInteractionController } from '../../drawing/index.js'
-import type { InteractionController } from '../../controller/interaction.js'
+import type { ReadonlySignal, WritableSignal } from '../../../foundation/reactivity/signal.js'
+import type { Layer, RenderObjectCommands } from '../../../rendering/scene/types.js'
 import type { AxisWidths } from '../../axisWidth/types.js'
+import type { ChartModeHandler } from '../../chartModel/index.js'
+import type { InteractionController } from '../../controller/interaction.js'
+import type { DrawingInteractionController } from '../../drawing/index.js'
+import type { PaneRenderer, UpdateLevel } from '../../pane/index.js'
+import type { PaneSpec } from '../../pane/types.js'
+import type { RuntimeProjectionSnapshot } from '../../runtimeProjection/types.js'
 import type { ChartStateKernel } from '../../state/chartStateKernel.js'
+import type { ChartOptions } from '../types.js'
 
 /** 渲染与布局共享的当前选项投影。 */
 export type ChartRenderOptions = ChartOptions & {
@@ -53,7 +53,7 @@ export interface ChartGraphHost {
   panTo(scroll: number): boolean
   finishNavigation(): void
   clearDrawingHover(): void
-  getLeftLoadBufferWidth(): number
+  getLeftLoadBufferWidth(): number | null
   setComparisonSpecs(specs: ReadonlyArray<import('../../../data/symbolSpec.js').SymbolSpec>): void
   /** 最近一次序列切换失败原因。 */
   readonly selectionError: WritableSignal<string | null>

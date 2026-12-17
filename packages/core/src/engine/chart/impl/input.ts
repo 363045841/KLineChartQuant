@@ -7,7 +7,6 @@
 import type { InteractionController } from '../../controller/interaction.js'
 import type { DrawingToolId } from '../../drawing/index.js'
 import type { AxisSide } from '../../pane/axisGroups.js'
-import type { ViewportScrollBridge } from '../../viewport/viewportScrollBridge.js'
 import type { ChartDom } from '../types.js'
 
 /** 绘图工具按下/移动/抬起的处理器；由绘图会话按当前工具提供。 */
@@ -32,14 +31,12 @@ function resolveDrawingPointerHandler(
 export interface ChartInputDependencies {
   readonly dom: ChartDom
   readonly interaction: InteractionController
-  readonly scrollBridge: ViewportScrollBridge
   /** 当前绘图工具；`cursor` 表示未进入绘制。 */
   readonly drawingTool: () => DrawingToolId
   readonly allowZoom: () => boolean
   readonly clearDrawingHover: () => void
   readonly finishNavigation: () => void
   readonly panTo: (scroll: number) => boolean
-  readonly leftLoadBufferWidth: () => number
   readonly stopMotion: () => void
   readonly wheelZoom: (
     deltaY: number,
@@ -138,16 +135,6 @@ export class ChartInputSurface {
     if (!this.deps.allowZoom()) return
     const rect = this.deps.dom.container.getBoundingClientRect()
     this.deps.wheelZoom(event.deltaY, event.clientX - rect.left, event.deltaMode, event.ctrlKey)
-  }
-
-  /** 原生横向滚动：先确认是渲染器外部来源，再写回导航。 */
-  handleScroll(): void {
-    const container = this.deps.dom.container
-    if (!container || !this.deps.scrollBridge.isExternalScroll(container.scrollLeft)) return
-    if (this.deps.panTo(container.scrollLeft - this.deps.leftLoadBufferWidth())) {
-      this.deps.interaction.onScroll()
-      this.deps.finishNavigation()
-    }
   }
 
   /** 双指捏合：delta 为正放大。 */

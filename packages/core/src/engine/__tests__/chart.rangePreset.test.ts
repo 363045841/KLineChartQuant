@@ -5,9 +5,9 @@ import { type BarCapability, KLinePeriod } from '@/data/provider/types.js'
 import { Chart, type ChartOptions } from '../chart/index'
 import {
   createTestProvider,
+  MS_PER_DAY,
   makeBarsPage,
   makeKLine,
-  MS_PER_DAY,
   registerTestProvider,
   unregisterTestProvider,
 } from '../data/__tests__/helpers/chartDataManagerTestKit'
@@ -43,8 +43,9 @@ function installMultiPeriodSource() {
       async fetch({ period, beforeTimestamp, limit, instrument }) {
         const series = periods.get(period)
         if (!series) throw new Error(`Unexpected period: ${period}`)
-        const dataset = Array.from({ length: series.count }, (_, index) =>
-          HISTORY_END - (series.count - 1 - index) * series.step,
+        const dataset = Array.from(
+          { length: series.count },
+          (_, index) => HISTORY_END - (series.count - 1 - index) * series.step,
         )
         const eligible = dataset.filter(
           (timestamp) => beforeTimestamp === undefined || timestamp < beforeTimestamp,
@@ -103,7 +104,7 @@ describe('Chart range preset flow', () => {
     expect(chart.kernel.dataManager.readonly.currentSpec.peek()?.period).toBe(period)
     const bars = chart.getData()
     expect(bars[0]?.timestamp).toBeLessThanOrEqual(start)
-    const { visibleFrom, visibleTo } = chart.viewport.peek()
+    const { visibleFrom, visibleTo } = chart.viewport.peek()!
     expect(visibleFrom).toBeLessThanOrEqual(bars.findIndex((bar) => bar.timestamp >= start))
     expect(visibleTo).toBeGreaterThanOrEqual(bars.length)
     expect(chart.activeRangePreset.peek()).toBe('1Y')
@@ -119,7 +120,7 @@ describe('Chart range preset flow', () => {
     await expect(chart.ensureCoverageFrom(window!.from)).resolves.toBe('covered')
     chart.frameTimeRange(window!.from, dataset.at(-1)!)
 
-    const viewport = chart.viewport.peek()
+    const viewport = chart.viewport.peek()!
     expect(viewport.visibleTo).toBeGreaterThanOrEqual(DAY_COUNT)
     expect(viewport.visibleFrom).toBeGreaterThan(DAY_COUNT - 40)
     expect(chart.activeRangePreset.peek()).toBe('1M')
@@ -145,7 +146,7 @@ describe('Chart range preset flow', () => {
 
     await chart.applyRangePreset('ALL', [KLinePeriod.Daily])
 
-    expect(chart.viewport.peek().visibleFrom).toBeLessThanOrEqual(2)
+    expect(chart.viewport.peek()!.visibleFrom).toBeLessThanOrEqual(2)
     expect(chart.activeRangePreset.peek()).toBe('ALL')
   })
 })

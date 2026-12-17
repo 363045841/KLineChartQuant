@@ -11,8 +11,8 @@ import {
   makeTestSymbolSpec,
   registerTestProvider,
   setupChartDataManagerTest,
-  teardownChartDataManagerTest,
   type TestBarSeries,
+  teardownChartDataManagerTest,
 } from './helpers/chartDataManagerTestKit'
 
 describe('ChartDataManager coverage', () => {
@@ -139,26 +139,58 @@ describe('ChartDataManager coverage', () => {
     await expect(pending).resolves.toBe('superseded')
   })
 
-  it('keeps the viewport prefetch as a single-page caller of the same loop', async () => {
-    const start = Date.now() - 100 * MS_PER_DAY
+  it('passes the visible left edge to ensure API and lets it fill every missing page', async () => {
+    const start = Date.now() - 12 * MS_PER_DAY
     const fetch = dailySource(
-      Array.from({ length: 100 }, (_, index) => start + index * MS_PER_DAY),
+      Array.from({ length: 12 }, (_, index) => start + index * MS_PER_DAY),
+      () => 'available',
+      2,
+    )
+    manager = createTestChartDataManager(document, {
+      viewport: {
+        scrollLeft: -5,
+        visibleRange: { start: 0, end: 2 },
+        snapshot: { scroll: -5, grid: { origin: 0, step: 1 } },
+      },
+    }).manager
+    manager.setPrimaryMarket(makeTestSymbolSpec('sh.600000'))
+    await vi.waitFor(() => expect(manager!.dataBuffer.loading.peek()).toBe(false))
+    expect(manager.getData()).toHaveLength(2)
+    const initialCalls = fetch.mock.calls.length
+
+    manager.checkVisibleRangeGap()
+    await vi.waitFor(() => expect(manager!.getData()).toHaveLength(8))
+    await vi.waitFor(() => expect(manager!.dataBuffer.loading.peek()).toBe(false))
+
+    // 一次视口触发，请求层内部连续补三页，无需再次交互或再次检查缺口。
+    expect(fetch.mock.calls.length).toBe(initialCalls + 3)
+  })
+
+  it('keeps each request at the base page limit and issues one request per missing page', async () => {
+    const start = Date.now() - 3_000 * MS_PER_DAY
+    const fetch = dailySource(
+      Array.from({ length: 3_000 }, (_, index) => start + index * MS_PER_DAY),
       () => 'available',
       500,
     )
-    const harness = createTestChartDataManager(document, {
-      viewport: { scrollLeft: 0, visibleRange: { start: 0, end: 2 } },
-    })
-    manager = harness.manager
+    manager = createTestChartDataManager(document, {
+      viewport: {
+        scrollLeft: -600,
+        visibleRange: { start: 0, end: 500 },
+        snapshot: { scroll: -600, grid: { origin: 0, step: 1 } },
+      },
+    }).manager
     manager.setPrimaryMarket(makeTestSymbolSpec('sh.600000'))
+    await vi.waitFor(() => expect(manager!.getData()).toHaveLength(500))
     await vi.waitFor(() => expect(manager!.dataBuffer.loading.peek()).toBe(false))
     const initialCalls = fetch.mock.calls.length
 
-    harness.scrollTo(100)
     manager.checkVisibleRangeGap()
-    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(initialCalls + 1))
+    await vi.waitFor(() => expect(manager!.getData()).toHaveLength(1_500))
     await vi.waitFor(() => expect(manager!.dataBuffer.loading.peek()).toBe(false))
 
-    expect(fetch.mock.calls.length).toBe(initialCalls + 1)
+    const coverageCalls = fetch.mock.calls.slice(initialCalls)
+    expect(coverageCalls).toHaveLength(2)
+    expect(coverageCalls.every(([query]) => query.limit === 500)).toBe(true)
   })
 })

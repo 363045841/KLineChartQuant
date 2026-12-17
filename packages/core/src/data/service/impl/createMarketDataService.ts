@@ -3,8 +3,9 @@
  *
  * 图表、计算与警报都从这里取数；任何调用方都不再自行查询 Provider 或订阅流。
  */
-import type { SymbolSpec } from '@/data/symbolSpec.js'
+
 import type { OptionReader } from '@363045841yyt/klinechart-plot-contracts'
+import type { SymbolSpec } from '@/data/symbolSpec.js'
 import { ERROR_CODES, KLineChartError } from '@/errors.js'
 import type { MarketSessionRegistry } from '@/foundation/config/marketSession/marketSessionRegistry.js'
 import {
@@ -36,8 +37,8 @@ import type {
 import { FootprintBucketStore } from '../../footprint/impl/footprintBucketStore.js'
 import type { FootprintRange, FootprintSnapshot } from '../../footprint/types.js'
 import type { MarketDataHealth } from '../../management/impl/health.js'
-import type { MarketDataProviderRegistry } from '../../provider/registry.js'
 import { supportedBarPeriods } from '../../provider/capability.js'
+import type { MarketDataProviderRegistry } from '../../provider/registry.js'
 import {
   type BarAggregation,
   isKLineAdjustment,
@@ -62,11 +63,7 @@ import type {
 } from '../types.js'
 
 /** 二分定位窗口左边界，再按时间右边界切片；序列按时间升序。 */
-function sliceBarRange(
-  bars: readonly KLineData[],
-  fromTime: number,
-  toTime: number,
-): KLineData[] {
+function sliceBarRange(bars: readonly KLineData[], fromTime: number, toTime: number): KLineData[] {
   let low = 0
   let high = bars.length
   while (low < high) {

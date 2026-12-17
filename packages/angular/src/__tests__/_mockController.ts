@@ -61,9 +61,6 @@ export function createMockChartController(): MockControllerHandle {
     handleWheelEvent() {
       /* no-op */
     },
-    handleScrollEvent() {
-      /* no-op */
-    },
     async loadIndicators() {
       /* no-op */
     },

@@ -229,7 +229,7 @@ export class ChartStateKernel extends StateKernel {
   readonly indicator: IndicatorStateModule
   readonly renderer: RendererStateModule
 
-  readonly zoomLevel$: ReadonlySignal<number>
+  readonly zoomLevel$: ReadonlySignal<number | null>
   readonly dataLength$: ReadonlySignal<number>
   /** 生效主题 light|dark（settings.theme + systemTheme 推导） */
   readonly effectiveTheme$: ReadonlySignal<'light' | 'dark'>
@@ -386,12 +386,9 @@ export class ChartStateKernel extends StateKernel {
 
     // ── Interaction state (reads viewport signals directly) ──
     this.interaction = createInteractionState({
-      visibleRange$: this.viewport.readonly.visibleRange as unknown as ReadonlySignal<{
-        start: number
-        end: number
-      } | null>,
-      scroll$: this.viewport.readonly.scroll as unknown as ReadonlySignal<number>,
-      dpr$: this.viewport.readonly.dpr as unknown as ReadonlySignal<number>,
+      visibleRange$: this.viewport.readonly.visibleRange,
+      scroll$: this.viewport.readonly.scroll,
+      dpr$: this.viewport.readonly.dpr,
       scheduleDraw: deps.scheduleDraw,
     })
 
@@ -399,7 +396,7 @@ export class ChartStateKernel extends StateKernel {
     this.signals = {
       // Zoom
       zoomLevel: this.viewport.readonly.zoomLevel,
-      kWidth: computed(() => this.viewport.readonly.viewSnapshot().kWidth),
+      kWidth: computed(() => this.viewport.readonly.viewSnapshot()?.kWidth ?? null),
       kGap: this.viewport.readonly.kGap,
       // Data
       data: this.data.readonly.data,
@@ -453,7 +450,7 @@ export class ChartStateKernel extends StateKernel {
 
     // ── Flat actions bag for framework adapters ──
     this.actions = {
-      setZoomLevel: (level: number) => this.viewport.actions.commitZoom(level),
+      setZoomLevel: (level: number) => this.viewport.commands.setZoomLevel(level),
       setSymbols: (symbols: ReadonlyArray<SymbolSpec>) => {
         const snapshot = symbols.map((symbol) => ({ ...symbol }))
         const previous = this.data.readonly.symbols.peek()[0]
@@ -525,9 +522,9 @@ export class ChartStateKernel extends StateKernel {
         this.interaction.actions.updateHover(index, paneId),
       setHoveredIndex: (index: number | null) => this.interaction.actions.setHoveredIndex(index),
       setActivePaneId: (paneId: string | null) => this.interaction.actions.setActivePaneId(paneId),
-      startDrag: (mode: DragMode) => this.interaction.actions.startDrag(mode),
+      startDrag: (mode: DragMode) => this.interaction.actions.beginDrag(mode),
       endDrag: () => this.interaction.actions.endDrag(),
-      setDragMode: (mode: DragMode) => this.interaction.actions.setDragMode(mode),
+      setDragMode: (mode: DragMode) => this.interaction.actions.transitionDragMode(mode),
       setSeparatorHover: (paneId: string | null) =>
         this.interaction.actions.setSeparatorHover(paneId),
       setAxisHover: (axisId: string | null) => this.interaction.actions.setAxisHover(axisId),

@@ -38,8 +38,8 @@ import { PaneProjection } from '../../runtimeProjection/paneProjection.js'
 import { ChartStateKernel } from '../../state/chartStateKernel.js'
 import { ChartTimeNavigation } from '../../viewport/chartTimeNavigation.js'
 import { ChartZoomController } from '../../viewport/chartZoomController.js'
+import { syncDomScroll } from '../../viewport/domScroll.js'
 import { IncrementalLoadHint } from '../../viewport/incrementalLoadHint.js'
-import { ViewportScrollBridge } from '../../viewport/viewportScrollBridge.js'
 import { DEFAULT_ZOOM_LEVEL_COUNT } from '../../viewport/zoom.js'
 import { ChartDrawingFacade } from '../facade/chartDrawingFacade.js'
 import { ChartIndicatorFacade } from '../facade/chartIndicatorFacade.js'
@@ -83,7 +83,6 @@ export function createChartServices(input: ChartGraphInput) {
     (collapsed) => legend.setMainCollapsed(collapsed),
     (id, action) => legend.execute(id, action),
   )
-  const viewportScrollBridge: ViewportScrollBridge = new ViewportScrollBridge(() => dom.container)
   // 会话表只有一份：图表与计算会话共用的注册表由宿主传入。
   const marketSessions: import('../../../foundation/config/marketSession/marketSessionRegistry.js').MarketSessionRegistry =
     runtime.marketSessionRegistry
@@ -149,7 +148,6 @@ export function createChartServices(input: ChartGraphInput) {
   )
 
   const historyHint: IncrementalLoadHint = new IncrementalLoadHint({
-    getOption: () => host.getRenderOptions(),
     getDom: () => dom,
     viewport: kernel.viewport,
   })
@@ -159,11 +157,14 @@ export function createChartServices(input: ChartGraphInput) {
       marketSessions: marketSessions,
       viewport: kernel.viewport,
       comparison: kernel.comparison,
-      preserveViewOnPrepend: (previousScroll, count) => {
-        timeNavigation.preserveOnPrepend(previousScroll, count)
+      historyPrepended: (count) => {
+        timeNavigation.historyPrepended(count)
         host.scheduleDraw()
       },
-      showHistoryPrepend: (count) => historyHint.show(count, host.getLeftLoadBufferWidth()),
+      showHistoryPrepend: (count) => {
+        const leftBuffer = host.getLeftLoadBufferWidth()
+        if (leftBuffer !== null) historyHint.show(count, leftBuffer)
+      },
       scheduleDraw: (level) => host.scheduleDraw(level),
       resetInteraction: () => {
         host.getInteraction().reset()
@@ -296,16 +297,16 @@ export function createChartServices(input: ChartGraphInput) {
     options: kernel.options,
     viewport: kernel.viewport,
     commitPendingLayout: () => host.commitPendingLayout(),
-    commitViewportScroll: (targetScrollLeft) =>
-      viewportScrollBridge.commit(
+    commitViewportScroll: (targetScrollLeft) => {
+      const contentWidth = kernel.viewport.readonly.contentWidth.peek()
+      syncDomScroll(
+        dom.container,
         targetScrollLeft,
-        dom.scrollContent
-          ? {
-              element: dom.scrollContent,
-              width: kernel.viewport.readonly.contentWidth.peek(),
-            }
+        dom.scrollContent && contentWidth !== null
+          ? { element: dom.scrollContent, width: contentWidth }
           : undefined,
-      ),
+      )
+    },
     getDataManager: () => dataManager,
     getIndicatorManager: () => indicatorManager,
     getActiveMode: () => host.activeMode(),
@@ -527,7 +528,6 @@ export function createChartServices(input: ChartGraphInput) {
     definitions,
     marketDataProviderRegistry,
     legendDom,
-    viewportScrollBridge,
     marketSessions,
     pluginHost,
     rendererHost,

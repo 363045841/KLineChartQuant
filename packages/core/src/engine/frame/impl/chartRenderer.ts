@@ -784,7 +784,9 @@ export class ChartRenderer {
 
   /** 将最新 viewport 位置同步到原生滚动容器，作为绘制帧的第一项 DOM 副作用。 */
   private commitViewportScroll(): void {
-    this.deps.commitViewportScroll(this.deps.viewport.readonly.domScroll.peek())
+    const domScroll = this.deps.viewport.readonly.domScroll.peek()
+    if (domScroll === null) return
+    this.deps.commitViewportScroll(domScroll)
   }
 
   /** 将 prepareFrameData 的帧几何按 level 画到 canvas，含所有 pane 的 main/overlay 及时间轴 */
@@ -843,10 +845,11 @@ export class ChartRenderer {
   private deriveCountdown(now: number): FrameCountdown {
     const data = this.deps.getDataManager().getRenderData()
     const last = data[data.length - 1]
+    const view = this.deps.viewport.readonly.viewSnapshot.peek()
     if (
       !last ||
       !this.peekViewport() ||
-      !this.deps.viewport.readonly.viewSnapshot.peek().hasPriceSeries ||
+      !view?.hasPriceSeries ||
       !this.deps.settings$.peek().showLastPriceCountdown
     ) {
       return { now, remainingMs: null, text: null }
@@ -873,9 +876,8 @@ export class ChartRenderer {
     }, delay)
   }
 
-  /** viewWidth 为 0 表示尚未完成首帧尺寸。 */
+  /** 只有有效测量与有效投影同时存在时才可绘制。 */
   private peekViewport(): Viewport | null {
-    if (this.deps.viewport.readonly.viewWidth.peek() === 0) return null
     return this.deps.viewport.readonly.viewport.peek()
   }
 
@@ -918,9 +920,11 @@ export class ChartRenderer {
     if (internalData.length === 0) return null
 
     const projection = this.deps.viewport.readonly.viewSnapshot.peek()
-    if (!projection.ready) return null
+    if (!projection?.ready) return null
     // 全部横向几何由模型一次投影，render 不再派生另一套坐标。
-    const range = cached ? cached.range : this.deps.viewport.readonly.visibleRange.peek()
+    const visibleRange = this.deps.viewport.readonly.visibleRange.peek()
+    const range = cached ? cached.range : visibleRange
+    if (!range) return null
 
     const dataManager = this.deps.getDataManager()
 
@@ -948,7 +952,7 @@ export class ChartRenderer {
         })
 
     return {
-      viewSnapshot: this.deps.viewport.readonly.viewSnapshot.peek(),
+      viewSnapshot: projection,
       countdown,
       vp,
       range,
@@ -1515,7 +1519,7 @@ export class ChartRenderer {
       yAxisOverlayCtx: optional(contexts.yAxisOverlayCtx),
       leftAxisCtx: optional(contexts.leftAxisCtx),
       leftAxisOverlayCtx: optional(contexts.leftAxisOverlayCtx),
-      zoomLevel: this.deps.viewport.readonly.zoomLevel.peek(),
+      zoomLevel: this.deps.viewport.readonly.projected.peek()?.level,
       zoomLevelCount: this.deps.options.readonly.options.peek().zoomLevelCount,
       viewport: {
         scrollLeft: vp.scrollLeft,

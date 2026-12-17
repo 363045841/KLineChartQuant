@@ -58,17 +58,18 @@ describe('Chart viewport restore', () => {
     await chart.setPrimaryMarket(dailySpec())
 
     chart.frameTimeRange(dataset[20]!, dataset[40]!)
-    const saved = chart.viewport.peek()
+    const saved = chart.viewport.peek()!
     const document = chart.kernel.exportLayout()
 
     // 先离开保存的位置，确保恢复不是空操作。
     chart.scrollToRight()
-    expect(chart.viewport.peek().visibleFrom).not.toBe(saved.visibleFrom)
+    expect(chart.viewport.peek()!.visibleFrom).not.toBe(saved.visibleFrom)
 
     await chart.applyLayout(document)
-    expect(chart.viewport.peek().visibleFrom).toBeGreaterThanOrEqual(saved.visibleFrom - 1)
-    expect(chart.viewport.peek().visibleFrom).toBeLessThanOrEqual(saved.visibleFrom + 1)
-    expect(chart.viewport.peek().visibleTo).toBeGreaterThanOrEqual(saved.visibleTo - 1)
+    const restored = chart.viewport.peek()!
+    expect(restored.visibleFrom).toBeGreaterThanOrEqual(saved.visibleFrom - 1)
+    expect(restored.visibleFrom).toBeLessThanOrEqual(saved.visibleFrom + 1)
+    expect(restored.visibleTo).toBeGreaterThanOrEqual(saved.visibleTo - 1)
   })
 
   it('restores a series view after switching away and back', async () => {
@@ -78,7 +79,7 @@ describe('Chart viewport restore', () => {
     await chart.setPrimaryMarket(first)
 
     chart.frameTimeRange(dataset[10]!, dataset[30]!)
-    const saved = chart.viewport.peek()
+    const saved = chart.viewport.peek()!
 
     await chart.setPrimaryMarket(second)
     expect(chart.dataError.peek()).toBeNull()
@@ -86,9 +87,10 @@ describe('Chart viewport restore', () => {
     await chart.setPrimaryMarket(first)
     expect(chart.symbols.peek()[0]?.instrument.symbol).toBe('sh.600000')
 
-    expect(chart.viewport.peek().visibleFrom).toBeGreaterThanOrEqual(saved.visibleFrom - 1)
-    expect(chart.viewport.peek().visibleFrom).toBeLessThanOrEqual(saved.visibleFrom + 1)
-    expect(chart.viewport.peek().visibleTo).toBeGreaterThanOrEqual(saved.visibleTo - 1)
+    const restored = chart.viewport.peek()!
+    expect(restored.visibleFrom).toBeGreaterThanOrEqual(saved.visibleFrom - 1)
+    expect(restored.visibleFrom).toBeLessThanOrEqual(saved.visibleFrom + 1)
+    expect(restored.visibleTo).toBeGreaterThanOrEqual(saved.visibleTo - 1)
   })
 
   it('commits a restored view only once history spans the saved start through the latest bar', async () => {
@@ -116,7 +118,7 @@ describe('Chart viewport restore', () => {
     ])
     expect(bars[0]?.timestamp).toBe(dataset[0])
     expect(bars.at(-1)?.timestamp).toBe(dataset.at(-1))
-    expect(Math.abs(chart.viewport.peek().visibleFrom - 199)).toBeLessThanOrEqual(2)
+    expect(Math.abs(chart.viewport.peek()!.visibleFrom - 199)).toBeLessThanOrEqual(2)
     expect(chart.kernel.exportLayout().viewport).toEqual(viewport)
   })
 
@@ -133,7 +135,7 @@ describe('Chart viewport restore', () => {
       viewport,
     })
     expect(chart.getData()).toHaveLength(0)
-    expect(chart.viewport.peek().plotWidth).toBe(0)
+    expect(chart.viewport.peek()).toBeNull()
 
     ResizeObserverMock.instances[0]!.emit({
       contentRect: { width: 1_000, height: 600 } as DOMRectReadOnly,
@@ -141,7 +143,7 @@ describe('Chart viewport restore', () => {
     await committed
 
     expect(chart.getData()).toHaveLength(DAY_COUNT)
-    expect(Math.abs(chart.viewport.peek().visibleFrom - 30)).toBeLessThanOrEqual(2)
+    expect(Math.abs(chart.viewport.peek()!.visibleFrom - 30)).toBeLessThanOrEqual(2)
   })
 
   it('applies the layout even when historical coverage cannot reach the saved window', async () => {
@@ -207,5 +209,26 @@ describe('Chart viewport restore', () => {
     expect(chart.exportLayout().currentSymbol).toEqual(currentSymbol)
     await chart.retryLayoutSymbol()
     expect(chart.symbols.peek()[0]?.instrument.id).toBe(currentSymbol.instrumentId)
+  })
+
+  it('keeps navigation and visible window when the container hides, resets scroll and restores', async () => {
+    const { dataset } = mount(DAY_COUNT)
+    await chart.setPrimaryMarket(dailySpec())
+    await vi.waitFor(() => expect(chart.data.peek()).toHaveLength(DAY_COUNT))
+    chart.frameTimeRange(dataset[20]!, dataset[40]!)
+    const navigation = chart.kernel.viewport.readonly.navigation.peek()
+    const before = chart.viewport.peek()
+
+    const observer = ResizeObserverMock.instances[0]!
+    observer.emit({ contentRect: { width: 0, height: 0 } as DOMRectReadOnly })
+    expect(chart.viewport.peek()).toBeNull()
+    const container = chart.getDom().container
+    container.scrollLeft = 0
+    container.dispatchEvent(new Event('scroll'))
+    expect(chart.kernel.viewport.readonly.navigation.peek()).toBe(navigation)
+
+    observer.emit({ contentRect: { width: 1_000, height: 600 } as DOMRectReadOnly })
+    expect(chart.kernel.viewport.readonly.navigation.peek()).toBe(navigation)
+    expect(chart.viewport.peek()).toEqual(before)
   })
 })

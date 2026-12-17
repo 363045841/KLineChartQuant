@@ -1,12 +1,11 @@
 import type { ChartDom } from '../chart/index.js'
 import type { ViewportStateModule } from '../state/viewportState.js'
-import { resolvePhysicalKLineConfig } from './klineConfig.js'
+import { getPhysicalKLineConfig } from './klineConfig.js'
 
 /** 与 theme selectionFill 对齐：light #2D7FF933 / dark #4A9EFF33；fallback 为 light 默认 */
 const INCREMENTAL_LOAD_HINT_BG = 'var(--klc-color-selection-fill, #2D7FF933)'
 
 export interface HintDeps {
-  getOption: () => { kWidth: number; kGap: number }
   getDom: () => ChartDom
   viewport: Pick<ViewportStateModule, 'readonly'>
 }
@@ -27,7 +26,7 @@ export class IncrementalLoadHint {
     if (count <= 0) return
 
     const host = this.deps.getDom().scrollContent ?? this.deps.getDom().container ?? null
-    if (!host) return
+    if (!host || !this.deps.viewport.readonly.projected.peek()) return
     const ownerDoc = host.ownerDocument
     if (!ownerDoc) return
 
@@ -78,16 +77,19 @@ export class IncrementalLoadHint {
   }
 
   private _updateGeometry(hint: HTMLDivElement, count: number, leftBufferWidth: number): void {
-    const { unitPx, startXPx, dpr } = resolvePhysicalKLineConfig(this.deps)
+    const view = this.deps.viewport.readonly.projected.peek()
+    const layout = this.deps.viewport.readonly.layout.peek()
+    if (!view || !layout) return
+    const { unitPx, startXPx } = getPhysicalKLineConfig(
+      view.snapshot.kWidth,
+      view.snapshot.kGap,
+      layout.dpr,
+    )
 
     hint.style.left = `${leftBufferWidth}px`
-    const width = (startXPx + count * unitPx) / dpr
+    const width = (startXPx + count * unitPx) / layout.dpr
     hint.style.width = `${Math.max(0, width)}px`
-    const viewHeight =
-      this.deps.viewport.readonly.viewHeight.peek() ||
-      this.deps.getDom().container?.clientHeight ||
-      0
-    hint.style.height = `${Math.max(0, viewHeight)}px`
+    hint.style.height = `${Math.max(0, layout.viewHeight)}px`
   }
 
   private _fadeOutAndRemove(entry: ActiveHint): void {

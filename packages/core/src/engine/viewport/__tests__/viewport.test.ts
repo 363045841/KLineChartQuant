@@ -1,18 +1,7 @@
-/** viewport 可见范围与左侧加载缓冲的契约测试。 */
+/** viewport 可见价格范围的契约测试。 */
 import { describe, expect, it } from 'vitest'
 
-import { getVisiblePriceRange, hasLeftDataGap } from '../viewport.js'
-
-describe('hasLeftDataGap', () => {
-  it.each([
-    [799.5, 800, true],
-    [0, 800, true],
-    [800, 800, false],
-    [810, 800, false],
-  ])('scrollLeft=%s / buffer=%s → %s', (scrollLeft, buffer, expected) => {
-    expect(hasLeftDataGap(scrollLeft, buffer)).toBe(expected)
-  })
-})
+import { getVisiblePriceRange } from '../viewport.js'
 
 describe('getVisiblePriceRange', () => {
   const data = [

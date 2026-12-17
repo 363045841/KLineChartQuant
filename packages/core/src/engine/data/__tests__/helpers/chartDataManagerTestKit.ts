@@ -8,13 +8,7 @@
  */
 import { JSDOM } from 'jsdom'
 import { vi } from 'vitest'
-import type { KLineData } from '@/foundation/types/bar.js'
-import type { SymbolSpec } from '@/data/symbolSpec.js'
-import type { StreamHub } from '@/data/stream/types.js'
 import { MarketDataProviderRegistry } from '@/data/provider/registry'
-import { createMarketDataService } from '@/data/service/index'
-import { MarketSessionRegistry } from '@/foundation/config/marketSession/marketSessionRegistry'
-import { systemClock } from '@/foundation/utils/clock'
 import type {
   BarAggregation,
   BarCapability,
@@ -23,6 +17,9 @@ import type {
   OlderDataStatus,
   TimeShareRange,
 } from '@/data/provider/types'
+import { createMarketDataService } from '@/data/service/index'
+import type { StreamHub } from '@/data/stream/types.js'
+import type { SymbolSpec } from '@/data/symbolSpec.js'
 import type { ChartDom } from '@/engine/chart/index'
 import { createComparisonState } from '@/engine/chartModel'
 import { ChartDataManager, type DataDependencies } from '@/engine/data/chartDataManager'
@@ -32,11 +29,12 @@ import {
 } from '@/engine/state/dataManagerState'
 import { createDataState, type DataStateModule } from '@/engine/state/dataState'
 import type { ViewportStateModule } from '@/engine/state/viewportState'
+import { MarketSessionRegistry } from '@/foundation/config/marketSession/marketSessionRegistry'
 import { computed, createSignal } from '@/foundation/reactivity/signal'
+import type { KLineData } from '@/foundation/types/bar.js'
 import type { TimeShareData } from '@/foundation/types/price'
+import { systemClock } from '@/foundation/utils/clock'
 import { makeSymbolSpec, type SymbolSpecInput } from './symbolSpecFixture'
-
-
 
 /** 不声明实时能力的用例禁止隐式创建网络连接。 */
 export const inactiveStreamHub: StreamHub = {
@@ -56,60 +54,45 @@ export interface MockViewportOptions {
   viewHeight?: number
   dpr?: number
   visibleRange?: { start: number; end: number }
+  snapshot?: {
+    readonly scroll: number
+    readonly grid: { readonly origin: number; readonly step: number }
+  } | null
 }
 
-/** ViewportStateModule 替身与其滚动量读取器。 */
+/** 数据模块消费的视口窄端口替身。 */
 export interface MockViewport {
-  viewport: ViewportStateModule
+  viewport: DataDependencies['viewport']
+  scrollTo: (value: number) => void
   getScrollLeft: () => number
 }
 
-/** 构造只实现被消费字段的 ViewportStateModule 替身；actions.scrollTo 会更新内部滚动量。 */
+/** 构造只实现数据模块读取端口的替身。 */
 export function createMockViewport(options: MockViewportOptions = {}): MockViewport {
   const {
     scrollLeft: initialScrollLeft = 0,
     leftLoadBufferWidth = 800,
-    contentWidth = 1600,
-    viewWidth = 800,
-    viewHeight = 600,
-    dpr = 1,
     visibleRange = { start: 0, end: 0 },
+    snapshot = null,
   } = options
   let scrollLeft = initialScrollLeft
-
-  const viewport = {
+  const viewport: DataDependencies['viewport'] = {
     readonly: {
-      dpr: { peek: () => dpr },
-      domScroll: { peek: () => scrollLeft },
       scroll: { peek: () => scrollLeft },
+      domScroll: { peek: () => scrollLeft },
       leftLoadBufferWidth: { peek: () => leftLoadBufferWidth },
-      contentWidth: { peek: () => contentWidth },
-      viewWidth: { peek: () => viewWidth },
-      viewHeight: { peek: () => viewHeight },
-      visibleRange: createSignal(visibleRange),
+      visibleRange: { peek: () => visibleRange },
       rawVisibleRange: { peek: () => visibleRange },
-      viewport: {
-        peek: () => ({
-          viewWidth,
-          viewHeight,
-          plotWidth: viewWidth,
-          plotHeight: viewHeight,
-          scrollLeft,
-          dpr,
-        }),
-      },
+      viewSnapshot: { peek: () => snapshot },
     },
-    actions: {
-      commitScroll: (value: number) => {
-        const next = Number.isFinite(value) ? value : scrollLeft
-        const changed = next !== scrollLeft
-        scrollLeft = next
-        return changed
-      },
+  }
+  return {
+    viewport,
+    scrollTo: (value) => {
+      if (Number.isFinite(value)) scrollLeft = value
     },
-  } as unknown as ViewportStateModule
-
-  return { viewport, getScrollLeft: () => scrollLeft }
+    getScrollLeft: () => scrollLeft,
+  }
 }
 
 /** 测试数据管理器共用的 Provider 注册表。 */
@@ -132,14 +115,11 @@ export interface MockDataDependenciesOptions {
 
 /** 构造最小可用的 DataDependencies，只声明用例关心的差异。 */
 function createMockDataDependencies(
-  mockViewport: ViewportStateModule,
+  mockViewport: MockViewport,
   publishSymbols: (symbols: ReadonlyArray<SymbolSpec>) => void,
   options: MockDataDependenciesOptions = {},
 ): DataDependencies {
-  const {
-    scheduleDraw = () => {},
-    resetInteraction = () => {},
-  } = options
+  const { scheduleDraw = () => {}, resetInteraction = () => {} } = options
   return {
     data:
       options.data ??
@@ -151,8 +131,8 @@ function createMockDataDependencies(
         clock: systemClock,
       }),
     marketSessions: new MarketSessionRegistry(),
-    viewport: mockViewport,
-    preserveViewOnPrepend: (previous, count) => mockViewport.actions.commitScroll(previous + count * 10),
+    viewport: mockViewport.viewport,
+    historyPrepended: (count) => mockViewport.scrollTo(mockViewport.getScrollLeft() + count * 10),
     showHistoryPrepend: () => {},
     comparison: createComparisonState(),
     scheduleDraw,
@@ -253,8 +233,10 @@ export function createTestChartDataManager(
   options: MockDataDependenciesOptions = {},
 ): TestChartDataManagerHarness {
   const dataState = createDataState()
-  const dataManagerState = createDataManagerState(computed(() => dataState.readonly.symbols()[0] ?? null))
-  const mockViewport = createMockViewport(options.viewport).viewport
+  const dataManagerState = createDataManagerState(
+    computed(() => dataState.readonly.symbols()[0] ?? null),
+  )
+  const mockViewport = createMockViewport(options.viewport)
   const deps = createMockDataDependencies(
     mockViewport,
     (symbols) => dataState.actions.setSymbols(symbols),
@@ -265,8 +247,8 @@ export function createTestChartDataManager(
     manager,
     dataState,
     dataManagerState,
-    scrollTo: (value) => mockViewport.actions.commitScroll(value),
-    getScrollLeft: () => deps.viewport.readonly.scroll.peek(),
+    scrollTo: (value) => mockViewport.scrollTo(value),
+    getScrollLeft: () => mockViewport.getScrollLeft(),
   }
 }
 

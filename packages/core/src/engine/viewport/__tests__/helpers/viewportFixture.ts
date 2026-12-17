@@ -22,7 +22,7 @@ export type ViewportFixtureOverrides = ViewportStateDepsOverrides & {
 export function createViewportFixture(overrides: ViewportFixtureOverrides = {}) {
   const { width = 800, height = 400, dpr = 1, ...deps } = overrides
   const viewport = createViewportState(createViewportStateDeps(deps))
-  viewport.actions.resize(width, height, dpr)
+  viewport.commands.observeMeasurement({ width, height, preciseDpr: dpr })
   return viewport
 }
 

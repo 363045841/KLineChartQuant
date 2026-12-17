@@ -140,12 +140,6 @@ export function createChartMethods(
     chart.handleWheelEvent(e)
   }
 
-  /** 转发滚动事件。 */
-  function handleScrollEvent(): void {
-    if (isDisposed()) return
-    chart.handleScrollEvent()
-  }
-
   /** 转发双指捏合缩放。 */
   function handlePinchZoom(delta: number, centerClientX: number): void {
     if (isDisposed()) return
@@ -159,14 +153,14 @@ export function createChartMethods(
   }
 
   /** 获取内容总宽度（用于外部 scroll-content 撑开 scrollWidth）。 */
-  function getContentWidth(): number {
-    if (isDisposed()) return 0
+  function getContentWidth(): number | null {
+    if (isDisposed()) return null
     return chart.getContentWidth()
   }
 
-  /** 获取左侧加载缓冲宽度（视口宽度）。 */
-  function getLeftLoadBufferWidth(): number {
-    if (isDisposed()) return 0
+  /** 获取左侧加载缓冲宽度；无有效投影时为 null。 */
+  function getLeftLoadBufferWidth(): number | null {
+    if (isDisposed()) return null
     return chart.getLeftLoadBufferWidth()
   }
 
@@ -295,7 +289,6 @@ export function createChartMethods(
     zoomOut,
     handlePointerEvent,
     handleWheelEvent,
-    handleScrollEvent,
     handlePinchZoom,
     addIndicator,
     moveIndicator,

@@ -43,7 +43,7 @@ export function createZoomControllerFixture(overrides: ZoomControllerFixtureOver
       maxKWidth,
     }),
   )
-  viewport.actions.resize(width, 500, dpr)
+  viewport.commands.observeMeasurement({ width, height: 500, preciseDpr: dpr })
 
   const options = createOptionsState({
     yPaddingPx: 20,

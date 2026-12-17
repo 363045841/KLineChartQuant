@@ -1,8 +1,8 @@
 /**
- * 视口状态：导航事实与容器测量的唯一来源。
+ * 视口状态：导航意图与有效容器测量的唯一所有者。
  *
- * 只保存三件事——导航目标、容器尺寸、精确 DPR；像素几何、槽位与可见区间全部由纯投影算出。
- * 派生值不回写，因此不存在第二份缩放或滚动状态。
+ * 导航只能经领域命令改变；测量观察只决定投影是否可用。所有像素几何都是从
+ * 「导航 + 测量 + 数据」纯投影出来的结果，模块不保存几何副本。
  */
 
 import type { TimeShareRange } from '../../data/provider/types.js'
@@ -16,26 +16,35 @@ import { type ChartDataView, ChartDataViewId } from '../../foundation/types/char
 import type { ChartSeriesDatum } from '../../foundation/types/price.js'
 import type { MarketSessionConfig } from '../../foundation/utils/sessionTimeLabels.js'
 import type { Viewport, ViewportState } from '../chart/index.js'
-import { SCALE_X_STRATEGIES, type ScaleXInput } from '../scale/index.js'
+import { SCALE_X_STRATEGIES } from '../scale/index.js'
 import {
   clampNavigation,
   initialNavigation,
-  projectPlot,
+  leftSlotOfSnapshot,
   type PlotNavigation,
   type ProjectPlotInput,
+  projectPlot,
 } from '../viewport/navigation.js'
 import type { VisibleRange } from '../viewport/viewport.js'
 import type { ZoomConfigBase } from '../viewport/zoom.js'
 
-/**
- * 钳制 effective DPR，避免超出 MAX_CANVAS_PIXELS 上限。
- *
- * @param viewWidth 视口 CSS 宽度
- * @param viewHeight 视口 CSS 高度
- * @param effectiveDpr 当前有效 DPR
- * @param maxCanvasPixels 像素上限（默认 16M）
- * @returns 钳制后的 DPR
- */
+/** 有效容器测量；没有布局盒时由 null 表示，不使用零尺寸哨兵。 */
+export interface ViewportMeasurement {
+  readonly width: number
+  readonly height: number
+  readonly preciseDpr: number
+}
+
+/** 布局所需的有效绘制尺寸；没有有效测量时为 null。 */
+export interface ViewportLayout {
+  readonly viewWidth: number
+  readonly viewHeight: number
+  readonly plotWidth: number
+  readonly plotHeight: number
+  readonly dpr: number
+}
+
+/** 钳制 effective DPR，避免超出 MAX_CANVAS_PIXELS 上限。 */
 export function clampDpr(
   viewWidth: number,
   viewHeight: number,
@@ -48,14 +57,7 @@ export function clampDpr(
   return effectiveDpr
 }
 
-/**
- * 根据 preciseDpr 与 window.devicePixelRatio 计算 effective DPR。
- *
- * @remarks Electron 环境下忽略 preciseDpr，直接读取系统 DPR，避免缩放控件与系统设置打架。
- *
- * @param preciseDpr 用户配置的高精度 DPR（0 表示自动）
- * @returns 最终生效的 DPR，最低为 1
- */
+/** 根据 preciseDpr 与 window.devicePixelRatio 计算 effective DPR。 */
 export function getEffectiveDprLogic(preciseDpr: number): number {
   if (typeof navigator !== 'undefined' && navigator.userAgent.includes('Electron')) {
     return Math.max(1, (typeof window !== 'undefined' ? window.devicePixelRatio : 1) || 1)
@@ -65,9 +67,22 @@ export function getEffectiveDprLogic(preciseDpr: number): number {
   return Math.max(1, dpr || 1)
 }
 
+/** 解析测量输入；只有完整有效尺寸才构成测量事实。 */
+export function parseViewportMeasurement(
+  width: number,
+  height: number,
+  preciseDpr: number,
+): ViewportMeasurement | null {
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return null
+  return Object.freeze({
+    width,
+    height,
+    preciseDpr: Number.isFinite(preciseDpr) && preciseDpr > 0 ? preciseDpr : 0,
+  })
+}
+
 /** 视口模块的响应式输入；全部来自已提交状态。 */
 export interface ViewportSignalDeps {
-  /** 轴高与密度系数；K 线宽度由导航的缩放目标派生。 */
   geometry$: ReadonlySignal<{ bottomAxisHeight: number; gapRatio: number }>
   dataLength$: ReadonlySignal<number>
   dataView$: ReadonlySignal<ChartDataView>
@@ -75,11 +90,10 @@ export interface ViewportSignalDeps {
   marketSession$: ReadonlySignal<MarketSessionConfig | null>
   timeShareRange$: ReadonlySignal<TimeShareRange | null>
   zoom$: ReadonlySignal<ZoomConfigBase>
-  /** 首次进入品种时使用的缩放级别。 */
   initialZoomLevel: number
 }
 
-/** 创建视口状态；派生值只在读取时计算，模块不保存几何副本。 */
+/** 创建视口状态模块。 */
 export function createViewportState(deps: ViewportSignalDeps) {
   const initial = initialNavigation(deps.initialZoomLevel)
   const { signals, readonly } = createSubState({
@@ -88,72 +102,72 @@ export function createViewportState(deps: ViewportSignalDeps) {
       [ChartDataViewId.TimeShare]: initial,
       [ChartDataViewId.FiveDayTimeShare]: initial,
     } as Readonly<Record<ChartDataView, PlotNavigation>>,
-    viewWidth: 0,
-    viewHeight: 0,
-    preciseDpr: 0,
+    measurement: null as ViewportMeasurement | null,
   })
 
-  const dpr = computed(() => {
-    const width = Math.max(1, readonly.viewWidth())
-    const height = Math.max(1, readonly.viewHeight())
-    return clampDpr(width, height, getEffectiveDprLogic(readonly.preciseDpr()))
-  })
-  const plotWidth = computed(() => Math.round(readonly.viewWidth()))
-  const plotHeight = computed(
-    () => Math.round(readonly.viewHeight()) - deps.geometry$().bottomAxisHeight,
-  )
-  const navigation = computed(() => readonly.navigation()[deps.dataView$()])
-  const sessionSlotWidth = computed(() =>
-    navigation().kind === 'slots' ? (navigation() as { sessionSlotWidth: number | null }).sessionSlotWidth : null,
-  )
-
-  /** 唯一投影输入；提交与派生值共用同一份构造，避免两处字段漂移。 */
-  const projectionInput = (candidate: PlotNavigation): ProjectPlotInput => ({
-    view: deps.dataView$(),
-    navigation: candidate,
-    width: plotWidth(),
-    dpr: dpr(),
-    data: deps.data$(),
-    dataLength: deps.dataLength$(),
-    marketSession: deps.marketSession$(),
-    timeShareRange: deps.timeShareRange$(),
-    gapRatio: deps.geometry$().gapRatio,
-    zoom: deps.zoom$(),
-  })
-
-  const projected = computed(() => projectPlot(projectionInput(navigation())))
-  const viewSnapshot = computed(() => projected().snapshot)
-
-  const viewInput = computed<ScaleXInput>(() => ({
-    view: deps.dataView$(),
-    width: plotWidth(),
-    dpr: dpr(),
-    kWidth: projected().kWidth,
-    kGapRatio: deps.geometry$().gapRatio,
-    sessionSlotWidth: sessionSlotWidth(),
-    data: deps.data$(),
-    dataLength: deps.dataLength$(),
-    marketSession: deps.marketSession$(),
-    timeShareRange: deps.timeShareRange$(),
-    scroll: viewSnapshot().scroll,
-  }))
-
-  const viewport = computed<Viewport>(() => ({
-    viewWidth: readonly.viewWidth(),
-    viewHeight: readonly.viewHeight(),
-    plotWidth: plotWidth(),
-    plotHeight: plotHeight(),
-    dpr: dpr(),
-    scrollLeft: viewSnapshot().scroll,
-  }))
-
-  const viewportState = computed<ViewportState>(() => {
-    const snapshot = viewSnapshot()
+  const layout = computed<ViewportLayout | null>(() => {
+    const measured = readonly.measurement()
+    if (!measured) return null
+    const width = measured.width
+    const height = measured.height
+    const effective = getEffectiveDprLogic(measured.preciseDpr)
     return {
-      zoomLevel: projected().level,
-      plotWidth: plotWidth(),
-      plotHeight: plotHeight(),
-      dpr: dpr(),
+      viewWidth: width,
+      viewHeight: height,
+      plotWidth: Math.round(width),
+      plotHeight: Math.round(height) - deps.geometry$().bottomAxisHeight,
+      dpr: clampDpr(width, height, effective),
+    }
+  })
+  const viewWidth = computed(() => layout()?.viewWidth ?? null)
+  const viewHeight = computed(() => layout()?.viewHeight ?? null)
+  const dpr = computed(() => layout()?.dpr ?? null)
+  const plotWidth = computed(() => layout()?.plotWidth ?? null)
+  const plotHeight = computed(() => layout()?.plotHeight ?? null)
+
+  const navigation = computed(() => readonly.navigation()[deps.dataView$()])
+
+  /** 唯一投影输入；测量不可用时 geometry 为 null。 */
+  const projectionInput = computed<ProjectPlotInput>(() => {
+    const measured = layout()
+    return {
+      view: deps.dataView$(),
+      navigation: navigation(),
+      geometry: measured ? { width: measured.plotWidth, dpr: measured.dpr } : null,
+      data: deps.data$(),
+      dataLength: deps.dataLength$(),
+      marketSession: deps.marketSession$(),
+      timeShareRange: deps.timeShareRange$(),
+      gapRatio: deps.geometry$().gapRatio,
+      zoom: deps.zoom$(),
+    }
+  })
+
+  const projected = computed(() => projectPlot(projectionInput()))
+  const viewSnapshot = computed(() => projected()?.snapshot ?? null)
+  const viewport = computed<Viewport | null>(() => {
+    const currentLayout = layout()
+    const snapshot = viewSnapshot()
+    if (!currentLayout || !snapshot) return null
+    return {
+      viewWidth: currentLayout.viewWidth,
+      viewHeight: currentLayout.viewHeight,
+      plotWidth: currentLayout.plotWidth,
+      plotHeight: currentLayout.plotHeight,
+      dpr: currentLayout.dpr,
+      scrollLeft: snapshot.scroll,
+    }
+  })
+  const viewportState = computed<ViewportState | null>(() => {
+    const current = projected()
+    const currentLayout = layout()
+    if (!current || !currentLayout) return null
+    const snapshot = current.snapshot
+    return {
+      zoomLevel: current.level,
+      plotWidth: currentLayout.plotWidth,
+      plotHeight: currentLayout.plotHeight,
+      dpr: currentLayout.dpr,
       visibleFrom: snapshot.range.start,
       visibleTo: snapshot.range.end,
       kWidth: snapshot.kWidth,
@@ -161,117 +175,176 @@ export function createViewportState(deps: ViewportSignalDeps) {
     }
   })
 
-  /** 提交一次导航目标；精确坐标会先由视图策略夹到合法边界。 */
+  /** 提交导航；相同目标不写状态。 */
   const commit = (next: PlotNavigation): boolean => {
     const view = deps.dataView$.peek()
     const candidate = clampNavigation(next, deps.zoom$.peek())
     if (!candidate) return false
-
-    let write = candidate
-    if (candidate.kind === 'slots') {
-      const { snapshot } = projectPlot(projectionInput(candidate))
-      write = { ...candidate, scroll: SCALE_X_STRATEGIES[view].navigate(snapshot, candidate.scroll) }
-    }
-
     const navigationMap = readonly.navigation.peek()
-    const current = navigationMap[view]
-    // 几何没有变化就不写状态；声明式目标只在目标本身变化时写入。
-    if (write.kind === 'slots') {
-      const resolved = projectPlot(projectionInput(write))
-      if (
-        resolved.snapshot.scroll === viewSnapshot.peek().scroll &&
-        resolved.kWidth === projected.peek().kWidth &&
-        write.sessionSlotWidth === sessionSlotWidth.peek() &&
-        current.kind !== 'time'
-      )
-        return false
-    } else if (sameNavigation(current, write)) return false
-
-    signals.navigation.set({ ...navigationMap, [view]: write })
+    if (sameNavigation(navigationMap[view], candidate)) return false
+    signals.navigation.set({ ...navigationMap, [view]: candidate })
     return true
+  }
+
+  /** 把请求槽位按当前有效投影收敛到可见边界，再提交。 */
+  const commitMeasuredSlots = (
+    slot: number,
+    zoomLevel: number,
+    sessionSlotWidth: number | null,
+  ): boolean => {
+    const input = projectionInput.peek()
+    const candidate = clampNavigation(
+      { kind: 'slots', slot, zoomLevel, sessionSlotWidth },
+      deps.zoom$.peek(),
+    )
+    if (!candidate || candidate.kind !== 'slots') return false
+    const projectedCandidate = projectPlot({ ...input, navigation: candidate })
+    if (!projectedCandidate) return false
+    return commit({
+      ...candidate,
+      slot: leftSlotOfSnapshot(projectedCandidate.snapshot),
+    })
+  }
+
+  const commands = {
+    /** 设定一个声明式时间窗口；不依赖当前测量。 */
+    showTimeWindow(fromTime: number, toTime: number): boolean {
+      return commit({ kind: 'time', fromTime, toTime })
+    },
+
+    /** 贴住最新端。 */
+    followLatest(zoomLevel: number): boolean {
+      return commit({ kind: 'latest', zoomLevel })
+    },
+
+    /** 设定精确槽位与缩放；测量恢复后由投影重新夹取。 */
+    setSlots(slot: number, zoomLevel: number, sessionSlotWidth: number | null = null): boolean {
+      return commit({ kind: 'slots', slot, zoomLevel, sessionSlotWidth })
+    },
+
+    /** 用户平移：像素位置是手势坐标，必须由有效投影换算为槽位意图。 */
+    panTo(scroll: number): boolean {
+      if (!Number.isFinite(scroll)) return false
+      const current = projected.peek()
+      const nav = navigation.peek()
+      if (!current?.snapshot.capabilities.allowPan) return false
+      const grid = current.snapshot.grid
+      if (!(grid.step > 0)) return false
+      const slot = (scroll - grid.origin) / grid.step
+      const input = projectionInput.peek()
+      const target = clampNavigation(
+        {
+          kind: 'slots',
+          slot,
+          zoomLevel: current.level,
+          sessionSlotWidth: nav.kind === 'slots' ? nav.sessionSlotWidth : null,
+        },
+        deps.zoom$.peek(),
+      )
+      if (!target || target.kind !== 'slots') return false
+      const projectedTarget = projectPlot({ ...input, navigation: target })
+      if (!projectedTarget) return false
+      if (projectedTarget.snapshot.scroll === current.snapshot.scroll) return false
+      return commit({
+        ...target,
+        slot: leftSlotOfSnapshot(projectedTarget.snapshot),
+      })
+    },
+
+    /** 围绕指定槽位和屏幕 X 缩放；几何换算全部留在视口所有者内部。 */
+    zoomAround(zoomLevel: number, anchorSlot: number, anchorX: number): boolean {
+      if (!Number.isFinite(zoomLevel) || !Number.isFinite(anchorSlot) || !Number.isFinite(anchorX))
+        return false
+      const current = projected.peek()
+      if (!current) return false
+      const nav = navigation.peek()
+      const sessionSlotWidth = nav.kind === 'slots' ? nav.sessionSlotWidth : null
+      const candidate = clampNavigation(
+        { kind: 'slots', slot: 0, zoomLevel, sessionSlotWidth },
+        deps.zoom$.peek(),
+      )
+      if (!candidate || candidate.kind !== 'slots') return false
+      const reference = projectPlot({ ...projectionInput.peek(), navigation: candidate })
+      if (!reference || !(reference.snapshot.grid.step > 0)) return false
+      const slot = anchorSlot - anchorX / reference.snapshot.grid.step
+      return commitMeasuredSlots(slot, candidate.zoomLevel, sessionSlotWidth)
+    },
+
+    /** 修改缩放；时间窗口在有效投影下物化为槽位意图，未测量时拒绝。 */
+    setZoomLevel(zoomLevel: number): boolean {
+      if (!Number.isFinite(zoomLevel)) return false
+      const nav = navigation.peek()
+      if (nav.kind === 'latest') return commit({ ...nav, zoomLevel })
+      const current = projected.peek()
+      if (!current) return false
+      return commitMeasuredSlots(
+        leftSlotOfSnapshot(current.snapshot),
+        zoomLevel,
+        nav.kind === 'slots' ? nav.sessionSlotWidth : null,
+      )
+    },
+
+    /** 左侧插入历史数据：只有槽位意图需要随数据序号平移。 */
+    historyPrepended(count: number): boolean {
+      if (!Number.isInteger(count) || count <= 0) return false
+      const nav = navigation.peek()
+      if (nav.kind !== 'slots') return false
+      return commit({ ...nav, slot: nav.slot + count })
+    },
+
+    /** 唯一的测量入口；无效观察归为不可用，与导航完全解耦。 */
+    observeMeasurement(measurement: ViewportMeasurement | null): void {
+      const next = measurement
+        ? parseViewportMeasurement(measurement.width, measurement.height, measurement.preciseDpr)
+        : null
+      const current = signals.measurement.peek()
+      if (sameMeasurement(current, next)) return
+      batch(() => signals.measurement.set(next))
+    },
   }
 
   return {
     readonly: {
-      dpr,
+      /** 当前可写导航意图；只读暴露给投影与诊断。 */
+      navigation,
+      measurement: readonly.measurement,
+      layout,
+      viewWidth,
+      viewHeight,
       plotWidth,
       plotHeight,
-      navigation,
-      viewInput,
+      dpr,
+      projected,
       viewSnapshot,
       viewport,
       viewportState,
-      /** 生效的缩放级别；时间窗口导航下由窗口根数派生。 */
-      zoomLevel: computed(() => projected().level),
-      contentWidth: computed(() => viewSnapshot().contentWidth),
-      leftLoadBufferWidth: computed(() => viewSnapshot().domOffset),
-      maxScrollLeft: computed(() => Math.max(0, viewSnapshot().contentWidth - readonly.viewWidth())),
-      /** 世界滚动坐标；最新端与时间窗口在测量后也有确定值。 */
-      scroll: computed(() => viewSnapshot().scroll),
+      /** 生效的缩放级别；没有投影时为 null。 */
+      zoomLevel: computed(() => projected()?.level ?? null),
+      contentWidth: computed(() => viewSnapshot()?.contentWidth ?? null),
+      leftLoadBufferWidth: computed(() => viewSnapshot()?.domOffset ?? null),
+      maxScrollLeft: computed(() => {
+        const snapshot = viewSnapshot()
+        return snapshot ? Math.max(0, snapshot.contentWidth - snapshot.viewportWidth) : null
+      }),
+      /** 世界滚动坐标；只有有效投影才有值。 */
+      scroll: computed(() => viewSnapshot()?.scroll ?? null),
       /** 主 DOM 滚动容器的偏移，等于世界坐标加左侧加载缓冲。 */
-      domScroll: computed(() => viewSnapshot().domScroll),
-      kGap: computed(() => viewSnapshot().kGap),
-      slotGrid: computed(() => viewSnapshot().grid),
-      /** 最新端的世界坐标；固定视图没有最新端时为 null。 */
-      latestScroll: computed(() => SCALE_X_STRATEGIES[deps.dataView$()].latest(viewSnapshot())),
-      /** 含两侧渲染扩窗；start 可能为负，用于左缘加载判断。 */
-      rawVisibleRange: computed<VisibleRange>(() => viewSnapshot().slotRange),
-      /** 可索引可见区间；绘制、命中与指标共用。 */
-      visibleRange: computed<VisibleRange>(() => viewSnapshot().range),
-      viewWidth: readonly.viewWidth,
-      viewHeight: readonly.viewHeight,
-      preciseDpr: readonly.preciseDpr,
+      domScroll: computed(() => viewSnapshot()?.domScroll ?? null),
+      kGap: computed(() => viewSnapshot()?.kGap ?? null),
+      slotGrid: computed(() => viewSnapshot()?.grid ?? null),
+      latestScroll: computed(() => {
+        const snapshot = viewSnapshot()
+        if (!snapshot) return null
+        return SCALE_X_STRATEGIES[deps.dataView$()].latest(snapshot)
+      }),
+      rawVisibleRange: computed<VisibleRange | null>(() => viewSnapshot()?.slotRange ?? null),
+      visibleRange: computed<VisibleRange | null>(() => viewSnapshot()?.range ?? null),
+      preciseDpr: computed(() => readonly.measurement()?.preciseDpr ?? null),
     },
-
-    actions: {
-      /** 提交导航目标；越界坐标被收敛，非法输入被拒绝。 */
-      commit,
-      /** 冻结当前位置为精确坐标，保持缩放与槽宽。 */
-      commitScroll(scroll: number): boolean {
-        const current = navigation.peek()
-        return commit({
-          kind: 'slots',
-          scroll,
-          zoomLevel: current.kind === 'time' ? projected.peek().level : current.zoomLevel,
-          sessionSlotWidth: current.kind === 'slots' ? current.sessionSlotWidth : null,
-        })
-      },
-      /** 只改缩放目标，保持当前锚点形态。 */
-      commitZoom(zoomLevel: number): boolean {
-        const current = navigation.peek()
-        if (current.kind === 'time') {
-          return commit({
-            kind: 'slots',
-            scroll: viewSnapshot.peek().scroll,
-            zoomLevel,
-            sessionSlotWidth: null,
-          })
-        }
-        return commit({ ...current, zoomLevel })
-      },
-      /** 贴住最新端。 */
-      commitLatest(zoomLevel: number): boolean {
-        return commit({ kind: 'latest', zoomLevel })
-      },
-      /** 装满一个时间窗口。 */
-      commitTimeWindow(fromTime: number, toTime: number): boolean {
-        return commit({ kind: 'time', fromTime, toTime })
-      },
-      /** 写入测量结果；几何由订阅者重新投影。 */
-      resize(width: number, height: number, preciseDpr: number): void {
-        batch(() => {
-          signals.viewWidth.set(Number.isFinite(width) ? Math.max(0, width) : 0)
-          signals.viewHeight.set(Number.isFinite(height) ? Math.max(0, height) : 0)
-          signals.preciseDpr.set(Number.isFinite(preciseDpr) ? preciseDpr : 0)
-        })
-      },
-    },
-
+    commands,
     dispose(): void {
       batch(() => {
-        signals.viewWidth.set(0)
-        signals.viewHeight.set(0)
-        signals.preciseDpr.set(0)
+        signals.measurement.set(null)
         signals.navigation.set({
           [ChartDataViewId.KLine]: initial,
           [ChartDataViewId.TimeShare]: initial,
@@ -287,15 +360,28 @@ function sameNavigation(left: PlotNavigation, right: PlotNavigation): boolean {
   if (left.kind !== right.kind) return false
   if (left.kind === 'time' && right.kind === 'time')
     return left.fromTime === right.fromTime && left.toTime === right.toTime
-  if (left.kind === 'latest' && right.kind === 'latest')
-    return left.zoomLevel === right.zoomLevel
+  if (left.kind === 'latest' && right.kind === 'latest') return left.zoomLevel === right.zoomLevel
   if (left.kind === 'slots' && right.kind === 'slots')
     return (
-      left.scroll === right.scroll &&
+      left.slot === right.slot &&
       left.zoomLevel === right.zoomLevel &&
       left.sessionSlotWidth === right.sessionSlotWidth
     )
   return false
+}
+
+/** 比较两次测量是否相同。 */
+function sameMeasurement(
+  left: ViewportMeasurement | null,
+  right: ViewportMeasurement | null,
+): boolean {
+  if (left === right) return true
+  if (!left || !right) return false
+  return (
+    left.width === right.width &&
+    left.height === right.height &&
+    left.preciseDpr === right.preciseDpr
+  )
 }
 
 export type ViewportStateModule = ReturnType<typeof createViewportState>

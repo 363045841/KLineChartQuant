@@ -69,7 +69,6 @@ import {
   rangeBarCapacity,
   resolveRangeWindow,
 } from '../../viewport/rangePreset.js'
-import { ViewportScrollBridge } from '../../viewport/viewportScrollBridge.js'
 import { ChartDrawingFacade } from '../facade/chartDrawingFacade.js'
 import { ChartIndicatorFacade } from '../facade/chartIndicatorFacade.js'
 import { ChartPaneFacade } from '../facade/chartPaneFacade.js'
@@ -114,8 +113,6 @@ export class Chart {
 
   private stopObservingViewport?: () => void
   private readonly historyHint: IncrementalLoadHint
-  /** 唯一的 renderer 程序滚动与原生 scroll 回流协调器。 */
-  private viewportScrollBridge: ViewportScrollBridge
   private layoutManager: ChartPaneLayout
   /** 视口命令：滚动定位、尺寸与轴宽。 */
   private readonly viewportCommands: ChartViewportCommands
@@ -266,7 +263,6 @@ export class Chart {
     })
     this.definitions = services.definitions
     this.legendDom = services.legendDom
-    this.viewportScrollBridge = services.viewportScrollBridge
     this.marketSessions = services.marketSessions
     this.pluginHost = services.pluginHost
     this.rendererHost = services.rendererHost
@@ -327,13 +323,11 @@ export class Chart {
     this.input = new ChartInputSurface({
       dom: this.dom,
       interaction: this.interaction,
-      scrollBridge: this.viewportScrollBridge,
       drawingTool: () => this.drawing.tool.peek(),
       allowZoom: () => this.kernel.mode.readonly.interactionCapabilities.peek().allowZoom,
       clearDrawingHover: () => this.clearDrawingHover(),
       finishNavigation: () => this.finishNavigation(),
       panTo: (scroll) => this.panTo(scroll),
-      leftLoadBufferWidth: () => this.getLeftLoadBufferWidth(),
       stopMotion: () => {
         this.interaction.stopInertia()
         this.zoomController.stopAnimation()
@@ -373,11 +367,13 @@ export class Chart {
   private startRuntime(): void {
     this.runtimeProjection.start()
     if (this.dom.container) {
-      this.stopObservingViewport = observeViewport(
-        this.dom.container,
-        (width, height, dpr) => this.resize({ width, height, dpr }),
-        () => this.handleScrollEvent(),
-      )
+      this.stopObservingViewport = observeViewport(this.dom.container, (measurement) => {
+        if (!measurement) {
+          this.interaction.stopInertia()
+          this.zoomController.stopAnimation()
+        }
+        this.viewportCommands.resize(measurement)
+      })
     }
     // init 已同步写入首帧尺寸；ResizeObserver 首次回调尺寸不变时不会触发 resize（WebKit 不支持
     // device-pixel-content-box，DPR 也不会变化），pane 若不在此布局，画布高度会停留在 0。
@@ -397,7 +393,6 @@ export class Chart {
   }
 
   getViewport(): Viewport | null {
-    if (this.kernel.viewport.readonly.viewWidth.peek() === 0) return null
     return this.kernel.viewport.readonly.viewport.peek()
   }
 
@@ -421,7 +416,7 @@ export class Chart {
       for (const axis of renderer.getPane().axes) axis.yAxis.setBasePrice(null)
   }
 
-  getCurrentDpr(): number {
+  getCurrentDpr(): number | null {
     return this.kernel.viewport.readonly.dpr.peek()
   }
 
@@ -492,11 +487,13 @@ export class Chart {
 
   /** 完整 Scene 合成后捕获同一帧；可见目标均为已经合成完毕的 Canvas。 */
   captureFrame<T>(capture: (frame: ChartFrameCaptureContext) => T | Promise<T>): Promise<T> {
-    return this.renderer.captureFrame(() => {
-      return capture({
-        dpr: this.kernel.viewport.readonly.dpr.peek(),
-      })
-    })
+    const dpr = this.kernel.viewport.readonly.dpr.peek()
+    if (dpr === null) {
+      return Promise.reject(
+        new KLineChartError(GENERIC_ERROR_CODES.INVALID_STATE, 'Chart is not measurable'),
+      )
+    }
+    return this.renderer.captureFrame(() => capture({ dpr }))
   }
 
   /**
@@ -530,10 +527,17 @@ export class Chart {
 
   /** 为数据、渲染和指标提供同一份当前几何投影。 */
   private getRenderOptions() {
+    const view = this.kernel.viewport.readonly.viewSnapshot.peek()
+    if (!view) {
+      throw new KLineChartError(
+        GENERIC_ERROR_CODES.INVALID_STATE,
+        'Render options are unavailable without a measured viewport',
+      )
+    }
     return {
       ...this.kernel.options.readonly.options.peek(),
-      kWidth: this.kernel.viewport.readonly.viewSnapshot().kWidth,
-      kGap: this.kernel.viewport.readonly.kGap(),
+      kWidth: view.kWidth,
+      kGap: view.kGap,
     }
   }
 
@@ -672,9 +676,11 @@ export class Chart {
 
     const target = this.getPresetWindow(preset)
     if (!target) return
-    const { width, dpr, kGapRatio } = this.kernel.viewport.readonly.viewInput.peek()
+    const layout = this.kernel.viewport.readonly.layout.peek()
+    if (!layout) return
     const { minKWidth } = this.kernel.zoomConfig$.peek()
-    const capacity = rangeBarCapacity(width, minKWidth, dpr, kGapRatio)
+    const { gapRatio } = this.kernel.viewportGeometry$.peek()
+    const capacity = rangeBarCapacity(layout.viewWidth, minKWidth, layout.dpr, gapRatio)
     const period = pickRangePeriod(supported, target.to - target.from, capacity)
     if (preset !== 'ALL' || (period !== null && period !== primary.period)) {
       const from = preset === 'ALL' ? Number.NEGATIVE_INFINITY : target.from
@@ -749,6 +755,7 @@ export class Chart {
   private computeActiveRangePreset(): RangePreset | null {
     if (this.kernel.mode.readonly.dataView() !== ChartDataViewId.KLine) return null
     const range = this.kernel.viewport.readonly.visibleRange()
+    if (!range) return null
     return matchActiveRangePreset({
       bars: this.dataManager.data(),
       visibleFrom: range.start,
@@ -762,13 +769,13 @@ export class Chart {
     return this.dataManager.getInternalData()
   }
 
-  /** 获取内容总宽度（用于外部 scroll-content 撑开 scrollWidth） */
-  getContentWidth(): number {
+  /** 获取内容总宽度（用于外部 scroll-content 撑开 scrollWidth）；无投影时为 null。 */
+  getContentWidth(): number | null {
     return this.kernel.viewport.readonly.contentWidth.peek()
   }
 
-  /** 获取左侧加载缓冲宽度（视口宽度，用于计算 overlay 像素偏移） */
-  getLeftLoadBufferWidth(): number {
+  /** 获取左侧加载缓冲宽度；无投影时为 null。 */
+  getLeftLoadBufferWidth(): number | null {
     return this.kernel.viewport.readonly.leftLoadBufferWidth.peek()
   }
 
@@ -806,9 +813,11 @@ export class Chart {
     this.axisColumns.unlock()
   }
 
-  /** 容器尺寸变化：记录测量结果并置位下一帧重排。 */
+  /** 容器尺寸变化：记录有效测量并重排；无参时仅按当前测量重排。 */
   resize(size?: { width: number; height: number; dpr: number }): void {
-    this.viewportCommands.resize(size)
+    this.viewportCommands.resize(
+      size ? { width: size.width, height: size.height, preciseDpr: size.dpr } : undefined,
+    )
   }
 
   /** 在绘制帧内提交容器尺寸变化，统一重算 pane 内容区。 */
@@ -866,7 +875,6 @@ export class Chart {
     this.renderer.destroy()
     this.legend.dispose()
     this.legendDom.dispose()
-    this.viewportScrollBridge.dispose()
     this.dataManager.destroy()
     this.historyHint.destroy()
     this.stopObservingViewport?.()
@@ -888,8 +896,8 @@ export class Chart {
     return this.axisColumns.left
   }
 
-  /** 视口状态信号 */
-  get viewport(): ReadonlySignal<ViewportState> {
+  /** 视口状态信号；没有有效测量或投影时为 null。 */
+  get viewport(): ReadonlySignal<ViewportState | null> {
     return this.kernel.viewport.readonly.viewportState
   }
 
@@ -1135,11 +1143,6 @@ export class Chart {
   /** 滚轮：价格轴围绕价位缩放，绘图区缩放时间轴。 */
   handleWheelEvent(e: WheelEvent): void {
     this.input.handleWheel(e)
-  }
-
-  /** 原生横向滚动写回导航，再清理交互与补齐数据。 */
-  handleScrollEvent(): void {
-    this.input.handleScroll()
   }
 
   /** 双指捏合缩放。 */
