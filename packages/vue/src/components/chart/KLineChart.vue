@@ -203,10 +203,6 @@
             >
               <div class="scroll-content">
                 <div ref="canvasLayerRef" class="canvas-layer">
-                  <VolumeProfileOverlay
-                    :controller="controller"
-                    :mode="volumeProfileMode"
-                  />
                   <AlertLinesOverlay
                     v-if="alertLines.length"
                     :lines="alertLines"
@@ -594,7 +590,6 @@
   import ExportProgressDialog from '@vue-src/components/export/ExportProgressDialog.vue'
   import RangeSelectionExport from '@vue-src/components/export/RangeSelectionExport.vue'
   import IndicatorSelector from '@vue-src/components/indicator/IndicatorSelector.vue'
-  import VolumeProfileOverlay from '@vue-src/components/profile/VolumeProfileOverlay.vue'
   import CanvasToolbarStack from './CanvasToolbarStack.vue'
 
   const ScriptEditorHost = defineAsyncComponent(

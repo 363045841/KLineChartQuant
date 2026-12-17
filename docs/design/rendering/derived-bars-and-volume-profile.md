@@ -17,3 +17,4 @@
 - **可见范围筹码分布（`vrvp`）** 与 **交易时段波段筹码分布（`svp`）**：基于收盘位置（CLV）拆分每档买卖成交权重，输出 `POC`、`VAH`、`VAL` 及各价格档位体量。
 - **时间价格机会（`tpo`）**：将视口时间窗划分为时段字母（`A–Z` / `a–z`）并聚合各价格档位停留字母矩阵。
 - **AI Agent 上下文同步**：`ChartAgentController` 在投影选定区间 K 线文本时同步附加当前 70% 价值区摘要（`POC / VAH / VAL`），使模型能够直接结合筹码密集区判断支撑与阻力。
+- **Core Scene overlay 层渲染**：`createMarketProfileOverlayLayer`（`engine/renderers/marketProfileOverlay.ts`）作为价格序列的附属 `overlay` 层带，通过公共原语绘制价值区带、档位筹码条、TPO 字母矩阵与 `VAH / VAL / POC` 价签；图层显隐由 `volumeProfileMode` 设置经 `activeRenderers$` 投影。`overlay` 目标带（DOM z 2）固定位于 main 网格线/K 线/指标（z 0）与 drawing（z 1）之上、十字线（z 3）之下，层序由 Scene 唯一决定，Vue 侧不再叠加 DOM 覆盖层或自定义 z-index。

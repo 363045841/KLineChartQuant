@@ -108,7 +108,6 @@ export type { ColorPickerProps } from '@vue-src/components/color/types.js'
 export type {
   KlineTooltipSlotProps,
   LegendSlotProps,
-  VolumeProfileOverlayController,
 } from '@vue-src/components/index.js'
 export {
   DrawingStyleToolbar,
@@ -118,7 +117,6 @@ export {
   LeftToolbar,
   ParamsDialog,
   SecondaryChartPane,
-  VolumeProfileOverlay,
 } from '@vue-src/components/index.js'
 export {
   SCRIPT_SOURCE_STORE_KEY,
