@@ -30,15 +30,34 @@ async function openMenu(props: Record<string, unknown>) {
 
 describe('KLineShapeDropdown', () => {
   it('品种不支持足迹图时该项置灰，其他形态仍可选', async () => {
-    const { wrapper, item } = await openMenu({ modelValue: 'candlestick', disabledValues: ['footprint'] })
+    const { wrapper, item } = await openMenu({
+      modelValue: 'candlestick',
+      disabledValues: ['footprint'],
+    })
     expect(item('足迹图').disabled).toBe(true)
     expect(item('实心 K 线').disabled).toBe(false)
     wrapper.unmount()
   })
 
-  it('未声明禁用形态时全部可选', async () => {
-    const { wrapper, item } = await openMenu({ modelValue: 'candlestick' })
+  it('未声明禁用形态时全部可选，且支持切换平均 K 线、砖形图、新价线与筹码轮廓模式', async () => {
+    const { wrapper, item } = await openMenu({
+      modelValue: 'candlestick',
+      volumeProfileMode: 'off',
+    })
     expect(item('足迹图').disabled).toBe(false)
+    expect(item('平均 K 线').disabled).toBe(false)
+    expect(item('砖形图').disabled).toBe(false)
+    expect(item('新价线').disabled).toBe(false)
+
+    item('砖形图').click()
+    await flush()
+    expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual(['renko'])
     wrapper.unmount()
+
+    const profileMenu = await openMenu({ modelValue: 'renko', volumeProfileMode: 'off' })
+    profileMenu.item('可见范围筹码 (VRVP)').click()
+    await flush()
+    expect(profileMenu.wrapper.emitted('update:volumeProfileMode')?.at(-1)).toEqual(['vrvp'])
+    profileMenu.wrapper.unmount()
   })
 })

@@ -24,6 +24,7 @@
         :k-line-level="kLineLevel"
         :k-line-adjust="kLineAdjust"
         :k-line-shape="kLineShape"
+        :volume-profile-mode="volumeProfileMode"
         :k-line-shape-disabled="kLineShapeDisabled"
         :symbol-loading="symbolStatus === 'loading'"
         :symbol-error="symbolStatus === 'error'"
@@ -45,6 +46,7 @@
         @k-line-level-change="onKLineLevelChange"
         @k-line-adjust-change="onKLineAdjustChange"
         @k-line-shape-change="onKLineShapeChange"
+        @volume-profile-mode-change="onVolumeProfileModeChange"
         @symbol-change="onSymbolChange"
         @add-watchlist="addWatchlistItem"
         @back="onBackFromTimeShare"
@@ -201,6 +203,10 @@
             >
               <div class="scroll-content">
                 <div ref="canvasLayerRef" class="canvas-layer">
+                  <VolumeProfileOverlay
+                    :controller="controller"
+                    :mode="volumeProfileMode"
+                  />
                   <AlertLinesOverlay
                     v-if="alertLines.length"
                     :lines="alertLines"
@@ -588,6 +594,7 @@
   import ExportProgressDialog from '@vue-src/components/export/ExportProgressDialog.vue'
   import RangeSelectionExport from '@vue-src/components/export/RangeSelectionExport.vue'
   import IndicatorSelector from '@vue-src/components/indicator/IndicatorSelector.vue'
+  import VolumeProfileOverlay from '@vue-src/components/profile/VolumeProfileOverlay.vue'
   import CanvasToolbarStack from './CanvasToolbarStack.vue'
 
   const ScriptEditorHost = defineAsyncComponent(
@@ -1121,6 +1128,7 @@
     () => _initialResolved,
   )
   const kLineShape = computed(() => liveSettings.value.klineShape ?? 'candlestick')
+  const volumeProfileMode = computed(() => liveSettings.value.volumeProfileMode ?? 'off')
   const footprintSupported = useControllerSignal(
     controller,
     (ctrl) => ctrl.footprintSupported,
@@ -1132,6 +1140,9 @@
   )
   function onKLineShapeChange(shape: NonNullable<ChartSettings['klineShape']>): void {
     handleSettingsChange({ ...liveSettings.value, klineShape: shape })
+  }
+  function onVolumeProfileModeChange(mode: NonNullable<ChartSettings['volumeProfileMode']>): void {
+    handleSettingsChange({ ...liveSettings.value, volumeProfileMode: mode })
   }
 
   const showBatchStockDialog = ref(false)

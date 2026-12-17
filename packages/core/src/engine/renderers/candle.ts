@@ -15,6 +15,7 @@ import {
 import type { ProjectionRevision } from '../frame/types.js'
 import { paintBarBatches } from './barGeometry/impl/paintBars.js'
 import { paintCloseSeries } from './closeSeries/impl/paintCloseSeries.js'
+import { computeHeikinAshiBars, computeLineBreakBars, computeRenkoBars } from './derivedBars.js'
 import { projectOhlc } from './ohlcGeometry/impl/projectOhlc.js'
 import type { OhlcGeometryInput } from './ohlcGeometry/types.js'
 
@@ -75,13 +76,21 @@ export function createCandlePainter(): Pick<
         context.isAsiaMarket,
         context.colorPresetSettings,
       )
-      const klineData = data as KLineData[]
-      if (!klineData.length) return
+      const rawData = data as KLineData[]
+      if (!rawData.length) return
 
-      const build = () =>
-        prepareCandles({
+      const build = () => {
+        const effectiveData =
+          klineShape === 'heikin-ashi'
+            ? computeHeikinAshiBars(rawData)
+            : klineShape === 'renko'
+              ? computeRenkoBars(rawData)
+              : klineShape === 'line-break'
+                ? computeLineBreakBars(rawData)
+                : rawData
+        return prepareCandles({
           axis,
-          data: klineData,
+          data: effectiveData,
           range,
           kWidthPx,
           dpr,
@@ -90,6 +99,7 @@ export function createCandlePainter(): Pick<
           buffers,
           shape,
         })
+      }
       // 无版本的直接调用不能继续持有旧版本，缓冲将在下面重新写入。
       if (context.dataRevision === undefined) retained.clear()
       const prepared =
@@ -100,7 +110,7 @@ export function createCandlePainter(): Pick<
                 context.dataRevision,
                 context.dataView,
                 context.zoomLevel ?? 1,
-                shape,
+                klineShape ?? shape,
               ]),
               build,
             )

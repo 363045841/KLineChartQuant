@@ -1,5 +1,6 @@
 // 本文件实现 AI-Native 的 Chart Agent 上下文投影；工具定义见 tools/。
 
+import { computeMarketProfileSnapshot } from '@/components/volumeProfile/index.js'
 import type { DrawingObject } from '@/engine/drawing/index.js'
 import { ACTIVE_BUFFER_KIND, type DataStateModule } from '@/engine/state/dataState.js'
 import { CHART_AGENT_ERROR_CODES, KLineChartError } from '@/errors.js'
@@ -100,7 +101,7 @@ class ChartAgentControllerImpl implements ChartAgentController {
       (item) => item.timestamp >= visibleRange.from && item.timestamp <= visibleRange.to,
     )
     if (data.length === 0) return null
-    return this.marketDataTextFormatter.formatChartBars({
+    const baseText = this.marketDataTextFormatter.formatChartBars({
       source: activeBuffer.selection.source,
       symbol,
       period: activeBuffer.selection.period,
@@ -109,6 +110,9 @@ class ChartAgentControllerImpl implements ChartAgentController {
       data,
       olderData: null,
     })
+    const profile = computeMarketProfileSnapshot(data, { mode: 'vrvp', rowCount: 24 })
+    if (!profile) return baseText
+    return `${baseText}\n[Visible Volume Profile (70% Value Area): POC=${profile.poc.toFixed(2)}, VAH=${profile.vah.toFixed(2)}, VAL=${profile.val.toFixed(2)}]`
   }
 
   /** 返回当前完整图表上下文；无行情数据时抛出领域错误。 */

@@ -1,9 +1,12 @@
-<!-- K 线形态选择：触发器与菜单项均以原生 18×18 KCQ Hairline Precision 图标领航，状态与文案复用 Core 设置定义。 -->
+<!-- K 线形态与筹码轮廓选择：触发器与菜单项均以原生 18×18 KCQ Hairline Precision 图标领航，状态与文案复用 Core 设置定义。 -->
 <template>
   <DropMenu :label="settingLabel" :groups="groups" tooltip-placement="bottom" @select="select">
     <template #trigger>
       <component :is="selectedIcon" class="kline-shape-glyph" aria-hidden="true" />
       <span class="selection-menu__value">{{ selectedLabel }}</span>
+      <span v-if="volumeProfileMode && volumeProfileMode !== 'off'" class="kline-shape-profile-pill">
+        {{ volumeProfileMode.toUpperCase() }}
+      </span>
       <IconChevronDown class="selection-menu__chevron" aria-hidden="true" />
     </template>
   </DropMenu>
@@ -18,26 +21,37 @@
   import { computed } from 'vue'
 
   type KLineShape = NonNullable<ChartSettings['klineShape']>
+  type ProfileMode = NonNullable<ChartSettings['volumeProfileMode']>
   const props = withDefaults(
     defineProps<{
       modelValue?: KLineShape
+      volumeProfileMode?: ProfileMode
       /** 当前品种不支持、需要置灰的形态值（如缺少原始逐笔成交时的足迹图）。 */
       disabledValues?: readonly string[]
     }>(),
     {
       modelValue: 'candlestick',
+      volumeProfileMode: 'off',
       disabledValues: () => [],
     },
   )
-  const emit = defineEmits<{ 'update:modelValue': [shape: KLineShape] }>()
+  const emit = defineEmits<{
+    'update:modelValue': [shape: KLineShape]
+    'update:volumeProfileMode': [mode: ProfileMode]
+  }>()
 
   // Core 设置 key；分组标题与触发器提示都取自该定义，避免与 Core 文案重复维护。
   const KLINE_SHAPE_SETTING_KEY = 'klineShape'
+  const PROFILE_MODE_SETTING_KEY = 'volumeProfileMode'
   const klineShapeSetting = DEFAULT_SETTINGS.find(
     (setting) => setting.path === KLINE_SHAPE_SETTING_KEY,
   )
+  const profileModeSetting = DEFAULT_SETTINGS.find(
+    (setting) => setting.path === PROFILE_MODE_SETTING_KEY,
+  )
   const settingLabel = klineShapeSetting?.label ?? ''
   const options = klineShapeSetting?.options ?? []
+  const profileOptions = profileModeSetting?.options ?? []
 
   function resolveShapeIcon(shape: string) {
     return getKlcIconComponent(shape) ?? IconCandlestick
@@ -56,12 +70,31 @@
         selection: 'radio',
       })),
     },
+    ...(profileOptions.length > 0
+      ? [
+          {
+            id: PROFILE_MODE_SETTING_KEY,
+            label: profileModeSetting?.label ?? '筹码与市场轮廓',
+            items: profileOptions.map((option) => ({
+              id: option.value,
+              label: option.label,
+              checked: option.value === props.volumeProfileMode,
+              selection: 'radio' as const,
+            })),
+          },
+        ]
+      : []),
   ])
   const selectedIcon = computed(() => resolveShapeIcon(props.modelValue))
   const selectedLabel = computed(
     () => options.find((option) => option.value === props.modelValue)?.label,
   )
-  function select(_groupId: string, itemId: string): void {
+  function select(groupId: string, itemId: string): void {
+    if (groupId === PROFILE_MODE_SETTING_KEY) {
+      const target = profileOptions.find((option) => option.value === itemId)
+      if (target) emit('update:volumeProfileMode', target.value)
+      return
+    }
     const option = options.find((option) => option.value === itemId)
     if (option) emit('update:modelValue', option.value)
   }
@@ -72,5 +105,14 @@
     width: 18px;
     height: 18px;
     flex: 0 0 auto;
+  }
+
+  .kline-shape-profile-pill {
+    padding: 0 var(--klc-space-4, 4px);
+    border-radius: var(--klc-radius-xs, 2px);
+    background: color-mix(in srgb, var(--klc-color-ui-accent) 14%, transparent);
+    color: var(--klc-color-ui-accent);
+    font-size: var(--klc-text-label-12-font-size, 11px);
+    line-height: 15px;
   }
 </style>

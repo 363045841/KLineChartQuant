@@ -111,11 +111,27 @@ export const DEFAULT_SETTINGS = [
     options: [
       { value: 'candlestick', label: '实心 K 线' },
       { value: 'hollow-candlestick', label: '空心 K 线' },
+      { value: 'heikin-ashi', label: '平均 K 线' },
+      { value: 'renko', label: '砖形图' },
+      { value: 'line-break', label: '新价线' },
       { value: 'ohlc-bar', label: '美国线' },
       { value: 'high-low', label: '高 - 低线' },
       { value: 'line', label: '线形图' },
       { value: 'area', label: '面积图' },
       { value: FOOTPRINT_SHAPE, label: '足迹图' },
+    ],
+  },
+  {
+    path: 'volumeProfileMode',
+    label: '筹码与市场轮廓',
+    kind: 'select',
+    default: 'off',
+    group: 'toolbar',
+    options: [
+      { value: 'off', label: '关闭轮廓' },
+      { value: 'vrvp', label: '可见范围筹码 (VRVP)' },
+      { value: 'svp', label: '交易时段筹码 (SVP)' },
+      { value: 'tpo', label: '市场轮廓矩阵 (TPO)' },
     ],
   },
   {
