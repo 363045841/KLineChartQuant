@@ -56,7 +56,9 @@ describe('marketProfileOverlay', () => {
     const textsByValue = texts.map((item) => item.text)
     expect(textsByValue.some((text) => text.startsWith('VAH '))).toBe(true)
     expect(textsByValue.some((text) => text.startsWith('VAL '))).toBe(true)
-    expect(textsByValue.some((text) => text.startsWith('VRVP POC '))).toBe(true)
+    const pocLabel = texts.find((item) => item.text.startsWith('VRVP POC '))
+    expect(pocLabel).toBeDefined()
+    expect(pocLabel?.color).toBe(resolveThemeColors('light').text.primary)
 
     const rects = commands.filter(
       (item): item is Extract<PaintPrimitive, { kind: 'rect' }> => item.kind === 'rect',

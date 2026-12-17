@@ -167,7 +167,7 @@ export function createMarketProfileOverlayLayer(paneId: string): DrawListLayer<B
             x: right - LABEL_INSET,
             y: centerY,
             font: LABEL_FONT,
-            color: row.isPoc ? profileColors.pointOfControl : colors.text.primary,
+            color: row.isPoc ? colors.text.primary : colors.text.secondary,
             align: 'right',
             baseline: 'middle',
           })
@@ -264,7 +264,7 @@ export function createMarketProfileOverlayLayer(paneId: string): DrawListLayer<B
           x: left + LABEL_INSET * 2,
           y: tagY,
           font: LABEL_FONT,
-          color: profileColors.pointOfControl,
+          color: colors.text.primary,
           align: 'left',
           baseline: 'middle',
           maxWidth: Math.max(1, tagWidth),
