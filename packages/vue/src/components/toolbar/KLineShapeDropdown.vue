@@ -110,8 +110,9 @@
   .kline-shape-profile-pill {
     padding: 0 var(--klc-space-4, 4px);
     border-radius: var(--klc-radius-xs, 2px);
-    background: color-mix(in srgb, var(--klc-color-ui-accent) 14%, transparent);
-    color: var(--klc-color-ui-accent);
+    /* 状态徽标不占用交互强调色；各预设下统一用中性当前项底色与主文字色，保证小字对比度。 */
+    background: var(--klc-color-ui-selected);
+    color: var(--klc-color-ui-text);
     font-size: var(--klc-text-label-12-font-size, 11px);
     line-height: 15px;
   }
