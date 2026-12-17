@@ -260,10 +260,9 @@ export class ChartPaneLayout {
     )
   }
 
-  /** viewWidth 为 0 表示尚未完成首帧尺寸 */
-  private peekViewport(): Viewport | null {
-    if (this.deps.viewport.readonly.viewWidth.peek() === 0) return null
-    return this.deps.viewport.readonly.viewport.peek()
+  /** 布局只消费有效测量；没有测量时不重排版。 */
+  private peekViewport() {
+    return this.deps.viewport.readonly.layout.peek()
   }
 
   layoutPanes(specs: ReadonlyArray<PaneSpec> = this.paneSpecs) {

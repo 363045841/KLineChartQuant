@@ -4,13 +4,13 @@
  * 不再持有缓存、不再订阅流、不再合并历史；序列句柄由服务提供。
  */
 import type { IndicatorMarketContext } from '@363045841yyt/klinechart-plot-contracts'
+import type { SymbolSpec } from '@/data/symbolSpec.js'
 import {
   FIVE_DAY_TIME_SHARE_DAYS,
   FIVE_DAY_TIME_SHARE_PERIOD,
   isTimeSharePeriod,
   type SymbolInfo,
 } from '../../controllers/types.js'
-import type { SymbolSpec } from '@/data/symbolSpec.js'
 import { DEFAULT_BAR_PAGE_LIMIT } from '../../data/buffer/impl/marketDataPolicy.js'
 import {
   type BarsSelection,
@@ -23,11 +23,16 @@ import {
   type TimeShareSelection,
   type TradingDateKey,
 } from '../../data/buffer/seriesSelection.js'
+import { type CoverageResult, DATA_CHANGE_KINDS, type DataChange } from '../../data/buffer/types.js'
 import {
-  DATA_CHANGE_KINDS,
-  type CoverageResult,
-  type DataChange,
-} from '../../data/buffer/types.js'
+  type BarAggregation,
+  DEFAULT_KLINE_ADJUSTMENT,
+  DEFAULT_KLINE_PERIOD,
+  isTradingDate,
+  KLinePeriod,
+  type TradingDate,
+} from '../../data/provider/types.js'
+import type { BarsSeries, MarketDataService, TimeShareSeries } from '../../data/service/index.js'
 import { resolveBarsSelection } from '../../data/service/index.js'
 import { GENERIC_ERROR_CODES, KLineChartError } from '../../errors.js'
 import type { MarketSessionRegistry } from '../../foundation/config/marketSession/marketSessionRegistry.js'
@@ -41,27 +46,34 @@ import type { DataManagerStateModule } from '../state/dataManagerState.js'
 import { ACTIVE_BUFFER_KIND, type DataStateModule } from '../state/dataState.js'
 import type { ViewportStateModule } from '../state/viewportState.js'
 import type { VisibleRange } from '../viewport/viewport.js'
-import { hasLeftDataGap } from '../viewport/viewport.js'
 import { ComparisonManager } from './comparisonManager.js'
 import { symbolInfoIdentityKey } from './symbolIdentity.js'
-import {
-  type BarAggregation,
-  DEFAULT_KLINE_ADJUSTMENT,
-  DEFAULT_KLINE_PERIOD,
-  isTradingDate,
-  KLinePeriod,
-  type TradingDate,
-} from '../../data/provider/types.js'
-import type { BarsSeries, MarketDataService, TimeShareSeries } from '../../data/service/index.js'
 
+/** 数据模块只读取有效投影的窄端口；不持有视口写入口。 */
+export interface DataViewportPort {
+  readonly readonly: {
+    readonly scroll: { peek(): number | null }
+    readonly domScroll: { peek(): number | null }
+    readonly leftLoadBufferWidth: { peek(): number | null }
+    readonly visibleRange: { peek(): VisibleRange | null }
+    readonly rawVisibleRange: { peek(): VisibleRange | null }
+    readonly viewSnapshot: {
+      peek(): {
+        readonly scroll: number
+        readonly grid: { readonly origin: number; readonly step: number }
+      } | null
+    }
+  }
+}
 
 /** 图表需要的数据与视图依赖；行情相关只保留统一服务。 */
 export interface DataDependencies {
   readonly data: MarketDataService
   readonly marketSessions: MarketSessionRegistry
-  /** scroll / dpr / 可见区间 / 几何 SSOT */
-  viewport: Pick<ViewportStateModule, 'readonly'>
-  preserveViewOnPrepend: (previousScroll: number, count: number) => void
+  /** 视口只提供有效投影用于缺口判断，不接受数据模块写几何。 */
+  viewport: DataViewportPort
+  /** 历史前插语义：由视口所有者决定槽位意图如何平移。 */
+  historyPrepended: (count: number) => void
   showHistoryPrepend: (count: number) => void
   /** 对比叠加状态 SSOT */
   comparison: ComparisonStateModule
@@ -98,9 +110,7 @@ export class ChartDataManager {
 
   private active: ActiveSeries | null = null
   private unsubscribeActive: (() => void) | null = null
-  private _lastDataChange: DataChange<KLineData> | DataChange<TimeShareData> | null = null
   private _timeShareIndicatorBars: BarsSeries | null = null
-  private prependedCount = 0
   private _disposed = false
 
   constructor(deps: DataDependencies, dataState: DataStateModule, dmState: DataManagerStateModule) {
@@ -301,15 +311,13 @@ export class ChartDataManager {
     if (active.kind === 'bars') {
       const { selection, series: bars } = active
       const change = bars.data.peek()
-      const dataChanged = forceData || change !== this._lastDataChange
-      if (dataChanged) this._lastDataChange = change
+      const previous = this._dataState.readonly.data.peek()
+      const dataChanged = forceData || previous !== change.data
       this._dataState.actions.applyActiveBufferSnapshot({
         kind: ACTIVE_BUFFER_KIND.bars,
         selection,
         instrument: bars.instrument,
-        data: dataChanged
-          ? change.data
-          : (this._dataState.readonly.data.peek() as ReadonlyArray<KLineData>),
+        data: change.data,
         loading: bars.loading.peek(),
         error: bars.lastError.peek(),
         timezone: bars.timezone,
@@ -320,15 +328,13 @@ export class ChartDataManager {
     }
     const { selection, series } = active
     const change = series.data.peek()
-    const dataChanged = forceData || change !== this._lastDataChange
-    if (dataChanged) this._lastDataChange = change
+    const previous = this._dataState.readonly.data.peek()
+    const dataChanged = forceData || previous !== change.data
     this._dataState.actions.applyActiveBufferSnapshot({
       kind: ACTIVE_BUFFER_KIND.timeShare,
       selection,
       instrument: this._dmState.readonly.currentSpec.peek()?.instrument ?? null,
-      data: dataChanged
-        ? change.data
-        : (this._dataState.readonly.data.peek() as ReadonlyArray<TimeShareData>),
+      data: change.data,
       loading: series.loading.peek(),
       error: series.lastError.peek(),
       timezone: series.range.peek()?.timezone ?? null,
@@ -344,43 +350,41 @@ export class ChartDataManager {
     const { series, selection } = active
     if (active.kind === 'bars') this.deps.projectIndicatorFeed(active.selection, null)
     const unsubscribers = [
-      series.data.subscribe(() => { if (this.active === active) this.handleData(selection) }),
-      series.loading.subscribe(() => { if (this.active === active) this.handleLoading(selection) }),
-      series.lastError.subscribe(() => { if (this.active === active) this.publishSnapshot(false) }),
+      series.data.subscribe(() => {
+        if (this.active === active) this.handleData(selection)
+      }),
+      series.loading.subscribe(() => {
+        if (this.active === active) this.handleLoading(selection)
+      }),
+      series.lastError.subscribe(() => {
+        if (this.active === active) this.publishSnapshot(false)
+      }),
     ]
     this.unsubscribeActive = () => {
       for (const unsubscribe of unsubscribers) unsubscribe()
     }
-    if (this.publishSnapshot(true)) this.onDataChanged(selection)
+    if (this.publishSnapshot(true)) this.onDataChanged(selection, false)
   }
 
   private unbindActiveSeries(): void {
     this.unsubscribeActive?.()
     this.unsubscribeActive = null
-    this._lastDataChange = null
   }
 
   private handleData(selection: SeriesSelection): void {
     if (!this.isActiveSelection(selection)) return
-    const previousScroll = this._dataState.readonly.dataLength.peek() > 0
-      ? this.deps.viewport.readonly.scroll.peek()
-      : null
+    const hadData = this._dataState.readonly.dataLength.peek() > 0
     batch(() => {
-      if (this.publishSnapshot(false)) this.onDataChanged(selection, previousScroll)
+      if (this.publishSnapshot(false)) this.onDataChanged(selection, hadData)
     })
   }
 
   private handleLoading(selection: SeriesSelection): void {
     if (!this.isActiveSelection(selection)) return
     this.publishSnapshot(false)
-    if (this.active?.series.loading.peek() === false && this.prependedCount > 0) {
-      const count = this.prependedCount
-      this.prependedCount = 0
-      this.deps.showHistoryPrepend(count)
-    }
   }
 
-  private onDataChanged(selection: SeriesSelection, previousScroll: number | null = null): void {
+  private onDataChanged(selection: SeriesSelection, hadData: boolean): void {
     if (selection.kind === SERIES_SELECTION_KIND.timeShare) {
       this.onTimeShareChanged()
       return
@@ -392,13 +396,11 @@ export class ChartDataManager {
       change.kind === DATA_CHANGE_KINDS.prepend
         ? change.end - change.start
         : (change.prependedCount ?? 0)
-    if (previousScroll !== null && (change.kind === DATA_CHANGE_KINDS.replace || prepended > 0)) {
-      this.deps.resetInteraction()
-    }
-    if (previousScroll !== null && prepended > 0) {
-      this.deps.preserveViewOnPrepend(previousScroll, prepended)
-      this.prependedCount += prepended
-    }
+    if (!hadData || (change.kind !== DATA_CHANGE_KINDS.replace && prepended === 0)) return
+    this.deps.resetInteraction()
+    if (prepended <= 0) return
+    this.deps.historyPrepended(prepended)
+    this.deps.showHistoryPrepend(prepended)
   }
 
   private onTimeShareChanged(): void {
@@ -445,7 +447,22 @@ export class ChartDataManager {
     return this._activeData.ensureCoverageFrom(fromTs)
   }
 
-  /** 视口贴到左边界时预取一页。 */
+  /** 当前可见窗口左沿对应的时间；左沿仍在已加载区间内时不需要补历史。 */
+  private visibleLeftTime(data: readonly KLineData[]): number | null {
+    const snapshot = this.deps.viewport.readonly.viewSnapshot.peek()
+    if (!snapshot || !(snapshot.grid.step > 0) || data.length < 2) return null
+    const leftSlot = (snapshot.scroll - snapshot.grid.origin) / snapshot.grid.step
+    if (leftSlot >= 0) return null
+    const span = data[data.length - 1]!.timestamp - data[0]!.timestamp
+    const interval = span / (data.length - 1)
+    if (!(interval > 0)) return null
+    return data[0]!.timestamp - (Math.ceil(-leftSlot) + 1) * interval
+  }
+
+  /**
+   * 把可见窗口左沿交给覆盖 API；补几页、页大小取整与并发合并由请求层负责。
+   * 数据到达后无需再次触发本方法。
+   */
   checkVisibleRangeGap(): void {
     const bars = this._activeData
     if (!bars) return
@@ -455,17 +472,11 @@ export class ChartDataManager {
     const rawRange = this.getRawVisibleRangeOrNull()
     const first = range && rawRange ? data[rawRange.start < 0 ? 0 : range.start] : undefined
     if (first) this._comparisonManager.ensureRange(first.timestamp)
-    if (
-      !hasLeftDataGap(
-        this.deps.viewport.readonly.domScroll.peek(),
-        this.deps.viewport.readonly.leftLoadBufferWidth.peek(),
-      )
-    ) {
-      return
-    }
+    const targetTime = this.visibleLeftTime(data)
+    if (targetTime === null) return
     const loaded = bars.loadedTimeRange
-    if (!loaded) return
-    void this.ensureCoverageFrom(loaded.earliestTs - 1).catch(() => {})
+    if (!loaded || loaded.earliestTs <= targetTime) return
+    void this.ensureCoverageFrom(targetTime).catch(() => {})
   }
 
   // ── 品种切换 ──
@@ -570,7 +581,9 @@ export class ChartDataManager {
   commitPrimarySelection({ spec, selection, bars }: PreparedPrimarySeries): void {
     const previous = this.active
     const sameSelection = selection && this.isActiveSelection(selection)
-    const reuseTimeShare = sameSelection && previous?.kind === 'timeShare' &&
+    const reuseTimeShare =
+      sameSelection &&
+      previous?.kind === 'timeShare' &&
       this._dmState.readonly.currentPeriod.peek() === spec?.period
     if (!sameSelection || (previous?.kind === 'timeShare' && !reuseTimeShare)) {
       this.deps.resetInteraction()
@@ -592,7 +605,9 @@ export class ChartDataManager {
     if (reuseTimeShare) return
     const series = this.deps.data.timeShare(this.normalizeSpec(spec), {
       days: spec.period === FIVE_DAY_TIME_SHARE_PERIOD ? FIVE_DAY_TIME_SHARE_DAYS : 1,
-      ...(selection.tradingDate === LATEST_TRADING_DATE ? {} : { tradingDate: selection.tradingDate }),
+      ...(selection.tradingDate === LATEST_TRADING_DATE
+        ? {}
+        : { tradingDate: selection.tradingDate }),
     })
     this.bindActiveSeries({ kind: 'timeShare', selection, series })
   }
@@ -601,7 +616,6 @@ export class ChartDataManager {
     this.unbindActiveSeries()
     const previous = this.active
     this.active = null
-    this.prependedCount = 0
     this.deps.projectIndicatorFeed(null, null)
     this._timeShareIndicatorBars?.dispose()
     this._timeShareIndicatorBars = null
@@ -630,12 +644,10 @@ export class ChartDataManager {
   // ── 内部辅助 ──
 
   private getVisibleRangeOrNull(): VisibleRange | null {
-    if (this.deps.viewport.readonly.viewWidth.peek() === 0) return null
     return this.deps.viewport.readonly.visibleRange.peek()
   }
 
   private getRawVisibleRangeOrNull(): VisibleRange | null {
-    if (this.deps.viewport.readonly.viewWidth.peek() === 0) return null
     return this.deps.viewport.readonly.rawVisibleRange.peek()
   }
 

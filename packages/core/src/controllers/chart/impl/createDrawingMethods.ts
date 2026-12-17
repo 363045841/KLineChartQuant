@@ -406,18 +406,16 @@ export function createDrawingMethods(
     return vp
   }
 
-  /** 读取解析后的图表选项（kWidth、kGap）。 */
-  function getKWidthKGap(): { kWidth: number; kGap: number } {
-    if (isDisposed()) return { kWidth: 0, kGap: 0 }
-    return {
-      kWidth: chart.kernel.viewport.readonly.viewSnapshot.peek().kWidth,
-      kGap: chart.kernel.viewport.readonly.kGap.peek(),
-    }
+  /** 读取解析后的图表选项；没有有效投影时为 null。 */
+  function getKWidthKGap(): { kWidth: number; kGap: number } | null {
+    if (isDisposed()) return null
+    const view = chart.kernel.viewport.readonly.viewSnapshot.peek()
+    return view ? { kWidth: view.kWidth, kGap: view.kGap } : null
   }
 
-  /** 读取设备像素比。 */
-  function getCurrentDpr(): number {
-    if (isDisposed()) return 1
+  /** 读取设备像素比；不可测量时为 null。 */
+  function getCurrentDpr(): number | null {
+    if (isDisposed()) return null
     return chart.getCurrentDpr()
   }
 

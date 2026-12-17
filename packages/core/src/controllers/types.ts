@@ -277,9 +277,9 @@ export interface DrawingViewportPort {
   /** current viewport (nullable if chart not ready) */
   getViewport(): DrawingChartViewport | null
   /** resolved chart options (kWidth, kGap) */
-  getKWidthKGap(): { kWidth: number; kGap: number }
+  getKWidthKGap(): { kWidth: number; kGap: number } | null
   /** device pixel ratio */
-  getCurrentDpr(): number
+  getCurrentDpr(): number | null
   /** K 线数据，仅供依赖 OHLC 的绘图定义计算。 */
   getData(): ReadonlyArray<KLineData>
   /** 当前绘制数据点，仅用于绘图坐标解析。 */
@@ -443,7 +443,7 @@ export interface ChartController
   /** Stable, serializable Agent context and deterministic query facade. */
   readonly agent: ChartAgentController
   // ---- Signals ----
-  readonly viewport: ReadonlySignal<ChartViewport>
+  readonly viewport: ReadonlySignal<ChartViewport | null>
   /** 绘制完成后发布的帧几何；覆盖物必须使用它的投影，不能拼接实时状态。 */
   readonly frameGeometry: ReadonlySignal<
     import('../engine/frame/types.js').ChartFrameGeometry | null
@@ -594,7 +594,6 @@ export interface ChartController
   // ---- Interaction ----
   handlePointerEvent(e: PointerEvent, drawingController?: DrawingControllerCallbacks): boolean
   handleWheelEvent(e: WheelEvent): void
-  handleScrollEvent(): void
   handlePinchZoom(delta: number, centerClientX: number): void
   /** 开始区间选择。 */
   startRangeSelection(timestamp: number): void
@@ -679,9 +678,9 @@ export interface ChartController
   // ---- Narrow queries ----
   getIndicatorTitle(instanceId: string): string | undefined
   /** total scrollable content width (replaces direct computeContentWidth imports) */
-  getContentWidth(): number
+  getContentWidth(): number | null
   /** left buffer width (viewport width) for pixel offset calculations */
-  getLeftLoadBufferWidth(): number
+  getLeftLoadBufferWidth(): number | null
   /** scroll to the rightmost position (latest data) */
   scrollToRight(): void
   /** 按 K 线根数水平平移视口；正数向右、负数向左。 */

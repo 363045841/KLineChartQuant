@@ -4,9 +4,9 @@
  * 会话是绘图交互的短生命周期对象；这里持有它，宿主持有实例。
  */
 
+import type { DrawingCommands, DrawingInteractionController } from '../../drawing/index.js'
 import type { InteractionStateModule } from '../../state/interactionState.js'
 import type { ChartDom } from '../types.js'
-import type { DrawingCommands, DrawingInteractionController } from '../../drawing/index.js'
 
 /** 绘图会话命令依赖。 */
 export interface ChartDrawingSessionDeps {
@@ -45,17 +45,16 @@ export class ChartDrawingSessionCommands {
     )
   }
 
-  /** 拖拽开始：冻结当前命中，期间不再被实时结果改写。 */
+  /** 拖拽开始：把当前命中交给拖拽会话持有，实时悬停仍独立更新。 */
   freezeHover(): void {
     if (this.session === null) return
-    this.deps.interaction.actions.setDrawingDragHover(
-      this.deps.interaction.readonly.hoveredDrawing.peek(),
-    )
+    const target = this.deps.interaction.readonly.hoveredDrawing.peek()
+    if (target) this.deps.interaction.actions.beginDrawingDrag(target)
   }
 
-  /** 拖拽结束：恢复实时命中。 */
+  /** 拖拽结束：释放会话目标，快照恢复实时命中。 */
   unfreezeHover(): void {
-    this.deps.interaction.actions.setDrawingDragHover(null)
+    this.deps.interaction.actions.endDrawingDrag()
   }
 
   /** 指针离开、悬停清空或切换工具时清空命中。 */

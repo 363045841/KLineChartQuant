@@ -14,9 +14,11 @@ describe('ChartZoomController.frame', () => {
     controller.frame({ level: 4.5, anchorSlot: 7.5 })
 
     const navigation = slotNavigation(viewport.readonly.navigation())
+    const view = viewport.readonly.viewSnapshot()
     expect(navigation.zoomLevel).toBeCloseTo(4.5, 8)
-    expect(navigation.scroll).toBeCloseTo(viewport.readonly.viewSnapshot().scroll, 8)
-    expect(viewport.readonly.viewportState().zoomLevel).toBeCloseTo(4.5, 8)
+    expect(view).not.toBeNull()
+    expect(view!.scroll + 0).toBeCloseTo(view!.grid.origin + navigation.slot * view!.grid.step, 8)
+    expect(viewport.readonly.viewportState()?.zoomLevel).toBeCloseTo(4.5, 8)
   })
 
   it('clamps the target level to the configured range', () => {

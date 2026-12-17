@@ -1,7 +1,7 @@
 /**
- * 时间导航命令：把时间窗口或最新端写成导航目标。
+ * 导航命令门面：把时间窗口、最新端、手势平移和历史数据语义转换成视口命令。
  *
- * 目标是声明式的：宽度变化时由投影重新解算，不存在待恢复状态，也不回写派生几何。
+ * 这里不计算几何，也不缓存派生位置；所有写入都交给视口状态所有者。
  */
 
 import type { SymbolSpec } from '../../data/symbolSpec.js'
@@ -10,7 +10,7 @@ import type { ViewportStateModule } from '../state/viewportState.js'
 import { visibleTimeRange } from './timeNavigation.js'
 import type { SeriesViewportMemory } from './viewMemory/index.js'
 
-/** 时间导航命令所需的依赖。 */
+/** 导航命令所需依赖。 */
 export interface TimeNavigationDeps {
   readonly viewport: ViewportStateModule
   readonly bars: () => readonly KLineData[]
@@ -18,43 +18,41 @@ export interface TimeNavigationDeps {
   readonly memory: SeriesViewportMemory
 }
 
-/** 时间窗口与视口记忆的唯一命令入口。 */
+/** 时间窗口、平移与视口记忆的领域命令入口。 */
 export class ChartTimeNavigation {
   constructor(private readonly deps: TimeNavigationDeps) {}
 
-  /** 提交一个时间窗口；状态即刻成立，不依赖当前是否可测量。 */
+  /** 提交一个声明式时间窗口，不依赖当前是否可测量。 */
   frame(fromTime: number, toTime: number): boolean {
-    return this.deps.viewport.actions.commitTimeWindow(fromTime, toTime)
+    return this.deps.viewport.commands.showTimeWindow(fromTime, toTime)
   }
 
   /** 回到初始缩放并贴住最新端。 */
   reset(): void {
-    this.deps.viewport.actions.commitLatest(this.deps.initialZoomLevel)
+    this.deps.viewport.commands.followLatest(this.deps.initialZoomLevel)
   }
 
-  /** 保持当前缩放，贴住最新端。 */
+  /** 保持当前生效缩放，贴住最新端；没有有效投影时拒绝。 */
   scrollToLatest(): void {
-    const { viewport } = this.deps
-    viewport.actions.commitLatest(viewport.readonly.viewportState.peek().zoomLevel)
+    const current = this.deps.viewport.readonly.projected.peek()
+    if (current) this.deps.viewport.commands.followLatest(current.level)
   }
 
-  /** 拖动与惯性的唯一写入入口；越界由视口收敛。 */
+  /** 用户平移：像素坐标由视口所有者换算并夹取。 */
   panTo(scroll: number): boolean {
-    return this.deps.viewport.actions.commitScroll(scroll)
+    return this.deps.viewport.commands.panTo(scroll)
   }
 
-  /** 历史前插后保持屏幕内容不动。 */
-  preserveOnPrepend(previousScroll: number, count: number): void {
-    const step = this.deps.viewport.readonly.viewSnapshot.peek().grid.step
-    this.deps.viewport.actions.commitScroll(previousScroll + count * step)
+  /** 左侧前插历史数据：只平移槽位意图，声明式导航保持不变。 */
+  historyPrepended(count: number): void {
+    this.deps.viewport.commands.historyPrepended(count)
   }
 
-  /** 记录当前可见时间区间；离开序列或保存布局前调用。 */
+  /** 记录当前可见时间区间；没有有效投影时跳过。 */
   save(spec: SymbolSpec): void {
-    const snapshot = visibleTimeRange(
-      this.deps.viewport.readonly.viewSnapshot.peek(),
-      this.deps.bars(),
-    )
-    if (snapshot) this.deps.memory.save(spec, snapshot)
+    const snapshot = this.deps.viewport.readonly.viewSnapshot.peek()
+    if (!snapshot) return
+    const range = visibleTimeRange(snapshot, this.deps.bars())
+    if (range) this.deps.memory.save(spec, range)
   }
 }

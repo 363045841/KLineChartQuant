@@ -1943,8 +1943,14 @@
     switchSubIndicator,
     clearAllSubPanes,
     zoomToLevel: applyZoomToLevel,
-    zoomIn: (anchorX?: number) => applyZoomToLevel(zoomLevel.value + 1, anchorX),
-    zoomOut: (anchorX?: number) => applyZoomToLevel(zoomLevel.value - 1, anchorX),
+    zoomIn: (anchorX?: number) => {
+      if (zoomLevel.value === null) return
+      applyZoomToLevel(zoomLevel.value + 1, anchorX)
+    },
+    zoomOut: (anchorX?: number) => {
+      if (zoomLevel.value === null) return
+      applyZoomToLevel(zoomLevel.value - 1, anchorX)
+    },
     getZoomLevel: () => zoomLevel.value,
     getZoomLevelCount: () => controller.value?.getZoomLevelCount() ?? 10,
     getController: () => controller.value,

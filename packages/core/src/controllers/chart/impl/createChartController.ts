@@ -46,7 +46,8 @@ import { createDrawingMethods } from './createDrawingMethods.js'
 import { mountChartDom } from './mountChartDom.js'
 
 // engine 侧视口模型 → controller 公开模型的字段投影。
-function mapViewportState(vp: EngineViewportState): ChartViewport {
+function mapViewportState(vp: EngineViewportState | null): ChartViewport | null {
+  if (!vp) return null
   return {
     zoomLevel: vp.zoomLevel,
     plotWidth: vp.plotWidth,

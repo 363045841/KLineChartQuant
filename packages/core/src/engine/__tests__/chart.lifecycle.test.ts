@@ -62,11 +62,11 @@ describe('Chart lifecycle without a market selection', () => {
   it('resets the projected zoom and the price axis together', async () => {
     const { chart } = mountChart()
     try {
-      const initialZoom = chart.viewport.peek().zoomLevel
+      const initialZoom = chart.viewport.peek()!.zoomLevel
       chart.zoom.toLevel(initialZoom + 2)
       const price = vi.spyOn(chart.axes, 'resetAxis')
       chart.resetChart()
-      expect(chart.viewport.peek().zoomLevel).toBeCloseTo(initialZoom, 5)
+      expect(chart.viewport.peek()!.zoomLevel).toBeCloseTo(initialZoom, 5)
       expect(price).toHaveBeenCalledWith(priceAxisId(MAIN_PANE_ID))
     } finally {
       await chart.destroy()

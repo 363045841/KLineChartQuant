@@ -1,7 +1,7 @@
 /**
- * 视口命令：滚动、缩放提交后的定位、尺寸变化与轴宽提交。
+ * 视口命令：平移、定位、测量提交与测量驱动的布局重排。
  *
- * 「尺寸变化要等到绘制帧再重排」的标志由本模块持有，不再散落在宿主字段上。
+ * 测量在这里只改变投影可用性；导航只能由明确的导航命令修改。
  */
 
 import { batch } from '../../../foundation/reactivity/signal.js'
@@ -14,6 +14,7 @@ import { priceAxisId } from '../../pane/axisGroups.js'
 import type { ObjectAxesApi } from '../../pane/axisTypes.js'
 import type { ChartPaneLayout } from '../../pane/index.js'
 import type { ChartStateKernel } from '../../state/chartStateKernel.js'
+import type { ViewportMeasurement } from '../../state/viewportState.js'
 import type { ChartTimeNavigation } from '../../viewport/chartTimeNavigation.js'
 import type { ChartDom } from '../types.js'
 
@@ -40,11 +41,11 @@ export class ChartViewportCommands {
 
   constructor(private readonly deps: ChartViewportCommandsDeps) {}
 
-  /** 按 K 线根数水平平移；正数向右。 */
+  /** 按 K 线根数水平平移；正数向右。必须存在有效投影。 */
   scrollByBars(bars: number): void {
     if (!Number.isFinite(bars) || bars === 0) return
     const view = this.deps.kernel.viewport.readonly.viewSnapshot.peek()
-    if (!view.capabilities.allowPan) return
+    if (!view?.capabilities.allowPan) return
     const { min, max } = view.scrollBounds
     const target = Math.max(min, Math.min(view.scroll + bars * view.grid.step, max))
     if (this.panTo(target)) {
@@ -53,7 +54,7 @@ export class ChartViewportCommands {
     }
   }
 
-  /** 提交拖动、惯性与原生滚动共用的逻辑坐标。 */
+  /** 提交拖动、惯性与程序定位共用的像素意图。 */
   panTo(scroll: number): boolean {
     if (!this.deps.timeNavigation.panTo(scroll)) return false
     this.deps.scheduleDraw()
@@ -88,33 +89,36 @@ export class ChartViewportCommands {
     return changed
   }
 
-  /** 容器尺寸变化：记录测量结果并置位下一帧重排。 */
-  resize(size?: { width: number; height: number; dpr: number }): void {
+  /**
+   * 容器观察入口：`measurement` 为 null 表示当前不可测量，非 undefined 表示更新测量；
+   * `undefined` 仅请求按当前测量重排。
+   */
+  resize(measurement?: ViewportMeasurement | null): void {
     batch(() => {
-      if (size) this.deps.kernel.viewport.actions.resize(size.width, size.height, size.dpr)
-      this.updateLayout()
+      if (measurement !== undefined)
+        this.deps.kernel.viewport.commands.observeMeasurement(measurement)
+      if (measurement !== null) this.updateLayout()
     })
   }
 
   /** 绘制帧内提交尺寸变化，统一重算 pane 内容区。 */
   commitPendingLayout(): void {
     if (!this.resizePending) return
-    const viewport = this.deps.kernel.viewport.readonly.viewport.peek()
-    if (viewport.viewWidth === 0) return
+    if (!this.deps.kernel.viewport.readonly.layout.peek()) return
     this.resizePending = false
     this.deps.layoutManager.layoutPanes()
   }
 
   private updateLayout(): void {
     const { kernel, dom, renderer, interaction } = this.deps
-    const viewport = kernel.viewport.readonly.viewport.peek()
+    const layout = kernel.viewport.readonly.layout.peek()
+    if (!layout) return
     const timeShare = isTimeShareDataView(kernel.mode.readonly.dataView.peek())
-    if (timeShare ? viewport.plotWidth <= 0 : viewport.viewWidth < 10 || viewport.viewHeight < 10)
-      return
+    if (timeShare ? layout.plotWidth <= 0 : layout.viewWidth < 10 || layout.viewHeight < 10) return
     const layer = dom.canvasLayer
     if (layer) {
-      const width = `${Math.round(viewport.viewWidth * viewport.dpr) / viewport.dpr}px`
-      const height = `${viewport.viewHeight}px`
+      const width = `${Math.round(layout.viewWidth * layout.dpr) / layout.dpr}px`
+      const height = `${layout.viewHeight}px`
       if (layer.style.width !== width) layer.style.width = width
       if (layer.style.height !== height) layer.style.height = height
     }

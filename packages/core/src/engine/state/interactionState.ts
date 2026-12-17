@@ -43,7 +43,20 @@ export interface InteractionSnapshot {
   drawingHoverCursor: DrawingDragCursor | null
 }
 
-export type DragMode = 'none' | 'pan' | 'resize-separator' | 'scale-price' | 'explore'
+export type DragMode = 'pan' | 'resize-separator' | 'scale-price' | 'explore'
+
+/** 拖拽会话：同一时刻只能处于一种模式；绘图元拖拽冻结自己的命中目标。 */
+export type DragSession =
+  | { readonly kind: DragMode }
+  | { readonly kind: 'drawing'; readonly target: DrawingHoverHit }
+
+/** 交互状态读取的有效范围与几何均为可空投影，不保存兜底值。 */
+export interface InteractionDeps {
+  visibleRange$: ReadonlySignal<{ start: number; end: number } | null>
+  scroll$: ReadonlySignal<number | null>
+  dpr$: ReadonlySignal<number | null>
+  scheduleDraw: (level?: unknown) => void
+}
 
 /**
  * 锁定垂直光标的来源：K 线时间戳 + 锁定当时序列的常规槽距。
@@ -80,13 +93,6 @@ export function createIdleInteractionSnapshot(): InteractionSnapshot {
   }
 }
 
-export interface InteractionDeps {
-  visibleRange$: ReadonlySignal<{ start: number; end: number } | null>
-  scroll$: ReadonlySignal<number>
-  dpr$: ReadonlySignal<number>
-  scheduleDraw: (level?: unknown) => void
-}
-
 /** 快照字段清单从空态派生，新增字段时无需再维护第二份列表。 */
 const INTERACTION_SNAPSHOT_KEYS = Object.keys(createIdleInteractionSnapshot()) as ReadonlyArray<
   keyof InteractionSnapshot
@@ -117,18 +123,12 @@ export function createInteractionState(_deps: InteractionDeps) {
     crosshairLock: null as CrosshairLock | null,
     hoveredIndex: null as number | null,
     activePaneId: null as string | null,
-    isDragging: false,
-    dragMode: 'none' as DragMode,
+    drag: null as DragSession | null,
     hoveredSeparatorUpperPaneId: null as string | null,
     hoveredAxisId: null as string | null,
     tooltipPos: { x: 0, y: 0 },
-    /** 实时绘图悬停命中：目标语义与光标一起写入，快照直接透传。 */
+    /** 实时绘图悬停命中；拖拽会话存在时由快照投影选择会话目标。 */
     hoveredDrawing: null as DrawingHoverHit | null,
-    /**
-     * 图元拖拽会话期间冻结的绘图悬停命中。拖拽中指针会移出锚点，若继续实时命中，
-     * 光标会被重算成 `none` 并落回十字线；因此拖拽期间沿用按下时认定的目标。
-     */
-    drawingDragHover: null as DrawingHoverHit | null,
     rangeSelection: Object.freeze({
       startTimestamp: null,
       endTimestamp: null,
@@ -141,11 +141,12 @@ export function createInteractionState(_deps: InteractionDeps) {
   const cachedInteractionSnapshot = computed<InteractionSnapshot>(() => {
     const crosshairPos = readonly.crosshairPos()
     const hoveredIndex = readonly.hoveredIndex()
-    const dragMode = readonly.dragMode()
+    const drag = readonly.drag()
     const hoveredSep = readonly.hoveredSeparatorUpperPaneId()
     const hoveredAxisId = readonly.hoveredAxisId()
-    // 拖拽期间沿用按下时冻结的命中，否则指针离开锚点会被实时命中重算成 none（光标随之落回十字线）。
-    const drawingHover = readonly.drawingDragHover() ?? readonly.hoveredDrawing()
+    // 拖拽会话拥有冻结目标；实时命中始终更新，投影只选择当前有效来源。
+    const drawingHover = drag?.kind === 'drawing' ? drag.target : readonly.hoveredDrawing()
+    const dragMode = drag?.kind ?? null
 
     const next: InteractionSnapshot = {
       crosshairPos,
@@ -155,7 +156,7 @@ export function createInteractionState(_deps: InteractionDeps) {
       hoveredIndex,
       activePaneId: readonly.activePaneId(),
       tooltipPos: readonly.tooltipPos(),
-      isDragging: readonly.isDragging(),
+      isDragging: drag !== null,
       isResizingPaneBoundary: dragMode === 'resize-separator',
       isHoveringPaneBoundary: hoveredSep !== null,
       hoveredPaneBoundaryId: hoveredSep,
@@ -174,6 +175,11 @@ export function createInteractionState(_deps: InteractionDeps) {
 
   const mergedReadonly = {
     ...readonly,
+    isDragging: computed(() => readonly.drag() !== null),
+    dragMode: computed<DragMode | null>(() => {
+      const drag = readonly.drag()
+      return drag && drag.kind !== 'drawing' ? drag.kind : null
+    }),
     interactionSnapshot: cachedInteractionSnapshot,
     selectedRange: computed(() => {
       const selection = readonly.rangeSelection()
@@ -196,8 +202,7 @@ export function createInteractionState(_deps: InteractionDeps) {
       signals.crosshairIndex.set(null)
       signals.hoveredIndex.set(null)
       signals.activePaneId.set(null)
-      signals.isDragging.set(false)
-      signals.dragMode.set('none')
+      signals.drag.set(null)
       signals.hoveredSeparatorUpperPaneId.set(null)
       signals.hoveredAxisId.set(null)
       signals.tooltipPos.set({ x: 0, y: 0 })
@@ -263,28 +268,39 @@ export function createInteractionState(_deps: InteractionDeps) {
         signals.activePaneId.set(paneId)
       },
 
-      startDrag(mode: DragMode) {
-        batch(() => {
-          signals.isDragging.set(true)
-          signals.dragMode.set(mode)
-        })
+      /** 开始一次交互拖拽；已存在会话时拒绝，避免覆盖进行中的手势。 */
+      beginDrag(mode: DragMode): boolean {
+        if (signals.drag.peek() !== null) return false
+        signals.drag.set(Object.freeze({ kind: mode }))
+        return true
       },
 
-      endDrag() {
-        batch(() => {
-          signals.isDragging.set(false)
-          signals.dragMode.set('none')
-        })
+      /** 仅允许在已有非绘图拖拽会话内切换模式。 */
+      transitionDragMode(mode: DragMode): boolean {
+        const current = signals.drag.peek()
+        if (!current || current.kind === 'drawing') return false
+        if (current.kind === mode) return false
+        signals.drag.set(Object.freeze({ kind: mode }))
+        return true
       },
 
-      /** 图元拖拽会话期间冻结绘图悬停命中；`null` 表示未拖拽，命中按实时推导。 */
-      setDrawingDragHover(hit: DrawingHoverHit | null) {
-        if (signals.drawingDragHover.peek() === hit) return
-        signals.drawingDragHover.set(hit)
+      /** 结束当前拖拽会话。 */
+      endDrag(): void {
+        if (signals.drag.peek() === null) return
+        signals.drag.set(null)
       },
 
-      setDragMode(mode: DragMode) {
-        signals.dragMode.set(mode)
+      /** 开始绘图元拖拽：会话冻结命中目标，实时悬停仍独立更新。 */
+      beginDrawingDrag(target: DrawingHoverHit): boolean {
+        if (signals.drag.peek() !== null) return false
+        signals.drag.set(Object.freeze({ kind: 'drawing' as const, target }))
+        return true
+      },
+
+      /** 结束绘图元拖拽会话。 */
+      endDrawingDrag(): void {
+        if (signals.drag.peek()?.kind !== 'drawing') return
+        signals.drag.set(null)
       },
 
       setSeparatorHover(paneId: string | null) {
@@ -296,12 +312,8 @@ export function createInteractionState(_deps: InteractionDeps) {
         signals.hoveredAxisId.set(axisId)
       },
 
-      /**
-       * 设置实时绘图悬停命中（目标 + 光标），宿主据此切换光标。
-       * 拖拽会话冻结期间丢弃实时命中结果，防止指针离开锚点后光标在拖拽中途回落。
-       */
+      /** 设置实时绘图悬停命中；拖拽目标的冻结由快照投影选择，不压制实时事实。 */
       setDrawingHover(hit: DrawingHoverHit | null) {
-        if (signals.drawingDragHover.peek() !== null) return
         const prev = signals.hoveredDrawing.peek()
         if (prev === hit) return
         // 命中是每次 hover 新建的对象，值相同就不写，避免快照无谓变动。

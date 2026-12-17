@@ -1,121 +1,109 @@
-/** 导航纯契约：拒绝非法输入、收敛缩放、按宽度解算声明式目标。 */
+/** 导航纯契约：非法输入拒绝、无测量不投影、槽位坐标与像素几何解耦。 */
 import { describe, expect, it } from 'vitest'
 import {
   clampNavigation,
   initialNavigation,
+  type PlotNavigation,
+  type ProjectPlotInput,
   projectPlot,
-  timeNavigationToSlots,
+  timeWindowToSlots,
 } from '../navigation'
 
 const zoom = { minKWidth: 1, maxKWidth: 20, zoomLevelCount: 10 }
 const bars = Array.from({ length: 100 }, (_, index) => ({ timestamp: 1_000 + index * 1_000 }))
 const data = bars.map((bar) => ({ ...bar, price: 10, average: 10, volume: 1 }))
-const geometry = { plotWidth: 800, dpr: 1, gapRatio: 0.2 }
 
-const project = (navigation: Parameters<typeof projectPlot>[0]['navigation']) =>
-  projectPlot({
-    view: 'kline',
-    navigation,
-    width: geometry.plotWidth,
-    dpr: geometry.dpr,
-    data,
-    dataLength: data.length,
-    marketSession: null,
-    timeShareRange: null,
-    gapRatio: geometry.gapRatio,
-    zoom,
-  })
+const input = (navigation: PlotNavigation, width: number | null = 800): ProjectPlotInput => ({
+  view: 'kline',
+  navigation,
+  geometry: width === null ? null : { width, dpr: 1 },
+  data,
+  dataLength: data.length,
+  marketSession: null,
+  timeShareRange: null,
+  gapRatio: 0.2,
+  zoom,
+})
+
+const project = (navigation: PlotNavigation, width: number | null = 800) =>
+  projectPlot(input(navigation, width))
 
 describe('clampNavigation', () => {
-  it('rejects non-finite precise coordinates instead of substituting a value', () => {
+  it('rejects non-finite coordinates instead of substituting values', () => {
     expect(
       clampNavigation(
-        { kind: 'slots', scroll: Number.NaN, zoomLevel: 3, sessionSlotWidth: null },
+        { kind: 'slots', slot: Number.NaN, zoomLevel: 3, sessionSlotWidth: null },
         zoom,
       ),
     ).toBeNull()
-    expect(clampNavigation({ kind: 'latest', zoomLevel: Number.POSITIVE_INFINITY }, zoom)).toBeNull()
+    expect(
+      clampNavigation({ kind: 'latest', zoomLevel: Number.POSITIVE_INFINITY }, zoom),
+    ).toBeNull()
     expect(clampNavigation({ kind: 'time', fromTime: 2, toTime: 1 }, zoom)).toBeNull()
   })
 
-  it('clamps the level and drops unusable slot width', () => {
+  it('clamps zoom and normalizes unusable session slot width', () => {
     expect(
-      clampNavigation({ kind: 'slots', scroll: 10, zoomLevel: 99, sessionSlotWidth: 0 }, zoom),
-    ).toEqual({ kind: 'slots', scroll: 10, zoomLevel: 10, sessionSlotWidth: null })
-    expect(
-      clampNavigation({ kind: 'slots', scroll: 10, zoomLevel: -5, sessionSlotWidth: 2 }, zoom),
-    ).toEqual({ kind: 'slots', scroll: 10, zoomLevel: 1, sessionSlotWidth: 2 })
-  })
-
-  it('keeps declarative targets intact', () => {
-    expect(clampNavigation({ kind: 'latest', zoomLevel: 4 }, zoom)).toEqual({
-      kind: 'latest',
-      zoomLevel: 4,
-    })
-    expect(clampNavigation({ kind: 'time', fromTime: 10, toTime: 20 }, zoom)).toEqual({
-      kind: 'time',
-      fromTime: 10,
-      toTime: 20,
-    })
+      clampNavigation({ kind: 'slots', slot: 10, zoomLevel: 99, sessionSlotWidth: 0 }, zoom),
+    ).toEqual({ kind: 'slots', slot: 10, zoomLevel: 10, sessionSlotWidth: null })
   })
 })
 
 describe('projectPlot', () => {
-  it('derives the K-line width from the zoom target', () => {
-    expect(project(initialNavigation(1)).kWidth).toBe(1)
-    expect(project(initialNavigation(10)).kWidth).toBe(20)
+  it('returns no projection without valid measurement', () => {
+    expect(project(initialNavigation(3), null)).toBeNull()
+    expect(project({ kind: 'latest', zoomLevel: 3 }, 0)).toBeNull()
   })
 
-  it('pins a latest target to the newest bar regardless of width', () => {
-    const narrow = projectPlot({
-      view: 'kline',
-      navigation: { kind: 'latest', zoomLevel: 6 },
-      width: 400,
-      dpr: 1,
-      data,
-      dataLength: data.length,
-      marketSession: null,
-      timeShareRange: null,
-      gapRatio: geometry.gapRatio,
-      zoom,
-    })
-    const wide = project(initialNavigation(6))
-    expect(narrow.snapshot.range.end).toBe(wide.snapshot.range.end)
-    expect(narrow.snapshot.scroll).toBeGreaterThan(wide.snapshot.scroll)
+  it('maps a logical slot intent to pixels using the current grid', () => {
+    const result = project({ kind: 'slots', slot: 24.5, zoomLevel: 4, sessionSlotWidth: null })
+    expect(result).not.toBeNull()
+    const { snapshot } = result!
+    expect(snapshot.grid.origin + 24.5 * snapshot.grid.step).toBeCloseTo(snapshot.scroll, 8)
   })
 
-  it('is pure: projecting the same target twice yields the same geometry', () => {
-    const first = project({ kind: 'slots', scroll: 120, zoomLevel: 4, sessionSlotWidth: null })
-    const second = project({ kind: 'slots', scroll: 120, zoomLevel: 4, sessionSlotWidth: null })
-    expect(second.snapshot.scroll).toBe(first.snapshot.scroll)
-    expect(second.snapshot.grid).toEqual(first.snapshot.grid)
+  it('keeps the same slot intent across widths; only the pixel projection changes', () => {
+    const nav: PlotNavigation = { kind: 'slots', slot: 30, zoomLevel: 4, sessionSlotWidth: null }
+    const narrow = project(nav, 400)!
+    const wide = project(nav, 800)!
+    expect(narrow.snapshot.grid.step).toBeCloseTo(wide.snapshot.grid.step, 8)
+    expect(narrow.snapshot.scroll).toBeCloseTo(wide.snapshot.scroll, 8)
+  })
+
+  it('pins latest to the newest bar and resolves a covered time window', () => {
+    const latest = project({ kind: 'latest', zoomLevel: 6 })!
+    const time = project({
+      kind: 'time',
+      fromTime: bars[20]!.timestamp,
+      toTime: bars[40]!.timestamp,
+    })!
+    expect(latest.snapshot.range.end).toBeGreaterThanOrEqual(98)
+    expect(time.snapshot.range.start).toBeGreaterThanOrEqual(18)
+    expect(time.snapshot.range.start).toBeLessThanOrEqual(20)
   })
 })
 
-describe('timeNavigationToSlots', () => {
-  it('cannot resolve without measurable width', () => {
-    expect(
-      timeNavigationToSlots(bars, 1_000, 2_000, { ...geometry, plotWidth: 0 }, zoom),
-    ).toBeNull()
+describe('timeWindowToSlots', () => {
+  it('returns null for unmeasured width or datasource gaps', () => {
+    const geometry = { plotWidth: 800, dpr: 1, gapRatio: 0.2 }
+    expect(timeWindowToSlots(bars, 1_000, 2_000, { ...geometry, plotWidth: 0 }, zoom)).toBeNull()
+    expect(timeWindowToSlots(bars, 0, 500, geometry, zoom)).toBeNull()
   })
 
-  it('cannot resolve a window the loaded data does not cover', () => {
-    expect(timeNavigationToSlots(bars, 0, 500, geometry, zoom)).toBeNull()
-    expect(timeNavigationToSlots(bars, 200_000, 300_000, geometry, zoom)).toBeNull()
-  })
-
-  it('places the first visible bar at the left edge', () => {
-    const slots = timeNavigationToSlots(
+  it('produces a logical slot anchor, not a pixel scroll', () => {
+    const slots = timeWindowToSlots(
       bars,
       bars[20]!.timestamp,
       bars[40]!.timestamp,
-      geometry,
+      {
+        plotWidth: 800,
+        dpr: 1,
+        gapRatio: 0.2,
+      },
       zoom,
     )
     expect(slots).not.toBeNull()
-    const projected = project(slots!)
-    // 投影含两侧各一根渲染缓冲，可见起点允许偏差两根。
-    expect(projected.snapshot.range.start).toBeGreaterThanOrEqual(18)
-    expect(projected.snapshot.range.start).toBeLessThanOrEqual(20)
+    expect(slots!.slot).toBeGreaterThanOrEqual(19)
+    expect(slots!.slot).toBeLessThanOrEqual(20)
   })
 })

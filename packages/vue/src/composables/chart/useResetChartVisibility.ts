@@ -25,6 +25,7 @@ export type ResetChartVisibilityController = Pick<ChartController, 'viewport' | 
 function readView(controller: ResetChartVisibilityController | null): DragView | null {
   if (!controller) return null
   const viewport = controller.viewport.peek()
+  if (!viewport) return null
   return {
     visibleFrom: viewport.visibleFrom,
     visibleTo: viewport.visibleTo,
@@ -66,8 +67,8 @@ export function useResetChartVisibility(
   const zoomLevel = useControllerSignalValue(
     controller,
     (chart) => chart.viewport,
-    (viewport) => viewport.zoomLevel,
-    () => 1,
+    (viewport) => viewport?.zoomLevel ?? null,
+    () => null,
   )
   const isDragging = useControllerSignalValue(
     controller,
@@ -109,7 +110,8 @@ export function useResetChartVisibility(
    */
   function onCommandExecuted(command: string): void {
     if (command === RESET_COMMAND) {
-      zoomBaseline = controller.value?.viewport.peek().zoomLevel ?? zoomLevel.value
+      const viewport = controller.value?.viewport.peek() ?? null
+      zoomBaseline = viewport ? viewport.zoomLevel : zoomLevel.value
       dismissed.value = true
       return
     }

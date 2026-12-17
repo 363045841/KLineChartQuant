@@ -296,10 +296,6 @@ export class KLineChartComponent implements AfterViewInit, OnChanges, OnDestroy 
     this.controller?.handleWheelEvent(e)
   }
 
-  handleScrollEvent(): void {
-    this.controller?.handleScrollEvent()
-  }
-
   zoomToLevel(level: number, anchorX?: number): void {
     this.controller?.zoomToLevel(level, anchorX)
   }

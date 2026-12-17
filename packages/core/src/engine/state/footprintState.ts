@@ -4,6 +4,9 @@
  * 档位宽度是一次拟合后固定的显式状态：只有品种、周期、tickSize 或分行参数变化时才重算，
  * 新 K 线只增加需求，不会改变序列身份或清空旧桶。副作用在 FootprintController。
  */
+
+import { projectFootprint } from '@/components/footprint/impl/buildFootprint.js'
+import { resolveRowTicks } from '@/components/footprint/impl/resolveRowTicks.js'
 import {
   FOOTPRINT_DEFAULT_PARAMS,
   FOOTPRINT_SHAPE,
@@ -12,9 +15,6 @@ import {
   type FootprintRenderState,
   type FootprintTextMode,
 } from '@/components/footprint/types.js'
-import { projectFootprint } from '@/components/footprint/impl/buildFootprint.js'
-import { periodMs } from '@/foundation/time/period.js'
-import { resolveRowTicks } from '@/components/footprint/impl/resolveRowTicks.js'
 import type { FootprintRange, FootprintSnapshot } from '@/data/footprint/types.js'
 import type { SymbolSpec } from '@/data/symbolSpec.js'
 import type { VisibleRange } from '@/engine/viewport/viewport.js'
@@ -26,7 +26,8 @@ import {
   effect,
   type ReadonlySignal,
 } from '@/foundation/reactivity/signal.js'
-import { ChartDataViewId, type ChartDataView } from '@/foundation/types/chartView.js'
+import { periodMs } from '@/foundation/time/period.js'
+import { type ChartDataView, ChartDataViewId } from '@/foundation/types/chartView.js'
 import { formatDecimal, parseDecimal } from '@/foundation/utils/decimal.js'
 import type { DataStateModule } from './dataState.js'
 
@@ -90,7 +91,7 @@ export function createFootprintState(deps: {
   readonly data: DataStateModule
   readonly settings$: ReadonlySignal<ChartSettings>
   readonly dataView$: ReadonlySignal<ChartDataView>
-  readonly visibleRange$: ReadonlySignal<VisibleRange>
+  readonly visibleRange$: ReadonlySignal<VisibleRange | null>
 }) {
   const { signals, readonly } = createSubState({ snapshot: emptySnapshot() })
   /** 已拟合档位；换品种/周期/参数后才允许重新拟合。 */
@@ -109,8 +110,7 @@ export function createFootprintState(deps: {
   /** 用户选择足迹形态且处于 K 线视图。 */
   const selected = computed(
     () =>
-      deps.dataView$() === ChartDataViewId.KLine &&
-      deps.settings$().klineShape === FOOTPRINT_SHAPE,
+      deps.dataView$() === ChartDataViewId.KLine && deps.settings$().klineShape === FOOTPRINT_SHAPE,
   )
   const enabled = computed(() => selected() && supported())
   const options = computed(() => resolveOptions(deps.settings$()))
@@ -154,6 +154,7 @@ export function createFootprintState(deps: {
 
     const step = periodMs(buffer.selection.period)
     const visible = deps.visibleRange$()
+    if (!visible) return INACTIVE
     const start = Math.max(0, visible.start)
     const end = Math.min(visible.end, buffer.data.length)
     const ranges: FootprintRange[] = []
