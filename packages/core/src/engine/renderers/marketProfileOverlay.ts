@@ -245,7 +245,7 @@ export function createMarketProfileOverlayLayer(paneId: string): DrawListLayer<B
             ],
           ],
           color: profileColors.pointOfControl,
-          width: 1,
+          width: 1.5,
         })
         const pocTag = `${mode.toUpperCase()} POC ${formatLegendPrice(snapshot.poc)}`
         const tagWidth = Math.min(overlayWidth - LABEL_INSET * 2, estimateTextWidth(pocTag))
@@ -253,9 +253,9 @@ export function createMarketProfileOverlayLayer(paneId: string): DrawListLayer<B
         if (mode !== 'tpo') {
           commands.push({
             kind: 'rect',
-            x: left + LABEL_INSET,
+            x: left,
             y: tagY - TAG_HEIGHT / 2,
-            width: tagWidth + LABEL_INSET * 2,
+            width: Math.min(overlayWidth, tagWidth + LABEL_INSET * 2),
             height: TAG_HEIGHT,
             color: profileColors.boxBackground,
           })
@@ -263,7 +263,7 @@ export function createMarketProfileOverlayLayer(paneId: string): DrawListLayer<B
         commands.push({
           kind: 'text',
           text: pocTag,
-          x: left + LABEL_INSET * 2,
+          x: left + LABEL_INSET,
           y: tagY,
           font: LABEL_FONT,
           color: colors.text.primary,

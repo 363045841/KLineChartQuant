@@ -53,12 +53,15 @@ describe('marketProfileOverlay', () => {
     const texts = commands.filter(
       (item): item is Extract<PaintPrimitive, { kind: 'text' }> => item.kind === 'text',
     )
-    const textsByValue = texts.map((item) => item.text)
-    expect(textsByValue.some((text) => text.startsWith('VAH '))).toBe(true)
-    expect(textsByValue.some((text) => text.startsWith('VAL '))).toBe(true)
+    const vahLabel = texts.find((item) => item.text.startsWith('VAH '))
+    const valLabel = texts.find((item) => item.text.startsWith('VAL '))
     const pocLabel = texts.find((item) => item.text.startsWith('VRVP POC '))
+    expect(vahLabel).toBeDefined()
+    expect(valLabel).toBeDefined()
     expect(pocLabel).toBeDefined()
     expect(pocLabel?.color).toBe(resolveThemeColors('light').text.primary)
+    expect(pocLabel?.x).toBe(vahLabel?.x)
+    expect(pocLabel?.x).toBe(valLabel?.x)
 
     const rects = commands.filter(
       (item): item is Extract<PaintPrimitive, { kind: 'rect' }> => item.kind === 'rect',
@@ -76,16 +79,20 @@ describe('marketProfileOverlay', () => {
         item.kind === 'stroke' && item.color === colors.pointOfControl,
     )
     expect(pocs).toHaveLength(1)
+    expect(pocs[0]?.width).toBe(1.5)
   })
 
   it('TPO 模式输出字母矩阵文本且不绘制筹码条', () => {
     const commands = paintModel('tpo')
     const colors = resolveThemeColors('light').volumeProfile
-    const texts = commands
-      .filter((item): item is Extract<PaintPrimitive, { kind: 'text' }> => item.kind === 'text')
-      .map((item) => item.text)
+    const textItems = commands.filter(
+      (item): item is Extract<PaintPrimitive, { kind: 'text' }> => item.kind === 'text',
+    )
+    const texts = textItems.map((item) => item.text)
     expect(texts.some((text) => /^[A-Za-z]+$/.test(text))).toBe(true)
-    expect(texts.some((text) => text.startsWith('TPO POC '))).toBe(true)
+    const tpoPoc = textItems.find((item) => item.text.startsWith('TPO POC '))
+    expect(tpoPoc).toBeDefined()
+    expect(tpoPoc?.x).toBe(textItems.find((item) => item.text.startsWith('VAH '))?.x)
     expect(
       commands.some((item) => item.kind === 'rect' && item.color === colors.valueAreaBand),
     ).toBe(true)

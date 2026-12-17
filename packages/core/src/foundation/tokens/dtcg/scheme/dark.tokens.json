@@ -432,9 +432,9 @@
           "$type": "color",
           "$value": {
             "colorSpace": "srgb",
-            "components": [0.6902, 0.7216, 0.7804],
-            "alpha": 0.6,
-            "hex": "#B0B8C7"
+            "components": [0.8627, 0.8784, 0.9098],
+            "alpha": 0.85,
+            "hex": "#DCE0E8"
           }
         },
         "valueAreaHigh": {

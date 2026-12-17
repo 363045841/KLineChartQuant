@@ -75,7 +75,7 @@ export const darkTheme: Theme = {
       valueAreaUp: '#4A9EFFB3',
       valueAreaDown: '#E8C15AB3',
       valueAreaBand: '#4A9EFF24',
-      pointOfControl: '#B0B8C799',
+      pointOfControl: '#DCE0E8D9',
       valueAreaHigh: '#4A9EFF99',
       valueAreaLow: '#4A9EFF99',
       boxBackground: '#FFFFFF14',
