@@ -1,16 +1,21 @@
 <!-- 左下栏时间范围按钮：K 线视图可用，分时整排置灰；高亮由当前可见窗口派生。 -->
 <template>
   <div class="range-presets" role="group" :aria-label="ARIA_LABEL">
-    <BaseButton
-      v-for="preset in RANGE_PRESETS"
-      :key="preset"
-      variant="chip"
-      :disabled="disabled"
-      :aria-pressed="active === preset"
-      @click="apply(preset)"
-    >
-      {{ preset }}
-    </BaseButton>
+    <div class="range-presets__start">
+      <BaseButton
+        v-for="preset in RANGE_PRESETS"
+        :key="preset"
+        variant="chip"
+        :disabled="disabled"
+        :aria-pressed="active === preset"
+        @click="apply(preset)"
+      >
+        {{ preset }}
+      </BaseButton>
+    </div>
+    <div v-if="$slots.end" class="range-presets__end">
+      <slot name="end" />
+    </div>
   </div>
 </template>
 
@@ -45,9 +50,10 @@
     display: flex;
     flex: 0 0 auto;
     align-items: center;
-    gap: var(--klc-space-2, 2px);
+    justify-content: space-between;
+    gap: var(--klc-space-8, 8px);
     height: 30px;
-    padding: 4px var(--klc-space-8, 8px);
+    padding: var(--klc-space-4, 4px) var(--klc-space-8, 8px);
     /* 独立卡片下方的按钮行：不画分割线，跟随外壳底色。 */
     background: transparent;
     box-sizing: border-box;
@@ -59,5 +65,20 @@
 
   .range-presets::-webkit-scrollbar {
     display: none;
+  }
+
+  .range-presets__start {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: var(--klc-space-2, 2px);
+  }
+
+  .range-presets__end {
+    margin-left: auto;
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: var(--klc-space-4, 4px);
   }
 </style>

@@ -70,7 +70,7 @@ describe('resolveSymbolLogo', () => {
       monogram: 'B',
     },
     {
-      label: 'Shanghai A-share targets TradingView China scanner with Hanzi monogram fallback',
+      label: 'Shanghai A-share targets deterministic SVG plus TradingView China scanner',
       input: {
         symbol: '600519',
         name: '贵州茅台',
@@ -79,12 +79,27 @@ describe('resolveSymbolLogo', () => {
         instrumentType: 'stock',
       },
       kind: 'brand',
-      candidates: [],
+      candidates: ['https://s3-symbol-logo.tradingview.com/moutai.svg'],
       scannerTarget: { market: 'china', ticker: 'SSE:600519' },
       monogram: '贵',
     },
     {
-      label: 'Shenzhen ChiNext A-share targets SZSE scanner',
+      label:
+        'Uncurated Shanghai A-share falls back to TradingView China scanner and Hanzi monogram',
+      input: {
+        symbol: '600100',
+        name: '同方股份',
+        exchange: 'SH',
+        marketModelId: 'CN',
+        instrumentType: 'stock',
+      },
+      kind: 'brand',
+      candidates: [],
+      scannerTarget: { market: 'china', ticker: 'SSE:600100' },
+      monogram: '同',
+    },
+    {
+      label: 'Shenzhen ChiNext A-share targets deterministic SVG plus SZSE scanner',
       input: {
         symbol: '300750',
         name: '宁德时代',
@@ -93,7 +108,7 @@ describe('resolveSymbolLogo', () => {
         instrumentType: 'stock',
       },
       kind: 'brand',
-      candidates: [],
+      candidates: ['https://s3-symbol-logo.tradingview.com/contemporary-amper.svg'],
       scannerTarget: { market: 'china', ticker: 'SZSE:300750' },
       monogram: '宁',
     },
@@ -106,12 +121,13 @@ describe('resolveSymbolLogo', () => {
         instrumentType: 'stock',
       },
       kind: 'brand',
-      candidates: [],
+      candidates: ['https://s3-symbol-logo.tradingview.com/tencent.svg'],
       scannerTarget: { market: 'hongkong', ticker: 'HKEX:700' },
       monogram: '腾',
     },
     {
-      label: 'US equity pairs TradingView America scanner with Elbstream SVG fallback',
+      label:
+        'US equity pairs deterministic brand SVG, TradingView America scanner, and Elbstream fallback',
       input: {
         symbol: 'AAPL',
         name: 'Apple Inc.',
@@ -119,7 +135,10 @@ describe('resolveSymbolLogo', () => {
         instrumentType: 'stock',
       },
       kind: 'brand',
-      candidates: ['https://api.elbstream.com/logos/symbol/AAPL?format=svg'],
+      candidates: [
+        'https://s3-symbol-logo.tradingview.com/apple.svg',
+        'https://api.elbstream.com/logos/symbol/AAPL?format=svg',
+      ],
       scannerTarget: { market: 'america', ticker: 'NASDAQ:AAPL' },
       monogram: 'A',
     },
@@ -150,6 +169,7 @@ describe('resolveSymbolLogo', () => {
       kind: 'brand',
       candidates: [
         'https://cdn.example.com/logos/aapl.svg',
+        'https://s3-symbol-logo.tradingview.com/apple.svg',
         'https://api.elbstream.com/logos/symbol/AAPL?format=svg',
       ],
       scannerTarget: { market: 'america', ticker: 'NASDAQ:AAPL' },
