@@ -23,8 +23,8 @@ export function useChartState(controller: Ref<ChartController | null>) {
   const zoomLevel = useControllerSignalValue(
     controller,
     (chart) => chart.viewport,
-    (viewport) => viewport.zoomLevel,
-    () => 1,
+    (viewport) => viewport?.zoomLevel ?? null,
+    () => null,
   )
   const data = useControllerSignal<ReadonlyArray<KLineData>>(
     controller,

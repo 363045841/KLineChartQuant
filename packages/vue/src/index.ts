@@ -328,7 +328,7 @@ export function usePaneRatios(
  * Read the Chart's viewport signal through a read-only Vue view.
  * 引用相等则跳过，配合 viewport 侧缓存减少滚动抖动更新。
  */
-export function useViewport(controller: ChartController): ComputedRef<ChartViewport> {
+export function useViewport(controller: ChartController): ComputedRef<ChartViewport | null> {
   return coreSignalToVueRef(controller.viewport)
 }
 
