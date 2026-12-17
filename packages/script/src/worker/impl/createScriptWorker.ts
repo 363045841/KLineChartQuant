@@ -5,19 +5,19 @@ import { applyDrawingDelta } from '../../execution/session/impl/drawingDelta.js'
 import type { CompiledScriptSources } from '../../execution/types.js'
 import type { QuickJSScriptDefinition } from '../../quickjs/types.js'
 import type { CompilationHost, CompilationLease } from '../compiler/types.js'
-import { encodeRunInput, inputTransferList, WorkerInputReceiver } from '../transport/impl/input.js'
+import { encodeRunInput, inputTransferList } from '../transport/impl/input.js'
 import { unpackIndicatorSeries } from '../transport/impl/series.js'
-import { needsFullFrame } from './fullFrame.js'
 import {
-  ScriptThreadFailure,
   type ScriptRequestsInput,
   type ScriptRunInput,
   type ScriptRunResult,
   type ScriptThread,
+  ScriptThreadFailure,
   type ScriptWorker,
   type ScriptWorkerRequest,
   type ScriptWorkerResponse,
 } from '../types.js'
+import { needsFullFrame } from './fullFrame.js'
 
 /** 端口持有的已编译条目；安装状态只在这里维护一份。 */
 interface ScriptEntry {
@@ -43,7 +43,6 @@ export function createScriptWorker(
 ): ScriptWorker {
   let nextRequestId = 0
   let failure: ScriptThreadFailure | undefined
-  const input = new WorkerInputReceiver()
   /** 每个脚本只维护一份绘图增量，仅替换变化项；未变化对象保留引用。 */
   const drawings = new Map<string, readonly DrawingObject[]>()
   /** 每个脚本保留上一轮完整序列；尾部补丁只覆盖变化段。 */
@@ -196,33 +195,39 @@ export function createScriptWorker(
         if (failure) throw failure
         const reset = needsFullFrame(entry.applied, runInput.change)
         const patch = encodeRunInput(runInput, reset)
-        const response = await request(
-          {
-            requestId: ++nextRequestId,
-            type: 'run',
-            id,
-            input: patch,
-            params: runInput.params,
-            realtime: runInput.realtime,
-          },
-          inputTransferList(patch),
-        )
-        if (response.type !== 'run') throw new Error('Script Worker 响应类型不匹配')
-        // 补丁已应用：只有成功后才推进基点，失败保持旧基点以便下次整帧重发。
-        entry.applied = runInput.bars.length
-        const series = unpackIndicatorSeries(response.series, seriesStore.get(id))
-        seriesStore.set(id, series)
-        const deltaCollection = unpackIndicatorSeries(response.drawingDelta.series)
-        const next = applyDrawingDelta(drawings.get(id) ?? [], {
-          reset: response.drawingDelta.reset,
-          upsert: deltaCollection.drawings ?? [],
-          remove: response.drawingDelta.remove,
-        })
-        drawings.set(id, next)
-        return {
-          series: { ...series, drawings: next },
-          alerts: response.alerts,
-          alertReferences: response.alertReferences,
+        try {
+          const response = await request(
+            {
+              requestId: ++nextRequestId,
+              type: 'run',
+              id,
+              input: patch,
+              params: runInput.params,
+              realtime: runInput.realtime,
+            },
+            inputTransferList(patch),
+          )
+          if (response.type !== 'run') throw new Error('Script Worker 响应类型不匹配')
+          const series = unpackIndicatorSeries(response.series, seriesStore.get(id))
+          seriesStore.set(id, series)
+          const deltaCollection = unpackIndicatorSeries(response.drawingDelta.series)
+          const next = applyDrawingDelta(drawings.get(id) ?? [], {
+            reset: response.drawingDelta.reset,
+            upsert: deltaCollection.drawings ?? [],
+            remove: response.drawingDelta.remove,
+          })
+          drawings.set(id, next)
+          // 只有完整成功后才推进基点；输入已在 Worker 内解码，后续任一步都可能留下
+          // 与宿主不同的序列，因此失败必须清空基点，让下次运行整帧重建。
+          entry.applied = runInput.bars.length
+          return {
+            series: { ...series, drawings: next },
+            alerts: response.alerts,
+            alertReferences: response.alertReferences,
+          }
+        } catch (error) {
+          entry.applied = undefined
+          throw error
         }
       })
     },

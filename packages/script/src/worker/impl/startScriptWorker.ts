@@ -4,10 +4,10 @@ import { ScriptExecutionError, ScriptPlotError } from '../../errors.js'
 import { prepareNativeModule } from '../../execution/impl/prepareNativeModule.js'
 import { preloadQuickJS, prepareQuickJSModule } from '../../quickjs/impl/runQuickJSModule.js'
 import type { PreparedScript } from '../../quickjs/types.js'
+import type { WorkerEndpoint } from '../endpoint.js'
 import { WorkerInputReceiver } from '../transport/impl/input.js'
 import { packIndicatorSeries } from '../transport/impl/series.js'
 import type { ScriptWorkerRequest, ScriptWorkerResponse } from '../types.js'
-import type { WorkerEndpoint } from '../endpoint.js'
 
 const scripts = new Map<string, PreparedScript>()
 const input = new WorkerInputReceiver()
@@ -66,7 +66,7 @@ function runRequest(
   const { requestId, id } = message
   switch (message.type) {
     case 'run': {
-      const current = input.decode(message.input)
+      const current = input.decode(id, message.input)
       const result = requireScript(id).run({
         bars: current.bars,
         change: message.input.bars.change,
@@ -101,6 +101,7 @@ function runRequest(
     case 'release':
       scripts.get(id)?.dispose()
       scripts.delete(id)
+      input.release(id)
       return { requestId, type: 'release' }
     default:
       throw new Error('未知请求类型')
@@ -143,7 +144,13 @@ function handleRequest(endpoint: WorkerEndpoint, message: ScriptWorkerRequest): 
     } catch (cause) {
       if (message.type === 'run') {
         const error = cause instanceof Error ? cause : new Error(String(cause))
-        onLog({ kind: 'log', level: 'error', time: Date.now(), barIndex: -1, message: error.message })
+        onLog({
+          kind: 'log',
+          level: 'error',
+          time: Date.now(),
+          barIndex: -1,
+          message: error.message,
+        })
       }
       response = errorResponse(requestId, cause)
     }

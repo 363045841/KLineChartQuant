@@ -31,7 +31,8 @@ function packBars(bars: readonly Bar[], change: ComputeChange): BarPatch {
     throw new RangeError(`行情变化起点越界：${from} / ${bars.length}`)
   const count = bars.length - from
   const values = new Float64Array(count * BAR_WIDTH)
-  for (let index = 0; index < count; index++) writeBar(values, index * BAR_WIDTH, bars[from + index]!)
+  for (let index = 0; index < count; index++)
+    writeBar(values, index * BAR_WIDTH, bars[from + index]!)
   return {
     change: change.kind === 'reset' ? { ...change, start: 0 } : change,
     length: bars.length,
@@ -106,18 +107,34 @@ function applyPatch(current: Bar[], patch: BarPatch): readonly Bar[] {
   return current
 }
 
-/** 解码状态只存在于 Worker；计算错误不撤销已经同步成功的行情。 */
-export class WorkerInputReceiver {
-  private main: Bar[] = []
-  private snapshots = new Map<string, Bar[]>()
+/** 单个脚本在 Worker 内的输入副本；不同脚本可以持有不同长度的行情。 */
+interface WorkerInputState {
+  readonly main: Bar[]
+  snapshots: Map<string, Bar[]>
+}
 
-  /** 先同步输入再执行脚本，下一次请求不依赖上次计算是否成功。 */
-  decode(input: RunInputPatch): { bars: readonly Bar[]; context?: ScriptRequestContext } {
-    const bars = applyPatch(this.main, input.bars)
+/** 解码状态只存在于 Worker，并按脚本隔离；计算错误不撤销已经同步成功的行情。 */
+export class WorkerInputReceiver {
+  private readonly states = new Map<string, WorkerInputState>()
+
+  /**
+   * 先同步指定脚本的输入再执行脚本；脚本之间的多空或不同明细长度互不覆盖。
+   *
+   * @param id - 脚本标识，决定读写哪一份输入副本
+   * @param input - 本帧行情与上下文快照
+   * @returns 本脚本本次运行使用的输入
+   */
+  decode(
+    id: string,
+    input: RunInputPatch,
+  ): { bars: readonly Bar[]; context?: ScriptRequestContext } {
+    const state = this.states.get(id) ?? { main: [], snapshots: new Map<string, Bar[]>() }
+    this.states.set(id, state)
+    const bars = applyPatch(state.main, input.bars)
     if (!input.context) return { bars }
     const next = new Map<string, Bar[]>()
     const snapshots = input.context.snapshots.map((snapshot) => {
-      const receiver = this.snapshots.get(snapshot.id) ?? []
+      const receiver = state.snapshots.get(snapshot.id) ?? []
       next.set(snapshot.id, receiver as Bar[])
       return {
         id: snapshot.id,
@@ -125,7 +142,12 @@ export class WorkerInputReceiver {
         change: snapshot.bars.change,
       }
     })
-    this.snapshots = next
+    state.snapshots = next
     return { bars, context: { ...input.context, snapshots } }
+  }
+
+  /** 脚本释放时丢弃它的行情副本，后续复用同一标识会从全量输入重新建立。 */
+  release(id: string): void {
+    this.states.delete(id)
   }
 }

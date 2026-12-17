@@ -2,9 +2,9 @@
 import type { Bar, IndicatorSeries } from '@363045841yyt/klinechart-plot-contracts'
 import { describe, expect, it, vi } from 'vitest'
 import { prepareNative } from '../../__tests__/backends.js'
-import { createNodeScriptWorker } from './helpers/nodeScriptWorker.js'
 import { encodeRunInput, inputTransferList, WorkerInputReceiver } from '../transport/impl/input.js'
 import { packIndicatorSeries, unpackIndicatorSeries } from '../transport/impl/series.js'
+import { createNodeScriptWorker } from './helpers/nodeScriptWorker.js'
 import { NodeScriptWorker } from './nodeWorker.js'
 
 /** 不替换计算或传输实现；只构造各边界情况所需的输入根。 */
@@ -21,12 +21,9 @@ describe('Worker input synchronization', () => {
   it('sends the whole series on reset and only the changed tail on append', () => {
     const receiver = new WorkerInputReceiver()
     const bars = [bar(1), bar(2)]
-    const full = encodeRunInput(
-      { bars, change: { kind: 'reset', start: 0, revision: 0 } },
-      false,
-    )
+    const full = encodeRunInput({ bars, change: { kind: 'reset', start: 0, revision: 0 } }, false)
     expect(full.bars.buffer.byteLength).toBe(2 * 7 * Float64Array.BYTES_PER_ELEMENT)
-    expect(receiver.decode(transfer(full)).bars).toStrictEqual(bars)
+    expect(receiver.decode('script', transfer(full)).bars).toStrictEqual(bars)
 
     const appended = [...bars, bar(3)]
     const append = encodeRunInput(
@@ -35,13 +32,14 @@ describe('Worker input synchronization', () => {
     )
     expect(append.bars.change.start).toBe(2)
     expect(append.bars.buffer.byteLength).toBe(7 * Float64Array.BYTES_PER_ELEMENT)
-    expect(receiver.decode(transfer(append)).bars).toStrictEqual(appended)
+    expect(receiver.decode('script', transfer(append)).bars).toStrictEqual(appended)
   })
 
   it('sends a single bar on update and keeps the receiver snapshot independent', () => {
     const receiver = new WorkerInputReceiver()
     const bars = [bar(1), bar(2)]
     receiver.decode(
+      'script',
       transfer(encodeRunInput({ bars, change: { kind: 'reset', start: 0, revision: 0 } }, false)),
     )
     const changed = [bars[0]!, bar(2, 11)]
@@ -50,7 +48,7 @@ describe('Worker input synchronization', () => {
       false,
     )
     expect(update.bars.buffer.byteLength).toBe(7 * Float64Array.BYTES_PER_ELEMENT)
-    const decoded = receiver.decode(transfer(update)).bars
+    const decoded = receiver.decode('script', transfer(update)).bars
     expect(decoded).toStrictEqual(changed)
     // 调用方之后修改自己的数组，不应影响已解码的副本。
     changed[1]!.close = 99
@@ -61,6 +59,7 @@ describe('Worker input synchronization', () => {
     const receiver = new WorkerInputReceiver()
     const bars = [bar(1), bar(2), bar(3)]
     receiver.decode(
+      'script',
       transfer(encodeRunInput({ bars, change: { kind: 'reset', start: 0, revision: 0 } }, false)),
     )
     const replaced = [bar(1, 20), bar(2, 21), bar(3, 22)]
@@ -69,7 +68,7 @@ describe('Worker input synchronization', () => {
       false,
     )
     expect(patch.bars.buffer.byteLength).toBe(3 * 7 * Float64Array.BYTES_PER_ELEMENT)
-    expect(receiver.decode(transfer(patch)).bars).toStrictEqual(replaced)
+    expect(receiver.decode('script', transfer(patch)).bars).toStrictEqual(replaced)
   })
 
   it('encodes each request snapshot with its own change', () => {
@@ -84,12 +83,16 @@ describe('Worker input synchronization', () => {
       { bars: [bar(1)], change: { kind: 'reset', start: 0, revision: 0 }, context },
       false,
     )
-    expect(receiver.decode(transfer(first)).context).toStrictEqual(context)
+    expect(receiver.decode('script', transfer(first)).context).toStrictEqual(context)
 
     const nextContext = {
       ...context,
       snapshots: [
-        { id: 'minute', bars: [bar(1), bar(2)], change: { kind: 'append' as const, start: 1, revision: 1 } },
+        {
+          id: 'minute',
+          bars: [bar(1), bar(2)],
+          change: { kind: 'append' as const, start: 1, revision: 1 },
+        },
       ],
     }
     const next = encodeRunInput(
@@ -99,10 +102,39 @@ describe('Worker input synchronization', () => {
     expect(next.context?.snapshots[0]?.bars.buffer.byteLength).toBe(
       7 * Float64Array.BYTES_PER_ELEMENT,
     )
-    expect(receiver.decode(transfer(next)).context?.snapshots[0]?.bars).toStrictEqual([
+    expect(receiver.decode('script', transfer(next)).context?.snapshots[0]?.bars).toStrictEqual([
       bar(1),
       bar(2),
     ])
+  })
+
+  it('isolates inputs per script when their sequences have different lengths', () => {
+    const receiver = new WorkerInputReceiver()
+    const long = [bar(1), bar(2), bar(3)]
+    const short = [bar(1)]
+    receiver.decode(
+      'long',
+      transfer(
+        encodeRunInput({ bars: long, change: { kind: 'reset', start: 0, revision: 0 } }, false),
+      ),
+    )
+    receiver.decode(
+      'short',
+      transfer(
+        encodeRunInput({ bars: short, change: { kind: 'reset', start: 0, revision: 0 } }, false),
+      ),
+    )
+    const changed = [long[0]!, long[1]!, bar(3, 12)]
+    const longUpdate = encodeRunInput(
+      { bars: changed, change: { kind: 'update', start: 2, revision: 1 } },
+      false,
+    )
+    expect(receiver.decode('long', transfer(longUpdate)).bars).toStrictEqual(changed)
+    const shortUpdate = encodeRunInput(
+      { bars: [bar(1, 11)], change: { kind: 'update', start: 0, revision: 1 } },
+      false,
+    )
+    expect(receiver.decode('short', transfer(shortUpdate)).bars).toStrictEqual([bar(1, 11)])
   })
 })
 
@@ -145,7 +177,8 @@ describe('Worker drawing transport', () => {
   })
 
   it('roundtrips real script scalar, OHLC, fills, boxes, labels and lines', () => {
-    const script = prepareNative(`defineIndicator({ version: 2,name:'Wire',position:Position.main,onBar(){
+    const script =
+      prepareNative(`defineIndicator({ version: 2,name:'Wire',position:Position.main,onBar(){
       const a=plot.Line(close,'a');const b=plot.Line(close[0]+1,'b');
       fill(a,b,Color.red);plot.Candle(open,high,low,close,'ohlc');
       box.new({left:barIndex,right:barIndex+1,top:high[0],bottom:low[0]});
@@ -267,7 +300,8 @@ it('keeps revision continuity across real thread calculations and failures', asy
         })
       ).series.plots[0]?.data.at(-1),
     ).toEqual({ value: 1501, color: '@blue' })
-    expect(transfers.at(-1)![0]).toBeLessThan(fullBytes)
+    // 脚本失败时输入已送入 Worker，下一次整帧重建以免沿用不确定的序列状态。
+    expect(transfers.at(-1)![0]).toBe(fullBytes)
 
     // 修订号断层来自合并窗口丢弃的中间版本，不代表数据断裂：仍走增量。
     await worker.run('wire', {
@@ -280,9 +314,7 @@ it('keeps revision continuity across real thread calculations and failures', asy
     await worker.prepare('wire', source, [], true)
     const context = {
       symbol: 'BTCUSDT',
-      snapshots: [
-        { id: 'lower', bars, change: { kind: 'reset' as const, start: 0, revision: 0 } },
-      ],
+      snapshots: [{ id: 'lower', bars, change: { kind: 'reset' as const, start: 0, revision: 0 } }],
     }
     await worker.run('wire', {
       bars,
@@ -295,5 +327,65 @@ it('keeps revision continuity across real thread calculations and failures', asy
   } finally {
     worker.dispose()
     vi.unstubAllGlobals()
+  }
+})
+
+it('keeps different script sequences isolated on one worker thread', async () => {
+  const bars: Bar[] = Array.from({ length: 1200 }, (_, index) => ({
+    time: index * 60000,
+    open: 10,
+    high: 11,
+    low: 9,
+    close: 10,
+    volume: 1,
+    closed: true,
+  }))
+  const source = `defineIndicator({version:2,name:'SharedThread',position:Position.main,onBar(){plot.Line(close,'close')}})`
+  const worker = createNodeScriptWorker()
+  try {
+    await worker.prepare('long', source, [], true)
+    await worker.prepare('short', source, [], true)
+    await worker.run('long', { bars, change: { kind: 'reset', start: 0, revision: 0 } })
+    await worker.run('short', {
+      bars: bars.slice(0, 20),
+      change: { kind: 'reset', start: 0, revision: 1 },
+    })
+    const result = await worker.run('long', {
+      bars,
+      change: { kind: 'update', start: 1199, revision: 2 },
+    })
+    expect(result.series.plots[0]?.data).toHaveLength(1200)
+  } finally {
+    worker.dispose()
+  }
+})
+
+it('rebuilds the worker input after a failed run that already changed its sequence', async () => {
+  const bars: Bar[] = Array.from({ length: 1200 }, (_, index) => ({
+    time: index * 60000,
+    open: 10,
+    high: 11,
+    low: 9,
+    close: 10,
+    volume: 1,
+    closed: true,
+  }))
+  const source = `defineIndicator({version:2,name:'FailureResync',position:Position.main,onBar(){if(close[0]<0)throw new Error('invalid-price');plot.Line(close,'close')}})`
+  const worker = createNodeScriptWorker()
+  try {
+    await worker.prepare('script', source, [], true)
+    await worker.run('script', { bars, change: { kind: 'reset', start: 0, revision: 0 } })
+    const failing = bars.slice(0, 20).map((item) => ({ ...item }))
+    failing[19]!.close = -1
+    await expect(
+      worker.run('script', { bars: failing, change: { kind: 'update', start: 19, revision: 1 } }),
+    ).rejects.toThrow('invalid-price')
+    const result = await worker.run('script', {
+      bars,
+      change: { kind: 'update', start: 1199, revision: 2 },
+    })
+    expect(result.series.plots[0]?.data).toHaveLength(1200)
+  } finally {
+    worker.dispose()
   }
 })
