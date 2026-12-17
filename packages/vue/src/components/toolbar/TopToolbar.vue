@@ -61,8 +61,10 @@
         v-if="!showBackButton"
         class="top-toolbar__item"
         :model-value="kLineShape"
+        :volume-profile-mode="volumeProfileMode"
         :disabled-values="kLineShapeDisabled"
         @update:model-value="emit('kLineShapeChange', $event)"
+        @update:volume-profile-mode="emit('volumeProfileModeChange', $event)"
       />
       <IndicatorTemplateMenu
         v-if="!showBackButton"
@@ -301,6 +303,7 @@
       kLineLevel?: string
       kLineAdjust?: string
       kLineShape?: ChartSettings['klineShape']
+      volumeProfileMode?: ChartSettings['volumeProfileMode']
       /** 当前品种不支持、需要在形态菜单中置灰的取值。 */
       kLineShapeDisabled?: readonly string[]
       symbols?: SymbolItem[]
@@ -333,6 +336,7 @@
 
   const emit = defineEmits<{
     (e: 'kLineShapeChange', shape: NonNullable<ChartSettings['klineShape']>): void
+    (e: 'volumeProfileModeChange', mode: NonNullable<ChartSettings['volumeProfileMode']>): void
     (e: 'addOverlaySymbol', item: SymbolItem): void
     (e: 'removeOverlaySymbol', code: string): void
     (e: 'kLineLevelChange', level: KLineLevel): void

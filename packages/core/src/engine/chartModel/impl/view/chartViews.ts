@@ -34,6 +34,9 @@ export interface ChartViewDefinition {
  * 主序列渲染类型：同一主序列可选的画法。
  * - `candlestick`：蜡烛图，实体 + 影线，需要 OHLC。
  * - `hollow-candlestick`：涨跌实体均为空心边框，保留影线，需要 OHLC。
+ * - `heikin-ashi`：平均 K 线，平滑趋势与影线。
+ * - `renko`：砖形图，按砖高过滤震荡噪音。
+ * - `line-break`：新价线（三线突破），按前序极值包络过滤噪音。
  * - `ohlc-bar`：美国线，高低价竖线 + 左开盘/右收盘短横线，需要 OHLC。
  * - `high-low`：实体以 K 线宽度覆盖 high 到 low，保留原始区间与涨跌颜色。
  * - `footprint`：按逐笔成交展示每根 K 线内的价格档位分布。
@@ -44,6 +47,9 @@ export interface ChartViewDefinition {
 export type PrimaryRendererType =
   | 'candlestick'
   | 'hollow-candlestick'
+  | 'heikin-ashi'
+  | 'renko'
+  | 'line-break'
   | 'ohlc-bar'
   | 'high-low'
   | 'footprint'

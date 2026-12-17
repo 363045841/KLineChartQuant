@@ -18,3 +18,9 @@ export const COMPARISON_LINE_RENDERER_NAME = 'comparisonLine'
 
 /** 原生比较折线的图层身份。 */
 export const COMPARISON_LINE_LAYER_ID = makePluginLayerId(COMPARISON_LINE_RENDERER_NAME)
+
+/** 市场轮廓覆盖层的图层名：设置开启时由 activeRenderers 投影启用。 */
+export const MARKET_PROFILE_OVERLAY_RENDERER_NAME = 'marketProfileOverlay'
+
+/** 市场轮廓覆盖层的图层身份。 */
+export const MARKET_PROFILE_OVERLAY_LAYER_ID = makePluginLayerId(MARKET_PROFILE_OVERLAY_RENDERER_NAME)

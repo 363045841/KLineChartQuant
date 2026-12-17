@@ -14,6 +14,7 @@ import { createComparisonLineLayer } from './comparisonLine.js'
 import { createExtremaMarkersLayer } from './extremaMarkers.js'
 import { createFootprintLayer } from './footprint.js'
 import { createLastPriceLineLayer } from './lastPrice.js'
+import { createMarketProfileOverlayLayer } from './marketProfileOverlay.js'
 import { CANDLE_LAYER_ID } from './rendererIds.js'
 import { createTimeSharePainter } from './timeShareRendering/impl/createTimeSharePainter.js'
 
@@ -52,6 +53,7 @@ export function createPriceSeriesLayers(
 ): ReadonlyArray<Layer<RenderContext>> {
   // 附属层只处理价格序列绑定后的上下文；绑定在这里统一完成，层内不再猜轴。
   const boundLayers: ReadonlyArray<Layer<BoundRenderContext>> = [
+    createMarketProfileOverlayLayer(paneId),
     createFootprintLayer(readFootprint, paneId),
     createComparisonLineLayer(paneId),
     createLastPriceLineLayer(paneId),

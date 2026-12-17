@@ -39,6 +39,8 @@ export type {
   ChartViewport,
   CrosshairTimestampBroadcast,
   KLineData,
+  MarketProfileRow,
+  MarketProfileSnapshot,
   MultiChartGridController,
   MultiChartGridPersistence,
   MultiChartGridSnapshot,
@@ -54,8 +56,10 @@ export type {
   RenderObjectKind,
   RenderObjectMoveTarget,
   TopologyOption,
+  VolumeProfileDisplayMode,
 } from '@363045841yyt/klinechart-core'
 export {
+  computeMarketProfileSnapshot,
   createMultiChartGridController,
   findNearestVisibleFrameIndex,
   findNearestVisibleTimestampIndex,

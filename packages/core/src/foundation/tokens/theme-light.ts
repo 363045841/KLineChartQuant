@@ -69,16 +69,16 @@ export const lightTheme: Theme = {
       ask: '#929292',
       text: '#303030',
     },
-    // 成交量分布：价值区外用中性半透明，价值区内分上涨/下跌两色，POC 与 VAH/VAL 单独成色。
+    // 成交量分布：价值区外用中性半透明，价值区内分上涨/下跌两色；POC 使用中性低饱和参考线，不占用涨跌/告警语义，VAH/VAL 为价值区边界。
     volumeProfile: {
       up: '#0000001A',
       down: '#00000033',
       valueAreaUp: '#2D7FF9B3',
       valueAreaDown: '#D9A600B3',
-      valueAreaBand: '#2D7FF924',
-      pointOfControl: '#D9453F',
-      valueAreaHigh: '#2D7FF9CC',
-      valueAreaLow: '#2D7FF9CC',
+      valueAreaBand: '#2D7FF91C',
+      pointOfControl: '#434B5AD9',
+      valueAreaHigh: '#2D7FF999',
+      valueAreaLow: '#2D7FF999',
       boxBackground: '#00000008',
     },
     alertActive: '#2D7FF9',

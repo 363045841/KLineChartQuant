@@ -51,6 +51,8 @@ import type { PaneSpec } from '../pane/types.js'
 import {
   COMPARISON_LINE_LAYER_ID,
   COMPARISON_LINE_RENDERER_NAME,
+  MARKET_PROFILE_OVERLAY_LAYER_ID,
+  MARKET_PROFILE_OVERLAY_RENDERER_NAME,
 } from '../renderers/rendererIds.js'
 import { SCALE_X_STRATEGIES } from '../scale/index.js'
 import {
@@ -372,6 +374,15 @@ export class ChartStateKernel extends StateKernel {
       }
       if (this.footprint.readonly.enabled()) {
         renderers.push({ name: 'footprint', layerId: makePluginLayerId('footprint') })
+      }
+      if (dataView === ChartDataViewId.KLine) {
+        const profileMode = this.settings.readonly.settings().volumeProfileMode
+        if (profileMode !== undefined && profileMode !== 'off') {
+          renderers.push({
+            name: MARKET_PROFILE_OVERLAY_RENDERER_NAME,
+            layerId: MARKET_PROFILE_OVERLAY_LAYER_ID,
+          })
+        }
       }
       return Object.freeze([
         ...new Map(
