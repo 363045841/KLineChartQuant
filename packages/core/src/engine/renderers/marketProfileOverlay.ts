@@ -250,14 +250,16 @@ export function createMarketProfileOverlayLayer(paneId: string): DrawListLayer<B
         const pocTag = `${mode.toUpperCase()} POC ${formatLegendPrice(snapshot.poc)}`
         const tagWidth = Math.min(overlayWidth - LABEL_INSET * 2, estimateTextWidth(pocTag))
         const tagY = clampTextY(pocY - TAG_HEIGHT / 2 - 2, paneHeight)
-        commands.push({
-          kind: 'rect',
-          x: left + LABEL_INSET,
-          y: tagY - TAG_HEIGHT / 2,
-          width: tagWidth + LABEL_INSET * 2,
-          height: TAG_HEIGHT,
-          color: profileColors.boxBackground,
-        })
+        if (mode !== 'tpo') {
+          commands.push({
+            kind: 'rect',
+            x: left + LABEL_INSET,
+            y: tagY - TAG_HEIGHT / 2,
+            width: tagWidth + LABEL_INSET * 2,
+            height: TAG_HEIGHT,
+            color: profileColors.boxBackground,
+          })
+        }
         commands.push({
           kind: 'text',
           text: pocTag,

@@ -87,6 +87,12 @@ describe('marketProfileOverlay', () => {
     expect(texts.some((text) => /^[A-Za-z]+$/.test(text))).toBe(true)
     expect(texts.some((text) => text.startsWith('TPO POC '))).toBe(true)
     expect(
+      commands.some((item) => item.kind === 'rect' && item.color === colors.valueAreaBand),
+    ).toBe(true)
+    expect(
+      commands.some((item) => item.kind === 'rect' && item.color === colors.boxBackground),
+    ).toBe(false)
+    expect(
       commands.some(
         (item) =>
           item.kind === 'rect' &&
