@@ -22,7 +22,7 @@ import {
 import { periodMs } from '@/foundation/time/period.js'
 import { createScriptColorResolver, resolveThemeColors } from '@/foundation/tokens/index.js'
 import { isIntradayPeriod } from '@/foundation/types/chartPeriod.js'
-import type { KLineData } from '@/foundation/types/price.js'
+import type { ChartSeriesDatum, KLineData } from '@/foundation/types/price.js'
 import type { DrawingSeriesReader } from '../../data/impl/DrawingSeriesReader.js'
 import type { DrawingDataProjection } from '../../data/types.js'
 import { resolveAnchorHandles, resolveLineMidHandles } from '../../handles/impl/layout.js'
@@ -68,15 +68,16 @@ function createToScreen(context: RenderContext): (anchor: ResolvedDrawingAnchor)
   })
 }
 
-/** 基于当前帧坐标服务构造单轴投影；形状不读取视口全局状态。 */
+/** 基于当前帧坐标服务与共享 K 线快照构造单轴投影；形状不读取视口全局状态，也不自行过滤行情。 */
 function createProjection(
   context: BoundRenderContext,
+  seriesData: DrawingSeriesSnapshot,
   data?: DrawingDataProjection,
   selected = false,
   preview = false,
 ): DrawingProjection {
   return {
-    seriesData: klineSeriesData(context),
+    seriesData,
     plotWidth: context.viewport.plotWidth,
     paneHeight: context.pane.height,
     measureText: (text, fontSize) => {
@@ -98,9 +99,14 @@ function createProjection(
   }
 }
 
-/** 当前 Pane 的 K 线快照；数据型图元的窗口与几何共用这一份数组。 */
-function klineSeriesData(context: RenderContext): KLineData[] {
-  return context.data.filter(
+/** 帧级 K 线快照：整帧只构造一次，价格范围与全部绘图投影共享同一份数组。 */
+export type DrawingSeriesSnapshot = readonly KLineData[]
+
+/** 从当前帧原始序列构造 K 线快照；只有这里执行全量过滤，分时点与 close 非数字的条目按精确判定排除。 */
+export function createDrawingSeriesSnapshot(
+  data: ReadonlyArray<ChartSeriesDatum>,
+): DrawingSeriesSnapshot {
+  return data.filter(
     (item): item is KLineData => 'close' in item && typeof item.close === 'number',
   )
 }
@@ -381,6 +387,8 @@ function projectAxisDecorations(
 interface FrameProjectionState {
   readonly definitions: DrawingTypeRegistry
   readonly context: BoundRenderContext
+  /** 本帧共享 K 线快照；数据型图元读取与投影都使用这一份，不再读取 context.data。 */
+  readonly seriesData: DrawingSeriesSnapshot
   readonly selectedIds: ReadonlySet<string>
   readonly toScreen: (anchor: ResolvedDrawingAnchor) => Point
   readonly handlePort: DrawingHandlePort<ResolvedDrawingAnchor>
@@ -463,11 +471,19 @@ function resolveVisibleDrawing(
   return intersectsDrawingRange(definitions.extent(drawing), context.range) ? drawing : null
 }
 
-/** 仅汇总公共可见性入口接受的图元，供各 Pane 自动价格范围使用。 */
+/**
+ * 仅汇总公共可见性入口接受的图元，供各 Pane 自动价格范围使用。
+ * @param drawings 当前轴分组下的可见图元
+ * @param definitions 图元几何注册表
+ * @param context 当前轴绑定后的帧上下文
+ * @param seriesData 本帧共享 K 线快照，由调用方每帧构造一次
+ * @returns 图元价格带极值，没有可用图元时返回 null
+ */
 export function computeDrawingPriceRange(
   drawings: readonly DrawingObject[],
   definitions: DrawingTypeRegistry,
   context: BoundRenderContext,
+  seriesData: DrawingSeriesSnapshot,
 ): { min: number; max: number } | null {
   let min = Infinity
   let max = -Infinity
@@ -475,7 +491,7 @@ export function computeDrawingPriceRange(
     const drawing = resolveVisibleDrawing(storedDrawing, definitions, context)
     if (!drawing) continue
     // 形状可以声明实际参与自动范围的价格带（回归通道用拟合带而不是锚点价格）。
-    const geometry = definitions.compute(drawing, createProjection(context))
+    const geometry = definitions.compute(drawing, createProjection(context, seriesData))
     if (geometry?.priceRange) {
       min = Math.min(min, geometry.priceRange.min)
       max = Math.max(max, geometry.priceRange.max)
@@ -520,11 +536,13 @@ function projectStoredDrawing(
   if (!drawing) return
 
   // 数据型图元只在正式用户图元这一遍读取窗口；预览与会话覆盖不发起取数。
-  const seriesData = klineSeriesData(context)
   const chartBarMs = periodMs(context.period)
   let data: DrawingDataProjection | undefined
   if (scope === 'committed' && state.series !== undefined && state.seriesRenderer !== undefined) {
-    const query = definitions.get(drawing.kind)?.dataQuery?.(drawing, { seriesData, chartBarMs })
+    const query = definitions.get(drawing.kind)?.dataQuery?.(drawing, {
+      seriesData: state.seriesData,
+      chartBarMs,
+    })
     if (query) {
       data = {
         state: state.series.read(query),
@@ -535,7 +553,7 @@ function projectStoredDrawing(
   const isSelected = isDrawingInteractive(drawing) && state.selectedIds.has(drawing.id)
   const geometry = definitions.compute(
     drawing,
-    createProjection(context, data, isSelected, drawing.id === PREVIEW_ID),
+    createProjection(context, state.seriesData, data, isSelected, drawing.id === PREVIEW_ID),
   )
   if (geometry) {
     if (scope === 'committed') collectSnapLines(state, drawing, geometry)
@@ -563,11 +581,18 @@ function projectStoredDrawing(
   )
 }
 
-/** 按 scope 投影当前 Pane 图元并收集轴标签；先按可见索引区间裁掉视口外图元。 */
+/**
+ * 按 scope 投影当前 Pane 图元并收集轴标签；先按可见索引区间裁掉视口外图元。
+ * @param store 可见图元来源
+ * @param definitions 图元几何注册表
+ * @param context 当前 Pane 的渲染上下文
+ * @param seriesData 本帧共享 K 线快照，由调用方每帧构造一次并传给所有层
+ */
 export function projectDrawingsForFrame(
   store: DrawingStore,
   definitions: DrawingTypeRegistry,
   context: RenderContext,
+  seriesData: DrawingSeriesSnapshot,
   selectionMarquee: DrawingSelectionMarquee | null = null,
   scope: DrawingPaintScope = 'all',
   snapIndicator: DrawingSnapIndicator | null = null,
@@ -600,6 +625,7 @@ export function projectDrawingsForFrame(
   const state: FrameProjectionState = {
     definitions,
     context: bound,
+    seriesData,
     selectedIds: new Set(store.getSelectedIds()),
     toScreen,
     handlePort: createHandlePort(bound, toScreen),

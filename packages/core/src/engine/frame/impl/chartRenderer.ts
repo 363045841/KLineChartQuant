@@ -4,7 +4,11 @@ import { plotPointAt } from '@363045841yyt/klinechart-plot-contracts'
 import { createFrameCoordinates } from '@/engine/coordinates/impl/frameCoordinates.js'
 import { symbolSpecIdentityKey } from '@/engine/data/symbolIdentity.js'
 import { resolveDrawingRenderAxis } from '@/engine/drawing/geometry/impl/drawingAxis.js'
-import { computeDrawingPriceRange } from '@/engine/drawing/geometry/impl/frameProjection.js'
+import {
+  computeDrawingPriceRange,
+  createDrawingSeriesSnapshot,
+  type DrawingSeriesSnapshot,
+} from '@/engine/drawing/geometry/impl/frameProjection.js'
 import { bindRenderAxis } from '@/foundation/geometry/axisBinding.js'
 import type { SnapLine } from '@/foundation/plugin/index.js'
 import { GENERIC_ERROR_CODES, KLineChartError } from '../../../errors.js'
@@ -130,6 +134,8 @@ type FrameContext = {
   useCachedFrame: boolean
   /** 当前模式对应的强类型行情数据。 */
   data: readonly ChartSeriesDatum[]
+  /** 本帧共享 K 线快照；价格范围与全部绘图投影共用，整帧只构造一次。 */
+  drawingSeriesSnapshot: DrawingSeriesSnapshot
   /** 与本帧主序列快照对应的提交版本。 */
   dataRevision: number
   /** 分时视图供所有 renderer 和交互共享的帧级几何。 */
@@ -153,6 +159,10 @@ type FrameContext = {
 type CachedDrawFrame = {
   viewport: Viewport
   range: VisibleRange
+  /** 缓存快照对应的原始行情引用；Overlay 帧只有引用未变才能复用快照。 */
+  data: readonly ChartSeriesDatum[]
+  /** 与缓存行情同源的帧级 K 线快照。 */
+  drawingSeriesSnapshot: DrawingSeriesSnapshot
   kLinePositions: KLinePositions
   kLineCenters: number[]
   kWidthPx: number
@@ -951,6 +961,12 @@ export class ChartRenderer {
           timeZone: this.getDisplayTimeFormatter().timeZone,
         })
 
+    // 每帧只整理一次 K 线；Overlay 帧仅在原始行情引用未变时复用主帧快照。
+    const drawingSeriesSnapshot =
+      cached !== null && cached.data === internalData
+        ? cached.drawingSeriesSnapshot
+        : createDrawingSeriesSnapshot(internalData)
+
     return {
       viewSnapshot: projection,
       countdown,
@@ -959,6 +975,7 @@ export class ChartRenderer {
       ...geometry,
       useCachedFrame,
       data: internalData,
+      drawingSeriesSnapshot,
       dataRevision: dataManager.getRenderDataRevision(),
       visiblePriceExtrema,
       timeTicks,
@@ -1030,7 +1047,11 @@ export class ChartRenderer {
         inputs.dataManager,
         [],
       )
-      const drawingRanges = this.collectPaneDrawingRanges(pane, context)
+      const drawingRanges = this.collectPaneDrawingRanges(
+        pane,
+        context,
+        frame.drawingSeriesSnapshot,
+      )
       for (const axis of pane.axes) {
         const spec = this.axisSpec(pane, axis.axisId)
         const isPriceSeries = spec.isPriceSeries
@@ -1079,10 +1100,14 @@ export class ChartRenderer {
    *
    * 带 owner 的脚本绘图并入其所属轴；用户手绘图只在该 Pane 没有其它对象时参与，
    * 否则拖动图元会牵动价格窗口。
+   * @param pane 当前窗格
+   * @param context 当前窗格渲染上下文
+   * @param drawingSeriesSnapshot 本帧共享 K 线快照
    */
   private collectPaneDrawingRanges(
     pane: PaneLayout,
     context: RenderContext,
+    drawingSeriesSnapshot: DrawingSeriesSnapshot,
   ): Map<string, PriceRange> {
     const drawings = this.drawingStore.getVisibleByPane(
       {
@@ -1115,6 +1140,7 @@ export class ChartRenderer {
         group,
         this.drawingDefinitions,
         bindRenderAxis(context, axisId),
+        drawingSeriesSnapshot,
       )
       if (range) drawingRanges.set(axisId, { minPrice: range.min, maxPrice: range.max })
     }
@@ -1635,6 +1661,7 @@ export class ChartRenderer {
     previousContext: RenderContext | undefined,
     pane: PaneLayout,
     shouldUpdateDrawing: boolean,
+    drawingSeriesSnapshot: DrawingSeriesSnapshot,
   ): void {
     if (!shouldUpdateDrawing) {
       context.drawingProjection = previousContext?.drawingProjection
@@ -1650,6 +1677,7 @@ export class ChartRenderer {
       this.drawingStore,
       this.drawingDefinitions,
       context,
+      drawingSeriesSnapshot,
       null,
       'committed',
       null,
@@ -1663,6 +1691,7 @@ export class ChartRenderer {
       this.drawingStore,
       this.drawingDefinitions,
       context,
+      drawingSeriesSnapshot,
       null,
       'committed',
       null,
@@ -1679,12 +1708,17 @@ export class ChartRenderer {
     context.drawingCtx = created
   }
 
-  /** 提交正式与会话图元投影，并把轴范围并入本帧共享集合。 */
-  private appendDrawingProjections(context: RenderContext, sharedXAxisRanges: XAxisRange[]): void {
+  /** 提交正式与会话图元投影，并把轴范围并入本帧共享集合；投影复用本帧 K 线快照。 */
+  private appendDrawingProjections(
+    context: RenderContext,
+    sharedXAxisRanges: XAxisRange[],
+    drawingSeriesSnapshot: DrawingSeriesSnapshot,
+  ): void {
     context.sessionDrawingProjection = projectDrawingsForFrame(
       this.drawingStore,
       this.drawingDefinitions,
       context,
+      drawingSeriesSnapshot,
       this.deps.getSelectionMarquee?.() ?? null,
       'session',
       this.deps.getSnapIndicator?.() ?? null,
@@ -1790,8 +1824,15 @@ export class ChartRenderer {
       )
 
       // 覆盖成员进入会话层时从正式层排除；连续移动复用正式层投影和像素。
-      this.updateCommittedDrawing(renderer, context, previousContext, pane, shouldUpdateDrawing)
-      this.appendDrawingProjections(context, sharedXAxisRanges)
+      this.updateCommittedDrawing(
+        renderer,
+        context,
+        previousContext,
+        pane,
+        shouldUpdateDrawing,
+        frame.drawingSeriesSnapshot,
+      )
+      this.appendDrawingProjections(context, sharedXAxisRanges, frame.drawingSeriesSnapshot)
 
       // 刻度锚定轴数值，再投影到本帧的价格坐标系；网格、轴标签与左右轴共用同一份结果。
       const axisTicks = new Map<string, readonly YAxisTick[]>()
@@ -1949,6 +1990,8 @@ export class ChartRenderer {
     this.cachedDrawFrame = {
       viewport: { ...frame.vp },
       range: { ...frame.range },
+      data: frame.data,
+      drawingSeriesSnapshot: frame.drawingSeriesSnapshot,
       kLinePositions: frame.kLinePositions,
       kLineCenters: frame.kLineCenters,
       kWidthPx: frame.kWidthPx,

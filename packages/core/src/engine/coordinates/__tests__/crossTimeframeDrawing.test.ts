@@ -9,7 +9,10 @@ import {
   createPointerEvent,
 } from '@/engine/drawing/__tests__/helpers/drawingTestKit.js'
 import { resolveDrawingPointer } from '@/engine/drawing/geometry/impl/coordinateUtils.js'
-import { projectDrawingsForFrame } from '@/engine/drawing/geometry/impl/frameProjection.js'
+import {
+  createDrawingSeriesSnapshot,
+  projectDrawingsForFrame,
+} from '@/engine/drawing/geometry/impl/frameProjection.js'
 import { DragHandler } from '@/engine/drawing/interaction/impl/DragHandler.js'
 import { HitTester } from '@/engine/drawing/interaction/impl/HitTester.js'
 import { DrawingStore } from '@/engine/drawing/render/impl/DrawingStore.js'
@@ -96,6 +99,7 @@ describe('一份绘图跨周期显示', () => {
         store,
         definitions,
         createDrawingFrame(context, [drawing]),
+        createDrawingSeriesSnapshot(context.data),
       )
       const line = projection.primitives.find((primitive) => primitive.kind === 'line')
       expect(line).toBeDefined()
@@ -108,11 +112,13 @@ describe('一份绘图跨周期显示', () => {
       )
       expect(state.readonly.drawings.peek()).toBe(original)
     }
+    const otherSymbol = frame(60, 'asset-b')
     expect(
       projectDrawingsForFrame(
         store,
         definitions,
-        createDrawingFrame(frame(60, 'asset-b').context, [drawing]),
+        createDrawingFrame(otherSymbol.context, [drawing]),
+        createDrawingSeriesSnapshot(otherSymbol.context.data),
       ).primitives,
     ).toEqual([])
   })
@@ -157,6 +163,7 @@ describe('一份绘图跨周期显示', () => {
         definitionStore,
         definitions,
         createDrawingFrame(context, [drawing]),
+        createDrawingSeriesSnapshot(context.data),
       )
       const line = projection.primitives.find((primitive) => primitive.kind === 'line')
       if (!line || line.kind !== 'line') throw new Error('未来趋势线投影缺失')
