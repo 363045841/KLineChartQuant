@@ -89,7 +89,8 @@ flowchart TB
 - **Rendering** — browser only: submit primitives once, render via WebGPU / WebGL2 / Canvas2D with
   automatic fallback (WebGPU → WebGL → Canvas2D).
 - **Data layer** — shared `MarketDataService` + incremental buffers + fetch scheduler;
-  multi-source aggregation (gotdx / BaoStock / TradingView / MT5 / mock) and Binance Spot K-lines and trades.
+  multi-source aggregation (gotdx / BaoStock / TradingView / MT5 / THS / mock), Binance Spot K-lines and trades,
+  and option data (`option-data`: chain / metrics / IV history, no K-lines).
 - **Plugin subsystem** — PluginHost / HookSystem / EventBus / RendererPluginManager;
   indicators and drawing tools plug in as Scene Layers.
 - **Workers** — the Agent lives in a browser-only `SharedWorker` (one per origin; settings and

@@ -202,6 +202,8 @@ KLineChart requires a market data backend. Supported data sources:
 | `baostock` | BaoStock A-share daily / weekly / monthly & minute K-lines, served by `Baostock-Tradingview-Connector` | [BaoStock](../../docs/data-sources/baostock.zh-CN.md) |
 | `tradingview` | TradingView global instruments, served by `Baostock-Tradingview-Connector` | [BaoStock](../../docs/data-sources/baostock.zh-CN.md) |
 | `mt5` | MT5 (Exness) local terminal: forex / metals / crypto CFDs, served by `KCQ-MT5-connector` | [MT5](../../docs/data-sources/mt5.zh-CN.md) |
+| `ths` | Tonghuashun (THS) daily K-lines: A-share / index / ETF / futures / options, requires API Key, served by `KCQ-THS-connector` | [THS](../../docs/data-sources/ths.zh-CN.md) |
+| `option-data` | Deribit / Binance options: raw chain, aggregate levels (flip / walls / max pain / net GEX / expected-move bands / 25Δ skew) and historical IV, served by `KCQ-OptionData` on `:8095` (`-o`, not a connector, no K-lines) | [Option Data](../../docs/data-sources/option-data.zh-CN.md) |
 | `mock` | Debug only: local on-demand infinite MOCK daily bars, no backend needed, always online | — |
 
 Backend repos live alongside this one (outside the monorepo).

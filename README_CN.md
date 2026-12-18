@@ -161,7 +161,7 @@ flowchart TB
 - **图表装配** — `createChartController` 挂载 DOM 并委托给 `Chart` 门面，后者装配 `StateKernel`、视口、pane、渲染器宿主与插件；只有浏览器消费者会挂载它。
 - **MarketRuntime / StateKernel** — 共享单一事实源：`MarketDataService` + `CalculationHub` + `DefinitionRegistry` + `MarketSessionRegistry`，以及图表的响应式 `StateKernel`（只读信号读、action 写、`computed()` 派生）。
 - **渲染** — 仅浏览器：图元一次提交，WebGPU / WebGL2 / Canvas2D 三后端渲染，自动降级（WebGPU → WebGL → Canvas2D）。
-- **数据层** — 统一 `MarketDataService` + 增量缓冲 + 拉取调度；多数据源聚合（gotdx / BaoStock / TradingView / MT5 / mock）与 Binance 现货 K 线 / 逐笔成交。
+- **数据层** — 统一 `MarketDataService` + 增量缓冲 + 拉取调度；多数据源聚合（gotdx / BaoStock / TradingView / MT5 / THS / mock）、Binance 现货 K 线 / 逐笔成交，以及期权数据（`option-data`：原始链 / 分析聚合位 / 历史波动率，不提供 K 线）。
 - **插件子系统** — PluginHost / HookSystem / EventBus / RendererPluginManager；指标、标记、画图以 Scene Layer 形式接入。
 - **Workers** — Agent 住在浏览器独有的 `SharedWorker`（每 origin 单例，设置与会话存于 IndexedDB）。脚本指标在脚本 Worker 池执行（浏览器为 Web Worker、Node 为 `worker_threads`），编译另有一条 Worker。**警报没有独立 Worker**：`AlertService` 消费共享的 `CalculationHub`；脚本警报经该中枢落到脚本 Worker 池执行。
 - **Agent 原生** — 面板通过 MessagePort 与 SharedWorker 宿主通信，经与 UI 相同的领域原语调用核心工具目录，无状态桥接。
@@ -297,6 +297,8 @@ KLineChart 需要行情数据后端支持。支持的数据源如下：
 | `baostock` | BaoStock A 股日 / 周 / 月及分钟 K 线，由 `Baostock-Tradingview-Connector` 提供 | [BaoStock](docs/data-sources/baostock.zh-CN.md) |
 | `tradingview` | TradingView 全球品种，由 `Baostock-Tradingview-Connector` 提供 | [BaoStock](docs/data-sources/baostock.zh-CN.md) |
 | `mt5` | MT5（Exness）本地终端：外汇 / 金属 / 加密 CFD，由 `KCQ-MT5-connector` 提供 | [MT5](docs/data-sources/mt5.zh-CN.md) |
+| `ths` | 同花顺（THS）日线：A 股 / 指数 / ETF / 期货 / 期权，需 API Key，由 `KCQ-THS-connector` 提供 | [THS](docs/data-sources/ths.zh-CN.md) |
+| `option-data` | Deribit / Binance 期权：原始链、聚合位（翻转位 / 墙位 / 最大痛点 / 净 GEX / 期望波动区间 / 25Δ 偏斜）与历史波动率，由 `KCQ-OptionData` 提供只读 HTTP（`:8095`），用 `-o` 启动，不属于 Connector，不提供 K 线 | [期权数据](docs/data-sources/option-data.zh-CN.md) |
 | `mock` | 调试用：本地按需生成无限 MOCK 日线，无需后端，探测恒为在线 | — |
 
 后端仓库与本仓库同级（不在 monorepo 内）。

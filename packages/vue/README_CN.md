@@ -202,6 +202,8 @@ KLineChart 需要行情数据后端支持。支持的数据源如下：
 | `baostock` | BaoStock A 股日 / 周 / 月及分钟 K 线，由 `Baostock-Tradingview-Connector` 提供 | [BaoStock](../../docs/data-sources/baostock.zh-CN.md) |
 | `tradingview` | TradingView 全球品种，由 `Baostock-Tradingview-Connector` 提供 | [BaoStock](../../docs/data-sources/baostock.zh-CN.md) |
 | `mt5` | MT5（Exness）本地终端：外汇 / 金属 / 加密 CFD，由 `KCQ-MT5-connector` 提供 | [MT5](../../docs/data-sources/mt5.zh-CN.md) |
+| `ths` | 同花顺（THS）日线：A 股 / 指数 / ETF / 期货 / 期权，需 API Key，由 `KCQ-THS-connector` 提供 | [THS](../../docs/data-sources/ths.zh-CN.md) |
+| `option-data` | Deribit / Binance 期权：原始链、聚合位（翻转位 / 墙位 / 最大痛点 / 净 GEX / 期望波动区间 / 25Δ 偏斜）与历史波动率，由 `KCQ-OptionData` 提供只读 HTTP（`:8095`），用 `-o` 启动，不属于 Connector，不提供 K 线 | [期权数据](../../docs/data-sources/option-data.zh-CN.md) |
 | `mock` | 调试用：本地按需生成无限 MOCK 日线，无需后端，探测恒为在线 | — |
 
 后端仓库与本仓库同级（不在 monorepo 内）。
