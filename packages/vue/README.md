@@ -227,7 +227,7 @@ pnpm dev -c binance -o        # frontend + selected connector + option service
 pnpm dev -c all --lan         # same, dev server bound to 0.0.0.0 (LAN accessible)
 ```
 
-`-o` starts the standalone option data service `KCQ-OptionData`: a collection loop (every 60 s) plus the read-only HTTP service (`:8095`); it is not part of `-c` or `all`. After cloning, run `pnpm install --config.minimumReleaseAge=0 && pnpm build` in that directory. Collection connects directly to Deribit / Binance by default; set `KCQ_PROXY_HOST` / `KCQ_PROXY_PORT` to use a proxy. The service reads `<KCQ-OptionData>/data` by default (override with `KCQ_DATA_ROOT`); the frontend connects to `http://localhost:8095` by default (override with `VITE_OPTION_DATA_URL`). Historical IV (`iv-history`) still requires a separate backfill; the collection loop does not generate it.
+`-o` starts the standalone option data service `KCQ-OptionData`: a collection loop (every 60 s) plus the data HTTP service (`:8095`, read-only market data + local network config API); it is not part of `-c` or `all`. After cloning, run `pnpm install --config.minimumReleaseAge=0 && pnpm build` in that directory. Connector egress (direct, environment variables, or a manual proxy) is configured through the connector network control API (`GET/PUT /api/v2/connector/network`) and persisted per service. The service reads `<KCQ-OptionData>/data` by default (override with `KCQ_DATA_ROOT`); the frontend connects to `http://localhost:8095` by default (override with `VITE_OPTION_DATA_URL`). Historical IV (`iv-history`) still requires a separate backfill; the collection loop does not generate it.
 
 Common shorthands:
 

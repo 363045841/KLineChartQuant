@@ -1,7 +1,7 @@
 /**
  * option-service.mjs
  *
- * 启动期权服务：采集循环（每 60 秒）与只读 HTTP（V2 扩展，默认 :8095）。
+ * 启动期权服务：采集循环（每 60 秒）与数据 HTTP（行情只读 + 本机网络配置控制接口，V2 扩展，默认 :8095）。
  * 它不是 Connector：由 dev/start-connector 的 `-o` 显式启用，不进 `-c` 列表。
  */
 import { spawn } from 'node:child_process'
@@ -35,14 +35,10 @@ export function startOptionService() {
     console.error(`  ✗ 无法创建期权数据根目录 ${root}：${error instanceof Error ? error.message : error}`)
     return []
   }
-  const proxyHost = (process.env.KCQ_PROXY_HOST ?? '').trim()
-  const proxyPort = (process.env.KCQ_PROXY_PORT ?? '').trim()
-  const hasProxy = proxyHost !== '' && proxyPort !== ''
   const port = process.env.KCQ_OPTION_PORT ?? String(PORT)
   const env = { ...process.env, KCQ_DATA_ROOT: root }
-  console.log(`  • start option（期权服务：采集 + 只读 :${port}） ${cwd}`)
-  // 采集循环与查询共用同一数据根；未配置代理时显式走直连，失败由采集循环按轮重试。
-  if (!hasProxy) console.log('  ! 未设置 KCQ_PROXY_HOST / KCQ_PROXY_PORT，期权采集将直连 Deribit / Binance')
+  console.log(`  • start option（期权服务：采集 + 数据 :${port}） ${cwd}`)
+  // 采集循环与数据服务共用数据根；代理配置由运行时 network.json 统一管理，不再由启动参数注入。
   const collectArgs = [
     'dist/cli.js',
     'collect-options',
@@ -51,7 +47,6 @@ export function startOptionService() {
     '--repeat-seconds',
     String(COLLECT_REPEAT_SECONDS),
   ]
-  if (!hasProxy) collectArgs.push('--proxy', 'none')
   const spawnCli = (args) => {
     const child = spawn(process.execPath, args, {
       cwd,

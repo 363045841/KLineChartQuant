@@ -4,6 +4,7 @@ export { MarketDataContext } from './context.js'
 export type {
   MarketConnection,
   MarketDataConfiguration,
+  MarketDataContextDeps,
   MarketProviderHealth,
   MarketRegistryState,
 } from './types.js'

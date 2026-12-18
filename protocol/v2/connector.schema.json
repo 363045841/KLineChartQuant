@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:kcq:connector:v2",
+  "title": "KCQ Connector Control Plane v2",
+  "description": "KCQ 行情连接器控制面契约。管理 Connector 自身的出站网络配置（直连、跟随环境变量或手动代理），与市场数据协议分离。",
+  "$defs": {
+    "ConnectorProxyScheme": {
+      "enum": ["http", "socks5"]
+    },
+    "ConnectorProxyEndpoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["scheme", "host", "port"],
+      "properties": {
+        "scheme": { "$ref": "#/$defs/ConnectorProxyScheme" },
+        "host": {
+          "type": "string",
+          "minLength": 1
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        }
+      }
+    },
+    "DirectConnectorNetworkConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode"],
+      "properties": {
+        "mode": { "enum": ["direct"] }
+      }
+    },
+    "EnvironmentConnectorNetworkConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode"],
+      "properties": {
+        "mode": { "enum": ["environment"] }
+      }
+    },
+    "ManualConnectorNetworkConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode", "proxy"],
+      "properties": {
+        "mode": { "enum": ["manual"] },
+        "proxy": { "$ref": "#/$defs/ConnectorProxyEndpoint" }
+      }
+    },
+    "ConnectorNetworkConfig": {
+      "oneOf": [
+        { "$ref": "#/$defs/DirectConnectorNetworkConfig" },
+        { "$ref": "#/$defs/EnvironmentConnectorNetworkConfig" },
+        { "$ref": "#/$defs/ManualConnectorNetworkConfig" }
+      ]
+    },
+    "ConnectorNetworkTestStage": {
+      "enum": ["proxy-connect", "proxy-handshake", "upstream"]
+    },
+    "ConnectorNetworkTestSuccess": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "latencyMs"],
+      "properties": {
+        "status": { "enum": ["ok"] },
+        "latencyMs": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "ConnectorNetworkTestFailure": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "stage", "message"],
+      "properties": {
+        "status": { "enum": ["failed"] },
+        "stage": { "$ref": "#/$defs/ConnectorNetworkTestStage" },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "ConnectorNetworkTestResult": {
+      "oneOf": [
+        { "$ref": "#/$defs/ConnectorNetworkTestSuccess" },
+        { "$ref": "#/$defs/ConnectorNetworkTestFailure" }
+      ]
+    }
+  }
+}

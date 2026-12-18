@@ -17,6 +17,7 @@ const here = dirname(fileURLToPath(import.meta.url))
 const repoRoot = resolve(here, '..')
 const coreSchemaPath = join(here, 'v2', 'protocol.schema.json')
 const optionsSchemaPath = join(here, 'v2', 'extensions', 'options.schema.json')
+const connectorSchemaPath = join(here, 'v2', 'connector.schema.json')
 const optionsTsPath = join(repoRoot, 'packages', 'plot-contracts', 'src', 'generated', 'options.ts')
 const coreTsPath = join(
   repoRoot,
@@ -26,6 +27,15 @@ const coreTsPath = join(
   'data',
   'provider',
   'protocol',
+  'generated.ts',
+)
+const connectorTsPath = join(
+  repoRoot,
+  'packages',
+  'core',
+  'src',
+  'data',
+  'connector',
   'generated.ts',
 )
 
@@ -38,6 +48,7 @@ const check = args.includes('--check')
 const goOut = valueOf('--go-out')
 const pyOut = valueOf('--py-out')
 const goPackage = valueOf('--go-package') ?? 'protocol'
+const withConnector = args.includes('--with-connector')
 
 /** 读取一个命名参数的字符串值。 */
 function valueOf(flag) {
@@ -251,10 +262,10 @@ function generateValidators(schema, schemaLabel) {
 }
 
 /** 生成 Go 契约到临时目录，返回文件内容。 */
-function generateGo() {
+function generateGoFile(schemaPath, outputName) {
   const tempDir = mkdtempSync(join(tmpdir(), 'kcq-go-contract-'))
   try {
-    const output = join(tempDir, 'protocol.gen.go')
+    const output = join(tempDir, outputName)
     const result = spawnSync(
       'go',
       [
@@ -264,7 +275,7 @@ function generateGo() {
         goPackage,
         '-o',
         output,
-        'protocol/v2/protocol.schema.json',
+        schemaPath,
       ],
       { stdio: 'inherit', cwd: repoRoot },
     )
@@ -279,10 +290,10 @@ function generateGo() {
 }
 
 /** 生成 Python 契约到临时目录，返回文件内容。 */
-function generatePython() {
+function generatePythonFile(schemaPath, outputName) {
   const tempDir = mkdtempSync(join(tmpdir(), 'kcq-py-contract-'))
   try {
-    const output = join(tempDir, 'protocol_models.py')
+    const output = join(tempDir, outputName)
     const result = spawnSync(
       'uv',
       [
@@ -290,7 +301,7 @@ function generatePython() {
         'run',
         `datamodel-code-generator==${DATAMODEL_CODE_GENERATOR_VERSION}`,
         '--input',
-        coreSchemaPath,
+        schemaPath,
         '--output',
         output,
         '--input-file-type',
@@ -320,8 +331,10 @@ function validateExamples() {
   const ajv = new Ajv2020({ allErrors: true, strict: false, allowUnionTypes: true })
   const core = readJson(coreSchemaPath)
   const options = readJson(optionsSchemaPath)
+  const connector = readJson(connectorSchemaPath)
   ajv.addSchema(core)
   ajv.addSchema(options)
+  ajv.addSchema(connector)
 
   // 核心 examples 覆盖所有 API DTO；期权样例由 options schema 校验。
   const optionCases = [
@@ -330,6 +343,13 @@ function validateExamples() {
     ['v2/examples/options/chain.json', 'OptionChainData'],
     ['v2/examples/options/metrics.json', 'OptionMetricsData'],
     ['v2/examples/options/iv-history.json', 'OptionIvHistoryData'],
+  ]
+
+  const connectorCases = [
+    ['v2/examples/connector/network-direct.json', 'ConnectorNetworkConfig'],
+    ['v2/examples/connector/network-manual.json', 'ConnectorNetworkConfig'],
+    ['v2/examples/connector/network-test-ok.json', 'ConnectorNetworkTestResult'],
+    ['v2/examples/connector/network-test-failed.json', 'ConnectorNetworkTestResult'],
   ]
 
   const coreCases = [
@@ -364,6 +384,9 @@ function validateExamples() {
   }
   for (const [examplePath, definition] of optionCases) {
     validateCase(options, options.$id, examplePath, definition)
+  }
+  for (const [examplePath, definition] of connectorCases) {
+    validateCase(connector, connector.$id, examplePath, definition)
   }
   for (const [framePath, definition] of [
     ['v2/examples/stream/hello.json', 'HelloFrame'],
@@ -406,8 +429,10 @@ function writeOrCheck(path, content) {
 
 const coreSchema = readJson(coreSchemaPath)
 const optionsSchema = readJson(optionsSchemaPath)
+const connectorSchema = readJson(connectorSchemaPath)
 const coreTs = await generateTypeScript(coreSchemaPath, 'KCQ Market Data Protocol v2')
 const optionsTs = await generateTypeScript(optionsSchemaPath, 'KCQ Option Data Extension v2')
+const connectorTs = await generateTypeScript(connectorSchemaPath, 'KCQ Connector Control Plane v2')
 writeOrCheck(
   coreTsPath,
   `${coreTs}\n${generateValidators(coreSchema, 'protocol/v2/protocol.schema.json')}`,
@@ -416,18 +441,40 @@ writeOrCheck(
   optionsTsPath,
   `${optionsTs}\n${generateValidators(optionsSchema, 'protocol/v2/extensions/options.schema.json')}`,
 )
+writeOrCheck(
+  connectorTsPath,
+  `${connectorTs}\n${generateValidators(connectorSchema, 'protocol/v2/connector.schema.json')}`,
+)
 
 validateExamples()
 
 if (goOut) {
-  writeOrCheck(join(resolve(goOut), 'protocol.gen.go'), generateGo())
+  writeOrCheck(
+    join(resolve(goOut), 'protocol.gen.go'),
+    generateGoFile('protocol/v2/protocol.schema.json', 'protocol.gen.go'),
+  )
+  if (withConnector) {
+    writeOrCheck(
+      join(resolve(goOut), 'connector.gen.go'),
+      generateGoFile('protocol/v2/connector.schema.json', 'connector.gen.go'),
+    )
+  }
 }
 if (pyOut) {
-  writeOrCheck(join(resolve(pyOut), 'protocol_models.py'), generatePython())
+  writeOrCheck(
+    join(resolve(pyOut), 'protocol_models.py'),
+    generatePythonFile(coreSchemaPath, 'protocol_models.py'),
+  )
+  if (withConnector) {
+    writeOrCheck(
+      join(resolve(pyOut), 'connector_models.py'),
+      generatePythonFile(connectorSchemaPath, 'connector_models.py'),
+    )
+  }
 }
 
 console.log(
   check
     ? '✓ 契约生成物无 diff'
-    : `✓ 已生成 ${coreTsPath.replace(repoRoot, '')} 与 ${optionsTsPath.replace(repoRoot, '')}`,
+    : `✓ 已生成 ${coreTsPath.replace(repoRoot, '')}、${optionsTsPath.replace(repoRoot, '')} 与 ${connectorTsPath.replace(repoRoot, '')}`,
 )

@@ -1,0 +1,8 @@
+{
+  "data": {
+    "status": "failed",
+    "stage": "proxy-connect",
+    "message": "dial tcp 127.0.0.1:7890: connect: connection refused"
+  },
+  "requestId": "example-network-test-failed"
+}

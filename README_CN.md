@@ -322,7 +322,7 @@ pnpm dev -c binance -o        # 前端 + 指定 connector + 期权服务
 pnpm dev -c all --lan         # 同上，前端绑定 0.0.0.0（局域网可访问）
 ```
 
-`-o` 启动独立的期权数据服务 `KCQ-OptionData`：采集循环（每 60 秒）与只读 HTTP 服务（`:8095`），不进入 `-c` 或 `all`；首次克隆后需在该目录执行 `pnpm install --config.minimumReleaseAge=0 && pnpm build`。采集默认直连 Deribit / Binance，可通过 `KCQ_PROXY_HOST` / `KCQ_PROXY_PORT` 配置代理。数据根默认 `<KCQ-OptionData>/data`（可用 `KCQ_DATA_ROOT` 覆盖），前端默认连接 `http://localhost:8095`（可用 `VITE_OPTION_DATA_URL` 覆盖）。历史波动率 `iv-history` 需单独回填，采集循环不会生成。
+`-o` 启动独立的期权数据服务 `KCQ-OptionData`：采集循环（每 60 秒）与数据 HTTP 服务（`:8095`，行情只读 + 本机网络配置控制接口），不进入 `-c` 或 `all`；首次克隆后需在该目录执行 `pnpm install --config.minimumReleaseAge=0 && pnpm build`。出网代理（直连、环境变量或手动代理）通过 Connector 网络配置接口（`GET/PUT /api/v2/connector/network`）配置并按服务持久化。数据根默认 `<KCQ-OptionData>/data`（可用 `KCQ_DATA_ROOT` 覆盖），前端默认连接 `http://localhost:8095`（可用 `VITE_OPTION_DATA_URL` 覆盖）。历史波动率 `iv-history` 需单独回填，采集循环不会生成。
 
 常用简写命令：
 

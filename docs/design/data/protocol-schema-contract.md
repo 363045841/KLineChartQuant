@@ -6,7 +6,7 @@ V2 协议的 DTO 原来分散在三处手写：主仓 `packages/core/src/data/pr
 
 ## 决策
 
-1. **Schema 是唯一事实来源**：`protocol/v2/protocol.schema.json` 描述前端实际消费的全部核心 DTO（含流式帧），`protocol/v2/extensions/options.schema.json` 描述期权扩展。所有语言类型由 `protocol/generate.mjs` 生成。
+1. **Schema 是唯一事实来源**：`protocol/v2/protocol.schema.json` 描述前端实际消费的全部核心 DTO（含流式帧），`protocol/v2/extensions/options.schema.json` 描述期权扩展；`protocol/v2/connector.schema.json` 描述连接器控制面（出站网络配置与测试），与行情数据面分离。所有语言类型由 `protocol/generate.mjs` 生成。
 2. **前端自己先消费生成契约**：核心协议生成到 `packages/core/src/data/provider/protocol/generated.ts`；`protocol/types.ts`、`stream/types.ts`、`footprint/types.ts` 只保留别名/传输接口/领域模型适配，不再手写字段定义。`MarketDataProvider` 映射时移除请求回显字段，由请求参数与 `MarketModel` 推导 `timezone`、`aggregation` 等上下文。
 3. **协议 DTO 与领域模型分离**：wire 类型来自生成物，内部业务类型可以保留（如 connector 的 domain 模型），但在 HTTP/SSE 边界必须经过生成类型与生成运行时守卫校验。Frontend HTTP Transport 对请求 DTO、成功/失败 envelope、响应 `data` 全部过生成守卫；SSE 帧、足迹响应、期权客户端响应也直接复用生成守卫。手写校验与 silent fallback 不再作为第二套契约。
 4. **清理冗余与可选滥用**：
@@ -17,8 +17,9 @@ V2 协议的 DTO 原来分散在三处手写：主仓 `packages/core/src/data/pr
    - 可缺失字段省略键，不发送 `null`；`preClose` 保留显式 `number | null`。
 5. **Connector 全部使用生成类型**：
    - Go（GoTDX、Binance）：`internal/protocol/protocol.gen.go` 生成 `protocol` 包，HTTP 请求解码/响应构造与共享 SSE 帧均使用生成类型；内部业务模型仅作领域映射。
-   - Python（THS、MT5、BaoStock/TradingView）：`protocol_models.py` 生成本地 Pydantic v2 模型，路由请求校验、响应 envelope、Probe/Bars/Search/Calendar 以及 MT5 SSE 帧均使用生成模型。
-   - `KCQ-OptionData` 继续使用主仓期权扩展 schema 生成 `src/contracts/option.ts`。
+   - Python（THS、MT5、BaoStock/TradingView）：`protocol_models.py` 生成本地 Pydantic v2 模型，路由请求校验、响应 envelope、Probe/Bars/Search/Calendar 以及 MT5 SSE 帧均使用生成模型；实现网络控制面的 THS / BaoStock 同时生成 `connector_models.py` 校验控制面配置。
+   - `KCQ-OptionData` 继续使用主仓期权扩展与控制面 schema 生成 `src/contracts/option.ts`、`src/contracts/connector.ts`。
+   - 纯本地或原始 TCP 连接器（GoTDX、MT5）不实现控制面，不生成也不提交 connector 契约文件；`--with-connector` 仅给实现控制面的 Connector 使用。
 
 ## 生成与校验
 

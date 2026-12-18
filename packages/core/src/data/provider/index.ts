@@ -4,10 +4,29 @@ export { createMarketDataHost } from '../management/context.js'
 export type {
   MarketConnection,
   MarketDataConfiguration,
+  MarketDataContextDeps,
   MarketProviderHealth,
   MarketRegistryState,
 } from '../management/index.js'
 export { MarketDataContext } from '../management/index.js'
+export {
+  CONNECTOR_NETWORK_ENDPOINTS,
+  createHttpConnectorNetworkClient,
+  isConnectorNetworkConfig,
+  isConnectorNetworkTestResult,
+} from '../connector/index.js'
+export type {
+  ConnectorNetworkClient,
+  ConnectorNetworkConfig,
+  ConnectorNetworkTestResult,
+  ConnectorNetworkTestStage,
+  ConnectorProxyEndpoint,
+  ConnectorProxyScheme,
+  DirectConnectorNetworkConfig,
+  EnvironmentConnectorNetworkConfig,
+  HttpConnectorNetworkClientOptions,
+  ManualConnectorNetworkConfig,
+} from '../connector/index.js'
 export type {
   StreamBar,
   StreamChannel,

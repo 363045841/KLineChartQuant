@@ -4,6 +4,12 @@ import type {
   MarketDataSourceConfig,
   SourceCapabilities,
 } from '../provider/types.js'
+import type { ConnectorNetworkClient } from '../connector/types.js'
+
+/** 行情宿主可注入的外部能力；Connector 网络控制面由组合根装配。 */
+export interface MarketDataContextDeps {
+  readonly connectorNetwork?: ConnectorNetworkClient
+}
 
 /** 一个 Connector 实例；版本随生效地址变化，供请求与缓存判定身份。 */
 export interface MarketConnection {

@@ -81,6 +81,13 @@
               {{ errors[group.connection.id] }}
             </p>
 
+            <ConnectorNetworkEditor
+              v-if="group.networkConfigurable"
+              :show="show"
+              :connection-id="group.connection.id"
+              :connection-title="group.title"
+            />
+
             <ul
               class="source-providers"
               @pointerover="onProviderPointerOver($event, group.connection.id)"
@@ -139,6 +146,7 @@
   import BaseModal from '@vue-src/components/common/dialog/BaseModal.vue'
   import ModalSearchBar from '@vue-src/components/common/dialog/ModalSearchBar.vue'
   import BaseEmptyState from '@vue-src/components/common/feedback/BaseEmptyState.vue'
+  import ConnectorNetworkEditor from '@vue-src/components/market/ConnectorNetworkEditor.vue'
   import ToggleSwitch from '@vue-src/components/common/form/ToggleSwitch.vue'
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
   import SlidingHighlight from '@vue-src/components/common/SlidingHighlight.vue'

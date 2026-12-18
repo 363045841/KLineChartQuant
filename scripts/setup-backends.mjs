@@ -56,7 +56,7 @@ const BACKENDS = [
     name: 'KCQ-OptionData',
     repo: 'https://github.com/EliteOtaku/KCQ-OptionData.git',
     purpose:
-      '期权数据采集与只读服务（V2 扩展，默认端口 8095）；克隆后先在该目录运行 `pnpm install --config.minimumReleaseAge=0 && pnpm build`，再用 `pnpm dev -o` 同时启动采集循环与只读服务（可用 `KCQ_PROXY_HOST` / `KCQ_PROXY_PORT` 配置代理）',
+      '期权数据采集与只读服务（V2 扩展，默认端口 8095）；克隆后先在该目录运行 `pnpm install --config.minimumReleaseAge=0 && pnpm build`，再用 `pnpm dev -o` 同时启动采集循环与只读服务（代理通过 Connector 网络配置接口配置）',
   },
 ]
 

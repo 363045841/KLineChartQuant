@@ -7,18 +7,21 @@
 ```
 v2/
   protocol.schema.json              # V2 核心：envelope、probe、市场模型、品种、K 线、分时、交易日历、足迹、SSE 帧
+  connector.schema.json             # V2 控制面：Connector 出站网络配置与连通性测试（不属于行情 DTO）
   extensions/
     options.schema.json             # V2 期权扩展：probe、resolve、chain、metrics、iv-history
   examples/
     *.json                          # 核心协议 golden 样例
     stream/*.json                   # SSE 帧 golden 样例
     options/*.json                  # 期权扩展 golden 样例
+    connector/*.json                # 控制面网络配置与测试结果 golden 样例
 ```
 
 ## 规则
 
 - 核心协议覆盖所有前端实际消费的 V2 行情 DTO 与端点；期权属于 V2 扩展，不修改核心 `capabilities` 的必填项。
 - 扩展是加法：加字段留在 `v2`；改 envelope、改枚举语义才升 `v3`。
+- 控制面单独成文件：`connector.schema.json` 只描述 Connector 自身出站网络配置与连通性测试，不进入 `protocol.schema.json`、`probe` 或行情能力声明。
 - 生成物禁止手改。改契约只改 schema，然后重新生成。
 - 每个 DTO 同时生成 TypeScript 类型与运行时守卫；HTTP / SSE / 下拉消费端边界直接调用生成守卫，不再手写第二套字段校验。
 - `examples/` 与 schema 一起进 CI：样例必须通过校验，生成物必须无 diff；测试夹具必须通过生成守卫，否则在断言前显式失败。
@@ -55,16 +58,28 @@ v2/
 
 成功响应复用核心 `{ data, requestId }`，错误响应复用核心 `{ error, requestId }`。分页/截断一律显式：`truncated` 不静默。
 
+## 控制面端点
+
+| 方法 | 路径 | 请求 | 响应 |
+| --- | --- | --- | --- |
+| GET | `/api/v2/connector/network` | — | `SuccessEnvelope<ConnectorNetworkConfig>` |
+| PUT | `/api/v2/connector/network` | `ConnectorNetworkConfig` | `204 No Content`（Connector 持久化并热应用） |
+| POST | `/api/v2/connector/network/test` | `ConnectorNetworkConfig`（候选草稿，不落盘） | `SuccessEnvelope<ConnectorNetworkTestResult>` |
+
+`ConnectorNetworkConfig` 为按 `mode` 判别的联合：`direct`、`environment`（读取标准 `HTTP_PROXY`/`HTTPS_PROXY`/`NO_PROXY` 语义）或 `manual`（`http`/`socks5` 代理端点，无默认地址与端口）。控制面端点只允许 loopback 访问。
+
 ## 生成
 
 ```bash
 pnpm protocol:generate                         # 生成主仓 TS 契约并校验 examples
 pnpm protocol:check                            # 校验 examples + 生成物无 diff
-pnpm protocol:generate --go-out ../GoTDX-Connector/services/tdx-api/internal/protocol --go-package protocol
-pnpm protocol:generate --py-out ../KCQ-MT5-connector/mt5connector
+# 实现出站网络控制面的 Connector 追加 --with-connector 同时生成 connector 契约
+pnpm protocol:generate --go-out ../Binance-Connector/internal/protocol --go-package protocol --with-connector
+pnpm protocol:generate --py-out ../KCQ-THS-connector/app --with-connector
 ```
 
-- 核心 TS 输出到 `packages/core/src/data/provider/protocol/generated.ts`；期权扩展输出到 `packages/plot-contracts/src/generated/options.ts`。两个文件都包含类型与运行时守卫，禁止手改。
-- 所有 5 个行情 connector 的生成物均由上述命令写入各自仓库：Go 使用固定版本 `go-jsonschema`，Python 使用固定版本 `datamodel-code-generator`（Pydantic v2）。
+- 核心 TS 输出到 `packages/core/src/data/provider/protocol/generated.ts`；控制面 TS 输出到 `packages/core/src/data/connector/generated.ts`；期权扩展输出到 `packages/plot-contracts/src/generated/options.ts`。生成文件都包含类型与运行时守卫，禁止手改。
+- 核心协议生成物写入所有行情 connector：Go 使用固定版本 `go-jsonschema`（`protocol.gen.go`），Python 使用固定版本 `datamodel-code-generator`（Pydantic v2，`protocol_models.py`）。
+- `connector.gen.go` / `connector_models.py` 仅在显式传入 `--with-connector` 时生成，供实现网络控制面的 Connector 使用；纯本地或原始 TCP 连接器（GoTDX、MT5）不生成。`KCQ-OptionData` 由本仓 `scripts/generate-contract.mjs` 生成期权与控制面契约（`src/contracts/option.ts`、`src/contracts/connector.ts`）。
 - `--check` 会同时校验 TS / Go / Python 生成物；工具缺失或版本缺失时命令显式失败。
 - CI 跑 `pnpm protocol:check`，生成物有 diff 即失败。

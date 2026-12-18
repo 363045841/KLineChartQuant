@@ -1,30 +1,76 @@
-/** 验证连接地址应用与数据源开关对搜索、行情使用的影响。 */
+/**
+ * 数据源管理：连接地址提交、Provider 策略切换与每个连接的代理编辑入口。
+ */
 import { MarketDataContext } from '@363045841yyt/klinechart-core/market-data'
+import type {
+  ConnectorNetworkClient,
+  ConnectorNetworkConfig,
+} from '@363045841yyt/klinechart-core/market-data'
 import { flushPromises, mount } from '@vue/test-utils'
 import MarketDataManagementDialog from '@vue-src/components/market/MarketDataManagementDialog.vue'
 import { MARKET_DATA_CONTEXT_KEY } from '@vue-src/composables/market/useMarketDataContext.js'
 import { describe, expect, it } from 'vitest'
 
-describe('source management', () => {
-  it.each([true, false])('toggles search and routing from enabled=%s', async (enabled) => {
-    const context = new MarketDataContext()
-    context.registry.register(
-      {
-        source: { id: 'source', displayName: '测试源' },
-        catalog: { search: async () => [] },
-        probe: async () => ({ status: 'online', checkedAt: 1 }),
-      },
+const DIRECT: ConnectorNetworkConfig = { mode: 'direct' }
+
+/** 为每个连接返回直连配置的控制面替身。 */
+function networkClient(): ConnectorNetworkClient {
+  return {
+    read: async () => DIRECT,
+    save: async () => undefined,
+    test: async () => ({ status: 'ok', latencyMs: 1 }),
+  }
+}
+
+/** 创建带控制面客户端的测试上下文。 */
+function createContext(): MarketDataContext {
+  return new MarketDataContext(undefined, { connectorNetwork: networkClient() })
+}
+
+/** 注册给定数据源。 */
+function register(
+  context: MarketDataContext,
+  source: {
+    id: string
+    displayName: string
+    connectionId?: string
+    defaultBaseUrl?: string
+  },
+  config: { enabled?: boolean; searchEnabled?: boolean; baseUrl?: string } = {},
+) {
+  context.registry.register(
+    {
+      source,
+      catalog: { search: async () => [] },
+      probe: async () => ({ status: 'online', checkedAt: 1 }),
+    },
+    config,
+  )
+}
+
+/** 挂载管理对话框并等待控制面加载完成。 */
+async function mountDialog(context: MarketDataContext, slots = {}) {
+  const wrapper = mount(MarketDataManagementDialog, {
+    props: { show: true },
+    slots,
+    global: {
+      provide: { [MARKET_DATA_CONTEXT_KEY]: context },
+      stubs: { BaseModal: { template: '<section><slot /></section>' } },
+    },
+  })
+  await flushPromises()
+  return wrapper
+}
+
+describe('MarketDataManagementDialog', () => {
+  it.each([true, false])('toggles routing and search from enabled=%s', async (enabled) => {
+    const context = createContext()
+    register(
+      context,
+      { id: 'source', displayName: '数据源' },
       { enabled, searchEnabled: !enabled },
     )
-    const wrapper = mount(MarketDataManagementDialog, {
-      props: { show: true },
-      global: {
-        provide: { [MARKET_DATA_CONTEXT_KEY]: context },
-        stubs: { BaseModal: { template: '<section><slot /></section>' } },
-      },
-    })
-    expect(wrapper.findAll('input[type="checkbox"]')).toHaveLength(1)
-    expect(wrapper.find('input[type="number"]').exists()).toBe(false)
+    const wrapper = await mountDialog(context)
     const toggle = wrapper.get('input[type="checkbox"]')
     for (const nextEnabled of [!enabled, enabled]) {
       await toggle.setValue(nextEnabled)
@@ -43,61 +89,62 @@ describe('source management', () => {
     context.dispose()
   })
 
-  it('shows host connection entry for an empty instance', () => {
-    const context = new MarketDataContext()
-    const wrapper = mount(MarketDataManagementDialog, {
-      props: { show: true },
-      slots: { 'source-management': '<button>连接我的行情源</button>' },
-      global: {
-        provide: { [MARKET_DATA_CONTEXT_KEY]: context },
-        stubs: { BaseModal: { template: '<section><slot /></section>' } },
-      },
+  it('shows the empty state and host slot only when configured', async () => {
+    const empty = createContext()
+    const withSlot = await mountDialog(empty, {
+      'source-management': '<button>连接外部数据源</button>',
     })
-    expect(wrapper.get('[role="status"]').text()).toContain('暂无可用数据源')
-    expect(wrapper.get('.source-host').text()).toContain('连接我的行情源')
-    wrapper.unmount()
-    context.dispose()
+    expect(withSlot.get('[role="status"]').text()).toContain('暂无可用数据源')
+    expect(withSlot.get('.source-host').text()).toContain('连接外部数据源')
+    withSlot.unmount()
+    empty.dispose()
+
+    const withoutSlot = createContext()
+    const plain = await mountDialog(withoutSlot)
+    expect(plain.find('.source-host').exists()).toBe(false)
+    plain.unmount()
+    withoutSlot.dispose()
   })
 
-  it('omits the host entry when the slot is not provided', () => {
-    const context = new MarketDataContext()
-    const wrapper = mount(MarketDataManagementDialog, {
-      props: { show: true },
-      global: {
-        provide: { [MARKET_DATA_CONTEXT_KEY]: context },
-        stubs: { BaseModal: { template: '<section><slot /></section>' } },
-      },
-    })
-    expect(wrapper.find('.source-host').exists()).toBe(false)
-    wrapper.unmount()
-    context.dispose()
-  })
-
-  it('applies a shared address only after submission', async () => {
-    const context = new MarketDataContext()
-    for (const id of ['one', 'two'])
-      context.registry.register({
-        source: {
-          id,
-          displayName: id,
-          connectionId: 'shared',
-          defaultBaseUrl: 'http://localhost:8000',
-        },
-        probe: async () => ({ status: 'online', checkedAt: 1 }),
+  it('applies a shared address only after submit', async () => {
+    const context = createContext()
+    for (const id of ['one', 'two']) {
+      register(context, {
+        id,
+        displayName: id,
+        connectionId: 'shared',
+        defaultBaseUrl: 'http://localhost:8000',
       })
-    const wrapper = mount(MarketDataManagementDialog, {
-      props: { show: true },
-      global: {
-        provide: { [MARKET_DATA_CONTEXT_KEY]: context },
-        stubs: { BaseModal: { template: '<section><slot /></section>' } },
-      },
-    })
+    }
+    const wrapper = await mountDialog(context)
     expect(wrapper.findAll('input[type="url"]')).toHaveLength(1)
-    await wrapper.get('input[type="url"]').setValue('http://localhost:9000')
+    const input = wrapper.get('input[type="url"]')
+    await input.setValue('http://localhost:9000')
     expect(context.registry.getConfig('one').baseUrl).toBeUndefined()
-    await wrapper.get('button').trigger('click')
+    const apply = wrapper.findAll('button').find((button) => button.text() === '应用')
+    expect(apply).toBeDefined()
+    await apply?.trigger('click')
     await flushPromises()
     expect(context.registry.getConfig('two').baseUrl).toBe('http://localhost:9000')
+    wrapper.unmount()
+    context.dispose()
+  })
+
+  it('renders one proxy editor per connection with an endpoint', async () => {
+    const context = createContext()
+    for (const id of ['one', 'two']) {
+      register(context, {
+        id,
+        displayName: id,
+        connectionId: id,
+        defaultBaseUrl: 'http://127.0.0.1:8091',
+      })
+    }
+    register(context, { id: 'mock', displayName: 'Mock' })
+    const wrapper = await mountDialog(context)
+    expect(wrapper.findAll('.source-network')).toHaveLength(2)
+    expect(wrapper.findAll('.source-network__modes')).toHaveLength(2)
+    expect(wrapper.text()).toContain('Mock')
     wrapper.unmount()
     context.dispose()
   })

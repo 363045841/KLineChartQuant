@@ -34,6 +34,8 @@ interface MarketConnectionGroup {
   title: string
   shared: boolean
   editable: boolean
+  /** 连接是否有可访问的 Connector 端点；本地模拟源没有端点，不展示网络代理设置。 */
+  networkConfigurable: boolean
   providers: MarketProviderView[]
 }
 
@@ -85,6 +87,8 @@ export function useMarketDataManagement() {
           title: providers.map((provider) => provider.source.displayName).join(' / '),
           shared: providers.length > 1,
           editable: connection.editable && connection.defaultBaseUrl !== undefined,
+          networkConfigurable:
+            (connection.baseUrl ?? connection.defaultBaseUrl) !== undefined,
           providers: providers.map((provider) => {
             const policy = state.value.policies.get(provider.source.id)
             return {

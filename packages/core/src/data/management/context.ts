@@ -11,6 +11,8 @@ import { createRegisteredDataSource } from '../provider/impl/registeredDataSourc
 import { INSTRUMENT_LOOKUP_CANDIDATE_LIMIT } from '../provider/instrumentSearch.js'
 import { MarketDataProviderRegistry } from '../provider/registry.js'
 import type { MarketDataSource } from '../provider/types.js'
+import type { ConnectorNetworkConfig } from '../connector/types.js'
+import type { MarketDataContextDeps } from './types.js'
 import { createStreamHub } from '../stream/impl/hub.js'
 import type { StreamHub } from '../stream/types.js'
 import type { MarketDataConfiguration } from './types.js'
@@ -60,7 +62,10 @@ export class MarketDataContext {
   /** 宿主共享的实时连接注册表；图表与自选共用同一份连接。 */
   readonly stream: StreamHub
 
-  constructor(readonly registry = new MarketDataProviderRegistry()) {
+  constructor(
+    readonly registry = new MarketDataProviderRegistry(),
+    private readonly deps: MarketDataContextDeps = {},
+  ) {
     this.health = new MarketDataHealth(registry)
     this.stream = createStreamHub({
       createTransport: (request, handlers) => {
@@ -140,6 +145,51 @@ export class MarketDataContext {
     this.stream.dispose()
     for (const unregister of this.registrations) unregister()
     this.health.dispose()
+  }
+
+  /** 取 Connector 控制面客户端；未装配时显式失败，不猜测宿主 fetch。 */
+  private connectorNetworkClient() {
+    if (this.disposed)
+      throw new KLineChartError(GENERIC_ERROR_CODES.DISPOSED, 'Market data host is disposed')
+    const client = this.deps.connectorNetwork
+    if (!client)
+      throw new KLineChartError(
+        GENERIC_ERROR_CODES.INVALID_STATE,
+        'Connector network client is not configured',
+      )
+    return client
+  }
+
+  /** 解析连接的有效地址；Connector 控制面与数据面共用同一个连接地址。 */
+  private connectionBaseUrl(connectionId: string): string {
+    const connection = this.registry.state.peek().connections.get(connectionId)
+    if (!connection)
+      throw new KLineChartError(
+        GENERIC_ERROR_CODES.NOT_REGISTERED,
+        `Unknown connection: ${connectionId}`,
+      )
+    const baseUrl = connection.baseUrl ?? connection.defaultBaseUrl
+    if (baseUrl === undefined)
+      throw new KLineChartError(
+        GENERIC_ERROR_CODES.INVALID_STATE,
+        `Connection has no base URL: ${connectionId}`,
+      )
+    return baseUrl
+  }
+
+  /** 读取指定连接的 Connector 出站网络配置。 */
+  readConnectorNetwork(connectionId: string, signal?: AbortSignal) {
+    return this.connectorNetworkClient().read(this.connectionBaseUrl(connectionId), signal)
+  }
+
+  /** 保存指定连接的 Connector 出站网络配置；Connector 负责持久化与热应用。 */
+  saveConnectorNetwork(connectionId: string, config: ConnectorNetworkConfig, signal?: AbortSignal) {
+    return this.connectorNetworkClient().save(this.connectionBaseUrl(connectionId), config, signal)
+  }
+
+  /** 用候选配置测试指定连接的出站连通性。 */
+  testConnectorNetwork(connectionId: string, config: ConnectorNetworkConfig, signal?: AbortSignal) {
+    return this.connectorNetworkClient().test(this.connectionBaseUrl(connectionId), config, signal)
   }
 }
 
