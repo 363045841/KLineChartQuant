@@ -117,7 +117,7 @@ describe('createHttpConnectorNetworkClient', () => {
       'network failure',
       (): Promise<Response> => Promise.reject(new TypeError('fetch failed')),
       false,
-      ERROR_CODES.FETCH_FAILED,
+      ERROR_CODES.CONNECTOR_UNREACHABLE,
     ],
     [
       'caller abort',

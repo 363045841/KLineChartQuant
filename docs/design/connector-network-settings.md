@@ -10,7 +10,7 @@
 2. **连接对象拥有配置**：Connector 在自己的数据目录原子写入 `network.json`，在进程内替换网络快照并重建上游连接；前端与 Electron 主进程都不持有代理状态。桌面端不再注入代理环境变量或模板，只负责进程生命周期。
 3. **显式三态与无预置代理**：`ConnectorNetworkConfig` 是按 `mode` 判别的联合：`direct`、`environment`（标准 `HTTP_PROXY`/`HTTPS_PROXY`/`NO_PROXY` 语义）、`manual`（`http`/`socks5` 端点）。缺省为 `direct`；发行版不预置地址与端口；`manual` 失败不回退直连。配置文件缺省时构造为 `direct`（直连）；`environment` 仅在显式选择时生效。
 4. **全出站通道走同一工厂**：Connector 的 REST、SSE、WebSocket、归档下载都从当前网络快照构造传输；`PUT` 校验、落盘并热应用，`test` 使用候选草稿访问真实上游只读端点并按 `proxy-connect` / `proxy-handshake` / `upstream` 报告失败阶段。
-5. **统一入口与单一客户端**：前端数据层的 `ConnectorNetworkClient` 按连接有效 `baseUrl` 调用控制面，由 Host 注入 fetch；数据源管理面板每个连接渲染同一编辑器，支持三态、草稿测试与保存后刷新健康状态。代理配置不进入 localStorage 的 `MarketDataConfiguration`。
+5. **单一入口与 Connector 唯一事实来源**：前端数据层的 `ConnectorNetworkClient` 按连接有效 `baseUrl` 调用控制面，由 Host 注入 fetch；代理配置只在 Connector 的 `network.json` 中持久化，前端不读写 localStorage 或缓存副本。数据源管理面板为有 Connector 端点的连接渲染折叠式代理面板，默认折叠且折叠状态不持久化；首次展开才读取控制面，请求未返回时不渲染加载中间态、成功直接显示已保存配置，404 显式区分“不提供代理设置”，传输未拿到响应（`CONNECTOR_UNREACHABLE`）时保持展开并显示中性“连接器未连接”与重试、不报“代理设置不可用”，其他失败保留错误与重试；折叠只由用户操作控制。保存成功后 Connector 热应用并刷新该连接下 Provider 的健康状态。
 6. **控制面安全**：控制端点只接受 loopback 请求，不纳入公开演示页的 CORS 白名单。
 7. **期权服务双进程**：`serve` 暴露控制接口并持有 `network.json`，`collect-options` 每轮采集显式读取同一配置；两侧共用同一份网络配置与 HTTP 传输模块。
 

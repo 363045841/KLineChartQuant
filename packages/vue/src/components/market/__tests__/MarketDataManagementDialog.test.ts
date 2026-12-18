@@ -1,15 +1,17 @@
 /**
- * 数据源管理：连接地址提交、Provider 策略切换与每个连接的代理编辑入口。
+ * 数据源管理：连接地址提交、Provider 策略切换与折叠式代理编辑入口。
  */
+import { ERROR_CODES, KLineChartError } from '@363045841yyt/klinechart-core'
 import { MarketDataContext } from '@363045841yyt/klinechart-core/market-data'
 import type {
   ConnectorNetworkClient,
   ConnectorNetworkConfig,
+  MarketDataProvider,
 } from '@363045841yyt/klinechart-core/market-data'
 import { flushPromises, mount } from '@vue/test-utils'
 import MarketDataManagementDialog from '@vue-src/components/market/MarketDataManagementDialog.vue'
 import { MARKET_DATA_CONTEXT_KEY } from '@vue-src/composables/market/useMarketDataContext.js'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 const DIRECT: ConnectorNetworkConfig = { mode: 'direct' }
 
@@ -23,8 +25,8 @@ function networkClient(): ConnectorNetworkClient {
 }
 
 /** 创建带控制面客户端的测试上下文。 */
-function createContext(): MarketDataContext {
-  return new MarketDataContext(undefined, { connectorNetwork: networkClient() })
+function createContext(network: ConnectorNetworkClient = networkClient()): MarketDataContext {
+  return new MarketDataContext(undefined, { connectorNetwork: network })
 }
 
 /** 注册给定数据源。 */
@@ -37,25 +39,26 @@ function register(
     defaultBaseUrl?: string
   },
   config: { enabled?: boolean; searchEnabled?: boolean; baseUrl?: string } = {},
+  probe: MarketDataProvider['probe'] = async () => ({ status: 'online', checkedAt: 1 }),
 ) {
   context.registry.register(
     {
       source,
       catalog: { search: async () => [] },
-      probe: async () => ({ status: 'online', checkedAt: 1 }),
+      probe,
     },
     config,
   )
 }
 
-/** 挂载管理对话框并等待控制面加载完成。 */
+/** 挂载管理对话框并等待初始刷新完成。 */
 async function mountDialog(context: MarketDataContext, slots = {}) {
   const wrapper = mount(MarketDataManagementDialog, {
     props: { show: true },
     slots,
     global: {
       provide: { [MARKET_DATA_CONTEXT_KEY]: context },
-      stubs: { BaseModal: { template: '<section><slot /></section>' } },
+      stubs: { BaseModal: { template: '<section><slot name="tabs" /><slot /></section>' } },
     },
   })
   await flushPromises()
@@ -130,21 +133,67 @@ describe('MarketDataManagementDialog', () => {
     context.dispose()
   })
 
-  it('renders one proxy editor per connection with an endpoint', async () => {
-    const context = createContext()
-    for (const id of ['one', 'two']) {
+  it('renders one collapsed proxy panel per connection with an endpoint and reads lazily', async () => {
+    const read = vi.fn(async (): Promise<ConnectorNetworkConfig> => DIRECT)
+    const context = createContext({
+      read,
+      save: async () => undefined,
+      test: async () => ({ status: 'ok', latencyMs: 1 }),
+    })
+    for (const [id, port] of [
+      ['one', 8091],
+      ['two', 8092],
+    ] as const) {
       register(context, {
         id,
         displayName: id,
         connectionId: id,
-        defaultBaseUrl: 'http://127.0.0.1:8091',
+        defaultBaseUrl: `http://127.0.0.1:${port}`,
       })
     }
     register(context, { id: 'mock', displayName: 'Mock' })
     const wrapper = await mountDialog(context)
     expect(wrapper.findAll('.source-network')).toHaveLength(2)
-    expect(wrapper.findAll('.source-network__modes')).toHaveLength(2)
+    expect(wrapper.findAll('.source-network__content')).toHaveLength(0)
+    expect(read).not.toHaveBeenCalled()
     expect(wrapper.text()).toContain('Mock')
+
+    await wrapper.get('.source-network__toggle').trigger('click')
+    await flushPromises()
+    expect(read).toHaveBeenCalledTimes(1)
+    expect(read).toHaveBeenCalledWith('http://127.0.0.1:8091', undefined)
+    expect(wrapper.findAll('.source-network__content')).toHaveLength(1)
+    wrapper.unmount()
+    context.dispose()
+  })
+
+  it('keeps the proxy entry independent of provider probe failures', async () => {
+    const read = vi.fn(async (): Promise<ConnectorNetworkConfig> => DIRECT)
+    const context = createContext({
+      read,
+      save: async () => undefined,
+      test: async () => ({ status: 'ok', latencyMs: 1 }),
+    })
+    register(
+      context,
+      {
+        id: 'source',
+        displayName: '源',
+        connectionId: 'conn',
+        defaultBaseUrl: 'http://127.0.0.1:8091',
+      },
+      {},
+      async () => {
+        throw new KLineChartError(ERROR_CODES.CONNECTOR_UNREACHABLE, 'Failed to fetch')
+      },
+    )
+    const wrapper = await mountDialog(context)
+    expect(wrapper.find('.source-network').exists()).toBe(true)
+    expect(read).not.toHaveBeenCalled()
+    await wrapper.get('.source-network__toggle').trigger('click')
+    await flushPromises()
+    expect(read).toHaveBeenCalledTimes(1)
+    expect(wrapper.find('[data-network-mode]').exists()).toBe(true)
     wrapper.unmount()
     context.dispose()
   })

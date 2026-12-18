@@ -77,6 +77,8 @@ export type KLineChartErrorCode =
   | 'ALERT_INVALID_POLICY'
   // scene / chart-controller / framework adapter wiring
   | 'CONTROLLER_CONFIG_INVALID'
+  // 数据源端点未返回任何响应（连接失败或超时），与上游业务离线分离
+  | 'CONNECTOR_UNREACHABLE'
   // data-fetcher (gotdx / baostock / tradingview)
   | 'FETCH_FAILED'
   // 数据源明确不支持请求能力，可由行情流转层处理
@@ -197,6 +199,7 @@ export function isKLineChartError(value: unknown, code?: KLineChartErrorCode): b
 // 数据获取错误码具名常量，供协议与流转层引用，避免散落字符串字面量。
 // 用 as const satisfies 而非类型注解，保留字面量类型以支持 error.code 的收窄比较。
 export const ERROR_CODES = {
+  CONNECTOR_UNREACHABLE: 'CONNECTOR_UNREACHABLE',
   FETCH_FAILED: 'FETCH_FAILED',
   FETCH_ABORTED: 'FETCH_ABORTED',
   UNSUPPORTED_CAPABILITY: 'UNSUPPORTED_CAPABILITY',
@@ -205,6 +208,7 @@ export const ERROR_CODES = {
 
 // ERROR_CODES 的键名集合，保证键与值一一对应。
 type FetchErrorCodeName =
+  | 'CONNECTOR_UNREACHABLE'
   | 'FETCH_FAILED'
   | 'FETCH_ABORTED'
   | 'UNSUPPORTED_CAPABILITY'

@@ -1,140 +1,165 @@
 <!--
-  单个连接的网络代理设置：直连、代理服务器、环境变量三种模式，连通性测试与保存。
-  配置由 Connector 持久化，组件只在挂载和重试时读取。
+  单个连接的网络代理设置：默认折叠，首次展开时读取 Connector 的持久化配置。
+  折叠状态只保留在当前组件实例内，不记忆、不持久化。
 -->
 <template>
   <section class="source-network" :aria-label="`${connectionTitle} 网络代理`">
-    <p v-if="network.phase === 'loading'" class="source-network__state">正在读取网络代理配置…</p>
-    <p v-else-if="network.phase === 'unsupported'" class="source-network__state">
-      此连接器不提供代理设置
-    </p>
-    <div v-else-if="network.phase === 'unavailable'" class="source-network__state-row">
-      <span class="source-network__state source-network__state--error">
-        代理设置不可用：{{ network.message }}
-      </span>
-      <BaseButton size="sm" @click="reload">重试</BaseButton>
-    </div>
-    <template v-else>
-      <header class="source-network__header">
-        <div class="source-network__heading">
+    <header class="source-network__header">
+      <div class="source-network__heading">
+        <button
+          type="button"
+          class="source-network__toggle"
+          :aria-expanded="expanded"
+          :aria-controls="contentId"
+          @click="toggle"
+        >
+          <IconChevronDown
+            class="source-network__chevron"
+            :class="{ 'is-expanded': expanded }"
+            aria-hidden="true"
+          />
           <span class="source-network__title">网络代理</span>
-          <span v-if="network.dirty" class="source-network__badge">未保存</span>
-        </div>
-        <div class="source-network__modes" role="group" :aria-label="`${connectionTitle} 代理模式`">
-          <BaseButton
-            v-for="option in MODE_OPTIONS"
-            :key="option.value"
-            variant="chip"
-            :data-network-mode="option.value"
-            :aria-pressed="network.draft.mode === option.value"
-            :disabled="network.busy !== 'idle'"
-            @click="setMode(option.value)"
-          >
-            {{ option.label }}
-          </BaseButton>
-        </div>
-      </header>
-
-      <div v-if="network.draft.mode === 'manual'" class="source-network__manual">
-        <BaseField class="source-network__field source-network__field--scheme" label="协议" v-slot="{ controlAttrs }">
-          <DropMenu
-            class="source-network__scheme"
-            trigger-variant="field"
-            :trigger-id="controlAttrs.id"
-            :label="`${connectionTitle} 代理协议`"
-            :groups="schemeGroups"
-            :tooltip="false"
-            :disabled="network.busy !== 'idle'"
-            @select="onSchemeSelect"
-          >
-            <template #trigger>
-              <span class="selection-menu__value">{{ schemeLabel }}</span>
-              <IconChevronDown class="selection-menu__chevron" aria-hidden="true" />
-            </template>
-          </DropMenu>
-        </BaseField>
-        <BaseField class="source-network__field source-network__field--host" label="代理服务器" v-slot="{ controlAttrs }">
-          <BaseInput
-            v-bind="controlAttrs"
-            :model-value="network.draft.host"
-            live
-            type="text"
-            inputmode="url"
-            autocomplete="off"
-            spellcheck="false"
-            placeholder="主机名或 IP"
-            :aria-label="`${connectionTitle} 代理服务器`"
-            :disabled="network.busy !== 'idle'"
-            @update:model-value="setHost"
-          />
-        </BaseField>
-        <BaseField class="source-network__field source-network__field--port" label="端口" v-slot="{ controlAttrs }">
-          <BaseInput
-            v-bind="controlAttrs"
-            :model-value="network.draft.port"
-            live
-            type="text"
-            inputmode="numeric"
-            autocomplete="off"
-            placeholder="1–65535"
-            :aria-label="`${connectionTitle} 代理端口`"
-            :disabled="network.busy !== 'idle'"
-            @update:model-value="setPort"
-          />
-        </BaseField>
+        </button>
+        <span v-if="network?.phase === 'ready' && network.dirty" class="source-network__badge">
+          未保存
+        </span>
       </div>
-      <div v-else class="source-network__description">
-        <p class="source-network__description-text">
-          {{ MODE_DESCRIPTIONS[network.draft.mode] }}
-        </p>
-        <pre
-          v-if="network.draft.mode === 'environment'"
-          class="source-network__example"
-          aria-label="环境变量示例"
-        ><code>{{ ENV_PROXY_EXAMPLE }}</code></pre>
+      <div
+        v-if="expanded && network?.phase === 'ready'"
+        class="source-network__modes"
+        role="group"
+        :aria-label="`${connectionTitle} 代理模式`"
+      >
+        <BaseButton
+          v-for="option in MODE_OPTIONS"
+          :key="option.value"
+          variant="chip"
+          :data-network-mode="option.value"
+          :aria-pressed="network.draft.mode === option.value"
+          :disabled="network.busy !== 'idle'"
+          @click="setMode(option.value)"
+        >
+          {{ option.label }}
+        </BaseButton>
       </div>
+    </header>
 
-      <footer class="source-network__footer">
-        <div class="source-network__feedback" aria-live="polite">
-          <p v-if="network.error" class="source-network__message source-network__message--error" role="alert">
-            {{ network.error }}
+    <div v-if="expanded && network" :id="contentId" class="source-network__content">
+      <p v-if="network.phase === 'unsupported'" class="source-network__state">
+        此连接器不提供代理设置
+      </p>
+      <div v-else-if="network.phase === 'unreachable'" class="source-network__state-row">
+        <span class="source-network__state">连接器未连接</span>
+        <BaseButton size="sm" @click="reload">重试</BaseButton>
+      </div>
+      <div v-else-if="network.phase === 'unavailable'" class="source-network__state-row">
+        <span class="source-network__state source-network__state--error">
+          读取代理设置失败：{{ network.message }}
+        </span>
+        <BaseButton size="sm" @click="reload">重试</BaseButton>
+      </div>
+      <template v-else>
+        <div v-if="network.draft.mode === 'manual'" class="source-network__manual">
+          <BaseField class="source-network__field source-network__field--scheme" label="协议" v-slot="{ controlAttrs }">
+            <DropMenu
+              class="source-network__scheme"
+              trigger-variant="field"
+              :trigger-id="controlAttrs.id"
+              :label="`${connectionTitle} 代理协议`"
+              :groups="schemeGroups"
+              :tooltip="false"
+              :disabled="network.busy !== 'idle'"
+              @select="onSchemeSelect"
+            >
+              <template #trigger>
+                <span class="selection-menu__value">{{ schemeLabel }}</span>
+                <IconChevronDown class="selection-menu__chevron" aria-hidden="true" />
+              </template>
+            </DropMenu>
+          </BaseField>
+          <BaseField class="source-network__field source-network__field--host" label="代理服务器" v-slot="{ controlAttrs }">
+            <BaseInput
+              v-bind="controlAttrs"
+              :model-value="network.draft.host"
+              live
+              type="text"
+              inputmode="url"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="主机名或 IP"
+              :aria-label="`${connectionTitle} 代理服务器`"
+              :disabled="network.busy !== 'idle'"
+              @update:model-value="setHost"
+            />
+          </BaseField>
+          <BaseField class="source-network__field source-network__field--port" label="端口" v-slot="{ controlAttrs }">
+            <BaseInput
+              v-bind="controlAttrs"
+              :model-value="network.draft.port"
+              live
+              type="text"
+              inputmode="numeric"
+              autocomplete="off"
+              placeholder="1–65535"
+              :aria-label="`${connectionTitle} 代理端口`"
+              :disabled="network.busy !== 'idle'"
+              @update:model-value="setPort"
+            />
+          </BaseField>
+        </div>
+        <div v-else class="source-network__description">
+          <p class="source-network__description-text">
+            {{ MODE_DESCRIPTIONS[network.draft.mode] }}
           </p>
-          <p
-            v-else-if="network.test.kind === 'error'"
-            class="source-network__message source-network__message--error"
-            role="status"
-          >
-            测试失败：{{ network.test.message }}
-          </p>
-          <template v-else-if="network.test.kind === 'result'">
-            <span
-              v-if="network.test.result.status === 'ok'"
-              class="source-network__pill source-network__pill--ok"
+          <pre
+            v-if="network.draft.mode === 'environment'"
+            class="source-network__example"
+            aria-label="环境变量示例"
+          ><code>{{ ENV_PROXY_EXAMPLE }}</code></pre>
+        </div>
+
+        <footer class="source-network__footer">
+          <div class="source-network__feedback" aria-live="polite">
+            <p v-if="network.error" class="source-network__message source-network__message--error" role="alert">
+              {{ network.error }}
+            </p>
+            <p
+              v-else-if="network.test.kind === 'error'"
+              class="source-network__message source-network__message--error"
               role="status"
             >
-              <span class="source-network__dot" aria-hidden="true" />
-              正常 · {{ network.test.result.latencyMs }}ms
-            </span>
-            <span v-else class="source-network__message source-network__message--error" role="status">
-              测试失败（{{ stageLabel(network.test.result.stage) }}）：{{ network.test.result.message }}
-            </span>
-          </template>
-        </div>
-        <div class="source-network__actions">
-          <BaseButton size="sm" :disabled="network.busy !== 'idle'" @click="test">
-            {{ network.busy === 'testing' ? '测试中…' : '测试连通性' }}
-          </BaseButton>
-          <BaseButton
-            size="sm"
-            variant="primary"
-            :disabled="!network.dirty || network.busy !== 'idle'"
-            @click="save"
-          >
-            {{ network.busy === 'saving' ? '保存中…' : '保存' }}
-          </BaseButton>
-        </div>
-      </footer>
-    </template>
+              测试失败：{{ network.test.message }}
+            </p>
+            <template v-else-if="network.test.kind === 'result'">
+              <span
+                v-if="network.test.result.status === 'ok'"
+                class="source-network__pill source-network__pill--ok"
+                role="status"
+              >
+                <span class="source-network__dot" aria-hidden="true" />
+                正常 · {{ network.test.result.latencyMs }}ms
+              </span>
+              <span v-else class="source-network__message source-network__message--error" role="status">
+                测试失败（{{ stageLabel(network.test.result.stage) }}）：{{ network.test.result.message }}
+              </span>
+            </template>
+          </div>
+          <div class="source-network__actions">
+            <BaseButton size="sm" :disabled="network.busy !== 'idle'" @click="test">
+              {{ network.busy === 'testing' ? '测试中…' : '测试连通性' }}
+            </BaseButton>
+            <BaseButton
+              size="sm"
+              variant="primary"
+              :disabled="!network.dirty || network.busy !== 'idle'"
+              @click="save"
+            >
+              {{ network.busy === 'saving' ? '保存中…' : '保存' }}
+            </BaseButton>
+          </div>
+        </footer>
+      </template>
+    </div>
   </section>
 </template>
 
@@ -155,7 +180,7 @@
   import '@vue-src/components/common/form/form-control.css'
   import '@vue-src/components/common/menu/selection-menu.css'
   import { IconChevronDown } from '@vue-src/icons/index.js'
-  import { computed, watch } from 'vue'
+  import { computed, ref, useId, watch } from 'vue'
 
   const props = defineProps<{
     show: boolean
@@ -190,16 +215,22 @@
     'NO_PROXY=localhost,.internal.example',
   ].join('\n')
 
-  const { networkState, loadNetwork, resetNetworks, updateDraft, saveNetwork, testNetwork } =
-    useConnectorNetworkSettings()
-
-  const network = computed(() => networkState(props.connectionId))
+  const {
+    state: network,
+    load,
+    reset,
+    updateDraft,
+    save: saveNetwork,
+    test: testNetwork,
+  } = useConnectorNetworkSettings()
+  const expanded = ref(false)
+  const contentId = `source-network-content-${useId()}`
   const stageLabel = networkTestStageLabel
 
   /** 协议下拉项：当前草稿协议作为唯一选中项。 */
   const schemeGroups = computed<readonly DropMenuGroup[]>(() => {
     const current = network.value
-    if (current.phase !== 'ready') return []
+    if (current?.phase !== 'ready') return []
     return [
       {
         id: 'scheme',
@@ -217,14 +248,14 @@
   /** 触发按钮展示的当前协议名称。 */
   const schemeLabel = computed(() => {
     const current = network.value
-    return current.phase === 'ready' ? SCHEME_LABELS[current.draft.scheme] : ''
+    return current?.phase === 'ready' ? SCHEME_LABELS[current.draft.scheme] : ''
   })
 
   /** 仅在草稿就绪时基于现有字段合并变更。 */
   function patchDraft(patch: Partial<ConnectorNetworkDraft>): void {
     const current = network.value
-    if (current.phase !== 'ready') return
-    updateDraft(props.connectionId, { ...current.draft, ...patch })
+    if (current?.phase !== 'ready') return
+    updateDraft({ ...current.draft, ...patch })
   }
 
   function setMode(mode: ConnectorNetworkMode): void {
@@ -243,8 +274,14 @@
     if (isConnectorProxyScheme(itemId)) patchDraft({ scheme: itemId })
   }
 
+  /** 展开时才首次读取 Connector 配置；折叠后再展开复用内存结果。 */
+  function toggle(): void {
+    expanded.value = !expanded.value
+    if (expanded.value && network.value === null) void load(props.connectionId)
+  }
+
   function reload(): void {
-    void loadNetwork(props.connectionId)
+    void load(props.connectionId)
   }
 
   function save(): void {
@@ -255,12 +292,12 @@
     void testNetwork(props.connectionId)
   }
 
-  // 每次打开面板或切换连接都从 Connector 重新读取；关闭时丢弃未保存草稿。
+  // 重新打开面板或切换连接回到默认折叠，并丢弃上次内存草稿。
   watch(
     () => `${props.show}:${props.connectionId}`,
     () => {
-      resetNetworks()
-      if (props.show) void loadNetwork(props.connectionId)
+      expanded.value = false
+      reset()
     },
     { immediate: true },
   )
@@ -276,6 +313,75 @@
     border: 1px solid var(--klc-color-ui-border);
     border-radius: 10px;
     background: color-mix(in srgb, var(--klc-color-ui-control-background) 35%, transparent);
+  }
+
+  .source-network__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--klc-space-8, 8px);
+  }
+
+  .source-network__heading {
+    display: flex;
+    align-items: center;
+    gap: var(--klc-space-8, 8px);
+    min-width: 0;
+  }
+
+  .source-network__toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .source-network__toggle:focus-visible {
+    outline: 2px solid var(--klc-color-ui-text);
+    outline-offset: 2px;
+  }
+
+  .source-network__chevron {
+    flex: 0 0 auto;
+    width: 14px;
+    height: 14px;
+    color: var(--klc-color-ui-muted);
+    transform: rotate(-90deg);
+    transition: transform var(--klc-motion-dur-fast, 120ms) var(--klc-motion-ease-out, ease);
+  }
+
+  .source-network__chevron.is-expanded {
+    transform: rotate(0deg);
+  }
+
+  .source-network__title {
+    color: var(--klc-color-ui-text);
+    font-size: var(--klc-text-12-font-size, 12px);
+    font-weight: 500;
+    line-height: var(--klc-text-12-line-height, 16px);
+  }
+
+  .source-network__badge {
+    padding: 0 6px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--klc-color-ui-warning) 16%, transparent);
+    color: var(--klc-color-ui-warning);
+    font-size: 10px;
+    line-height: 16px;
+    white-space: nowrap;
+  }
+
+  .source-network__content {
+    display: flex;
+    flex-direction: column;
+    gap: var(--klc-space-12, 12px);
   }
 
   .source-network__state {
@@ -294,38 +400,6 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--klc-space-8, 8px);
-  }
-
-  .source-network__header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--klc-space-8, 8px);
-  }
-
-  .source-network__heading {
-    display: flex;
-    align-items: center;
-    gap: var(--klc-space-8, 8px);
-    min-width: 0;
-  }
-
-  .source-network__title {
-    color: var(--klc-color-ui-text);
-    font-size: var(--klc-text-12-font-size, 12px);
-    font-weight: 500;
-    line-height: var(--klc-text-12-line-height, 16px);
-  }
-
-  .source-network__badge {
-    padding: 0 6px;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--klc-color-ui-warning) 16%, transparent);
-    color: var(--klc-color-ui-warning);
-    font-size: 10px;
-    line-height: 16px;
-    white-space: nowrap;
   }
 
   .source-network__modes {

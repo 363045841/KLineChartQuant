@@ -73,7 +73,7 @@ export function createHttpConnectorNetworkClient(
     } catch (cause) {
       const aborted = signal?.aborted === true
       throw new KLineChartError(
-        aborted ? ERROR_CODES.FETCH_ABORTED : ERROR_CODES.FETCH_FAILED,
+        aborted ? ERROR_CODES.FETCH_ABORTED : ERROR_CODES.CONNECTOR_UNREACHABLE,
         aborted
           ? '[connector/network] request aborted'
           : `[connector/network] network error: ${cause instanceof Error ? cause.message : String(cause)}`,

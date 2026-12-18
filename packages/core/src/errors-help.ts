@@ -125,6 +125,8 @@ const HINTS: Readonly<Record<KLineChartErrorCode, string>> = {
     'Chart controller wiring is incomplete. Most often: container is null/undefined, opts is missing, or no ChartControllerFactory was registered via __setChartFactory before mount.',
 
   // Data-fetcher
+  CONNECTOR_UNREACHABLE:
+    'The connector endpoint did not answer at all (connection refused, DNS/TLS failure, or timeout). Start the connector or correct its address; upstream probe status is unrelated.',
   FETCH_FAILED:
     'A remote data-fetch failed. Check network connectivity, API endpoint, and authentication tokens. If using baostock/tradingview provider, verify the symbol and period are valid.',
   UNSUPPORTED_CAPABILITY:
