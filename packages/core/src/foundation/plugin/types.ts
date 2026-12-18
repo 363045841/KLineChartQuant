@@ -562,6 +562,8 @@ export type TextPrimitive = {
   text: string
   align?: 'left' | 'center' | 'right'
   baseline?: 'top' | 'middle' | 'bottom'
+  /** 仅选中态显示：未选中时帧投影过滤，命中侧不留下热区。 */
+  selectionOnly?: boolean
   style: DrawingStyle
 }
 

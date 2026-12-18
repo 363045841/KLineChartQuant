@@ -300,6 +300,8 @@ export interface DrawingViewportPort {
   getDrawingSymbolKey(): string | undefined
   /** 当前绘图所属的数据周期；周期可见性过滤使用。 */
   getDrawingPeriod(): string
+  /** 图表显示时间的 formatter；与时间轴标签同一实例，命中侧据此重建投影。 */
+  getDisplayTimeFormatter(): import('../foundation/time/index.js').TimeFormatter
   /** price → Y within the given pane */
   priceToY(paneId: string, price: number): number
   /** Y within the given pane → price */

@@ -44,3 +44,6 @@ export const DRAWING_DIRECTION_COLORS = Object.freeze({
   up: '#26a69a',
   down: '#ef5350',
 })
+
+/** 绘图引导色：锚点竖线、短水平虚线与锚点坐标文本共用的中性灰。 */
+export const DRAWING_GUIDE_COLOR = '#787b86'

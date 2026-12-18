@@ -79,6 +79,7 @@ export function shapeToPrimitives(
       text: text.value,
       ...(text.align === undefined ? {} : { align: text.align }),
       ...(text.baseline === undefined ? {} : { baseline: text.baseline }),
+      ...(text.selectionOnly === undefined ? {} : { selectionOnly: text.selectionOnly }),
       style: withElementStyle(style, text.style),
     })
   }

@@ -21,7 +21,6 @@ import {
 } from '@/foundation/plugin/index.js'
 import { periodMs } from '@/foundation/time/period.js'
 import { createScriptColorResolver, resolveThemeColors } from '@/foundation/tokens/index.js'
-import { isIntradayPeriod } from '@/foundation/types/chartPeriod.js'
 import type { KLineData } from '@/foundation/types/price.js'
 import type { DrawingSeriesReader } from '../../data/impl/DrawingSeriesReader.js'
 import type { DrawingDataProjection } from '../../data/types.js'
@@ -45,6 +44,7 @@ import type {
 } from '../../types.js'
 import { resolveDrawingRenderAxis } from './drawingAxis.js'
 import { intersectsDrawingRange } from './drawingExtent.js'
+import { formatDrawingTime } from './drawingTimeText.js'
 import { lineLabelBaseline } from './labelLayout.js'
 import { resolveDrawingColors } from './resolveDrawingColors.js'
 
@@ -92,6 +92,9 @@ function createProjection(
     isLogAxis: context.axis.isLogScale(),
     xOf: (index) => context.coordinates.logicalToX(index) ?? Number.NaN,
     yOf: (price) => context.coordinates.priceToY(price) ?? Number.NaN,
+    // 图上文字与时间轴标签共用同一 formatter 与粒度规则，避免两处显示打架。
+    formatTime: (timestamp) =>
+      formatDrawingTime(context.displayTimeFormatter, context.period, timestamp),
     ...(data === undefined ? {} : { data }),
     selected,
     preview,
@@ -159,16 +162,21 @@ function isHandlePoint(primitive: DrawingPrimitive): boolean {
   )
 }
 
-/** 锚点只在选中态可见：未选中的图元不画线段端点，也不投影任何手柄点。 */
-function withoutAnchorVisuals(primitive: DrawingPrimitive): DrawingPrimitive | null {
+/**
+ * 未选中态不显示的视觉：线段端点、手柄点与 selectionOnly 文字。
+ *
+ * 文字与手柄同理由：它们只服务于编辑，未选中时既不该绘制，也不该留下热区。
+ */
+function withoutUnselectedVisuals(primitive: DrawingPrimitive): DrawingPrimitive | null {
   if (primitive.kind === PRIMITIVE_KIND.line) return { ...primitive, showEndpoints: false }
+  if (primitive.kind === PRIMITIVE_KIND.text && primitive.selectionOnly === true) return null
   if (isHandlePoint(primitive)) return null
   return primitive
 }
 
 /**
  * 选中态不重写 primitive 样式：形状可能自带逐元素颜色，选中反馈由手柄与轴标注承担。
- * 未选中态不投影锚点；创建中的预览例外，正在放置的点需要即时反馈。
+ * 未选中态不投影锚点与 selectionOnly 文字；创建中的预览例外，正在放置的点需要即时反馈。
  */
 function resolveStyledPrimitives(
   primitives: ReadonlyArray<DrawingPrimitive>,
@@ -176,7 +184,7 @@ function resolveStyledPrimitives(
   isSelected: boolean,
 ): DrawingPrimitive[] {
   if (isSelected || drawing.id === PREVIEW_ID) return [...primitives]
-  return primitives.map(withoutAnchorVisuals).filter((primitive) => primitive !== null)
+  return primitives.map(withoutUnselectedVisuals).filter((primitive) => primitive !== null)
 }
 
 /**
@@ -296,10 +304,8 @@ function resolveTimeLabelText(
   if (priceLabelOnly || !indexVisible) return null
   const timestamp = resolveAnchorTimestamp(anchor, context)
   if (timestamp === null) return null
-  // 日线以下补齐时分；日线及以上保留纯日期，与时间轴刻度的粒度一致。
-  return isIntradayPeriod(context.period)
-    ? context.displayTimeFormatter.formatDateTime(timestamp)
-    : context.displayTimeFormatter.formatDate(timestamp)
+  // 日线以下补齐时分；日线及以上保留纯日期，粒度规则与画布文字共用一份实现。
+  return formatDrawingTime(context.displayTimeFormatter, context.period, timestamp)
 }
 
 /** 把一个锚点的价格与时间投影为轴标签；两轴各自独立判定。 */

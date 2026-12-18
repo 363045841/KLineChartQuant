@@ -23,8 +23,9 @@ function drawing(kind: DrawingKind): ResolvedDrawingObject {
     paneId: 'main',
     visible: true,
     anchors: [
-      { id: 'a', type: 'point', index: 2, price: 100 },
-      { id: 'b', type: 'point', index: 12, price: 40 },
+      // 锚点时间供选中态坐标文字读取；索引与价格仍决定几何。
+      { id: 'a', type: 'point', time: 1_700_000_000_000, index: 2, price: 100 },
+      { id: 'b', type: 'point', time: 1_700_000_600_000, index: 12, price: 40 },
     ],
     params: {},
     style: { stroke: '#2962ff' },
@@ -58,13 +59,17 @@ function rectangleDrawing(overrides: Partial<ResolvedDrawingObject> = {}): Resol
 }
 
 describe('builtin drawing shapes', () => {
-  it('draws seven Fibonacci levels with decimal labels and six fill bands', () => {
+  it('draws seven Fibonacci levels, six fill bands and the anchor visuals', () => {
     const geometry = compute('fib-retracement', drawing('fib-retracement'))
     const areas = geometry.primitives.filter((primitive) => primitive.kind === 'area')
     expect(areas).toHaveLength(6)
     expect(areas.every((area) => String(area.style?.fill).endsWith('0f'))).toBe(true)
-    expect(geometry.primitives.filter((primitive) => primitive.kind === 'text')).toHaveLength(7)
-    expect(geometry.primitives).toHaveLength(20)
+    const texts = geometry.primitives.filter((primitive) => primitive.kind === 'text')
+    // 七条档位读数 + 两个锚点的日期/价格读数（仅选中态显示）。
+    expect(texts).toHaveLength(9)
+    expect(texts.filter((text) => text.selectionOnly === true)).toHaveLength(2)
+    // 12 条线段（7 档位 + A→B 连线 + 2 竖线 + 2 短虚线）+ 9 条文字 + 6 块填充。
+    expect(geometry.primitives).toHaveLength(12 + 9 + 6)
   })
 
   it('draws a rectangle border and translucent fill', () => {

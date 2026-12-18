@@ -140,6 +140,7 @@ export function createDrawingMethods(
       getDrawingWorkspaceId,
       getDrawingSymbolKey,
       getDrawingPeriod,
+      getDisplayTimeFormatter,
       priceToY,
       yToPrice,
       getPaneInfo,
@@ -470,6 +471,11 @@ export function createDrawingMethods(
     return chart.drawing.getPeriod()
   }
 
+  /** 图表显示时间的 formatter；命中侧与时间轴标签共用同一实例。 */
+  function getDisplayTimeFormatter(): import('../../../foundation/time/index.js').TimeFormatter {
+    return chart.getDisplayTimeFormatter()
+  }
+
   /** 当前主题与涨跌约定下的颜色解析器；与帧投影使用同一份 resolveThemeColors。 */
   function getDrawingColorResolver(): ScriptColorResolver {
     const settings = chart.kernel.settings.readonly.settings.peek()
@@ -596,6 +602,7 @@ export function createDrawingMethods(
     getDrawingWorkspaceId,
     getDrawingSymbolKey,
     getDrawingPeriod,
+    getDisplayTimeFormatter,
     getDrawingColorResolver,
     priceToY,
     yToPrice,

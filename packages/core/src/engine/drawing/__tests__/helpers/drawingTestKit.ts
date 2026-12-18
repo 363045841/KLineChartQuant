@@ -17,6 +17,7 @@ import type {
 } from '@/controllers/types'
 import { createMockRenderContext } from '@/engine/__tests__/helpers/renderTestKit.js'
 import type { RenderContext } from '@/foundation/plugin/types.js'
+import { createTimeFormatter } from '@/foundation/time/index.js'
 import { createScriptColorResolver } from '@/foundation/tokens/scriptColorResolver.js'
 import { lightTheme } from '@/foundation/tokens/theme-light.js'
 import type { KLineData } from '@/foundation/types/price'
@@ -41,6 +42,9 @@ import type {
 /** 绘图几何测试的屏幕投影回调；只声明单锚点的投影差异。 */
 type ToScreen = (anchor: ResolvedDrawingAnchor) => { x: number; y: number }
 
+/** 夹具的显示时间 formatter：固定 UTC，避免用例依赖宿主机时区。 */
+const DISPLAY_TIME_FORMATTER = createTimeFormatter('UTC')
+
 /**
  * 绘图几何测试的投影上下文；用例只声明 x/y 投影差异与当前轴是否为对数轴。
  *
@@ -60,6 +64,8 @@ export function createDrawingComputeContext(
     isLogAxis,
     xOf: (index) => toScreen({ id: 'x', type: 'point', index, price: 0 }).x,
     yOf: (price) => toScreen({ id: 'y', type: 'point', index: 0, price }).y,
+    // 夹具没有周期语义，坐标文字统一按日期显示；需要时期粒度时由用例覆盖。
+    formatTime: (timestamp) => DISPLAY_TIME_FORMATTER.formatDate(timestamp),
   }
 }
 
@@ -487,6 +493,7 @@ export function createDrawingViewportPort(
     getDrawingWorkspaceId: () => 'kline',
     getDrawingSymbolKey: () => undefined,
     getDrawingPeriod: () => 'D',
+    getDisplayTimeFormatter: () => DISPLAY_TIME_FORMATTER,
     priceToY,
     yToPrice,
     getPaneInfo: () => ({ paneId: 'main', top: 0, height: 240, isLogAxis: false }),

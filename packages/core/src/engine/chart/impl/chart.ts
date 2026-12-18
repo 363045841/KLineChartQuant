@@ -467,6 +467,11 @@ export class Chart {
     return this.renderer.getCoordinates(paneId, axisId)
   }
 
+  /** 图表显示时间的 formatter；绘图命中侧与时间轴标签共用同一实例。 */
+  getDisplayTimeFormatter(): import('../../../foundation/time/index.js').TimeFormatter {
+    return this.renderer.getDisplayTimeFormatter()
+  }
+
   /** 指定逻辑下标处该 Pane 的指标值，供绘图磁吸候选。 */
   getIndicatorSnapValues(
     paneId: string,

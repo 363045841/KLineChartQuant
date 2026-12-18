@@ -662,8 +662,12 @@ export class ChartRenderer {
     return this.deps.settings$.peek()
   }
 
-  /** 仅在持久化显示时区偏好变更时重建 formatter 状态。 */
-  private getDisplayTimeFormatter(): TimeFormatter {
+  /**
+   * 图表显示时间的 formatter；仅在持久化显示时区偏好变更时重建。
+   *
+   * 绘图命中侧复用同一实例重建投影，与画布文字共用一份时区与 Intl 状态。
+   */
+  getDisplayTimeFormatter(): TimeFormatter {
     const configured = this.getSettings().displayTimeZone
     const setting: TimeZoneSetting = configured === 'local' ? 'local' : 'UTC'
     if (setting !== this.displayTimeZoneSetting) {
