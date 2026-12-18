@@ -25,7 +25,6 @@ export {
   isKLineAdjustment,
   isKLinePeriod,
   KLINE_ADJUSTMENTS,
-  KLINE_PERIODS,
   KNOWN_INSTRUMENT_TYPES,
   ORIGINAL_BAR_AGGREGATION,
 } from './data/provider/types.js'

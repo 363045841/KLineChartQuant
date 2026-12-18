@@ -507,6 +507,7 @@
 
 <script setup lang="ts">
   import type { SymbolSpec } from '@363045841yyt/klinechart-core'
+  import { isIntradayKLinePeriod } from '@363045841yyt/klinechart-plot-contracts'
   import {
     DEFAULT_DRAWING_TOOLBAR,
     type DrawingToolbarSnapshot,
@@ -1099,7 +1100,11 @@
   })
   /** 单日分时与五日分时共用同一个返回入口，只认运行时数据视图。 */
   const isTimeShareView = computed(() => isTimeShareDataView(chartMode.value))
-  const isIntraday = computed(() => kLineLevel.value.includes('min'))
+  const isIntraday = computed(() => {
+    const level = kLineLevel.value
+    if (level === 'timeshare' || level === '5daytimeshare') return false
+    return isIntradayKLinePeriod(level)
+  })
 
   // 控制器就绪前使用显式设置与默认值，就绪后直接读取活动布局设置。
   const _initialResolved = normalizeSettings(props.settings)

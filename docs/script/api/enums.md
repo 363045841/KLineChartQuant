@@ -111,28 +111,29 @@ enum DataSource
 | `DataSource.ths` | `"ths"` | 同花顺 |
 | `DataSource.mock` | `"mock"` | 模拟数据 |
 
-<a id="timeframe"></a>
+<a id="klineperiod"></a>
 
-### Timeframe
+### KLinePeriod
 
 ```ts
-enum Timeframe
+enum KLinePeriod
 ```
+
+标准周期常量：只作为可读别名，不是取值白名单。
 
 | 成员 | 值 | 说明 |
 | --- | --- | --- |
-| `Timeframe.auto` | `"auto"` | 自动 只用于低周期请求：宿主按主图周期选一个不粗于主图、且明细根数不超过预算的明细周期。 用在 request.security 上会被拒绝。 |
-| `Timeframe.minute1` | `"1"` | 1 分钟 |
-| `Timeframe.minute5` | `"5"` | 5 分钟 |
-| `Timeframe.minute15` | `"15"` | 15 分钟 |
-| `Timeframe.minute30` | `"30"` | 30 分钟 |
-| `Timeframe.hour1` | `"60"` | 1 小时 |
-| `Timeframe.hour4` | `"240"` | 4 小时 |
-| `Timeframe.day` | `"D"` | 日线 |
-| `Timeframe.week` | `"W"` | 周线 |
-| `Timeframe.month1` | `"M"` | 月线 |
-| `Timeframe.month3` | `"3M"` | 季线 |
-| `Timeframe.month12` | `"12M"` | 年线 |
+| `KLinePeriod.Min1` | `"1"` | 1 分钟 |
+| `KLinePeriod.Min5` | `"5"` | 5 分钟 |
+| `KLinePeriod.Min15` | `"15"` | 15 分钟 |
+| `KLinePeriod.Min30` | `"30"` | 30 分钟 |
+| `KLinePeriod.Min60` | `"60"` | 1 小时 |
+| `KLinePeriod.Hour4` | `"240"` | 4 小时 |
+| `KLinePeriod.Daily` | `"D"` | 日线 |
+| `KLinePeriod.Weekly` | `"W"` | 周线 |
+| `KLinePeriod.Monthly` | `"M"` | 月线 |
+| `KLinePeriod.Quarterly` | `"3M"` | 季线 |
+| `KLinePeriod.Yearly` | `"12M"` | 年线 |
 
 <a id="format"></a>
 

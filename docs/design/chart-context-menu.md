@@ -63,8 +63,8 @@
   `updateBatch(ids, { visible: false })`；锁定图元仍接受这两个字段的 patch，Core 会在隐藏后
   把图元从选中集合中剪掉。
 - **时间周期可见性走规则**：子菜单固定四项，选择后调用
-  `updateBatch(ids, { timeframeVisibility })`；规则只保存模式与参考周期，过滤时按
-  `KLINE_PERIODS` 顺序求值，设计见 `docs/design/drawing/drawing-timeframe-visibility.md`。
+  `updateBatch(ids, { timeframeVisibility })`；规则只保存模式与参考周期，过滤时用
+  `compareKLinePeriod` 比较，设计见 `docs/design/drawing/drawing-timeframe-visibility.md`。
 - **二级菜单由 DropMenu 承载**：父项右侧显示 `>`，同一顶层面板内渲染子菜单并固定在父项右侧，
   空间不足时翻到左侧；复选项选择后保持菜单打开。
 - **移除走批量删除**：`removeBatch(ids)` 原子删除一次历史；Core 会过滤仍锁定的图元，全部锁定

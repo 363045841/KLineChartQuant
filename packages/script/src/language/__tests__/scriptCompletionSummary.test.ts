@@ -36,7 +36,7 @@ function completionSummary(source: string, owner: string, member: string): strin
 
 /** 脚本做完补全后仍可运行的最小源码，逐项包含待验证的枚举成员。 */
 const SOURCE = `defineIndicator({ version: 2, name: 'Hints', position: Position.main, onBar() {
-  const timeframe = input.timeframe(Timeframe.day, { options: [Timeframe.hour1] })
+  const timeframe = input.timeframe(KLinePeriod.Daily, { options: [KLinePeriod.Min60] })
   const color = Color.teal
   const source = DataSource.mt5
   const style = ShapeStyle.diamond
@@ -54,8 +54,8 @@ const SOURCE = `defineIndicator({ version: 2, name: 'Hints', position: Position.
 
 describe('脚本补全中文名', () => {
   it.each([
-    ['Timeframe', 'hour1', '1 小时'],
-    ['Timeframe', 'month12', '年线'],
+    ['KLinePeriod', 'Min60', '1 小时'],
+    ['KLinePeriod', 'Yearly', '年线'],
     ['Color', 'teal', '蓝绿'],
     ['DataSource', 'mt5', 'MetaTrader 5'],
     ['ShapeStyle', 'diamond', '菱形'],

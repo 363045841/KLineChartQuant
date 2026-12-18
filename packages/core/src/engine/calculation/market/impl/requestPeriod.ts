@@ -1,20 +1,28 @@
-/** 脚本请求周期校验；脚本与宿主共用同一套周期值，不需要别名。 */
-import { isKLinePeriod, KLINE_PERIODS, type KLinePeriod } from '@/data/provider/types.js'
+/** 脚本请求周期校验：解析与粗细比较统一走 plot-contracts 周期契约。 */
+import {
+  compareKLinePeriod,
+  parseKLinePeriod,
+  type KLinePeriod,
+} from '@363045841yyt/klinechart-plot-contracts'
 
-/** security 只接受同周期或更高周期；低周期走 lower_tf。 */
+/**
+ * security 只接受同周期或更高周期；低周期走 lower_tf。
+ *
+ * @param target 目标周期
+ * @param primary 主图周期
+ */
 export function assertSecurityPeriod(target: KLinePeriod, primary: KLinePeriod): void {
-  if (KLINE_PERIODS.indexOf(target) < KLINE_PERIODS.indexOf(primary)) {
+  if (compareKLinePeriod(target, primary) < 0) {
     throw new TypeError('request.security 暂不支持低于主图的周期')
   }
 }
 
 /**
- * 校验并返回标准周期；只接受宿主的周期值。
+ * 校验并返回规范周期标识。
  *
  * @param value 脚本传入的目标周期
- * @returns 与宿主 `KLinePeriod` 相同的值
+ * @returns 规范周期
  */
 export function requestPeriod(value: string): KLinePeriod {
-  if (isKLinePeriod(value)) return value
-  throw new TypeError(`不支持的 Request 周期：${value}`)
+  return parseKLinePeriod(value).period
 }

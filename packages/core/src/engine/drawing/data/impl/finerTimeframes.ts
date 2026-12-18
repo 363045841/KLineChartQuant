@@ -1,79 +1,88 @@
 /**
- * 更细周期档位：数据源声明的可请求周期与图表周期求交，绘图不维护第二份列表。
- *
- * 能力事实来自 `MarketDataService.supportedBarPeriods`；这里只做“取更细 + 解析自动”的推导。
+ * 明细周期候选筛选：能力事实来自 `MarketDataService.supportedBarPeriods`，
+ * 这里只做「取更细 + 解析自动」的派生，不维护周期表。
  */
+import {
+  AUTO_PERIOD,
+  compareKLinePeriod,
+  formatKLinePeriod,
+  klinePeriodSeconds,
+  parseKLinePeriod,
+  type KLinePeriod,
+} from '@363045841yyt/klinechart-plot-contracts'
 
-import { periodMs } from '@/foundation/time/period.js'
-
-/** 一个可选的更细周期；标签由周期毫秒宽度派生。 */
+/** 一个候选的更细周期；标签只由规范周期派生。 */
 export interface FinerTimeframe {
-  readonly value: string
+  readonly value: KLinePeriod
   readonly barMs: number
   readonly label: string
 }
 
-/** 自动档位；具体周期由数据源能力解析。 */
-export const DRAWING_TIMEFRAME_AUTO = { value: 'auto', label: '自动' } as const
+/** 自动档位：不是真实周期，只作为绘图形状参数取值。 */
+export const DRAWING_TIMEFRAME_AUTO = { value: AUTO_PERIOD, label: '自动' } as const
 
 /**
- * 周期标签：分钟 / 小时 / 天由毫秒宽度派生，不维护第二张表。
+ * 周期紧凑标签：由解析结果派生，不查表。
  *
- * @param timeframe 周期字符串或 `auto`
- * @returns 面向用户的短标签；未知周期原样返回
+ * @param timeframe 规范周期
+ * @returns 紧凑标签
  */
-export function formatTimeframeLabel(timeframe: string): string {
+export function formatTimeframeLabel(timeframe: KLinePeriod): string {
   if (timeframe === DRAWING_TIMEFRAME_AUTO.value) return DRAWING_TIMEFRAME_AUTO.label
-  const milliseconds = periodMs(timeframe)
-  if (!(milliseconds > 0)) return timeframe
-  if (milliseconds % 86_400_000 === 0) return `${milliseconds / 86_400_000}D`
-  if (milliseconds % 3_600_000 === 0) return `${milliseconds / 3_600_000}h`
-  return `${milliseconds / 60_000}m`
+  const parsed = parseKLinePeriod(timeframe)
+  if (parsed.kind === 'calendar') return formatKLinePeriod(timeframe)
+  const seconds = parsed.seconds
+  if (seconds % 86_400 === 0) return `${seconds / 86_400}D`
+  if (seconds % 3_600 === 0) return `${seconds / 3_600}h`
+  if (seconds % 60 === 0) return `${seconds / 60}m`
+  return `${seconds}s`
 }
 
 /**
- * 数据源声明支持的周期里，比图表周期更细的档位。
+ * 从声明的支持周期中筛出比图表周期更细的候选，按粗细排序。
  *
- * @param supported 数据源声明支持的周期；由行情服务按当前品种解析
- * @param chartPeriod 图表周期
- * @returns 按毫秒宽度升序的可用档位；没有可用档位时为空
+ * @param supported 能力查询返回的支持周期
+ * @param chartPeriod 当前图表周期
+ * @returns 更细周期候选
  */
 export function finerTimeframes(
-  supported: readonly string[],
-  chartPeriod: string | undefined,
+  supported: readonly KLinePeriod[],
+  chartPeriod: KLinePeriod,
 ): readonly FinerTimeframe[] {
-  const chartMs = periodMs(chartPeriod)
-  if (!(chartMs > 0)) return []
-  return supported
-    .map((value) => ({ value, barMs: periodMs(value) }))
-    .filter((item) => item.barMs > 0 && item.barMs < chartMs)
-    .sort((left, right) => left.barMs - right.barMs)
-    .map((item) => ({ ...item, label: formatTimeframeLabel(item.value) }))
+  const chartSeconds = klinePeriodSeconds(chartPeriod)
+  return [...new Set(supported)]
+    .filter((value) => klinePeriodSeconds(value) < chartSeconds)
+    .sort(compareKLinePeriod)
+    .map((value) => ({
+      value,
+      barMs: klinePeriodSeconds(value) * 1000,
+      label: formatTimeframeLabel(value),
+    }))
 }
 
 /**
- * 解析形状声明的周期：可用档位里显式选择优先，否则取不超过图表周期四分之一的最粗档位。
+ * 解析绘制使用的目标周期；请求值非自动时必须命中候选集合。
  *
- * @param requested 形状声明的周期或 `auto`；不在可用档位时同样走自动
- * @param candidates 数据源与图表周期共同决定的可选档位
- * @param chartPeriod 图表周期
- * @returns 实际读取的周期；没有可用档位时为 null
+ * @param requested 请求的周期或自动值
+ * @param candidates 能力派生的候选
+ * @param chartPeriod 当前图表周期
+ * @returns 选中的周期，无候选时为 null
  */
 export function resolveFinerTimeframe(
   requested: string,
   candidates: readonly FinerTimeframe[],
-  chartPeriod: string | undefined,
-): string | null {
+  chartPeriod: KLinePeriod,
+): KLinePeriod | null {
   if (candidates.length === 0) return null
   const explicit = requested.trim()
   if (explicit !== DRAWING_TIMEFRAME_AUTO.value) {
     const match = candidates.find((item) => item.value === explicit)
     if (match !== undefined) return match.value
   }
-  const target = periodMs(chartPeriod) / 4
+  const target = klinePeriodSeconds(chartPeriod) / 4
   for (let index = candidates.length - 1; index >= 0; index -= 1) {
     const candidate = candidates[index]!
-    if (candidate.barMs <= target) return candidate.value
+    if (candidate.barMs <= target * 1000) return candidate.value
   }
   return candidates[0]!.value
 }

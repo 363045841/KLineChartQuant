@@ -99,8 +99,9 @@ export async function runShippedBars(
   name: string,
   bars: readonly Bar[],
   params: Record<string, ScriptParamValue> = {},
+  context: ScriptRequestContext = BUILTIN_REQUEST_CONTEXT,
 ): Promise<ScriptValues> {
-  return plotValues(await runQuickJSScript({ source: shippedSource(name), bars, params }))
+  return plotValues(await runQuickJSScript({ source: shippedSource(name), bars, params, requestContext: context }))
 }
 
 /** 取某 id 的值序列，缺失点为 undefined；Plot 不存在时返回 undefined。 */

@@ -15,8 +15,8 @@ import {
   LineStyle,
   ShapeLocation,
   ShapeSize,
+  KLinePeriod,
   ShapeStyle,
-  Timeframe,
   xloc,
 } from '@363045841yyt/klinechart-plot-contracts'
 import { Position } from '../types.js'
@@ -34,5 +34,5 @@ export const SCRIPT_ENUM_GLOBALS = {
   ShapeStyle,
   ShapeLocation,
   ShapeSize,
-  Timeframe,
+  KLinePeriod,
 }

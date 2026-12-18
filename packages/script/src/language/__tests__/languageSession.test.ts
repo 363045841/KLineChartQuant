@@ -97,21 +97,21 @@ describe('共享脚本语义会话', () => {
     expect(display).toContain('Color | (string & {})')
   })
 
-  it('带 title 的指标接受 Request 的 Timeframe 参数，并拒绝非 Timeframe 字符串', () => {
+  it('带 title 的指标接受规范周期参数，并拒绝非字符串实参', () => {
     const session = createScriptLanguageSession()
     session.updateSource(`defineIndicator({ version: 2, name: 'Request', title: '展示名', position: Position.main, onBar() {
-      const timeframe = input.timeframe(Timeframe.hour1, { options: [Timeframe.hour1, Timeframe.day] })
+      const timeframe = input.timeframe(KLinePeriod.Min60, { options: [KLinePeriod.Min60, KLinePeriod.Daily] })
       const [o, h, l, c] = request.security(syminfo.tickerId, timeframe, () => [open, high, low, close] as const)
-      const ma: number = request.security('BTCUSDT', Timeframe.hour1, () => ta.sma(close, 20), { source: DataSource.binance, calcBarsCount: 300, gaps: 'off' })
+      const ma: number = request.security('BTCUSDT', KLinePeriod.Min60, () => ta.sma(close, 20), { source: DataSource.binance, calcBarsCount: 300, gaps: 'off' })
       plot.Candle(o, h, l, c, 'htf')
       plot.Line(ma, 'ma')
     } })`)
     expect(diagnosticCodes(session)).toEqual([])
     session.updateSource(`defineIndicator({ version: 2, name: 'RawPeriod', position: Position.main, onBar() {
-      const ma: number = request.security(syminfo.tickerId, '1D', () => ta.sma(close, 20))
+      const ma: number = request.security(syminfo.tickerId, 1234, () => ta.sma(close, 20))
       plot.Line(ma, 'ma')
     } })`)
-    // 2345 = 实参类型不属于 Timeframe。
+    // 2345 = 实参类型不是 KLinePeriod；非规范字符串由宿主解析期拒绝。
     expect(diagnosticCodes(session)).toEqual(expect.arrayContaining([2345]))
   })
 

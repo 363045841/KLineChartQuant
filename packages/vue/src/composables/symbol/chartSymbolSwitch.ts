@@ -9,9 +9,9 @@ import {
 import {
   type InstrumentDescriptor,
   isKLineAdjustment,
-  isKLinePeriod,
   KLineAdjustment,
   KLinePeriod,
+  supportedBarPeriods,
 } from '@363045841yyt/klinechart-core/market-data'
 import { type SymbolSpecSelection, toSymbolSpec } from './symbolSpec.js'
 
@@ -68,11 +68,11 @@ function resolveSelection(
   current: ChartSymbolSelection,
 ): Pick<ChartSymbolSelection, 'period' | 'adjust'> {
   const capabilities = item.capabilities
-  const periods = capabilities?.bars?.periods ?? []
+  const periods = supportedBarPeriods({ instrument: capabilities }, undefined)
   const periodSupported =
     current.period === TIME_SHARE_PERIOD
       ? capabilities?.timeShare === true
-      : isKLinePeriod(current.period) && periods.includes(current.period)
+      : periods.includes(current.period)
   const period = periodSupported
     ? current.period
     : (periods[0] ?? (capabilities?.timeShare ? TIME_SHARE_PERIOD : current.period))

@@ -4,6 +4,7 @@ import {
   isPlotKind,
   PlotCollector,
   PlotKind,
+  parseKLinePeriod,
   type ScriptAlertEvent,
   timeframeSeconds,
   timeValue,
@@ -173,6 +174,7 @@ function createScope(state: NativeState): Record<string, unknown> {
       timezone?: string,
     ) => timeValue(state.execution.time, mode, period, timestamp, session, timezone),
     __timeframeSeconds: timeframeSeconds,
+    __canonicalPeriod: (value: string) => parseKLinePeriod(value).period,
     ...SCRIPT_ENUM_GLOBALS,
     params: state.params,
     /** 按当前游标读取历史行情。 */

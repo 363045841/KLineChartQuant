@@ -11,9 +11,9 @@ syminfo.tickerid 表示图表品种。请求品种与图表品种相同时继承
 请求其他品种时必须显式给出 options.source，否则拒绝执行，不做隐式选源或跨来源回退。
 options.source 使用共享的 DataSource 枚举。calcBarsCount 是主图历史起点之前的目标预热根数。
 
-目标周期使用共享的 Timeframe 枚举，input.timeframe 提供同一枚举类型的周期输入。
-Timeframe 与 DataSource 一样定义在 plot-contracts，由生成器带成 VM 全局枚举，
-编辑器与运行期共用同一份声明；新增周期要同时扩 KLinePeriod 与 Timeframe。
+目标周期使用共享的 `KLinePeriod` 规范字符串，`input.timeframe` 提供同类型的周期输入。
+`KLinePeriod` 与 `DataSource` 一样定义在 plot-contracts，脚本可读取标准常量别名（如 `KLinePeriod.Min60`）
+或直接写规范字符串；合法性由统一的 `parseKLinePeriod` 校验，可选取值由宿主按当前品种能力声明解析。
 
 输入转换与 Series 转换复用既有编译流程，随后提取 Request 声明和独立表达式。
 局部捕获检查使用 @typescript/vfs 的纯内存 CompilerHost，不依赖浏览器 Worker 缺失的 ts.sys。
@@ -35,16 +35,15 @@ QuickJS 注入保留 NaN/Infinity，不用 JSON 的 null 替换缺值。
 更新复用既有指标调度器，过期异步结果由请求版本屏障丢弃。
 历史合并没有新增时间戳时不发布存储变更，避免 Request 读取共享主图序列反复触发自身重算。
 
-## 周期枚举与写作面
+## 周期字符串与能力协商
 
-目标周期是作者输入面，因此收窄为 Timeframe，不接受任意字符串：周期短写法本身就是枚举值，
-编辑器据此补全。input.timeframe 是周期专用输入，默认值与 options 都必须是枚举成员；
-注册期常量校验因此允许 `Timeframe.Hour1` 这类成员访问（编译器按注入的枚举全局名判断）。
-其值只登记图表已支持的周期，新增周期需要同时扩 KLinePeriod 与 Timeframe。
+目标周期是 `KLinePeriod` 规范字符串（裸数字为分钟，`S/D/W/M` 为单位后缀）；标准常量只作为可读别名，
+不是取值白名单。`input.timeframe` / `input.detailTimeframe` 的 `periodInput` 显式声明取值来源：
+省略 options 表示由宿主按当前品种能力声明解析，显式 options 表示脚本限定子集；注册期只校验规范写法，
+可选取值与默认值可用性由宿主能力解析和 `request.security` 路径显式校验。
 
-计划值 SecurityRequest.timeframe 仍是字符串。脚本持久化保存源码文本，旧脚本里写死的
-周期写法（如 `'60'`、`'D'`）要继续能跑，解析与拒绝统一由 core 的 requestPeriod 负责，
-不在这里收窄，也不做第二套校验。
+计划值 `SecurityRequest.timeframe` 仍是字符串，解析与拒绝统一由 `plot-contracts` 的 `parseKLinePeriod`
+与 core 的请求路径负责，不在编辑器侧重复维护校验表。
 
 ## 时间语义与验证
 

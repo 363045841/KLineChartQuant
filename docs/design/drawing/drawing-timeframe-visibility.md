@@ -21,10 +21,10 @@ type DrawingTimeframeVisibility =
 
 ## 求值
 
-`isDrawingVisibleInPeriod(visibility, period)` 是唯一求值入口，按 `KLINE_PERIODS` 的声明顺序比较高低周期：
+`isDrawingVisibleInPeriod(visibility, period)` 是唯一求值入口，使用 `compareKLinePeriod` 比较周期粗细：
 
-- 周期顺序由数据层 `KLINE_PERIODS` 提供，绘图模块不复制第二份顺序表。
-- 当前周期或参考周期不在标准周期集合内时，受限规则返回 `false`；不把自定义周期猜测成标准周期的相邻档位。
+- 比较规则只由 plot-contracts 周期解析器提供，绘图模块不维护顺序表或分类表。
+- 非法周期在配置写入/解析边界拒绝，不在可见性求值中静默当作 `false`。
 - 分时是独立 `workspaceId`，不参与这套规则；分时视图不展示该菜单项。
 
 ## 过滤入口

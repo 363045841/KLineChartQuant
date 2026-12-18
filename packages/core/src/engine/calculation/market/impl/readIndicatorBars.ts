@@ -9,15 +9,14 @@ import {
   DEFAULT_INTRABAR_LIMIT,
   DEFAULT_REQUEST_BARS,
   type IndicatorBarsRequest,
-  Timeframe,
   timeValue,
 } from '@363045841yyt/klinechart-plot-contracts'
 import {
   type KLineAdjustment,
   type KLinePeriod,
-  KLINE_PERIODS,
   OLDER_DATA_STATUS,
 } from '@/data/provider/types.js'
+import { compareKLinePeriod } from '@363045841yyt/klinechart-plot-contracts'
 import type { MarketDataService } from '@/data/service/index.js'
 import type { MarketSessionRegistry } from '@/foundation/config/marketSession/marketSessionRegistry.js'
 import type { KLineData } from '@/foundation/types/price.js'
@@ -59,13 +58,18 @@ export async function readIndicatorBars(
   let period: KLinePeriod
   let budget: number
   let explicitBars: number | undefined
-  if (request.timeframe === Timeframe.auto) {
-    // 「自动」由宿主解析：主图周期定明细下限，根数预算兜底；脚本只声明要覆盖多长的窗口。
+  if ('calcLookbackMinutes' in request) {
+    // 「自动」由宿主解析：候选周期来自当前品种能力声明，主图周期定明细下限，根数预算兜底。
     if (request.mode !== 'lower_tf') {
       throw new TypeError('周期 auto 只能用于 request.securityLowerTf')
     }
     const resolved = resolveAutoDetail(
       session.selection.period,
+      deps.data.supportedBarPeriods({
+        instrument: session.instrument,
+        period: session.selection.period,
+        adjust: session.selection.adjustment,
+      }),
       request.calcLookbackMinutes,
       request.maxBars ?? DEFAULT_AUTO_DETAIL_BARS,
     )
@@ -78,10 +82,7 @@ export async function readIndicatorBars(
   }
 
   if (request.mode !== 'lower_tf') assertSecurityPeriod(period, session.selection.period)
-  if (
-    request.mode === 'lower_tf' &&
-    KLINE_PERIODS.indexOf(period) > KLINE_PERIODS.indexOf(session.selection.period)
-  ) {
+  if (request.mode === 'lower_tf' && compareKLinePeriod(period, session.selection.period) > 0) {
     if (request.ignoreInvalidTimeframe) return []
     throw new TypeError('securityLowerTf的周期不能高于主图')
   }

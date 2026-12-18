@@ -64,17 +64,17 @@ defineIndicator({
   maxLinesCount: 2000,
   onBar() {
     // 明细周期默认自动：宿主按主图周期选档，并按根数上限压窗口。
-    const calculationPeriod = input.detailTimeframe(Timeframe.auto, {
+    const calculationPeriod = input.detailTimeframe('auto', {
       title: '明细周期',
       options: [
-        Timeframe.auto,
-        Timeframe.minute1,
-        Timeframe.minute5,
-        Timeframe.minute15,
-        Timeframe.minute30,
-        Timeframe.hour1,
-        Timeframe.hour4,
-        Timeframe.day,
+        'auto',
+        KLinePeriod.Min1,
+        KLinePeriod.Min5,
+        KLinePeriod.Min15,
+        KLinePeriod.Min30,
+        KLinePeriod.Min60,
+        KLinePeriod.Hour4,
+        KLinePeriod.Daily,
       ],
     })
     // 上限要够覆盖「保留期数」：日线以下保 1 分钟明细时，8 个会话约需 1.2 万根，
@@ -166,7 +166,7 @@ defineIndicator({
       // auto 只声明窗口；显式周期把窗口换算成该类 K 线的根数。选项只能引用参数与顶层常量。
       // 声明期读不到主图周期：auto 可能落到周或月，窗口按最粗的月估下限。
       {
-        ...(calculationPeriod === Timeframe.auto
+        ...(calculationPeriod === 'auto'
           ? {
               calcLookbackMinutes: Math.max(
                 MINUTES_PER_DAY * 12,

@@ -57,7 +57,7 @@ export {
   ShapeLocation,
   ShapeSize,
   ShapeStyle,
-  Timeframe,
+  KLinePeriod,
 } from '@363045841yyt/klinechart-plot-contracts'
 export * from './contracts/input.js'
 export * from './contracts/library.js'

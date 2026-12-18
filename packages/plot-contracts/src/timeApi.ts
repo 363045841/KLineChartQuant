@@ -1,19 +1,18 @@
 /** 两种执行后端共用时间语义；Intl只在宿主执行，VM不自行猜测时区或交易日。 */
+import { parseKLinePeriod } from './klinePeriod.js'
 import type { ScriptMarketSession, ScriptSessionRange, ScriptTimeContext } from './time.js'
 
 const DAY = 86_400_000
 
 /**
- * 周期比较仅用于合法性检查；实际月边界使用日历，绝不按30天分桶。
+ * 周期的名义秒数；只由唯一周期解析器派生，月按名义月长返回。
  *
- * 周期写法与宿主 `KLinePeriod` 完全一致：分钟是裸数字，日/周/月是 `D`/`W`/`M`。
+ * @param value 规范周期标识
+ * @returns 名义秒数
  */
 export function timeframeSeconds(value: string): number {
-  const match = /^(\d*)([SDWM]?)$/.exec(value)
-  if (!match) throw new TypeError(`未知周期：${value}`)
-  const count = match[1] ? Number(match[1]) : 1
-  if (!(count > 0)) throw new TypeError('周期必须大于0')
-  return count * ({ S: 1, D: 86400, W: 604800, M: 2629800 }[match[2]!] ?? 60)
+  const parsed = parseKLinePeriod(value)
+  return parsed.kind === 'duration' ? parsed.seconds : parsed.nominalSeconds
 }
 
 // 各级缓存都有容量上限；会话缓存以只读配置对象为弱键，配置替换后自然失效。
@@ -284,35 +283,32 @@ export function timeValue(
     return tradingDay * DAY
   }
   const normalized = period || context.period
-  const match = /^(\d*)([SDWM]?)$/.exec(normalized)
-  if (!match) throw new TypeError(`未知周期：${period}`)
-  const count = match[1] ? Number(match[1]) : 1
-  const unit = match[2]
+  const parsed = parseKLinePeriod(normalized)
   let start: number
   let end: number
-  if (!unit || unit === 'S') {
-    const duration = timeframeSeconds(normalized) * 1000
+  if (parsed.kind === 'duration' && (parsed.unit === 'minute' || parsed.unit === 'S')) {
+    const duration = parsed.seconds * 1000
     const origin = active?.start ?? wall(dayIndex, 0, zone)
     start = origin + Math.floor((timestamp - origin) / duration) * duration
     end = start + duration
     if (active) end = Math.min(end, active.end)
-  } else if (unit === 'M') {
+  } else if (parsed.kind === 'calendar') {
     const tradingDate = new Date(tradingDay * DAY)
     const ordinal = tradingDate.getUTCFullYear() * 12 + tradingDate.getUTCMonth()
-    const from = Math.floor(ordinal / count) * count
+    const from = Math.floor(ordinal / parsed.count) * parsed.count
     start = wall(Math.floor(Date.UTC(Math.floor(from / 12), from % 12, 1) / DAY), 0, zone)
     end = wall(
-      Math.floor(Date.UTC(Math.floor((from + count) / 12), (from + count) % 12, 1) / DAY),
+      Math.floor(Date.UTC(Math.floor((from + parsed.count) / 12), (from + parsed.count) % 12, 1) / DAY),
       0,
       zone,
     )
   } else {
-    const span = unit === 'W' ? count * 7 : count
-    const from =
-      unit === 'W'
-        ? Math.floor((tradingDay + 3) / span) * span - 3
-        : Math.floor(tradingDay / span) * span
-    if (unit === 'D' && count === 1 && active) {
+    const isWeek = parsed.kind === 'duration' && parsed.unit === 'W'
+    const span = isWeek ? parsed.count * 7 : parsed.count
+    const from = isWeek
+      ? Math.floor((tradingDay + 3) / span) * span - 3
+      : Math.floor(tradingDay / span) * span
+    if (!isWeek && parsed.count === 1 && active) {
       const dailyRanges = dayRanges(dayIndex, context.session, custom, zone)
       start = dailyRanges[0]!.start
       end = dailyRanges[dailyRanges.length - 1]!.end

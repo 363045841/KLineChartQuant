@@ -6,7 +6,8 @@
  */
 import type { Bar } from './bar.js'
 import type { Format } from './format.js'
-import type { IndicatorMarketContext, KLineTimeframe, Timeframe } from './market.js'
+import type { KLinePeriod } from './klinePeriod.js'
+import type { IndicatorMarketContext } from './market.js'
 import type { IndicatorSeries } from './plots.js'
 import type { ScriptAlertEvent, ScriptAlertFrequency, AlertLineReference } from './scriptAlert.js'
 
@@ -72,14 +73,14 @@ export interface InputOption {
   readonly label: string
 }
 
-/** 周期输入的 options 只允许真实 K 线周期；auto 走明细周期输入。 */
-export interface TimeframeInputOptions extends InputOptions {
-  readonly options?: readonly KLineTimeframe[]
+/** 周期输入的展示选项；options 省略表示使用当前品种能力声明的周期集合。 */
+export interface KLinePeriodInputOptions extends InputOptions {
+  readonly options?: readonly KLinePeriod[]
 }
 
-/** 明细周期输入：在真实周期之外允许 `auto`。 */
-export interface DetailTimeframeInputOptions extends InputOptions {
-  readonly options?: readonly Timeframe[]
+/** 明细周期输入的展示选项；选项允许规范周期或虚拟调度值 `auto`。 */
+export interface DetailPeriodInputOptions extends InputOptions {
+  readonly options?: readonly (KLinePeriod | 'auto')[]
 }
 
 /** 数值输入的范围与步长。 */
@@ -89,11 +90,21 @@ export interface NumberInputOptions extends InputOptions {
   readonly step?: number
 }
 
+/** 周期输入的取值说明；只由周期输入工厂写入。 */
+export interface PeriodInputSpec {
+  /** capability 表示由宿主按当前品种能力解析；explicit 表示脚本给出显式 options。 */
+  readonly scope: 'capability' | 'explicit'
+  /** 是否允许明细周期虚拟值 `auto`。 */
+  readonly allowAuto: boolean
+}
+
 /** 单个输入参数的声明，由 input() 工厂产出。 */
 export interface InputDef<T> extends InputOptions {
   /** 默认值，同时决定参数在面板中的编辑类型。 */
   readonly default: T
   readonly options?: readonly (string | InputOption)[]
+  /** 周期输入的取值声明；非周期输入不携带该字段。 */
+  readonly periodInput?: PeriodInputSpec
   readonly min?: number
   readonly max?: number
   readonly step?: number

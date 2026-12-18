@@ -34,7 +34,7 @@ describe.each(BACKENDS)('$name lower timeframe', ({ prepare }) => {
   it('preserves every intrabar, tuple columns and empty chart slots', () => {
     const script =
       prepare(`defineIndicator({ version: 2, name:'LTF', position:Position.main, onBar(){
-      const [t,v] = request.securityLowerTf(syminfo.tickerId,Timeframe.minute1,()=>[time,volume] as const);
+      const [t,v] = request.securityLowerTf(syminfo.tickerId,KLinePeriod.Min1,()=>[time,volume] as const);
       plot.Line(v.reduce((sum,value)=>sum+value,0),'volume');
       plot.Line(t.length,'count');
     }});`)
@@ -230,7 +230,7 @@ describe.each(BACKENDS)('$name lower timeframe', ({ prepare }) => {
     const source = (
       ignore: boolean,
     ) => `defineIndicator({ version: 2,name:'InvalidLTF',position:Position.main,onBar(){
-      const [t,v]=request.securityLowerTf(syminfo.tickerId,Timeframe.week,()=>[time,volume] as const,{ignoreInvalidTimeframe:${ignore}});
+      const [t,v]=request.securityLowerTf(syminfo.tickerId,KLinePeriod.Weekly,()=>[time,volume] as const,{ignoreInvalidTimeframe:${ignore}});
       plot.Line(t.length+v.length,'count');
     }})`
     const market = {

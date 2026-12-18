@@ -91,19 +91,19 @@ test('枚举压成取值表，每种枚举一节', () => {
     'DataSource',
     'Format',
     'HLineStyle',
+    'KLinePeriod',
     'LineStyle',
     'Position',
     'ShapeLocation',
     'ShapeSize',
     'ShapeStyle',
-    'Timeframe',
     'extend',
     'xloc',
   ])
   for (const row of [
     '`Color.red`',
     '`LineStyle.arrowBoth`',
-    '`Timeframe.hour1`',
+    '`KLinePeriod.Min60`',
     '`DataSource.baoStock`',
     '`Position.sub`',
   ]) {

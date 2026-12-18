@@ -176,7 +176,7 @@
   import { FOOTPRINT_SHAPE } from '@363045841yyt/klinechart-core'
   import type { ChartSettings } from '@363045841yyt/klinechart-core/config'
   import type { ChartController } from '@363045841yyt/klinechart-core/controllers'
-  import type { KLinePeriod } from '@363045841yyt/klinechart-core/market-data'
+  import { supportedBarPeriods } from '@363045841yyt/klinechart-core/market-data'
   import CommandTooltip from '@vue-src/components/commands/CommandTooltip.vue'
   import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
   import type { DropMenuGroup } from '@vue-src/components/common/menu/DropMenu.vue'
@@ -211,11 +211,9 @@
   import KLineAdjustmentDropdown, { type KLineAdjustment } from './KLineAdjustmentDropdown.vue'
   import KLineLevelDropdown from './KLineLevelDropdown.vue'
   import KLineShapeDropdown from './KLineShapeDropdown.vue'
-  import { isKLineLevel, type KLineLevel } from './kLineLevel'
+  import { type KLineLevel } from './kLineLevel'
 
   export type { SymbolItem }
-
-  type SelectableKLinePeriod = Extract<KLinePeriod, KLineLevel>
 
   const toolbarRef = ref<HTMLElement | null>(null)
   const showSourceDialog = ref(false)
@@ -364,14 +362,13 @@
   const supportedKLineLevels = computed<ReadonlyArray<KLineLevel> | undefined>(() => {
     const capabilities = props.symbolItem?.capabilities
     if (!capabilities) return undefined
+    const periods = supportedBarPeriods({ instrument: capabilities }, undefined)
     return [
       ...(capabilities.timeShare ? (['timeshare'] as const) : []),
       ...((capabilities.timeShareRange?.maxTradingDays ?? 0) >= 5
         ? (['5daytimeshare'] as const)
         : []),
-      ...(capabilities.bars?.periods.filter((period): period is SelectableKLinePeriod =>
-        isKLineLevel(period),
-      ) ?? []),
+      ...periods,
     ]
   })
 

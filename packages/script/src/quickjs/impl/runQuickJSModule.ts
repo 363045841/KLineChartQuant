@@ -10,6 +10,7 @@ import {
   type PersistedDrawingAnchor,
   PlotCollector,
   PlotKind,
+  parseKLinePeriod,
   type ScriptAlertEvent,
   timeframeSeconds,
   timeValue,
@@ -333,6 +334,12 @@ function mountHostFunctions(vm: QuickJSContext, state: QuickJSState, timeout: Sc
   )
   vm.setProp(vm.global, '__timeframeSeconds', seconds)
   seconds.dispose()
+
+  const canonicalPeriod = vm.newFunction('__canonicalPeriod', (period) =>
+    vm.newString(parseKLinePeriod(vm.getString(period)).period),
+  )
+  vm.setProp(vm.global, '__canonicalPeriod', canonicalPeriod)
+  canonicalPeriod.dispose()
 
   const emit = vm.newFunction('__emitRequestResult', (value) => {
     state.values.push(vm.dump(value))

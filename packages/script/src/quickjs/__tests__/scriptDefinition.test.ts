@@ -77,18 +77,23 @@ describe('脚本声明契约', () => {
     })
   })
 
-  it('周期输入接受 Timeframe 成员并保存声明', () => {
+  it('周期输入接受规范周期成员并保存能力解析声明', () => {
     const definition = readQuickJSScriptDefinitionSync(
-      `defineIndicator({ version: 2, name: 'TimeframeScript', position: Position.sub, onBar() {
-        const timeframe = input.timeframe(Timeframe.day, {
+      `defineIndicator({ version: 2, name: 'PeriodScript', position: Position.sub, onBar() {
+        const timeframe = input.timeframe(KLinePeriod.Daily, {
           title: '目标周期',
-          options: [Timeframe.hour1, Timeframe.day],
+          options: [KLinePeriod.Min60, KLinePeriod.Daily],
         })
         plot.Line(ta.sma(close, 2)[0], timeframe)
       } })`,
     )
     expect(definition.inputs).toEqual({
-      timeframe: { default: 'D', title: '目标周期', options: ['60', 'D'] },
+      timeframe: {
+        default: 'D',
+        title: '目标周期',
+        options: ['60', 'D'],
+        periodInput: { scope: 'explicit', allowAuto: false },
+      },
     })
   })
 

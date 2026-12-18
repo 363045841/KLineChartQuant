@@ -482,10 +482,7 @@ export class ChartDataManager {
   // ── 品种切换 ──
 
   private static normalizePeriod(period?: string): string {
-    if (!period) return DEFAULT_KLINE_PERIOD
-    const alias = period.toLowerCase().trim()
-    if (alias === 'day') return DEFAULT_KLINE_PERIOD
-    return period
+    return period ?? DEFAULT_KLINE_PERIOD
   }
 
   private barsSelectionForSpec(spec: SymbolSpec): BarsSelection {

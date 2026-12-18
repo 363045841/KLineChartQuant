@@ -84,7 +84,7 @@ describe('ScriptService', () => {
       )
       const bars = [{ time: 1, open: 10, high: 10, low: 10, close: 10, volume: 1 }]
       const market = { symbol: 'TEST', option: null, loadBars: vi.fn(async () => bars) }
-      const debugSource = `const lib = importLibrary('debugLibrary'); defineIndicator({ version: 2, name: 'DebugOnly', position: Position.sub, onBar() { const other = request.security(syminfo.tickerId, Timeframe.day, () => close); console.log(lib.value(other)); plot.Line(other, 'other') } })`
+      const debugSource = `const lib = importLibrary('debugLibrary'); defineIndicator({ version: 2, name: 'DebugOnly', position: Position.sub, onBar() { const other = request.security(syminfo.tickerId, KLinePeriod.Daily, () => close); console.log(lib.value(other)); plot.Line(other, 'other') } })`
       let events: readonly LogEvent[] = []
       const unsubscribe = scripts.log.subscribe('debug-tab', (next) => {
         events = next

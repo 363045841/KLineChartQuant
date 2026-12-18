@@ -146,14 +146,14 @@ input.string(value: string, options?: StringInputOptions): string
 ### input.timeframe
 
 ```ts
-input.timeframe(value: KLineTimeframe, options?: TimeframeInputOptions): KLineTimeframe
+input.timeframe(value: KLinePeriod, options?: KLinePeriodInputOptions): KLinePeriod
 ```
 
 目标周期输入；缺省列出全部真实 K 线周期，返回值可直接传给 request.security。
 
 | 选项 | 类型 | 说明 |
 | --- | --- | --- |
-| `options?` | `readonly KLineTimeframe[]` | — |
+| `options?` | `readonly string[]` | — |
 | `title?` | `string` | 参数面板中的显示名；不填则显示参数名。 |
 
 <a id="input-detailtimeframe"></a>
@@ -161,15 +161,12 @@ input.timeframe(value: KLineTimeframe, options?: TimeframeInputOptions): KLineTi
 ### input.detailTimeframe
 
 ```ts
-input.detailTimeframe(value: Timeframe, options?: DetailTimeframeInputOptions): Timeframe
+input.detailTimeframe(value: KLinePeriod | "auto", options?: DetailPeriodInputOptions): KLinePeriod | "auto"
 ```
 
 明细周期输入；在真实周期之外多一个「自动」，只用于 request.securityLowerTf。
 
-| 选项 | 类型 | 说明 |
-| --- | --- | --- |
-| `options?` | `readonly Timeframe[]` | — |
-| `title?` | `string` | 参数面板中的显示名；不填则显示参数名。 |
+选项与 [input.timeframe](#input-timeframe) 相同。
 
 ## 跨周期取数
 
@@ -180,7 +177,7 @@ input.detailTimeframe(value: Timeframe, options?: DetailTimeframeInputOptions): 
 ### request.securityLowerTf
 
 ```ts
-request.securityLowerTf<T extends RequestValue | Series | readonly (RequestValue | Series)[]>(symbol: string, timeframe: Timeframe, expression: () => T, options?: LowerTimeframeOptions): IntrabarResult<T>
+request.securityLowerTf<T extends RequestValue | Series | readonly (RequestValue | Series)[]>(symbol: string, timeframe: KLinePeriod | "auto", expression: () => T, options?: LowerTimeframeOptions): IntrabarResult<T>
 ```
 
 按时间升序返回当前主图bar内全部可用明细；元组表达式返回对应的多个数组。
@@ -198,7 +195,7 @@ request.securityLowerTf<T extends RequestValue | Series | readonly (RequestValue
 ### request.security
 
 ```ts
-request.security<T extends RequestValue | Series | readonly (RequestValue | Series)[]>(symbol: string, timeframe: KLineTimeframe, expression: () => T, options?: SecurityOptions): RequestResult<T>
+request.security<T extends RequestValue | Series | readonly (RequestValue | Series)[]>(symbol: string, timeframe: KLinePeriod, expression: () => T, options?: SecurityOptions): RequestResult<T>
 ```
 
 在指定品种、周期的上下文中计算 expression，再将计算结果对齐到当前图表品种的 K 线时间槽位上。
@@ -206,7 +203,7 @@ request.security<T extends RequestValue | Series | readonly (RequestValue | Seri
 | 参数 | 类型 | 含义 |
 | --- | --- | --- |
 | `symbol` | `string` | 目标品种 |
-| `timeframe` | `Timeframe` | 目标周期 |
+| `timeframe` | `KLinePeriod` | 目标周期 |
 | `expression` | `() => T` | 在目标品种、周期的上下文中执行的计算回调，可访问目标的 OHLC 数据；结果由 security 对齐到当前图表的时间槽位 |
 | `options` | `SecurityOptions` | 来源、预热根数、缺口策略 |
 
@@ -217,7 +214,7 @@ request.security<T extends RequestValue | Series | readonly (RequestValue | Seri
 **用法：**
 
 ```ts
-const [o, h, l, c] = request.security(syminfo.tickerId, Timeframe.hour1, () => [open, high, low, close] as const)
+const [o, h, l, c] = request.security(syminfo.tickerId, KLinePeriod.Min60, () => [open, high, low, close] as const)
 ```
 
 | 选项 | 类型 | 说明 |

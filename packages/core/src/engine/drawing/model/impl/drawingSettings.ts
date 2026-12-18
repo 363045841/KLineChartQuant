@@ -104,7 +104,7 @@ export function projectFinerTimeframeSetting(
   chartPeriod: string | undefined,
 ): SettingsReading {
   const field = reading.schema.fields.find((item) => item.path === 'params.timeframe')
-  if (field === undefined || field.kind !== 'select') return reading
+  if (field === undefined || field.kind !== 'select' || chartPeriod === undefined) return reading
   const finer = finerTimeframes(supported, chartPeriod)
   if (finer.length === 0) {
     return {

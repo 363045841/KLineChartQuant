@@ -4,7 +4,8 @@ import {
   formatLegendPrice,
   renderAlertTemplate,
 } from '@363045841yyt/klinechart-core'
-import { formatKLinePeriod } from '@vue-src/composables/market/periodLabels.js'
+import { isKLineAdjustment, supportedBarPeriods } from '@363045841yyt/klinechart-core/market-data'
+import { compareKLinePeriod, formatKLinePeriod } from '@363045841yyt/klinechart-plot-contracts'
 import { alertPlaceholders } from './placeholders.js'
 import type {
   AlertChannel,
@@ -132,9 +133,14 @@ export function usePriceAlertForm(
     ...option,
     disabled: option.id !== defaultSession && spec.instrument.marketModelId === undefined,
   }))
-  const periods = spec.instrument.capabilities.bars?.periods
-  if (!periods?.some((period) => period === spec.period)) throw new Error(`品种不支持周期 ${spec.period}`)
-  const periodOptions = periods.map((period) => ({ id: period, label: formatKLinePeriod(period) }))
+  const periods = supportedBarPeriods(
+    { instrument: spec.instrument.capabilities },
+    isKLineAdjustment(spec.adjust) ? spec.adjust : undefined,
+  )
+  if (!periods.some((period) => period === spec.period)) throw new Error(`品种不支持周期 ${spec.period}`)
+  const periodOptions = [...periods]
+    .sort(compareKLinePeriod)
+    .map((period) => ({ id: period, label: formatKLinePeriod(period) }))
 
   /** 通道以右键价格为中轴展开；宽度取脚本自己的默认涨跌幅，不另写一份常量。 */
   function channelRange(priceText: string): { lower: string; upper: string } {

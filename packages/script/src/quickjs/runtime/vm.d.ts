@@ -20,9 +20,9 @@ type InputOptions = import('@363045841yyt/klinechart-plot-contracts').InputOptio
 type ScriptInput = import('../../editor/types.js').ScriptInput
 type NumberInputOptions = import('@363045841yyt/klinechart-plot-contracts').NumberInputOptions
 type StringInputOptions = import('@363045841yyt/klinechart-plot-contracts').StringInputOptions
-type TimeframeInputOptions = import('@363045841yyt/klinechart-plot-contracts').TimeframeInputOptions
-type DetailTimeframeInputOptions =
-  import('@363045841yyt/klinechart-plot-contracts').DetailTimeframeInputOptions
+type KLinePeriodInputOptions = import('@363045841yyt/klinechart-plot-contracts').KLinePeriodInputOptions
+type DetailPeriodInputOptions =
+  import('@363045841yyt/klinechart-plot-contracts').DetailPeriodInputOptions
 
 /** 内置技术分析库的公开契约。 */
 type TechnicalAnalysisLibrary = import('../../Library/types.js').TechnicalAnalysisLibrary
@@ -48,6 +48,7 @@ declare function __timeValue(
   session?: string,
   timezone?: string,
 ): number
+declare function __canonicalPeriod(value: string): string
 declare function __timeframeSeconds(period: string): number
 
 // __count 由 runtime-internals.d.ts 声明，运行时与内置库展示共用同一签名。

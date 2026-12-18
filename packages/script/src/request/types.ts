@@ -2,12 +2,11 @@
 
 import type {
   DataSource,
-  KLineTimeframe,
+  KLinePeriod,
   OptionDataStatus,
   OptionIvHistoryRow,
   OptionMetricsRow,
   ScriptTimeContext,
-  Timeframe,
 } from '@363045841yyt/klinechart-plot-contracts'
 import type { Bar } from '../contracts/input.js'
 import type { Series } from '../series/types.js'
@@ -46,7 +45,7 @@ export interface ScriptRequest {
   /** 按时间升序返回当前主图bar内全部可用明细；元组表达式返回对应的多个数组。 */
   securityLowerTf<T extends RequestValue | Series | readonly (RequestValue | Series)[]>(
     symbol: string,
-    timeframe: Timeframe,
+    timeframe: KLinePeriod | 'auto',
     expression: () => T,
     options?: LowerTimeframeOptions,
   ): IntrabarResult<T>
@@ -56,7 +55,7 @@ export interface ScriptRequest {
    * | 参数 | 类型 | 含义 |
    * | --- | --- | --- |
    * | `symbol` | `string` | 目标品种 |
-   * | `timeframe` | `Timeframe` | 目标周期 |
+   * | `timeframe` | `KLinePeriod` | 目标周期 |
    * | `expression` | `() => T` | 在目标品种、周期的上下文中执行的计算回调，可访问目标的 OHLC 数据；结果由 security 对齐到当前图表的时间槽位 |
    * | `options` | `SecurityOptions` | 来源、预热根数、缺口策略 |
    *
@@ -67,12 +66,12 @@ export interface ScriptRequest {
    * **用法：**
    *
    * ```ts
-   * const [o, h, l, c] = request.security(syminfo.tickerId, Timeframe.hour1, () => [open, high, low, close] as const)
+   * const [o, h, l, c] = request.security(syminfo.tickerId, KLinePeriod.Min60, () => [open, high, low, close] as const)
    * ```
    */
   security<T extends RequestValue | Series | readonly (RequestValue | Series)[]>(
     symbol: string,
-    timeframe: KLineTimeframe,
+    timeframe: KLinePeriod,
     expression: () => T,
     options?: SecurityOptions,
   ): RequestResult<T>
@@ -88,8 +87,8 @@ export interface SecurityRequest extends SecurityOptions {
   /**
    * 目标周期写法。
    *
-   * 这里是跨 Worker 的计划值而非作者输入面：宿主仍接受 Provider 周期名与短写法的历史写法，
-   * 校验统一由 core 的 requestPeriod 负责，因此不做 Timeframe 收窄。
+   * 这里是跨 Worker 的计划值而非作者输入面：宿主侧只传规范周期，解析校验
+   * 统一由 `parseKLinePeriod` 负责，这里不做类型收窄。
    */
   readonly timeframe: string
 }

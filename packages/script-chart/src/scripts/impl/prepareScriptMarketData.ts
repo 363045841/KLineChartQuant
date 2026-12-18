@@ -10,10 +10,9 @@ import {
   DEFAULT_REQUEST_BARS,
   type IndicatorBarsRequest,
   type IndicatorMarketContext,
-  isKLineTimeframe,
   type OptionMetricsRow,
   type OptionReader,
-  Timeframe,
+  parseKLinePeriod,
 } from '@363045841yyt/klinechart-plot-contracts'
 import type { ScriptOptionContext } from '@363045841yyt/klinechart-script'
 import type { ScriptWorkerPool } from '@363045841yyt/klinechart-script/worker'
@@ -155,23 +154,20 @@ function toBarsRequest(request: {
       : { ignoreInvalidTimeframe: request.ignoreInvalidTimeframe }),
     ...(request.source === undefined ? {} : { source: request.source }),
   }
-  if (request.timeframe === Timeframe.auto) {
+  if (request.timeframe === 'auto') {
     if (request.calcLookbackMinutes === undefined) {
       throw new Error(`周期 auto 必须同时给 calcLookbackMinutes：${request.id}`)
     }
     return {
       ...base,
-      timeframe: Timeframe.auto,
+      timeframe: 'auto',
       calcLookbackMinutes: request.calcLookbackMinutes,
       ...(request.maxBars === undefined ? {} : { maxBars: request.maxBars }),
     }
   }
-  if (!isKLineTimeframe(request.timeframe)) {
-    throw new Error(`不支持的 Request 周期：${request.timeframe}`)
-  }
   return {
     ...base,
-    timeframe: request.timeframe,
+    timeframe: parseKLinePeriod(request.timeframe).period,
     calcBarsCount:
       request.calcBarsCount ??
       (request.mode === 'lower_tf' ? DEFAULT_INTRABAR_LIMIT : DEFAULT_REQUEST_BARS),

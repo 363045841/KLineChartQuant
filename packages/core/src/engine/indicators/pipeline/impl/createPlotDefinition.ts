@@ -25,6 +25,7 @@ function resolveInputDefs<P>(inputs: InputSchema<P>): Record<string, IndicatorIn
       ...(def.step === undefined ? {} : { step: def.step }),
       ...(def.title === undefined ? {} : { title: def.title }),
       ...(def.options === undefined ? {} : { options: def.options }),
+      ...(def.periodInput === undefined ? {} : { periodInput: def.periodInput }),
     }
   }
   return defs

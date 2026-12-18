@@ -1,5 +1,6 @@
 /** 指标读取宿主行情的中立契约；不暴露 Buffer、Provider 或可写状态。 */
 import type { Bar } from './bar.js'
+import { AUTO_PERIOD, type KLinePeriod } from './klinePeriod.js'
 import type { OptionReader } from './option.js'
 import type { ScriptTimeContext } from './time.js'
 
@@ -28,70 +29,6 @@ export const DataSource = {
 } as const satisfies Record<string, string>
 export type DataSource = (typeof DataSource)[keyof typeof DataSource]
 
-/**
- * @summary 周期与明细档位
- *
- * 脚本周期取值的唯一表：真实 K 线周期 + 低周期请求专用的虚拟档位 `auto`。
- *
- * `auto` 不是 K 线周期：它不进入 `KLinePeriod` / `KLINE_PERIODS`，由宿主按主图周期
- * 与根数预算解析成具体周期后再取数，只允许用于 `request.securityLowerTf`。
- */
-export const Timeframe = {
-  /**
-   * @summary 自动
-   *
-   * 只用于低周期请求：宿主按主图周期选一个不粗于主图、且明细根数不超过预算的明细周期。
-   * 用在 request.security 上会被拒绝。
-   */
-  auto: 'auto',
-  /** @summary 1 分钟 */
-  minute1: '1',
-  /** @summary 5 分钟 */
-  minute5: '5',
-  /** @summary 15 分钟 */
-  minute15: '15',
-  /** @summary 30 分钟 */
-  minute30: '30',
-  /** @summary 1 小时 */
-  hour1: '60',
-  /** @summary 4 小时 */
-  hour4: '240',
-  /** @summary 日线 */
-  day: 'D',
-  /** @summary 周线 */
-  week: 'W',
-  /** @summary 月线 */
-  month1: 'M',
-  /** @summary 季线 */
-  month3: '3M',
-  /** @summary 年线 */
-  month12: '12M',
-} as const satisfies Record<string, string>
-export type Timeframe = (typeof Timeframe)[keyof typeof Timeframe]
-
-/** 真实 K 线周期；排除只用于低周期请求的虚拟档位 `auto`。 */
-export type KLineTimeframe = Exclude<Timeframe, 'auto'>
-
-/** 真实周期清单；参数面板默认选项与 `request.security` 校验共用同一份。 */
-export const KLINE_TIMEFRAMES: readonly KLineTimeframe[] = Object.values(Timeframe).filter(
-  (value): value is KLineTimeframe => value !== Timeframe.auto,
-)
-
-/** 周期校验集合；只在模块内建一次，避免调用方各自复制清单。 */
-const KLINE_TIMEFRAME_SET: ReadonlySet<string> = new Set(KLINE_TIMEFRAMES)
-
-/**
- * 判断任意字符串是否为真实 K 线周期。
- *
- * `auto` 返回 false：它不是可请求的 K 线周期，只能由宿主解析成真实周期。
- *
- * @param value 待判断的周期写法
- * @returns 是否为真实 K 线周期
- */
-export function isKLineTimeframe(value: string): value is KLineTimeframe {
-  return KLINE_TIMEFRAME_SET.has(value)
-}
-
 export const DEFAULT_REQUEST_BARS = 300
 /** 低周期请求默认最多保留最近十万根实际明细，避免跨年分钟历史无限加载。 */
 export const DEFAULT_INTRABAR_LIMIT = 100_000
@@ -108,13 +45,13 @@ interface IndicatorBarsRequestBase {
 
 /** 显式周期：按根数预算取数。 */
 export interface PeriodIndicatorBarsRequest extends IndicatorBarsRequestBase {
-  readonly timeframe: KLineTimeframe
+  readonly timeframe: KLinePeriod
   readonly calcBarsCount: number
 }
 
 /** 自动明细：宿主按主图周期与根数预算解析周期，脚本只声明要覆盖的窗口。 */
 export interface AutoIndicatorBarsRequest extends IndicatorBarsRequestBase {
-  readonly timeframe: 'auto'
+  readonly timeframe: typeof AUTO_PERIOD
   /** 要覆盖的窗口（分钟）。auto 必填，宿主据此换算明细根数。 */
   readonly calcLookbackMinutes: number
   /** 明细根数预算；缺省按 `DEFAULT_AUTO_DETAIL_BARS`。 */

@@ -39,7 +39,7 @@ describe.each(BACKENDS)('$name Request', ({ prepare }) => {
   it('目标周期可以直接写 Timeframe 枚举', () => {
     const script =
       prepare(`defineIndicator({ version: 2,name:'EnumRequest',position:Position.main,onBar(){
-      const value = request.security(syminfo.tickerId, Timeframe.day, () => close)
+      const value = request.security(syminfo.tickerId, KLinePeriod.Daily, () => close)
       plot.Line(value, 'D')
     }})`)
     expect(script.requests({}, 'BTCUSDT')).toEqual([

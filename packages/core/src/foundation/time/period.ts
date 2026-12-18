@@ -1,30 +1,17 @@
 /**
- * K 线周期的毫秒宽度：周期字符串与宿主 `KLinePeriod` 完全一致。
+ * 周期的毫秒宽度：唯一语义来自 plot-contracts 的周期解析器。
  *
- * 周期的语义只由 plot-contracts 的 `timeframeSeconds` 解释，这里只做缓存和未知值收敛；
- * 未知周期返回 0，调用方据此判定“不是 K 线周期”，而不是猜一个默认值。
+ * 未知周期直接拒绝，不返回哨兵值；调用方不得再把非法周期当缺省处理。
  */
-
-import { timeframeSeconds } from '@363045841yyt/klinechart-plot-contracts'
-
-const cache = new Map<string, number>()
+import { parseKLinePeriod } from '@363045841yyt/klinechart-plot-contracts'
 
 /**
- * 返回周期的毫秒宽度。
+ * 返回规范周期的名义毫秒数。
  *
- * @param period 周期字符串（`'1'`、`'60'`、`'D'` 等）；缺省或未知返回 0
- * @returns 毫秒数；非 K 线周期为 0
+ * @param period 规范周期标识
+ * @returns 名义毫秒数
  */
-export function periodMs(period: string | undefined): number {
-  if (period === undefined || period.length === 0) return 0
-  const cached = cache.get(period)
-  if (cached !== undefined) return cached
-  let milliseconds = 0
-  try {
-    milliseconds = timeframeSeconds(period) * 1000
-  } catch {
-    milliseconds = 0
-  }
-  cache.set(period, milliseconds)
-  return milliseconds
+export function periodMs(period: string): number {
+  const parsed = parseKLinePeriod(period)
+  return (parsed.kind === 'duration' ? parsed.seconds : parsed.nominalSeconds) * 1000
 }

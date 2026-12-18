@@ -412,16 +412,33 @@ function invalidInput(key: string): never {
 }
 
 /** 读取单个输入声明；非法字段直接作为编译错误拒绝。 */
+/** 周期输入声明只能由脚本运行时工厂写入，形状非法即拒绝注册。 */
+function isPeriodInput(value: unknown): value is {
+  readonly scope: 'capability' | 'explicit'
+  readonly allowAuto: boolean
+} {
+  return (
+    isRecord(value) &&
+    (value.scope === 'capability' || value.scope === 'explicit') &&
+    typeof value.allowAuto === 'boolean'
+  )
+}
+
+/** 读取并校验单个输入声明；未知字段直接拒绝。 */
 function readInput(key: string, declaration: unknown): ScriptInputDeclaration {
   if (!isRecord(declaration) || !isParam(declaration.default)) invalidInput(key)
   for (const [field, kind] of INPUT_OPTIONAL_FIELDS) {
     if (!optional(declaration[field], kind)) invalidInput(key)
   }
   if (!isOptionsValid(declaration.options, declaration.default)) invalidInput(key)
+  if (declaration.periodInput !== undefined && !isPeriodInput(declaration.periodInput)) {
+    invalidInput(key)
+  }
   return {
     default: declaration.default,
     ...(typeof declaration.title === 'string' ? { title: declaration.title } : {}),
     ...(isOptionsList(declaration.options) ? { options: declaration.options } : {}),
+    ...(isPeriodInput(declaration.periodInput) ? { periodInput: declaration.periodInput } : {}),
     ...readNumberFields(declaration),
   }
 }

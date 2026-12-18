@@ -44,7 +44,7 @@
 <script setup lang="ts">
   import type { AlertService, AlertTrigger } from '@363045841yyt/klinechart-core/controllers'
   import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
-  import { formatKLinePeriod } from '@vue-src/composables/market/periodLabels.js'
+  import { formatKLinePeriod } from '@363045841yyt/klinechart-plot-contracts'
   import { IconBell as IconTablerBell, IconX as IconTablerX } from '@vue-src/icons/index.js'
   import { onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
 

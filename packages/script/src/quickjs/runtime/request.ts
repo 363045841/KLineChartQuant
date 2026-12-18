@@ -80,7 +80,7 @@ function __declareRequest(
   if ('ignoreInvalidTimeframe' in options && typeof options.ignoreInvalidTimeframe !== 'boolean')
     throw new TypeError('ignoreInvalidTimeframe必须为布尔值')
   // auto 与显式周期是两种请求形态：auto 只声明窗口，显式周期只声明根数。
-  const auto = timeframe === Timeframe.auto
+  const auto = timeframe === 'auto'
   if (auto) {
     if (mode !== 'lower_tf') throw new TypeError('周期 auto 只能用于 request.securityLowerTf')
     if (options.calcLookbackMinutes === undefined)
@@ -88,6 +88,7 @@ function __declareRequest(
     if (options.calcBarsCount !== undefined)
       throw new TypeError('周期 auto 不能给 calcBarsCount，请改用 calcLookbackMinutes')
   } else {
+    timeframe = __canonicalPeriod(timeframe)
     if (options.calcLookbackMinutes !== undefined)
       throw new TypeError('calcLookbackMinutes 只用于周期 auto')
     if (options.maxBars !== undefined) throw new TypeError('maxBars 只用于周期 auto')

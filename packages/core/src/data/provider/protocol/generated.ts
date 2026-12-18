@@ -7,7 +7,10 @@ export type ProtocolVersion = '2'
 export type InstrumentType =
   'stock' | 'index' | 'fund' | 'etf' | 'future' | 'option' | 'forex' | 'crypto' | 'unknown'
 export type BarAggregation = 'original' | 'utc' | 'ny-close'
-export type KLinePeriod = '1' | '5' | '15' | '30' | '60' | '240' | 'D' | 'W' | 'M' | '3M' | '12M'
+/**
+ * 规范周期标识：正整数为分钟，或数量+单位 S/D/W/M；具体取值由数据源能力声明，不用固定枚举
+ */
+export type KLinePeriod = string
 export type KLineAdjustment = 'qfq' | 'hfq' | 'splits' | 'none'
 export type VolumeUnit = 'share' | 'lot' | 'contract' | 'baseAsset' | 'tickVolume'
 export type OlderDataStatus = 'available' | 'exhausted' | 'unknown'
@@ -415,9 +418,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 
 
-const PATTERN_0 = new RegExp("^([01]?[0-9]|2[0-3]):[0-5][0-9]$")
-const PATTERN_1 = new RegExp("^\\d{4}-\\d{2}-\\d{2}$")
-const PATTERN_2 = new RegExp("^-?[0-9]+$")
+const PATTERN_0 = new RegExp("^(?:[1-9][0-9]*[SDWM]|[1-9][0-9]*|[SDWM])$")
+const PATTERN_1 = new RegExp("^([01]?[0-9]|2[0-3]):[0-5][0-9]$")
+const PATTERN_2 = new RegExp("^\\d{4}-\\d{2}-\\d{2}$")
+const PATTERN_3 = new RegExp("^-?[0-9]+$")
 
 export function isProtocolVersion(value: unknown): value is ProtocolVersion {
   return value === "2"
@@ -432,7 +436,7 @@ export function isBarAggregation(value: unknown): value is BarAggregation {
 }
 
 export function isKLinePeriod(value: unknown): value is KLinePeriod {
-  return value === "1" || value === "5" || value === "15" || value === "30" || value === "60" || value === "240" || value === "D" || value === "W" || value === "M" || value === "3M" || value === "12M"
+  return (typeof value === 'string' && PATTERN_0.test(value))
 }
 
 export function isKLineAdjustment(value: unknown): value is KLineAdjustment {
@@ -474,7 +478,7 @@ export function isDayBoundary(value: unknown): value is DayBoundary {
   if (!Object.keys(value).every((key) => key === "time" || key === "zone")) return false
   if (!Object.hasOwn(value, "time")) return false
   if (!Object.hasOwn(value, "zone")) return false
-  if (!((typeof value["time"] === 'string' && PATTERN_0.test(value["time"])))) return false
+  if (!((typeof value["time"] === 'string' && PATTERN_1.test(value["time"])))) return false
   if (!((typeof value["zone"] === 'string' && value["zone"].length >= 1))) return false
   return true
 }
@@ -736,7 +740,7 @@ export function isTimeShareRequest(value: unknown): value is TimeShareRequest {
   if (!Object.hasOwn(value, "tradingDate")) return false
   if (!((typeof value["sourceId"] === 'string' && value["sourceId"].length >= 1))) return false
   if (!(isInstrumentReference(value["instrument"]))) return false
-  if (!((typeof value["tradingDate"] === 'string' && PATTERN_1.test(value["tradingDate"])))) return false
+  if (!((typeof value["tradingDate"] === 'string' && PATTERN_2.test(value["tradingDate"])))) return false
   return true
 }
 
@@ -773,7 +777,7 @@ export function isTimeShareRangeRequest(value: unknown): value is TimeShareRange
   if (!Object.hasOwn(value, "days")) return false
   if (!((typeof value["sourceId"] === 'string' && value["sourceId"].length >= 1))) return false
   if (!(isInstrumentReference(value["instrument"]))) return false
-  if (!((typeof value["endTradingDate"] === 'string' && PATTERN_1.test(value["endTradingDate"])))) return false
+  if (!((typeof value["endTradingDate"] === 'string' && PATTERN_2.test(value["endTradingDate"])))) return false
   if (!((typeof value["days"] === 'number' && Number.isFinite(value["days"]) && Number.isInteger(value["days"]) && value["days"] >= 1))) return false
   return true
 }
@@ -784,7 +788,7 @@ export function isTimeShareDay(value: unknown): value is TimeShareDay {
   if (!Object.hasOwn(value, "tradingDate")) return false
   if (!Object.hasOwn(value, "preClose")) return false
   if (!Object.hasOwn(value, "items")) return false
-  if (!((typeof value["tradingDate"] === 'string' && PATTERN_1.test(value["tradingDate"])))) return false
+  if (!((typeof value["tradingDate"] === 'string' && PATTERN_2.test(value["tradingDate"])))) return false
   if (!(((typeof value["preClose"] === 'number' && Number.isFinite(value["preClose"])) || value["preClose"] === null))) return false
   if (!((Array.isArray(value["items"]) && value["items"].every((item) => isTimeShareItem(item))))) return false
   return true
@@ -833,7 +837,7 @@ export function isFootprintCell(value: unknown): value is FootprintCell {
   if (!Object.hasOwn(value, "ask")) return false
   if (!Object.hasOwn(value, "bidTurnover")) return false
   if (!Object.hasOwn(value, "askTurnover")) return false
-  if (!((typeof value["tier"] === 'string' && PATTERN_2.test(value["tier"])))) return false
+  if (!((typeof value["tier"] === 'string' && PATTERN_3.test(value["tier"])))) return false
   if (!((typeof value["price"] === 'string' && value["price"].length >= 1))) return false
   if (!((typeof value["bid"] === 'string' && value["bid"].length >= 1))) return false
   if (!((typeof value["ask"] === 'string' && value["ask"].length >= 1))) return false

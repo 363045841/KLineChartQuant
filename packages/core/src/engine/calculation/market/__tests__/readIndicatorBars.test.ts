@@ -1,6 +1,6 @@
 /** readIndicatorBars：auto 明细周期的解析、预算与模式校验。 */
 import { afterEach, describe, expect, it } from 'vitest'
-import { type IndicatorBarsRequest, Timeframe } from '@363045841yyt/klinechart-plot-contracts'
+import type { IndicatorBarsRequest } from '@363045841yyt/klinechart-plot-contracts'
 import {
   type BarQuery,
   type BarSeries,
@@ -156,7 +156,7 @@ describe('readIndicatorBars auto 明细周期', () => {
     const { loadBars, queries } = createTestMarket()
     const result = await loadBars({
       symbol: INSTRUMENT.symbol,
-      timeframe: Timeframe.auto,
+      timeframe: 'auto',
       mode: 'lower_tf',
       calcLookbackMinutes: 30 * 1440,
       maxBars: 6000,
@@ -173,7 +173,7 @@ describe('readIndicatorBars auto 明细周期', () => {
     const { loadBars, queries } = createTestMarket()
     await loadBars({
       symbol: INSTRUMENT.symbol,
-      timeframe: Timeframe.auto,
+      timeframe: 'auto',
       mode: 'lower_tf',
       calcLookbackMinutes: 365 * 1440,
       maxBars: 20000,
@@ -188,7 +188,7 @@ describe('readIndicatorBars auto 明细周期', () => {
     await expect(
       loadBars({
         symbol: INSTRUMENT.symbol,
-        timeframe: Timeframe.auto,
+        timeframe: 'auto',
         mode: 'security',
         calcLookbackMinutes: 1440,
       }),

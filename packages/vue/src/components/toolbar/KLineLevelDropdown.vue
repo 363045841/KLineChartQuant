@@ -1,9 +1,9 @@
-<!-- K 线级别选择入口：级别选项与收藏配置在这里绑定，渲染复用工具栏选项下拉。 -->
+<!-- K 线级别选择器：选项由当前品种能力声明与收藏动态生成，不再依赖全局周期表。 -->
 <template>
   <KLineOptionPicker
-    title="级别"
+    title="周期"
     favorites-label="收藏级别"
-    :options="K_LINE_LEVEL_OPTIONS"
+    :options="options"
     :supported="supportedLevels"
     :model-value="modelValue"
     :favorites="favorites"
@@ -13,10 +13,11 @@
 
 <script setup lang="ts">
   import { useKLineLevelFavorites } from '@vue-src/composables/chart/useKLineLevelFavorites.js'
+  import { computed } from 'vue'
   import KLineOptionPicker from './KLineOptionPicker.vue'
-  import { K_LINE_LEVEL_OPTIONS, type KLineLevel } from './kLineLevel'
+  import { buildKLineLevelOptions, type KLineLevel } from './kLineLevel'
 
-  defineProps<{
+  const props = defineProps<{
     modelValue?: string
     supportedLevels?: ReadonlyArray<KLineLevel>
   }>()
@@ -26,4 +27,7 @@
   }>()
 
   const favorites = useKLineLevelFavorites()
+  const options = computed(() =>
+    buildKLineLevelOptions(props.supportedLevels ?? [], favorites.favoriteOptions.value),
+  )
 </script>

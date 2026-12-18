@@ -166,6 +166,32 @@ describe('supportedBarPeriods', () => {
     expect(supportedBarPeriods(view(), 'qfq')).toEqual([])
   })
 
+  it('任意规范周期按声明求交集并保持品种声明顺序', () => {
+    const capabilityView: CapabilityView = {
+      source: {
+        instrumentTypes: ['stock'],
+        bars: { periods: ['10', '90', 'D', 'M'], adjustments: ['none'] },
+      },
+      instrument: {
+        bars: { periods: ['D', '90', '10', '45'], adjustments: ['none'] },
+      },
+    }
+    expect(supportedBarPeriods(capabilityView, 'none')).toEqual(['D', '90', '10'])
+  })
+
+  it('源级与品种级声明的周期不同步时只返回交集', () => {
+    const capabilityView: CapabilityView = {
+      source: {
+        instrumentTypes: ['stock'],
+        bars: { periods: ['45'], adjustments: ['none'] },
+      },
+      instrument: {
+        bars: { periods: ['10', '90'], adjustments: ['none'] },
+      },
+    }
+    expect(supportedBarPeriods(capabilityView, 'none')).toEqual([])
+  })
+
   it('源级没有声明时按品种声明返回', () => {
     expect(supportedBarPeriods({ instrument }, 'none')).toEqual(['D'])
   })

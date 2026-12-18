@@ -1,15 +1,15 @@
 /**
- * 自动明细周期：按主图周期与根数预算挑一个既够细、又不会把根数打爆的低周期。
+ * 自动明细周期：由调用方注入当前品种声明的可用周期，再按主图周期与根数预算选档。
  *
  * 规则分两层：
  * 1. 下限表决定「细到什么程度」——主图越长，明细越粗，避免日线图用 1 分钟明细。
  * 2. 预算是安全绳——窗口换算出的根数超过预算时，逐档加粗，直到不超或已经等于主图周期。
- *
- * 周期宽度只由 plot-contracts 的 `timeframeSeconds` 解释，这里复用宿主已有的
- * `periodMs`，不再维护第二张周期分钟表。
  */
-import { KLINE_PERIODS, type KLinePeriod } from '@/data/provider/types.js'
-import { periodMs } from '@/foundation/time/period.js'
+import {
+  compareKLinePeriod,
+  klinePeriodSeconds,
+  type KLinePeriod,
+} from '@363045841yyt/klinechart-plot-contracts'
 
 /** 自动明细的解析结果。 */
 export interface AutoDetail {
@@ -19,10 +19,9 @@ export interface AutoDetail {
   readonly bars: number
 }
 
-/** 周期对应的分钟数；未知周期返回 undefined，不做默认猜测。 */
-function minutesOf(period: KLinePeriod): number | undefined {
-  const milliseconds = periodMs(period)
-  return milliseconds > 0 ? milliseconds / 60_000 : undefined
+/** 周期名义分钟数；非法周期由解析器显式拒绝。 */
+function minutesOf(period: KLinePeriod): number {
+  return klinePeriodSeconds(period) / 60
 }
 
 /**
@@ -44,35 +43,30 @@ function floorMinutes(mainMinutes: number): number {
 /**
  * 解析自动明细周期。
  *
- * @param mainPeriod - 主图周期
- * @param lookbackMinutes - 需要覆盖的窗口（分钟）
- * @param maxBars - 明细根数预算
+ * @param mainPeriod 主图周期
+ * @param availablePeriods 当前品种能力声明的可用周期；由调用方从能力查询注入
+ * @param lookbackMinutes 需要覆盖的窗口（分钟）
+ * @param maxBars 明细根数预算
  * @returns 明细周期与应取的明细根数
  */
 export function resolveAutoDetail(
   mainPeriod: KLinePeriod,
+  availablePeriods: readonly KLinePeriod[],
   lookbackMinutes: number,
   maxBars: number,
 ): AutoDetail {
   const mainMinutes = minutesOf(mainPeriod)
-  if (mainMinutes === undefined) {
-    throw new TypeError(`自动明细不支持主图周期 ${mainPeriod}`)
-  }
   const window = Math.max(1, Math.ceil(lookbackMinutes))
   const budget = Math.max(1, Math.floor(maxBars))
   const floor = Math.min(floorMinutes(mainMinutes), mainMinutes)
-  // 候选是「不细于下限、不粗于主图」的真实周期；顺序由 KLINE_PERIODS 决定（由细到粗）。
-  const candidates = KLINE_PERIODS.flatMap((period) => {
-    const minutes = minutesOf(period)
-    return minutes === undefined || minutes < floor || minutes > mainMinutes
-      ? []
-      : [{ period, minutes }]
-  })
+  const candidates = [...new Set(availablePeriods)]
+    .map((period) => ({ period, minutes: minutesOf(period) }))
+    .filter((item) => item.minutes >= floor && item.minutes <= mainMinutes)
+    .sort((left, right) => compareKLinePeriod(left.period, right.period))
   if (candidates.length === 0) {
     throw new TypeError(`自动明细没有可用档位：主图 ${mainPeriod}`)
   }
   // 与 TV 的取数原则一致：先保精度，窗口放不下就逐档加粗明细，而不是砍掉要显示的期数。
-  // 周期越长、保留期数越多，明细越粗，取数量反而更少。
   let chosen = candidates[0]!
   for (const candidate of candidates) {
     chosen = candidate

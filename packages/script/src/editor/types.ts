@@ -3,18 +3,17 @@
 import type {
   BarPlotOptions,
   CandlePlotOptions,
-  DetailTimeframeInputOptions,
+  DetailPeriodInputOptions,
   Format,
   InputDef,
   InputOptions,
-  KLineTimeframe,
+  KLinePeriod,
   NumberInputOptions,
   PlotCallOptions,
   PlotDeclaration,
   ScriptAlertFrequency,
   StringInputOptions,
-  Timeframe,
-  TimeframeInputOptions,
+  KLinePeriodInputOptions,
 } from '@363045841yyt/klinechart-plot-contracts'
 import { INDICATOR_API_VERSION, Position } from '../quickjs/types.js'
 
@@ -46,12 +45,15 @@ export interface ScriptInput {
    * 目标周期输入；缺省列出全部真实 K 线周期，返回值可直接传给 request.security。
    * @summary 目标周期
    */
-  timeframe(value: KLineTimeframe, options?: TimeframeInputOptions): KLineTimeframe
+  timeframe(value: KLinePeriod, options?: KLinePeriodInputOptions): KLinePeriod
   /**
    * 明细周期输入；在真实周期之外多一个「自动」，只用于 request.securityLowerTf。
    * @summary 明细周期
    */
-  detailTimeframe(value: Timeframe, options?: DetailTimeframeInputOptions): Timeframe
+  detailTimeframe(
+    value: KLinePeriod | 'auto',
+    options?: DetailPeriodInputOptions,
+  ): KLinePeriod | 'auto'
 }
 
 /** 调用处的样式选项；绘图名称由绘图方法的位置参数提供，color 可逐点变化。 */

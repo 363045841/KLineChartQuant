@@ -1,7 +1,7 @@
 /** 行情与指标查询工具：只读，不读取也不修改当前图表选择。 */
 import { Type } from 'typebox'
 
-import { KLINE_ADJUSTMENTS, KLINE_PERIODS } from '../../../../data/provider/types.js'
+import { KLINE_ADJUSTMENTS } from '../../../../data/provider/types.js'
 import type {
   BarsQueryInput,
   ChartAgentMarketCapability,
@@ -132,7 +132,11 @@ export function createMarketBarsQueryTool(market: ChartAgentMarketQueries): Char
         exchange: InstrumentExchangeParameter,
         instrumentType: InstrumentTypeParameter,
         period: Type.Optional(
-          Type.Enum(KLINE_PERIODS, { description: 'Bar period. Defaults to "D".' }),
+          Type.String({
+            pattern: '^(?:[1-9][0-9]*[SDWM]|[1-9][0-9]*|[SDWM])$',
+            description:
+              'Canonical bar period supported by the resolved source, for example "1", "60", "240", "D", "W", "M". Defaults to "D".',
+          }),
         ),
         adjustment: Type.Optional(
           Type.Enum(KLINE_ADJUSTMENTS, { description: 'Price adjustment. Defaults to "none".' }),

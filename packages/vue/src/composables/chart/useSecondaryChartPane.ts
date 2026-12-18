@@ -14,7 +14,12 @@ import {
 } from '@363045841yyt/klinechart-core'
 import type { ChartController } from '@363045841yyt/klinechart-core/controllers'
 import { bindChartInput } from '@363045841yyt/klinechart-core/input'
-import { isKLinePeriod, KLinePeriod } from '@363045841yyt/klinechart-core/market-data'
+import {
+  isKLineAdjustment,
+  KLinePeriod,
+  supportedBarPeriods,
+} from '@363045841yyt/klinechart-core/market-data'
+import { parseKLinePeriod } from '@363045841yyt/klinechart-plot-contracts'
 import type { SymbolLogoInput } from '@vue-src/components/symbol/logo/types.js'
 import { useControllerSignal } from '@vue-src/composables/chart/useControllerSignal.js'
 import type { CrosshairTimestampBroadcast } from '@vue-src/features/multi-chart/multiChartGrid.js'
@@ -55,17 +60,9 @@ export interface SecondaryChartPaneCallbacks {
   onCrosshairMove(cellId: string, timestamp: number | null): void
 }
 
-/** 周期值是否属于该品种支持的周期集合。 */
-function isSupportedPeriod(
-  supported: ReadonlyArray<string> | undefined,
-  candidate: KLinePeriod,
-): boolean {
-  return supported === undefined || supported.length === 0 || supported.includes(candidate)
-}
-
-/** 只接受已知周期；外部 spec 带未知字符串时保留当前周期。 */
+/** 缺失周期沿用调用方给定的当前值；显式传入的周期必须是规范周期，非法值直接拒绝。 */
 function resolvePeriod(value: string | undefined, fallback: KLinePeriod): KLinePeriod {
-  return value !== undefined && isKLinePeriod(value) ? value : fallback
+  return value === undefined ? fallback : parseKLinePeriod(value).period
 }
 
 /**
@@ -132,8 +129,10 @@ export function useSecondaryChartPane(
   const paneLabel = computed(() => `${symbolCode.value} ${localPeriod.value}`)
   /** 顶栏快捷周期只展示该品种实际支持的项，避免点击后静默换周期。 */
   const supportedPeriods = computed<ReadonlyArray<string> | null>(() => {
-    const periods = activeInstrument.value?.capabilities?.bars?.periods
-    return periods && periods.length > 0 ? periods : null
+    const instrument = activeInstrument.value
+    if (instrument === null) return null
+    const periods = supportedBarPeriods({ instrument: instrument.capabilities }, undefined)
+    return periods.length > 0 ? periods : null
   })
 
   const frameGeometry = useControllerSignal(
@@ -145,8 +144,11 @@ export function useSecondaryChartPane(
   /** 不支持的目标周期返回 null；调用方不再静默落到“第一个支持周期”。 */
   function buildTargetSpec(base: SymbolSpec | null, period: KLinePeriod): SymbolSpec | null {
     if (!base) return null
-    const supported = base.instrument?.capabilities?.bars?.periods
-    return isSupportedPeriod(supported, period) ? { ...base, period } : null
+    const supported = supportedBarPeriods(
+      { instrument: base.instrument.capabilities },
+      base.adjust !== undefined && isKLineAdjustment(base.adjust) ? base.adjust : undefined,
+    )
+    return supported.includes(period) ? { ...base, period } : null
   }
 
   async function applySpec(next: SymbolSpec | null): Promise<void> {

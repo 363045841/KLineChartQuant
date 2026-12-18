@@ -11,17 +11,20 @@ import {
 } from '@/errors.js'
 import { MarketSessionRegistry } from '@/foundation/config/marketSession/marketSessionRegistry.js'
 import type { KLineData, TimeShareData } from '@/foundation/types/bar.js'
-import type {
-  BarQuery,
-  BarSeries,
-  DataSourceDescriptor,
-  InstrumentDescriptor,
-  InstrumentSearchQuery,
-  MarketDataProvider,
-  TimeShareQuery,
-  TimeShareRangeQuery,
-  VolumeUnit,
+import {
+  type BarCapability,
+  type BarQuery,
+  type DataSourceDescriptor,
+  type InstrumentCapabilities,
+  type InstrumentDescriptor,
+  type InstrumentSearchQuery,
+  type MarketDataProvider,
+  type SourceCapabilities,
+  type TimeShareQuery,
+  type TimeShareRangeQuery,
+  type VolumeUnit,
 } from '../../types.js'
+import { parseKLinePeriod } from '@363045841yyt/klinechart-plot-contracts'
 import { InstrumentType, isFilterableInstrumentType, isTradingDate } from '../../types.js'
 import { parseFootprintSeries } from '../../../footprint/impl/parseFootprintSeries.js'
 import type {
@@ -56,6 +59,30 @@ function defaultResolveVolumeUnit(instrument: InstrumentDescriptor): VolumeUnit 
     : undefined
 }
 
+/** 校验并归一连接器声明的 K 线能力；非规范周期在协议边界直接拒绝。 */
+function canonicalBarCapability(bars: BarCapability): BarCapability {
+  return {
+    ...bars,
+    periods: bars.periods.map((period) => parseKLinePeriod(period).period),
+  }
+}
+
+/** 校验品种能力的周期声明；只处理 bars 块，其余能力原样透传。 */
+function canonicalInstrumentCapabilities(
+  capabilities: InstrumentCapabilities,
+): InstrumentCapabilities {
+  return capabilities.bars === undefined
+    ? capabilities
+    : { ...capabilities, bars: canonicalBarCapability(capabilities.bars) }
+}
+
+/** 校验源级能力的周期声明；probe 与目录共用同一口径。 */
+function canonicalSourceCapabilities(capabilities: SourceCapabilities): SourceCapabilities {
+  return capabilities.bars === undefined
+    ? capabilities
+    : { ...capabilities, bars: canonicalBarCapability(capabilities.bars) }
+}
+
 /** 将已通过 Schema 守卫校验的品种 DTO 转换为前端领域模型。 */
 function mapInstrument(item: ProtocolInstrumentDescriptor): InstrumentDescriptor {
   return {
@@ -72,7 +99,7 @@ function mapInstrument(item: ProtocolInstrumentDescriptor): InstrumentDescriptor
     lotSize: item.lotSize,
     volumeUnit: item.volumeUnit,
     providerRef: item.providerRef,
-    capabilities: item.capabilities,
+    capabilities: canonicalInstrumentCapabilities(item.capabilities),
   }
 }
 
@@ -180,7 +207,10 @@ export function createMarketDataProvider(options: MarketDataProviderOptions): Ma
           checkedAt: result.checkedAt,
           latencyMs: Date.now() - startedAt,
           ...(result.message === undefined ? {} : { message: result.message }),
-          capabilities: result.capabilities,
+          capabilities:
+            result.capabilities === undefined
+              ? undefined
+              : canonicalSourceCapabilities(result.capabilities),
           marketModels: result.marketModels,
         }
       } catch (error) {

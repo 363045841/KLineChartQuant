@@ -63,8 +63,8 @@ defineIndicator({
 | `const show = input.bool(true, { title: '显示' })` | 开关 |
 | `const name = input.string('MA', { title: '名称' })` | 文本输入 |
 | `const type = input.string('SMA', { options: ['SMA', 'EMA'] })` | 下拉选择 |
-| `const tf = input.timeframe(Timeframe.hour1)` | 周期选择（只列真实 K 线周期） |
-| `const detail = input.detailTimeframe(Timeframe.auto)` | 明细周期选择（多一个「自动」，只用于 `securityLowerTf`） |
+| `const tf = input.timeframe(KLinePeriod.Min60)` | 周期选择（只列真实 K 线周期） |
+| `const detail = input.detailTimeframe('auto')` | 明细周期选择（多一个「自动」，只用于 `securityLowerTf`） |
 | `const hours = input.session('0930-1600')` | 时段字符串 |
 
 规则：
@@ -233,9 +233,9 @@ defineIndicator({
   name: '高周期蜡烛',
   position: Position.main,
   onBar() {
-    const target = input.timeframe(Timeframe.day, {
+    const target = input.timeframe(KLinePeriod.Daily, {
       title: '目标周期',
-      options: [Timeframe.hour1, Timeframe.hour4, Timeframe.day, Timeframe.week],
+      options: [KLinePeriod.Min60, KLinePeriod.Hour4, KLinePeriod.Daily, KLinePeriod.Weekly],
     })
     const [o, h, l, c] = request.security(syminfo.tickerId, target, () => [
       open,

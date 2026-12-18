@@ -1,29 +1,18 @@
 /** 日线按已配置的交易时段倒数，其余情况按周期长度计算。 */
 
-import { isKLinePeriod, type KLinePeriod } from '@/data/provider/types.js'
+import {
+  KLinePeriod,
+  klinePeriodSeconds,
+  parseKLinePeriod,
+} from '@363045841yyt/klinechart-plot-contracts'
+import { isTimeSharePeriod } from '@/foundation/types/chartPeriod.js'
 import { formatDateInTimeZone } from '@/foundation/time/index.js'
 import {
   type MarketSessionConfig,
   minuteOfDayToTimestamp,
 } from '@/foundation/utils/sessionTimeLabels.js'
 
-/** 周期长度：分钟周期按分钟累加，月以上周期按日历月增加。 */
-type PeriodLength = { unit: 'minute' | 'month'; value: number }
-
-/** 完整覆盖标准周期，新增周期时必须显式定义长度。 */
-const PERIOD_LENGTHS = {
-  '1': { unit: 'minute', value: 1 },
-  '5': { unit: 'minute', value: 5 },
-  '15': { unit: 'minute', value: 15 },
-  '30': { unit: 'minute', value: 30 },
-  '60': { unit: 'minute', value: 60 },
-  '240': { unit: 'minute', value: 240 },
-  D: { unit: 'minute', value: 24 * 60 },
-  W: { unit: 'minute', value: 7 * 24 * 60 },
-  M: { unit: 'month', value: 1 },
-  '3M': { unit: 'month', value: 3 },
-  '12M': { unit: 'month', value: 12 },
-} as const satisfies Readonly<Record<KLinePeriod, PeriodLength>>
+/** 把 UTC 时间按目标月份累加，日号超过目标月天数时回退月末。 */
 
 /** 在 UTC 下增加日历月份，保留开线时刻；目标月份无对应日期时截到月末。 */
 function addUtcMonths(timestamp: number, months: number): number {
@@ -76,22 +65,22 @@ export function getLastPriceRemainingMs(
   market?: MarketSessionConfig,
 ): number | null {
   if (
-    !isKLinePeriod(period) ||
+    isTimeSharePeriod(period) ||
     !Number.isFinite(barTimestamp) ||
     !Number.isFinite(now) ||
     !Number.isFinite(new Date(barTimestamp).getTime())
   ) {
     return null
   }
-  if (period === 'D' && market && !market.approximate) {
+  const parsed = parseKLinePeriod(period)
+  if (parsed.period === KLinePeriod.Daily && market && !market.approximate) {
     return getDailySessionRemainingMs(barTimestamp, now, market)
   }
   if (now < barTimestamp) return null
-  const length = PERIOD_LENGTHS[period]
   const closesAt =
-    length.unit === 'minute'
-      ? barTimestamp + length.value * 60_000
-      : addUtcMonths(barTimestamp, length.value)
+    parsed.kind === 'calendar'
+      ? addUtcMonths(barTimestamp, parsed.count)
+      : barTimestamp + klinePeriodSeconds(period) * 1000
   const remaining = closesAt - now
   return Number.isFinite(remaining) && remaining > 0 ? remaining : null
 }

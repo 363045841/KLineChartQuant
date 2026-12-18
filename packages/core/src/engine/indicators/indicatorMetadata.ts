@@ -76,6 +76,8 @@ export interface IndicatorInputDisplay {
   readonly title?: string
   /** 下拉选项；仅字符串输入可声明，面板据此渲染选择菜单。 */
   readonly options?: readonly (string | IndicatorInputOption)[]
+  /** 周期输入的取值声明；宿主按当前品种能力解析可选项。 */
+  readonly periodInput?: import('@363045841yyt/klinechart-plot-contracts').PeriodInputSpec
 }
 
 /**
@@ -100,7 +102,7 @@ export interface IndicatorPresentationDescriptor<O = Readonly<Record<string, unk
 }
 
 /** 可见范围使用的周期单位；同单位内用 min/max 表示区间。 */
-export type IndicatorPeriodUnit = 'minute' | 'hour' | 'day' | 'week' | 'month' | 'quarter'
+export type IndicatorPeriodUnit = 'second' | 'minute' | 'hour' | 'day' | 'week' | 'month' | 'quarter'
 
 /** 一条可见范围声明；省略 min/max 表示该单位全段可见。 */
 export interface IndicatorPeriodVisibility {

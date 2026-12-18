@@ -116,44 +116,30 @@ declare enum DataSource {
   mock = "mock",
 }
 
-/**
- * @summary 周期与明细档位
- *
- * 脚本周期取值的唯一表：真实 K 线周期 + 低周期请求专用的虚拟档位 `auto`。
- *
- * `auto` 不是 K 线周期：它不进入 `KLinePeriod` / `KLINE_PERIODS`，由宿主按主图周期
- * 与根数预算解析成具体周期后再取数，只允许用于 `request.securityLowerTf`。
- */
-declare enum Timeframe {
-  /**
-     * @summary 自动
-     *
-     * 只用于低周期请求：宿主按主图周期选一个不粗于主图、且明细根数不超过预算的明细周期。
-     * 用在 request.security 上会被拒绝。
-     */
-  auto = "auto",
+/** 标准周期常量：只作为可读别名，不是取值白名单。 */
+declare enum KLinePeriod {
   /** @summary 1 分钟 */
-  minute1 = "1",
+  Min1 = "1",
   /** @summary 5 分钟 */
-  minute5 = "5",
+  Min5 = "5",
   /** @summary 15 分钟 */
-  minute15 = "15",
+  Min15 = "15",
   /** @summary 30 分钟 */
-  minute30 = "30",
+  Min30 = "30",
   /** @summary 1 小时 */
-  hour1 = "60",
+  Min60 = "60",
   /** @summary 4 小时 */
-  hour4 = "240",
+  Hour4 = "240",
   /** @summary 日线 */
-  day = "D",
+  Daily = "D",
   /** @summary 周线 */
-  week = "W",
+  Weekly = "W",
   /** @summary 月线 */
-  month1 = "M",
+  Monthly = "M",
   /** @summary 季线 */
-  month3 = "3M",
+  Quarterly = "3M",
   /** @summary 年线 */
-  month12 = "12M",
+  Yearly = "12M",
 }
 
 /**

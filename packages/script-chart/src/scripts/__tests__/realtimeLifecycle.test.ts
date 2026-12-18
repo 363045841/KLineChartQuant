@@ -88,7 +88,7 @@ describe('realtime script lifecycle', () => {
       createWorkerPool: pool,
       builtinSources: [
         `defineIndicator({ version: 2,name:'LifetimeSlow',position:Position.main,onBar(){
-        const values=request.securityLowerTf(syminfo.tickerId,Timeframe.minute1,()=>volume);
+        const values=request.securityLowerTf(syminfo.tickerId,KLinePeriod.Min1,()=>volume);
         plot.Line(values.reduce((sum,value)=>sum+value,0),'volume');
       }})`,
         `defineIndicator({ version: 2,name:'LifetimeFast',position:Position.sub,onBar(){plot.Line(close,'close')}})`,

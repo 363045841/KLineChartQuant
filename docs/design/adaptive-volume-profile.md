@@ -17,23 +17,23 @@ SVP（交易时段成交量分布）与 PVP（周期成交量分布）共用 `vo
 
 ### 1. `auto` 是明细档位，不是 K 线周期
 
-`Timeframe` 仍是脚本周期取值的唯一表，但 `auto` 只允许出现在低周期请求里：
+`KLinePeriod` 是规范字符串类型，`auto` 是独立虚拟调度值，不进入周期类型取值域：
 
-- `KLineTimeframe = Exclude<Timeframe, 'auto'>` 与 `KLINE_TIMEFRAMES` 表示真实周期；`KLINE_PERIODS` 仍不含 `auto`。
-- `request.security` 的周期参数类型是 `KLineTimeframe`，运行时再拒绝一次；`request.securityLowerTf` 接受 `Timeframe`。
-- 参数面板拆成两个入口：`input.timeframe` 只列真实周期，`input.detailTimeframe` 额外提供「自动」。这样普通周期下拉不会出现 `auto`。
-- `requestAligner` 跳过「明细周期不得高于主图」的静态比较，因为 `auto` 解析后必然不高于主图；比较使用 `Timeframe.auto` 常量，不再是字符串字面量。
+- `parseKLinePeriod` 只接受规范周期；`auto` 作为 `AUTO_PERIOD` 单独声明，只在 `request.securityLowerTf` 与 `detailTimeframe` 显式允许。
+- `request.security` 的周期参数是 `KLinePeriod`；`request.securityLowerTf` 接受 `KLinePeriod | 'auto'`。
+- 参数面板拆成两个入口：`input.timeframe` 只列规范周期，`input.detailTimeframe` 额外提供「自动」；脚本省略 options 时由宿主按当前能力声明解析选项。
+- `requestAligner` 跳过「明细周期不得高于主图」的静态比较，因为 `auto` 解析后必然不高于主图；比较使用共享解析器。
 
 不把 auto 做成脚本自己算周期，理由有二：脚本读不到连接器单页上限与宿主明细预算；周期解析是取数职责，放进脚本会让每个指标各自维护一张换算表。
 
 ### 2. 明细周期由「下限表 + 根数预算」两级决定
 
-`resolveAutoDetail(主图周期, 窗口分钟, 根数预算)` 分两步：
+`resolveAutoDetail(主图周期, 可用周期, 窗口分钟, 根数预算)` 分两步，候选周期来自调用方注入的能力声明：
 
 1. **下限表**定「细到什么程度」，主图越长明细越粗：15 分钟内 → 1 分钟，1 小时内 → 5 分钟，4 小时内 → 15 分钟，日线内 → 1 小时，周线内 → 4 小时，更长（月/季/年）→ 日线。
 2. **预算兜底**：`ceil(窗口 / 明细周期)` 超过预算时，沿候选表逐档加粗，直到不超或已等于主图周期。
 
-周期宽度只由 `timeframeSeconds` 解释，`autoDetail` 复用 `periodMs`，不再维护第二张「周期 → 分钟」表；季线、年线也走同一张下限表，不再抛「不支持的主图周期」。
+周期宽度由 `plot-contracts` 的解析结果派生，`autoDetail` 与 `rangePreset` 复用同一解析器，不再维护「周期 → 分钟」表；任意声明周期都按同一规则计算。
 
 取舍原则与 TradingView 一致：**先保精度，窗口放不下就加粗明细，而不是砍掉要显示的期数**。最粗档位仍超预算时打印覆盖不足的提示，不静默截断。
 
@@ -44,7 +44,7 @@ SVP（交易时段成交量分布）与 PVP（周期成交量分布）共用 `vo
 | 形态 | 必填 | 说明 |
 | --- | --- | --- |
 | `{ timeframe: 'auto' }` | `calcLookbackMinutes`，可选 `maxBars` | 宿主解析周期；脚本只声明要覆盖的窗口 |
-| `{ timeframe: KLineTimeframe }` | `calcBarsCount` | 显式周期，按该周期的根数取数 |
+| `{ timeframe: KLinePeriod }` | `calcBarsCount` | 显式周期，按该周期的根数取数 |
 
 `auto` 缺 `calcLookbackMinutes`、或在显式周期上给 `calcLookbackMinutes` / `maxBars`，都在请求声明阶段直接拒绝。不再出现「把分钟值写进 `calcBarsCount`」的语义漂移。
 
@@ -134,7 +134,7 @@ SVP（交易时段成交量分布）与 PVP（周期成交量分布）共用 `vo
 
 | 位置 | 变更 |
 | --- | --- |
-| `plot-contracts` `Timeframe` | 新增虚拟档位 `auto`；新增 `KLineTimeframe` / `KLINE_TIMEFRAMES` / `isKLineTimeframe` |
+| `plot-contracts` `klinePeriod.ts` | 规范周期解析、比较、分类与展示派生；标准常量为可读别名，`AUTO_PERIOD` 独立声明 |
 | `plot-contracts` `IndicatorBarsRequest` | 改为 `PeriodIndicatorBarsRequest \| AutoIndicatorBarsRequest` 判别联合 |
 | `plot-contracts` | 新增常量 `DEFAULT_AUTO_DETAIL_BARS`；删除单页上限常量 |
 | `plot-contracts` `IndicatorMarketContext` | 新增可选 `tickSize` |

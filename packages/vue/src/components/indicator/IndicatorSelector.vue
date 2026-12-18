@@ -181,7 +181,7 @@
       :visible="paramsVisible"
       :definition-name="currentIndicatorName"
       :description="currentIndicator.description"
-      :params="currentIndicator.inputs || []"
+      :params="effectiveParams"
       :values="paramValues"
       @close="paramsVisible = false"
       @reset="selectVisibility('all')"
@@ -239,7 +239,8 @@
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
   import SlidingHighlight from '@vue-src/components/common/SlidingHighlight.vue'
   import ParamsDialog from '@vue-src/components/params/impl/ParamsDialog.vue'
-  import { K_LINE_LEVEL_OPTIONS } from '@vue-src/components/toolbar/kLineLevel.js'
+  import { isKLineLevel, type KLineLevel } from '@vue-src/components/toolbar/kLineLevel.js'
+  import { AUTO_PERIOD, formatKLinePeriod } from '@363045841yyt/klinechart-plot-contracts'
   import { SCRIPT_SOURCE_STORE_KEY } from '@vue-src/composables/chart/scriptEditor/types.js'
   import {
     resolveTimeframeVisibility,
@@ -337,8 +338,9 @@
   const visibilityLabel = computed(() => {
     const rule = visibility.value
     if (!rule || rule.mode === 'all') return '所有时间周期'
-    const period =
-      K_LINE_LEVEL_OPTIONS.find(({ value }) => value === rule.period)?.label ?? rule.period
+    const period = isKLineLevel(rule.period) && rule.period !== 'timeshare' && rule.period !== '5daytimeshare'
+      ? formatKLinePeriod(rule.period)
+      : rule.period
     switch (rule.mode) {
       case 'above':
         return `${period}及以上`
@@ -355,6 +357,44 @@
   const currentIndicatorName = computed(
     () => currentIndicator.value?.name ?? currentIndicator.value?.label ?? '',
   )
+  /** 当前会话图表声明的可用周期；周期参数选项由这条能力事实解析，不读全局清单。 */
+  const supportedPeriods = computed<readonly string[]>(() => {
+    const session = paramsSession.value
+    const chart = session?.kind === 'instance' ? session.chart : (props.chartController ?? null)
+    if (chart === null) return []
+    const spec = chart.symbols.peek()[0]
+    return spec === undefined ? [] : chart.supportedBarPeriods(spec)
+  })
+  /** 参数面板的生效字段：周期输入的选项由能力声明与脚本声明解析成明确集合。 */
+  const effectiveParams = computed(() => {
+    const supported = supportedPeriods.value
+    const allowed = new Set(supported)
+    return (currentIndicator.value?.inputs ?? []).map((param) => {
+      const periodInput = param.periodInput
+      if (periodInput === undefined) return param
+      const declared =
+        periodInput.scope === 'capability' ? supported : (param.options ?? []).map((item) => item.value)
+      const values = declared.filter((value) =>
+        value === AUTO_PERIOD ? periodInput.allowAuto : allowed.has(value),
+      )
+      if (
+        periodInput.allowAuto &&
+        periodInput.scope === 'capability' &&
+        !values.includes(AUTO_PERIOD)
+      ) {
+        values.unshift(AUTO_PERIOD)
+      }
+      if (values.length === 0) return { ...param, kind: 'text' as const }
+      return {
+        ...param,
+        kind: 'select' as const,
+        options: values.map((value) => ({
+          value,
+          label: value === AUTO_PERIOD ? '自动' : formatKLinePeriod(value),
+        })),
+      }
+    })
+  })
   /** 更换指标时只展示目标位置，其余情况合并为 Compact 列表。 */
   const availableIndicators = computed(() => {
     const indicators = props.replacePaneId

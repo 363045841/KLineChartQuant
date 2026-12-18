@@ -11,7 +11,6 @@ import {
   isKLineAdjustment,
   isKLinePeriod,
   KLINE_ADJUSTMENTS,
-  KLINE_PERIODS,
   KNOWN_INSTRUMENT_TYPES,
   type KnownInstrumentType,
   lookupInstrumentsBySymbol,
@@ -111,7 +110,7 @@ function readPeriod(value: unknown): string {
     throw new HttpError(
       400,
       'invalid-request',
-      `period must be one of: ${KLINE_PERIODS.join(', ')}`,
+      'period must be a canonical K-line period, for example 1, 60, 240, D, W or M',
     )
   }
   return period

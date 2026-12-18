@@ -1,4 +1,5 @@
 /** 指标参数校验：按定义声明的参数表校验 Agent 输入，返回可修正的问题列表。 */
+import { parseKLinePeriod } from '@363045841yyt/klinechart-plot-contracts'
 import type { IndicatorInputDef } from '@/controllers/types.js'
 
 /** 单条参数问题的分类；模型据此决定改键、改类型还是改范围。 */
@@ -68,6 +69,24 @@ function checkValue(
   def: IndicatorInputDef,
   raw: unknown,
 ): { readonly value: unknown } | { readonly issue: IndicatorInputIssue } {
+  if (def.periodInput !== undefined) {
+    if (typeof raw !== 'string') return { issue: invalid(def, 'type', raw) }
+    if (raw === 'auto') {
+      if (!def.periodInput.allowAuto) return { issue: invalid(def, 'option', raw) }
+      return { value: raw }
+    }
+    let canonical: string
+    try {
+      canonical = parseKLinePeriod(raw).period
+    } catch {
+      return { issue: invalid(def, 'type', raw) }
+    }
+    const options = def.options?.map((option) => option.value)
+    if (options !== undefined && !options.includes(canonical)) {
+      return { issue: invalid(def, 'option', raw) }
+    }
+    return { value: canonical }
+  }
   switch (def.kind) {
     case 'number': {
       const value = typeof raw === 'string' && raw.trim() !== '' ? Number(raw) : raw

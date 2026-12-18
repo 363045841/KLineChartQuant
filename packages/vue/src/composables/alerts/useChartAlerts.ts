@@ -15,6 +15,7 @@ import {
   type DefinitionRegistry,
   PRICE_ALERT_ID,
 } from '@363045841yyt/klinechart-core/controllers'
+import { isKLineAdjustment, supportedBarPeriods } from '@363045841yyt/klinechart-core/market-data'
 import { useToast } from '@vue-src/composables/toast/useToast.js'
 import { coreSignalToVueRef, useSignalSource } from '@vue-src/utils/signalBridge.js'
 import { computed, onScopeDispose, type Ref, shallowRef, watch } from 'vue'
@@ -346,7 +347,10 @@ export function useChartAlerts(
       !spec.adjust ||
       !service ||
       !script ||
-      !spec.instrument.capabilities.bars?.periods.some((period) => period === spec.period)
+      !supportedBarPeriods(
+        { instrument: spec.instrument.capabilities },
+        isKLineAdjustment(spec.adjust) ? spec.adjust : undefined,
+      ).includes(spec.period)
     )
       return null
     return {

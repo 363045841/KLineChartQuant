@@ -51,6 +51,7 @@ function toParamDef(
     ...(input?.min === undefined ? {} : { min: input.min }),
     ...(input?.max === undefined ? {} : { max: input.max }),
     ...(input?.step === undefined ? {} : { step: input.step }),
+    ...(input?.periodInput === undefined ? {} : { periodInput: input.periodInput }),
     ...(options === undefined ? {} : { options }),
   }
 }

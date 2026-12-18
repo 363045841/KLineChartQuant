@@ -12,7 +12,8 @@ const outputFile = fileURLToPath(new URL('src/quickjs/runtime/plotKind.ts', pack
 const definitions = [
   ['color.ts', ['Color']],
   ['drawing.ts', ['LineStyle', 'extend', 'xloc']],
-  ['market.ts', ['DataSource', 'Timeframe']],
+  ['market.ts', ['DataSource']],
+  ['klinePeriod.ts', ['KLinePeriod']],
   ['format.ts', ['Format']],
   ['hline.ts', ['HLineStyle']],
   ['shape.ts', ['ShapeStyle', 'ShapeLocation', 'ShapeSize']],

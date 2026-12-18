@@ -152,7 +152,6 @@ export {
   isKLineAdjustment,
   isKLinePeriod,
   KLINE_ADJUSTMENTS,
-  KLINE_PERIODS,
   KLineAdjustment,
   KLinePeriod,
   KNOWN_INSTRUMENT_TYPES,

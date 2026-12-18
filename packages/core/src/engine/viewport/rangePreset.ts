@@ -6,7 +6,9 @@
  */
 
 import type { KLinePeriod } from '../../data/provider/types.js'
-import { KLinePeriod as Period } from '../../data/provider/types.js'
+import {
+  klinePeriodSeconds,
+} from '@363045841yyt/klinechart-plot-contracts'
 import { readParts, zoneOffsetMs } from '../../foundation/time/impl/dtf.js'
 import { LATEST_RIGHT_MARGIN_BARS } from '../scale/impl/scale_X/scaleXStrategies.js'
 import { kGapFromKWidth } from './zoom.js'
@@ -40,19 +42,9 @@ const PRESET_SPAN_MS: Readonly<Record<Exclude<RangePreset, 'YTD' | 'ALL'>, numbe
   '5Y': 5 * 365 * DAY_MS,
 }
 
-/** 一个周期在自然时间里占用的长度，用于挑周期时的根数估算。 */
-const PERIOD_SPAN_MS: Readonly<Record<KLinePeriod, number>> = {
-  [Period.Min1]: 60_000,
-  [Period.Min5]: 5 * 60_000,
-  [Period.Min15]: 15 * 60_000,
-  [Period.Min30]: 30 * 60_000,
-  [Period.Min60]: 3_600_000,
-  [Period.Hour4]: 4 * 3_600_000,
-  [Period.Daily]: DAY_MS,
-  [Period.Weekly]: 7 * DAY_MS,
-  [Period.Monthly]: 30 * DAY_MS,
-  [Period.Quarterly]: 90 * DAY_MS,
-  [Period.Yearly]: 365 * DAY_MS,
+/** 周期对应的名义跨度毫秒数；唯一语义来自 plot-contracts 周期解析器，覆盖任意声明周期。 */
+function periodSpanMs(period: KLinePeriod): number {
+  return klinePeriodSeconds(period) * 1000
 }
 
 /** 即使绘图区很宽，也限制预置窗口内的估算根数。 */
@@ -163,11 +155,13 @@ export function pickRangePeriod(
 ): KLinePeriod | null {
   if (!(spanMs > 0) || supported.length === 0) return null
   const limit = Math.min(barCapacity, RANGE_MAX_VISIBLE_BARS)
-  const ordered = [...supported].sort((a, b) => PERIOD_SPAN_MS[a] - PERIOD_SPAN_MS[b])
-  for (const period of ordered) {
-    if (Math.floor(spanMs / PERIOD_SPAN_MS[period]) + 1 <= limit) return period
+  const ordered = [...supported]
+    .map((period) => ({ period, span: periodSpanMs(period) }))
+    .sort((a, b) => a.span - b.span)
+  for (const item of ordered) {
+    if (Math.floor(spanMs / item.span) + 1 <= limit) return item.period
   }
-  return ordered[ordered.length - 1]!
+  return ordered[ordered.length - 1]!.period
 }
 
 /**
@@ -178,7 +172,7 @@ export function pickRangePeriod(
  */
 export function coarsestPeriod(supported: readonly KLinePeriod[]): KLinePeriod | null {
   if (supported.length === 0) return null
-  return [...supported].sort((a, b) => PERIOD_SPAN_MS[b] - PERIOD_SPAN_MS[a])[0]!
+  return [...supported].sort((a, b) => periodSpanMs(b) - periodSpanMs(a))[0]!
 }
 
 /**

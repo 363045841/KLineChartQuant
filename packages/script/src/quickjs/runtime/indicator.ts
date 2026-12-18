@@ -155,33 +155,45 @@ const inputFactories = {
     )
     return { ...options, default: value }
   },
-  /** 创建目标周期输入；默认值和选项都必须是真实 K 线周期。 */
-  timeframe(value: Timeframe, options?: TimeframeInputOptions) {
-    // auto 是低周期请求的虚拟档位，不能出现在普通周期输入里。
-    const periods: readonly string[] = Object.values(Timeframe).filter(
-      (period) => period !== Timeframe.auto,
-    )
-    if (!periods.includes(value)) throw new TypeError('input.timeframe 需要真实 K 线周期')
-    requireOptionList(
-      options?.options,
-      (item) => typeof item === 'string' && periods.includes(item),
-      value,
-      'input.timeframe 的 options 必须是包含默认值的真实周期列表',
-    )
-    return { ...options, options: options?.options ?? periods, default: value }
+  /** 创建目标周期输入；默认值与显式选项只校验规范写法，可选取值由宿主按当前品种能力解析。 */
+  timeframe(value: string, options?: KLinePeriodInputOptions) {
+    const canonical = __canonicalPeriod(value)
+    if (options?.options === undefined) {
+      return {
+        ...options,
+        default: canonical,
+        periodInput: { scope: 'capability', allowAuto: false },
+      }
+    }
+    const optionsList = options.options.map((period) => __canonicalPeriod(period))
+    requireOptionList(optionsList, (item) => typeof item === 'string', canonical, 'input.timeframe 的 options 必须包含默认值的规范周期列表')
+    return {
+      ...options,
+      options: optionsList,
+      default: canonical,
+      periodInput: { scope: 'explicit', allowAuto: false },
+    }
   },
-  /** 创建明细周期输入；在真实周期之外允许「自动」。 */
-  detailTimeframe(value: Timeframe, options?: DetailTimeframeInputOptions) {
-    const periods: readonly string[] = Object.values(Timeframe)
-    if (!periods.includes(value))
-      throw new TypeError('input.detailTimeframe 需要 Timeframe 中登记的周期')
-    requireOptionList(
-      options?.options,
-      (item) => typeof item === 'string' && periods.includes(item),
-      value,
-      'input.detailTimeframe 的 options 必须是包含默认值的周期列表',
-    )
-    return { ...options, options: options?.options ?? periods, default: value }
+  /** 创建明细周期输入；在规范周期之外显式允许虚拟值自动。 */
+  detailTimeframe(value: string, options?: DetailPeriodInputOptions) {
+    const normalize = (period: string): string =>
+      period === 'auto' ? 'auto' : __canonicalPeriod(period)
+    const fallback = normalize(value)
+    if (options?.options === undefined) {
+      return {
+        ...options,
+        default: fallback,
+        periodInput: { scope: 'capability', allowAuto: true },
+      }
+    }
+    const optionsList = options.options.map((period) => normalize(period))
+    requireOptionList(optionsList, (item) => typeof item === 'string', fallback, 'input.detailTimeframe 的 options 必须包含默认值的周期列表')
+    return {
+      ...options,
+      options: optionsList,
+      default: fallback,
+      periodInput: { scope: 'explicit', allowAuto: true },
+    }
   },
 }
 

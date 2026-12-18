@@ -148,6 +148,8 @@ export interface SymbolInfo {
 export interface IndicatorInputDef extends Omit<SettingField, 'kind'> {
   readonly kind: 'number' | 'select' | 'boolean' | 'color' | 'text'
   readonly default: SettingValue
+  /** 周期输入的取值声明；宿主按当前品种能力解析可选项。 */
+  readonly periodInput?: import('@363045841yyt/klinechart-plot-contracts').PeriodInputSpec
 }
 
 export interface IndicatorDefinition {

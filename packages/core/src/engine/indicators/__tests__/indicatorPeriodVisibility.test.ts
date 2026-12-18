@@ -1,113 +1,59 @@
-// 指标周期可见性契约的单测：解析、区间判定与渲染层拦截。
-import { describe, expect, it, vi } from 'vitest'
-import { createMockRenderContext } from '@/engine/__tests__/helpers/renderTestKit.js'
-import { createIndicatorLayer } from '@/engine/renderers/Indicator/factory.js'
-import type { RenderContext } from '@/foundation/plugin/index.js'
-import type { Layer } from '@/rendering/scene/types.js'
+/** 指标周期可见性：解析结果与范围判定由唯一周期模块派生，测试覆盖单位映射与越界。 */
+import { describe, expect, it } from 'vitest'
+import { KLinePeriod } from '@363045841yyt/klinechart-plot-contracts'
 import type { IndicatorMetadata } from '../indicatorMetadata.js'
-import type { RenderableIndicator } from '../../renderers/Indicator/types.js'
 import { isIndicatorVisibleOnPeriod, parseIndicatorPeriod } from '../indicatorPeriodVisibility.js'
 
 describe('parseIndicatorPeriod', () => {
   it.each([
-    { period: '15', expected: { unit: 'minute', value: 15 } },
-    { period: '240', expected: { unit: 'hour', value: 4 } },
-    { period: 'D', expected: { unit: 'day', value: 1 } },
-    { period: 'W', expected: { unit: 'week', value: 1 } },
-    { period: 'bogus', expected: undefined },
-  ])('解析 $period', ({ period, expected }) => {
-    expect(parseIndicatorPeriod(period)).toEqual(expected)
+    { period: KLinePeriod.Min15, unit: 'minute', value: 15 },
+    { period: KLinePeriod.Min60, unit: 'hour', value: 1 },
+    { period: KLinePeriod.Hour4, unit: 'hour', value: 4 },
+    { period: KLinePeriod.Daily, unit: 'day', value: 1 },
+    { period: KLinePeriod.Weekly, unit: 'week', value: 1 },
+    { period: KLinePeriod.Monthly, unit: 'month', value: 1 },
+    { period: KLinePeriod.Quarterly, unit: 'quarter', value: 1 },
+    { period: KLinePeriod.Yearly, unit: 'quarter', value: 4 },
+    { period: '30S', unit: 'second', value: 30 },
+    { period: '6W', unit: 'week', value: 6 },
+  ])('$period -> $unit $value', ({ period, unit, value }) => {
+    expect(parseIndicatorPeriod(period)).toEqual({ unit, value })
+  })
+
+  it('非规范周期显式拒绝', () => {
+    expect(() => parseIndicatorPeriod('bogus')).toThrow(TypeError)
   })
 })
 
 describe('isIndicatorVisibleOnPeriod', () => {
   const units = [{ unit: 'minute' }, { unit: 'hour' }] satisfies IndicatorMetadata['visiblePeriods']
-  const bounded = [
-    { unit: 'minute', min: 5, max: 30 },
-  ] satisfies IndicatorMetadata['visiblePeriods']
+  const bounded = [{ unit: 'minute', min: 5, max: 30 }] satisfies IndicatorMetadata['visiblePeriods']
   it.each([
-    { scenario: '未配置', period: 'D', ranges: undefined, visible: true },
-    { scenario: '空配置', period: 'D', ranges: [], visible: true },
-    { scenario: '匹配分钟', period: '5', ranges: units, visible: true },
-    { scenario: '匹配小时', period: '240', ranges: units, visible: true },
+    { scenario: '未声明范围', period: 'D', ranges: undefined, visible: true },
+    { scenario: '空范围', period: 'D', ranges: [], visible: true },
+    { scenario: '命中分钟单位', period: '5', ranges: units, visible: true },
+    { scenario: '命中小时单位', period: '240', ranges: units, visible: true },
     { scenario: '单位不匹配', period: 'D', ranges: units, visible: false },
-    { scenario: '低于下限', period: '1', ranges: bounded, visible: false },
-    { scenario: '等于下限', period: '5', ranges: bounded, visible: true },
-    { scenario: '等于上限', period: '30', ranges: bounded, visible: true },
-    { scenario: '高于上限', period: '60', ranges: bounded, visible: false },
+    { scenario: '低于下界', period: '1', ranges: bounded, visible: false },
+    { scenario: '下界内', period: '5', ranges: bounded, visible: true },
+    { scenario: '上界内', period: '30', ranges: bounded, visible: true },
+    { scenario: '超过上界', period: '60', ranges: bounded, visible: false },
   ])('$scenario', ({ period, ranges, visible }) => {
     expect(isIndicatorVisibleOnPeriod(period, ranges)).toBe(visible)
   })
-})
 
-/** 构造只用于身份断言的最小上下文图层，不发绘制指令。 */
-function fakeLayer(): Layer<RenderContext> {
-  return {
-    id: 'fake_layer',
-    kind: 'context',
-    pane: 'main',
-    role: 'content',
-    z: 1,
-    visible: true,
-    paint: () => {},
-    dispose: () => {},
-  }
-}
-
-/** 构造携带指定 Layer 与可见范围的最小指标定义。 */
-function fakeDefinition(
-  layer: Layer<RenderContext>,
-  visiblePeriods?: RenderableIndicator['visiblePeriods'],
-): RenderableIndicator {
-  return {
-    kind: 'indicator',
-    name: 'fake',
-    displayName: 'FAKE',
-    category: 'main',
-    defaultPaneId: 'main',
-    getRendererName: () => 'fake',
-    visiblePeriods,
-    rendererFactory: () => layer,
-  }
-}
-
-describe('renderer layer gating', () => {
-  const minuteOnly = [{ unit: 'minute' }] satisfies IndicatorMetadata['visiblePeriods']
-  it.each([
-    { scenario: '未限制周期', ranges: undefined, calls: [1, 2] },
-    { scenario: '仅限分钟周期', ranges: minuteOnly, calls: [0, 1] },
-  ])('$scenario时实际执行或跳过绘制', ({ ranges, calls }) => {
-    const layer = fakeLayer()
-    const paint = vi.spyOn(layer, 'paint')
-    const assembled = createIndicatorLayer({
-      definition: fakeDefinition(layer, ranges),
-      paneId: 'main',
-      indicatorId: 'fake',
-      instanceId: 'fake_main',
-      axisId: 'main',
-    })
-    expect(assembled.id).toContain('fake_main')
-    for (const [index, period] of ['D', '5'].entries()) {
-      assembled.paint({ ...createMockRenderContext({ period }), paneId: 'main', clear: false })
-      expect(paint).toHaveBeenCalledTimes(calls[index]!)
-    }
-  })
-
-  it('paints only when both the indicator definition and instance allow the period', () => {
-    const layer = fakeLayer()
-    const paint = vi.spyOn(layer, 'paint')
-    const assembled = createIndicatorLayer({
-      definition: fakeDefinition(layer, minuteOnly),
-      paneId: 'main',
-      indicatorId: 'fake',
-      instanceId: 'fake_main',
-      axisId: 'main',
-      timeframeVisibility: { mode: 'above', period: '5' },
-    })
-    for (const period of ['1', 'D', '5']) {
-      assembled.paint({ ...createMockRenderContext({ period }), paneId: 'main', clear: false })
-    }
-    expect(paint).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ period: '5' }))
+  it('时间可见性与指标范围同时约束', () => {
+    expect(
+      isIndicatorVisibleOnPeriod(KLinePeriod.Daily, undefined, {
+        mode: 'above',
+        period: KLinePeriod.Daily,
+      }),
+    ).toBe(true)
+    expect(
+      isIndicatorVisibleOnPeriod(KLinePeriod.Min60, undefined, {
+        mode: 'above',
+        period: KLinePeriod.Daily,
+      }),
+    ).toBe(false)
   })
 })
-

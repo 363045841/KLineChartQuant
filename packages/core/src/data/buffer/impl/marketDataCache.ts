@@ -23,7 +23,6 @@ import type {
 import {
   AUTO_SOURCE,
   KLINE_ADJUSTMENTS,
-  KLINE_PERIODS,
   KLineAdjustment,
   KLinePeriod,
   OLDER_DATA_STATUS,

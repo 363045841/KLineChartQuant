@@ -229,7 +229,8 @@ components:
 
     KLinePeriod:
       type: string
-      enum: ['1', '5', '15', '30', '60', 'D', 'W', 'M', '3M', '12M']
+      pattern: '^(?:[1-9][0-9]*[SDWM]|[1-9][0-9]*|[SDWM])$'
+      description: 规范周期标识；可用集合由数据源能力声明，具体规范见 packages/plot-contracts/src/klinePeriod.ts
 
     KLineAdjustment:
       type: string

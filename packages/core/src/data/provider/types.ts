@@ -3,7 +3,7 @@
  * 数据源适配器负责把私有协议转换为这些类型，图表和 UI 不解析上游字段。
  */
 
-import { Timeframe } from '@363045841yyt/klinechart-plot-contracts'
+import { KLinePeriod, isKLinePeriod } from '@363045841yyt/klinechart-plot-contracts'
 import type {
   OptionChainData,
   OptionChainRequest,
@@ -57,39 +57,8 @@ export function isFilterableInstrumentType(
   return value !== undefined && value !== 'unknown'
 }
 
-/**
- * 图表支持的标准 K 线周期；运行时值与类型同名。
- *
- * 值的唯一字面量表是 plot-contracts 的 `Timeframe`（同时是脚本 API 的周期枚举），
- * 这里只做宿主键名映射，禁止再写第二套字面量。对象顺序即由小到大的比较顺序，
- * `request.security` 判断目标周期是否低于主图时直接使用。
- */
-export const KLinePeriod = {
-  Min1: Timeframe.minute1,
-  Min5: Timeframe.minute5,
-  Min15: Timeframe.minute15,
-  Min30: Timeframe.minute30,
-  Min60: Timeframe.hour1,
-  Hour4: Timeframe.hour4,
-  Daily: Timeframe.day,
-  Weekly: Timeframe.week,
-  Monthly: Timeframe.month1,
-  Quarterly: Timeframe.month3,
-  Yearly: Timeframe.month12,
-} as const
-
-export type KLinePeriod = (typeof KLinePeriod)[keyof typeof KLinePeriod]
-
-/** 周期清单：类型、白名单、Agent 参数与比较顺序都从这里派生。 */
-export const KLINE_PERIODS: readonly KLinePeriod[] = Object.values(KLinePeriod)
-
-/** 周期校验集合；只在模块内建一次，避免调用方各自复制清单。 */
-const KLINE_PERIOD_SET: ReadonlySet<string> = new Set(KLINE_PERIODS)
-
-/** 判断任意字符串是否为受支持的标准 K 线周期。 */
-export function isKLinePeriod(value: string): value is KLinePeriod {
-  return KLINE_PERIOD_SET.has(value)
-}
+/** 周期类型与标准别名统一从 plot-contracts 重新导出，宿主不再定义第二套。 */
+export { KLinePeriod, isKLinePeriod }
 
 /** 保留上游原生周期边界的聚合方式。 */
 export const ORIGINAL_BAR_AGGREGATION = 'original'
