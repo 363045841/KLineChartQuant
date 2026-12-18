@@ -91,6 +91,7 @@ function createProjection(
     scrollLeft: context.viewport.scrollLeft,
     isLogAxis: context.axis.isLogScale(),
     xOf: (index) => context.coordinates.logicalToX(index) ?? Number.NaN,
+    timeToIndex: (timestamp) => context.coordinates.timeToSlot(timestamp) ?? Number.NaN,
     yOf: (price) => context.coordinates.priceToY(price) ?? Number.NaN,
     ...(data === undefined ? {} : { data }),
     selected,

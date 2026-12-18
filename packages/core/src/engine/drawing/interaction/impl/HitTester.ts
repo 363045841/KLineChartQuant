@@ -19,12 +19,12 @@ import {
   resolveAreaLabelLayout,
   resolveLineLabelLayout,
 } from '../../geometry/impl/labelLayout.js'
+import { extendLineToViewport } from '../../geometry/impl/lineClipping.js'
+import { resolveDrawingColors } from '../../geometry/impl/resolveDrawingColors.js'
 import { resolveDrawingHandles } from '../../handles/impl/layout.js'
 import type { DrawingHandle, DrawingHandlePort } from '../../handles/types.js'
 import { drawingLabelTargets } from '../../model/impl/drawingLabels.js'
-import { resolveDrawingColors } from '../../geometry/impl/resolveDrawingColors.js'
 import { resolveFillHit, resolveShapeGeometry } from '../../shape/base.js'
-import { extendLineToViewport } from '../../geometry/impl/lineClipping.js'
 import { requireDrawingType } from '../../shape/registry.js'
 import type { DrawingProjection, ShapeGeometry } from '../../shape/types.js'
 import type {
@@ -34,7 +34,7 @@ import type {
   ResolvedDrawingAnchor,
   ResolvedDrawingObject,
 } from '../../types.js'
-import type { DrawingDragTarget, DrawingControlTarget, HitResult, LineLabelTarget } from '../types.js'
+import type { DrawingControlTarget, DrawingDragTarget, HitResult, LineLabelTarget } from '../types.js'
 
 /** 二维线段，两端点为屏幕坐标（px）。 */
 export interface LineSegment {
@@ -136,6 +136,7 @@ function createProjection(
     scrollLeft: viewport.scrollLeft,
     isLogAxis: pane.isLogAxis,
     xOf: (index) => coordinates.logicalToX(index) ?? Number.NaN,
+    timeToIndex: (timestamp) => coordinates.timeToSlot(timestamp) ?? Number.NaN,
     yOf: (price) => coordinates.priceToY(price) ?? Number.NaN,
     selected,
   }

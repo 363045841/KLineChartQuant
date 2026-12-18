@@ -366,6 +366,8 @@ export function createChartServices(input: ChartGraphInput) {
     hasPaneId: (paneId) => panes.getLayoutSpecs().some((pane) => pane.id === paneId),
     getWorkspaceId: () => drawing.getWorkspaceId(),
     getSymbolKey: () => drawing.getSymbolKey(),
+    getCurrentPeriod: () => dataManager.currentPeriod,
+    getCurrentSeries: () => dataManager.getData(),
   })
   const drawingCommands: DrawingCommands = new DrawingCommands({
     document: drawingDocument,

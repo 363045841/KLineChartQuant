@@ -184,7 +184,12 @@ export type {
   DrawingObject,
   DrawingTimeframeVisibility,
   DrawingWorkspaceId,
+  FairValueGapOrigin,
+  LiquidityOrigin,
+  OrderBlockOrigin,
   PersistedDrawingAnchor,
+  PriceActionOrigin,
+  PriceActionOriginKind,
   ResolvedDrawingAnchor,
   ResolvedDrawingObject,
 } from './types.js'

@@ -17,16 +17,17 @@ import type {
 } from '@363045841yyt/klinechart-plot-contracts'
 import type { Point } from '@/foundation/geometry/index.js'
 import type {
+  SettingField,
   SettingsPreset,
   SettingsSchema,
-  SettingField,
 } from '@/foundation/settings/index.js'
 import type { StyleSpec } from './style.js'
 
 export type { StyleFieldSpec, StyleSpec } from './style.js'
+
 import type { KLineData } from '@/foundation/types/price.js'
-import type { DrawingLine } from '../geometry/types.js'
 import type { DrawingDataFrame, DrawingDataProjection, DrawingSeriesQuery } from '../data/types.js'
+import type { DrawingLine } from '../geometry/types.js'
 import type { MovingAnchor } from '../interaction/types.js'
 import type {
   DrawingHorizontalExtent,
@@ -122,6 +123,8 @@ export interface DrawingProjection {
   readonly isLogAxis: boolean
   /** 逻辑索引 → Pane 内 X。 */
   xOf(index: number): number
+  /** 时间戳 → 当前连续索引槽位；来源快照按 startTime 定位左边界。 */
+  timeToIndex?(timestamp: number): number
   /** 价格 → Pane 内 Y。 */
   yOf(price: number): number
   /** 绘制路径的数据输入；命中路径不提供，形状只输出锚点几何。 */
