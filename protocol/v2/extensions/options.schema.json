@@ -212,7 +212,21 @@
         "underlying": { "type": "string", "minLength": 1 },
         "days": { "type": "integer", "minimum": 1 },
         "resolution": { "$ref": "#/$defs/OptionResolution" },
-        "limit": { "type": "integer", "minimum": 1 }
+        "from": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "时间窗起点（epoch 毫秒，UTC），包含该时刻。"
+        },
+        "to": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "时间窗终点（epoch 毫秒，UTC），不包含该时刻。"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "时间过滤后只返回最新的 limit 行；窗口内更早的行被丢弃时 truncated=true。"
+        }
       }
     },
     "OptionMetricsRow": {

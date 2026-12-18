@@ -139,6 +139,17 @@ export interface OptionMetricsRequest {
   underlying: string
   days?: number
   resolution?: OptionResolution
+  /**
+   * 时间窗起点（epoch 毫秒，UTC），包含该时刻。
+   */
+  from?: number
+  /**
+   * 时间窗终点（epoch 毫秒，UTC），不包含该时刻。
+   */
+  to?: number
+  /**
+   * 时间过滤后只返回最新的 limit 行；窗口内更早的行被丢弃时 truncated=true。
+   */
   limit?: number
 }
 export interface OptionMetricsRow {
@@ -380,11 +391,13 @@ export function isOptionChainData(value: unknown): value is OptionChainData {
 
 export function isOptionMetricsRequest(value: unknown): value is OptionMetricsRequest {
   if (!isRecord(value)) return false
-  if (!Object.keys(value).every((key) => key === "underlying" || key === "days" || key === "resolution" || key === "limit")) return false
+  if (!Object.keys(value).every((key) => key === "underlying" || key === "days" || key === "resolution" || key === "from" || key === "to" || key === "limit")) return false
   if (!Object.hasOwn(value, "underlying")) return false
   if (!((typeof value["underlying"] === 'string' && value["underlying"].length >= 1))) return false
   if (value["days"] !== undefined && !((typeof value["days"] === 'number' && Number.isFinite(value["days"]) && Number.isInteger(value["days"]) && value["days"] >= 1))) return false
   if (value["resolution"] !== undefined && !(isOptionResolution(value["resolution"]))) return false
+  if (value["from"] !== undefined && !((typeof value["from"] === 'number' && Number.isFinite(value["from"]) && Number.isInteger(value["from"]) && value["from"] >= 0))) return false
+  if (value["to"] !== undefined && !((typeof value["to"] === 'number' && Number.isFinite(value["to"]) && Number.isInteger(value["to"]) && value["to"] >= 0))) return false
   if (value["limit"] !== undefined && !((typeof value["limit"] === 'number' && Number.isFinite(value["limit"]) && Number.isInteger(value["limit"]) && value["limit"] >= 1))) return false
   return true
 }
