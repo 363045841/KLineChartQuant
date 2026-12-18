@@ -300,6 +300,8 @@ export interface DrawingViewportPort {
   getDrawingSymbolKey(): string | undefined
   /** 当前绘图所属的数据周期；周期可见性过滤使用。 */
   getDrawingPeriod(): string
+  /** 当前帧的绘图输入快照；与帧投影共用锚点解析、投影构造与文字度量。 */
+  getDrawingFrame(paneId: string): import('../engine/drawing/index.js').DrawingFrame | null
   /** price → Y within the given pane */
   priceToY(paneId: string, price: number): number
   /** Y within the given pane → price */

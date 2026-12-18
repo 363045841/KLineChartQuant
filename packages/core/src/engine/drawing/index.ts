@@ -23,8 +23,12 @@ export { projectDrawingsForFrame } from './geometry/impl/frameProjection.js'
 export { computeLinearRegression } from './geometry/impl/linearRegression.js'
 export type {
   AngleLockOptions,
+  DrawingFrame,
+  DrawingFrameAxis,
   DrawingLine,
   DrawingPointerAnchor,
+  DrawingTextMeasure,
+  DrawingTextStyle,
   InteractionDrawingAnchor,
   LineHandle,
   LineHandleAxis,

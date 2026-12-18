@@ -25,7 +25,7 @@ import type { StyleSpec } from './style.js'
 
 export type { StyleFieldSpec, StyleSpec } from './style.js'
 import type { KLineData } from '@/foundation/types/price.js'
-import type { DrawingLine } from '../geometry/types.js'
+import type { DrawingLine, DrawingTextMeasure } from '../geometry/types.js'
 import type { DrawingDataFrame, DrawingDataProjection, DrawingSeriesQuery } from '../data/types.js'
 import type { MovingAnchor } from '../interaction/types.js'
 import type {
@@ -114,8 +114,8 @@ export interface DrawingProjection {
   readonly plotWidth: number
   /** Pane 高度（逻辑像素）。 */
   readonly paneHeight: number
-  /** 文字测量；文字型图元用它计算盒子尺寸，缺省时由形状按字符数估算。 */
-  readonly measureText?: (text: string, fontSize: number) => number
+  /** 文字宽度度量；布局、命中与绘制共用帧快照的同一份实现。 */
+  readonly measureText: DrawingTextMeasure
   /** 视口滚动偏移（逻辑像素）；矩形等延展形状的裁剪基准。 */
   readonly scrollLeft: number
   /** 当前轴是否为实际生效的对数轴；仅用于“按轴可选”的参数门控。 */
@@ -124,6 +124,13 @@ export interface DrawingProjection {
   xOf(index: number): number
   /** 价格 → Pane 内 Y。 */
   yOf(price: number): number
+  /**
+   * 时间戳 → 显示文本。
+   *
+   * 实现与时间轴标签同源：使用图表显示时区的 formatter，日线以下补齐时分，
+   * 日线及以上保留纯日期。形状层不构造 Intl，也不写死时区。
+   */
+  formatTime(timestamp: number): string
   /** 绘制路径的数据输入；命中路径不提供，形状只输出锚点几何。 */
   readonly data?: DrawingDataProjection
   /** 当前图元是否被选中；选中态专属控件（例如周期 chip）据此出现。 */
@@ -197,6 +204,13 @@ export interface ShapeGeometry {
   readonly areas?: readonly ShapeArea[]
   readonly outlines?: readonly ShapeOutline[]
   readonly texts?: readonly ShapeText[]
+  /**
+   * 仅选中态与创建预览显示的读数文字。
+   *
+   * 形状按 `projection.selected || projection.preview` 决定是否产出，渲染侧转成图元；
+   * 命中、框选与标签目标只读 `texts/segments/areas/outlines`，这里天然不可交互。
+   */
+  readonly selectionTexts?: readonly ShapeText[]
   readonly extent?: DrawingHorizontalExtent
   readonly computedAnchors?: readonly ResolvedDrawingAnchor[]
   /** 形状自定义手柄；缺省由锚点 + 槽位投影。 */

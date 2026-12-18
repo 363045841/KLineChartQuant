@@ -1,13 +1,22 @@
 /** 验证绘图文字摆放：线段法线偏移、点标签垂直偏移、框内文字与层级文字定位。 */
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+
+import type { Point } from '@/foundation/geometry/index.js'
 
 import {
+  ANCHOR_COORDINATE_GAP,
+  type AnchorCoordinateLayout,
+  type CoordinateLayoutBounds,
   FIB_LABEL_GAP,
   LINE_LABEL_NORMAL_OFFSET,
+  measureTextBlock,
+  resolveAnchorCoordinateLayout,
   resolveFibLabelLayout,
   resolveLineLabelLayout,
   resolvePointLabelLayout,
   resolveRectLabelLayout,
+  TEXT_LINE_HEIGHT_RATIO,
+  type TextBlockSize,
 } from '../impl/labelLayout'
 
 describe('resolveLineLabelLayout', () => {
@@ -107,5 +116,86 @@ describe('resolveFibLabelLayout', () => {
       baseline: 'bottom',
       align,
     })
+  })
+})
+
+describe('resolveAnchorCoordinateLayout', () => {
+  const bounds: CoordinateLayoutBounds = { plotWidth: 400, paneHeight: 300 }
+  const cases: ReadonlyArray<{
+    label: string
+    anchor: Point
+    size: TextBlockSize
+    expected: AnchorCoordinateLayout
+  }> = [
+    {
+      label: '贴锚点右下',
+      anchor: { x: 100, y: 100 },
+      size: { width: 80, height: 24 },
+      expected: {
+        point: { x: 100 + ANCHOR_COORDINATE_GAP, y: 100 + ANCHOR_COORDINATE_GAP },
+        align: 'left',
+        baseline: 'top',
+      },
+    },
+    {
+      label: '贴右边界时翻到锚点左侧',
+      anchor: { x: 380, y: 100 },
+      size: { width: 80, height: 24 },
+      expected: {
+        point: { x: 380 - ANCHOR_COORDINATE_GAP, y: 100 + ANCHOR_COORDINATE_GAP },
+        align: 'right',
+        baseline: 'top',
+      },
+    },
+    {
+      label: '贴下边界时翻到锚点上方',
+      anchor: { x: 100, y: 290 },
+      size: { width: 80, height: 24 },
+      expected: {
+        point: { x: 100 + ANCHOR_COORDINATE_GAP, y: 290 - ANCHOR_COORDINATE_GAP },
+        align: 'left',
+        baseline: 'bottom',
+      },
+    },
+    {
+      label: '文字超宽时把左边缘压到 0',
+      anchor: { x: 380, y: 100 },
+      size: { width: 600, height: 24 },
+      expected: {
+        point: { x: 600, y: 100 + ANCHOR_COORDINATE_GAP },
+        align: 'right',
+        baseline: 'top',
+      },
+    },
+    {
+      label: '右下同时越界时双向翻向',
+      anchor: { x: 380, y: 290 },
+      size: { width: 80, height: 24 },
+      expected: {
+        point: { x: 380 - ANCHOR_COORDINATE_GAP, y: 290 - ANCHOR_COORDINATE_GAP },
+        align: 'right',
+        baseline: 'bottom',
+      },
+    },
+  ]
+
+  it.each(cases)('$label', ({ anchor, size, expected }) => {
+    expect(resolveAnchorCoordinateLayout(anchor, size, bounds)).toEqual(expected)
+  })
+})
+
+describe('measureTextBlock', () => {
+  it('uses the projection measure for each line and the shared ratio for height', () => {
+    const measure = vi.fn((line: string, fontSize: number, style?: { bold?: boolean }) =>
+      line.length * fontSize * (style?.bold === true ? 1 : 0.5),
+    )
+    const block = measureTextBlock(measure, ['abcd', 'xy'], 10, { bold: true })
+    expect(block).toEqual({
+      width: 40,
+      height: 2 * 10 * TEXT_LINE_HEIGHT_RATIO,
+    })
+    expect(measure).toHaveBeenCalledTimes(2)
+    expect(measure).toHaveBeenNthCalledWith(1, 'abcd', 10, { bold: true })
+    expect(measure).toHaveBeenNthCalledWith(2, 'xy', 10, { bold: true })
   })
 })

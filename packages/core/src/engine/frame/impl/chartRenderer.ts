@@ -4,6 +4,7 @@ import { plotPointAt } from '@363045841yyt/klinechart-plot-contracts'
 import { createFrameCoordinates } from '@/engine/coordinates/impl/frameCoordinates.js'
 import { symbolSpecIdentityKey } from '@/engine/data/symbolIdentity.js'
 import { resolveDrawingRenderAxis } from '@/engine/drawing/geometry/impl/drawingAxis.js'
+import { renderContextDrawingFrame } from '@/engine/drawing/geometry/impl/drawingFrame.js'
 import { computeDrawingPriceRange } from '@/engine/drawing/geometry/impl/frameProjection.js'
 import { bindRenderAxis } from '@/foundation/geometry/axisBinding.js'
 import type { SnapLine } from '@/foundation/plugin/index.js'
@@ -63,7 +64,7 @@ import {
   createDrawingSeriesReader,
   type DrawingSeriesReader,
 } from '../../drawing/data/impl/DrawingSeriesReader.js'
-import type { DrawingObject, SnapIndicatorValue } from '../../drawing/index.js'
+import type { DrawingFrame, DrawingObject, SnapIndicatorValue } from '../../drawing/index.js'
 import {
   createDrawingOverlayLayer,
   createDrawingSessionLayer,
@@ -599,6 +600,17 @@ export class ChartRenderer {
     return renderer.getPane().axisLayout
   }
 
+  /** 当前帧的 Pane 渲染上下文；标的或周期已切换时视为缺失。 */
+  private paneFrameContext(paneId: string): RenderContext | null {
+    const context = this.paneCtxMap.get(paneId)
+    if (!context) return null
+    const dataManager = this.deps.getDataManager()
+    const symbol = dataManager.symbols.peek()[0]
+    const symbolKey = symbol === undefined ? undefined : symbolSpecIdentityKey(symbol)
+    if (context.symbolKey !== symbolKey || context.period !== dataManager.currentPeriod) return null
+    return context
+  }
+
   /**
    * 已提交层图元的线段（Pane 局部坐标），供磁吸候选。
    * 会话覆盖不进入候选：拖拽中的图元吸自己会形成反馈回路。
@@ -607,12 +619,8 @@ export class ChartRenderer {
     paneId: string,
     axisId?: string,
   ): import('../../../foundation/geometry/frameCoordinates.js').FrameCoordinates | null {
-    const context = this.paneCtxMap.get(paneId)
+    const context = this.paneFrameContext(paneId)
     if (!context) return null
-    const dataManager = this.deps.getDataManager()
-    const symbol = dataManager.symbols.peek()[0]
-    const symbolKey = symbol === undefined ? undefined : symbolSpecIdentityKey(symbol)
-    if (context.symbolKey !== symbolKey || context.period !== dataManager.currentPeriod) return null
     // 未指定轴时使用投影显式给出的窗格主轴，不再按轴数组顺序猜测。
     const targetAxisId = axisId ?? context.pane.primaryAxisId ?? undefined
     if (targetAxisId === undefined) return context.coordinates
@@ -627,6 +635,12 @@ export class ChartRenderer {
       dataView: context.dataView,
       priceAxis: context.pane.axis(targetAxisId),
     })
+  }
+
+  /** 当前帧的绘图输入快照；命中路径与帧投影共用同一份锚点解析、投影与文字度量。 */
+  getDrawingFrame(paneId: string): DrawingFrame | null {
+    const context = this.paneFrameContext(paneId)
+    return context === null ? null : renderContextDrawingFrame(context)
   }
 
   /** 已提交图元的磁吸线段，来自同一帧投影。 */

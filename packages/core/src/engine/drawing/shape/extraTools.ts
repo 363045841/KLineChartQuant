@@ -5,7 +5,7 @@
  * 数据型工具读取当前序列而不是伪造静态矩形。
  */
 
-import type { DrawingText } from '@363045841yyt/klinechart-plot-contracts'
+import type { DrawingStyle, DrawingText } from '@363045841yyt/klinechart-plot-contracts'
 import type { Point } from '@/foundation/geometry/index.js'
 import {
   DEFAULT_DRAWING_FONT_SIZE,
@@ -199,9 +199,22 @@ class InsidePitchforkType extends PitchforkBase {
 
 // ── 文字标注 ────────────────────────────────────────────────────────────────
 
-/** 文字尺寸：优先使用投影提供的真实测量，缺省按字号估算。 */
-function textWidth(projection: DrawingProjection, value: string, size: number): number {
-  return projection.measureText?.(value, size) ?? Math.max(12, value.length * size * 0.6)
+/**
+ * 文字尺寸宽度：统一走投影提供的帧文字度量，形状层不再另写估算。
+ *
+ * @param projection 当前帧投影
+ * @param value 文字内容
+ * @param size 字号（px）
+ * @param style 图元样式，用于粗体 / 斜体字体串
+ * @returns 文字宽度（px）
+ */
+function textWidth(
+  projection: DrawingProjection,
+  value: string,
+  size: number,
+  style: Pick<DrawingStyle, 'bold' | 'italic'>,
+): number {
+  return projection.measureText(value, size, style)
 }
 
 type AnnotationKind = 'note' | 'price-label' | 'callout' | 'comment' | 'price-note' | 'signpost'
@@ -244,7 +257,7 @@ class AnnotationType extends BaseDrawingType {
     const value = content === null ? anchors[0]!.price.toFixed(2) : drawing.text?.value ?? content
     if (!leader && value.length === 0) return null
     const size = drawing.style.fontSize ?? DEFAULT_DRAWING_FONT_SIZE
-    const halfWidth = (textWidth(projection, value, size) + 18) / 2
+    const halfWidth = (textWidth(projection, value, size, drawing.style) + 18) / 2
     const halfHeight = leader ? size * 0.8 : size
     return {
       areas: [{

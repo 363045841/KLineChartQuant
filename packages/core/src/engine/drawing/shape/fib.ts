@@ -3,19 +3,37 @@
  *
  * 三种工具共享完整档位梯子、显示开关与同一条水平档位几何；比例只参与价格
  * 插值，档位身份是数组索引。回撤额外支持反转方向。
+ *
+ * 锚点视觉与档位共用同一份投影：相邻锚点连成折线，每个锚点画一条 0%~100%
+ * 竖直引导线、一条 ±12px 短水平虚线，选中态再显示日期与价格读数。
  */
 
+import type { DrawingStyle } from '@363045841yyt/klinechart-plot-contracts'
 import type { SettingsPatch, SettingsPreset } from '@/foundation/settings/index.js'
 import { formatPriceText } from '@/foundation/format/quoteText.js'
-import { DRAWING_LEVEL_COLORS, FIB_FILL_ALPHA, withAlpha } from '@/foundation/tokens/index.js'
+import type { Point } from '@/foundation/geometry/index.js'
+import {
+  DEFAULT_DRAWING_FONT_SIZE,
+  DRAWING_GUIDE_COLOR,
+  DRAWING_LEVEL_COLORS,
+  FIB_FILL_ALPHA,
+  withAlpha,
+} from '@/foundation/tokens/index.js'
 import { fibLabelTarget } from '../geometry/impl/fibLevels.js'
-import { resolveFibLabelLayout } from '../geometry/impl/labelLayout.js'
-import type { DrawingKind, ResolvedDrawingObject } from '../types.js'
+import {
+  measureTextBlock,
+  resolveAnchorCoordinateLayout,
+  resolveFibLabelLayout,
+} from '../geometry/impl/labelLayout.js'
+import { resolvedAnchorTime } from '../geometry/impl/drawingFrame.js'
+import type { DrawingKind, ResolvedDrawingAnchor, ResolvedDrawingObject } from '../types.js'
 import {
   BaseDrawingType,
   defaultStyleSpec,
+  isDegenerate,
   pointAnchorSpec,
   pointAnchors,
+  projectPoint,
 } from './base.js'
 import { anchorXRange, levelPrice, logarithmicLevelPrice, projectPriceY } from './levelGeometry.js'
 import { defineParams } from './params.js'
@@ -244,6 +262,28 @@ function createFibRetracementCodec(
 }
 
 /**
+ * 按参数口径取档位价格：档位线与锚点竖线共用这一份公式。
+ *
+ * @param params 已解析的 Fib 参数（决定对数或线性插值）
+ * @param basePrice 0% 档位基准价格
+ * @param swingStart 摆动起点价格
+ * @param swingEnd 摆动终点价格
+ * @param ratio 档位比例
+ * @returns 档位价格；对数口径输入非正时为 NaN
+ */
+function fibLevelPrice(
+  params: FibLevelsParams,
+  basePrice: number,
+  swingStart: number,
+  swingEnd: number,
+  ratio: number,
+): number {
+  return params.logScale
+    ? logarithmicLevelPrice(basePrice, swingStart, swingEnd, ratio)
+    : levelPrice(basePrice, swingEnd - swingStart, ratio)
+}
+
+/**
  * 一组 Fib 水平档位线的统一几何：价格插值、y 投影、线跨锚点范围、文字与填充。
  *
  * @param params 已解析的 Fib 参数
@@ -275,9 +315,7 @@ function fibLevelGeometry(
   const { levels, showRatios, showPrices, background, labelSide } = params
   for (const [index, entry] of levels.entries()) {
     if (!entry.enabled) continue
-    const price = params.logScale
-      ? logarithmicLevelPrice(basePrice, swingStart, swingEnd, entry.ratio)
-      : levelPrice(basePrice, swingEnd - swingStart, entry.ratio)
+    const price = fibLevelPrice(params, basePrice, swingStart, swingEnd, entry.ratio)
     // 对数口径无法表示非正价格；跳过该档，不让 NaN 污染绘制与自动范围。
     if (!Number.isFinite(price)) continue
     const y = projectPriceY(projection, price)
@@ -328,6 +366,100 @@ function fibLevelGeometry(
     })
   }
   return { segments, texts, areas, prices }
+}
+
+/** 锚点短水平引线的半长（px）；只做局部标记，不制造长距离命中热区。 */
+export const FIB_ANCHOR_LEAD_HALF_LENGTH = 12
+
+/** 多行文字分隔符：绘图管线把换行写成字面量换行码（反斜杠加 n），渲染侧按它拆行。 */
+const TEXT_LINE_SEPARATOR = '\\n'
+
+/**
+ * 锚点视觉：连线、竖直引导线、短水平虚线，以及仅选中/预览产出的坐标读数。
+ *
+ * 连线表达取点顺序，与竖线、短虚线共用引导色并按虚线绘制，不继承图元描边；
+ * 竖线把每个锚点与 0%/100% 两个档位对齐，端点走与档位线同一份价格投影；
+ * 水平虚线只画 ±12px 的短引线，避免长距离热区抢走档位线与相邻图元的点击；
+ * 坐标文字只在选中态与创建预览产出，放入独立的 selectionTexts 通道，不进入命中几何。
+ *
+ * @param anchors 参与图元的已解析锚点，按取点顺序
+ * @param basePrice 0% 档位的基准价格（两点工具取第一锚点，趋势扩展取第三锚点）
+ * @param swingStart 摆动起点价格
+ * @param swingEnd 摆动终点价格
+ * @param params 已解析的 Fib 参数（决定对数或线性档位公式）
+ * @param projection 当前帧投影
+ * @param style 图元样式；坐标文字按它的字号与字重度量文字块
+ * @returns 锚点线段与选中态坐标文字；任一锚点不可投影时返回空数组
+ */
+function fibAnchorGeometry(
+  anchors: ReadonlyArray<ResolvedDrawingAnchor>,
+  basePrice: number,
+  swingStart: number,
+  swingEnd: number,
+  params: FibLevelsParams,
+  projection: DrawingProjection,
+  style: DrawingStyle,
+): { segments: ShapeSegment[]; selectionTexts: ShapeText[] } {
+  const points: Point[] = []
+  for (const anchor of anchors) {
+    if (anchor.type !== 'point') return { segments: [], selectionTexts: [] }
+    const point = projectPoint(projection, anchor)
+    if (!point) return { segments: [], selectionTexts: [] }
+    points.push(point)
+  }
+  const segments: ShapeSegment[] = []
+  for (let index = 1; index < points.length; index += 1) {
+    const a = points[index - 1]!
+    const b = points[index]!
+    if (!isDegenerate(a, b)) {
+      segments.push({ a, b, dashed: true, style: { stroke: DRAWING_GUIDE_COLOR } })
+    }
+  }
+  // 0%/100% 档位价与档位线走同一个价格空间插值，竖线端点才能与档位线重合。
+  const zeroY = projectPriceY(projection, fibLevelPrice(params, basePrice, swingStart, swingEnd, 0))
+  const hundredY = projectPriceY(
+    projection,
+    fibLevelPrice(params, basePrice, swingStart, swingEnd, 1),
+  )
+  const showSelectionTexts = projection.selected === true || projection.preview === true
+  const fontSize = style.fontSize ?? DEFAULT_DRAWING_FONT_SIZE
+  const selectionTexts: ShapeText[] = []
+  for (const [index, anchor] of anchors.entries()) {
+    if (anchor.type !== 'point') continue
+    const point = points[index]!
+    if (zeroY !== null && hundredY !== null) {
+      const top = { x: point.x, y: zeroY }
+      const bottom = { x: point.x, y: hundredY }
+      // 摆动振幅为零时 0% 与 100% 重合，没有可画的长度。
+      if (!isDegenerate(top, bottom)) {
+        segments.push({ a: top, b: bottom, style: { stroke: DRAWING_GUIDE_COLOR } })
+      }
+    }
+    segments.push({
+      a: { x: point.x - FIB_ANCHOR_LEAD_HALF_LENGTH, y: point.y },
+      b: { x: point.x + FIB_ANCHOR_LEAD_HALF_LENGTH, y: point.y },
+      dashed: true,
+      style: { stroke: DRAWING_GUIDE_COLOR },
+    })
+    if (!showSelectionTexts) continue
+    // 时间取帧快照解析后的数字时间；缺失时间不显示坐标读数。
+    const timestamp = resolvedAnchorTime(anchor)
+    if (timestamp === null) continue
+    const lines = [projection.formatTime(timestamp), formatPriceText(anchor.price)]
+    const layout = resolveAnchorCoordinateLayout(
+      point,
+      measureTextBlock(projection.measureText, lines, fontSize, style),
+      { plotWidth: projection.plotWidth, paneHeight: projection.paneHeight },
+    )
+    selectionTexts.push({
+      value: lines.join(TEXT_LINE_SEPARATOR),
+      point: layout.point,
+      align: layout.align,
+      baseline: layout.baseline,
+      style: { textColor: DRAWING_GUIDE_COLOR },
+    })
+  }
+  return { segments, selectionTexts }
 }
 
 type HorizontalFibKind = 'fib-retracement' | 'fib-extension' | 'fib-extension-trend'
@@ -385,8 +517,22 @@ class HorizontalFibType extends BaseDrawingType {
       range,
       projection,
     )
+    const visuals = fibAnchorGeometry(
+      anchors,
+      base,
+      swingStart,
+      swingEnd,
+      params,
+      projection,
+      drawing.style,
+    )
     for (const anchor of anchors) prices.push(anchor.price)
-    return { ...geometry, priceRange: { min: Math.min(...prices), max: Math.max(...prices) } }
+    return {
+      ...geometry,
+      segments: [...geometry.segments, ...visuals.segments],
+      ...(visuals.selectionTexts.length === 0 ? {} : { selectionTexts: visuals.selectionTexts }),
+      priceRange: { min: Math.min(...prices), max: Math.max(...prices) },
+    }
   }
   override presets(): readonly SettingsPreset[] {
     if (this.kind !== 'fib-retracement') return []

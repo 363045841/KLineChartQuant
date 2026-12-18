@@ -16,8 +16,13 @@ import {
   ARROW_HEAD_LENGTH,
   arrowHead,
 } from '../../geometry/impl/arrowGeometry.js'
-import { resolveAreaLabelLayout, resolveLineLabelLayout } from '../../geometry/impl/labelLayout.js'
+import {
+  TEXT_LINE_HEIGHT_RATIO,
+  resolveAreaLabelLayout,
+  resolveLineLabelLayout,
+} from '../../geometry/impl/labelLayout.js'
 import { extendLineToViewport } from '../../geometry/impl/lineClipping.js'
+import { drawingTextFont } from '../../geometry/impl/textMeasure.js'
 import type { PrimitiveRendererSet } from '../types.js'
 
 /** 填充色是显式覆盖；未设置时跟随主描边色。 */
@@ -96,10 +101,12 @@ function text(
   rotation?: number,
 ): PaintPrimitive[] {
   const lines = value.split('\\n')
+  // 字号、行距与字体串来自唯一来源：布局度量、命中框与绘制共用同一份。
   const size = style.fontSize ?? DEFAULT_DRAWING_FONT_SIZE,
-    lineHeight = size * 1.2,
+    lineHeight = size * TEXT_LINE_HEIGHT_RATIO,
     height = lines.length * lineHeight
   const top = baseline === 'top' ? 0 : baseline === 'middle' ? -height / 2 : -height
+  const font = drawingTextFont(size, style)
   return lines.map((value, index) => {
     const offset = top + index * lineHeight
     return {
@@ -107,7 +114,7 @@ function text(
       text: value,
       x,
       y: rotation === undefined ? y + offset : y,
-      font: `${style.italic === true ? 'italic ' : ''}${style.bold === true ? '600 ' : ''}${size}px sans-serif`,
+      font,
       color: inheritedTextColor(style),
       align,
       baseline: 'top',

@@ -5,9 +5,18 @@
  * 本文件不得 import 同子模块 impl/。
  */
 
+import type { DrawingStyle } from '@363045841yyt/klinechart-plot-contracts'
+import type { FrameCoordinates } from '@/foundation/geometry/frameCoordinates.js'
 import type { Point } from '@/foundation/geometry/index.js'
+import type { TimeFormatter } from '@/foundation/time/index.js'
+import type { KLineData } from '@/foundation/types/price.js'
 import type { MagnetSnapConfig, SnapCandidate } from '../magnet/types.js'
-import type { DrawingLabelTarget, PersistedDrawingAnchor } from '../types.js'
+import type {
+  DrawingLabelTarget,
+  DrawingObject,
+  PersistedDrawingAnchor,
+  ResolvedDrawingObject,
+} from '../types.js'
 
 /**
  * 可投影为屏幕坐标的锚点形状。
@@ -128,4 +137,43 @@ export interface LineHandle {
   readonly to: number
   /** 拖拽该线时平移的坐标轴。 */
   readonly axis: LineHandleAxis
+}
+
+/** 影响文字宽度的样式字段；由形状、命中与渲染共用同一份字体声明。 */
+export type DrawingTextStyle = Pick<DrawingStyle, 'bold' | 'italic'>
+
+/** 单行文字宽度度量（px）；形状布局、命中热区与渲染字体都读同一份实现。 */
+export type DrawingTextMeasure = (
+  text: string,
+  fontSize: number,
+  style?: DrawingTextStyle,
+) => number
+
+/** 一个图元渲染轴的当前帧坐标与对数状态。 */
+export interface DrawingFrameAxis {
+  readonly axisId: string
+  readonly coordinates: FrameCoordinates
+  readonly isLogAxis: boolean
+}
+
+/**
+ * 绘图几何的当前帧输入：渲染帧与命中路径共享同一份锚点解析、投影构造与文字度量。
+ *
+ * 由 RenderContext 或测试适配器构造，帧内只读；形状与投影不读取视口全局状态。
+ */
+export interface DrawingFrame {
+  readonly plotWidth: number
+  readonly paneHeight: number
+  readonly scrollLeft: number
+  readonly range: { readonly start: number; readonly end: number }
+  readonly period: string
+  /** 当前帧的 K 线快照；数据型图元的窗口与几何共用这一份数组。 */
+  readonly seriesData: readonly KLineData[]
+  readonly measureText: DrawingTextMeasure
+  /** 图元渲染轴（指标对象轴或窗格主轴）的坐标与对数状态。 */
+  axisFor(drawing: Pick<DrawingObject, 'id' | 'ownerId'>): DrawingFrameAxis
+  /** 解析锚点逻辑索引、数字时间戳与图元颜色；缺失时间时索引为 NaN。 */
+  resolveDrawing(drawing: DrawingObject): ResolvedDrawingObject
+  /** 时间戳 → 显示文本；与轴标签、锚点坐标文字共用同一规则。 */
+  formatTime(timestamp: number): string
 }

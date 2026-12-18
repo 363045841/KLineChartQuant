@@ -178,7 +178,8 @@ describe('fibonacci extensions', () => {
       createResolvedDrawing('fib-retracement', twoPoints, params),
       createLinearProjection(),
     )
-    expect(geometry?.segments).toHaveLength(2)
+    // 两条档位线之外还有锚点视觉：A→B 连线、两个锚点的竖线各一条、短虚线各一条。
+    expect(geometry?.segments).toHaveLength(2 + 1 + 2 + 2)
     expect(geometry?.texts?.map((text) => text.value)).toEqual(['0 (100.00)', '0.5 (105.00)'])
   })
 

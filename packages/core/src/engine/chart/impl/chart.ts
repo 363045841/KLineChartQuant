@@ -467,6 +467,13 @@ export class Chart {
     return this.renderer.getCoordinates(paneId, axisId)
   }
 
+  /** 当前帧的绘图输入快照；命中路径与帧投影共用同一份锚点解析、投影与度量。 */
+  getDrawingFrame(
+    paneId: string,
+  ): import('../../../engine/drawing/index.js').DrawingFrame | null {
+    return this.renderer.getDrawingFrame(paneId)
+  }
+
   /** 指定逻辑下标处该 Pane 的指标值，供绘图磁吸候选。 */
   getIndicatorSnapValues(
     paneId: string,

@@ -72,7 +72,7 @@ export function shapeToPrimitives(
     })
   }
 
-  for (const text of geometry.texts ?? []) {
+  for (const text of [...(geometry.texts ?? []), ...(geometry.selectionTexts ?? [])]) {
     primitives.push({
       kind: 'text',
       point: text.point,

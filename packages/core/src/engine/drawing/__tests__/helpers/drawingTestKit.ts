@@ -17,9 +17,12 @@ import type {
 } from '@/controllers/types'
 import { createMockRenderContext } from '@/engine/__tests__/helpers/renderTestKit.js'
 import type { RenderContext } from '@/foundation/plugin/types.js'
+import { createTimeFormatter } from '@/foundation/time/index.js'
 import { createScriptColorResolver } from '@/foundation/tokens/scriptColorResolver.js'
 import { lightTheme } from '@/foundation/tokens/theme-light.js'
 import type { KLineData } from '@/foundation/types/price'
+import { createDrawingFrame as createDrawingFrameSnapshot } from '../../geometry/impl/drawingFrame.js'
+import { measureDrawingText } from '../../geometry/impl/textMeasure.js'
 import { DrawingInteractionController } from '../../interaction/impl/interaction'
 import type { DrawingToolId } from '../../interaction/impl/toolConfig'
 import type { DrawingSnapIndicator, HitResult } from '../../interaction/types'
@@ -41,6 +44,9 @@ import type {
 /** 绘图几何测试的屏幕投影回调；只声明单锚点的投影差异。 */
 type ToScreen = (anchor: ResolvedDrawingAnchor) => { x: number; y: number }
 
+/** 夹具的显示时间 formatter：固定 UTC，避免用例依赖宿主机时区。 */
+const DISPLAY_TIME_FORMATTER = createTimeFormatter('UTC')
+
 /**
  * 绘图几何测试的投影上下文；用例只声明 x/y 投影差异与当前轴是否为对数轴。
  *
@@ -60,6 +66,9 @@ export function createDrawingComputeContext(
     isLogAxis,
     xOf: (index) => toScreen({ id: 'x', type: 'point', index, price: 0 }).x,
     yOf: (price) => toScreen({ id: 'y', type: 'point', index: 0, price }).y,
+    measureText: measureDrawingText,
+    // 夹具没有周期语义，坐标文字统一按日期显示；需要时期粒度时由用例覆盖。
+    formatTime: (timestamp) => DISPLAY_TIME_FORMATTER.formatDate(timestamp),
   }
 }
 
@@ -487,6 +496,24 @@ export function createDrawingViewportPort(
     getDrawingWorkspaceId: () => 'kline',
     getDrawingSymbolKey: () => undefined,
     getDrawingPeriod: () => 'D',
+    getDrawingFrame: (paneId) => {
+      const pane = port.getPaneInfo(paneId)
+      const viewport = port.getViewport()
+      const coordinates = port.getCoordinates(paneId)
+      if (!pane || !viewport || !coordinates) return null
+      return createDrawingFrameSnapshot({
+        plotWidth: viewport.plotWidth,
+        paneHeight: pane.height,
+        scrollLeft: viewport.scrollLeft,
+        range: { start: 0, end: port.getDrawingData().length },
+        period: port.getDrawingPeriod(),
+        seriesData: port.getData(),
+        displayTimeFormatter: DISPLAY_TIME_FORMATTER,
+        measureText: measureDrawingText,
+        colorResolver: port.getDrawingColorResolver(),
+        axisFor: () => ({ axisId: 'main', coordinates, isLogAxis: pane.isLogAxis }),
+      })
+    },
     priceToY,
     yToPrice,
     getPaneInfo: () => ({ paneId: 'main', top: 0, height: 240, isLogAxis: false }),

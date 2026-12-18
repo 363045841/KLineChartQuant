@@ -15,25 +15,24 @@ import {
 import { DEFAULT_DRAWING_FONT_SIZE } from '@/foundation/tokens/index.js'
 import { anchorToScreen } from '../../geometry/impl/coordinateUtils.js'
 import {
+  createDrawingProjection,
+  hasResolvableAnchors,
+} from '../../geometry/impl/drawingFrame.js'
+import {
   lineLabelBaseline,
+  measureTextBlock,
   resolveAreaLabelLayout,
   resolveLineLabelLayout,
 } from '../../geometry/impl/labelLayout.js'
 import { resolveDrawingHandles } from '../../handles/impl/layout.js'
 import type { DrawingHandle, DrawingHandlePort } from '../../handles/types.js'
 import { drawingLabelTargets } from '../../model/impl/drawingLabels.js'
-import { resolveDrawingColors } from '../../geometry/impl/resolveDrawingColors.js'
 import { resolveFillHit, resolveShapeGeometry } from '../../shape/base.js'
 import { extendLineToViewport } from '../../geometry/impl/lineClipping.js'
 import { requireDrawingType } from '../../shape/registry.js'
+import type { DrawingFrame, DrawingTextMeasure } from '../../geometry/types.js'
 import type { DrawingProjection, ShapeGeometry } from '../../shape/types.js'
-import type {
-  DrawingLabel,
-  DrawingLabelTarget,
-  DrawingObject,
-  ResolvedDrawingAnchor,
-  ResolvedDrawingObject,
-} from '../../types.js'
+import type { DrawingLabel, DrawingLabelTarget, DrawingObject } from '../../types.js'
 import type { DrawingDragTarget, DrawingControlTarget, HitResult, LineLabelTarget } from '../types.js'
 
 /** 二维线段，两端点为屏幕坐标（px）。 */
@@ -52,22 +51,7 @@ const LINE_HIT_RADIUS_SQ = LINE_HIT_RADIUS * LINE_HIT_RADIUS
 const LINE_LABEL_TARGET_RADIUS = 18
 const LINE_LABEL_TARGET_RADIUS_SQ = LINE_LABEL_TARGET_RADIUS * LINE_LABEL_TARGET_RADIUS
 
-let labelMeasureContext: CanvasRenderingContext2D | null | undefined
-
-/** 估算文字宽度：优先真实测量，无 canvas 时按字符宽度近似。 */
-function labelTextWidth(text: string, fontSize: number): number {
-  if (labelMeasureContext === undefined) {
-    labelMeasureContext =
-      typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d')
-  }
-  if (labelMeasureContext) {
-    labelMeasureContext.font = `${fontSize}px sans-serif`
-    return labelMeasureContext.measureText(text).width
-  }
-  return [...text].reduce((sum, char) => sum + fontSize * (char.charCodeAt(0) > 255 ? 1 : 0.65), 0)
-}
-
-/** 文本命中距离：锚点半径内恒命中，否则按实际文字块判断。 */
+/** 文本命中距离：锚点半径内恒命中，否则按与渲染同源的文字块度量判断。 */
 function labelHitDistanceSq(
   mouseX: number,
   mouseY: number,
@@ -75,8 +59,10 @@ function labelHitDistanceSq(
   y: number,
   text: string | undefined,
   fontSize: number,
+  style: { readonly bold?: boolean; readonly italic?: boolean },
   align: CanvasTextAlign,
   baseline: 'bottom' | 'middle' | 'top',
+  measure: DrawingTextMeasure,
   rotation = 0,
 ): number {
   const dx = mouseX - x
@@ -85,13 +71,12 @@ function labelHitDistanceSq(
   if (!text || anchorDistanceSq <= LINE_LABEL_TARGET_RADIUS_SQ) return anchorDistanceSq
 
   const lines = text.split('\\n')
-  const width = Math.max(...lines.map((line) => labelTextWidth(line, fontSize)))
-  const height = lines.length * fontSize * 1.2
+  const size = measureTextBlock(measure, lines, fontSize, style)
   const localX = dx * Math.cos(rotation) + dy * Math.sin(rotation)
   const localY = -dx * Math.sin(rotation) + dy * Math.cos(rotation)
-  const left = labelLeftOffset(align, width)
-  const top = baseline === 'bottom' ? -height : baseline === 'top' ? 0 : -height / 2
-  return isInsideLabelBox(localX, localY, left, top, width, height) ? 0 : anchorDistanceSq
+  const left = labelLeftOffset(align, size.width)
+  const top = baseline === 'bottom' ? -size.height : baseline === 'top' ? 0 : -size.height / 2
+  return isInsideLabelBox(localX, localY, left, top, size.width, size.height) ? 0 : anchorDistanceSq
 }
 
 /** 按对齐方式把文本宽度换算为左边界偏移。 */
@@ -118,74 +103,27 @@ function isInsideLabelBox(
   )
 }
 
-/** 形状命中所需的当前帧投影；与帧投影使用同一套单轴坐标规则。 */
-function createProjection(
-  drawing: DrawingObject,
-  adapter: DrawingViewportPort,
-  selected = false,
-): DrawingProjection | null {
-  const coordinates = adapter.getCoordinates(drawing.paneId)
-  const viewport = adapter.getViewport()
-  const pane = adapter.getPaneInfo(drawing.paneId)
-  if (!coordinates || !viewport || !pane) return null
-  return {
-    seriesData: adapter.getData(),
-    measureText: labelTextWidth,
-    plotWidth: viewport.plotWidth,
-    paneHeight: pane.height,
-    scrollLeft: viewport.scrollLeft,
-    isLogAxis: pane.isLogAxis,
-    xOf: (index) => coordinates.logicalToX(index) ?? Number.NaN,
-    yOf: (price) => coordinates.priceToY(price) ?? Number.NaN,
-    selected,
-  }
+/** 当前帧的屏幕几何与帧快照；供命中、框选与拖拽复用。 */
+interface ShapeSnapshot {
+  readonly frame: DrawingFrame
+  readonly projection: DrawingProjection
+  readonly geometry: ShapeGeometry
 }
 
-/** 把持久锚点解析成当前帧索引，并把样式/参数颜色解析成当前主题色值。 */
-function resolveDrawing(
-  drawing: DrawingObject,
-  adapter: DrawingViewportPort,
-): ResolvedDrawingObject | null {
-  const coordinates = adapter.getCoordinates(drawing.paneId)
-  if (!coordinates) return null
-  const anchors: ResolvedDrawingAnchor[] = []
-  for (const anchor of drawing.anchors) {
-    if (anchor.type === 'horizontal') {
-      anchors.push({ ...anchor, index: 0 })
-      continue
-    }
-    const explicit = anchor.logicalIndex
-    let index = explicit
-    if (!Number.isFinite(index)) {
-      const time = typeof anchor.time === 'string' ? Date.parse(anchor.time) : anchor.time
-      const slot =
-        time === undefined || !Number.isFinite(time) ? null : coordinates.timeToSlot(time)
-      if (slot === null) return null
-      index = slot
-    }
-    anchors.push({ ...anchor, index: index! })
-  }
-  // 几何允许对颜色做 alpha 合成，因此命中路径也必须先走颜色边界。
-  const colors = resolveDrawingColors(
-    drawing.kind,
-    drawing.style,
-    drawing.params,
-    adapter.getDrawingColorResolver(),
-  )
-  return { ...drawing, anchors, style: colors.style, params: colors.params }
-}
-
-/** 当前帧的屏幕几何；供框选与拖拽复用。 */
+/** 从适配器的帧快照解析图元并计算唯一一份屏幕几何。 */
 function shapeGeometry(
   drawing: DrawingObject,
   adapter: DrawingViewportPort,
   selected = false,
-): { projection: DrawingProjection; geometry: ShapeGeometry } | null {
-  const projection = createProjection(drawing, adapter, selected)
-  const resolved = resolveDrawing(drawing, adapter)
-  if (!projection || !resolved) return null
+): ShapeSnapshot | null {
+  const frame = adapter.getDrawingFrame(drawing.paneId)
+  if (!frame) return null
+  const resolved = frame.resolveDrawing(drawing)
+  if (!hasResolvableAnchors(resolved)) return null
+  const axis = frame.axisFor(drawing)
+  const projection = createDrawingProjection(frame, axis, { selected })
   const geometry = resolveShapeGeometry(requireDrawingType(drawing.kind), resolved, projection)
-  return geometry ? { projection, geometry } : null
+  return geometry ? { frame, projection, geometry } : null
 }
 
 /** Body hit-testing and marquee selection consume the same screen edges. */
@@ -207,13 +145,14 @@ function* geometryEdges(geometry: ShapeGeometry, plotWidth: number, paneHeight: 
  * 几何的命中面：文字、线段与描边是本体；填充按图元类型声明的类别决定。
  * 填充是 background 时，指针落在填充内也只在没有本体命中时才返回 background。
  */
-function hitGeometry(
+export function hitGeometry(
   geometry: ShapeGeometry,
   pointer: Point,
   drawing: DrawingObject,
   plotWidth: number,
   plotHeight: number,
   selected: boolean,
+  measureText: DrawingTextMeasure,
 ): 'body' | 'background' | null {
   const fontSize = drawing.style.fontSize ?? DEFAULT_DRAWING_FONT_SIZE
   const fill = resolveFillHit(requireDrawingType(drawing.kind).fillHit, selected)
@@ -226,15 +165,18 @@ function hitGeometry(
   }
   if (areaHit && fill === 'body') return 'body'
   for (const text of geometry.texts ?? []) {
+    const style = { ...drawing.style, ...text.style }
     const distance = labelHitDistanceSq(
       pointer.x,
       pointer.y,
       text.point.x,
       text.point.y,
       text.value,
-      text.style?.fontSize ?? fontSize,
+      style.fontSize ?? fontSize,
+      style,
       text.align ?? 'left',
       text.baseline ?? 'bottom',
+      measureText,
     )
     if (distance <= LINE_HIT_RADIUS_SQ) return 'body'
   }
@@ -307,6 +249,7 @@ export class HitTester {
         shape.projection.plotWidth,
         shape.projection.paneHeight,
         selected,
+        shape.frame.measureText,
       )
       surfaces[index] = surface
       if (surface === 'body') {
@@ -392,15 +335,18 @@ export class HitTester {
         if (!segment.labelTarget) continue
         const label = drawing.labels?.[segment.labelTarget]
         const layout = resolveLineLabelLayout(segment.a, segment.b, label?.position, label?.side)
+        const segmentStyle = { ...drawing.style, ...segment.style }
         const distanceSq = labelHitDistanceSq(
           mouseX,
           mouseY,
           layout.x,
           layout.y,
           label?.text,
-          segment.style?.fontSize ?? fontSize,
+          segmentStyle.fontSize ?? fontSize,
+          segmentStyle,
           layout.align,
           lineLabelBaseline(label?.side),
+          shape.frame.measureText,
           layout.rotation,
         )
         if (distanceSq > closestLineDistanceSq) continue
@@ -417,15 +363,18 @@ export class HitTester {
 
       if (bodyTarget || !targets.includes('inside')) continue
       for (const text of shape.geometry.texts ?? []) {
+        const style = { ...drawing.style, ...text.style }
         const distanceSq = labelHitDistanceSq(
           mouseX,
           mouseY,
           text.point.x,
           text.point.y,
           text.value,
-          text.style?.fontSize ?? fontSize,
+          style.fontSize ?? fontSize,
+          style,
           text.align ?? 'left',
           text.baseline ?? 'bottom',
+          shape.frame.measureText,
         )
         if (distanceSq > LINE_LABEL_TARGET_RADIUS_SQ) continue
         bodyTarget = {
@@ -457,8 +406,10 @@ export class HitTester {
         geometry.y,
         text,
         fontSize,
+        drawing.style,
         geometry.align,
         'middle',
+        shape.frame.measureText,
       )
       if (distanceSq > LINE_LABEL_TARGET_RADIUS_SQ) continue
       bodyTarget = {

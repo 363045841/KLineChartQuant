@@ -2,11 +2,14 @@
 // - 线段/箭头标签：语义位置 + 上侧法线偏移，避免压在线上阻塞交互；
 // - 填充区域标签：按包围盒水平内缩；
 // - 独立标签与 Box 文字：锚点 + 可选像素级垂直偏移（offsetY，正数向上）；
-// - 斐波那契层级文字：贴着水平线左端上方。
+// - 斐波那契层级文字：贴着水平线左端上方；
+// - 锚点坐标文字：贴锚点右下，贴边时翻向，避开左端上方的档位读数；
+// - 文字块尺寸：宽度统一走 DrawingProjection.measureText，高度由共享行距给出。
 
 import type { DrawingText } from '@363045841yyt/klinechart-plot-contracts'
 import type { Point } from '@/foundation/geometry/index.js'
 import type { DrawingLabelPosition, DrawingLabelSide } from '@/foundation/plugin/index.js'
+import type { DrawingTextMeasure, DrawingTextStyle } from '../types.js'
 
 /** 线段标签沿上侧法线偏移的距离（px）。绘制文字与命中热点共用此值。 */
 export const LINE_LABEL_NORMAL_OFFSET = 6
@@ -107,5 +110,98 @@ export function resolveFibLabelLayout(
     point: { x: side === 'right' ? right : left, y: y - FIB_LABEL_GAP },
     baseline: 'bottom',
     align: side,
+  }
+}
+
+/** 锚点坐标文字与锚点之间的默认间距（px）。 */
+export const ANCHOR_COORDINATE_GAP = 8
+
+/** 文字块尺寸（px）；宽度来自投影度量，高度由字号与行数决定。 */
+export interface TextBlockSize {
+  readonly width: number
+  readonly height: number
+}
+
+/** 坐标文字可用的绘图区尺寸（px），与 DrawingProjection 的 plotWidth / paneHeight 同源。 */
+export interface CoordinateLayoutBounds {
+  readonly plotWidth: number
+  readonly paneHeight: number
+}
+
+/** 锚点坐标文字的摆放结果；与斐波那契层级文字同形，只是多了水平对齐。 */
+export interface AnchorCoordinateLayout {
+  readonly point: Point
+  readonly align: 'left' | 'right'
+  readonly baseline: 'top' | 'bottom'
+}
+
+/**
+ * 锚点坐标文字摆放：优先贴锚点右下。
+ *
+ * 右下而不是右上，是为了避开斐波那契档位读数所在的左端上方；
+ * 右侧或下侧空间不足时翻到锚点的另一侧，文字仍比绘图区宽时把左边缘压到 0，
+ * 超出绘图区的部分由渲染侧裁剪。
+ *
+ * @param anchor 锚点的屏幕坐标
+ * @param size 文字块尺寸，由投影度量给出
+ * @param bounds 当前绘图区尺寸
+ * @returns 文字锚点、水平对齐与基线
+ */
+export function resolveAnchorCoordinateLayout(
+  anchor: Point,
+  size: TextBlockSize,
+  bounds: CoordinateLayoutBounds,
+): AnchorCoordinateLayout {
+  const right = anchor.x + ANCHOR_COORDINATE_GAP
+  const rightFits = right + size.width <= bounds.plotWidth
+  const below = anchor.y + ANCHOR_COORDINATE_GAP
+  const belowFits = below + size.height <= bounds.paneHeight
+  return {
+    point: {
+      // 右侧放不下时翻到锚点左侧；文字仍超宽时贴住左边界，保证起始日期可见。
+      x: rightFits ? right : Math.max(anchor.x - ANCHOR_COORDINATE_GAP, size.width),
+      // 下侧放不下时翻到锚点上方，基线随之外移。
+      y: belowFits ? below : Math.max(anchor.y - ANCHOR_COORDINATE_GAP, size.height),
+    },
+    align: rightFits ? 'left' : 'right',
+    baseline: belowFits ? 'top' : 'bottom',
+  }
+}
+
+// ---- 文字块度量 ----
+
+/** 行高相对字号的倍数；绘制行距与文字块高度共用。 */
+export const TEXT_LINE_HEIGHT_RATIO = 1.2
+
+/**
+ * 文字块高度：行数与字号决定，绘制与命中不再各写一份行距。
+ *
+ * @param lineCount 行数
+ * @param fontSize 字号（px）
+ * @returns 文字块高度（px）
+ */
+export function textBlockHeight(lineCount: number, fontSize: number): number {
+  return lineCount * fontSize * TEXT_LINE_HEIGHT_RATIO
+}
+
+/**
+ * 文字块尺寸：逐行调用投影提供的唯一宽度度量，高度走共享行距。
+ *
+ * @param measure 投影文字度量
+ * @param lines 按行拆分的文字
+ * @param fontSize 字号（px）
+ * @param style 粗体 / 斜体开关
+ * @returns 文字块宽度（最长行）与高度
+ */
+export function measureTextBlock(
+  measure: DrawingTextMeasure,
+  lines: readonly string[],
+  fontSize: number,
+  style?: DrawingTextStyle,
+): TextBlockSize {
+  const widths = lines.map((line) => measure(line, fontSize, style))
+  return {
+    width: widths.length === 0 ? 0 : Math.max(...widths),
+    height: textBlockHeight(lines.length, fontSize),
   }
 }
