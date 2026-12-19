@@ -19,6 +19,7 @@ import {
 import { wrapPaneInfo } from '@/foundation/plugin/impl/wrapPaneInfo.js'
 import { createSignal } from '@/foundation/reactivity/signal'
 import { darkTheme, lightTheme } from '@/foundation/tokens/index.js'
+import type { ChartSeriesDatum, KLineData, TimeShareData } from '@/foundation/types/price.js'
 import { createDrawingObject } from '../../__tests__/helpers/drawingTestKit'
 import { createDrawingFrame } from '../../__tests__/helpers/drawingTestKit.js'
 import type { DrawingSeriesReader } from '../../data/impl/DrawingSeriesReader.js'
@@ -28,6 +29,7 @@ import { PREVIEW_ID } from '../../session/impl/DrawingSessionOverlay'
 import { DrawingTypeRegistry, registerBuiltinDrawingTypes } from '../../shape/registry'
 import type { DrawingKind, DrawingObject } from '../../types'
 import { resolveDrawingRenderAxis } from '../impl/drawingAxis.js'
+import { createDrawingSeriesSnapshot } from '../impl/drawingFrame'
 import { computeDrawingPriceRange, projectDrawingsForFrame } from '../impl/frameProjection'
 
 /** 构造仅覆盖趋势线投影的最小 RenderContext。 */
@@ -48,6 +50,35 @@ function createContext(overrides: MockRenderContextOverrides = {}): RenderContex
     pane: { id: 'main', height: 100, yAxis: { priceToY: (price) => 100 - price } },
     ...overrides,
   })
+}
+
+/** 从测试上下文构造帧级 K 线快照；各入口显式传入同一份数组。 */
+function snapshotOf(context: RenderContext) {
+  return createDrawingSeriesSnapshot(context.data)
+}
+
+/**
+ * 可计数 Proxy 序列：只观测 filter 调用次数，不改变数组内容与读取语义。
+ * @param items 原始帧序列
+ * @returns 代理数组与 filter 调用计数读取器
+ */
+function createFilterCountingSeries(items: ReadonlyArray<ChartSeriesDatum>): {
+  readonly data: ReadonlyArray<ChartSeriesDatum>
+  readonly filterCalls: () => number
+} {
+  let filterCalls = 0
+  const data = new Proxy([...items], {
+    get(target, property, receiver) {
+      if (property !== 'filter') return Reflect.get(target, property, receiver)
+      return (
+        predicate: (value: ChartSeriesDatum, index: number, array: ChartSeriesDatum[]) => boolean,
+      ) => {
+        filterCalls += 1
+        return target.filter(predicate)
+      }
+    },
+  })
+  return { data, filterCalls: () => filterCalls }
 }
 
 /** 基准趋势线图元，只声明用例关心的差异。 */
@@ -100,7 +131,12 @@ function projectSingleDrawing(
   })
   const definitions = new DrawingTypeRegistry()
   registerBuiltinDrawingTypes(definitions)
-  return projectDrawingsForFrame(store, definitions, createDrawingFrame(context, [drawing]))
+  return projectDrawingsForFrame(
+    store,
+    definitions,
+    createDrawingFrame(context, [drawing]),
+    snapshotOf(context),
+  )
 }
 
 /** 10 根 K 线的上下文；可见区间由用例指定，用于验证投影裁剪。 */
@@ -133,7 +169,7 @@ describe('绘图图元借用窗格坐标轴', () => {
 
     expect(pane.objectAxis(drawing.id)).toBeNull()
     expect(resolveDrawingRenderAxis(pane, drawing)).toBe('indicator-axis')
-    const projection = projectDrawingsForFrame(store, definitions, context)
+    const projection = projectDrawingsForFrame(store, definitions, context, snapshotOf(context))
     expect(linePrimitives(projection.primitives)).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ a: { x: 10, y: 90 }, b: { x: 30, y: 80 } }),
@@ -165,7 +201,7 @@ describe('绘图图元借用窗格坐标轴', () => {
 
     expect(pane.objectAxis(drawing.id)).toBeNull()
     expect(resolveDrawingRenderAxis(pane, drawing)).toBe('volume-axis')
-    const projection = projectDrawingsForFrame(store, definitions, context)
+    const projection = projectDrawingsForFrame(store, definitions, context, snapshotOf(context))
     expect(linePrimitives(projection.primitives)).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ a: { x: 10, y: 90 }, b: { x: 30, y: 80 } }),
@@ -200,10 +236,12 @@ describe('会话预览的标的可见性', () => {
       })
       const definitions = new DrawingTypeRegistry()
       registerBuiltinDrawingTypes(definitions)
+      const context = createContext({ symbolKey })
       const projection = projectDrawingsForFrame(
         store,
         definitions,
-        createDrawingFrame(createContext({ symbolKey }), [preview]),
+        createDrawingFrame(context, [preview]),
+        snapshotOf(context),
         null,
         'session',
       )
@@ -253,20 +291,131 @@ describe('computeDrawingPriceRange', () => {
     ]
     const context = createRangeContext({ start: 0, end: 3 })
 
-    expect(computeDrawingPriceRange([...drawings, ...ignored], definitions, context)).toEqual({
+    const seriesData = snapshotOf(context)
+    expect(
+      computeDrawingPriceRange([...drawings, ...ignored], definitions, context, seriesData),
+    ).toEqual({
       min: 10,
       max: 20,
     })
+    const shiftedContext = createRangeContext({ start: 6, end: 9 })
     expect(
       computeDrawingPriceRange(
         [...drawings, ...ignored],
         definitions,
-        createRangeContext({ start: 6, end: 9 }),
+        shiftedContext,
+        snapshotOf(shiftedContext),
       ),
     ).toEqual({ min: 16, max: 26 })
+    const emptyContext = createRangeContext({ start: 3, end: 3 })
     expect(
-      computeDrawingPriceRange(drawings, definitions, createRangeContext({ start: 3, end: 3 })),
+      computeDrawingPriceRange(drawings, definitions, emptyContext, snapshotOf(emptyContext)),
     ).toBeNull()
+  })
+})
+
+describe('createDrawingSeriesSnapshot', () => {
+  const bars: readonly KLineData[] = [
+    { timestamp: 1_000, open: 1, high: 2, low: 0, close: 1 },
+    { timestamp: 2_000, open: 2, high: 3, low: 1, close: 2 },
+  ]
+  const timeSharePoint: TimeShareData = {
+    timestamp: 1_500,
+    price: 1.5,
+    average: 1.4,
+    volume: 10,
+  }
+  const nonNumericClose: TimeShareData & { close: string } = {
+    ...timeSharePoint,
+    timestamp: 1_800,
+    close: '1.8',
+  }
+  const cases: ReadonlyArray<{
+    readonly name: string
+    readonly input: ReadonlyArray<ChartSeriesDatum>
+    readonly expected: readonly KLineData[]
+  }> = [
+    { name: '纯 K 线保留全部条目', input: bars, expected: bars },
+    {
+      name: '混合分时数据只保留 close 为数字的 K 线',
+      input: [bars[0]!, timeSharePoint, nonNumericClose, bars[1]!],
+      expected: bars,
+    },
+    { name: '纯分时数据得到空快照', input: [timeSharePoint, nonNumericClose], expected: [] },
+  ]
+
+  it.each(cases)('$name', ({ input, expected }) => {
+    expect(createDrawingSeriesSnapshot(input)).toEqual(expected)
+  })
+})
+
+describe('帧级 K 线快照共享', () => {
+  it('同一快照供价格范围与多层多图元投影共用，原始序列全程只过滤一次', () => {
+    const definitions = new DrawingTypeRegistry()
+    registerBuiltinDrawingTypes(definitions)
+    const counted = createFilterCountingSeries([
+      { timestamp: 1_000, open: 1, high: 4, low: 0.5, close: 2, volume: 10 },
+      { timestamp: 2_000, open: 2, high: 6, low: 1.5, close: 4, volume: 30 },
+    ])
+    const context = createContext({ data: counted.data })
+    const priceContext = createMockBoundRenderContext({ data: counted.data })
+    const seriesData = snapshotOf(context)
+    expect(counted.filterCalls()).toBe(1)
+
+    const verticalAnchors: DrawingObject['anchors'] = [
+      { id: 'start', type: 'vertical', time: 1_000 },
+      { id: 'end', type: 'vertical', time: 2_000 },
+    ]
+    /** 数据驱动图元：几何与价格范围都读取共享快照中的成交量 K 线。 */
+    const profile = (id: string, extra: Partial<DrawingObject> = {}) =>
+      createDrawingObject({
+        id,
+        kind: 'fixed-range-vp',
+        anchors: verticalAnchors,
+        params: { rows: 4, valueAreaPct: 100, widthPct: 35, side: 'left' },
+        ...extra,
+      })
+    const userDrawings = [
+      profile('profile-a'),
+      profile('profile-b'),
+      createTrendDrawing({ id: 'trend' }),
+    ]
+    const indicatorDrawing = profile('profile-indicator', { ownerId: 'indicator-a' })
+    const store = new DrawingStore({
+      drawings$: createSignal<ReadonlyArray<DrawingObject>>(userDrawings),
+      selectedDrawingIds$: createSignal<ReadonlyArray<string>>([]),
+      getIndicatorDrawings: () => [indicatorDrawing],
+      getOverlay: () => [profile(PREVIEW_ID)],
+    })
+
+    // 0.5 来自成交量分布几何；若投影重新过滤或拿不到共享快照，只剩趋势线锚点的 10..20。
+    expect(
+      computeDrawingPriceRange(
+        [...userDrawings, indicatorDrawing],
+        definitions,
+        priceContext,
+        seriesData,
+      ),
+    ).toEqual({ min: 0.5, max: 20 })
+
+    const projections = [
+      projectDrawingsForFrame(store, definitions, context, seriesData, null, 'committed', null, 'user'),
+      projectDrawingsForFrame(
+        store,
+        definitions,
+        context,
+        seriesData,
+        null,
+        'committed',
+        null,
+        'indicator',
+      ),
+      projectDrawingsForFrame(store, definitions, context, seriesData, null, 'session', null, 'all'),
+    ]
+    for (const projection of projections) {
+      expect(projection.primitives.some((primitive) => primitive.kind === 'area')).toBe(true)
+    }
+    expect(counted.filterCalls()).toBe(1)
   })
 })
 
@@ -287,7 +436,7 @@ describe('projectDrawingsForFrame', () => {
           { id: 'b', time: first + (second - first) / 2, price: 200 },
         ],
       })
-      const range = computeDrawingPriceRange([drawing], definitions, context)
+      const range = computeDrawingPriceRange([drawing], definitions, context, snapshotOf(context))
       const projection = projectSingleDrawing(drawing, false, context)
       const visible = extend === 'right' || extend === 'both'
       expect(range).toEqual(visible ? { min: 100, max: 200 } : null)
@@ -444,6 +593,7 @@ describe('projectDrawingsForFrame', () => {
       store,
       definitions,
       createDrawingFrame(context, [drawing]),
+      snapshotOf(context),
     )
 
     expect(projection.primitives).not.toEqual([])
@@ -481,10 +631,12 @@ describe('projectDrawingsForFrame', () => {
     const definitions = new DrawingTypeRegistry()
     registerBuiltinDrawingTypes(definitions)
 
+    const context = createContext()
     const projection = projectDrawingsForFrame(
       store,
       definitions,
-      createDrawingFrame(createContext(), [preview]),
+      createDrawingFrame(context, [preview]),
+      snapshotOf(context),
     )
 
     // 预览未选中，但正在放置的锚点仍要投影。
@@ -517,10 +669,12 @@ describe('projectDrawingsForFrame', () => {
       const definitions = new DrawingTypeRegistry()
       registerBuiltinDrawingTypes(definitions)
 
+      const context = createContext()
       const projection = projectDrawingsForFrame(
         store,
         definitions,
-        createDrawingFrame(createContext(), [preview]),
+        createDrawingFrame(context, [preview]),
+        snapshotOf(context),
       )
 
       // 未完整图元由几何入口统一画已落锚点折线；一个锚点还构不成线，只显示手柄。
@@ -615,10 +769,12 @@ describe('projectDrawingsForFrame', () => {
     const definitions = new DrawingTypeRegistry()
     registerBuiltinDrawingTypes(definitions)
 
+    const context = createContext()
     const projection = projectDrawingsForFrame(
       store,
       definitions,
-      createDrawingFrame(createContext(), [drawing]),
+      createDrawingFrame(context, [drawing]),
+      snapshotOf(context),
     )
 
     expect(projection.primitives).toEqual([
@@ -647,9 +803,14 @@ describe('projectDrawingsForFrame', () => {
     const definitions = new DrawingTypeRegistry()
     registerBuiltinDrawingTypes(definitions)
 
+    const context = createContext()
     expect(
-      projectDrawingsForFrame(store, definitions, createDrawingFrame(createContext(), [drawing]))
-        .primitives,
+      projectDrawingsForFrame(
+        store,
+        definitions,
+        createDrawingFrame(context, [drawing]),
+        snapshotOf(context),
+      ).primitives,
     ).toEqual([
       expect.objectContaining({
         kind: 'line',
@@ -717,6 +878,7 @@ describe('projectDrawingsForFrame', () => {
       store,
       definitions,
       createDrawingFrame(context, [drawing]),
+      snapshotOf(context),
     )
 
     expect(
@@ -752,6 +914,7 @@ describe('projectDrawingsForFrame', () => {
       store,
       definitions,
       createDrawingFrame(context, [drawing]),
+      snapshotOf(context),
     )
     expect(projection.primitives.find((primitive) => primitive.kind === 'line')).toMatchObject({
       a: { x: 10 },
@@ -786,6 +949,7 @@ describe('projectDrawingsForFrame', () => {
       store,
       definitions,
       createDrawingFrame(context, [drawing]),
+      snapshotOf(context),
     )
     expect(linePrimitives(projection.primitives)).toHaveLength(1)
     // 用户锚点吸附槽位：两根 K 线的常规槽距为 1000ms，4000ms 落在第 3 槽位。
@@ -827,6 +991,7 @@ describe('projectDrawingsForFrame', () => {
       store,
       definitions,
       createDrawingFrame(context, [drawing]),
+      snapshotOf(context),
     )
 
     expect(
@@ -848,6 +1013,7 @@ describe('projectDrawingsForFrame', () => {
       store,
       definitions,
       createDrawingFrame(context, [drawing]),
+      snapshotOf(context),
     )
     return { projection, context }
   }
@@ -946,20 +1112,24 @@ describe('projectDrawingsForFrame snap sources', () => {
     ])
     const definitions = createRegistry()
 
+    const committedContext = createContext()
     const committed = projectDrawingsForFrame(
       store,
       definitions,
-      createDrawingFrame(createContext(), [{ id: 't1' }]),
+      createDrawingFrame(committedContext, [{ id: 't1' }]),
+      snapshotOf(committedContext),
       null,
       'committed',
     )
     expect(committed.snapLines).toHaveLength(1)
     expect(committed.snapLines[0]!.drawingId).toBe('t1')
 
+    const sessionContext = createContext()
     const session = projectDrawingsForFrame(
       store,
       definitions,
-      createDrawingFrame(createContext(), [{ id: 't1' }]),
+      createDrawingFrame(sessionContext, [{ id: 't1' }]),
+      snapshotOf(sessionContext),
       null,
       'session',
     )
@@ -969,10 +1139,12 @@ describe('projectDrawingsForFrame snap sources', () => {
   /** 水平线段带领域价格，磁吸写回时不必经过屏幕反算。 */
   it('水平线段的 snapLine 携带精确价格', () => {
     const store = createStore([createFlatLineDrawing('f1')])
+    const context = createContext()
     const committed = projectDrawingsForFrame(
       store,
       createRegistry(),
-      createDrawingFrame(createContext(), [{ id: 'f1' }]),
+      createDrawingFrame(context, [{ id: 'f1' }]),
+      snapshotOf(context),
       null,
       'committed',
     )
@@ -986,6 +1158,7 @@ describe('projectDrawingsForFrame snap sources', () => {
       createStore([]),
       createRegistry(),
       context,
+      snapshotOf(context),
       null,
       'session',
       { paneId: context.pane.id, x: 12, y: 34 },
@@ -1120,10 +1293,12 @@ describe('projectDrawingsForFrame range culling', () => {
     })
     const definitions = new DrawingTypeRegistry()
     registerBuiltinDrawingTypes(definitions)
+    const context = createContext()
     const projection = projectDrawingsForFrame(
       store,
       definitions,
-      createDrawingFrame(createContext(), [drawing]),
+      createDrawingFrame(context, [drawing]),
+      snapshotOf(context),
     )
     // 投影后渲染端只见到主题色值，别名不会漏进 primitive。
     expect(linePrimitives(projection.primitives)[0]!.style.stroke).toBe(
@@ -1201,6 +1376,7 @@ describe('数据型图元只在正式层读取窗口', () => {
       store,
       definitions,
       context,
+      snapshotOf(context),
       null,
       'committed',
       null,
@@ -1221,6 +1397,7 @@ describe('数据型图元只在正式层读取窗口', () => {
       store,
       definitions,
       context,
+      snapshotOf(context),
       null,
       'session',
       null,

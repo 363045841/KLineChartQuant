@@ -124,6 +124,37 @@ function text(
   })
 }
 
+/** 面积填充的轴对齐矩形几何。 */
+interface AreaRectangle {
+  readonly x: number
+  readonly y: number
+  readonly width: number
+  readonly height: number
+}
+
+/**
+ * 识别按左上、右上、右下、左下排列的严格轴对齐矩形。
+ * 四角坐标必须精确闭合且宽高为正；不满足布局或尺寸退化时返回 null，保留通用填充路径。
+ * @param points 面积轮廓的屏幕点序列
+ * @returns 可直接输出为矩形原语的几何；非矩形轮廓返回 null
+ */
+function areaRectangle(points: readonly Point[]): AreaRectangle | null {
+  if (points.length !== 4) return null
+  const [topLeft, topRight, bottomRight, bottomLeft] = points
+  if (!topLeft || !topRight || !bottomRight || !bottomLeft) return null
+  if (
+    topLeft.y !== topRight.y ||
+    topRight.x !== bottomRight.x ||
+    bottomRight.y !== bottomLeft.y ||
+    bottomLeft.x !== topLeft.x
+  )
+    return null
+  const width = topRight.x - topLeft.x
+  const height = bottomLeft.y - topLeft.y
+  if (!(Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0)) return null
+  return { x: topLeft.x, y: topLeft.y, width, height }
+}
+
 /** 区域与闭合路径共用文字布局：横向按包围盒 + 标签位置，纵向居中。 */
 function areaText(
   points: readonly Point[],
@@ -258,16 +289,25 @@ export function createDrawingPrimitiveBuilder(handleFill: string) {
       return commands
     },
     area(primitive: Parameters<PrimitiveRendererSet['area']>[1]): PaintPrimitive[] {
-      if (primitive.points.length === 0) return []
+      const points = primitive.points
+      if (points.length === 0) return []
+      const color = inheritedFill(primitive.style)
+      const rectangle = areaRectangle(points)
+      // 轴对齐矩形直接走形状实例，避开通用填充的几何缓存、哈希与三角化；一般轮廓仍走填充路径。
       const commands: PaintPrimitive[] = [
-        {
-          kind: 'fill',
-          paths: [primitive.points],
-          color: inheritedFill(primitive.style),
-        },
+        rectangle
+          ? {
+              kind: 'rect',
+              x: rectangle.x,
+              y: rectangle.y,
+              width: rectangle.width,
+              height: rectangle.height,
+              color,
+            }
+          : { kind: 'fill', paths: [points], color },
       ]
       if (primitive.text) {
-        commands.push(...areaText(primitive.points, primitive.text, primitive.style))
+        commands.push(...areaText(points, primitive.text, primitive.style))
       }
       return commands
     },

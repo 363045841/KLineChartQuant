@@ -10,6 +10,7 @@ import { createTimeFormatter } from '@/foundation/time/index.js'
 import { createDrawingObject } from '../../__tests__/helpers/drawingTestKit'
 import {
   createDrawingProjection,
+  createDrawingSeriesSnapshot,
   renderContextDrawingFrame,
   resolvedAnchorTime,
 } from '../impl/drawingFrame'
@@ -21,9 +22,10 @@ describe('DrawingFrame', () => {
     period: '5',
     displayTimeFormatter: formatter,
   })
+  const seriesData = createDrawingSeriesSnapshot(context.data)
 
   it('解析索引锚点与时间锚点的数字时间和当前帧索引', () => {
-    const frame = renderContextDrawingFrame(context)
+    const frame = renderContextDrawingFrame(context, seriesData)
     const drawing = createDrawingObject({
       id: 'line',
       kind: 'trend-line',
@@ -41,7 +43,7 @@ describe('DrawingFrame', () => {
   })
 
   it('投影与轴标签共用同一 formatter、周期粒度与文字度量', () => {
-    const frame = renderContextDrawingFrame(context)
+    const frame = renderContextDrawingFrame(context, seriesData)
     const drawing = createDrawingObject({
       id: 'line',
       kind: 'trend-line',

@@ -9,7 +9,7 @@ import type { RenderContext } from '@/foundation/plugin/index.js'
 import type { FrameCoordinates } from '@/foundation/geometry/frameCoordinates.js'
 import type { TimeFormatter } from '@/foundation/time/index.js'
 import { createScriptColorResolver, resolveThemeColors } from '@/foundation/tokens/index.js'
-import type { KLineData } from '@/foundation/types/price.js'
+import type { ChartSeriesDatum, KLineData } from '@/foundation/types/price.js'
 import type { DrawingDataProjection } from '../../data/types.js'
 import type {
   DrawingObject,
@@ -23,6 +23,18 @@ import { resolveDrawingRenderAxis } from './drawingAxis.js'
 import { formatDrawingTime } from './drawingTimeText.js'
 import { resolveDrawingColors } from './resolveDrawingColors.js'
 import { measureDrawingText } from './textMeasure.js'
+
+/** 帧级 K 线快照：整帧只构造一次，价格范围与全部绘图投影共享同一份数组。 */
+export type DrawingSeriesSnapshot = readonly KLineData[]
+
+/** 从当前帧原始序列构造 K 线快照；只有这里执行全量过滤，分时点与 close 非数字的条目按精确判定排除。 */
+export function createDrawingSeriesSnapshot(
+  data: ReadonlyArray<ChartSeriesDatum>,
+): DrawingSeriesSnapshot {
+  return data.filter(
+    (item): item is KLineData => 'close' in item && typeof item.close === 'number',
+  )
+}
 
 /** 构造一张绘图帧快照所需的只读输入；所有来源字段都在这里一次声明。 */
 export interface DrawingFrameInput {
@@ -117,13 +129,13 @@ export function createDrawingFrame(input: DrawingFrameInput): DrawingFrame {
 /** 渲染帧上下文级缓存：同一帧的命中与投影复用同一份快照，不跨帧持有。 */
 const renderFrameCache = new WeakMap<RenderContext, DrawingFrame>()
 
-/** 从渲染帧上下文构造绘图帧快照；配合同一帧的 RenderContext 使用。 */
-export function renderContextDrawingFrame(context: RenderContext): DrawingFrame {
+/** 从渲染帧上下文与帧级 K 线快照构造绘图帧；配合同一帧的 RenderContext 使用。 */
+export function renderContextDrawingFrame(
+  context: RenderContext,
+  seriesData: DrawingSeriesSnapshot,
+): DrawingFrame {
   const cached = renderFrameCache.get(context)
   if (cached) return cached
-  const seriesData = context.data.filter(
-    (item): item is KLineData => 'close' in item && typeof item.close === 'number',
-  )
   const colorResolver = createScriptColorResolver(
     resolveThemeColors(context.theme, context.isAsiaMarket, context.colorPresetSettings),
   )
