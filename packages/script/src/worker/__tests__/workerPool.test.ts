@@ -3,6 +3,7 @@
 import type { ComputeChange, IndicatorSeries } from '@363045841yyt/klinechart-plot-contracts'
 import { describe, expect, it, vi } from 'vitest'
 import { compileSources } from '../../execution/impl/compileSources.js'
+import { SCRIPT_WORKER_PROTOCOL_ERROR_CODES } from '../../errors.js'
 import { prepareNative } from '../../__tests__/backends.js'
 import { createScriptWorkerPool } from '../impl/createScriptWorkerPool.js'
 import { packIndicatorSeries } from '../transport/impl/series.js'
@@ -17,6 +18,7 @@ interface RunCall {
   readonly id: string
   finish(): void
   fail(message: string): void
+  failProtocol(message: string): void
 }
 
 /** 协议级假线程：只按消息协议应答，用来观察调度与线程生命周期。 */
@@ -66,7 +68,17 @@ class FakeThread implements ScriptThread {
           this.respond({
             requestId: request.requestId,
             type: 'error',
-            error: { name: 'Error', message },
+            failure: { kind: 'script', error: { name: 'Error', message } },
+          }),
+        failProtocol: (message) =>
+          this.respond({
+            requestId: request.requestId,
+            type: 'error',
+            failure: {
+              kind: 'protocol',
+              code: SCRIPT_WORKER_PROTOCOL_ERROR_CODES.SESSION_MISSING,
+              message,
+            },
           }),
       }
       this.own.push(call)
@@ -249,6 +261,30 @@ describe('long-lived script workers', () => {
       expect(prepares).toHaveLength(2)
       expect(installs).toHaveLength(1)
       expect(h.threads[0]!.terminated).toBe(false)
+    } finally {
+      h.pool.dispose()
+    }
+  })
+
+  it('protocol errors terminate the thread and rebuild the slot for the next run', async () => {
+    const h = setup(1)
+    try {
+      await h.pool.prepare('a', SOURCE)
+      const failed = h.pool.run('a', input(0))
+      const rejected = expect(failed).rejects.toMatchObject({
+        name: 'ScriptWorkerProtocolError',
+        code: SCRIPT_WORKER_PROTOCOL_ERROR_CODES.SESSION_MISSING,
+      })
+      await vi.waitFor(() => expect(h.calls).toHaveLength(1))
+      h.calls[0]!.failProtocol('missing session')
+      await rejected
+      expect(h.threads[0]!.terminated).toBe(true)
+
+      const next = h.pool.run('a', input(1))
+      await vi.waitFor(() => expect(h.calls).toHaveLength(2))
+      expect(h.threads).toHaveLength(2)
+      h.calls[1]!.finish()
+      await next
     } finally {
       h.pool.dispose()
     }

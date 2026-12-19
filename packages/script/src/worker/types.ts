@@ -7,6 +7,7 @@ import type {
   ScriptAlertEvent,
   ScriptRealtimeBar,
 } from '@363045841yyt/klinechart-plot-contracts'
+import type { ScriptWorkerProtocolErrorCode } from '../errors.js'
 import type { LogEvent } from '../contracts/log.js'
 import type { CompiledScriptSources } from '../execution/types.js'
 import type {
@@ -134,6 +135,23 @@ export interface ScriptWorkerError {
   readonly barIndex?: number
 }
 
+/** 脚本执行失败：属于用户脚本错误，会话仍可继续运行。 */
+export interface ScriptWorkerScriptFailure {
+  readonly kind: 'script'
+  readonly error: ScriptWorkerError
+}
+
+/** 协议不变量破坏：线程状态不可信任，宿主必须终止线程并重建槽位。 */
+export interface ScriptWorkerProtocolFailure {
+  readonly kind: 'protocol'
+  readonly code: ScriptWorkerProtocolErrorCode
+  readonly message: string
+  readonly stack?: string
+}
+
+/** Worker 错误响应载荷，按 kind 区分脚本错误与协议错误。 */
+export type ScriptWorkerFailure = ScriptWorkerScriptFailure | ScriptWorkerProtocolFailure
+
 /** 请求 ID 关联一次响应，不增加握手或版本协商。 */
 export type ScriptWorkerResponse = { readonly requestId: number } & (
   | { readonly type: 'output'; readonly id: string; readonly events: readonly LogEvent[] }
@@ -148,7 +166,7 @@ export type ScriptWorkerResponse = { readonly requestId: number } & (
     }
   | { readonly type: 'requests'; readonly requests: readonly SecurityRequest[] }
   | { readonly type: 'release' }
-  | { readonly type: 'error'; readonly error: ScriptWorkerError }
+  | { readonly type: 'error'; readonly failure: ScriptWorkerFailure }
 )
 
 /** 线程失效：池据此重置槽位，调用方据此区分脚本错误与线程错误。 */

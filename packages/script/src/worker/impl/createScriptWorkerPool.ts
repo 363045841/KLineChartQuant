@@ -1,5 +1,6 @@
-/** Worker 池：任务排队、槽位上限与句柄所在线程的唯一归属。 */
+/** Worker 池：任务排队、槽位上限与脚本归属的唯一注册表。 */
 import type { QuickJSLibrary, QuickJSScriptDefinition } from '../../quickjs/types.js'
+import { ScriptWorkerProtocolError } from '../../errors.js'
 import type { CompilationHost } from '../compiler/types.js'
 import { createCompilerHost } from '../compiler/impl/compilerHost.js'
 import type {
@@ -10,8 +11,8 @@ import type {
 import { ScriptThreadFailure } from '../types.js'
 import { createScriptWorker } from './createScriptWorker.js'
 
-/** 已注册句柄：源码快照与当前所在槽位；槽位丢失时下一次运行重新安装。 */
-interface Source {
+/** 已注册脚本：源码快照与当前所在槽位；脚本归属只在这里记录一份。 */
+interface ScriptRegistration {
   readonly code: string
   readonly libraries?: readonly QuickJSLibrary[]
   readonly trusted: boolean
@@ -21,8 +22,6 @@ interface Source {
 interface Slot {
   worker?: ScriptWorker
   active?: Job
-  /** 本线程已安装的句柄；决定脚本驻留在哪条线程。 */
-  readonly ids: Set<string>
 }
 
 interface Job {
@@ -47,21 +46,28 @@ export function createScriptWorkerPool(options: ScriptWorkerPoolOptions): Script
   const compiler: CompilationHost = createCompilerHost({
     createThread: options.createCompilerThread,
   })
-  const slots: Slot[] = Array.from({ length: size }, () => ({ ids: new Set() }))
-  const handles = new Map<string, Source>()
+  const slots: Slot[] = Array.from({ length: size }, () => ({}))
+  const registrations = new Map<string, ScriptRegistration>()
   const queue: Job[] = []
   let disposed = false
   const cancelled = () => new DOMException('Script task cancelled', 'AbortError')
 
-  /** 线程失效：脚本运行态随线程消失，句柄失去归属，下一次运行重新安装。 */
+  /** 线程失效：工作线程状态随线程消失，清除归属该槽的全部脚本，下一次运行时重新安装。 */
   function reset(slot: Slot): void {
     slot.worker?.dispose()
     slot.worker = undefined
-    for (const id of slot.ids) {
-      const source = handles.get(id)
-      if (source?.slot === slot) source.slot = undefined
+    for (const registration of registrations.values()) {
+      if (registration.slot === slot) registration.slot = undefined
     }
-    slot.ids.clear()
+  }
+
+  /** 槽位当前归属的脚本数量；仅用于无归属任务选择最轻槽位。 */
+  function slotLoad(slot: Slot): number {
+    let count = 0
+    for (const registration of registrations.values()) {
+      if (registration.slot === slot) count++
+    }
+    return count
   }
 
   /** 空闲槽位领取队首任务；有归属的任务只等自己的槽位，无归属的落到负载最低的槽。 */
@@ -77,7 +83,7 @@ export function createScriptWorkerPool(options: ScriptWorkerPoolOptions): Script
         )
         if (candidates.length === 0) continue
         chosenIndex = index
-        chosenSlot = candidates.reduce((left, right) => (left.ids.size <= right.ids.size ? left : right))
+        chosenSlot = candidates.reduce((left, right) => (slotLoad(left) <= slotLoad(right) ? left : right))
         break
       }
       if (!chosenSlot) return
@@ -135,7 +141,11 @@ export function createScriptWorkerPool(options: ScriptWorkerPoolOptions): Script
             .then(
               (value) => finish(() => resolve(value)),
               (error) => {
-                if (!settled && error instanceof ScriptThreadFailure) reset(slot)
+                if (
+                  !settled &&
+                  (error instanceof ScriptThreadFailure || error instanceof ScriptWorkerProtocolError)
+                )
+                  reset(slot)
                 finish(() => reject(error))
               },
             )
@@ -150,19 +160,24 @@ export function createScriptWorkerPool(options: ScriptWorkerPoolOptions): Script
     return task
   }
 
-  /** 句柄在本线程缺失时安装一次；源码由池持有，线程只接收数据。 */
+  /** 脚本在本线程缺失时安装一次；源码由池持有，线程只接收数据。 */
   async function install(
     slot: Slot,
     id: string,
     refresh: boolean,
   ): Promise<QuickJSScriptDefinition | undefined> {
-    if (!refresh && slot.ids.has(id)) return undefined
-    const source = handles.get(id)
-    if (!source) throw new Error(`Script not prepared: ${id}`)
-    const definition = await slot.worker!.prepare(id, source.code, source.libraries, source.trusted)
-    if (source.slot && source.slot !== slot) throw new Error(`脚本已归属其它线程：${id}`)
-    source.slot = slot
-    slot.ids.add(id)
+    const registration = registrations.get(id)
+    if (!registration) throw new Error(`Script not prepared: ${id}`)
+    if (!refresh && registration.slot === slot) return undefined
+    const definition = await slot.worker!.prepare(
+      id,
+      registration.code,
+      registration.libraries,
+      registration.trusted,
+    )
+    if (registration.slot && registration.slot !== slot)
+      throw new Error(`脚本已归属其它线程：${id}`)
+    registration.slot = slot
     return definition
   }
 
@@ -173,16 +188,17 @@ export function createScriptWorkerPool(options: ScriptWorkerPoolOptions): Script
     signal?: AbortSignal,
   ): Promise<T> {
     if (disposed) return Promise.reject(new Error('Script Worker 池已销毁'))
-    const source = handles.get(id)
-    return source
-      ? schedule(id, run, signal, source.slot)
+    const registration = registrations.get(id)
+    return registration
+      ? schedule(id, run, signal, registration.slot)
       : Promise.reject(new Error(`Script not prepared: ${id}`))
   }
 
   return {
     async prepare(id, code, libraries, trusted = false) {
-      const source: Source = { code, libraries, trusted }
-      handles.set(id, source)
+      const registration: ScriptRegistration = { code, libraries, trusted }
+      const previous = registrations.get(id)
+      registrations.set(id, registration)
       try {
         const definition = await schedule(
           id,
@@ -192,15 +208,16 @@ export function createScriptWorkerPool(options: ScriptWorkerPoolOptions): Script
           true,
         )
         // 重新准备成功后清掉旧线程上的会话；句柄只归属一个线程。
-        await Promise.all(
-          slots.map((slot) => {
-            if (slot === source.slot || !slot.ids.delete(id)) return undefined
-            return slot.worker?.release(id)
-          }),
-        )
+        const previousSlot = previous?.slot
+        if (previousSlot && previousSlot !== registration.slot) {
+          await previousSlot.worker?.release(id)
+        }
         return definition
       } catch (error) {
-        if (handles.get(id) === source) handles.delete(id)
+        if (registrations.get(id) === registration) {
+          if (previous) registrations.set(id, previous)
+          else registrations.delete(id)
+        }
         throw error
       }
     },
@@ -210,18 +227,16 @@ export function createScriptWorkerPool(options: ScriptWorkerPoolOptions): Script
     requests: (id, input) => use(id, (worker) => worker.requests(id, input), input.signal),
 
     async release(id) {
-      const source = handles.get(id)
-      handles.delete(id)
+      const registration = registrations.get(id)
+      registrations.delete(id)
       for (const job of [...queue, ...slots.flatMap((slot) => (slot.active ? [slot.active] : []))])
         if (job.id === id) job.cancel()
       pump()
-      await Promise.all(
-        slots.map((slot) => {
-          if (!slot.ids.delete(id)) return undefined
-          if (source?.slot === slot) source.slot = undefined
-          return slot.worker?.release(id)
-        }),
-      )
+      const owner = registration?.slot
+      if (owner) {
+        registration.slot = undefined
+        await owner.worker?.release(id)
+      }
     },
 
     dispose() {
@@ -230,7 +245,7 @@ export function createScriptWorkerPool(options: ScriptWorkerPoolOptions): Script
       for (const job of [...queue, ...slots.flatMap((slot) => (slot.active ? [slot.active] : []))])
         job.cancel()
       for (const slot of slots) reset(slot)
-      handles.clear()
+      registrations.clear()
       compiler.dispose()
     },
   }

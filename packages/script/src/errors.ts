@@ -42,3 +42,33 @@ export class ScriptPlotError extends Error {
     this.name = 'ScriptPlotError'
   }
 }
+
+/** Script Worker 协议错误码常量；只在末尾追加，不改已有值。 */
+export const SCRIPT_WORKER_PROTOCOL_ERROR_CODES = {
+  /** 请求引用的脚本会话尚未安装。 */
+  SESSION_MISSING: 'SCRIPT_WORKER_SESSION_MISSING',
+  /** 行情增量补丁形状或基线不合法。 */
+  INVALID_PATCH: 'SCRIPT_WORKER_INVALID_PATCH',
+  /** 请求类型不在协议允许范围内。 */
+  INVALID_REQUEST: 'SCRIPT_WORKER_INVALID_REQUEST',
+  /** 响应类型与请求期望不匹配。 */
+  RESPONSE_MISMATCH: 'SCRIPT_WORKER_RESPONSE_MISMATCH',
+  /** 响应数据无法按协议解包。 */
+  RESPONSE_INVALID: 'SCRIPT_WORKER_RESPONSE_INVALID',
+} as const
+
+/** Script Worker 协议错误码。 */
+export type ScriptWorkerProtocolErrorCode =
+  (typeof SCRIPT_WORKER_PROTOCOL_ERROR_CODES)[keyof typeof SCRIPT_WORKER_PROTOCOL_ERROR_CODES]
+
+/** Worker 会话与线程协议被破坏时抛出的不变量错误；宿主据此终止线程并重建槽位。 */
+export class ScriptWorkerProtocolError extends Error {
+  readonly code: ScriptWorkerProtocolErrorCode
+
+  /** 按具名错误码构造协议错误，message 说明被破坏的具体不变量。 */
+  constructor(code: ScriptWorkerProtocolErrorCode, message: string, options?: ErrorOptions) {
+    super(message, options)
+    this.name = 'ScriptWorkerProtocolError'
+    this.code = code
+  }
+}
