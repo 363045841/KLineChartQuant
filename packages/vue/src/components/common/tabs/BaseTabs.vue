@@ -177,12 +177,15 @@
   }
 
   .base-tabs__tab {
+    --base-tabs-tab-color: var(--klc-color-ui-muted);
+    --base-tabs-tab-active-color: var(--klc-color-ui-text);
+
     position: relative;
     flex: 0 0 auto;
     padding: var(--klc-spacing-sm, 8px) var(--base-tabs-tab-pad-inline);
     border: 0;
     border-bottom: 2px solid transparent;
-    color: var(--klc-color-ui-muted);
+    color: var(--base-tabs-tab-color);
     background: transparent;
     font: inherit;
     font-size: var(--klc-typography-font-size-md);
@@ -192,12 +195,12 @@
 
   .base-tabs__tab:hover,
   .base-tabs__tab:focus-visible {
-    color: var(--klc-color-ui-text);
+    color: var(--base-tabs-tab-hover-color, var(--klc-color-ui-text));
     outline: 0;
   }
 
   .base-tabs__tab.is-active {
-    color: var(--klc-color-ui-text);
+    color: var(--base-tabs-tab-active-color);
   }
 
   .base-tabs__indicator {

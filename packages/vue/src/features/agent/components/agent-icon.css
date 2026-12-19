@@ -1,0 +1,14 @@
+/* Agent 面板图标标准：面板内所有图标统一 16×16，由作用域变量统一下发。 */
+
+:is(.agent-workspace, .agent-settings-dialog) {
+  --agent-icon-size: var(--klc-space-16, 16px);
+
+  /* BaseIconButton 插槽图标跟随面板标准，命中区尺寸仍由按钮档位决定。 */
+  --base-icon-button-icon-size: var(--agent-icon-size);
+}
+
+/* 覆盖图标自带的 grid 尺寸类，避免 24/18 网格图标在 16px 槽位里溢出。 */
+:is(.agent-workspace, .agent-settings-dialog) .klc-icon {
+  width: var(--agent-icon-size);
+  height: var(--agent-icon-size);
+}

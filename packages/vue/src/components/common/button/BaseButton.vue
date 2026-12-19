@@ -50,25 +50,27 @@
     --base-button-underline-offset: 5px;
     /* 默认外观就是文字动作：悬停/聚焦时下划线由中间展开，不出底色。 */
     --base-button-underline: '';
+    --base-button-background: transparent;
     --base-button-hover-background: transparent;
     position: relative;
     box-sizing: border-box;
     display: inline-flex;
-    flex: 0 0 auto;
+    flex: var(--base-button-flex, 0 0 auto);
     align-items: center;
-    justify-content: center;
-    gap: var(--klc-space-4, 4px);
+    justify-content: var(--base-button-justify, center);
+    gap: var(--base-button-gap, var(--klc-space-4, 4px));
     min-width: 0;
     height: var(--base-button-height, 28px);
-    padding: 0 var(--base-button-inline-padding);
-    border: 1px solid transparent;
-    border-radius: var(--klc-radius-xs, 4px);
+    padding: var(--base-button-padding-block, 0) var(--base-button-inline-padding);
+    border: 1px var(--base-button-border-style, solid)
+      var(--base-button-border-color, transparent);
+    border-radius: var(--base-button-radius, var(--klc-radius-xs, 4px));
     font-size: var(--base-button-font-size, var(--klc-text-label-13-font-size, 13px));
-    line-height: 1.2;
+    line-height: var(--base-button-line-height, 1.2);
     white-space: nowrap;
     cursor: pointer;
     color: var(--base-button-color, var(--klc-color-ui-muted));
-    background: transparent;
+    background: var(--base-button-background);
     transition:
       background var(--klc-motion-dur-fast) var(--klc-motion-ease-standard),
       color var(--klc-motion-dur-fast) var(--klc-motion-ease-standard);
@@ -93,7 +95,7 @@
   }
 
   .base-button--primary {
-    color: var(--klc-color-ui-text);
+    --base-button-color: var(--klc-color-ui-text);
   }
 
   /*
@@ -127,10 +129,9 @@
 
   /* 开启档只靠底色与文字色区分；hover 底色指回开启色，避免悬停把开启态抹掉。 */
   .base-button--chip[aria-pressed='true'] {
+    --base-button-background: var(--klc-color-ui-selected);
     --base-button-hover-background: var(--klc-color-ui-selected);
-
-    background: var(--klc-color-ui-selected);
-    color: var(--klc-color-ui-text);
+    --base-button-color: var(--klc-color-ui-text);
   }
 
   /*

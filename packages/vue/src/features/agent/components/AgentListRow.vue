@@ -44,14 +44,13 @@
     </div>
 
     <template v-else>
-      <button
-        type="button"
+      <BaseButton
         class="agent-list-row__select"
         :aria-current="active ? 'true' : undefined"
         @click="emit('select')"
       >
         <span class="agent-list-row__label"><slot /></span>
-      </button>
+      </BaseButton>
       <div v-if="$slots.actions" class="agent-list-row__actions">
         <slot name="actions" />
       </div>

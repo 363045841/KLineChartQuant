@@ -272,9 +272,12 @@
 
 
   .source-group {
+    /* 分组内所有平铺区块共用同一水平内衬与行间距，网络代理编辑器也从这里继承。 */
+    --source-group-inset: 14px;
+    --source-group-row-gap: 10px;
     overflow: hidden;
     border: 1px solid var(--klc-color-ui-border);
-    border-radius: 10px;
+    border-radius: var(--klc-radius-md, 8px);
     background: color-mix(in srgb, var(--klc-color-ui-control-background) 45%, transparent);
   }
 
@@ -282,7 +285,7 @@
     display: flex;
     align-items: center;
     gap: var(--klc-space-8, 8px);
-    padding: 12px 14px 8px;
+    padding: var(--klc-space-12, 12px) var(--source-group-inset) var(--klc-space-8, 8px);
   }
 
   .source-group__title {
@@ -300,11 +303,11 @@
     display: flex;
     align-items: center;
     gap: var(--klc-space-8, 8px);
-    height: 32px;
-    margin: 0 14px 10px;
-    padding: 0 6px 0 10px;
+    height: var(--klc-density-default, 32px);
+    margin: 0 var(--source-group-inset) var(--source-group-row-gap);
+    padding: 0 var(--klc-space-8, 8px);
     border: 1px solid var(--klc-color-ui-border);
-    border-radius: 8px;
+    border-radius: var(--klc-radius-md, 8px);
     background: var(--klc-color-ui-surface);
     transition: border-color var(--klc-motion-dur-fast)
       var(--klc-motion-ease-out);
@@ -355,10 +358,11 @@
   }
 
   .source-endpoint__error {
-    margin: -4px 14px 10px;
+    margin: calc(-1 * var(--klc-space-4, 4px)) var(--source-group-inset)
+      var(--source-group-row-gap);
     padding: 0;
     color: var(--klc-color-ui-danger);
-    font-size: 11px;
+    font-size: var(--klc-text-11-mono-font-size, 11px);
   }
 
   /* ── Provider 条目 ── */
@@ -386,7 +390,7 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--klc-space-12, 12px);
-    padding: 10px 14px;
+    padding: var(--source-group-row-gap) var(--source-group-inset);
   }
 
   .provider-row + .provider-row {

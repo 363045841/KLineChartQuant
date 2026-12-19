@@ -4,20 +4,21 @@
     <h2>{{ text.emptyTitle }}</h2>
     <p>{{ text.emptyBody }}</p>
     <div class="empty-state__prompts">
-      <button
+      <BaseButton
         v-for="prompt in prompts"
         :key="prompt"
-        type="button"
+        class="empty-state__prompt"
         @click="emit('prompt', prompt)"
       >
         <span>{{ prompt }}</span>
         <IconArrowUpRight aria-hidden="true" />
-      </button>
+      </BaseButton>
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
+  import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import { IconArrowUpRight } from '@vue-src/icons/index.js'
   import { computed } from 'vue'
   import { type AgentLocale, getAgentCopy } from '../agent-copy/index.js'
@@ -66,26 +67,21 @@
     align-items: center;
     gap: var(--klc-space-8, 8px);
   }
-  .empty-state__prompts button {
+  .empty-state__prompt {
+    --base-button-height: auto;
+    --base-button-inline-padding: var(--klc-space-12, 12px);
+    --base-button-padding-block: 7px;
+    --base-button-gap: var(--klc-space-8, 8px);
+    --base-button-radius: var(--klc-radius-full, 9999px);
+    --base-button-color: var(--klc-color-ui-text);
+    --base-button-background: var(--klc-color-ui-surface);
+    --base-button-font-size: var(--klc-text-12-font-size, 12px);
+    --base-button-line-height: normal;
+    --base-button-underline: none;
+    --base-button-border-color: var(--klc-color-ui-border);
     max-width: 100%;
     min-height: 36px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--klc-space-8, 8px);
-    padding: 7px var(--klc-space-12, 12px);
-    border: 1px solid var(--klc-color-ui-border);
-    border-radius: var(--klc-radius-full, 9999px);
-    color: var(--klc-color-ui-text);
-    background: var(--klc-color-ui-surface);
-    font: inherit;
-    font-size: var(--klc-text-12-font-size, 12px);
     text-align: center;
-    cursor: pointer;
-  }
-  .empty-state__prompts button:hover {
-    border-color: var(--klc-color-ui-border-strong);
-    background: var(--klc-color-ui-hover);
   }
   .empty-state__prompts span {
     min-width: 0;

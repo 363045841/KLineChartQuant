@@ -49,17 +49,15 @@
           :disabled="submitted"
           @keydown.enter.prevent="submit"
         />
-        <IconArrowUp
+        <BaseIconButton
+          size="sm"
           class="question__submit"
-          :class="{ 'is-disabled': !canSubmit }"
-          role="button"
-          tabindex="0"
-          :aria-label="text.question.submit"
-          :aria-disabled="!canSubmit"
+          :label="text.question.submit"
+          :disabled="!canSubmit"
           @click="submit"
-          @keydown.enter.prevent="submit"
-          @keydown.space.prevent="submit"
-        />
+        >
+          <IconArrowUp aria-hidden="true" />
+        </BaseIconButton>
         <BaseButton variant="link" size="sm" :disabled="submitted" @click="emit('cancel')">
           {{ text.question.cancel }}
         </BaseButton>
@@ -75,6 +73,7 @@
 
 <script setup lang="ts">
   import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
+  import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
   import BaseInput from '@vue-src/components/common/form/BaseInput.vue'
   import './agent-surface.css'
   import { IconArrowUp, IconCheck, IconHelp } from '@vue-src/icons/index.js'
@@ -191,9 +190,6 @@
     color: var(--klc-color-ui-muted);
     font-size: var(--klc-text-12-font-size, 12px);
   }
-  .question__option:hover:not(:disabled) .question__mark {
-    border-color: var(--klc-color-ui-accent);
-  }
   .question__option:disabled {
     cursor: default;
     opacity: 0.6;
@@ -248,21 +244,12 @@
     min-width: 0;
     flex: 1 1 auto;
   }
-  /* 提交就是一个图标本身：没有按钮容器、没有底色，只有图标和命中区。 */
+  /* 提交复用 BaseIconButton 保持 20px 命中区，图标字号由面板统一为 16px。 */
   .question__submit {
-    flex: 0 0 auto;
-    width: 20px;
-    height: 20px;
-    color: var(--klc-color-ui-accent);
-    cursor: pointer;
+    --base-icon-button-color: var(--klc-color-ui-accent);
   }
-  .question__submit.is-disabled {
-    color: var(--klc-color-ui-muted);
-    cursor: default;
-  }
-  .question__submit:focus-visible {
-    outline: 2px solid var(--klc-color-ui-focus);
-    outline-offset: 2px;
+  .question__submit:disabled {
+    --base-icon-button-color: var(--klc-color-ui-muted);
   }
 
   /* 结算后的一行状态：图标 + 结果，长文本省略并靠 title 提供全文。 */
@@ -276,8 +263,6 @@
   }
   .question-summary > svg {
     flex: 0 0 auto;
-    width: var(--agent-inline-icon, 16px);
-    height: var(--agent-inline-icon, 16px);
   }
   .question-summary[data-status='answered'] > svg {
     color: var(--klc-color-ui-success);

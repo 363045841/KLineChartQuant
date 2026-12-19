@@ -4,9 +4,10 @@
 .agent-entry,
 .agent-disclosure {
   --agent-inline-gap: var(--klc-space-8);
-  --agent-inline-icon: 16px;
   /* 内容列：摘要行的名称、展开体正文与提问摘要都对齐到这一列。 */
-  --agent-disclosure-indent: calc(var(--agent-inline-icon) + var(--agent-inline-gap));
+  --agent-disclosure-indent: calc(
+    var(--agent-icon-size, var(--klc-space-16, 16px)) + var(--agent-inline-gap)
+  );
 }
 
 .agent-entry {
@@ -37,13 +38,6 @@
   list-style: none;
 }
 
-/* 摘要行里的图标统一尺寸，光学大小与被文字对齐的距离都来自同两个变量。 */
-.agent-disclosure > summary > svg {
-  flex: 0 0 auto;
-  width: var(--agent-inline-icon);
-  height: var(--agent-inline-icon);
-}
-
 .agent-disclosure > summary::-webkit-details-marker {
   display: none;
 }
@@ -62,7 +56,7 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  left: calc(var(--agent-inline-icon) / 2);
+  left: calc(var(--agent-icon-size, var(--klc-space-16, 16px)) / 2);
   border-left: 1px solid var(--klc-color-ui-border);
 }
 
@@ -117,48 +111,13 @@
   color: var(--klc-color-ui-muted);
 }
 
-.agent-entry__actions button {
-  display: grid;
-  place-items: center;
-  width: 16px;
-  height: 16px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--klc-radius-xs, 4px);
-  background: transparent;
-  /* 图标是 1em，字号就是图标边长：16px 的按钮里放 12px 图标。 */
-  font-size: var(--klc-text-12-font-size, 12px);
-  color: inherit;
-  cursor: pointer;
+/* 复制反馈只改按钮根节点的颜色 Token，不穿透 BaseIconButton 内部。 */
+.agent-entry__copy--copied {
+  --base-icon-button-color: var(--klc-color-ui-success);
 }
 
-.agent-entry__actions button:hover {
-  background: var(--klc-color-ui-hover);
-}
-
-.agent-entry__actions button[data-status="copied"] {
-  color: var(--klc-color-ui-success);
-}
-
-.agent-entry__actions button[data-status="failed"] {
-  color: var(--klc-color-ui-danger-text);
-}
-
-.agent-entry__icon-button {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--klc-radius-xs, 4px);
-  background: transparent;
-  color: var(--klc-color-ui-muted);
-  cursor: pointer;
-}
-
-.agent-entry__icon-button:hover {
-  background: var(--klc-color-ui-hover);
+.agent-entry__copy--failed {
+  --base-icon-button-color: var(--klc-color-ui-danger-text);
 }
 
 .agent-entry__edit-send {

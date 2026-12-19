@@ -29,6 +29,7 @@ import './styles/fonts.css'
 import './styles/typography.css'
 import './styles/scrollbar.css'
 import './styles/motion.css'
+import './styles/interaction.css'
 
 // 对象树与渲染对象是同一组的公开契约，从产品入口一并导出，避免消费方到处找。
 export type {

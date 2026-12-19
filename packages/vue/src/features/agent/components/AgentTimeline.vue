@@ -15,22 +15,20 @@
       />
 
       <template v-for="item in markers" :key="item.key">
-        <button
+        <BaseButton
           v-if="item.kind === 'earlier'"
-          type="button"
           class="timeline__more"
           @click="emit('loadEarlier')"
         >
           {{ text.loadEarlier }}
-        </button>
-        <button
+        </BaseButton>
+        <BaseButton
           v-else
-          type="button"
           class="timeline__more"
           @click="emit('fillGap', item.after, item.upTo)"
         >
           {{ text.fillGap }}
-        </button>
+        </BaseButton>
       </template>
 
       <template v-for="row in rows" :key="row.entry.id">
@@ -83,6 +81,7 @@
 </template>
 
 <script setup lang="ts">
+  import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import { computed, nextTick, ref, watch } from 'vue'
   import type {
     AgentTranscriptView,
@@ -271,12 +270,14 @@
 
   .timeline__more {
     justify-self: center;
-    padding: var(--klc-space-4, 4px) var(--klc-space-12, 12px);
-    border: 1px solid var(--klc-color-ui-border);
-    border-radius: var(--klc-radius-full, 9999px);
-    background: var(--klc-color-ui-card);
-    color: var(--klc-color-ui-muted);
-    font-size: var(--klc-text-12-font-size, 12px);
-    cursor: pointer;
+    --base-button-height: auto;
+    --base-button-inline-padding: var(--klc-space-12, 12px);
+    --base-button-padding-block: var(--klc-space-4, 4px);
+    --base-button-radius: var(--klc-radius-full, 9999px);
+    --base-button-background: var(--klc-color-ui-card);
+    --base-button-color: var(--klc-color-ui-muted);
+    --base-button-font-size: var(--klc-text-12-font-size, 12px);
+    --base-button-underline: none;
+    --base-button-border-color: var(--klc-color-ui-border);
   }
 </style>

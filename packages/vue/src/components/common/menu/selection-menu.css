@@ -9,8 +9,8 @@
 }
 
 .selection-menu__chevron {
-  width: 14px;
-  height: 14px;
+  width: var(--selection-menu-chevron-size, 14px);
+  height: var(--selection-menu-chevron-size, 14px);
   flex: 0 0 auto;
   color: var(--klc-color-ui-muted);
   transition: transform var(--klc-motion-dur-fast) var(--klc-motion-ease-standard);

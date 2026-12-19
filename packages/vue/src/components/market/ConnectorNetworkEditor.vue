@@ -1,6 +1,6 @@
 <!--
   单个连接的网络代理设置：默认折叠，首次展开时读取 Connector 的持久化配置。
-  折叠状态只保留在当前组件实例内，不记忆、不持久化。
+  折叠状态只保留在当前组件实例内，不记忆、不持久化；直接平铺在数据源分组卡片内，不另套卡片。
 -->
 <template>
   <section class="source-network" :aria-label="`${connectionTitle} 网络代理`">
@@ -305,14 +305,13 @@
 
 <style scoped>
   .source-network {
+    --source-network-toggle-gap: 6px;
+    --source-network-chevron-size: 14px;
+
     display: flex;
     flex-direction: column;
     gap: var(--klc-space-12, 12px);
-    margin: 0 14px 10px;
-    padding: 12px;
-    border: 1px solid var(--klc-color-ui-border);
-    border-radius: 10px;
-    background: color-mix(in srgb, var(--klc-color-ui-control-background) 35%, transparent);
+    margin: 0 var(--source-group-inset, 14px) var(--source-group-row-gap, 10px);
   }
 
   .source-network__header {
@@ -333,10 +332,10 @@
   .source-network__toggle {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--source-network-toggle-gap);
     padding: 0;
     border: 0;
-    border-radius: 4px;
+    border-radius: var(--klc-radius-xs, 4px);
     background: transparent;
     color: inherit;
     font: inherit;
@@ -350,11 +349,11 @@
 
   .source-network__chevron {
     flex: 0 0 auto;
-    width: 14px;
-    height: 14px;
+    width: var(--source-network-chevron-size);
+    height: var(--source-network-chevron-size);
     color: var(--klc-color-ui-muted);
     transform: rotate(-90deg);
-    transition: transform var(--klc-motion-dur-fast, 120ms) var(--klc-motion-ease-out, ease);
+    transition: transform var(--klc-motion-dur-fast) var(--klc-motion-ease-out);
   }
 
   .source-network__chevron.is-expanded {
@@ -454,14 +453,14 @@
 
   .source-network__example {
     margin: 0;
-    padding: 8px 10px;
+    padding: var(--klc-space-8, 8px) var(--klc-space-12, 12px);
     overflow-x: auto;
     border: 1px solid var(--klc-color-ui-border);
-    border-radius: 6px;
+    border-radius: var(--klc-radius-sm, 6px);
     background: var(--klc-color-ui-surface);
     color: var(--klc-color-ui-text-secondary);
     font-family: var(--klc-font-family-mono);
-    font-size: 11px;
+    font-size: var(--klc-text-11-mono-font-size, 11px);
     line-height: 1.6;
     white-space: pre;
   }

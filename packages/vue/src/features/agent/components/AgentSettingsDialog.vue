@@ -1,5 +1,8 @@
 <template>
-  <BaseModal body="fixed-form"
+  <BaseModal
+    class="agent-settings-dialog"
+    body="fixed-form"
+    data-hover-feedback="off"
     :open="providerSettings.open"
     :title="text.settings"
     size="xl"
@@ -73,15 +76,14 @@
               />
             </AgentRowList>
 
-            <button
+            <BaseButton
               v-if="!isCreatingProfile"
-              type="button"
               class="rail__new"
               @click="openCreateProfileDialog()"
             >
               <IconPlus aria-hidden="true" />
               <span>{{ text.newProviderProfile }}</span>
-            </button>
+            </BaseButton>
 
             <p v-if="profileNameDialogError" class="rail__error" role="alert">
               {{ profileNameDialogError }}
@@ -89,13 +91,59 @@
           </aside>
 
           <div class="provider__detail">
-            <!-- 连接：字段声明与控件渲染都走通用设置契约。 -->
+            <!-- 连接：与警报表单一致，字段统一用 BaseField 纵向堆叠，间距由外层 grid 统一控制。 -->
             <section class="card connection">
-              <SettingsForm
-                :fields="connectionFields"
-                :values="connectionValues"
-                @update="updateConnectionField"
-              />
+              <div class="connection__form">
+                <BaseField :label="text.apiProtocol" v-slot="{ controlAttrs }">
+                  <DropMenu
+                    class="connection__select"
+                    :label="text.apiProtocol"
+                    :trigger-id="controlAttrs.id"
+                    :groups="protocolGroups"
+                    trigger-variant="field"
+                    :tooltip="false"
+                    @select="(_groupId, protocol) => selectProtocol(protocol)"
+                  >
+                    <template #trigger>
+                      <span class="selection-menu__value">{{ currentProtocolLabel }}</span>
+                      <IconChevronDown class="selection-menu__chevron" aria-hidden="true" />
+                    </template>
+                  </DropMenu>
+                </BaseField>
+
+                <BaseField :label="text.baseUrl" v-slot="{ controlAttrs }">
+                  <BaseInput
+                    v-bind="controlAttrs"
+                    :model-value="providerSettings.draft.baseUrl"
+                    placeholder="https://api.example.com/v1"
+                    @update:model-value="updateConnectionField('baseUrl', $event)"
+                  />
+                </BaseField>
+
+                <BaseField :label="text.apiKey" v-slot="{ controlAttrs }">
+                  <BaseInput
+                    v-bind="controlAttrs"
+                    :model-value="providerSettings.draft.apiKey"
+                    type="password"
+                    autocomplete="new-password"
+                    :placeholder="apiKeyPlaceholder"
+                    @update:model-value="updateConnectionField('apiKey', $event)"
+                  />
+                </BaseField>
+
+                <BaseField :label="text.additionalHeaders" v-slot="{ controlAttrs }">
+                  <BaseTextarea
+                    v-bind="controlAttrs"
+                    :model-value="providerSettings.draft.headers"
+                    class="field__mono"
+                    size="sm"
+                    :placeholder="text.additionalHeadersPlaceholder"
+                    :max-rows="12"
+                    spellcheck="false"
+                    @update:model-value="updateConnectionField('headers', $event)"
+                  />
+                </BaseField>
+              </div>
             </section>
 
             <!-- 模型 -->
@@ -207,7 +255,10 @@
               </div>
 
               <details class="tool__params">
-                <summary>{{ text.toolParameters }}</summary>
+                <summary class="tool__params-toggle">
+                  <IconChevronDown class="tool__params-chevron" aria-hidden="true" />
+                  <span>{{ text.toolParameters }}</span>
+                </summary>
                 <BaseTextarea
                   :model-value="providerSettings.toolInputs[tool.name] ?? '{}'"
                   class="field__mono"
@@ -287,14 +338,15 @@
 </template>
 
 <script setup lang="ts">
+  import './agent-icon.css'
   import { useTabPanel } from '@vue-src/components/common/tabs/useTabPanel.js'
   import '@vue-src/components/common/menu/selection-menu.css'
 
-  import type { SettingField } from '@363045841yyt/klinechart-core'
   import BaseChip from '@vue-src/components/common/BaseChip.vue'
   import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
   import BaseModal from '@vue-src/components/common/dialog/BaseModal.vue'
+  import BaseField from '@vue-src/components/common/form/BaseField.vue'
   import BaseInput from '@vue-src/components/common/form/BaseInput.vue'
   import BaseTextarea from '@vue-src/components/common/form/BaseTextarea.vue'
   import SearchField from '@vue-src/components/common/form/SearchField.vue'
@@ -302,7 +354,6 @@
   import DropMenu, { type DropMenuGroup } from '@vue-src/components/common/menu/DropMenu.vue'
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
   import BaseTabs from '@vue-src/components/common/tabs/BaseTabs.vue'
-  import SettingsForm from '@vue-src/components/settings/impl/SettingsForm.vue'
   import {
     IconAlertTriangle,
     IconChevronDown,
@@ -384,54 +435,36 @@
   const profileNameDialogError = computed(
     () => props.providerSettings.profileNameError?.message ?? '',
   )
-  /** 连接表单的声明：控件、密钥与提交时机都由字段自带。 */
-  const connectionFields = computed<readonly SettingField[]>(() => [
+  const protocolGroups = computed<DropMenuGroup[]>(() => [
     {
-      path: 'protocol',
-      label: text.value.apiProtocol,
-      kind: 'select',
-      options: PROVIDER_API_PROTOCOLS.map((protocol) => ({
-        value: protocol,
+      id: 'protocol',
+      label: '',
+      items: PROVIDER_API_PROTOCOLS.map((protocol) => ({
+        id: protocol,
         label: protocolLabel(protocol),
+        selection: 'radio',
+        checked: protocol === props.providerSettings.draft.protocol,
       })),
     },
-    {
-      path: 'baseUrl',
-      label: text.value.baseUrl,
-      kind: 'text',
-      placeholder: 'https://api.example.com/v1',
-    },
-    {
-      path: 'apiKey',
-      label: text.value.apiKey,
-      kind: 'text',
-      secret: true,
-      placeholder: props.providerSettings.snapshot?.credentialPresent
-        ? MASKED_SECRET_PLACEHOLDER
-        : text.value.apiKeyPlaceholder,
-    },
-    {
-      path: 'headers',
-      label: text.value.additionalHeaders,
-      kind: 'textarea',
-      placeholder: text.value.additionalHeadersPlaceholder,
-    },
   ])
+  const currentProtocolLabel = computed(() =>
+    protocolLabel(props.providerSettings.draft.protocol),
+  )
+  const apiKeyPlaceholder = computed(() =>
+    props.providerSettings.snapshot?.credentialPresent
+      ? MASKED_SECRET_PLACEHOLDER
+      : text.value.apiKeyPlaceholder,
+  )
 
-  const connectionValues = computed(() => ({
-    protocol: props.providerSettings.draft.protocol,
-    baseUrl: props.providerSettings.draft.baseUrl,
-    apiKey: props.providerSettings.draft.apiKey,
-    headers: props.providerSettings.draft.headers,
-  }))
+  /** 协议选择立即写回草稿并保存连接。 */
+  function selectProtocol(value: string): void {
+    props.providerSettings.setProtocol(value)
+    void props.providerSettings.saveConnection()
+  }
 
-  /** 单字段写入后沿用原有保存时机：协议立即保存，文本在失焦时保存。 */
-  function updateConnectionField(path: string, value: unknown): void {
-    const draft = props.providerSettings.draft
-    if (path === 'protocol') props.providerSettings.setProtocol(String(value))
-    else if (path === 'baseUrl') draft.baseUrl = String(value)
-    else if (path === 'apiKey') draft.apiKey = String(value)
-    else if (path === 'headers') draft.headers = String(value)
+  /** 文本连接字段沿用失焦保存时机，写回草稿后提交连接。 */
+  function updateConnectionField(field: 'baseUrl' | 'apiKey' | 'headers', value: string): void {
+    props.providerSettings.draft[field] = value
     void props.providerSettings.saveConnection()
   }
   const profileOptions = computed(() =>
@@ -619,6 +652,10 @@
     --control-button-font-size: var(--klc-text-12-font-size, 12px);
     --control-button-active-background: var(--klc-color-ui-hover);
     --control-button-focus-shadow: none;
+    /* 设置弹窗内的共享输入/下拉原语也跟随 Agent 图标标准。 */
+    --search-field-icon-size: var(--agent-icon-size);
+    --search-field-clear-icon-size: var(--agent-icon-size);
+    --selection-menu-chevron-size: var(--agent-icon-size);
   }
 
   .language-control {
@@ -627,8 +664,6 @@
   }
 
   .language-chevron {
-    width: 14px;
-    height: 14px;
     color: var(--klc-color-ui-muted);
   }
   /* ───────── 基础 ───────── */
@@ -745,36 +780,16 @@
 
   .rail__new {
     margin: 0 var(--klc-space-8, 8px);
-    height: var(--klc-density-default, 32px);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--klc-space-4, 4px);
-    padding: 0 var(--klc-space-8, 8px);
-    border: 1px dashed var(--klc-color-ui-border-strong);
-    border-radius: var(--klc-radius-sm, 6px);
-    color: var(--klc-color-ui-muted);
-    background: transparent;
-    font: inherit;
-    font-size: var(--klc-text-12-font-size, 12px);
-    cursor: pointer;
-    transition:
-      color var(--klc-motion-dur-fast) var(--klc-motion-ease-standard),
-      background-color var(--klc-motion-dur-fast) var(--klc-motion-ease-standard),
-      border-color var(--klc-motion-dur-fast) var(--klc-motion-ease-standard);
-  }
-
-  .rail__new svg {
-    width: 14px;
-    height: 14px;
-  }
-
-  .rail__new:hover,
-  .rail__new:focus-visible {
-    color: var(--klc-color-ui-text);
-    border-color: var(--klc-color-ui-accent);
-    background: var(--klc-color-ui-hover);
-    outline: 0;
+    --base-button-height: var(--klc-density-default, 32px);
+    --base-button-inline-padding: var(--klc-space-8, 8px);
+    --base-button-gap: var(--klc-space-4, 4px);
+    --base-button-radius: var(--klc-radius-sm, 6px);
+    --base-button-color: var(--klc-color-ui-muted);
+    --base-button-background: transparent;
+    --base-button-font-size: var(--klc-text-12-font-size, 12px);
+    --base-button-underline: none;
+    --base-button-border-style: dashed;
+    --base-button-border-color: var(--klc-color-ui-border-strong);
   }
 
   .rail__error {
@@ -794,23 +809,18 @@
   }
 
   .connection {
-    display: grid;
-    gap: 12px;
     padding: var(--_pad);
   }
 
-  /* 协议选择：与连接表单同宽，视觉复用工具栏单选下拉的变量与箭头。 */
-  .protocol-control {
-    --control-button-color: var(--klc-color-ui-text);
-    --control-button-active-background: var(--klc-color-ui-hover);
-    --control-button-focus-background: var(--klc-color-ui-hover);
-    --control-button-font-size: var(--klc-text-11-mono-font-size, 11px);
+  .connection__form {
+    display: grid;
+    gap: var(--klc-space-16, 16px);
   }
 
-  .protocol-control .selection-menu__value {
-    flex: 1 1 auto;
-    font-size: var(--klc-text-12-font-size, 12px);
-    text-align: left;
+  /* 表单字段内嵌的下拉占满整行，视觉与 BaseInput 字段一致。 */
+  .connection__select {
+    width: 100%;
+    --control-button-width: 100%;
   }
 
   /* 模型列表 */
@@ -944,24 +954,49 @@
   }
 
   .tool__params {
+    --tool-params-gap: 6px;
+
     display: grid;
-    gap: 6px;
+    gap: var(--tool-params-gap);
     color: var(--klc-color-ui-muted);
     font-size: var(--klc-text-12-font-size, 12px);
   }
 
-  .tool__params summary {
+  /* 与代理设置一致的折叠按钮：隐藏原生 marker，用箭头图标表达收起/展开。 */
+  .tool__params-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--tool-params-gap);
     width: fit-content;
+    padding: 0;
+    border: 0;
+    border-radius: var(--klc-radius-xs, 4px);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    list-style: none;
     cursor: pointer;
     user-select: none;
   }
 
-  .tool__params summary:hover {
-    color: var(--klc-color-ui-text);
+  .tool__params-toggle::-webkit-details-marker {
+    display: none;
   }
 
-  .tool__params[open] summary {
-    margin-bottom: 6px;
+  .tool__params-toggle:focus-visible {
+    outline: 2px solid var(--klc-color-ui-text);
+    outline-offset: 2px;
+  }
+
+  .tool__params-chevron {
+    flex: 0 0 auto;
+    color: var(--klc-color-ui-muted);
+    transform: rotate(-90deg);
+    transition: transform var(--klc-motion-dur-fast, 120ms) var(--klc-motion-ease-out, ease);
+  }
+
+  .tool__params[open] .tool__params-chevron {
+    transform: rotate(0deg);
   }
 
   .tool__foot {
@@ -1022,11 +1057,6 @@
     background: color-mix(in srgb, var(--klc-color-ui-danger-text) 8%, transparent);
     font-size: var(--klc-text-12-font-size, 12px);
     line-height: 1.45;
-  }
-
-  .alert svg {
-    width: 16px;
-    height: 16px;
   }
 
   .alert span {

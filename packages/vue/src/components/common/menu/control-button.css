@@ -10,6 +10,7 @@
   position: relative;
   box-sizing: border-box;
   --control-button-content-gap: 6px;
+  --control-button-background: transparent;
   gap: var(--control-button-content-gap);
   /* 行内留白同时决定 Footer 下划线的宽度，尺寸变体只改变量。 */
   --control-button-inline-padding: var(--klc-spacing-sm);
@@ -21,7 +22,7 @@
   padding: 0 var(--control-button-inline-padding);
   border: 0;
   border-radius: var(--control-button-radius, var(--klc-radius-md, 8px));
-  background: transparent;
+  background: var(--control-button-background);
   color: var(--control-button-color, var(--klc-color-ui-text));
   font-size: var(--control-button-font-size, calc(var(--klc-typography-font-size-md) + 1px));
   line-height: var(--control-button-line-height, 1);
@@ -40,8 +41,14 @@
 
 @media (hover: hover) and (pointer: fine) {
   .control-button:hover:not(:disabled) {
-    background: var(--control-button-active-background, var(--klc-color-ui-hover));
-    color: var(--control-button-active-color, currentColor);
+    background: var(
+      --control-button-hover-background,
+      var(--control-button-active-background, var(--klc-color-ui-hover))
+    );
+    color: var(
+      --control-button-hover-color,
+      var(--control-button-active-color, currentColor)
+    );
   }
 }
 
@@ -60,19 +67,19 @@
 
 /* 有底色的浮动控件；默认工具栏按钮保持透明，只有显式选择表面才铺底色。 */
 .control-button.control-button--surface {
+  --control-button-background: var(--klc-color-ui-control-background);
   border: 1px solid var(--klc-color-ui-border);
-  background: var(--klc-color-ui-control-background);
   --control-button-active-background: var(--klc-color-ui-hover);
 }
 
 /* 表面按钮的开关态：实心反相，hover / focus 仍保持开启读法。 */
 .control-button.control-button--surface[aria-pressed="true"] {
+  --control-button-background: var(--klc-color-ui-active);
   --control-button-active-background: var(--klc-color-ui-active);
   --control-button-active-color: var(--klc-color-ui-on-active);
   --control-button-focus-background: var(--klc-color-ui-active);
 
   border-color: var(--klc-color-ui-active);
-  background: var(--klc-color-ui-active);
   color: var(--klc-color-ui-on-active);
 }
 
@@ -95,10 +102,10 @@
   --control-button-radius: var(--klc-radius-sm, 6px);
   --control-button-font-size: var(--klc-text-copy-12-font-size, 12px);
   --control-button-line-height: normal;
+  --control-button-background: var(--klc-color-ui-input-background);
   --control-button-active-background: var(--klc-color-ui-hover);
   --control-button-focus-background: var(--klc-color-ui-hover);
   border: 1px solid var(--klc-color-ui-border);
-  background: var(--klc-color-ui-input-background);
 }
 
 /* 展开时加深边框，和悬停底色一起提示当前控件正在使用。 */

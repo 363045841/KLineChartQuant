@@ -10,14 +10,15 @@
     <strong>{{ text.workspaceUnavailableTitle }}</strong>
     <p>{{ text.workspaceUnavailableBody }}</p>
     <p class="agent-unavailable__detail">{{ error.message }}</p>
-    <button v-if="error.retryable" type="button" @click="emit('retry')">
+    <BaseButton v-if="error.retryable" class="agent-unavailable__retry" @click="emit('retry')">
       <IconRefresh aria-hidden="true" />
       {{ text.retry }}
-    </button>
+    </BaseButton>
   </section>
 </template>
 
 <script setup lang="ts">
+  import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import { IconAlertTriangle, IconRefresh } from '@vue-src/icons/index.js'
   import { computed } from 'vue'
   import type { AgentErrorView } from '../agent-contracts.js'
@@ -39,8 +40,6 @@
     text-align: center;
   }
   .agent-unavailable > svg {
-    width: var(--klc-space-24, 24px);
-    height: var(--klc-space-24, 24px);
     color: var(--klc-color-ui-danger-text);
   }
   strong {
@@ -57,21 +56,15 @@
     color: var(--klc-color-ui-muted);
     font-size: var(--klc-text-12-font-size, 12px);
   }
-  button {
-    min-height: 30px;
-    display: inline-flex;
-    align-items: center;
-    gap: var(--klc-space-4, 4px);
-    padding: 0 var(--klc-space-12, 12px);
-    border: 1px solid var(--klc-color-ui-border);
-    border-radius: var(--agent-control-radius, var(--klc-radius-md, 8px));
-    color: var(--klc-color-ui-text);
-    background: var(--klc-color-ui-card);
-    font: inherit;
-    font-size: var(--klc-text-12-font-size, 12px);
-    cursor: pointer;
-  }
-  button:hover {
-    background: var(--klc-color-ui-hover);
+  .agent-unavailable__retry {
+    --base-button-height: 30px;
+    --base-button-inline-padding: var(--klc-space-12, 12px);
+    --base-button-gap: var(--klc-space-4, 4px);
+    --base-button-radius: var(--agent-control-radius, var(--klc-radius-md, 8px));
+    --base-button-color: var(--klc-color-ui-text);
+    --base-button-background: var(--klc-color-ui-card);
+    --base-button-font-size: var(--klc-text-12-font-size, 12px);
+    --base-button-underline: none;
+    --base-button-border-color: var(--klc-color-ui-border);
   }
 </style>

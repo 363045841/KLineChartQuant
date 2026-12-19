@@ -14,6 +14,10 @@ Agent 面板的表面只有两个来源，都在 `packages/vue/src/features/agen
 
 **共享几何只有一个声明点**：`.agent-workspace` 定义 `--agent-gutter`（12px 水平内衬）、`--agent-chip-height`（26px 控件高）、`--agent-bar-pad`（8px 栏内边距）与两个面板内层叠 `--agent-z-bar` / `--agent-z-drawer`；Composer、上下文条、时间线尾部预留都由它们推导，不再各写一份 12px / 26px / 60px。
 
+**图标尺寸只有一档**：Agent 面板内图标统一 16×16，由 `.agent-workspace` 与 teleport 的设置弹窗作用域 `.agent-settings-dialog` 共同声明的 `--agent-icon-size` 下发；`BaseIconButton` 插槽图标和直接使用的 `.klc-icon` 都消费它，不再由单个组件覆盖 14 / 18 / 20 / 24px。按钮命中区继续由 `BaseIconButton` 档位决定。
+
+**按钮交互状态归原语所有**：Agent 面板在 `.agent-workspace` 与 `.agent-settings-dialog` 上声明 `data-hover-feedback="off"`，由 `styles/interaction.css` 统一关闭后代按钮的 hover 底色/边框/文字色与下划线；图标 hover 动效、键盘 `focus-visible`、展开/选中态与列表行 hover 保持不变。按钮原语（`BaseIconButton` / `BaseButton` / `ControlTrigger` / `BaseTabs`）各自拥有状态变量，Feature 样式只设置根节点 Token，不写按钮 `:hover`，也不穿透原语内部；stylelint 对 `features/agent` 做门禁。
+
 原先为输入框单列的 `colors.agent.composerInputBackground` 已删除，输入框改用 `ui.card`：它在深浅两种模式下解析出的值与卡片色完全相同（浅色 `#FFFFFF`、深色 `#1D1F24`，五套风格也各自等于自己的 `card`），两个名字一份值是分层的反面教材。
 
 深色输入区取该主题的卡片底色（Pro 为 `#1D1F24`，五套风格各自取自己预设的 `card`），比面板背景亮 2~3.7 L*，与面板内其他卡片同一级，避免大面积亮灰显得突兀；浅色采用白色。

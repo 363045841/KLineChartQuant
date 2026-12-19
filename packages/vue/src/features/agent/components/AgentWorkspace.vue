@@ -1,5 +1,5 @@
 <template>
-  <section ref="workspace" class="agent-workspace" :aria-label="text.agent">
+  <section ref="workspace" class="agent-workspace" data-hover-feedback="off" :aria-label="text.agent">
     <AgentHeader
       :locale="locale"
       :sessions-open="sessionDrawerOpen"
@@ -91,6 +91,8 @@
 </template>
 
 <script setup lang="ts">
+  import './agent-icon.css'
+
   import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
   import type { SidePanelSide } from '../../side-panel/types.js'
   import type { AgentClient } from '../agent-contracts.js'
@@ -228,8 +230,6 @@
     --base-icon-button-size: var(--workbench-header-control-size, 30px);
     --base-icon-button-radius: var(--klc-radius-xs, 4px);
     --base-icon-button-color: var(--klc-color-ui-muted);
-    --base-icon-button-hover-color: var(--klc-color-ui-text);
-    --base-icon-button-hover-bg: var(--klc-color-ui-hover);
 
     height: 100%;
     min-width: 0;

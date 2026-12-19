@@ -11,6 +11,22 @@ export default {
       files: ['**/*.vue'],
       customSyntax: 'postcss-html',
     },
+    {
+      files: ['packages/vue/src/features/agent/**/*.{vue,css}'],
+      rules: {
+        'selector-disallowed-list': [
+          [
+            '/\\bbutton:hover/',
+            '/\\.base-(?:button|icon-button)[^,{]*:hover/',
+            '/\\.control-button[^,{]*:hover/',
+          ],
+          {
+            message:
+              'Agent 面板按钮状态由按钮原语和 data-hover-feedback 契约管理，不在 feature 样式中写按钮 :hover',
+          },
+        ],
+      },
+    },
   ],
   rules: {
     // 文本域：拖拽手柄是过时交互，用 BaseTextarea（field-sizing: content）。

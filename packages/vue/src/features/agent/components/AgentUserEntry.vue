@@ -17,15 +17,9 @@
         <p v-if="editError" class="agent-entry__edit-error" role="alert">{{ editError }}</p>
         <div class="agent-entry__editor-actions">
           <BaseTooltip :content="text.cancel" placement="top">
-            <button
-              type="button"
-              class="agent-entry__icon-button"
-              :disabled="editPending"
-              :aria-label="text.cancel"
-              @click="cancelEdit"
-            >
+            <BaseIconButton :label="text.cancel" :disabled="editPending" @click="cancelEdit">
               <IconX aria-hidden="true" />
-            </button>
+            </BaseIconButton>
           </BaseTooltip>
           <BaseTooltip :content="text.saveAndSend" placement="top">
             <BaseIconButton
@@ -51,21 +45,30 @@
 
     <div v-if="!editing" class="agent-entry__actions">
       <BaseTooltip :content="copyLabel" placement="bottom">
-        <button type="button" :data-status="copyStatus" :aria-label="copyLabel" @click="copy">
+        <BaseIconButton
+          size="sm"
+          :data-status="copyStatus"
+          :class="{
+            'agent-entry__copy--copied': copyStatus === 'copied',
+            'agent-entry__copy--failed': copyStatus === 'failed',
+          }"
+          :label="copyLabel"
+          @click="copy"
+        >
           <IconCheck v-if="copyStatus === 'copied'" aria-hidden="true" />
           <IconAlertTriangle v-else-if="copyStatus === 'failed'" aria-hidden="true" />
           <IconCopy v-else aria-hidden="true" />
-        </button>
+        </BaseIconButton>
       </BaseTooltip>
       <BaseTooltip v-if="canEdit" :content="text.editMessage" placement="bottom">
-        <button
-          type="button"
+        <BaseIconButton
+          size="sm"
           :disabled="actionsDisabled"
-          :aria-label="text.editMessage"
+          :label="text.editMessage"
           @click="beginEdit"
         >
           <IconPencil aria-hidden="true" />
-        </button>
+        </BaseIconButton>
       </BaseTooltip>
     </div>
   </article>

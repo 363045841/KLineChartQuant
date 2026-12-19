@@ -95,8 +95,6 @@
   }
   .run-failure__head > svg {
     flex: 0 0 auto;
-    width: 16px;
-    height: 16px;
   }
   .run-failure--error .run-failure__head > svg {
     color: var(--klc-color-ui-danger-text);

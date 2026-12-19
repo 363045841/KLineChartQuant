@@ -15,21 +15,30 @@
     />
     <div v-if="showActions" class="agent-entry__actions">
       <BaseTooltip :content="copyLabel" placement="bottom">
-        <button type="button" :data-status="copyStatus" :aria-label="copyLabel" @click="copy">
+        <BaseIconButton
+          size="sm"
+          :data-status="copyStatus"
+          :class="{
+            'agent-entry__copy--copied': copyStatus === 'copied',
+            'agent-entry__copy--failed': copyStatus === 'failed',
+          }"
+          :label="copyLabel"
+          @click="copy"
+        >
           <IconCheck v-if="copyStatus === 'copied'" aria-hidden="true" />
           <IconAlertTriangle v-else-if="copyStatus === 'failed'" aria-hidden="true" />
           <IconCopy v-else aria-hidden="true" />
-        </button>
+        </BaseIconButton>
       </BaseTooltip>
       <BaseTooltip v-if="retryEntryId !== undefined" :content="text.regenerate" placement="bottom">
-        <button
-          type="button"
+        <BaseIconButton
+          size="sm"
           :disabled="actionsDisabled"
-          :aria-label="text.regenerate"
+          :label="text.regenerate"
           @click="emit('retry', retryEntryId)"
         >
           <IconRefresh aria-hidden="true" />
-        </button>
+        </BaseIconButton>
       </BaseTooltip>
     </div>
   </article>
@@ -38,6 +47,7 @@
 <script setup lang="ts">
   import './agent-entry.css'
 
+  import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
   import { IconAlertTriangle, IconCheck, IconCopy, IconRefresh } from '@vue-src/icons/index.js'
   import { computed } from 'vue'

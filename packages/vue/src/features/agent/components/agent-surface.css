@@ -5,9 +5,9 @@
    使用约定（避免历史上反复出现的三类问题）：
    1. 一个浮层只有一层表面：外层已经是这块表面时，内部内容不得再加同类底色或阴影，
       否则会出现“同色叠两层、圆角处露出另一层”的假透明。
-   2. 交互态用 overlay 叠加，不改 background：
+   2. 激活/展开态用 overlay 叠加，不改 background：
       background-image: linear-gradient(var(--klc-color-ui-hover), var(--klc-color-ui-hover));
-      直接换成半透明的 hover 色会把这个不透明表面变成“洞”。
+      直接换成半透明的激活色会把这个不透明表面变成“洞”。
    3. 会遮住其它区域的浮层内容交给浮层原语（BasePopover）承载，不塞进装饰性容器。 */
 .agent-raised-surface {
   border: 0;

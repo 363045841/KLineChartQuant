@@ -4,6 +4,7 @@
 -->
 <template>
   <button
+    ref="button"
     :type="type"
     class="base-icon-button"
     :class="[
@@ -18,6 +19,8 @@
 </template>
 
 <script setup lang="ts">
+  import { useTemplateRef } from 'vue'
+
   withDefaults(
     defineProps<{
       /** 可访问名称；图标按钮必须提供。 */
@@ -33,6 +36,12 @@
     }>(),
     { size: 'md', tone: 'default', shape: 'square', disabled: false, type: 'button' },
   )
+
+  const button = useTemplateRef<HTMLButtonElement>('button')
+  defineExpose({
+    el: button,
+    focus: () => button.value?.focus(),
+  })
 </script>
 
 <style scoped>
@@ -74,20 +83,33 @@
     --base-icon-button-size: calc(var(--klc-space-24, 24px) + var(--klc-space-4, 4px));
   }
 
-  .base-icon-button:hover:not(:disabled),
-  .base-icon-button:focus-visible {
+  .base-icon-button:hover:not(:disabled) {
     background: var(--base-icon-button-hover-bg, var(--klc-color-ui-hover));
     color: var(--base-icon-button-hover-color, var(--klc-color-ui-text));
   }
 
-  .base-icon-button--danger:hover:not(:disabled),
-  .base-icon-button--danger:focus-visible {
+  .base-icon-button--danger:hover:not(:disabled) {
     color: var(--base-icon-button-danger-color, var(--klc-color-ui-danger));
   }
 
   .base-icon-button:focus-visible {
+    background: var(
+      --base-icon-button-focus-bg,
+      var(--base-icon-button-hover-bg, var(--klc-color-ui-hover))
+    );
+    color: var(
+      --base-icon-button-focus-color,
+      var(--base-icon-button-hover-color, var(--klc-color-ui-text))
+    );
     outline: 2px solid var(--klc-color-ui-text);
     outline-offset: -2px;
+  }
+
+  .base-icon-button--danger:focus-visible {
+    color: var(
+      --base-icon-button-danger-focus-color,
+      var(--base-icon-button-danger-color, var(--klc-color-ui-danger))
+    );
   }
 
   .base-icon-button:disabled {

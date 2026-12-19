@@ -12,14 +12,14 @@
     max-width="min(560px, calc(100vw - 24px))"
   >
     <template #trigger="{ props: triggerProps }">
-      <button
-        v-bind="triggerProps"
+      <BaseIconButton
+        v-bind="triggerBindings(triggerProps)"
+        :ref="(instance) => bindTrigger(instance, triggerProps)"
         class="injection-card__trigger agent-raised-surface"
-        type="button"
-        :aria-label="text.injectedKLineBars"
+        :label="text.injectedKLineBars"
       >
-        <IconEye class="injection-card__icon" aria-hidden="true" />
-      </button>
+        <IconEye aria-hidden="true" />
+      </BaseIconButton>
     </template>
     <p class="injection-card__caption">
       {{ text.injectedKLineBars }} · {{ contextItems.length }} {{ text.injectedKLineBarsCount }}
@@ -29,6 +29,7 @@
 </template>
 
 <script setup lang="ts">
+  import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
   import BasePopover from '@vue-src/components/common/overlay/BasePopover.vue'
   import { IconEye } from '@vue-src/icons/index.js'
   import { computed } from 'vue'
@@ -44,30 +45,36 @@
   const text = computed(() => getAgentCopy(props.locale))
   // 直接预览传给 Runtime 的完整 ContextItem 数组，避免 UI 投影与实际注入不一致。
   const preview = computed(() => JSON.stringify(props.contextItems, null, 2))
+
+  type TriggerBindings = Record<string, unknown>
+
+  /** 去掉 BasePopover 绑在原生元素上的 ref，改由 BaseIconButton 暴露的按钮元素承接。 */
+  function triggerBindings(triggerProps: TriggerBindings): TriggerBindings {
+    const { ref: _ref, ...bindings } = triggerProps
+    return bindings
+  }
+
+  /** BasePopover 需要真实触发元素定位与回焦；把组件实例暴露的 el 交给它的 ref 回调。 */
+  function bindTrigger(instance: unknown, triggerProps: TriggerBindings): void {
+    const exposed =
+      typeof instance === 'object' && instance !== null ? Reflect.get(instance, 'el') : undefined
+    const element = exposed instanceof HTMLElement ? exposed : null
+    const callback = triggerProps.ref
+    if (typeof callback === 'function') Reflect.apply(callback, undefined, [element])
+  }
 </script>
 
 <style scoped>
   .injection-card__trigger {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: var(--agent-chip-height, 26px);
-    min-height: var(--agent-chip-height, 26px);
-    box-sizing: border-box;
-    padding: 3px;
-    color: var(--klc-color-ui-muted);
-    cursor: pointer;
+    --base-icon-button-size: var(--agent-chip-height, 26px);
+    --base-icon-button-radius: var(--agent-control-radius, var(--klc-radius-md, 8px));
+    --base-icon-button-background: var(--klc-color-ui-card);
+    --base-icon-button-color: var(--klc-color-ui-muted);
   }
 
-  /* 交互态在卡片底上叠一层，不直接换 background：条本身透明，换成半透明色会露出下面的时间线。 */
-  .injection-card__trigger:hover,
+  /* 展开态在卡片底上叠一层，不直接换 background：条本身透明，换成半透明色会露出下面的时间线。 */
   .injection-card__trigger[aria-expanded='true'] {
     background-image: linear-gradient(var(--klc-color-ui-hover), var(--klc-color-ui-hover));
-  }
-
-  .injection-card__icon {
-    width: var(--klc-space-16, 16px);
-    height: var(--klc-space-16, 16px);
   }
 
   .injection-card__caption {

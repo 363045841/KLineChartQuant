@@ -1,0 +1,60 @@
+/*
+ * 交互反馈契约：容器声明 data-hover-feedback="off" 时关闭后代按钮的 hover 高亮，
+ * 保持键盘 focus-visible、展开/选中/激活态与列表/菜单 hover。
+ * 状态规则只归按钮原语所有，业务组件不再自己写按钮 :hover。
+ */
+
+/* BaseIconButton：hover 保持按钮自身底色与文字色，danger 也不额外点亮。 */
+[data-hover-feedback='off']
+  .base-icon-button:hover:not(:disabled):not(:focus-visible) {
+  background: var(--base-icon-button-background, transparent);
+  color: var(--base-icon-button-color, var(--klc-color-ui-muted));
+}
+
+[data-hover-feedback='off']
+  .base-icon-button--danger:hover:not(:disabled):not(:focus-visible) {
+  color: var(--base-icon-button-color, var(--klc-color-ui-muted));
+}
+
+/* BaseButton：hover 不换底色/字色，也不展开下划线。 */
+@media (hover: hover) and (pointer: fine) {
+  [data-hover-feedback='off']
+    .base-button:hover:not(:disabled):not(:focus-visible) {
+    background: var(--base-button-background, transparent);
+    color: var(--base-button-color, var(--klc-color-ui-muted));
+  }
+}
+
+[data-hover-feedback='off']
+  .base-button:not(:disabled):hover:not(:focus-visible)::after {
+  width: 0;
+}
+
+/* ControlTrigger / 下拉触发器：hover 保持基础面，展开态继续使用 active 面。 */
+[data-hover-feedback='off']
+  .control-button:hover:not(:disabled):not(:focus-visible):not([aria-expanded='true']) {
+  background: var(--control-button-background, transparent);
+  color: var(--control-button-color, var(--klc-color-ui-text));
+}
+
+[data-hover-feedback='off']
+  .control-button:not(:disabled):hover:not(:focus-visible):not([aria-expanded='true'])::after {
+  width: 0;
+}
+
+/* BaseTabs：hover 不把未选中标签提亮，选中态保持 UI text。 */
+[data-hover-feedback='off']
+  .base-tabs__tab:hover:not(:focus-visible):not(.is-active) {
+  color: var(--base-tabs-tab-color, var(--klc-color-ui-muted));
+}
+
+[data-hover-feedback='off']
+  .base-tabs__tab.is-active:hover:not(:focus-visible) {
+  color: var(--base-tabs-tab-active-color, var(--klc-color-ui-text));
+}
+
+/* SearchField 清空按钮：hover 保持透明底与原文字色。 */
+[data-hover-feedback='off'] .search-field__clear:hover:not(:focus-visible) {
+  background: var(--search-field-clear-background, transparent);
+  color: var(--search-field-clear-color, var(--klc-color-ui-muted));
+}

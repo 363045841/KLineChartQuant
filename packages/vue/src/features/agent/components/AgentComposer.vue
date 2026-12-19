@@ -275,8 +275,6 @@
   }
 
   .composer__trigger-chevron {
-    width: 14px;
-    height: 14px;
     flex: 0 0 auto;
     color: var(--klc-color-ui-muted);
     transition: transform var(--klc-motion-dur-fast) var(--klc-motion-ease-standard);
@@ -298,6 +296,6 @@
 
   .composer__primary--stop {
     --base-icon-button-background: var(--klc-color-ui-danger);
-    --base-icon-button-hover-bg: var(--klc-color-ui-danger);
+    --base-icon-button-focus-bg: var(--klc-color-ui-danger);
   }
 </style>

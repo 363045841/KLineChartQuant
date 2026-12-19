@@ -105,14 +105,9 @@
     display: grid;
     place-items: center;
     flex: none;
-    width: var(--agent-inline-icon);
-    height: var(--agent-inline-icon);
+    width: var(--agent-icon-size, var(--klc-space-16, 16px));
+    height: var(--agent-icon-size, var(--klc-space-16, 16px));
     color: var(--klc-color-ui-muted);
-  }
-
-  .tool-row__icon > svg {
-    width: var(--agent-inline-icon);
-    height: var(--agent-inline-icon);
   }
 
   .tool-row[data-status='succeeded'] .tool-row__icon {
