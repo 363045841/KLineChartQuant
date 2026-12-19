@@ -1,32 +1,54 @@
-/** Script Worker 端口：把主线程调用转成消息、把返回值解包并转发调试输出。 */
+/** Script Worker 宿主运行层：每个线程用一条运行记录持有脚本全部运行期状态。 */
 import type { DrawingObject, IndicatorSeries } from '@363045841yyt/klinechart-plot-contracts'
 import type { LogEvent } from '../../contracts/log.js'
+import {
+  SCRIPT_WORKER_PROTOCOL_ERROR_CODES,
+  ScriptWorkerProtocolError,
+} from '../../errors.js'
 import { applyDrawingDelta } from '../../execution/session/impl/drawingDelta.js'
-import type { CompiledScriptSources } from '../../execution/types.js'
 import type { QuickJSScriptDefinition } from '../../quickjs/types.js'
 import type { CompilationHost, CompilationLease } from '../compiler/types.js'
-import { encodeRunInput, inputTransferList, WorkerInputReceiver } from '../transport/impl/input.js'
+import type { SecurityRequest } from '../../request/types.js'
+import { encodeRunInput, inputTransferList } from '../transport/impl/input.js'
 import { unpackIndicatorSeries } from '../transport/impl/series.js'
 import { needsFullFrame } from './fullFrame.js'
-import {
-  ScriptThreadFailure,
-  type ScriptRequestsInput,
-  type ScriptRunInput,
-  type ScriptRunResult,
-  type ScriptThread,
-  type ScriptWorker,
-  type ScriptWorkerRequest,
-  type ScriptWorkerResponse,
+import { createScriptThreadPort } from './scriptThreadPort.js'
+import type {
+  ScriptRequestsInput,
+  ScriptRunInput,
+  ScriptRunResult,
+  ScriptThread,
+  ScriptWorker,
 } from '../types.js'
 
-/** 端口持有的已编译条目；安装状态只在这里维护一份。 */
-interface ScriptEntry {
+/** 单个脚本在本线程上的运行记录：编译租约、安装状态、输入基线基点和输出增量只在这里维护。 */
+interface WorkerScriptRuntime {
   readonly lease: CompilationLease
-  readonly source: string
   readonly trusted: boolean
   installed: boolean
-  /** Worker 已应用的 K 线根数；补丁基点超出它时改发全量。 */
+  /** Worker 已确认应用的 K 线根数；补丁基点超出它时改发全量，失败清空。 */
   applied?: number
+  /** 上一轮完整输出序列；下一轮只解包变化段。 */
+  series?: IndicatorSeries
+  /** 当前绘图增量；未变化对象保留引用。 */
+  drawings: readonly DrawingObject[]
+}
+
+/** 响应类型不匹配属于协议错误；宿主据此终止线程并由池重建。 */
+function responseMismatch(expected: string, actual: string): ScriptWorkerProtocolError {
+  return new ScriptWorkerProtocolError(
+    SCRIPT_WORKER_PROTOCOL_ERROR_CODES.RESPONSE_MISMATCH,
+    `Script Worker 响应类型不匹配：期望 ${expected}，收到 ${actual}`,
+  )
+}
+
+/** 响应解包失败属于协议错误；保留原始 cause 供诊断。 */
+function responseInvalid(cause: unknown): ScriptWorkerProtocolError {
+  return new ScriptWorkerProtocolError(
+    SCRIPT_WORKER_PROTOCOL_ERROR_CODES.RESPONSE_INVALID,
+    'Script Worker 响应解包失败',
+    { cause },
+  )
 }
 
 /**
@@ -42,82 +64,18 @@ export function createScriptWorker(
   compiler: CompilationHost,
 ): ScriptWorker {
   let nextRequestId = 0
-  let failure: ScriptThreadFailure | undefined
-  const input = new WorkerInputReceiver()
-  /** 每个脚本只维护一份绘图增量，仅替换变化项；未变化对象保留引用。 */
-  const drawings = new Map<string, readonly DrawingObject[]>()
-  /** 每个脚本保留上一轮完整序列；尾部补丁只覆盖变化段。 */
-  const seriesStore = new Map<string, IndicatorSeries>()
-  const entries = new Map<string, ScriptEntry>()
+  const runtimes = new Map<string, WorkerScriptRuntime>()
   const preparing = new Set<CompilationLease>()
   let ready: Promise<void> = Promise.resolve()
-  const pending = new Map<
-    number,
-    {
-      resolve: (response: ScriptWorkerResponse) => void
-      reject: (error: Error) => void
-    }
-  >()
 
-  /** 线程失效后拒绝全部请求，并终止迟到的失效线程消息。 */
-  function stop(error: Error): void {
-    if (failure) return
-    failure = new ScriptThreadFailure(error.message, { cause: error })
-    for (const entry of entries.values()) entry.lease.release()
+  const port = createScriptThreadPort(thread, onOutput, () => {
+    for (const runtime of runtimes.values()) runtime.lease.release()
     for (const lease of preparing) lease.release()
-    entries.clear()
-    drawings.clear()
-    seriesStore.clear()
+    runtimes.clear()
     preparing.clear()
-    thread.terminate()
-    for (const request of pending.values()) request.reject(failure)
-    pending.clear()
-  }
-
-  /** 按请求 ID 完成调用；脚本输出不影响主流程。 */
-  thread.onMessage((data) => {
-    if (failure) return
-    const response = data as ScriptWorkerResponse
-    if (response.type === 'output') {
-      onOutput(response.id, response.events)
-      return
-    }
-    const request = pending.get(response.requestId)
-    if (!request) return
-    pending.delete(response.requestId)
-    if (response.type === 'error') {
-      request.reject(Object.assign(new Error(response.error.message), response.error))
-    } else {
-      request.resolve(response)
-    }
   })
 
-  /** 初始化失败时回传给客户端。 */
-  thread.onError((error) => stop(error))
-
-  /** 无法读取线程消息时回传给客户端，避免调用方永久等待。 */
-  thread.onMessageError(() => stop(new Error('无法读取 Script Worker 消息')))
-
-  /** 登记并转发专用通信块；发送失败立即标记线程失效。 */
-  function request(
-    message: ScriptWorkerRequest,
-    transfer: ArrayBuffer[] = [],
-  ): Promise<ScriptWorkerResponse> {
-    if (failure) return Promise.reject(failure)
-    return new Promise((resolve, reject) => {
-      pending.set(message.requestId, { resolve, reject })
-      try {
-        thread.postMessage(message, transfer)
-      } catch (error) {
-        pending.delete(message.requestId)
-        const cause = error instanceof Error ? error : new Error(String(error))
-        reject(cause)
-        stop(cause)
-      }
-    })
-  }
-
-  /** 串行化请求；编译失败只影响当前调用，不破坏已安装的运行态。 */
+  /** 串行化本线程请求；失败只影响当前调用，不污染后续队列。 */
   function enqueue<T>(operation: () => Promise<T>): Promise<T> {
     const result = ready.then(operation)
     ready = result.then(
@@ -127,7 +85,24 @@ export function createScriptWorker(
     return result
   }
 
-  /** 编译并读取声明；读完立即释放运行态，不占会话。 */
+  /** 协议错误代表线程状态不可信任，必须终止线程；脚本错误保留会话。 */
+  async function execute<T>(operation: () => Promise<T>): Promise<T> {
+    try {
+      return await operation()
+    } catch (error) {
+      if (error instanceof ScriptWorkerProtocolError) port.dispose(error)
+      throw error
+    }
+  }
+
+  /** 取已编译的运行记录；不创建缺失记录。 */
+  function requireRuntime(id: string): WorkerScriptRuntime {
+    const runtime = runtimes.get(id)
+    if (!runtime) throw new Error(`脚本尚未准备：${id}`)
+    return runtime
+  }
+
+  /** 编译并读取声明；成功后整体替换该脚本的运行记录。 */
   function compile(
     id: string,
     source: string,
@@ -138,8 +113,8 @@ export function createScriptWorker(
     preparing.add(lease)
     return lease.module
       .then((module) => {
-        if (failure) throw failure
-        return request({
+        if (port.failure) throw port.failure
+        return port.request({
           requestId: ++nextRequestId,
           type: 'prepare',
           id,
@@ -148,116 +123,133 @@ export function createScriptWorker(
         })
       })
       .then((response) => {
-        if (response.type !== 'prepare') throw new Error('Script Worker 响应类型不匹配')
-        entries.get(id)?.lease.release()
-        entries.set(id, { lease, source, trusted, installed: false })
-        drawings.delete(id)
-        seriesStore.delete(id)
+        if (response.type !== 'prepare') throw responseMismatch('prepare', response.type)
+        runtimes.get(id)?.lease.release()
+        runtimes.set(id, { lease, trusted, installed: false, drawings: [] })
         return response.definition
       })
       .catch((error: unknown) => {
         lease.release()
-        throw failure ?? error
+        throw port.failure ?? error
       })
       .finally(() => {
         preparing.delete(lease)
       })
   }
 
-  /** 首次执行前安装运行态；同一源码只安装一次。 */
-  function ensureInstalled(id: string, entry: ScriptEntry): Promise<void> {
-    if (entry.installed) return Promise.resolve()
-    return entry.lease.module
-      .then((module) =>
-        request({
+  /** 首次执行前安装运行态；同一脚本成功安装一次。 */
+  function ensureInstalled(id: string, runtime: WorkerScriptRuntime): Promise<void> {
+    if (runtime.installed) return Promise.resolve()
+    return runtime.lease.module
+      .then((module) => {
+        if (port.failure) throw port.failure
+        return port.request({
           requestId: ++nextRequestId,
           type: 'install',
           id,
           module,
-          trusted: entry.trusted,
-        }),
-      )
+          trusted: runtime.trusted,
+        })
+      })
       .then((response) => {
-        if (response.type !== 'install') throw new Error('Script Worker 响应类型不匹配')
-        entry.installed = true
+        if (response.type !== 'install') throw responseMismatch('install', response.type)
+        runtime.installed = true
       })
   }
 
-  return {
-    prepare(id, source, libraries, trusted = false) {
-      return enqueue(() => compile(id, source, libraries, trusted))
-    },
-
-    run(id: string, runInput: ScriptRunInput): Promise<ScriptRunResult> {
-      return enqueue(async () => {
-        const entry = entries.get(id)
-        if (!entry) throw new Error(`脚本尚未准备：${id}`)
-        await ensureInstalled(id, entry)
-        if (failure) throw failure
-        const reset = needsFullFrame(entry.applied, runInput.change)
-        const patch = encodeRunInput(runInput, reset)
-        const response = await request(
-          {
-            requestId: ++nextRequestId,
-            type: 'run',
-            id,
-            input: patch,
-            params: runInput.params,
-            realtime: runInput.realtime,
-          },
-          inputTransferList(patch),
-        )
-        if (response.type !== 'run') throw new Error('Script Worker 响应类型不匹配')
-        // 补丁已应用：只有成功后才推进基点，失败保持旧基点以便下次整帧重发。
-        entry.applied = runInput.bars.length
-        const series = unpackIndicatorSeries(response.series, seriesStore.get(id))
-        seriesStore.set(id, series)
+  /** 执行一轮脚本；基线只在完整成功后推进，任一失败清空以便下次整帧重建。 */
+  async function runOperation(id: string, runInput: ScriptRunInput): Promise<ScriptRunResult> {
+    const runtime = requireRuntime(id)
+    await ensureInstalled(id, runtime)
+    if (port.failure) throw port.failure
+    const reset = needsFullFrame(runtime.applied, runInput.change)
+    const patch = encodeRunInput(runInput, reset)
+    try {
+      const response = await port.request(
+        {
+          requestId: ++nextRequestId,
+          type: 'run',
+          id,
+          input: patch,
+          params: runInput.params,
+          realtime: runInput.realtime,
+        },
+        inputTransferList(patch),
+      )
+      if (response.type !== 'run') throw responseMismatch('run', response.type)
+      let series: IndicatorSeries
+      let drawings: readonly DrawingObject[]
+      try {
+        series = unpackIndicatorSeries(response.series, runtime.series)
         const deltaCollection = unpackIndicatorSeries(response.drawingDelta.series)
-        const next = applyDrawingDelta(drawings.get(id) ?? [], {
+        drawings = applyDrawingDelta(runtime.drawings, {
           reset: response.drawingDelta.reset,
           upsert: deltaCollection.drawings ?? [],
           remove: response.drawingDelta.remove,
         })
-        drawings.set(id, next)
-        return {
-          series: { ...series, drawings: next },
-          alerts: response.alerts,
-          alertReferences: response.alertReferences,
-        }
-      })
+      } catch (cause) {
+        throw responseInvalid(cause)
+      }
+      runtime.series = series
+      runtime.drawings = drawings
+      runtime.applied = runInput.bars.length
+      return {
+        series: { ...series, drawings },
+        alerts: response.alerts,
+        alertReferences: response.alertReferences,
+      }
+    } catch (error) {
+      runtime.applied = undefined
+      throw error
+    }
+  }
+
+  /** 求值跨周期请求；不修改行情基线。 */
+  async function requestsOperation(
+    id: string,
+    requestInput: ScriptRequestsInput,
+  ): Promise<readonly SecurityRequest[]> {
+    const runtime = requireRuntime(id)
+    await ensureInstalled(id, runtime)
+    if (port.failure) throw port.failure
+    const response = await port.request({
+      requestId: ++nextRequestId,
+      type: 'requests',
+      id,
+      params: requestInput.params,
+      symbol: requestInput.symbol,
+    })
+    if (response.type !== 'requests') throw responseMismatch('requests', response.type)
+    return response.requests
+  }
+
+  /** 删除运行记录并通知 Worker 释放对应会话。 */
+  async function releaseOperation(id: string): Promise<void> {
+    const runtime = runtimes.get(id)
+    runtime?.lease.release()
+    runtimes.delete(id)
+    if (!port.failure) await port.request({ requestId: ++nextRequestId, type: 'release', id })
+  }
+
+  return {
+    prepare(id, source, libraries, trusted = false) {
+      return enqueue(() => execute(() => compile(id, source, libraries, trusted)))
     },
 
-    requests(id: string, requestInput: ScriptRequestsInput) {
-      return enqueue(async () => {
-        const entry = entries.get(id)
-        if (!entry) throw new Error(`脚本尚未准备：${id}`)
-        await ensureInstalled(id, entry)
-        const response = await request({
-          requestId: ++nextRequestId,
-          type: 'requests',
-          id,
-          params: requestInput.params,
-          symbol: requestInput.symbol,
-        })
-        if (response.type !== 'requests') throw new Error('Script Worker 响应类型不匹配')
-        return response.requests
-      })
+    run(id: string, runInput: ScriptRunInput): Promise<ScriptRunResult> {
+      return enqueue(() => execute(() => runOperation(id, runInput)))
     },
 
-    /** 删除指定脚本的编译快照与运行态。 */
+    requests(id, requestInput) {
+      return enqueue(() => execute(() => requestsOperation(id, requestInput)))
+    },
+
     release(id) {
-      return enqueue(async () => {
-        entries.get(id)?.lease.release()
-        entries.delete(id)
-        drawings.delete(id)
-        seriesStore.delete(id)
-        if (!failure) await request({ requestId: ++nextRequestId, type: 'release', id })
-      })
+      return enqueue(() => execute(() => releaseOperation(id)))
     },
 
-    /** 终止线程并拒绝所有未完成的请求。 */
     dispose() {
-      stop(new Error('Script Worker 已销毁'))
+      port.dispose()
     },
   }
 }

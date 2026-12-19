@@ -39,4 +39,9 @@ export type {
   ScriptWorkerPoolFactory,
   ScriptWorkerPoolOptions,
 } from './types.js'
+export {
+  SCRIPT_WORKER_PROTOCOL_ERROR_CODES,
+  type ScriptWorkerProtocolErrorCode,
+  ScriptWorkerProtocolError,
+} from '../errors.js'
 export { ScriptThreadFailure } from './types.js'

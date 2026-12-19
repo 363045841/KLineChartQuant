@@ -1,15 +1,35 @@
 /** 通信契约验收：显式变化编码、增量往返、历史替换与真实线程生命周期。 */
-import type { Bar, IndicatorSeries } from '@363045841yyt/klinechart-plot-contracts'
+import type { Bar, ComputeChange, IndicatorSeries } from '@363045841yyt/klinechart-plot-contracts'
 import { describe, expect, it, vi } from 'vitest'
+import { SCRIPT_WORKER_PROTOCOL_ERROR_CODES, ScriptWorkerProtocolError } from '../../errors.js'
 import { prepareNative } from '../../__tests__/backends.js'
 import { createNodeScriptWorker } from './helpers/nodeScriptWorker.js'
-import { encodeRunInput, inputTransferList, WorkerInputReceiver } from '../transport/impl/input.js'
+import { encodeRunInput, inputTransferList, ScriptInputState } from '../transport/impl/input.js'
 import { packIndicatorSeries, unpackIndicatorSeries } from '../transport/impl/series.js'
+import type { BarPatch, RunInputPatch } from '../transport/types.js'
 import { NodeScriptWorker } from './nodeWorker.js'
+
+const BAR_BYTES = 7 * Float64Array.BYTES_PER_ELEMENT
 
 /** 不替换计算或传输实现；只构造各边界情况所需的输入根。 */
 function bar(time: number, close = 10): Bar {
   return { time, open: 10, high: Math.max(10, close), low: Math.min(10, close), close, volume: 2 }
+}
+
+/** 构造真实线程测试使用的行情序列；默认每根收盘 10。 */
+function threadBars(length: number, closeAt: (index: number) => number = () => 10): Bar[] {
+  return Array.from({ length }, (_, index) => {
+    const close = closeAt(index)
+    return {
+      time: index * 60000,
+      open: Math.min(10, close),
+      high: Math.max(10, close),
+      low: Math.min(10, close),
+      close,
+      volume: 1,
+      closed: true,
+    }
+  })
 }
 
 /** 把发送帧按结构化克隆的语义转移一次。 */
@@ -17,29 +37,81 @@ function transfer(input: ReturnType<typeof encodeRunInput>) {
   return structuredClone(input, { transfer: inputTransferList(input) })
 }
 
-describe('Worker input synchronization', () => {
-  it('sends the whole series on reset and only the changed tail on append', () => {
-    const receiver = new WorkerInputReceiver()
-    const bars = [bar(1), bar(2)]
-    const full = encodeRunInput(
-      { bars, change: { kind: 'reset', start: 0, revision: 0 } },
-      false,
-    )
-    expect(full.bars.buffer.byteLength).toBe(2 * 7 * Float64Array.BYTES_PER_ELEMENT)
-    expect(receiver.decode(transfer(full)).bars).toStrictEqual(bars)
+/** 断言解码抛出协议错误并返回它；其他异常直接向上抛。 */
+function decodeProtocolError(state: ScriptInputState, patch: RunInputPatch): ScriptWorkerProtocolError {
+  try {
+    state.decode(transfer(patch))
+  } catch (error) {
+    if (error instanceof ScriptWorkerProtocolError) return error
+    throw error
+  }
+  throw new Error('expected ScriptWorkerProtocolError')
+}
 
-    const appended = [...bars, bar(3)]
-    const append = encodeRunInput(
-      { bars: appended, change: { kind: 'append', start: 2, revision: 1 } },
-      false,
-    )
-    expect(append.bars.change.start).toBe(2)
-    expect(append.bars.buffer.byteLength).toBe(7 * Float64Array.BYTES_PER_ELEMENT)
-    expect(receiver.decode(transfer(append)).bars).toStrictEqual(appended)
+/** 主序列 2 根、单快照 1 根的固定状态。 */
+function pinnedState(): ScriptInputState {
+  const state = new ScriptInputState()
+  state.decode(
+    transfer(
+      encodeRunInput(
+        {
+          bars: [bar(1), bar(2)],
+          change: { kind: 'reset', start: 0, revision: 0 },
+          context: {
+            symbol: 'BTCUSDT',
+            snapshots: [
+              { id: 'minute', bars: [bar(1)], change: { kind: 'reset', start: 0, revision: 0 } },
+            ],
+          },
+        },
+        false,
+      ),
+    ),
+  )
+  return state
+}
+
+/** 直接构造带指定长度数值块的补丁，用于验证校验分支而不依赖编码器。 */
+function rawPatch(change: ComputeChange, length: number, byteLength = BAR_BYTES): BarPatch {
+  return { change, length, buffer: new ArrayBuffer(byteLength) }
+}
+
+const INVALID_PATCHES: ReadonlyArray<readonly [string, RunInputPatch]> = [
+  ['主序列起点越界', { bars: rawPatch({ kind: 'append', start: 5, revision: 1 }, 3) }],
+  ['reset 起点非 0', { bars: rawPatch({ kind: 'reset', start: 1, revision: 1 }, 1) }],
+  ['buffer 长度不匹配', { bars: rawPatch({ kind: 'reset', start: 0, revision: 1 }, 1, 0) }],
+  [
+    '快照非法不污染主序列',
+    {
+      bars: rawPatch({ kind: 'reset', start: 0, revision: 1 }, 1),
+      context: {
+        symbol: 'BTCUSDT',
+        snapshots: [
+          { id: 'minute', bars: rawPatch({ kind: 'append', start: 5, revision: 1 }, 2) },
+        ],
+      },
+    },
+  ],
+]
+
+describe('Worker input synchronization', () => {
+  it.each<{ name: string; seed: readonly Bar[]; change: ComputeChange; next: readonly Bar[] }>([
+    { name: 'reset 全量', seed: [], change: { kind: 'reset', start: 0, revision: 1 }, next: [bar(1), bar(2)] },
+    { name: 'append 尾段', seed: [bar(1), bar(2)], change: { kind: 'append', start: 2, revision: 1 }, next: [bar(1), bar(2), bar(3)] },
+    { name: 'replace 后缀', seed: [bar(1), bar(2), bar(3)], change: { kind: 'replace', start: 0, revision: 1 }, next: [bar(1, 20), bar(2, 21), bar(3, 22)] },
+  ])('$name：发送变化段并在解码后还原完整序列', ({ seed, change, next }) => {
+    const state = new ScriptInputState()
+    if (seed.length > 0) {
+      state.decode(transfer(encodeRunInput({ bars: seed, change: { kind: 'reset', start: 0, revision: 0 } }, false)))
+    }
+    const patch = encodeRunInput({ bars: next, change }, false)
+    const from = change.kind === 'reset' ? 0 : change.start
+    expect(patch.bars.buffer.byteLength).toBe((next.length - from) * BAR_BYTES)
+    expect(state.decode(transfer(patch)).bars).toStrictEqual(next)
   })
 
   it('sends a single bar on update and keeps the receiver snapshot independent', () => {
-    const receiver = new WorkerInputReceiver()
+    const receiver = new ScriptInputState()
     const bars = [bar(1), bar(2)]
     receiver.decode(
       transfer(encodeRunInput({ bars, change: { kind: 'reset', start: 0, revision: 0 } }, false)),
@@ -49,7 +121,7 @@ describe('Worker input synchronization', () => {
       { bars: changed, change: { kind: 'update', start: 1, revision: 1 } },
       false,
     )
-    expect(update.bars.buffer.byteLength).toBe(7 * Float64Array.BYTES_PER_ELEMENT)
+    expect(update.bars.buffer.byteLength).toBe(BAR_BYTES)
     const decoded = receiver.decode(transfer(update)).bars
     expect(decoded).toStrictEqual(changed)
     // 调用方之后修改自己的数组，不应影响已解码的副本。
@@ -57,23 +129,8 @@ describe('Worker input synchronization', () => {
     expect(decoded[1]!.close).toBe(11)
   })
 
-  it('sends the suffix on replace and the full series on reset', () => {
-    const receiver = new WorkerInputReceiver()
-    const bars = [bar(1), bar(2), bar(3)]
-    receiver.decode(
-      transfer(encodeRunInput({ bars, change: { kind: 'reset', start: 0, revision: 0 } }, false)),
-    )
-    const replaced = [bar(1, 20), bar(2, 21), bar(3, 22)]
-    const patch = encodeRunInput(
-      { bars: replaced, change: { kind: 'replace', start: 0, revision: 1 } },
-      false,
-    )
-    expect(patch.bars.buffer.byteLength).toBe(3 * 7 * Float64Array.BYTES_PER_ELEMENT)
-    expect(receiver.decode(transfer(patch)).bars).toStrictEqual(replaced)
-  })
-
   it('encodes each request snapshot with its own change', () => {
-    const receiver = new WorkerInputReceiver()
+    const receiver = new ScriptInputState()
     const context = {
       symbol: 'BTCUSDT',
       snapshots: [
@@ -89,20 +146,68 @@ describe('Worker input synchronization', () => {
     const nextContext = {
       ...context,
       snapshots: [
-        { id: 'minute', bars: [bar(1), bar(2)], change: { kind: 'append' as const, start: 1, revision: 1 } },
+        {
+          id: 'minute',
+          bars: [bar(1), bar(2)],
+          change: { kind: 'append' as const, start: 1, revision: 1 },
+        },
       ],
     }
     const next = encodeRunInput(
       { bars: [bar(1)], change: { kind: 'update', start: 0, revision: 1 }, context: nextContext },
       false,
     )
-    expect(next.context?.snapshots[0]?.bars.buffer.byteLength).toBe(
-      7 * Float64Array.BYTES_PER_ELEMENT,
-    )
+    expect(next.context?.snapshots[0]?.bars.buffer.byteLength).toBe(BAR_BYTES)
     expect(receiver.decode(transfer(next)).context?.snapshots[0]?.bars).toStrictEqual([
       bar(1),
       bar(2),
     ])
+  })
+
+  it('未携带 context 的运行时保留已有跨周期快照', () => {
+    const state = pinnedState()
+    state.decode(
+      transfer(
+        encodeRunInput(
+          { bars: [bar(1), bar(2)], change: { kind: 'update', start: 1, revision: 1 } },
+          false,
+        ),
+      ),
+    )
+    const resumed = encodeRunInput(
+      {
+        bars: [bar(1), bar(2)],
+        change: { kind: 'update', start: 1, revision: 2 },
+        context: {
+          symbol: 'BTCUSDT',
+          snapshots: [
+            {
+              id: 'minute',
+              bars: [bar(1), bar(2)],
+              change: { kind: 'append', start: 1, revision: 1 },
+            },
+          ],
+        },
+      },
+      false,
+    )
+    expect(state.decode(transfer(resumed)).context?.snapshots[0]?.bars).toStrictEqual([
+      bar(1),
+      bar(2),
+    ])
+  })
+
+  it.each(INVALID_PATCHES)('校验失败不修改状态：%s', (_name, patch) => {
+    const state = pinnedState()
+    expect(decodeProtocolError(state, patch).code).toBe(
+      SCRIPT_WORKER_PROTOCOL_ERROR_CODES.INVALID_PATCH,
+    )
+    // 后续合法 append 依赖主序列仍为 2 根；若非法补丁已修改状态，这一步会失败。
+    const followUp = encodeRunInput(
+      { bars: [bar(1), bar(2), bar(3)], change: { kind: 'append', start: 2, revision: 2 } },
+      false,
+    )
+    expect(state.decode(transfer(followUp)).bars).toStrictEqual([bar(1), bar(2), bar(3)])
   })
 })
 
@@ -218,15 +323,7 @@ it('keeps revision continuity across real thread calculations and failures', asy
     }
   }
   const worker = createNodeScriptWorker({ thread: () => new TransferWorker() })
-  const bars: Bar[] = Array.from({ length: 1500 }, (_, index) => ({
-    time: index * 60000,
-    open: index,
-    high: index + 1,
-    low: index - 1,
-    close: index,
-    volume: 1,
-    closed: true,
-  }))
+  const bars = threadBars(1500, (index) => index)
   const source = `defineIndicator({ version: 2,name:'WireLifecycle',position:Position.main,onBar(){
     if(close[0]<0) throw new Error('invalid-price');plot.Line(close,'close');
   }})`
@@ -254,9 +351,10 @@ it('keeps revision continuity across real thread calculations and failures', asy
     ).toEqual({ value: 1500, color: '@blue' })
     expect(transfers.at(-1)![0]).toBeLessThan(fullBytes)
 
-    bars[1499]!.close = -1
+    // 失败输入先从 1500 根截断到 20 根并写入负收盘价；脚本抛错后宿主清空基点，下一轮必须整帧重建。
+    const failing = threadBars(20, (index) => (index === 19 ? -1 : index))
     await expect(
-      worker.run('wire', { bars, change: { kind: 'update', start: 1499, revision: 2 } }),
+      worker.run('wire', { bars: failing, change: { kind: 'update', start: 19, revision: 2 } }),
     ).rejects.toThrow('invalid-price')
     bars[1499]!.close = 1501
     expect(
@@ -267,7 +365,7 @@ it('keeps revision continuity across real thread calculations and failures', asy
         })
       ).series.plots[0]?.data.at(-1),
     ).toEqual({ value: 1501, color: '@blue' })
-    expect(transfers.at(-1)![0]).toBeLessThan(fullBytes)
+    expect(transfers.at(-1)![0]).toBe(fullBytes)
 
     // 修订号断层来自合并窗口丢弃的中间版本，不代表数据断裂：仍走增量。
     await worker.run('wire', {
@@ -295,5 +393,27 @@ it('keeps revision continuity across real thread calculations and failures', asy
   } finally {
     worker.dispose()
     vi.unstubAllGlobals()
+  }
+})
+
+it('keeps different script sequences isolated on one worker thread', async () => {
+  const bars = threadBars(1200)
+  const source = `defineIndicator({version:2,name:'SharedThread',position:Position.main,onBar(){plot.Line(close,'close')}})`
+  const worker = createNodeScriptWorker()
+  try {
+    await worker.prepare('long', source, [], true)
+    await worker.prepare('short', source, [], true)
+    await worker.run('long', { bars, change: { kind: 'reset', start: 0, revision: 0 } })
+    await worker.run('short', {
+      bars: bars.slice(0, 20),
+      change: { kind: 'reset', start: 0, revision: 1 },
+    })
+    const result = await worker.run('long', {
+      bars,
+      change: { kind: 'update', start: 1199, revision: 2 },
+    })
+    expect(result.series.plots[0]?.data).toHaveLength(1200)
+  } finally {
+    worker.dispose()
   }
 })
