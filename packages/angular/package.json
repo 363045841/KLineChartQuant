@@ -54,7 +54,7 @@
     "@angular/common": "^19.0.0",
     "@angular/compiler": "^19.0.0",
     "@angular/core": "^19.0.0",
-    "@arethetypeswrong/cli": "^0.18.3",
+    "@arethetypeswrong/cli": "^0.18.6",
     "@size-limit/preset-small-lib": "^12.1.0",
     "publint": "^0.3.0",
     "rxjs": "^7.8.0",

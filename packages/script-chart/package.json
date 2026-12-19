@@ -45,8 +45,8 @@
     "@363045841yyt/klinechart-script": "workspace:*"
   },
   "devDependencies": {
-    "@arethetypeswrong/cli": "^0.18.5",
-    "fake-indexeddb": "^6.2.8",
+    "@arethetypeswrong/cli": "^0.18.6",
+    "fake-indexeddb": "^6.2.9",
     "publint": "^0.3.21",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2"
