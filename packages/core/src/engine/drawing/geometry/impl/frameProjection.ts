@@ -44,6 +44,7 @@ import {
   hasResolvableAnchors,
   renderContextDrawingFrame,
   resolvedAnchorTime,
+  type DrawingSeriesSnapshot,
 } from './drawingFrame.js'
 import { intersectsDrawingRange } from './drawingExtent.js'
 import { lineLabelBaseline } from './labelLayout.js'
@@ -364,8 +365,9 @@ export function computeDrawingPriceRange(
   drawings: readonly DrawingObject[],
   definitions: DrawingTypeRegistry,
   context: RenderContext,
+  seriesData: DrawingSeriesSnapshot,
 ): { min: number; max: number } | null {
-  const frame = renderContextDrawingFrame(context)
+  const frame = renderContextDrawingFrame(context, seriesData)
   let min = Infinity
   let max = -Infinity
   for (const storedDrawing of drawings) {
@@ -460,6 +462,7 @@ export function projectDrawingsForFrame(
   store: DrawingStore,
   definitions: DrawingTypeRegistry,
   context: RenderContext,
+  seriesData: DrawingSeriesSnapshot,
   selectionMarquee: DrawingSelectionMarquee | null = null,
   scope: DrawingPaintScope = 'all',
   snapIndicator: DrawingSnapIndicator | null = null,
@@ -484,7 +487,7 @@ export function projectDrawingsForFrame(
       GENERIC_ERROR_CODES.INVALID_STATE,
       `Pane ${context.pane.id} 没有主轴，不能投影绘图`,
     )
-  const frame = renderContextDrawingFrame(context)
+  const frame = renderContextDrawingFrame(context, seriesData)
   const themeColors = resolveThemeColors(context.theme, context.isAsiaMarket, context.colorPresetSettings)
   const state: FrameProjectionState = {
     definitions,

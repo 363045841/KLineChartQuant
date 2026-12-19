@@ -18,7 +18,11 @@ import {
   requireDrawingType,
 } from '../../shape/registry'
 import type { DrawingObject } from '../../types'
-import { createDrawingProjection, renderContextDrawingFrame } from '../impl/drawingFrame'
+import {
+  createDrawingProjection,
+  createDrawingSeriesSnapshot,
+  renderContextDrawingFrame,
+} from '../impl/drawingFrame'
 import { projectDrawingsForFrame } from '../impl/frameProjection'
 
 /** 两根 K 线的 100×100 绘图区，时间锚点落在索引 0/1。 */
@@ -62,7 +66,12 @@ function projectTexts(drawing: DrawingObject, selected: boolean): string[] {
   const definitions = new DrawingTypeRegistry()
   registerBuiltinDrawingTypes(definitions)
   const frameContext = createDrawingFrame(createContext(), [drawing])
-  return projectDrawingsForFrame(store, definitions, frameContext)
+  return projectDrawingsForFrame(
+    store,
+    definitions,
+    frameContext,
+    createDrawingSeriesSnapshot(frameContext.data),
+  )
     .primitives.filter((primitive) => primitive.kind === 'text')
     .map((primitive) => primitive.text)
 }
@@ -77,7 +86,8 @@ describe('选中态坐标读数', () => {
 
   it('selectionTexts 通道不参与命中，普通 texts 通道照常命中', () => {
     const drawing = createFib('fib')
-    const frame = renderContextDrawingFrame(createContext())
+    const context = createContext()
+    const frame = renderContextDrawingFrame(context, createDrawingSeriesSnapshot(context.data))
     const resolved = frame.resolveDrawing(drawing)
     const geometry = resolveShapeGeometry(
       requireDrawingType('fib-retracement'),
