@@ -67,12 +67,8 @@ export type PaneRendererDom = {
   drawingCanvas?: HTMLCanvasElement
   overlayCanvas: HTMLCanvasElement
   yAxisCanvas: HTMLCanvasElement
-  /** 轴区动态层（最新价标签、十字线价签），叠在 yAxisCanvas 上 */
-  yAxisOverlayCanvas: HTMLCanvasElement
-  /** 左轴静态层；仅在左轴可见时存在。 */
+  /** 左轴表面；仅在左轴可见时存在。 */
   leftYAxisCanvas?: HTMLCanvasElement
-  /** 左轴动态层；与静态层同生命周期。 */
-  leftYAxisOverlayCanvas?: HTMLCanvasElement
 }
 
 /** 按需表面的创建入口：负责 DOM 身份、样式与插入位置，尺寸由 PaneRenderer 写入。 */
@@ -81,8 +77,8 @@ export interface PaneSurfaceFactory {
   createMainGpuCanvas(): HTMLCanvasElement
   /** 创建正式图元表面，并插入到同 pane overlay 表面之下。 */
   createDrawingCanvas(): HTMLCanvasElement
-  /** 创建左轴静态与动态表面，并挂到左轴宿主。 */
-  createLeftAxisCanvases(): { base: HTMLCanvasElement; overlay: HTMLCanvasElement }
+  /** 创建左轴表面，并挂到左轴宿主。 */
+  createLeftAxisCanvas(): HTMLCanvasElement
 }
 
 /** 单个 Pane 的绘图上下文集合，价格轴与左右摆放位置无关。 */
@@ -91,9 +87,7 @@ export type PaneRendererContexts = {
   drawingCtx: CanvasRenderingContext2D | null
   overlayCtx: CanvasRenderingContext2D | null
   yAxisCtx: CanvasRenderingContext2D | null
-  yAxisOverlayCtx: CanvasRenderingContext2D | null
   leftAxisCtx: CanvasRenderingContext2D | null
-  leftAxisOverlayCtx: CanvasRenderingContext2D | null
 }
 
 /** PaneRenderer 的尺寸参数。 */

@@ -16,10 +16,8 @@ interface AxisWidthInput {
   readonly axisId: string
   readonly paneId: string
   readonly side: AxisSide
-  /** 静态相位（刻度、自由标签）所需宽度。 */
-  readonly staticWidth: number
-  /** 覆盖相位（最新价、十字线）所需宽度。 */
-  readonly overlayWidth: number
+  /** 本帧完整标签集所需宽度。 */
+  readonly width: number
 }
 
 /** 一次轴宽估算的输入：每帧都是全量标签宽度。 */

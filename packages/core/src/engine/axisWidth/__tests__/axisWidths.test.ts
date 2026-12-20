@@ -4,14 +4,8 @@ import { layoutSideAxisColumns } from '../impl/axisColumns.js'
 import { estimateAxisWidths, resolveAxisWidth } from '../impl/axisWidths.js'
 
 /** 单条轴的宽度需求。 */
-function axis(
-  axisId: string,
-  paneId: string,
-  side: 'left' | 'right',
-  staticWidth: number,
-  overlayWidth = 0,
-) {
-  return { axisId, paneId, side, staticWidth, overlayWidth }
+function axis(axisId: string, paneId: string, side: 'left' | 'right', width: number) {
+  return { axisId, paneId, side, width }
 }
 
 describe('estimateAxisWidths', () => {
@@ -34,7 +28,7 @@ describe('estimateAxisWidths', () => {
 
   it('左右两侧分别取本帧最宽需求，互不累加', () => {
     const layout = estimateAxisWidths({
-      axes: [axis('main', 'main', 'right', 48, 120), axis('left', 'main', 'left', 64)],
+      axes: [axis('main', 'main', 'right', 120), axis('left', 'main', 'left', 64)],
     })
     expect(layout.right).toBe(120)
     expect(layout.left).toBe(64)

@@ -29,7 +29,7 @@ function releaseCanvas(canvas: HTMLCanvasElement | undefined): void {
 }
 
 /* PaneRenderer：负责单个 Pane 的 Canvas 管理与运行时状态持有
-   管理 main/drawing/overlay/yAxis/yAxisOverlay canvas，价格轴与左右摆放位置无关
+   管理 main/drawing/overlay/yAxis canvas，价格轴与左右摆放位置无关
    正式图元与左轴表面按需创建；隐藏 pane 的后备存储归零
    持有 Pane 实例（布局、Y 轴、价格范围）
    响应 Chart 的 resize / layout 信号
@@ -82,9 +82,7 @@ export class PaneRenderer {
         drawingCtx: this.dom.drawingCanvas?.getContext('2d') ?? null,
         overlayCtx: this.dom.overlayCanvas.getContext('2d'),
         yAxisCtx: this.dom.yAxisCanvas.getContext('2d'),
-        yAxisOverlayCtx: this.dom.yAxisOverlayCanvas.getContext('2d'),
         leftAxisCtx: this.dom.leftYAxisCanvas?.getContext('2d') ?? null,
-        leftAxisOverlayCtx: this.dom.leftYAxisOverlayCanvas?.getContext('2d') ?? null,
       }
     }
     return this.contexts
@@ -186,13 +184,12 @@ export class PaneRenderer {
     const wanted = visible && this.visible
     if (wanted === allocated) return
     if (wanted) {
-      const { base, overlay } = this.surfaces.createLeftAxisCanvases()
-      this.dom = { ...this.dom, leftYAxisCanvas: base, leftYAxisOverlayCanvas: overlay }
+      const canvas = this.surfaces.createLeftAxisCanvas()
+      this.dom = { ...this.dom, leftYAxisCanvas: canvas }
       this.applyMetrics()
     } else {
       releaseCanvas(this.dom.leftYAxisCanvas)
-      releaseCanvas(this.dom.leftYAxisOverlayCanvas)
-      this.dom = { ...this.dom, leftYAxisCanvas: undefined, leftYAxisOverlayCanvas: undefined }
+      this.dom = { ...this.dom, leftYAxisCanvas: undefined }
     }
     this.contexts = null
   }
@@ -214,13 +211,11 @@ export class PaneRenderer {
       releaseCanvas(this.dom.mainGpuCanvas)
       releaseCanvas(this.dom.drawingCanvas)
       releaseCanvas(this.dom.leftYAxisCanvas)
-      releaseCanvas(this.dom.leftYAxisOverlayCanvas)
       this.dom = {
         ...this.dom,
         mainGpuCanvas: undefined,
         drawingCanvas: undefined,
         leftYAxisCanvas: undefined,
-        leftYAxisOverlayCanvas: undefined,
       }
     }
     for (const canvas of this.residentCanvases()) {
@@ -231,10 +226,10 @@ export class PaneRenderer {
 
   /** 当前存在的全部表面（常驻 + 已创建的按需表面），供释放、定位与诊断使用。 */
   getAllocatedCanvases(): HTMLCanvasElement[] {
-    const { mainGpuCanvas, drawingCanvas, leftYAxisCanvas, leftYAxisOverlayCanvas } = this.dom
+    const { mainGpuCanvas, drawingCanvas, leftYAxisCanvas } = this.dom
     return [
       ...this.residentCanvases(),
-      ...[mainGpuCanvas, drawingCanvas, leftYAxisCanvas, leftYAxisOverlayCanvas].filter(
+      ...[mainGpuCanvas, drawingCanvas, leftYAxisCanvas].filter(
         (canvas): canvas is HTMLCanvasElement => canvas !== undefined,
       ),
     ]
@@ -242,8 +237,8 @@ export class PaneRenderer {
 
   /** 每个 pane 恒定持有的表面。 */
   private residentCanvases(): HTMLCanvasElement[] {
-    const { mainCanvas, overlayCanvas, yAxisCanvas, yAxisOverlayCanvas } = this.dom
-    return [mainCanvas, overlayCanvas, yAxisCanvas, yAxisOverlayCanvas]
+    const { mainCanvas, overlayCanvas, yAxisCanvas } = this.dom
+    return [mainCanvas, overlayCanvas, yAxisCanvas]
   }
 
   private static resizeCanvas(
@@ -289,7 +284,6 @@ export class PaneRenderer {
     const mainCanvas = this.dom.mainCanvas
     const overlayCanvas = this.dom.overlayCanvas
     const yAxisCanvas = this.dom.yAxisCanvas
-    const yAxisOverlayCanvas = this.dom.yAxisOverlayCanvas
 
     // 右轴宽来自已提交的列几何；首帧提交前按配置下限占位，不再测量父元素。
     const fallbackYAxisWidth = resolveAxisBandFloor(
@@ -330,16 +324,19 @@ export class PaneRenderer {
     overlayCanvas.style.width = `${mainWidth / dpr}px`
     overlayCanvas.style.height = `${mainHeight / dpr}px`
 
-    // YAxis Canvas + overlay 轴（同尺寸）
+    // YAxis Canvas
     const yAxisWidth = Math.round(canvasYAxisWidth * dpr)
     const yAxisHeight = Math.round(height * dpr)
     PaneRenderer.resizeCanvas(yAxisCanvas, yAxisWidth, yAxisHeight, dpr)
-    PaneRenderer.resizeCanvas(yAxisOverlayCanvas, yAxisWidth, yAxisHeight, dpr)
 
     // 左轴宽度直接取本 Pane 的左侧轴带宽度；没有左侧轴时为 0。
-    const leftPixelWidth = Math.round(leftWidth * dpr)
-    for (const canvas of [this.dom.leftYAxisCanvas, this.dom.leftYAxisOverlayCanvas]) {
-      if (canvas) PaneRenderer.resizeCanvas(canvas, leftPixelWidth, yAxisHeight, dpr)
+    if (this.dom.leftYAxisCanvas) {
+      PaneRenderer.resizeCanvas(
+        this.dom.leftYAxisCanvas,
+        Math.round(leftWidth * dpr),
+        yAxisHeight,
+        dpr,
+      )
     }
 
     // 纵向位置随布局写入，按需创建的表面与常驻表面保持对齐。

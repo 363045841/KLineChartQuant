@@ -1,106 +1,146 @@
-/** 标签布局：锚点投影、超界隐藏、标签避让与钉住标签的实际行为。 */
+/** 轴标签布局：所有底色块统一避让、边界约束与时间轴水平避让。 */
 import { describe, expect, it } from 'vitest'
-import { layoutAxisLabels } from '../impl/layout.js'
-import { axisTagHeight } from '../impl/metrics.js'
-import type { AxisColumn, AxisLabel, ValueAxisLabel } from '../types.js'
-import { createValueAxisColumn as valueColumn } from './helpers.js'
+import { layoutTimeAxisLabels, layoutValueAxisLabels } from '../impl/layout.js'
+import type { TimeAxisLabel, ValueAxisLabel } from '../types.js'
+import { createTimeAxisColumn, createValueAxisColumn } from './helpers.js'
 
-/** 时间轴列：1 逻辑槽位 = 10 像素。 */
-function timeColumn(width = 200, height = 24): AxisColumn {
-  return {
-    dpr: 1,
-    width,
-    height,
-    contentTop: 0,
-    contentBottom: height,
-    offsetX: 0,
-    projection: { kind: 'time', xFor: (index) => index * 10 },
-    palette: { text: '#111', onBackground: '#fff' },
-  }
+/** 带底色值标签。 */
+function box(value: number, extra: Partial<ValueAxisLabel> = {}): ValueAxisLabel {
+  return { kind: 'value', axisId: 'price', value, background: '#f00', ...extra }
 }
 
-/** 带底色的自由标签。 */
-function tag(value: number, extra: Partial<ValueAxisLabel> = {}): ValueAxisLabel {
-  return { kind: 'value', axisId: 'price', role: 'tag', value, background: '#f00', ...extra }
+/** 纯文字刻度。 */
+function tick(value: number): ValueAxisLabel {
+  return { kind: 'value', axisId: 'price', value }
 }
 
-describe('layoutAxisLabels', () => {
-  it('超界锚点直接隐藏，不做边缘吸附', () => {
-    const placed = layoutAxisLabels([tag(5), tag(25)], valueColumn(200))
+/** 时间轴底色块。 */
+function timeBox(index: number, extra: Partial<TimeAxisLabel> = {}): TimeAxisLabel {
+  return { kind: 'time', index, text: '09:30', background: '#00f', ...extra }
+}
+
+/** 值轴底色块的纵向中心。 */
+function boxCenters(placed: ReturnType<typeof layoutValueAxisLabels>): number[] {
+  return placed
+    .filter((label) => label.box !== null)
+    .map((label) => label.box!.y + label.box!.height / 2)
+    .sort((a, b) => a - b)
+}
+
+/** 值轴底色块的纵向区间。 */
+function boxIntervals(placed: ReturnType<typeof layoutValueAxisLabels>) {
+  return placed
+    .filter((label) => label.box !== null)
+    .map((label) => ({ top: label.box!.y, bottom: label.box!.y + label.box!.height }))
+}
+
+describe('值轴布局', () => {
+  it('锚点超出内容区的标签直接隐藏，不做边缘吸附', () => {
+    const placed = layoutValueAxisLabels([box(5), box(25)], createValueAxisColumn())
     expect(placed).toHaveLength(1)
-    expect(placed[0]?.label).toMatchObject({ value: 5 })
+    expect(placed[0]?.text[0]?.text).toBe('5.00')
   })
 
-  it.each([
-    {
-      label: '单行标签',
-      labels: () => [tag(10), tag(10.1)],
-      minimum: axisTagHeight(1),
-    },
-    {
-      label: '单行与两行混排',
-      labels: () => [tag(10, { note: '12:34' }), tag(10.1)],
-      minimum: (axisTagHeight(2) + axisTagHeight(1)) / 2,
-    },
-  ])('$label 按标签高度错开，不产生像素重叠', ({ labels, minimum }) => {
-    const placed = layoutAxisLabels(labels(), valueColumn(200))
-    const [first, second] = placed.map((item) => item.center).sort((a, b) => a - b)
-    expect(Math.abs(second! - first!)).toBeGreaterThanOrEqual(minimum)
-  })
-
-  it.each([
-    { label: '刻度', role: 'tick' as const },
-    { label: '钉住标签', role: 'marker' as const },
-  ])('$label 不参与避让，保持锚点位置', ({ role }) => {
-    const labels: ValueAxisLabel[] = [
-      { kind: 'value', axisId: 'price', role, value: 10, background: '#0f0' },
-      tag(10.1),
-    ]
-    const placed = layoutAxisLabels(labels, valueColumn(200))
-    expect(placed.find((item) => item.label.role === role)?.center).toBe(100)
-  })
-
-  it('钉住标签被夹在列内', () => {
-    const placed = layoutAxisLabels(
-      [{ kind: 'value', axisId: 'price', role: 'marker', value: 0, background: '#0f0' }],
-      valueColumn(200),
-    )
-    expect(placed[0]?.center).toBe(axisTagHeight(1) / 2)
-  })
-
-  it('值轴标签夹在内容区内，不进入上下 Padding', () => {
-    const placed = layoutAxisLabels(
+  it('不同来源的底色块走同一避让规则，混排行高也保持分离', () => {
+    const placed = layoutValueAxisLabels(
       [
-        { kind: 'value', axisId: 'price', role: 'marker', value: 18, background: '#0f0' },
-        { kind: 'value', axisId: 'price', role: 'tick', value: 18 },
-        tag(2),
+        box(10, { note: '04:59' }),
+        box(10.1, { background: '#29f' }),
+        box(10.2, { background: '#fa0' }),
       ],
-      valueColumn(200, 20, 180),
+      createValueAxisColumn(),
     )
-    const byRole = (role: ValueAxisLabel['role']) =>
-      placed.find((item) => item.label.role === role)?.center
-    // 单行 tag 半高 8，刻度是纯文字半高 6。
-    expect(byRole('marker')).toBe(180 - axisTagHeight(1) / 2)
-    expect(byRole('tick')).toBe(180 - 6)
-    expect(byRole('tag')).toBe(20 + axisTagHeight(1) / 2)
+    const intervals = boxIntervals(placed).sort((a, b) => a.top - b.top)
+    expect(intervals).toHaveLength(3)
+    for (let index = 1; index < intervals.length; index++) {
+      expect(intervals[index]!.top).toBeGreaterThanOrEqual(intervals[index - 1]!.bottom)
+    }
   })
 
-  it('时间轴刻度避开画布两端留白', () => {
-    const labels: AxisLabel[] = [
-      { kind: 'time', role: 'tick', index: 0, text: '0' },
-      { kind: 'time', role: 'tick', index: 10, text: '10' },
-    ]
-    const placed = layoutAxisLabels(labels, timeColumn(200))
-    expect(placed.map((item) => item.anchor)).toEqual([100])
+  it('同锚点的两个底色块围绕锚点对称分离', () => {
+    const placed = layoutValueAxisLabels([box(10), box(10)], createValueAxisColumn())
+    expect(boxCenters(placed)).toEqual([92, 108])
   })
 
-  it('时间轴色块宽度按文本估算并夹在可视区内', () => {
-    const placed = layoutAxisLabels(
-      [{ kind: 'time', role: 'marker', index: 0, text: '09:30:00', background: '#f00' }],
-      timeColumn(200),
+  it.each([
+    {
+      label: '顶部边界',
+      values: [0, 0.1, 0.2],
+      contentBottom: 200,
+      expected: [8, 24, 40],
+    },
+    {
+      label: '底部边界',
+      values: [19.8, 19.9, 20],
+      contentBottom: 200,
+      expected: [160, 176, 192],
+    },
+  ])('$label 夹紧后不塌缩重叠', ({ values, contentBottom, expected }) => {
+    const placed = layoutValueAxisLabels(
+      values.map((value) => box(value)),
+      createValueAxisColumn({ contentBottom }),
     )
-    const item = placed[0]!
-    expect(item.width).toBeGreaterThan(0)
-    expect(item.center).toBe(item.width / 2)
+    expect(boxCenters(placed)).toEqual(expected)
+  })
+
+  it('容量不足时保留离中线最近的标签并隐藏其余，不产生重叠', () => {
+    const placed = layoutValueAxisLabels(
+      [
+        box(0.1, { background: '#a00' }),
+        box(1, { background: '#0a0' }),
+        box(1.9, { background: '#00a' }),
+      ],
+      createValueAxisColumn({ contentBottom: 20 }),
+    )
+    expect(placed).toHaveLength(1)
+    expect(placed[0]?.box).toMatchObject({ color: '#0a0', y: 2, height: 16 })
+  })
+
+  it('纯文字刻度保留锚点，后绘的底色块可覆盖它', () => {
+    const placed = layoutValueAxisLabels([tick(10), box(10)], createValueAxisColumn())
+    const textLabel = placed.find((label) => label.box === null)
+    const boxLabel = placed.find((label) => label.box !== null)
+    expect(textLabel?.text[0]?.y).toBe(100)
+    expect(boxLabel?.box?.y).toBe(92)
+    expect(placed.indexOf(textLabel!)).toBeLessThan(placed.indexOf(boxLabel!))
+  })
+})
+
+describe('时间轴布局', () => {
+  it('刻度避开画布两端留白，底色块按文本宽度铺满轴高', () => {
+    const placed = layoutTimeAxisLabels(
+      [
+        { kind: 'time', index: 0, text: '0' },
+        { kind: 'time', index: 10, text: '10' },
+        { kind: 'time', index: 20, text: '20' },
+      ],
+      createTimeAxisColumn(),
+    )
+    expect(placed.map((label) => label.text[0]?.x)).toEqual([100])
+  })
+
+  it('时间轴底色块夹在可视区内并铺满轴高', () => {
+    const placed = layoutTimeAxisLabels([timeBox(0)], createTimeAxisColumn())
+    const label = placed[0]!
+    expect(label.box?.x).toBe(0)
+    expect(label.box?.y).toBe(0)
+    expect(label.box?.height).toBe(24)
+    expect(label.box?.width).toBeGreaterThan(0)
+    expect(label.text[0]?.y).toBe(12)
+  })
+
+  it('时间轴底色块按统一规则水平避让，不重叠且不越出可视区', () => {
+    const placed = layoutTimeAxisLabels(
+      [timeBox(15), timeBox(16), timeBox(17)],
+      createTimeAxisColumn(200),
+    )
+    const boxes = placed.flatMap((label) => (label.box === null ? [] : [label.box]))
+    expect(boxes).toHaveLength(3)
+    const sorted = [...boxes].sort((a, b) => a.x - b.x)
+    expect(sorted[0]!.x).toBeGreaterThanOrEqual(0)
+    expect(sorted[sorted.length - 1]!.x + sorted[sorted.length - 1]!.width).toBeLessThanOrEqual(200)
+    for (let index = 1; index < sorted.length; index++) {
+      expect(sorted[index]!.x).toBeGreaterThanOrEqual(sorted[index - 1]!.x + sorted[index - 1]!.width)
+    }
   })
 })

@@ -10,37 +10,31 @@ import {
 import { isValidPercentBase } from '@/engine/scale/index.js'
 import type { PaneAxisInfo } from '@/foundation/plugin/index.js'
 import { ScaleType } from '@/foundation/types/scaleType.js'
-import type { AxisColumnProjection } from '../types.js'
-
-/** 列的显示单位：'axis' 跟随轴语义（百分比 / 自定义格式），'raw' 始终显示原始价。 */
-type ValueColumnUnit = 'axis' | 'raw'
+import type { ValueAxisProjection } from '../types.js'
 
 /**
  * 构造值轴列的投影。
  *
  * @param axis 所属轴的坐标映射
  * @param spec 轴规格：精度下限与自定义格式
- * @param unit 显示单位
  * @returns 值 → 纵坐标与值 → 文本的列投影
  */
 export function createValueProjection(
   axis: PaneAxisInfo,
   spec: Pick<PaneAxisSpec, 'decimals' | 'format'>,
-  unit: ValueColumnUnit,
-): AxisColumnProjection {
+): ValueAxisProjection {
   const decimals = resolveAdaptiveDecimals(axis.getDisplayRange(), spec.decimals)
-  const percent = unit === 'axis' && axis.getScaleType() === ScaleType.Percent
+  const percent = axis.getScaleType() === ScaleType.Percent
   const base = (value: number): string => {
-    if (unit === 'axis' && spec.format) return spec.format(value)
+    if (spec.format) return spec.format(value)
     if (!percent) return formatScaleValue(value, decimals)
     if (!isValidPercentBase(axis.getBasePrice())) return '—'
     const pct = axis.toPercent(value)
     return `${pct >= 0 ? '+' : ''}${pct.toFixed(decimals)}%`
   }
   return {
-    kind: 'value',
     yFor: (value) => axis.priceToY(value),
-    textFor: (value, format) =>
+    textFor: (value: number, format?: Format) =>
       format === undefined ? base(value) : formatPlotValue(format, value),
   }
 }

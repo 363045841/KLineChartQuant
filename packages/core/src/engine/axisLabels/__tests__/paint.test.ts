@@ -1,14 +1,10 @@
-/** 轴列绘制：附注行（note）与主行的不透明度差异。 */
+/** 轴列绘制：布局结果中的附注行与主行同色，只降低不透明度。 */
 import { describe, expect, it, vi } from 'vitest'
 import { createMockCanvasContext } from '@/engine/__tests__/helpers/renderTestKit'
+import { layoutValueAxisLabels } from '../impl/layout.js'
 import { paintAxisLabels } from '../impl/paint.js'
 import type { ValueAxisLabel } from '../types.js'
-import { createValueAxisColumn as valueColumn } from './helpers.js'
-
-/** 最新价钉住标签：带底色，note 为收盘倒计时。 */
-function lastPrice(note?: string): ValueAxisLabel {
-  return { kind: 'value', axisId: 'price', role: 'marker', value: 10, background: '#f00', note }
-}
+import { createValueAxisColumn } from './helpers.js'
 
 /** 记录每次 fillText 的文本与绘制时的 globalAlpha。 */
 function recordPaintedTexts(ctx: ReturnType<typeof createMockCanvasContext>) {
@@ -20,24 +16,31 @@ function recordPaintedTexts(ctx: ReturnType<typeof createMockCanvasContext>) {
 }
 
 describe('paintAxisLabels', () => {
-  it('note 行与主行同色，只降低不透明度', () => {
+  it.each<{ label: string; note?: string; expected: Array<{ text: string; alpha: number }> }>([
+    {
+      label: '带附注的标签',
+      note: '04:59',
+      expected: [
+        { text: '10.00', alpha: 1 },
+        { text: '04:59', alpha: 0.7 },
+      ],
+    },
+    {
+      label: '单行标签',
+      expected: [{ text: '10.00', alpha: 1 }],
+    },
+  ])('$label', ({ note, expected }) => {
+    const label: ValueAxisLabel = {
+      kind: 'value',
+      axisId: 'price',
+      value: 10,
+      background: '#f00',
+      ...(note === undefined ? {} : { note }),
+    }
+    const column = createValueAxisColumn()
     const ctx = createMockCanvasContext()
     const painted = recordPaintedTexts(ctx)
-
-    paintAxisLabels(ctx, [lastPrice('04:59')], valueColumn())
-
-    expect(painted).toEqual([
-      { text: '10.00', alpha: 1 },
-      { text: '04:59', alpha: 0.7 },
-    ])
-  })
-
-  it('没有 note 的标签只有主行，保持不透明', () => {
-    const ctx = createMockCanvasContext()
-    const painted = recordPaintedTexts(ctx)
-
-    paintAxisLabels(ctx, [lastPrice()], valueColumn())
-
-    expect(painted).toEqual([{ text: '10.00', alpha: 1 }])
+    paintAxisLabels(ctx, layoutValueAxisLabels([label], column), column.dpr)
+    expect(painted).toEqual(expected)
   })
 })

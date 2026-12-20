@@ -4,7 +4,7 @@
  * 与标签共用绘制原语通道，不在轴画布上直写 Canvas 状态。
  */
 
-import type { AxisColumn } from '@/engine/axisLabels/index.js'
+import type { ValueAxisColumn } from '@/engine/axisLabels/index.js'
 import type { YAxisRange } from '@/foundation/plugin/types.js'
 import { primitiveSink } from '@/rendering/primitives/impl/paint.js'
 import type { PaintPrimitive } from '@/rendering/primitives/types.js'
@@ -19,7 +19,7 @@ import type { PaintPrimitive } from '@/rendering/primitives/types.js'
 export function paintAxisRanges(
   ctx: CanvasRenderingContext2D,
   ranges: ReadonlyArray<YAxisRange>,
-  column: Pick<AxisColumn, 'dpr' | 'width' | 'offsetX'>,
+  column: Pick<ValueAxisColumn, 'dpr' | 'width' | 'offsetX'>,
 ): void {
   const left = column.offsetX
   const right = left + column.width

@@ -49,16 +49,22 @@ import {
   scenePaintTarget,
 } from '../../../rendering/scene/types.js'
 import {
-  type AxisColumn,
   type AxisColumnPalette,
-  type AxisColumnProjection,
-  type AxisLabelScope,
+  type AxisLabelColors,
   type AxisLabelsFrame,
+  type TimeAxisColumn,
+  type TimeAxisLabel,
+  type TimeAxisLabelInput,
+  type ValueAxisColumn,
+  type ValueAxisLabel,
+  type ValueAxisLabelInput,
+  type ValueAxisProjection,
   collectAxisLabels,
   createValueProjection,
+  layoutTimeAxisLabels,
+  layoutValueAxisLabels,
   measureAxisLabels,
   paintAxisLabels,
-  TIME_AXIS,
 } from '../../axisLabels/index.js'
 import { estimateAxisWidths } from '../../axisWidth/impl/axisWidths.js'
 import type { KLinePositions, Viewport } from '../../chart/index.js'
@@ -1234,15 +1240,7 @@ export class ChartRenderer {
     if (!vp) return
     for (const r of this.deps.getPaneRenderers()) {
       r.clearText()
-      const {
-        mainCtx,
-        drawingCtx,
-        overlayCtx,
-        yAxisCtx,
-        yAxisOverlayCtx,
-        leftAxisCtx,
-        leftAxisOverlayCtx,
-      } = r.getContexts()
+      const { mainCtx, drawingCtx, overlayCtx, yAxisCtx, leftAxisCtx } = r.getContexts()
       const pane = r.getPane()
       mainCtx?.clearRect(0, 0, vp.plotWidth + 1, pane.height + 2 / vp.dpr)
       // 可见 GPU 表面不在 2D 上下文里，必须由后端显式清空。
@@ -1252,9 +1250,7 @@ export class ChartRenderer {
       drawingCtx?.clearRect(0, 0, vp.plotWidth + 1, pane.height + 2 / vp.dpr)
       overlayCtx?.clearRect(0, 0, vp.plotWidth + 1, pane.height + 2 / vp.dpr)
       clearAxisSurface(yAxisCtx, vp.dpr, pane.height)
-      clearAxisSurface(yAxisOverlayCtx, vp.dpr, pane.height)
       clearAxisSurface(leftAxisCtx, vp.dpr, pane.height)
-      clearAxisSurface(leftAxisOverlayCtx, vp.dpr, pane.height)
     }
     const xCtx = this.xAxisCtx
     if (xCtx) {
@@ -1326,17 +1322,12 @@ export class ChartRenderer {
         const pane = renderer.getPane()
         return pane.axes.map((axis) => {
           const projection = this.valueProjection(pane, axis.axisId)
-          const axisLabels = labels.forAxis(axis.axisId)
-          const staticLabels = axisLabels.filter((label) => label.role !== 'marker')
+          const axisLabels = labels.values(axis.axisId)
           return {
             axisId: axis.axisId,
             paneId: pane.id,
             side: axis.side,
-            staticWidth: measureAxisLabels(staticLabels, projection),
-            overlayWidth: measureAxisLabels(
-              axisLabels.filter((label) => label.role === 'marker'),
-              projection,
-            ),
+            width: measureAxisLabels(axisLabels, projection),
           }
         })
       }),
@@ -1351,40 +1342,22 @@ export class ChartRenderer {
       const contexts = renderer.getContexts()
       // 区间带与时间轴同源：读本帧已合并的上下文数据，拖拽中的会话层也在其中。
       const ranges = this.paneCtxMap.get(pane.id)?.yAxisRanges ?? []
-      for (const target of [
-        contexts.yAxisCtx,
-        contexts.yAxisOverlayCtx,
-        contexts.leftAxisCtx,
-        contexts.leftAxisOverlayCtx,
-      ]) {
+      for (const target of [contexts.yAxisCtx, contexts.leftAxisCtx]) {
         if (target) clearAxisSurface(target, vp.dpr, pane.height)
       }
       for (const axis of pane.axes) {
         if (pane.axisLayout[axis.axisId] === undefined) continue
-        const column = this.createValueColumn(pane, axis.axisId, vp.dpr)
-        const axisLabels = labels.forAxis(axis.axisId)
         const baseCtx = axis.side === 'left' ? contexts.leftAxisCtx : contexts.yAxisCtx
-        const overlayCtx =
-          axis.side === 'left' ? contexts.leftAxisOverlayCtx : contexts.yAxisOverlayCtx
-        // 选中图元的区间带铺在静态层，标签随后覆盖其上。
-        if (baseCtx) {
-          paintAxisRanges(
-            baseCtx,
-            ranges.filter((range) => range.axisId === axis.axisId),
-            column,
-          )
-          paintAxisLabels(
-            baseCtx,
-            axisLabels.filter((label) => label.role !== 'marker'),
-            column,
-          )
-        }
-        if (overlayCtx)
-          paintAxisLabels(
-            overlayCtx,
-            axisLabels.filter((label) => label.role === 'marker'),
-            column,
-          )
+        if (!baseCtx) continue
+        const column = this.createValueColumn(pane, axis.axisId, vp.dpr)
+        // 选中图元的区间带铺在底层，整列标签随后按同一份布局覆盖其上。
+        paintAxisRanges(
+          baseCtx,
+          ranges.filter((range) => range.axisId === axis.axisId),
+          column,
+        )
+        const placed = layoutValueAxisLabels(labels.values(axis.axisId), column)
+        paintAxisLabels(baseCtx, placed, column.dpr)
       }
     }
   }
@@ -1404,15 +1377,8 @@ export class ChartRenderer {
   }
 
   /** 值轴的文本与坐标投影：轴宽估算与绘制共用。 */
-  private valueProjection(
-    pane: PaneLayout,
-    axisId: string,
-  ): AxisColumnProjection & { readonly kind: 'value' } {
-    return createValueProjection(
-      pane.axis(axisId),
-      this.axisSpec(pane, axisId),
-      'axis',
-    ) as AxisColumnProjection & { readonly kind: 'value' }
+  private valueProjection(pane: PaneLayout, axisId: string): ValueAxisProjection {
+    return createValueProjection(pane.axis(axisId), this.axisSpec(pane, axisId))
   }
 
   /**
@@ -1422,17 +1388,16 @@ export class ChartRenderer {
    * @param axisId 轴身份
    * @param dpr 设备像素比
    */
-  private createValueColumn(pane: PaneLayout, axisId: string, dpr: number): AxisColumn {
+  private createValueColumn(pane: PaneLayout, axisId: string, dpr: number): ValueAxisColumn {
     const layout = pane.axisLayout[axisId]
     const axis = pane.axis(axisId)
     return {
       dpr,
       width: layout?.width ?? 0,
-      height: pane.height,
       contentTop: axis.getContentTop(),
       contentBottom: axis.getContentBottom(),
       offsetX: layout?.left ?? 0,
-      projection: createValueProjection(axis, this.axisSpec(pane, axisId), 'axis'),
+      projection: createValueProjection(axis, this.axisSpec(pane, axisId)),
       palette: this.axisPalette(),
     }
   }
@@ -1445,6 +1410,20 @@ export class ChartRenderer {
       this.getSettings().colorPresetSettings,
     )
     return { text: colors.text.secondary, onBackground: colors.label.text }
+  }
+
+  /** 标签来源使用的主题色；一帧只解析一次，来源不再各自读主题。 */
+  private axisLabelColors(): AxisLabelColors {
+    const colors = resolveThemeColors(
+      this.deps.theme$.peek(),
+      this.getSettings().isAsiaMarket,
+      this.getSettings().colorPresetSettings,
+    )
+    return {
+      crosshairBackground: colors.crosshairLabelBg,
+      upBackground: colors.candleUpBody,
+      downBackground: colors.candleDownBody,
+    }
   }
 
   /** 非缓存帧把收集阶段算好的范围投影到运行时轴，不做决策或回写。 */
@@ -1557,9 +1536,7 @@ export class ChartRenderer {
       indicatorStateReader: frame.indicatorStateReader,
       crosshairIndex: this.deps.getInteraction().getCrosshairIndex(),
       yAxisCtx: optional(contexts.yAxisCtx),
-      yAxisOverlayCtx: optional(contexts.yAxisOverlayCtx),
       leftAxisCtx: optional(contexts.leftAxisCtx),
-      leftAxisOverlayCtx: optional(contexts.leftAxisOverlayCtx),
       zoomLevel: this.deps.viewport.readonly.projected.peek()?.level,
       zoomLevelCount: this.deps.options.readonly.options.peek().zoomLevelCount,
       viewport: {
@@ -1803,7 +1780,15 @@ export class ChartRenderer {
     // 本帧所有 pane 的绘制输入；全部 pane 构建完成后再一次性交给 Scene。
     const framePanes: Array<FramePaint & { paneId: string }> = []
     const legendContexts: RenderContext[] = []
-    const scopes: AxisLabelScope[] = []
+    const valueLabelInputs: ValueAxisLabelInput[] = []
+    const timeDrawingLabels: TimeAxisLabel[] = []
+    const labelColors = this.axisLabelColors()
+    const interaction = this.deps.getInteraction()
+    const crosshairPos = interaction.crosshairPos
+    const crosshairIndex = interaction.crosshairIndex
+    const hasCrosshair = crosshairPos !== null && crosshairIndex !== null
+    const crosshairY = hasCrosshair ? crosshairPos.y : null
+    let timeContext: RenderContext | null = null
 
     // 遍历主图 pane 和所有子图 pane，每个 pane 有一组独立 canvas 以及对应更新级别（main/overlay）
     for (const renderer of this.deps.getPaneRenderers()) {
@@ -1865,7 +1850,26 @@ export class ChartRenderer {
       context.yAxisTicks = pane.axes.flatMap((axis) => [...(axisTicks.get(axis.axisId) ?? [])])
 
       this.paneCtxMap.set(pane.id, context)
-      scopes.push(this.createAxisLabelScope(frame, context, axisTicks))
+      const drawingLabels = resolveDrawingLabels(
+        context.drawingProjection,
+        context.sessionDrawingProjection,
+      )
+      const valueDrawingLabels: ValueAxisLabel[] = []
+      for (const label of drawingLabels) {
+        if (label.kind === 'value') valueDrawingLabels.push(label)
+        else timeDrawingLabels.push(label)
+      }
+      valueLabelInputs.push(
+        this.createValueLabelInput(
+          frame,
+          context,
+          axisTicks,
+          valueDrawingLabels,
+          crosshairY,
+          labelColors,
+        ),
+      )
+      if (timeContext === null) timeContext = context
       legendContexts.push(context)
 
       this.enqueuePanePaint(
@@ -1883,7 +1887,18 @@ export class ChartRenderer {
     this.scene.paint({ panes: framePanes })
     this.paintedDrawingVersion = drawingVersion
 
-    const labels = collectAxisLabels(scopes)
+    const labels = collectAxisLabels(
+      valueLabelInputs,
+      timeContext === null
+        ? null
+        : this.createTimeLabelInput(
+            frame,
+            timeContext,
+            hasCrosshair ? crosshairIndex : null,
+            timeDrawingLabels,
+            labelColors,
+          ),
+    )
     this.commitAxisLabelWidths(labels, vp)
 
     this.deps.projectLegendFrame(legendContexts)
@@ -1891,54 +1906,70 @@ export class ChartRenderer {
   }
 
   /**
-   * 构造单个 Pane 的标签收集输入。
+   * 构造单个 Pane 的值轴标签输入。
    *
-   * 十字线是整帧唯一的指针位置；是否出价签由活动 Pane 决定，
-   * 因此每个 Pane 都拿到同一份位置，不在这里裁剪。
-   *
-   * @param frame 本帧几何
+   * @param frame 本帧几何与帧级数据
    * @param context 该 Pane 的渲染上下文
+   * @param axisTicks 本帧每轴刻度
+   * @param drawingLabels 本 Pane 的值轴绘图标签
+   * @param crosshairY 指针纵坐标；无指针时为 null
+   * @param colors 本帧标签主题色
    */
-  private createAxisLabelScope(
+  private createValueLabelInput(
     frame: FrameContext,
     context: RenderContext,
     axisTicks: ReadonlyMap<string, readonly YAxisTick[]>,
-  ): AxisLabelScope {
-    const interaction = this.deps.getInteraction()
+    drawingLabels: readonly ValueAxisLabel[],
+    crosshairY: number | null,
+    colors: AxisLabelColors,
+  ): ValueAxisLabelInput {
     const pane = context.pane
-    const pos = interaction.crosshairPos
-    const index = interaction.crosshairIndex
-    const active = interaction.activePaneId === pane.id
     return {
       pane,
       axes: this.deps.getIndicatorManager().getAxesInPane(pane.id),
       axisTicks,
       data: frame.data,
-      visibleRange: frame.range,
       dataView: context.dataView,
+      visibleRange: frame.range,
+      indicatorState: frame.indicatorStateReader,
+      crosshairY,
+      active: this.deps.getInteraction().activePaneId === pane.id,
+      drawingLabels,
+      countdown: frame.countdown.text,
+      colors,
+    }
+  }
+
+  /**
+   * 构造整帧唯一的时间轴标签输入。
+   *
+   * @param frame 本帧几何与帧级数据
+   * @param context 主 Pane 上下文，提供帧坐标换算
+   * @param crosshairIndex 指针逻辑槽位；无指针时为 null
+   * @param drawingLabels 全部 Pane 的时间轴绘图标签
+   * @param colors 本帧标签主题色
+   */
+  private createTimeLabelInput(
+    frame: FrameContext,
+    context: RenderContext,
+    crosshairIndex: number | null,
+    drawingLabels: readonly TimeAxisLabel[],
+    colors: AxisLabelColors,
+  ): TimeAxisLabelInput {
+    return {
       period: context.period,
-      timeFormatter: context.displayTimeFormatter,
+      data: frame.data,
+      dataView: context.dataView,
       marketSession: context.marketSession,
+      timeFormatter: context.displayTimeFormatter,
       timeTicks: frame.timeTicks,
-      timeShareGeometry: optional(frame.timeShareGeometry),
+      timeShareGeometry: frame.timeShareGeometry,
       timeAxisWidth: frame.vp.plotWidth,
       worldXToLogical: (worldX) => context.coordinates.xToLogical(worldX - context.scrollLeft),
-      // 十字线整帧唯一；价签是否出现由活动 Pane 决定。
-      crosshair: pos && index !== null ? { y: pos.y, index } : null,
-      active,
-      logicalToTime: (logical) => context.coordinates.logicalToTime(logical),
-      indicatorState: frame.indicatorStateReader,
-      // 拖动期间被拖图元只存在于会话投影，两者的标签在边界合并。
-      drawingLabels: resolveDrawingLabels(
-        context.drawingProjection,
-        context.sessionDrawingProjection,
-      ),
-      theme: {
-        theme: context.theme,
-        isAsiaMarket: context.isAsiaMarket,
-        colorPresetSettings: context.colorPresetSettings,
-      },
-      countdown: frame.countdown.text,
+      logicalToTime: (index) => context.coordinates.logicalToTime(index),
+      crosshairIndex,
+      drawingLabels,
+      crosshairBackground: colors.crosshairBackground,
     }
   }
 
@@ -1946,7 +1977,7 @@ export class ChartRenderer {
    * 在同一次绘制中提交时间轴尺寸与内容，避免 ResizeObserver 提前清空画布。
    *
    * @param frame 本帧几何
-   * @param labels 本帧标签快照；时间轴取 TIME_AXIS 分桶
+   * @param labels 本帧标签快照；时间轴直接消费 {@link AxisLabelsFrame.times}
    * @param sharedXAxisRanges 本帧时间范围带
    */
   private renderXAxis(
@@ -1983,22 +2014,15 @@ export class ChartRenderer {
       dataView: this.deps.dataView$.peek(),
       priceAxis: { priceToY: () => 0, yToPrice: () => 0 },
     })
-    paintTimeAxis(
-      ctx,
-      labels.forAxis(TIME_AXIS),
-      {
-        dpr: vp.dpr,
-        width: vp.plotWidth,
-        height: opt.bottomAxisHeight,
-        contentTop: 0,
-        contentBottom: opt.bottomAxisHeight,
-        offsetX: 0,
-        projection: { kind: 'time', xFor: (index) => coordinates.logicalToX(index) ?? Number.NaN },
-        palette: this.axisPalette(),
-      },
-      sharedXAxisRanges,
-      vp.scrollLeft,
-    )
+    const column: TimeAxisColumn = {
+      dpr: vp.dpr,
+      width: vp.plotWidth,
+      height: opt.bottomAxisHeight,
+      projection: { xFor: (index) => coordinates.logicalToX(index) ?? Number.NaN },
+      palette: this.axisPalette(),
+    }
+    const placed = layoutTimeAxisLabels(labels.times(), column)
+    paintTimeAxis(ctx, placed, column, sharedXAxisRanges, vp.scrollLeft)
   }
 
   /** 在成功绘制后缓存主层几何，供下一帧 Overlay 复用。 */

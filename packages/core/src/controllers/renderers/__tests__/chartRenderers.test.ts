@@ -208,7 +208,7 @@ describe('public chart renderer access', () => {
     expect(controller.axes.bindingFor(indicatorId).axisId).toBe(price.axisId)
     const captured = controller.captureFrame(() => {
       const canvas =
-        containers[containers.length - 1]!.querySelector<HTMLCanvasElement>('.right-axis-overlay')!
+        containers[containers.length - 1]!.querySelector<HTMLCanvasElement>('.right-axis')!
       const context = canvas.getContext('2d')!
       const latest = vi.mocked(context.fillText).mock.calls.filter(([text]) => text === '12.00')
       expect(latest.length).toBeGreaterThan(0)

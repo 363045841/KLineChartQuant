@@ -44,7 +44,7 @@ export function estimateAxisWidths(frame: AxisWidthFrame): AxisWidths {
   const byAxis: Record<string, number> = {}
   const byPane = new Map<string, { left: number; right: number }>()
   for (const axis of frame.axes) {
-    const width = Math.max(axis.staticWidth, axis.overlayWidth)
+    const width = axis.width
     byAxis[axis.axisId] = width
     const bucket = byPane.get(axis.paneId) ?? { left: 0, right: 0 }
     bucket[axis.side] += width

@@ -181,7 +181,6 @@ function pushPriceAxisLabel(
   output.axisLabels.push({
     kind: 'value',
     axisId,
-    role: 'tag',
     value: price,
     background: color,
   })
@@ -194,7 +193,7 @@ function pushTimeAxisLabel(
   color: string,
   output: MutableDrawingFrameProjection,
 ): void {
-  output.axisLabels.push({ kind: 'time', role: 'tag', index, text, background: color })
+  output.axisLabels.push({ kind: 'time', index, text, background: color })
 }
 
 /** 价格标签与时间标签共用同一锚点可见性判断；时间文本与画布坐标共用帧快照规则。 */

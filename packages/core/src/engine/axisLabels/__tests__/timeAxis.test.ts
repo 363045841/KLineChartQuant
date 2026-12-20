@@ -1,24 +1,32 @@
-/** 时间轴来源：刻度与十字线签完全消费帧坐标，并按周期与市场时段格式化。 */
+/** 时间轴标签收集：刻度与十字线签消费帧坐标，并按周期与市场时段格式化。 */
 import { describe, expect, it } from 'vitest'
 import { createMockRenderContext } from '@/engine/__tests__/helpers/renderTestKit'
 import { createDailyBars } from '@/engine/renderers/__tests__/helpers/dailyBarsTestKit'
 import { createTimeFormatter } from '@/foundation/time/index'
 import type { KLineData } from '@/foundation/types/price'
 import { HK_MARKET_SESSION } from '@/foundation/utils/sessionTimeLabels'
-import { collectAxisLabels, TIME_AXIS } from '../index.js'
-import type { AxisLabel } from '../types.js'
-import { createLabelScope, crosshairTimeText, timeTickTexts } from './helpers.js'
+import { collectAxisLabels } from '../index.js'
+import type { TimeAxisLabel } from '../types.js'
+import {
+  createTimeLabelInput,
+  crosshairTimeText,
+  TEST_COLORS,
+  timeTickTexts,
+} from './helpers.js'
 
 const DATA_LENGTH = 100
 const FIRST_BAR_TS = Date.UTC(2025, 9, 23)
 const formatter = createTimeFormatter('UTC')
 
-/** 收集时间轴标签，只取时间轴分桶。 */
+/** 收集时间轴标签；无值轴输入。 */
 function collectTimeLabels(
   context: ReturnType<typeof createMockRenderContext>,
-  crosshair: { y: number; index: number } | null = null,
-): readonly AxisLabel[] {
-  return collectAxisLabels([createLabelScope(context, { crosshair })]).forAxis(TIME_AXIS)
+  crosshairIndex: number | null = null,
+): readonly TimeAxisLabel[] {
+  return collectAxisLabels(
+    [],
+    createTimeLabelInput(context, { crosshairIndex }),
+  ).times()
 }
 
 /** 每日一根、常规槽距一天；中心点与 4px 柱宽 + 2px 间隙的槽位网格一致。 */
@@ -68,7 +76,7 @@ function intradayContext(options: {
   })
 }
 
-describe('时间轴刻度消费帧坐标', () => {
+describe('时间轴刻度', () => {
   it.each([
     {
       label: '未来月界',
@@ -86,8 +94,9 @@ describe('时间轴刻度消费帧坐标', () => {
       expected: ['6月', '7月', '8月', '9月'],
     },
   ])('$label 显示推导日期', ({ context, expected }) => {
-    const texts = timeTickTexts(collectTimeLabels(context()))
-    expect(texts.slice(0, expected.length)).toEqual(expected)
+    expect(timeTickTexts(collectTimeLabels(context())).slice(0, expected.length)).toEqual(
+      expected,
+    )
   })
 
   it.each([
@@ -95,9 +104,12 @@ describe('时间轴刻度消费帧坐标', () => {
     { label: '过去槽位', index: -10 },
   ])('$label 的十字线签使用推导日期', ({ index }) => {
     const context = dailyContext({ start: 90, end: 120 })
-    const labels = collectTimeLabels(context, { y: 12, index })
     const timestamp = context.coordinates.logicalToTime(index)!
+    const labels = collectTimeLabels(context, index)
     expect(crosshairTimeText(labels)).toBe(formatter.formatDateWithWeekday(timestamp))
+    expect(labels.find((label) => label.background !== undefined)?.background).toBe(
+      TEST_COLORS.crosshairBackground,
+    )
   })
 
   it('小时级刻度按日界显示日期且不补时分', () => {
@@ -116,13 +128,11 @@ describe('时间轴刻度消费帧坐标', () => {
   it('日内十字线签在日期后补齐时分', () => {
     const context = intradayContext({ period: '5', stepMs: 5 * 60 * 1000, count: 12 })
     const timestamp = context.coordinates.logicalToTime(5)!
-    expect(crosshairTimeText(collectTimeLabels(context, { y: 12, index: 5 }))).toBe(
+    expect(crosshairTimeText(collectTimeLabels(context, 5))).toBe(
       formatter.formatDateTimeWithWeekday(timestamp),
     )
   })
-})
 
-describe('时间轴市场时段', () => {
   it('分时按活动市场时段出标签', () => {
     const context = createMockRenderContext({
       data: [
@@ -149,10 +159,24 @@ describe('时间轴市场时段', () => {
       period: 'timeshare',
       marketSession: HK_MARKET_SESSION,
     })
-
     const texts = timeTickTexts(collectTimeLabels(context))
     expect(texts).toContain('09:30')
     expect(texts).toContain('16:00')
     expect(texts).not.toContain('15:00')
+  })
+
+  it('绘图时间标签与十字线签进入同一时间桶', () => {
+    const context = dailyContext({ start: 0, end: 10 })
+    const labels = collectAxisLabels(
+      [],
+      createTimeLabelInput(context, {
+        crosshairIndex: 5,
+        drawingLabels: [{ kind: 'time', index: 3, text: '10-26', background: '#29f' }],
+      }),
+    ).times()
+    const boxes = labels.filter((label) => label.background !== undefined)
+    expect(boxes).toHaveLength(2)
+    expect(boxes[0]).toMatchObject({ text: '10-26', background: '#29f' })
+    expect(boxes[1]).toMatchObject({ background: TEST_COLORS.crosshairBackground })
   })
 })

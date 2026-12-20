@@ -12,7 +12,6 @@ function projection(axisLabels: readonly AxisLabel[]): DrawingFrameProjection {
 const dragLabel: AxisLabel = {
   kind: 'value',
   axisId: 'price',
-  role: 'tag',
   value: 42,
   background: '#2962ff',
 }

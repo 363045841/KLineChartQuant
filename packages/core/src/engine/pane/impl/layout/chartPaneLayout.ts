@@ -84,31 +84,14 @@ export class ChartPaneLayout {
     return changed
   }
 
-  private createAxisCanvas(
-    spec: PaneSpec,
-    side: 'left' | 'right',
-    kind: 'base' | 'overlay' = 'base',
-  ): HTMLCanvasElement {
+  private createAxisCanvas(spec: PaneSpec, side: 'left' | 'right'): HTMLCanvasElement {
     const canvas = document.createElement('canvas')
     const isRight = side === 'right'
-    const isOverlay = kind === 'overlay'
-    canvas.id = `${spec.id}-${side}Axis${isOverlay ? 'Overlay' : ''}`
-    canvas.className = isRight
-      ? isOverlay
-        ? 'right-axis-overlay'
-        : 'right-axis'
-      : isOverlay
-        ? 'left-axis-overlay'
-        : 'left-axis'
+    canvas.id = `${spec.id}-${side}Axis`
+    canvas.className = isRight ? 'right-axis' : 'left-axis'
     canvas.style.position = 'absolute'
     canvas.style.left = '0'
-    if (isOverlay) {
-      canvas.style.pointerEvents = 'none'
-      canvas.style.backgroundColor = 'transparent'
-      canvas.style.zIndex = '1'
-    } else {
-      canvas.style.zIndex = '0'
-    }
+    canvas.style.zIndex = '0'
     return canvas
   }
 
@@ -146,16 +129,12 @@ export class ChartPaneLayout {
         overlayCanvas.before(drawingCanvas)
         return drawingCanvas
       },
-      createLeftAxisCanvases: () => {
-        const base = this.createAxisCanvas(spec, 'left')
-        const overlay = this.createAxisCanvas(spec, 'left', 'overlay')
+      createLeftAxisCanvas: () => {
+        const canvas = this.createAxisCanvas(spec, 'left')
         const host = leftAxisHost ?? this.deps.getDom().canvasLayer
-        // 与右侧共用 createAxisCanvas 的层序：静态 0、动态 1，Vue 轴控件层在其上。
-        for (const canvas of [base, overlay]) {
-          canvas.style.pointerEvents = 'none'
-          host.appendChild(canvas)
-        }
-        return { base, overlay }
+        canvas.style.pointerEvents = 'none'
+        host.appendChild(canvas)
+        return canvas
       },
     }
   }
@@ -181,8 +160,7 @@ export class ChartPaneLayout {
 
       const mainCanvas = document.createElement('canvas')
       const overlayCanvas = document.createElement('canvas')
-      const yAxisCanvas = this.createAxisCanvas(spec, 'right', 'base')
-      const yAxisOverlayCanvas = this.createAxisCanvas(spec, 'right', 'overlay')
+      const yAxisCanvas = this.createAxisCanvas(spec, 'right')
 
       mainCanvas.id = `${spec.id}-main`
       mainCanvas.className = 'main-canvas'
@@ -201,7 +179,7 @@ export class ChartPaneLayout {
       overlayCanvas.style.zIndex = String(SCENE_TARGET_Z.overlay)
 
       return new PaneRenderer(
-        { mainCanvas, overlayCanvas, yAxisCanvas, yAxisOverlayCanvas },
+        { mainCanvas, overlayCanvas, yAxisCanvas },
         pane,
         {
           rightAxisWidth: this.deps.getOption().rightAxisWidth,
@@ -241,7 +219,7 @@ export class ChartPaneLayout {
       rightAxisLayer,
       this.paneRenderers.flatMap((renderer) => {
         const dom = renderer.getDom()
-        return [dom.yAxisCanvas, dom.yAxisOverlayCanvas]
+        return [dom.yAxisCanvas]
       }),
     )
   }
@@ -305,7 +283,6 @@ export class ChartPaneLayout {
       this.syncLeftAxis(renderer)
       const domEls = renderer.getDom()
       domEls.yAxisCanvas.style.left = '0px'
-      domEls.yAxisOverlayCanvas.style.left = '0px'
 
       y += h + gap
     }

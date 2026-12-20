@@ -10,9 +10,7 @@ function createDom() {
     drawingCanvas: document.createElement('canvas'),
     overlayCanvas: document.createElement('canvas'),
     yAxisCanvas: document.createElement('canvas'),
-    yAxisOverlayCanvas: document.createElement('canvas'),
     leftYAxisCanvas: document.createElement('canvas'),
-    leftYAxisOverlayCanvas: document.createElement('canvas'),
   }
 }
 
@@ -74,7 +72,6 @@ describe('PaneRenderer resize DPR mapping', () => {
     renderer.resize(500, 240, 2)
     expect(dom.leftYAxisCanvas.width).toBe(120)
     expect(dom.leftYAxisCanvas.style.width).toBe('60px')
-    expect(dom.leftYAxisOverlayCanvas.width).toBe(120)
     expect(dom.leftYAxisCanvas.height).toBe(480)
   })
 
@@ -101,9 +98,6 @@ describe('PaneRenderer resize DPR mapping', () => {
     expect(dom.drawingCanvas.height).toBe(dom.mainCanvas.height)
     expect(dom.drawingCanvas.style.width).toBe('500px')
     expect(dom.drawingCanvas.style.height).toBe('240px')
-    // yAxis overlay matches yAxis base
-    expect(dom.yAxisOverlayCanvas.width).toBe(dom.yAxisCanvas.width)
-    expect(dom.yAxisOverlayCanvas.height).toBe(dom.yAxisCanvas.height)
   })
 
   it('uses (rightAxisWidth + priceLabelWidth) for yAxis physical width when no parent width is available', () => {
@@ -122,8 +116,6 @@ describe('PaneRenderer resize DPR mapping', () => {
     expect(dom.yAxisCanvas.height).toBe(Math.round(200 * 1.5))
     expect(dom.yAxisCanvas.style.width).toBe('170px')
     expect(dom.yAxisCanvas.style.height).toBe('200px')
-    expect(dom.yAxisOverlayCanvas.width).toBe(dom.yAxisCanvas.width)
-    expect(dom.yAxisOverlayCanvas.height).toBe(dom.yAxisCanvas.height)
   })
 
   it('uses the committed axis columns for yAxis canvas width, ignoring the parent clientWidth', () => {
@@ -135,7 +127,6 @@ describe('PaneRenderer resize DPR mapping', () => {
 
     const dom = createDom()
     host.appendChild(dom.yAxisCanvas)
-    host.appendChild(dom.yAxisOverlayCanvas)
 
     const pane = new Pane('main')
     pane.setAxisColumns([{ axisId: 'main', side: 'right', left: 0, width: 48 }], 0, 48)
@@ -152,6 +143,5 @@ describe('PaneRenderer resize DPR mapping', () => {
     expect(dom.yAxisCanvas.height).toBe(Math.round(200 * 1.5))
     expect(dom.yAxisCanvas.style.width).toBe('48px')
     expect(dom.yAxisCanvas.style.height).toBe('200px')
-    expect(dom.yAxisOverlayCanvas.width).toBe(dom.yAxisCanvas.width)
   })
 })

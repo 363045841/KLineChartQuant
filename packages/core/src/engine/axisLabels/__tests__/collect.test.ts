@@ -1,5 +1,4 @@
-/** 标签收集：每个来源只声明对象与值，轴归属由对象绑定解析。 */
-
+/** 值轴标签收集：各来源只声明语义，轴归属经 Pane 校验后分桶。 */
 import type { Plot } from '@363045841yyt/klinechart-plot-contracts'
 import { describe, expect, it } from 'vitest'
 import {
@@ -11,8 +10,8 @@ import type { PaneAxisSpec } from '@/engine/pane/axisTypes'
 import type { PlotRenderState } from '@/engine/plots/types'
 import { ScaleType } from '@/foundation/types/scaleType'
 import { collectAxisLabels } from '../index.js'
-import type { AxisLabel } from '../types.js'
-import { createLabelScope } from './helpers.js'
+import type { ValueAxisLabel } from '../types.js'
+import { createValueLabelInput, TEST_COLORS } from './helpers.js'
 
 const PRICE_AXIS: PaneAxisSpec = {
   paneId: 'main',
@@ -61,84 +60,81 @@ function linePlot(values: ReadonlyArray<number>, extra: Record<string, unknown> 
   }
 }
 
-/** 以状态读取器收集当前轴的标签。 */
-function collect(
-  axes: readonly PaneAxisSpec[],
-  state: unknown,
-  overrides: Parameters<typeof createLabelScope>[1] = {},
-): readonly AxisLabel[] {
+/** 构造值轴标签输入并收集指定轴的标签。 */
+function collectValue(
+  input: Partial<Parameters<typeof createValueLabelInput>[1]> = {},
+  contextOverrides: Parameters<typeof createMockRenderContext>[0] = {},
+): readonly ValueAxisLabel[] {
+  const axes = input.axes ?? [PRICE_AXIS]
   const context = createMockRenderContext({
     pane: { axisIds: axes.map((axis) => axis.axisId) },
     data: createKLineData(3),
+    ...contextOverrides,
   })
-  const scope = createLabelScope(context, {
-    axes,
-    indicatorState: createMockStateReader('ema', state),
-    ...overrides,
-  })
-  return collectAxisLabels([scope]).forAxis(axes[0]!.axisId)
+  return collectAxisLabels([createValueLabelInput(context, { axes, ...input })], null).values(
+    axes[0]!.axisId,
+  )
 }
 
-describe('collectAxisLabels', () => {
-  it('可见窗口内取最右侧的有效值，颜色与格式跟随该点', () => {
-    const labels = collect(
-      [PRICE_AXIS],
-      plotState({
-        plots: [
-          linePlot([1, 2], {
-            format: 'volume',
-            data: [
-              { value: 1, color: '#ff0000' },
-              { value: 2, color: '#00ff00' },
-            ],
-          }),
-        ],
-      }),
-    )
-    expect(labels).toHaveLength(1)
-    expect(labels[0]).toMatchObject({
-      kind: 'value',
-      axisId: 'price',
-      role: 'tag',
-      value: 2,
-      format: 'volume',
-      background: '#00ff00',
+describe('指标输出标签', () => {
+  it('取可见窗口最右侧有效值，格式与颜色跟随该点', () => {
+    const labels = collectValue({
+      indicatorState: createMockStateReader(
+        'ema',
+        plotState({
+          plots: [
+            linePlot([1, 2], {
+              format: 'volume',
+              data: [
+                { value: 1, color: '#ff0000' },
+                { value: 2, color: '#00ff00' },
+              ],
+            }),
+          ],
+        }),
+      ),
     })
+    expect(labels).toEqual([
+      {
+        kind: 'value',
+        axisId: 'price',
+        value: 2,
+        format: 'volume',
+        background: '#00ff00',
+      },
+    ])
   })
 
   it.each<{
     label: string
     plot: Plot
     visibleRange: { start: number; end: number }
-    value: number | null
+    expected: number[]
   }>([
     {
       label: '最新值在窗口外时取窗口内最右值',
       plot: linePlot([1, 2, 3]),
       visibleRange: { start: 0, end: 2 },
-      value: 2,
+      expected: [2],
     },
     {
       label: '窗口内全为空值时不产出标签',
       plot: linePlot([Number.NaN, Number.NaN, 5]),
       visibleRange: { start: 0, end: 2 },
-      value: null,
+      expected: [],
     },
     {
       label: '正位移把点推入未来槽位时按显示下标取右端',
       plot: linePlot([1, 2], { offset: 1 }),
       visibleRange: { start: 0, end: 3 },
-      value: 2,
+      expected: [2],
     },
-  ])('$label', ({ plot, visibleRange, value }) => {
-    const labels = collect([PRICE_AXIS], plotState({ plots: [plot] }), { visibleRange })
-    expect(labels.map((label) => (label.kind === 'value' ? label.value : null))).toEqual(
-      value === null ? [] : [value],
-    )
-  })
-
-  it('全空输出不产出标签', () => {
-    expect(collect([PRICE_AXIS], plotState({ plots: [linePlot([Number.NaN])] }))).toHaveLength(0)
+  ])('$label', ({ plot, visibleRange, expected }) => {
+    const labels = collectValue({
+      visibleRange,
+      indicatorState: createMockStateReader('ema', plotState({ plots: [plot] })),
+    })
+    expect(labels.map((label) => label.value)).toEqual(expected)
   })
 
   it.each<{ label: string; plot: Plot }>([
@@ -168,66 +164,110 @@ describe('collectAxisLabels', () => {
       },
     },
   ])('$label 不产出轴标签', ({ plot }) => {
-    expect(collect([PRICE_AXIS], plotState({ plots: [plot] }))).toHaveLength(0)
+    expect(
+      collectValue({
+        indicatorState: createMockStateReader('ema', plotState({ plots: [plot] })),
+      }),
+    ).toEqual([])
   })
 
-  it('指标参考线同样产出标签', () => {
-    const labels = collect(
-      [PRICE_AXIS],
-      plotState({ guides: [{ value: 12.5, color: '#f00', dash: [], width: 1 }] }),
+  it('参考线与数值输出共用同一分桶', () => {
+    const labels = collectValue({
+      indicatorState: createMockStateReader(
+        'ema',
+        plotState({
+          plots: [linePlot([1, 2])],
+          guides: [{ value: 12.5, color: '#f00', dash: [], width: 1 }],
+        }),
+      ),
+    })
+    expect(labels.map((label) => label.value)).toEqual([2, 12.5])
+  })
+})
+
+describe('最新价与十字线标签', () => {
+  it('最新价带倒计时第二行并按涨跌取色', () => {
+    const labels = collectValue(
+      {
+        axes: [{ ...PRICE_AXIS, isPriceSeries: true, objectIds: [] }],
+        countdown: '05:00',
+      },
+      {
+        data: [
+          { timestamp: 1, open: 10, high: 11, low: 9, close: 10, volume: 1 },
+          { timestamp: 2, open: 10, high: 12, low: 9, close: 11, volume: 1 },
+        ],
+      },
     )
-    expect(labels.map((label) => (label.kind === 'value' ? label.value : null))).toContain(12.5)
+    expect(labels).toEqual([
+      {
+        kind: 'value',
+        axisId: 'price',
+        value: 11,
+        background: TEST_COLORS.upBackground,
+        note: '05:00',
+      },
+    ])
   })
 
-  it('最新价标签带倒计时第二行并跟随涨跌着色', () => {
-    const context = createMockRenderContext({
-      pane: { axisIds: [PRICE_AXIS.axisId] },
-      data: [
-        { timestamp: 1, open: 10, high: 11, low: 9, close: 10, volume: 1 },
-        { timestamp: 2, open: 10, high: 12, low: 9, close: 11, volume: 1 },
-      ],
+  it('最新价回落时取跌色且无倒计时时无附注行', () => {
+    const labels = collectValue(
+      {
+        axes: [{ ...PRICE_AXIS, isPriceSeries: true, objectIds: [] }],
+      },
+      {
+        data: [
+          { timestamp: 1, open: 10, high: 11, low: 9, close: 11, volume: 1 },
+          { timestamp: 2, open: 11, high: 11, low: 8, close: 9, volume: 1 },
+        ],
+      },
+    )
+    expect(labels[0]).toEqual({
+      kind: 'value',
+      axisId: 'price',
+      value: 9,
+      background: TEST_COLORS.downBackground,
     })
-    const scope = createLabelScope(context, {
-      axes: [{ ...PRICE_AXIS, isPriceSeries: true, objectIds: [] }],
-      countdown: '05:00',
-    })
-    const labels = collectAxisLabels([scope]).forAxis(PRICE_AXIS.axisId)
-    const lastPrice = labels.find((label) => label.kind === 'value' && label.role === 'marker')
-    expect(lastPrice).toMatchObject({ kind: 'value', value: 11, note: '05:00' })
   })
 
-  it('十字线为每条可见轴各出一条钉住标签', () => {
+  it.each([
+    { label: '活动 Pane', active: true, expected: ['price', 'volume'] },
+    { label: '非活动 Pane', active: false, expected: [] },
+  ])('$label 的十字线标签覆盖每条可见轴', ({ active, expected }) => {
     const axes: PaneAxisSpec[] = [
       { ...PRICE_AXIS, axisId: 'price', objectIds: [] },
       { ...PRICE_AXIS, axisId: 'volume', objectIds: [] },
       { ...PRICE_AXIS, axisId: 'hidden', visible: false, objectIds: [] },
     ]
-    const context = createMockRenderContext({ pane: { axisIds: axes.map((axis) => axis.axisId) } })
-    const scope = createLabelScope(context, {
-      axes,
-      crosshair: { y: 100, index: 1 },
+    const context = createMockRenderContext({
+      pane: { axisIds: axes.map((axis) => axis.axisId) },
     })
-    const frame = collectAxisLabels([scope])
-    expect(frame.forAxis('price').filter((label) => label.role === 'marker')).toHaveLength(1)
-    expect(frame.forAxis('volume').filter((label) => label.role === 'marker')).toHaveLength(1)
-    expect(frame.forAxis('hidden')).toHaveLength(0)
+    const frame = collectAxisLabels(
+      [createValueLabelInput(context, { axes, crosshairY: 100, active })],
+      null,
+    )
+    const axisIds = axes.flatMap((axis) => frame.values(axis.axisId).map((label) => label.axisId))
+    expect(axisIds).toEqual(expected)
   })
+})
 
-  it('绘图标签进入帧快照', () => {
-    const labels = collect([PRICE_AXIS], undefined, {
+describe('绘图标签', () => {
+  it('绘图标签进入所属轴分桶', () => {
+    const labels = collectValue({
       drawingLabels: [
-        { kind: 'value', axisId: 'price', role: 'tag', value: 42, background: '#2962ff' },
+        { kind: 'value', axisId: 'price', value: 42, background: '#2962ff' },
       ],
     })
-    expect(labels).toHaveLength(1)
-    expect(labels[0]).toMatchObject({ kind: 'value', value: 42 })
+    expect(labels).toEqual([
+      { kind: 'value', axisId: 'price', value: 42, background: '#2962ff' },
+    ])
   })
 
-  it('标签目标轴不存在时抛错，不转投其他轴', () => {
+  it('目标轴不存在时抛错，不转投其他轴', () => {
     expect(() =>
-      collect([PRICE_AXIS], undefined, {
+      collectValue({
         drawingLabels: [
-          { kind: 'value', axisId: 'unknown', role: 'tag', value: 1, background: '#f00' },
+          { kind: 'value', axisId: 'unknown', value: 1, background: '#f00' },
         ],
       }),
     ).toThrow(/unknown/)

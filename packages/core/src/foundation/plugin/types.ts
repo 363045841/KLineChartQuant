@@ -403,10 +403,7 @@ export interface RenderSurfaceContext {
   /** 正式图元的独立画布，不随动态覆盖层清屏。 */
   drawingCtx?: CanvasRenderingContext2D
   yAxisCtx?: CanvasRenderingContext2D
-  /** 轴区动态层（最新价标签、十字线价签） */
-  yAxisOverlayCtx?: CanvasRenderingContext2D
   leftAxisCtx?: CanvasRenderingContext2D
-  leftAxisOverlayCtx?: CanvasRenderingContext2D
   xAxisCtx?: CanvasRenderingContext2D
   borderCtx?: CanvasRenderingContext2D
 }
