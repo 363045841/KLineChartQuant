@@ -259,6 +259,7 @@ export function createMockRenderContext(overrides: MockRenderContextOverrides = 
     period,
     dataView: ChartDataViewId.KLine,
     pane: paneInfo,
+    priceDecimals: 2,
     // 价格序列按 Pane 内容判定：夹具里只有价格 Pane 承载主序列。
     hasPriceSeries: true,
     range: { start: 0, end: count },

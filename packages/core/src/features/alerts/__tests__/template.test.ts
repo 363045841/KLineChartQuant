@@ -32,6 +32,11 @@ describe('alert template', () => {
     ).toBe('BTCUSDT BINANCE D 价格上穿 101.23 102.50 99.50 100.10 1.23万 上穿 100.00 Crossing 100')
   })
 
+  it('formats price tokens with the instrument precision', () => {
+    const values = createAlertTemplateValues({ ...INPUT, priceDecimals: 5 })
+    expect(renderAlertTemplate('{{close}} {{level}}', values)).toBe('100.10000 100.00000')
+  })
+
   it('formats time tokens as local date time', () => {
     const values = createAlertTemplateValues(INPUT)
     expect(renderAlertTemplate('{{time}}', values)).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/)

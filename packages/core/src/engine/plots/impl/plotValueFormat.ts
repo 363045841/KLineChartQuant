@@ -17,12 +17,12 @@ function formatVolumeValue(value: number): string {
 /**
  * 把数值格式档位映射为展示文本。
  *
- * - price：三位小数，与图例默认一致
+ * - price：按品种价格小数位展示，由调用方传入当前品种的 priceDecimals
  * - volume：K/M/B 量级缩写
  * - percent：数值原样附加百分号
  * - mintick：保留原始精度，不做缩写或补齐
  */
-export function formatPlotValue(format: FormatValue, value: number): string {
+export function formatPlotValue(format: FormatValue, value: number, priceDecimals: number): string {
   switch (format) {
     case Format.volume:
       return formatVolumeValue(value)
@@ -31,6 +31,6 @@ export function formatPlotValue(format: FormatValue, value: number): string {
     case Format.mintick:
       return String(value)
     case Format.price:
-      return formatScaleValue(value, 3)
+      return formatScaleValue(value, priceDecimals)
   }
 }

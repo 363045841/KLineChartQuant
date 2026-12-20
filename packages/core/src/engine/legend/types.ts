@@ -109,8 +109,10 @@ export interface LegendTemplateContext {
   currentBar: LegendCurrentBar | null
   timeshare: LegendTimeshareRow | null
   comparisons: ReadonlyArray<LegendComparisonRow>
-  /** 当前索引处的原始 K 线（分时模式下可能无 close） */
-  bar: KLineData | null
+ /** 当前索引处的原始 K 线（分时模式下可能无 close） */
+ bar: KLineData | null
+  /** 价格文本小数位；跟随品种最小变动价位。 */
+  priceDecimals: number
 }
 
 /** 主图图例公开配置。 */

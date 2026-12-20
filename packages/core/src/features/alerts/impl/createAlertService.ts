@@ -24,6 +24,7 @@ import {
 import type { DefinitionRegistry } from '../../../engine/indicators/registry/index.js'
 import { ALERT_ERROR_CODES, KLineChartError } from '../../../errors.js'
 import { asReadonlySignal, batch, createSignal } from '@/foundation/reactivity/signal.js'
+import { priceDecimals } from '@/foundation/format/quoteText.js'
 import type { Clock } from '../../../foundation/utils/clock.js'
 import { deepFreezeSnapshot } from '../../../foundation/utils/deepFreezeSnapshot.js'
 import { generateUUID } from '../../../foundation/utils/uuid.js'
@@ -193,6 +194,7 @@ function makeTrigger(
       },
       barTime: event.barTime,
       firedAt: triggeredAt,
+      priceDecimals: priceDecimals(rule.instrument.tickSize),
       ...(event.condition === undefined ? {} : { condition: event.condition }),
       ...(event.level === undefined ? {} : { level: event.level }),
     }),

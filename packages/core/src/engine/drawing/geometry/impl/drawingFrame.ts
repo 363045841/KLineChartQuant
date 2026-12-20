@@ -41,6 +41,7 @@ export interface DrawingFrameInput {
   readonly plotWidth: number
   readonly paneHeight: number
   readonly scrollLeft: number
+  readonly priceDecimals?: number
   readonly range: { readonly start: number; readonly end: number }
   readonly period: string
   readonly seriesData: readonly KLineData[]
@@ -104,6 +105,7 @@ export function createDrawingFrame(input: DrawingFrameInput): DrawingFrame {
     plotWidth: input.plotWidth,
     paneHeight: input.paneHeight,
     scrollLeft: input.scrollLeft,
+    priceDecimals: input.priceDecimals,
     range: input.range,
     period: input.period,
     seriesData: input.seriesData,
@@ -145,6 +147,7 @@ export function renderContextDrawingFrame(
     plotWidth: context.viewport.plotWidth,
     paneHeight: context.pane.height,
     scrollLeft: context.viewport.scrollLeft,
+    priceDecimals: context.priceDecimals,
     range: context.range,
     period: context.period,
     seriesData,
@@ -200,6 +203,7 @@ export function createDrawingProjection(
     measureText: frame.measureText,
     scrollLeft: frame.scrollLeft,
     isLogAxis: axis.isLogAxis,
+    priceDecimals: frame.priceDecimals,
     xOf: (index) => axis.coordinates.logicalToX(index) ?? Number.NaN,
     yOf: (price) => axis.coordinates.priceToY(price) ?? Number.NaN,
     formatTime: frame.formatTime,

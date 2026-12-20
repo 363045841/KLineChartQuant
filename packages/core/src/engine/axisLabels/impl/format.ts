@@ -21,12 +21,14 @@ type ValueColumnUnit = 'axis' | 'raw'
  * @param axis 所属轴的坐标映射
  * @param spec 轴规格：精度下限与自定义格式
  * @param unit 显示单位
+ * @param priceDecimals 当前品种价格小数位；price 格式的标签按它展示
  * @returns 值 → 纵坐标与值 → 文本的列投影
  */
 export function createValueProjection(
   axis: PaneAxisInfo,
   spec: Pick<PaneAxisSpec, 'decimals' | 'format'>,
   unit: ValueColumnUnit,
+  priceDecimals: number,
 ): AxisColumnProjection {
   const decimals = resolveAdaptiveDecimals(axis.getDisplayRange(), spec.decimals)
   const percent = unit === 'axis' && axis.getScaleType() === ScaleType.Percent
@@ -41,6 +43,6 @@ export function createValueProjection(
     kind: 'value',
     yFor: (value) => axis.priceToY(value),
     textFor: (value, format) =>
-      format === undefined ? base(value) : formatPlotValue(format, value),
+      format === undefined ? base(value) : formatPlotValue(format, value, priceDecimals),
   }
 }

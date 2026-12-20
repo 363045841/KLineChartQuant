@@ -39,6 +39,7 @@ export type GetTitleInfoFn = (
   instanceId: string,
   paneId: string,
   colors: ColorTokens,
+  priceDecimals: number,
 ) => TitleInfo | null
 
 /** 图表侧使用定义：计算描述加渲染绑定。 */

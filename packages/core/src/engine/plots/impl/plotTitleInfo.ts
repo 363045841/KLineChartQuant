@@ -1,6 +1,6 @@
 /** Plot 图例投影：从绘图数据直接读取当前点、标签和颜色。 */
 
-import { isOhlcPlot, plotPointAt } from '@363045841yyt/klinechart-plot-contracts'
+import { Format, isOhlcPlot, plotPointAt } from '@363045841yyt/klinechart-plot-contracts'
 import type { GetTitleInfoFn } from '@/engine/renderers/Indicator/types.js'
 import { formatPlotValue } from './plotValueFormat.js'
 import { isPlotRenderState } from './readPlotState.js'
@@ -8,9 +8,11 @@ import { isPlotRenderState } from './readPlotState.js'
 /**
  * 普通指标共用图例取值逻辑，不再读取各自的计算结果字段。
  * 点色与数值格式已在产出时物化，图例只读 `plot.data[index]`。
+ * @param name 指标显示名
+ * @param priceValues 指标是否绘制在价格轴上；为 true 时缺省 format 的数值按品种价格精度展示
  */
-export function createPlotTitleInfo(name: string): GetTitleInfoFn {
-  return (_data, index, params, reader, instanceId) => {
+export function createPlotTitleInfo(name: string, priceValues = false): GetTitleInfoFn {
+  return (_data, index, params, reader, instanceId, _paneId, _colors, priceDecimals) => {
     if (index === null) return null
     const state = reader.get(instanceId)
     if (!isPlotRenderState(state)) return null
@@ -32,14 +34,15 @@ export function createPlotTitleInfo(name: string): GetTitleInfoFn {
         }
         const point = plotPointAt(plot, index)
         if (!point || !Number.isFinite(point.value)) return []
+        const format = plot.format ?? (priceValues ? Format.price : undefined)
         return [
           {
             label: plot.label,
             value: point.value,
             color: point.color,
-            ...(plot.format === undefined
+            ...(format === undefined
               ? {}
-              : { formattedValue: formatPlotValue(plot.format, point.value) }),
+              : { formattedValue: formatPlotValue(format, point.value, priceDecimals) }),
           },
         ]
       })

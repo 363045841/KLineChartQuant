@@ -4,14 +4,27 @@
  * 只做纯文本转换，不依赖渲染或图例契约；图例与警报消息共用同一份规则。
  */
 
-/** 价格统一保留两位小数。 */
-export function formatPriceText(value: number): string {
-  return value.toFixed(2)
+/** 价格小数位上限：超过最小变动价位所需的位数没有意义。 */
+const MAX_PRICE_DECIMALS = 8
+
+/**
+ * 价格展示位数：由品种最小变动价位推导。
+ *
+ * tickSize 缺失或无效时沿用两位小数的历史口径，没有该字段的数据源行为不变。
+ */
+export function priceDecimals(tickSize: number | undefined): number {
+  if (tickSize === undefined || !Number.isFinite(tickSize) || tickSize <= 0) return 2
+  return Math.min(MAX_PRICE_DECIMALS, Math.max(0, Math.ceil(-Math.log10(tickSize))))
 }
 
-/** 涨跌额/涨跌幅正数补 + 号，其余按两位小数展示。 */
-export function formatSignedText(value: number): string {
-  return `${value > 0 ? '+' : ''}${value.toFixed(2)}`
+/** 价格按品种精度展示；缺省两位小数。 */
+export function formatPriceText(value: number, decimals = 2): string {
+  return value.toFixed(decimals)
+}
+
+/** 价格差正数补 + 号；缺省两位小数，百分比仍由调用方按两位展示。 */
+export function formatSignedText(value: number, decimals = 2): string {
+  return `${value > 0 ? '+' : ''}${value.toFixed(decimals)}`
 }
 
 /** 成交量/成交额按中文 “万/亿” 缩写，保留两位小数。 */

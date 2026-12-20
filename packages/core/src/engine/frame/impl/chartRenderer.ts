@@ -10,6 +10,7 @@ import {
   type DrawingSeriesSnapshot,
 } from '@/engine/drawing/geometry/impl/drawingFrame.js'
 import { computeDrawingPriceRange } from '@/engine/drawing/geometry/impl/frameProjection.js'
+import { priceDecimals } from '@/foundation/format/quoteText.js'
 import { bindRenderAxis } from '@/foundation/geometry/axisBinding.js'
 import type { SnapLine } from '@/foundation/plugin/index.js'
 import { GENERIC_ERROR_CODES, KLineChartError } from '../../../errors.js'
@@ -1314,18 +1315,25 @@ export class ChartRenderer {
   }
 
   /** 提交轴宽并重画轴；标签已在本帧全量收集，绘制直接使用当前这份。 */
-  private commitAxisLabelWidths(labels: AxisLabelsFrame, vp: ViewportFrame): void {
-    this.deps.commitAxisWidths?.(this.measureAxisWidths(labels))
-    this.paintAxisSurfaces(vp, labels)
+  private commitAxisLabelWidths(
+    labels: AxisLabelsFrame,
+    vp: ViewportFrame,
+    priceDecimalsValue: number,
+  ): void {
+    this.deps.commitAxisWidths?.(this.measureAxisWidths(labels, priceDecimalsValue))
+    this.paintAxisSurfaces(vp, labels, priceDecimalsValue)
   }
 
   /** 按本帧标签估算左右轴宽与逐列宽度。 */
-  private measureAxisWidths(labels: AxisLabelsFrame): ReturnType<typeof estimateAxisWidths> {
+  private measureAxisWidths(
+    labels: AxisLabelsFrame,
+    priceDecimalsValue: number,
+  ): ReturnType<typeof estimateAxisWidths> {
     return estimateAxisWidths({
       axes: this.deps.getPaneRenderers().flatMap((renderer) => {
         const pane = renderer.getPane()
         return pane.axes.map((axis) => {
-          const projection = this.valueProjection(pane, axis.axisId)
+          const projection = this.valueProjection(pane, axis.axisId, priceDecimalsValue)
           const axisLabels = labels.forAxis(axis.axisId)
           const staticLabels = axisLabels.filter((label) => label.role !== 'marker')
           return {
@@ -1344,7 +1352,11 @@ export class ChartRenderer {
   }
 
   /** 用本帧标签重画全部轴画布；这是轴表面唯一的清空与绘制入口。 */
-  private paintAxisSurfaces(vp: ViewportFrame, labels: AxisLabelsFrame): void {
+  private paintAxisSurfaces(
+    vp: ViewportFrame,
+    labels: AxisLabelsFrame,
+    priceDecimalsValue: number,
+  ): void {
     for (const renderer of this.deps.getPaneRenderers()) {
       const pane = renderer.getPane()
       renderer.resize(vp.plotWidth, pane.height, vp.dpr)
@@ -1361,7 +1373,7 @@ export class ChartRenderer {
       }
       for (const axis of pane.axes) {
         if (pane.axisLayout[axis.axisId] === undefined) continue
-        const column = this.createValueColumn(pane, axis.axisId, vp.dpr)
+        const column = this.createValueColumn(pane, axis.axisId, vp.dpr, priceDecimalsValue)
         const axisLabels = labels.forAxis(axis.axisId)
         const baseCtx = axis.side === 'left' ? contexts.leftAxisCtx : contexts.yAxisCtx
         const overlayCtx =
@@ -1407,11 +1419,13 @@ export class ChartRenderer {
   private valueProjection(
     pane: PaneLayout,
     axisId: string,
+    priceDecimalsValue: number,
   ): AxisColumnProjection & { readonly kind: 'value' } {
     return createValueProjection(
       pane.axis(axisId),
       this.axisSpec(pane, axisId),
       'axis',
+      priceDecimalsValue,
     ) as AxisColumnProjection & { readonly kind: 'value' }
   }
 
@@ -1422,7 +1436,12 @@ export class ChartRenderer {
    * @param axisId 轴身份
    * @param dpr 设备像素比
    */
-  private createValueColumn(pane: PaneLayout, axisId: string, dpr: number): AxisColumn {
+  private createValueColumn(
+    pane: PaneLayout,
+    axisId: string,
+    dpr: number,
+    priceDecimalsValue: number,
+  ): AxisColumn {
     const layout = pane.axisLayout[axisId]
     const axis = pane.axis(axisId)
     return {
@@ -1432,7 +1451,7 @@ export class ChartRenderer {
       contentTop: axis.getContentTop(),
       contentBottom: axis.getContentBottom(),
       offsetX: layout?.left ?? 0,
-      projection: createValueProjection(axis, this.axisSpec(pane, axisId), 'axis'),
+      projection: createValueProjection(axis, this.axisSpec(pane, axisId), 'axis', priceDecimalsValue),
       palette: this.axisPalette(),
     }
   }
@@ -1507,6 +1526,7 @@ export class ChartRenderer {
     const dataView = this.deps.dataView$.peek()
     const context: RenderContext = {
       symbolKey: symbol === undefined ? undefined : symbolSpecIdentityKey(symbol),
+      priceDecimals: priceDecimals(symbol?.instrument.tickSize),
       countdown: optional(frame.countdown.text),
       ctx: contexts.mainCtx!,
       overlayCtx: optional(contexts.overlayCtx),
@@ -1884,7 +1904,8 @@ export class ChartRenderer {
     this.paintedDrawingVersion = drawingVersion
 
     const labels = collectAxisLabels(scopes)
-    this.commitAxisLabelWidths(labels, vp)
+    const priceDecimalsValue = priceDecimals(dataManager.symbols.peek()[0]?.instrument.tickSize)
+    this.commitAxisLabelWidths(labels, vp, priceDecimalsValue)
 
     this.deps.projectLegendFrame(legendContexts)
     return { labels, sharedXAxisRanges }

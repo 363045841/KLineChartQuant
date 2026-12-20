@@ -6,6 +6,7 @@
  */
 
 import type { DrawingStyle, DrawingText } from '@363045841yyt/klinechart-plot-contracts'
+import { formatPriceText } from '@/foundation/format/quoteText.js'
 import type { Point } from '@/foundation/geometry/index.js'
 import {
   DEFAULT_DRAWING_FONT_SIZE,
@@ -254,7 +255,10 @@ class AnnotationType extends BaseDrawingType {
     const target = projectPoint(projection, anchors[0])
     const boxPoint = leader ? projectPoint(projection, anchors[1]!) : target
     if (!target || !boxPoint) return null
-    const value = content === null ? anchors[0]!.price.toFixed(2) : drawing.text?.value ?? content
+    const value =
+      content === null
+        ? formatPriceText(anchors[0]!.price, projection.priceDecimals)
+        : (drawing.text?.value ?? content)
     if (!leader && value.length === 0) return null
     const size = drawing.style.fontSize ?? DEFAULT_DRAWING_FONT_SIZE
     const halfWidth = (textWidth(projection, value, size, drawing.style) + 18) / 2

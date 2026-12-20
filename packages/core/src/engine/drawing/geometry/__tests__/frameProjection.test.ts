@@ -1409,3 +1409,68 @@ describe('数据型图元只在正式层读取窗口', () => {
     expect(spy.reads).toHaveLength(1)
   })
 })
+
+describe('画线价格文本精度沿 RenderContext.priceDecimals 投影', () => {
+  const cases = [
+    {
+      name: 'EURUSD 5 位',
+      decimals: 5,
+      firstPrice: 1.07754,
+      secondPrice: 1.07766,
+      expectedDelta: '+0.00012',
+      labelPrice: 1.07754,
+      expectedLabel: '1.07754',
+    },
+    {
+      name: 'XAUUSD 3 位',
+      decimals: 3,
+      firstPrice: 2350.123,
+      secondPrice: 2350.243,
+      expectedDelta: '+0.120',
+      labelPrice: 2350.1234,
+      expectedLabel: '2350.123',
+    },
+    {
+      name: '股票 2 位',
+      decimals: 2,
+      firstPrice: 12.34,
+      secondPrice: 12.46,
+      expectedDelta: '+0.12',
+      labelPrice: 12.3456,
+      expectedLabel: '12.35',
+    },
+  ] as const
+
+  it.each(cases)('$name 信息线价差与价签取当前帧精度', (item) => {
+    const context = createContext({ priceDecimals: item.decimals })
+    const infoLine = createDrawingObject({
+      id: 'info',
+      kind: 'info-line',
+      anchors: [
+        { id: 'a', type: 'point', logicalIndex: 0, price: item.firstPrice },
+        { id: 'b', type: 'point', logicalIndex: 1, price: item.secondPrice },
+      ],
+    })
+    const priceLabel = createDrawingObject({
+      id: 'price-label',
+      kind: 'price-label',
+      anchors: [{ id: 'a', type: 'point', logicalIndex: 0, price: item.labelPrice }],
+    })
+    const store = new DrawingStore({
+      drawings$: createSignal<ReadonlyArray<DrawingObject>>([infoLine, priceLabel]),
+      selectedDrawingIds$: createSignal<ReadonlyArray<string>>([]),
+    })
+    const definitions = new DrawingTypeRegistry()
+    registerBuiltinDrawingTypes(definitions)
+    const projection = projectDrawingsForFrame(
+      store,
+      definitions,
+      createDrawingFrame(context, [infoLine, priceLabel]),
+      snapshotOf(context),
+    )
+    const line = linePrimitives(projection.primitives).find((primitive) => primitive.text)
+    expect(line?.text?.text).toContain(`${item.expectedDelta} (`)
+    const label = projection.primitives.find((primitive) => primitive.kind === 'text')
+    expect(label?.kind === 'text' ? label.text : null).toBe(item.expectedLabel)
+  })
+})

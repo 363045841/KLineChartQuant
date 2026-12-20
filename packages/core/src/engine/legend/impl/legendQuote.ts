@@ -45,9 +45,9 @@ export function resolveLegendChange(
 }
 
 /** 涨跌额与涨跌幅是一组读数，统一格式为 `+2.00 (+20.00%)`，组内只空 1/4 格。 */
-export function formatLegendChange(change: LegendBarChange): LegendText[] {
+export function formatLegendChange(change: LegendBarChange, priceDecimals = 2): LegendText[] {
   return [
-    { text: formatSignedText(change.amount), color: change.color },
+    { text: formatSignedText(change.amount, priceDecimals), color: change.color },
     {
       text: `(${formatSignedText(change.percent)}%)`,
       color: change.color,

@@ -5,6 +5,7 @@
  */
 
 import type { DrawingLabelTarget, LineExtend } from '@363045841yyt/klinechart-plot-contracts'
+import { formatSignedText } from '@/foundation/format/quoteText.js'
 import type { Point } from '@/foundation/geometry/index.js'
 import { UNBOUNDED_DRAWING_EXTENT } from '../geometry/impl/drawingExtent.js'
 import { LINE_LABEL_BASELINE } from '../geometry/impl/labelLayout.js'
@@ -112,7 +113,7 @@ export class InfoLineType extends TwoPointShape {
     const delta = secondPrice - firstPrice
     const percent = firstPrice !== 0 ? (delta / firstPrice) * 100 : 0
     const angle = Math.atan2(points.b.y - points.a.y, points.b.x - points.a.x) * (180 / Math.PI)
-    const text = `${formatSigned(delta)} (${formatSigned(percent)}%)  ${bars} bars  ${formatSigned(angle)}°`
+    const text = `${formatSignedText(delta, projection.priceDecimals)} (${formatSigned(percent)}%)  ${bars} bars  ${formatSigned(angle)}°`
     return {
       segments: [
         {

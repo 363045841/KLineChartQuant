@@ -49,6 +49,8 @@ export interface AlertTemplateInput {
   readonly firedAt: number
   readonly condition?: string
   readonly level?: number
+  /** 价格小数位；跟随品种最小变动价位，缺省两位。 */
+  readonly priceDecimals?: number
 }
 
 export type AlertTemplateValues = ReadonlyMap<string, string>
@@ -76,16 +78,17 @@ export function createAlertTemplateValues(input: AlertTemplateInput): AlertTempl
     ['interval', input.interval],
     ['name', input.name],
     ['message', input.message],
-    ['open', formatPriceText(input.bar.open)],
-    ['high', formatPriceText(input.bar.high)],
-    ['low', formatPriceText(input.bar.low)],
-    ['close', formatPriceText(input.bar.close)],
+    ['open', formatPriceText(input.bar.open, input.priceDecimals)],
+    ['high', formatPriceText(input.bar.high, input.priceDecimals)],
+    ['low', formatPriceText(input.bar.low, input.priceDecimals)],
+    ['close', formatPriceText(input.bar.close, input.priceDecimals)],
     ['volume', formatQuantityText(input.bar.volume)],
     ['time', formatLocalDateTime(input.barTime)],
     ['timenow', formatLocalDateTime(input.firedAt)],
   ])
   if (input.condition !== undefined) values.set('condition', input.condition)
-  if (input.level !== undefined) values.set('level', formatPriceText(input.level))
+  if (input.level !== undefined)
+    values.set('level', formatPriceText(input.level, input.priceDecimals))
   return values
 }
 

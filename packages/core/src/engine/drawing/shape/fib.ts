@@ -445,7 +445,10 @@ function fibAnchorGeometry(
     // 时间取帧快照解析后的数字时间；缺失时间不显示坐标读数。
     const timestamp = resolvedAnchorTime(anchor)
     if (timestamp === null) continue
-    const lines = [projection.formatTime(timestamp), formatPriceText(anchor.price)]
+    const lines = [
+      projection.formatTime(timestamp),
+      formatPriceText(anchor.price, projection.priceDecimals),
+    ]
     const layout = resolveAnchorCoordinateLayout(
       point,
       measureTextBlock(projection.measureText, lines, fontSize, style),

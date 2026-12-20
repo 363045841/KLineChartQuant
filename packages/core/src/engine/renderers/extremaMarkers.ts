@@ -7,6 +7,7 @@ import type { BoundRenderContext } from '../../foundation/plugin/index.js'
 import { RENDERER_PRIORITY } from '../../foundation/plugin/index.js'
 import { getFont } from '../../foundation/tokens/fonts.js'
 import { resolveThemeColors } from '../../foundation/tokens/index.js'
+import { formatPriceText } from '../../foundation/format/quoteText.js'
 import { ChartDataViewId } from '../../foundation/types/chartView.js'
 import {
   alignToPhysicalPixelCenter,
@@ -83,7 +84,16 @@ export function createExtremaMarkersLayer(paneId: string): Layer<BoundRenderCont
     visible: true,
     paint(context) {
       if (context.dataView !== ChartDataViewId.KLine) return
-      const { axis, range, scrollLeft, dpr, paneWidth, kLineCenters, visiblePriceExtrema } = context
+      const {
+        axis,
+        range,
+        scrollLeft,
+        dpr,
+        paneWidth,
+        kLineCenters,
+        visiblePriceExtrema,
+        priceDecimals,
+      } = context
       const colors = resolveThemeColors(
         context.theme,
         context.isAsiaMarket,
@@ -103,7 +113,9 @@ export function createExtremaMarkersLayer(paneId: string): Layer<BoundRenderCont
       const pushMarker = (index: number, value: number): void => {
         const screenX = getScreenCenterX(index)
         if (!Number.isFinite(screenX)) return
-        markers.push(createMarkerData(screenX, axis.priceToY(value), value, dpr, paneWidth))
+        markers.push(
+          createMarkerData(screenX, axis.priceToY(value), value, dpr, paneWidth, priceDecimals),
+        )
       }
 
       pushMarker(maxIndex, max)
@@ -129,8 +141,9 @@ function createMarkerData(
   price: number,
   dpr: number,
   paneWidth: number,
+  priceDecimals: number,
 ): MarkerData {
-  const text = price.toFixed(2)
+  const text = formatPriceText(price, priceDecimals)
 
   const drawLeft = isOnRightHalf(x, paneWidth)
 

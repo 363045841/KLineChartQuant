@@ -1,5 +1,6 @@
 /** 自选报价的展示格式与涨跌方向；颜色由主题 Token 决定，不在此处硬编码。 */
 
+import { priceDecimals } from '@363045841yyt/klinechart-core'
 import type { QuoteDirection, WatchlistQuote } from './watchlistQuote.js'
 
 /** 无可用报价时的占位符。 */
@@ -22,15 +23,8 @@ function decimalFormatter(decimals: number): Intl.NumberFormat {
   return formatter
 }
 
-/**
- * 价格展示位数：跟随品种最小变动价位，缺省按两位小数。
- *
- * @param tickSize - 品种最小变动价位
- */
-export function priceDecimals(tickSize: number | undefined): number {
-  if (tickSize === undefined || !Number.isFinite(tickSize) || tickSize <= 0) return 2
-  return Math.min(8, Math.max(0, Math.ceil(-Math.log10(tickSize))))
-}
+/** 价格位数由 core 统一定义，自选与图表共用同一份规则。 */
+export { priceDecimals }
 
 /**
  * 格式化最新价。
