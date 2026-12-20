@@ -23,6 +23,7 @@ import {
 import { CANDLE_LAYER_ID } from '@/engine/renderers/rendererIds.js'
 import { computed, createSignal } from '@/foundation/reactivity/index.js'
 import { type SettingsPatch, withAxisAvailability } from '@/foundation/settings/index.js'
+import { ScaleType } from '@/foundation/types/scaleType.js'
 import {
   createScriptColorResolver,
   resolveThemeColors,
@@ -261,13 +262,33 @@ export function createDrawingMethods(
     return withAxisAvailability(projected, { logScale: drawingsUseLogAxis(ids) })
   }
 
-  /** 目标图元是否全部位于实际生效的对数轴上；多选时任一非对数轴即不可用。 */
+  /**
+   * 目标图元是否全部位于实际生效的对数轴上；多选时任一非对数轴即不可用。
+   *
+   * 轴类型以已提交的轴配置为准，并结合当前价格范围判断是否真的按对数投影；
+   * 不能读取上一帧的运行时轴状态，否则轴切换后弹窗会读到旧口径。
+   */
   function drawingsUseLogAxis(ids: ReadonlyArray<string>): boolean {
     if (ids.length === 0) return false
     const drawings = drawingDocument.listDrawings()
+    const axisConfigs = chart.uiState.axisConfigs.peek()
     for (const id of ids) {
       const drawing = drawings.find((item) => item.id === id)
-      if (!drawing || getPaneInfo(drawing.paneId)?.isLogAxis !== true) return false
+      if (!drawing) return false
+      const pane = chart
+        .getPaneRenderers()
+        .find((renderer) => renderer.getPane().id === drawing.paneId)
+        ?.getPane()
+      if (!pane) return false
+      const axisId =
+        drawing.ownerId === undefined ? pane.primaryAxisId : pane.objectAxis(drawing.ownerId)
+      if (
+        axisId === null ||
+        axisConfigs[axisId]?.scale.type !== ScaleType.Log ||
+        pane.axis(axisId).getDisplayRange().minPrice <= 0
+      ) {
+        return false
+      }
     }
     return true
   }
