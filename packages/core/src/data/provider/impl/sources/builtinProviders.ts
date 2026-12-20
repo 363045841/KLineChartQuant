@@ -9,6 +9,7 @@ import { createBinanceMarketDataProvider } from './binance.js'
 import { createGotdxMarketDataProvider } from './gotdx.js'
 import { createMt5MarketDataProvider } from './mt5.js'
 import { createThsMarketDataProvider } from './ths.js'
+import { createUsstockMarketDataProvider } from './usstock.js'
 import { createTradingviewMarketDataProvider } from './tradingview.js'
 import type { HttpSourceOptions } from './createHttpSource.js'
 
@@ -19,6 +20,7 @@ export const BUILTIN_PROVIDER_FACTORIES = [
   createTradingviewMarketDataProvider,
   createMt5MarketDataProvider,
   createThsMarketDataProvider,
+  createUsstockMarketDataProvider,
   createBinanceMarketDataProvider,
 ] as const
 

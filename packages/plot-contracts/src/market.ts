@@ -24,6 +24,8 @@ export const DataSource = {
   mt5: 'mt5',
   /** @summary 同花顺 */
   ths: 'ths',
+  /** @summary 美股（Finnhub 逐笔聚合 + Massive 历史回填） */
+  usstock: 'usstock',
   /** @summary 模拟数据 */
   mock: 'mock',
 } as const satisfies Record<string, string>

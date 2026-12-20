@@ -3,9 +3,9 @@
  *
  * 数据源后端（connector）的启动逻辑，供 `scripts/dev.mjs` 与 `scripts/start-connector.mjs` 复用。
  * 支持名称与别名：gotdx（别名 tdx / g）、binance（别名 bnb）、baostock（别名 b）、mt5（别名 m）、
- * ths（别名 t）、all（全部）。
- * `all` 不含 mt5 与 ths：前者依赖 Windows + 已登录的 MT5 (Exness) 终端，
- * 后者依赖同花顺 API Key，均仅显式启动。
+ * ths（别名 t）、usstock（别名 us）、all（全部）。
+ * `all` 不含 mt5、ths 与 usstock：mt5 依赖 Windows + 已登录的 MT5 (Exness) 终端，
+ * ths 依赖同花顺 API Key，usstock 依赖 Massive 与 Finnhub API Key，均仅显式启动。
  */
 
 import { spawn } from 'node:child_process'
@@ -74,6 +74,17 @@ const CONNECTORS = {
     // 未配置时 probe 返回 degraded；故不纳入 `all`，仅显式启动
     includeInAll: false,
   },
+  usstock: {
+    desc: '美股逐笔聚合（Finnhub 实时 + Massive 历史，仅常规盘）',
+    port: 8096,
+    logLabel: 'usstock',
+    logColor: LOG_COLORS.usstock,
+    dir: 'KCQ-USStocks-connector',
+    cmd: 'uv',
+    args: ['run', 'python', './server.py'],
+    // 依赖 MASSIVE_API_KEY 与 FINNHUB_API_KEY；未配置时 probe 返回 degraded，故仅显式启动
+    includeInAll: false,
+  },
 }
 
 const CONNECTOR_NAMES = Object.keys(CONNECTORS)
@@ -96,6 +107,8 @@ const ALIASES = {
   m: 'mt5',
   ths: 'ths',
   t: 'ths',
+  usstock: 'usstock',
+  us: 'usstock',
 }
 
 // 解析用户输入的名称列表，返回去重后的标准 connector 名称数组
@@ -110,7 +123,7 @@ function resolveConnectors(names) {
     const target = ALIASES[key]
     if (!target) {
       console.error(
-        `  ✗ 未知 connector：${raw}（可用：gotdx / binance / baostock / mt5 / ths / all）`,
+        `  ✗ 未知 connector：${raw}（可用：gotdx / binance / baostock / mt5 / ths / usstock / all）`,
       )
       continue
     }

@@ -83,4 +83,12 @@ export const dataSourceRegistry = {
     // Asia/Shanghai 会话）；期货/期权的交易时段（含夜盘）与股票不同，其品种不带
     // marketModelId，故此处无需声明额外 marketSessions。
   },
+  usstock: {
+    id: DataSource.usstock,
+    displayName: '美股·逐笔聚合（实验）',
+    description:
+      '日内分钟由 Finnhub 逐笔成交本地聚合，历史分钟由 Massive 1 分钟线回填；日/周/月线历史来自 Massive 日线、当日由实时分钟聚合；仅常规交易时段、不复权，非交易所官方 K 线，盘中可能缺分钟，成交量口径可能不完整，仅个人参考。',
+    defaultBaseUrl: 'http://127.0.0.1:8096',
+    liveBars: true,
+  },
 } as const satisfies Record<string, DataSourceRegistration>

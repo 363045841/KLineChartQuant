@@ -103,6 +103,7 @@
                 v-for="provider in group.providers"
                 :key="provider.id"
                 class="provider-row"
+                :title="provider.description || undefined"
               >
                 <div class="provider-row__identity">
                   <span class="provider-row__name">{{ provider.name }}</span>

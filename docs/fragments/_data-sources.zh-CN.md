@@ -10,6 +10,7 @@ KLineChart 需要行情数据后端支持。支持的数据源如下：
 | `tradingview` | TradingView 全球品种，由 `Baostock-Tradingview-Connector` 提供 | [BaoStock]({{root}}docs/data-sources/baostock.zh-CN.md) |
 | `mt5` | MT5（Exness）本地终端：外汇 / 金属 / 加密 CFD，由 `KCQ-MT5-connector` 提供 | [MT5]({{root}}docs/data-sources/mt5.zh-CN.md) |
 | `ths` | 同花顺（THS）日线：A 股 / 指数 / ETF / 期货 / 期权，需 API Key，由 `KCQ-THS-connector` 提供 | [THS]({{root}}docs/data-sources/ths.zh-CN.md) |
+| `usstock` | 美股：Finnhub 逐笔聚合实时分钟 + Massive 历史分钟与日线，覆盖分钟与日 / 周 / 月线，需 Massive 与 Finnhub API Key，仅常规盘、不复权，由 `KCQ-USStocks-connector` 提供 | [美股]({{root}}docs/data-sources/usstock.zh-CN.md) |
 | `option-data` | Deribit / Binance 期权：原始链、聚合位（翻转位 / 墙位 / 最大痛点 / 净 GEX / 期望波动区间 / 25Δ 偏斜）与历史波动率，由 `KCQ-OptionData` 提供只读 HTTP（`:8095`），用 `-o` 启动，不属于 Connector，不提供 K 线 | [期权数据]({{root}}docs/data-sources/option-data.zh-CN.md) |
 | `mock` | 调试用：本地按需生成无限 MOCK 日线，无需后端，探测恒为在线 | — |
 
@@ -27,9 +28,10 @@ pnpm setup:backends
 
 ```bash
 pnpm dev                      # 仅前端（Vite 开发服务器）
-pnpm dev -c all               # 前端 + 全部后端（gotdx + binance + baostock，不含 mt5）
+pnpm dev -c all               # 前端 + 全部后端（gotdx + binance + baostock，不含 mt5 / ths / usstock）
 pnpm dev -c gotdx baostock    # 前端 + 指定的后端
 pnpm dev -c mt5               # 前端 + MT5 本地终端（Windows + 已登录 MT5 (Exness) 终端）
+pnpm dev -c usstock           # 前端 + 美股逐笔聚合（需 Massive 与 Finnhub API Key）
 pnpm dev -c tdx               # 支持别名（tdx / g / b / bnb / m / all）
 pnpm dev -o                   # 前端 + 期权服务（采集循环 + 只读 :8095，不属于 connector）
 pnpm dev -c binance -o        # 前端 + 指定 connector + 期权服务
@@ -50,18 +52,19 @@ pnpm dev:option               # 前端 + 期权服务
 pnpm dev:lan:all              # 前端（0.0.0.0）+ 全部后端
 ```
 
-并行进程的日志集中在同一终端，并用彩色来源前缀区分：`[vite]`、`[gotdx]`、`[binance]`、`[baostock]`、`[mt5]`、`[option]`。
+并行进程的日志集中在同一终端，并用彩色来源前缀区分：`[vite]`、`[gotdx]`、`[binance]`、`[baostock]`、`[mt5]`、`[usstock]`、`[option]`。
 
 Windows PowerShell 下如果要求 Ctrl+C 后先输出完关闭日志、最后才显示新提示符，请直接运行 `node scripts/dev.mjs -c gotdx`（其他 `-c` 参数同上）。`pnpm dev` 会额外启动一个 pnpm 进程，它自己也会收到 Ctrl+C，无法由子脚本控制它何时输出 `[ELIFECYCLE]`。
 
 仅启动后端（不带前端）：
 
 ```bash
-pnpm connector                # 全部后端（不含 mt5）
+pnpm connector                # 全部后端（不含 mt5 / ths / usstock）
 pnpm connector gotdx          # gotdx 通达信（:8080）
 pnpm connector binance        # Binance 现货 K 线 / 逐笔成交（:8091）
 pnpm connector baostock       # BaoStock / TradingView（:8000）
 pnpm connector mt5            # MT5 本地终端（:8090，Windows + 已登录 MT5 (Exness) 终端）
+pnpm connector usstock        # 美股逐笔聚合（:8096，需 MASSIVE_API_KEY 与 FINNHUB_API_KEY）
 pnpm connector -o             # 期权服务（采集 + 只读 :8095，不属于 connector）
 ```
 

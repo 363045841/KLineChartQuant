@@ -40,6 +40,7 @@ flowchart TB
         Bn["Binance-Connector<br/>spot K-line / trades :8091"]
         Bs["Baostock-Tradingview-Connector<br/>BaoStock / TradingView :8000"]
         Mt["KCQ-MT5-connector<br/>MT5 (Exness) :8090"]
+        Us["KCQ-USStocks-connector<br/>US stocks :8096"]
     end
 
     UI --> WebRoot
@@ -67,6 +68,7 @@ flowchart TB
     Bn -->|market data| Runtime
     Bs -->|market data| Runtime
     Mt -->|"market data + SSE"| Runtime
+    Us -->|"market data + SSE"| Runtime
 ```
 
 > Edge convention: composition root → module means "assembles"; module → Worker means "owns a

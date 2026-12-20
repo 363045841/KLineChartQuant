@@ -16,6 +16,7 @@ export const LOG_COLORS = {
   baostock: ANSI.cyan,
   mt5: ANSI.blue,
   ths: ANSI.softGreen,
+  usstock: ANSI.cyan,
   option: ANSI.cyan,
 }
 

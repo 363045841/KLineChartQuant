@@ -9,6 +9,7 @@
  *   node scripts/start-connector.mjs baostock   # BaoStock / TradingView（:8000）
  *   node scripts/start-connector.mjs mt5        # MT5 本地终端（:8090，Windows + 已登录 MT5 (Exness) 终端）
  *   node scripts/start-connector.mjs ths        # 同花顺日线（:8092，需 THS_API_KEY 或 config.json 的 ths.api_key）
+ *   node scripts/start-connector.mjs usstock    # 美股逐笔聚合（:8096，需 MASSIVE_API_KEY 与 FINNHUB_API_KEY）
  *   node scripts/start-connector.mjs tdx baostock  # 可同时指定多个，也支持别名
  *   node scripts/start-connector.mjs -o            # 只启动期权服务（采集 + 只读 :8095，不属于 Connector）
  *   node scripts/start-connector.mjs gotdx -o      # connector + 期权服务

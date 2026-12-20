@@ -2,8 +2,8 @@
  * setup-backends.mjs
  *
  * 一次性安装数据源后端：将 GoTDX-Connector（gotdx）、Binance-Connector（binance）、
- * Baostock-Tradingview-Connector（baostock / tradingview）、KCQ-MT5-connector（mt5）
- * 与 KCQ-THS-connector（ths）克隆到本仓库的同级目录，供
+ * Baostock-Tradingview-Connector（baostock / tradingview）、KCQ-MT5-connector（mt5）、
+ * KCQ-THS-connector（ths）与 KCQ-USStocks-connector（usstock）克隆到本仓库的同级目录，供
  * `pnpm dev -c <name>` / `pnpm connector <name>` 直接使用。
  * 幂等：目标目录已存在时跳过克隆，不会重复拉取。
  *
@@ -53,6 +53,12 @@ const BACKENDS = [
       '同花顺（A 股/指数/ETF/期货/期权）**日线**行情后端，FastAPI 默认端口 8092，启动命令：`pnpm connector ths`（需配置 THS_API_KEY 或 ~/.cloudtrade/config.json 的 ths.api_key）',
   },
   {
+    name: 'KCQ-USStocks-connector',
+    repo: 'https://github.com/EliteOtaku/KCQ-USStocks-connector.git',
+    purpose:
+      '美股（Finnhub 实时逐笔聚合 + Massive 历史分钟与日线）行情后端，FastAPI 默认端口 8096，启动命令：`pnpm connector usstock`（需配置 MASSIVE_API_KEY 与 FINNHUB_API_KEY）',
+  },
+  {
     name: 'KCQ-OptionData',
     repo: 'https://github.com/EliteOtaku/KCQ-OptionData.git',
     purpose:
@@ -76,6 +82,10 @@ const COMMANDS = [
   {
     command: 'pnpm connector ths',
     comment: '# 仅同花顺日线后端（需 THS_API_KEY 或 config.json 的 ths.api_key）',
+  },
+  {
+    command: 'pnpm connector usstock',
+    comment: '# 仅美股逐笔聚合后端（需 MASSIVE_API_KEY 与 FINNHUB_API_KEY）',
   },
 ]
 

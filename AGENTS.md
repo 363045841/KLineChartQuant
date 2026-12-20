@@ -50,7 +50,7 @@ pnpm workspace at `packages/*`。唯一对外发布包是 `packages/vue`(`@36304
 
 ## 数据源
 
-本地行情后端在同级目录:`GoTDX-Connector`(TDX)、`Binance-Connector`(现货 K 线 / 逐笔成交)、`Baostock-Tradingview-Connector`(BaoStock / TradingView)、`KCQ-MT5-connector`(MT5,需 Windows + 已登录终端)、`KCQ-THS-connector`(同花顺 A 股/指数/ETF/期货/期权**日线**,需 API Key).后两者不纳入 `-c all`,需显式指定.安装 `pnpm setup:backends`,启动 `pnpm dev -c <name>` 或 `pnpm connector <name>`,涉及后端时先读对应仓库的 `AGENTS.md`.
+本地行情后端在同级目录:`GoTDX-Connector`(TDX)、`Binance-Connector`(现货 K 线 / 逐笔成交)、`Baostock-Tradingview-Connector`(BaoStock / TradingView)、`KCQ-MT5-connector`(MT5,需 Windows + 已登录终端)、`KCQ-THS-connector`(同花顺 A 股/指数/ETF/期货/期权**日线**,需 API Key)、`KCQ-USStocks-connector`(美股,需 Massive 与 Finnhub API Key,常规盘分钟与日/周/月线).后三者不纳入 `-c all`,需显式指定.安装 `pnpm setup:backends`,启动 `pnpm dev -c <name>` 或 `pnpm connector <name>`,涉及后端时先读对应仓库的 `AGENTS.md`.
 
 ## 测试
 
