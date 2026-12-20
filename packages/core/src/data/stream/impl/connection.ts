@@ -129,6 +129,8 @@ export function createConnection(options: ConnectionOptions): ManagedConnection 
 
   let state: MachineState = initialState()
   let transport: StreamTransport | null = null
+  /** 传输代际：每次建流或关闭都递增；回调携带旧代际即视为过期。 */
+  let transportGeneration = 0
   let retryTimer: (() => void) | null = null
   let watchdogTimer: (() => void) | null = null
   let lastActivity = 0
@@ -176,16 +178,19 @@ export function createConnection(options: ConnectionOptions): ManagedConnection 
       ...(options.adjustment === undefined ? {} : { adjustment: options.adjustment }),
       ...(options.aggregation === undefined ? {} : { aggregation: options.aggregation }),
     }
+    const mine = ++transportGeneration
     const handlers: StreamTransportHandlers = {
       onOpen: () => {
-        if (disposed) return
+        if (disposed || mine !== transportGeneration) return
         lastActivity = scheduler.now()
         run({ kind: 'opened', now: scheduler.now() })
       },
       onFrame: (frame) => {
-        if (!disposed) dispatchFrame(frame)
+        if (disposed || mine !== transportGeneration) return
+        dispatchFrame(frame)
       },
       onClose: (close) => {
+        if (disposed || mine !== transportGeneration) return
         run({
           kind: 'closed',
           now: scheduler.now(),
@@ -200,6 +205,7 @@ export function createConnection(options: ConnectionOptions): ManagedConnection 
       created.open()
     } catch (error) {
       transport = null
+      transportGeneration += 1
       run({
         kind: 'closed',
         now: scheduler.now(),
@@ -209,8 +215,9 @@ export function createConnection(options: ConnectionOptions): ManagedConnection 
     }
   }
 
-  /** 关闭当前传输；关闭动作幂等。 */
+  /** 关闭当前传输并作废其代际；旧传输在 close() 中的同步回调也会被忽略。 */
   const closeTransport = (): void => {
+    transportGeneration += 1
     const current = transport
     transport = null
     current?.close()

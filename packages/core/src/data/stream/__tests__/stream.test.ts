@@ -10,6 +10,7 @@ import type {
   StreamRequest,
   StreamSubscriptionRequest,
   StreamTransport,
+  StreamTransportFactory,
   StreamTransportHandlers,
 } from '../types.js'
 
@@ -66,6 +67,27 @@ function createTransports() {
       }
     },
   }
+}
+
+/** 同步关闭的传输替身：close() 立即上报永久关闭，模拟真实 SSE 传输。 */
+function createSyncCloseTransports() {
+  const records: Array<{
+    readonly request: StreamRequest
+    readonly handlers: StreamTransportHandlers
+    closeCount: number
+  }> = []
+  const factory: StreamTransportFactory = (request, handlers) => {
+    const record = { request, handlers, closeCount: 0 }
+    records.push(record)
+    return {
+      open() {},
+      close() {
+        record.closeCount += 1
+        handlers.onClose({ retryable: false, message: 'Stream closed by owner' })
+      },
+    }
+  }
+  return { records, factory }
 }
 
 /** 一条 bars 订阅请求；报价通道只需要来源与品种。 */
@@ -191,6 +213,23 @@ describe('createConnection', () => {
     return { clock, transports, connection }
   }
 
+  /** 建一条连接与同步关闭的传输替身。 */
+  function setupSyncClose() {
+    const clock = createClock()
+    const transports = createSyncCloseTransports()
+    const connection = createConnection({
+      source: 'src',
+      channel: 'bars',
+      period: 'D',
+      adjustment: 'none',
+      aggregation: 'original',
+      createTransport: transports.factory,
+      scheduler: clock.scheduler,
+      onEmpty: () => {},
+    })
+    return { clock, transports, connection }
+  }
+
   it('opens one transport on the first subscription and routes frames by instrument', () => {
     const { transports, connection } = setup()
     const frames: StreamFrame[] = []
@@ -286,6 +325,112 @@ describe('createConnection', () => {
     await Promise.resolve()
     expect(transports.requests).toHaveLength(2)
     expect(transports.requests[1]?.instrumentIds).toEqual(['A', 'B'])
+  })
+
+  it('rebuilds without stopped or lost when the closing transport sync-reports permanent close', async () => {
+    const { clock, transports, connection } = setupSyncClose()
+    const firstEvents: string[] = []
+    const secondEvents: string[] = []
+    const first = connection.subscribe(barsRequest('A'))
+    first.onEvent((event) => firstEvents.push(event.kind))
+    const original = transports.records[0]
+    if (original === undefined) throw new Error('Original transport is not created')
+    original.handlers.onOpen()
+    expect(firstEvents).toEqual(['opened'])
+
+    connection.subscribe(barsRequest('B')).onEvent((event) => secondEvents.push(event.kind))
+    await Promise.resolve()
+
+    expect(transports.records).toHaveLength(2)
+    expect(original.closeCount).toBe(1)
+    expect(transports.records[1]?.request.instrumentIds).toEqual(['A', 'B'])
+    // 旧传输 close() 里同步上报的永久关闭属于内部重建动作，不得变成 stopped/lost。
+    expect(firstEvents).toEqual(['opened'])
+    expect(secondEvents).toEqual([])
+    // 若误入重连路径，750ms 后会出现第三次建流。
+    clock.advance(1_000)
+    expect(transports.records).toHaveLength(2)
+    expect(firstEvents).toEqual(['opened'])
+
+    transports.records[1]?.handlers.onOpen()
+    expect(firstEvents).toEqual(['opened', 'opened'])
+    expect(secondEvents).toEqual(['opened'])
+  })
+
+  it('ignores late open, frame and close callbacks from a replaced transport', async () => {
+    const { transports, connection } = setupSyncClose()
+    const events: string[] = []
+    const frames: StreamFrame[] = []
+    const first = connection.subscribe(barsRequest('A'))
+    first.onEvent((event) => events.push(event.kind))
+    first.onFrame((frame) => frames.push(frame))
+    const stale = transports.records[0]
+    if (stale === undefined) throw new Error('Original transport is not created')
+    stale.handlers.onOpen()
+    events.length = 0
+
+    connection.subscribe(barsRequest('B'))
+    await Promise.resolve()
+    const current = transports.records[1]
+    if (current === undefined) throw new Error('Replacement transport is not created')
+    current.handlers.onOpen()
+    expect(events).toEqual(['opened'])
+
+    stale.handlers.onOpen()
+    stale.handlers.onFrame(barFrame('A', 1))
+    stale.handlers.onClose({ retryable: false, message: 'Stream closed by owner' })
+    expect(events).toEqual(['opened'])
+    expect(frames).toHaveLength(0)
+    expect(transports.records).toHaveLength(2)
+    expect(stale.closeCount).toBe(1)
+
+    current.handlers.onFrame(barFrame('A', 2))
+    expect(frames.map((frame) => frame.seq)).toEqual([2])
+    current.handlers.onClose({ retryable: true, message: 'connection reset' })
+    expect(events).toEqual(['opened', 'lost'])
+  })
+
+  it('still reports a real synchronous permanent failure from the replacement transport', async () => {
+    const clock = createClock()
+    const events: string[] = []
+    const created: StreamTransportHandlers[] = []
+    let closeCount = 0
+    const connection = createConnection({
+      source: 'src',
+      channel: 'bars',
+      period: 'D',
+      adjustment: 'none',
+      aggregation: 'original',
+      createTransport: (_request, handlers) => {
+        created.push(handlers)
+        const failing = created.length === 2
+        return {
+          open() {
+            if (failing) handlers.onClose({ retryable: false, message: 'unauthorized' })
+          },
+          close() {
+            closeCount += 1
+          },
+        }
+      },
+      scheduler: clock.scheduler,
+      onEmpty: () => {},
+    })
+    const first = connection.subscribe(barsRequest('A'))
+    first.onEvent((event) => events.push(event.kind))
+    created[0]?.onOpen()
+    await Promise.resolve()
+    expect(events).toEqual(['opened'])
+
+    events.length = 0
+    connection.subscribe(barsRequest('B'))
+    await Promise.resolve()
+    expect(created).toHaveLength(2)
+    expect(events).toEqual(['stopped'])
+    expect(closeCount).toBe(2)
+    clock.advance(60_000)
+    expect(created).toHaveLength(2)
+    expect(events).toEqual(['stopped'])
   })
 
   it('closes the transport and notifies the owner when the last subscription leaves', () => {
