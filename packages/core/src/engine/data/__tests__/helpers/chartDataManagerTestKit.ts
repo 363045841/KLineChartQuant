@@ -18,7 +18,7 @@ import type {
   TimeShareRange,
 } from '@/data/provider/types'
 import { createMarketDataService } from '@/data/service/index'
-import type { StreamHub } from '@/data/stream/types.js'
+import type { StreamRegistry } from '@/data/stream/types.js'
 import type { SymbolSpec } from '@/data/symbolSpec.js'
 import type { ChartDom } from '@/engine/chart/index'
 import { createComparisonState } from '@/engine/chartModel'
@@ -37,7 +37,7 @@ import { systemClock } from '@/foundation/utils/clock'
 import { makeSymbolSpec, type SymbolSpecInput } from './symbolSpecFixture'
 
 /** 不声明实时能力的用例禁止隐式创建网络连接。 */
-export const inactiveStreamHub: StreamHub = {
+export const inactiveStreamRegistry: StreamRegistry = {
   subscribe() {
     throw new Error('Unexpected stream subscription in a history-only test')
   },
@@ -101,7 +101,7 @@ export const testProviderRegistry = new MarketDataProviderRegistry()
 /** DataDependencies 工厂入参。 */
 export interface MockDataDependenciesOptions {
   /** 实时连接注册表；缺省用拒绝订阅的替身。 */
-  streamHub?: StreamHub
+  streamRegistry?: StreamRegistry
   marketDataProviderRegistry?: MarketDataProviderRegistry
   /** 直接注入的行情服务；缺省按注册表与替身连接创建。 */
   data?: DataDependencies['data']
@@ -126,7 +126,7 @@ function createMockDataDependencies(
       createMarketDataService({
         health: { state: createSignal({}) },
         registry: options.marketDataProviderRegistry ?? testProviderRegistry,
-        stream: options.streamHub ?? inactiveStreamHub,
+        stream: options.streamRegistry ?? inactiveStreamRegistry,
         marketSessions: new MarketSessionRegistry(),
         clock: systemClock,
       }),

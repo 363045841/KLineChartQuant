@@ -18,7 +18,7 @@ import {
   type BarsSelection,
 } from '@/data/buffer/seriesSelection.js'
 import { createMarketDataService, type MarketDataService } from '@/data/service/index.js'
-import type { StreamHub } from '@/data/stream/types.js'
+import type { StreamRegistry } from '@/data/stream/types.js'
 import type { ScriptMarketIdentity } from '@/engine/data/series/types.js'
 import { MarketSessionRegistry } from '@/foundation/config/marketSession/marketSessionRegistry.js'
 import { createSignal } from '@/foundation/reactivity/signal.js'
@@ -73,7 +73,7 @@ const SELECTION: BarsSelection = {
 const SESSION: ScriptMarketIdentity = { instrument: INSTRUMENT, selection: SELECTION }
 
 /** 不建立实时连接的行情流替身；这些用例只读历史。 */
-const inactiveStreamHub: StreamHub = {
+const inactiveStreamRegistry: StreamRegistry = {
   subscribe() {
     throw new Error('Unexpected stream subscription in a history-only test')
   },
@@ -138,7 +138,7 @@ function createTestMarket(): TestMarket {
   const sessions = new MarketSessionRegistry()
   service = createMarketDataService({
     registry,
-    stream: inactiveStreamHub,
+    stream: inactiveStreamRegistry,
     marketSessions: sessions,
     clock: systemClock,
     health: { state: createSignal({}) },

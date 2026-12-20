@@ -92,7 +92,7 @@ export type {
   SourceCapabilities,
   StreamEvent,
   StreamFrame,
-  StreamHub,
+  StreamRegistry,
   StreamPhase,
   StreamSubscription,
 } from '@363045841yyt/klinechart-core/market-data'

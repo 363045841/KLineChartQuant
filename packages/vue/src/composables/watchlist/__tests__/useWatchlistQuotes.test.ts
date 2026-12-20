@@ -3,7 +3,7 @@
 import type {
   StreamEvent,
   StreamFrame,
-  StreamHub,
+  StreamRegistry,
   StreamSubscription,
   StreamSubscriptionRequest,
 } from '@363045841yyt/klinechart-core/market-data'
@@ -52,7 +52,7 @@ class FakeSubscription implements StreamSubscription {
 }
 
 /** 记录订阅请求的注册表替身。 */
-class FakeHub implements StreamHub {
+class FakeStreamRegistry implements StreamRegistry {
   readonly requests: StreamSubscriptionRequest[] = []
   readonly subscriptions = new Map<string, FakeSubscription>()
 
@@ -70,18 +70,18 @@ class FakeHub implements StreamHub {
 
 describe('useWatchlistQuotes', () => {
   it('subscribes each symbol once and merges quote frames', async () => {
-    const hub = new FakeHub()
+    const registry = new FakeStreamRegistry()
     const scope = effectScope()
-    const state = scope.run(() => useWatchlistQuotes(ref([...TEST_SYMBOLS]), hub))!
+    const state = scope.run(() => useWatchlistQuotes(ref([...TEST_SYMBOLS]), registry))!
     await nextTick()
 
-    expect(hub.requests.map((request) => request.instrumentId)).toEqual(
+    expect(registry.requests.map((request) => request.instrumentId)).toEqual(
       TEST_SYMBOLS.map((item) => item.id),
     )
-    expect(hub.requests.every((request) => request.channel === 'quotes')).toBe(true)
+    expect(registry.requests.every((request) => request.channel === 'quotes')).toBe(true)
 
     const symbol = TEST_SYMBOLS[0]!
-    const subscription = hub.subscriptions.get(`gotdx:${symbol.id}`)!
+    const subscription = registry.subscriptions.get(`gotdx:${symbol.id}`)!
     subscription.emit({ kind: 'opened', reconnected: false })
     subscription.emitQuote(symbol.id, 12.5, 11)
     await Promise.resolve()
@@ -97,13 +97,13 @@ describe('useWatchlistQuotes', () => {
   })
 
   it('colors by the move against the previously displayed price', async () => {
-    const hub = new FakeHub()
+    const registry = new FakeStreamRegistry()
     const scope = effectScope()
-    const state = scope.run(() => useWatchlistQuotes(ref([TEST_SYMBOLS[0]!]), hub))!
+    const state = scope.run(() => useWatchlistQuotes(ref([TEST_SYMBOLS[0]!]), registry))!
     await nextTick()
 
     const symbol = TEST_SYMBOLS[0]!
-    const subscription = hub.subscriptions.get(`gotdx:${symbol.id}`)!
+    const subscription = registry.subscriptions.get(`gotdx:${symbol.id}`)!
     const direction = () => state.quotes.value.get(symbolIdentityKey(symbol))?.direction
 
     // 首帧没有上一次展示值，以昨收为基准。
@@ -128,14 +128,14 @@ describe('useWatchlistQuotes', () => {
   })
 
   it('reports connection failures per source and clears them after reconnect', async () => {
-    const hub = new FakeHub()
+    const registry = new FakeStreamRegistry()
     const scope = effectScope()
-    const state = scope.run(() => useWatchlistQuotes(ref([...TEST_SYMBOLS]), hub))!
+    const state = scope.run(() => useWatchlistQuotes(ref([...TEST_SYMBOLS]), registry))!
     await nextTick()
 
     const first = TEST_SYMBOLS[0]!
     const second = TEST_SYMBOLS[1]!
-    const firstSubscription = hub.subscriptions.get(`gotdx:${first.id}`)!
+    const firstSubscription = registry.subscriptions.get(`gotdx:${first.id}`)!
 
     firstSubscription.emit({ kind: 'lost', reason: '报价通道不可用' })
     await Promise.resolve()
@@ -148,23 +148,23 @@ describe('useWatchlistQuotes', () => {
     expect(state.sourceErrors.value.has('gotdx')).toBe(false)
     expect(state.sourceStatus.value.get('gotdx')).toBe('online')
 
-    expect(hub.subscriptions.get(`tradingview:${second.id}`)).toBeDefined()
+    expect(registry.subscriptions.get(`tradingview:${second.id}`)).toBeDefined()
     scope.stop()
   })
 
   it('closes subscriptions for removed symbols and on scope dispose', async () => {
-    const hub = new FakeHub()
+    const registry = new FakeStreamRegistry()
     const items = ref([...TEST_SYMBOLS])
     const scope = effectScope()
-    scope.run(() => useWatchlistQuotes(items, hub))
+    scope.run(() => useWatchlistQuotes(items, registry))
     await nextTick()
 
     items.value = [TEST_SYMBOLS[1]!]
     await nextTick()
-    expect(hub.subscriptions.get(`gotdx:${TEST_SYMBOLS[0]!.id}`)?.closed).toBe(true)
-    expect(hub.subscriptions.get(`tradingview:${TEST_SYMBOLS[1]!.id}`)?.closed).toBe(false)
+    expect(registry.subscriptions.get(`gotdx:${TEST_SYMBOLS[0]!.id}`)?.closed).toBe(true)
+    expect(registry.subscriptions.get(`tradingview:${TEST_SYMBOLS[1]!.id}`)?.closed).toBe(false)
 
     scope.stop()
-    expect([...hub.subscriptions.values()].every((subscription) => subscription.closed)).toBe(true)
+    expect([...registry.subscriptions.values()].every((subscription) => subscription.closed)).toBe(true)
   })
 })

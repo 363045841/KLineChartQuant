@@ -44,12 +44,12 @@ UI、Agent 与图表都通过同一 `MarketDataService` 取数；缓存与在途
 
 实时行情的唯一连接实现：一条连接承载一次批量订阅，传输是一次性对象，连接状态机是唯一所有者。
 
-- `types.ts`：wire 协议与内部契约（`StreamFrame` / `StreamEvent` / `StreamHub` / `StreamTransport`）。
+- `types.ts`：wire 协议与内部契约（`StreamFrame` / `StreamEvent` / `StreamRegistry` / `StreamTransport`）。
 - `impl/protocol.ts`：URL 组装与帧解析，未知帧、缺字段、未知状态一律拒绝。
 - `impl/machine.ts` / `impl/policy.ts`：纯状态迁移与退避策略（1s→30s、full jitter、稳定期 30s）。
-- `impl/connection.ts`：状态、定时器与传输的唯一持有者；看门狗用墙钟差判僵死。
-- `impl/sseTransport.ts`：内置 SSE 传输，只上报打开、帧与关闭，不重连、不判活。
-- `impl/hub.ts`：连接注册表，只做连接键映射与引用计数。
+- `impl/connection.ts`：状态、定时器与传输租约的唯一持有者；看门狗用墙钟差判僵死。
+- `impl/sseTransport.ts`：内置 SSE 传输，只上报打开、帧与自身失败，不重连、不判活；所有者关闭静默。
+- `impl/registry.ts`：连接注册表，只做连接键映射与引用计数。
 
 `MarketDataContext` 持有注册表，并把 `visibilitychange` / `pageshow` / `online` 接成一次 `resume()`；
 系统睡眠不发事件，醒来由逾期的看门狗或退避定时器补跑。协议与恢复策略见

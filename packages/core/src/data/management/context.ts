@@ -13,8 +13,8 @@ import { MarketDataProviderRegistry } from '../provider/registry.js'
 import type { MarketDataSource } from '../provider/types.js'
 import type { ConnectorNetworkConfig } from '../connector/types.js'
 import type { MarketDataContextDeps } from './types.js'
-import { createStreamHub } from '../stream/impl/hub.js'
-import type { StreamHub } from '../stream/types.js'
+import { createStreamRegistry } from '../stream/impl/registry.js'
+import type { StreamRegistry } from '../stream/types.js'
 import type { MarketDataConfiguration } from './types.js'
 import { normalizeConnectionUrl } from './impl/connection.js'
 import { MarketDataHealth } from './impl/health.js'
@@ -60,14 +60,14 @@ export class MarketDataContext {
   readonly configuration: ReadonlySignal<MarketDataConfiguration>
 
   /** 宿主共享的实时连接注册表；图表与自选共用同一份连接。 */
-  readonly stream: StreamHub
+  readonly stream: StreamRegistry
 
   constructor(
     readonly registry = new MarketDataProviderRegistry(),
     private readonly deps: MarketDataContextDeps = {},
   ) {
     this.health = new MarketDataHealth(registry)
-    this.stream = createStreamHub({
+    this.stream = createStreamRegistry({
       createTransport: (request, handlers) => {
         const provider = registry.getRequired(request.source)
         // 数据源没有实时能力时明确失败，不退回到某种通用连接实现。

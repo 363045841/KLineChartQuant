@@ -3,7 +3,7 @@
 import type {
   StreamEvent,
   StreamFrame,
-  StreamHub,
+  StreamRegistry,
   StreamPhase,
   StreamSubscription,
 } from '@363045841yyt/klinechart-core/market-data'
@@ -37,7 +37,7 @@ function phaseOf(event: StreamEvent): StreamPhase {
  */
 export function useWatchlistQuotes(
   items: MaybeRefOrGetter<ReadonlyArray<SearchableSymbol>>,
-  stream: StreamHub = useMarketDataContext().stream,
+  stream: StreamRegistry = useMarketDataContext().stream,
 ) {
   const quotes = shallowRef<ReadonlyMap<string, WatchlistQuote>>(new Map())
   const sourceStatus = shallowRef<ReadonlyMap<string, StreamPhase>>(new Map())

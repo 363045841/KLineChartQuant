@@ -1,12 +1,16 @@
 /** 连接注册表：按连接键复用物理连接，只做引用计数与键映射，不做任何连接决策。 */
 
-import type { StreamHub, StreamSubscriptionRequest, StreamTransportFactory } from '../types.js'
+import type {
+  StreamRegistry,
+  StreamSubscriptionRequest,
+  StreamTransportFactory,
+} from '../types.js'
 import { type ManagedConnection, type StreamScheduler, createConnection } from './connection.js'
 import type { BackoffPolicy } from './policy.js'
 import { assertSubscription } from './protocol.js'
 
 /** 注册表依赖：传输由组合根决定，状态机参数可注入。 */
-export interface StreamHubOptions {
+export interface StreamRegistryOptions {
   readonly createTransport: StreamTransportFactory
   readonly scheduler?: StreamScheduler
   readonly policy?: BackoffPolicy
@@ -29,13 +33,13 @@ function connectionKey(request: StreamSubscriptionRequest): string {
  * @param options - 传输工厂与状态机参数
  * @returns 全仓唯一的连接入口
  */
-export function createStreamHub(options: StreamHubOptions): StreamHub {
+export function createStreamRegistry(options: StreamRegistryOptions): StreamRegistry {
   const connections = new Map<string, ManagedConnection>()
   let disposed = false
 
   return {
     subscribe(request) {
-      if (disposed) throw new TypeError('Stream hub is disposed')
+      if (disposed) throw new TypeError('Stream registry is disposed')
       assertSubscription(request)
       const key = connectionKey(request)
       const existing = connections.get(key)

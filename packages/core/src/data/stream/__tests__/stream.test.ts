@@ -2,16 +2,20 @@
 
 import { describe, expect, it } from 'vitest'
 import { createConnection, type StreamScheduler } from '../impl/connection.js'
-import { createStreamHub } from '../impl/hub.js'
+import { createStreamRegistry } from '../impl/registry.js'
 import { backoffDelay } from '../impl/policy.js'
 import { assertSubscription, buildStreamUrl, parseStreamFrame } from '../impl/protocol.js'
+import { createSseTransport } from '../impl/sseTransport.js'
 import type {
+  StreamClose,
   StreamFrame,
   StreamRequest,
   StreamSubscriptionRequest,
   StreamTransport,
+  StreamTransportFactory,
   StreamTransportHandlers,
 } from '../types.js'
+import { createEventStreamKit, type FakeEventStream } from './helpers/eventStreamKit.js'
 
 /** 手动推进的时钟：定时器按到期时间执行，随机源固定为 0.5。 */
 function createClock() {
@@ -68,6 +72,50 @@ function createTransports() {
   }
 }
 
+/** 违规关闭的传输替身：close() 仍同步上报回调，用于验证连接层租约防御，不代表合法传输契约。 */
+function createSyncCloseTransports() {
+  const records: Array<{
+    readonly request: StreamRequest
+    readonly handlers: StreamTransportHandlers
+    closeCount: number
+  }> = []
+  const factory: StreamTransportFactory = (request, handlers) => {
+    const record = { request, handlers, closeCount: 0 }
+    records.push(record)
+    return {
+      open() {},
+      close() {
+        record.closeCount += 1
+        handlers.onClose({ retryable: false, message: 'Stream closed by owner' })
+      },
+    }
+  }
+  return { records, factory }
+}
+
+/** 可编排的传输替身：按建流序号执行 open 行为，记录回调与逐传输关闭次数。 */
+function createScriptedTransports(
+  open: (attempt: number, handlers: StreamTransportHandlers) => void,
+) {
+  const created: StreamTransportHandlers[] = []
+  const closeCounts: number[] = []
+  const factory: StreamTransportFactory = (_request, handlers) => {
+    const index = created.length
+    const attempt = index + 1
+    created.push(handlers)
+    closeCounts.push(0)
+    return {
+      open() {
+        open(attempt, handlers)
+      },
+      close() {
+        closeCounts[index]! += 1
+      },
+    }
+  }
+  return { created, closeCounts, factory }
+}
+
 /** 一条 bars 订阅请求；报价通道只需要来源与品种。 */
 function barsRequest(instrumentId = 'A', source = 'src'): StreamSubscriptionRequest {
   return {
@@ -77,6 +125,19 @@ function barsRequest(instrumentId = 'A', source = 'src'): StreamSubscriptionRequ
     period: 'D',
     adjustment: 'none',
     aggregation: 'original',
+  }
+}
+
+/** 一条 bars 传输请求：批量字段与单品种订阅身份分开。 */
+function barsStreamRequest(instrumentId = 'A'): StreamRequest {
+  const subscription = barsRequest(instrumentId)
+  return {
+    source: subscription.source,
+    channel: subscription.channel,
+    instrumentIds: [instrumentId],
+    period: subscription.period,
+    adjustment: subscription.adjustment,
+    aggregation: subscription.aggregation,
   }
 }
 
@@ -162,6 +223,58 @@ describe('assertSubscription', () => {
   })
 })
 
+describe('createSseTransport', () => {
+  /** 建一条已打开的 SSE 传输，统一记录宿主回调。 */
+  function setup() {
+    const kit = createEventStreamKit()
+    const opened: string[] = []
+    const frames: StreamFrame[] = []
+    const closes: StreamClose[] = []
+    const transport = createSseTransport(kit.factory, () => 'http://x')(barsStreamRequest('A'), {
+      onOpen: () => opened.push('opened'),
+      onFrame: (frame) => frames.push(frame),
+      onClose: (close) => closes.push(close),
+    })
+    transport.open()
+    const stream = kit.last()
+    if (stream === undefined) throw new Error('Event stream is not created')
+    return { opened, frames, closes, transport, stream }
+  }
+
+  it('owner close is silent, idempotent and ignores late host callbacks', () => {
+    const { opened, frames, closes, transport, stream } = setup()
+    stream.handlers.onOpen()
+    transport.close()
+    stream.handlers.onOpen()
+    stream.handlers.onData(JSON.stringify(barFrame('A', 1)))
+    stream.handlers.onError()
+    transport.close()
+    expect(stream.closeCount).toBe(1)
+    expect({ opened, frames, closes }).toEqual({ opened: ['opened'], frames: [], closes: [] })
+  })
+
+  const failureCases: ReadonlyArray<{
+    readonly name: string
+    readonly trigger: (stream: FakeEventStream) => void
+    readonly expected: string
+  }> = [
+    { name: 'host error', trigger: (s) => s.handlers.onError(), expected: 'SSE transport error' },
+    { name: 'protocol error', trigger: (s) => s.handlers.onData('{'), expected: 'Stream protocol error' },
+  ]
+
+  it.each(failureCases)(
+    'reports a $name once as retryable close and releases the stream',
+    ({ trigger, expected }) => {
+      const { closes, transport, stream } = setup()
+      trigger(stream)
+      stream.handlers.onError()
+      transport.close()
+      expect(stream.closeCount).toBe(1)
+      expect(closes).toMatchObject([{ retryable: true, message: expect.stringContaining(expected) }])
+    },
+  )
+})
+
 describe('backoffDelay', () => {
   it('grows exponentially, stays jittered and caps at the policy maximum', () => {
     const policy = { baseMs: 1_000, capMs: 30_000, stableMs: 30_000 }
@@ -189,6 +302,41 @@ describe('createConnection', () => {
       onEmpty: () => {},
     })
     return { clock, transports, connection }
+  }
+
+  /** 建一条连接与违规关闭的传输替身。 */
+  function setupSyncClose() {
+    const clock = createClock()
+    const transports = createSyncCloseTransports()
+    const connection = createConnection({
+      source: 'src',
+      channel: 'bars',
+      period: 'D',
+      adjustment: 'none',
+      aggregation: 'original',
+      createTransport: transports.factory,
+      scheduler: clock.scheduler,
+      onEmpty: () => {},
+    })
+    return { clock, transports, connection }
+  }
+
+  /** 建一条连接与按建流序号编排 open 行为的传输替身。 */
+  function setupScripted(open: (attempt: number, handlers: StreamTransportHandlers) => void) {
+    const clock = createClock()
+    const transports = createScriptedTransports(open)
+    const events: string[] = []
+    const connection = createConnection({
+      source: 'src',
+      channel: 'bars',
+      period: 'D',
+      adjustment: 'none',
+      aggregation: 'original',
+      createTransport: transports.factory,
+      scheduler: clock.scheduler,
+      onEmpty: () => {},
+    })
+    return { clock, transports, events, connection }
   }
 
   it('opens one transport on the first subscription and routes frames by instrument', () => {
@@ -288,6 +436,81 @@ describe('createConnection', () => {
     expect(transports.requests[1]?.instrumentIds).toEqual(['A', 'B'])
   })
 
+  it('ignores closing and late callbacks from a replaced transport', async () => {
+    const { clock, transports, connection } = setupSyncClose()
+    const events: string[] = []
+    const frames: StreamFrame[] = []
+    const first = connection.subscribe(barsRequest('A'))
+    first.onEvent((event) => events.push(event.kind))
+    first.onFrame((frame) => frames.push(frame))
+    const original = transports.records[0]!
+    original.handlers.onOpen()
+    connection.subscribe(barsRequest('B'))
+    await Promise.resolve()
+    const current = transports.records[1]!
+    expect(transports.records).toHaveLength(2)
+    expect(current.request.instrumentIds).toEqual(['A', 'B'])
+    expect(original.closeCount).toBe(1)
+    // 旧传输 close() 里同步上报的永久关闭属于内部重建动作，不得变成 stopped/lost。
+    expect(events).toEqual(['opened'])
+
+    current.handlers.onOpen()
+    original.handlers.onOpen()
+    original.handlers.onFrame(barFrame('A', 1))
+    original.handlers.onClose({ retryable: false, message: 'Stream closed by owner' })
+    expect(events).toEqual(['opened', 'opened'])
+    expect(frames).toHaveLength(0)
+    clock.advance(600)
+    expect(transports.records).toHaveLength(2)
+
+    current.handlers.onFrame(barFrame('A', 2))
+    expect(frames.map((frame) => frame.seq)).toEqual([2])
+    current.handlers.onClose({ retryable: true, message: 'connection reset' })
+    expect(events).toEqual(['opened', 'opened', 'lost'])
+  })
+
+  const replacementFailureCases = [
+    {
+      name: 'sync permanent close',
+      open: (attempt: number, handlers: StreamTransportHandlers) => {
+        if (attempt === 2) handlers.onClose({ retryable: false, message: 'unauthorized' })
+      },
+      finalEvents: ['opened', 'stopped'],
+      waitMs: 60_000,
+      attempts: 2,
+      reopen: false,
+    },
+    {
+      name: 'open throws',
+      open: (attempt: number) => {
+        if (attempt === 2) throw new Error('cannot open')
+      },
+      finalEvents: ['opened', 'lost', 'opened'],
+      waitMs: 750,
+      attempts: 3,
+      reopen: true,
+    },
+  ] as const
+
+  it.each(replacementFailureCases)(
+    'handles replacement transport failure: $name',
+    async ({ open, finalEvents, waitMs, attempts, reopen }) => {
+      const { clock, transports, events, connection } = setupScripted(open)
+      const first = connection.subscribe(barsRequest('A'))
+      first.onEvent((event) => events.push(event.kind))
+      transports.created[0]?.onOpen()
+      connection.subscribe(barsRequest('B'))
+      await Promise.resolve()
+      expect(transports.created).toHaveLength(2)
+      expect(transports.closeCounts.slice(0, 2)).toEqual([1, 1])
+
+      clock.advance(waitMs)
+      expect(transports.created).toHaveLength(attempts)
+      if (reopen) transports.created[2]?.onOpen()
+      expect(events).toEqual(finalEvents)
+    },
+  )
+
   it('closes the transport and notifies the owner when the last subscription leaves', () => {
     const clock = createClock()
     const transports = createTransports()
@@ -308,7 +531,7 @@ describe('createConnection', () => {
   })
 })
 
-describe('createStreamHub', () => {
+describe('createStreamRegistry', () => {
   it.each([
     {
       name: 'reuses one connection for the same key and disposes it with the last subscription',
@@ -330,30 +553,30 @@ describe('createStreamHub', () => {
   ])('$name', ({ requests, opened, closesAfterFirst, closesAfterBoth }) => {
     const clock = createClock()
     const transports = createTransports()
-    const hub = createStreamHub({
+    const registry = createStreamRegistry({
       createTransport: transports.factory,
       scheduler: clock.scheduler,
     })
-    const first = hub.subscribe(requests[0]!)
-    const second = hub.subscribe(requests[1]!)
+    const first = registry.subscribe(requests[0]!)
+    const second = registry.subscribe(requests[1]!)
     expect(transports.requests).toHaveLength(opened)
     second.close()
     expect(transports.closed).toHaveLength(closesAfterFirst)
     first.close()
     expect(transports.closed).toHaveLength(closesAfterBoth)
-    hub.dispose()
+    registry.dispose()
   })
 
   it('rejects subscriptions after dispose and closes live transports', () => {
     const clock = createClock()
     const transports = createTransports()
-    const hub = createStreamHub({
+    const registry = createStreamRegistry({
       createTransport: transports.factory,
       scheduler: clock.scheduler,
     })
-    hub.subscribe(barsRequest())
-    hub.dispose()
+    registry.subscribe(barsRequest())
+    registry.dispose()
     expect(transports.closed).toHaveLength(1)
-    expect(() => hub.subscribe(barsRequest())).toThrow('disposed')
+    expect(() => registry.subscribe(barsRequest())).toThrow('disposed')
   })
 })

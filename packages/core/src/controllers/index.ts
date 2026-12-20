@@ -149,7 +149,7 @@ export type {
   StreamErrorCode,
   StreamEvent,
   StreamFrame,
-  StreamHub,
+  StreamRegistry,
   StreamPhase,
   StreamQuote,
   StreamRequest,

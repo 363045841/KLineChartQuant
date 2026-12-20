@@ -1,8 +1,9 @@
 /**
  * 实时行情流的公共契约。
  *
- * 一条连接承载一个订阅需求，连接生命周期由状态机管理；传输只负责打开、上报原始
- * 帧和关闭。协议解析与重连策略是契约的唯一实现来源，宿主不感知帧语义。
+ * 一条逻辑连接承载一个订阅集合，生命周期由连接状态机管理；
+ * 传输是一次性物理通道：连接所有者决定何时打开和关闭，传输只上报自身事件。
+ * 协议解析与重连策略是契约的唯一实现来源，宿主不感知帧语义。
  */
 
 import type { BarAggregation, KLineAdjustment, KLinePeriod } from '../provider/types.js'
@@ -87,20 +88,30 @@ export interface StreamClose {
   readonly message: string
 }
 
-/** 传输回调；不承载业务语义，只上报原始帧与关闭事实。 */
+/**
+ * 传输回调；不承载业务语义，只上报原始帧与关闭事实。
+ *
+ * 回调只在 open() 后、传输仍存活时有效；所有者主动 close() 不触发 onClose。
+ */
 export interface StreamTransportHandlers {
   onOpen(): void
   onFrame(frame: StreamFrame): void
   onClose(close: StreamClose): void
 }
 
-/** 一次性传输：打开、关闭，重连不在传输内判断。 */
+/**
+ * 一次性传输。
+ *
+ * - open() 只调用一次；同步失败通过抛出上报，不调用 onClose。
+ * - close() 是所有者主动取消：幂等、静默，不调用 handlers.onClose。
+ * - onClose 只表示传输自身失败或远端结束，每条传输最多上报一次。
+ */
 export interface StreamTransport {
   open(): void
   close(): void
 }
 
-/** 传输工厂：按请求与回调建立一次传输。 */
+/** 传输工厂：只按请求构建传输，不调用回调；回调从 open() 开始。 */
 export type StreamTransportFactory = (
   request: StreamRequest,
   handlers: StreamTransportHandlers,
@@ -137,8 +148,8 @@ export interface StreamSubscription {
   close(): void
 }
 
-/** 全局唯一的连接入口；负责按订阅聚合与释放连接。 */
-export interface StreamHub {
+/** 全局唯一的连接注册表：按订阅键复用连接并做引用计数，不持有重连策略。 */
+export interface StreamRegistry {
   subscribe(request: StreamSubscriptionRequest): StreamSubscription
   /** 唤醒所有处于退避等待的连接，页面恢复时由宿主调用。 */
   resume(): void

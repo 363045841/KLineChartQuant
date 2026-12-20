@@ -1,4 +1,4 @@
-/** 连接驱动：唯一持有状态、定时器与传输实例的地方；副作用按 effect 顺序执行。 */
+/** 连接驱动：唯一持有状态、定时器与传输租约的地方；副作用按 effect 顺序执行。 */
 
 import type {
   StreamEvent,
@@ -24,7 +24,6 @@ import {
   STREAM_STALE_MS,
   STREAM_WATCHDOG_MS,
 } from './policy.js'
-import { assertSubscription } from './protocol.js'
 
 /** 时间、随机与定时器注入点；测试用假实现替代。 */
 export interface StreamScheduler {
@@ -112,11 +111,18 @@ class Subscription implements StreamSubscription {
   }
 }
 
+/** 传输租约：token 标识当前传输，旧租约的迟到回调不能进入状态机。 */
+interface TransportLease {
+  readonly token: symbol
+  readonly transport: StreamTransport
+}
+
 /**
  * 创建一条受控连接。
  *
  * 状态机决定何时建流、何时退避；这里只负责把 effect 变成真实动作，
  * 并把传输上报的事实送回状态机。存活判定用墙钟差，不受标签页定时器节流影响。
+ * 每条传输持有独立租约，所有者释放租约后再 close，传输回调只对当前租约生效。
  *
  * @param options - 连接配置与依赖
  * @returns 受控连接；`resume` 供页面唤醒时跳过剩余退避
@@ -128,7 +134,7 @@ export function createConnection(options: ConnectionOptions): ManagedConnection 
   const watchdogMs = options.watchdogMs ?? STREAM_WATCHDOG_MS
 
   let state: MachineState = initialState()
-  let transport: StreamTransport | null = null
+  let activeTransport: TransportLease | null = null
   let retryTimer: (() => void) | null = null
   let watchdogTimer: (() => void) | null = null
   let lastActivity = 0
@@ -164,8 +170,29 @@ export function createConnection(options: ConnectionOptions): ManagedConnection 
     for (const handle of [...set]) handle.dispatchFrame(frame)
   }
 
-  /** 打开一条新传输；同步失败按可重试关闭处理。 */
-  const open = (): void => {
+  /** 回调是否仍属于存活的当前传输租约。 */
+  const isCurrentLease = (token: symbol): boolean =>
+    !disposed && activeTransport?.token === token
+
+  /**
+   * 取消失效传输租约并关闭其传输。
+   *
+   * @param expectedToken - 仅释放指定租约；省略时释放当前租约
+   * @returns 是否确实释放了一条租约
+   */
+  const releaseLease = (expectedToken?: symbol): boolean => {
+    const current = activeTransport
+    if (current === null || (expectedToken !== undefined && current.token !== expectedToken)) {
+      return false
+    }
+    // 先失活再 close：close 内的同步回调已经不属于当前连接。
+    activeTransport = null
+    current.transport.close()
+    return true
+  }
+
+  /** 打开一条新传输；同步失败按可重试关闭处理，并释放已创建的传输。 */
+  const openTransport = (): void => {
     const ids = instrumentIds()
     if (ids.length === 0) return
     const request: StreamRequest = {
@@ -176,16 +203,19 @@ export function createConnection(options: ConnectionOptions): ManagedConnection 
       ...(options.adjustment === undefined ? {} : { adjustment: options.adjustment }),
       ...(options.aggregation === undefined ? {} : { aggregation: options.aggregation }),
     }
+    const token = Symbol('stream-transport')
     const handlers: StreamTransportHandlers = {
       onOpen: () => {
-        if (disposed) return
+        if (!isCurrentLease(token)) return
         lastActivity = scheduler.now()
         run({ kind: 'opened', now: scheduler.now() })
       },
       onFrame: (frame) => {
-        if (!disposed) dispatchFrame(frame)
+        if (!isCurrentLease(token)) return
+        dispatchFrame(frame)
       },
       onClose: (close) => {
+        if (!isCurrentLease(token)) return
         run({
           kind: 'closed',
           now: scheduler.now(),
@@ -194,26 +224,23 @@ export function createConnection(options: ConnectionOptions): ManagedConnection 
         })
       },
     }
+    let created: StreamTransport | null = null
     try {
-      const created = options.createTransport(request, handlers)
-      transport = created
+      created = options.createTransport(request, handlers)
+      activeTransport = { token, transport: created }
       created.open()
     } catch (error) {
-      transport = null
-      run({
-        kind: 'closed',
-        now: scheduler.now(),
-        retryable: true,
-        message: error instanceof Error ? error.message : String(error),
-      })
+      // 回调已结束本轮建流时 open 再抛错不重复上报；其余情况先关闭已建传输再进入重试。
+      const released = releaseLease(token)
+      if (created === null || released) {
+        run({
+          kind: 'closed',
+          now: scheduler.now(),
+          retryable: true,
+          message: error instanceof Error ? error.message : String(error),
+        })
+      }
     }
-  }
-
-  /** 关闭当前传输；关闭动作幂等。 */
-  const closeTransport = (): void => {
-    const current = transport
-    transport = null
-    current?.close()
   }
 
   /** 看门狗只在 online 期运行；每次检查后按墙钟判断是否僵死。 */
@@ -251,10 +278,10 @@ export function createConnection(options: ConnectionOptions): ManagedConnection 
   const apply = (effect: MachineEffect): void => {
     switch (effect.kind) {
       case 'open':
-        open()
+        openTransport()
         return
       case 'close':
-        closeTransport()
+        releaseLease()
         return
       case 'backoff':
         backoff(effect.attempt)
@@ -296,7 +323,6 @@ export function createConnection(options: ConnectionOptions): ManagedConnection 
   /** 新增订阅；首条订阅触发连接，后续变化合并重建。 */
   const subscribe = (request: StreamSubscriptionRequest): StreamSubscription => {
     if (disposed) throw new TypeError('Stream connection is disposed')
-    assertSubscription(request)
     const key = request.instrumentId
     let set = handles.get(key)
     if (set === undefined) {

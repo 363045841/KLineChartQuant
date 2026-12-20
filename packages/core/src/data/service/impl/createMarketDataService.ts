@@ -47,7 +47,7 @@ import {
   ORIGINAL_BAR_AGGREGATION,
   type TradingDate,
 } from '../../provider/types.js'
-import type { StreamHub, StreamSubscription } from '../../stream/types.js'
+import type { StreamRegistry, StreamSubscription } from '../../stream/types.js'
 import type {
   BarsOptions,
   BarsPage,
@@ -83,7 +83,7 @@ function sliceBarRange(bars: readonly KLineData[], fromTime: number, toTime: num
 /** 创建行情服务的依赖；全部显式传入，模块内不读取任何环境默认值。 */
 export interface MarketDataServiceOptions {
   readonly registry: MarketDataProviderRegistry
-  readonly stream: StreamHub
+  readonly stream: StreamRegistry
   readonly marketSessions: MarketSessionRegistry
   readonly clock: Clock
   readonly health: Pick<MarketDataHealth, 'state'>

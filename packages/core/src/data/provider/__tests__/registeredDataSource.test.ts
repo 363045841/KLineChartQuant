@@ -21,7 +21,7 @@ function setup(realtime = true, options: MockDataDependenciesOptions = {}) {
   const unregister = host.registerDataSource(fixture.source)
   const { manager, scrollTo } = createTestChartDataManager(createTestDocument(), {
     marketDataProviderRegistry: host.registry,
-    streamHub: host.stream,
+    streamRegistry: host.stream,
     viewport: { scrollLeft: 800 },
     ...options,
   })
