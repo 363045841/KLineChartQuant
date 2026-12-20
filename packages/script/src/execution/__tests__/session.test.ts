@@ -61,6 +61,22 @@ describe.each(BACKENDS)('$name session', ({ prepare }) => {
     fresh.dispose()
   })
 
+  it('VOL 按主题成交量 Token 输出涨、跌与持平颜色', () => {
+    const script = prepare(volumeSource)
+    const bars = [
+      { ...bar(0, 10), volume: 1 },
+      { ...bar(60_000, 11), volume: 2 },
+      { ...bar(120_000, 11), volume: 3 },
+    ]
+    const result = script.output(bars, {}, undefined, undefined, reset(0))
+    expect(result.plots[0]?.data.map((point) => point?.color)).toEqual([
+      '@token:volumeNeutral',
+      '@token:volumeUp',
+      '@token:volumeNeutral',
+    ])
+    script.dispose()
+  })
+
   it('rolls declared state back when the last bar updates', () => {
     const script = prepare(stateSource('StateRollback'))
     const fresh = prepare(stateSource('StateRollback'))

@@ -423,6 +423,74 @@ describe('candle preparation', () => {
     layer.dispose()
   })
 
+  it('实体、边框和影线按各自颜色分批提交，并在边框拆出时重建保留几何', () => {
+    const renderer = makeSceneRenderer()
+    const layer = createCandleLayer(MAIN_PANE_ID)
+    const colors = {
+      candleUpBody: '#111111',
+      candleUpBorder: '#222222',
+      candleUpWick: '#333333',
+      candleDownBody: '#444444',
+      candleDownBorder: '#555555',
+      candleDownWick: '#666666',
+    }
+    const bars = [
+      { ...makeBars(1)[0]!, open: 100, close: 104, high: 106, low: 96 },
+      { ...makeBars(1)[0]!, open: 104, close: 100, high: 105, low: 95 },
+    ]
+    const context = createCtx(renderer.r, {
+      data: bars,
+      range: { start: 0, end: 2 },
+      kLineCenters: [10, 30],
+      kWidthPx: 8,
+      dataRevision: 1,
+      colorPresetSettings: { dark: colors },
+    })
+
+    layer.paint(context)
+    const batches = renderer.r.primitives.paint.mock.calls.flatMap(([, primitives]) =>
+      primitives.flatMap((primitive) =>
+        primitive.kind === 'rects'
+          ? [{ color: primitive.color, count: primitive.data.length / 4 }]
+          : [],
+      ),
+    )
+    expect(batches).toEqual([
+      { color: colors.candleUpBody, count: 1 },
+      { color: colors.candleDownBody, count: 1 },
+      { color: colors.candleUpBorder, count: 4 },
+      { color: colors.candleDownBorder, count: 4 },
+      { color: colors.candleUpWick, count: 2 },
+      { color: colors.candleDownWick, count: 2 },
+    ])
+
+    renderer.r.primitives.paint.mockClear()
+    layer.paint({
+      ...context,
+      colorPresetSettings: {
+        dark: {
+          ...colors,
+          candleUpBorder: colors.candleUpBody,
+          candleDownBorder: colors.candleDownBody,
+        },
+      },
+    })
+    const compactBatches = renderer.r.primitives.paint.mock.calls.flatMap(([, primitives]) =>
+      primitives.flatMap((primitive) =>
+        primitive.kind === 'rects'
+          ? [{ color: primitive.color, count: primitive.data.length / 4 }]
+          : [],
+      ),
+    )
+    expect(compactBatches).toEqual([
+      { color: colors.candleUpBody, count: 1 },
+      { color: colors.candleDownBody, count: 1 },
+      { color: colors.candleUpWick, count: 2 },
+      { color: colors.candleDownWick, count: 2 },
+    ])
+    layer.dispose()
+  })
+
   it.each([
     { dpr: 2 },
     { kWidthPx: 9 },

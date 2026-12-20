@@ -168,5 +168,12 @@ export function applyColorPresetOverrides(
   const overrides = settings?.[themeName]
   if (!overrides || Object.keys(overrides).length === 0) return colors
   const { ui, ...flatColors } = overrides
-  return { ...colors, ...flatColors, ui: { ...colors.ui, ...ui } }
+  const merged = { ...colors, ...flatColors, ui: { ...colors.ui, ...ui } }
+  if (flatColors.foreground === undefined) return merged
+  // 前景覆盖同步给仍然消费遗留别名的图例、指标文字与脚本 Color.foreground。
+  return {
+    ...merged,
+    text: { ...colors.text, primary: flatColors.foreground },
+    scriptPalette: { ...colors.scriptPalette, foreground: flatColors.foreground },
+  }
 }

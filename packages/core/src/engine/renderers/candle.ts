@@ -23,6 +23,8 @@ import type { OhlcGeometryInput } from './ohlcGeometry/types.js'
 type CandleBuffers = {
   upBody: Float64Array | null
   downBody: Float64Array | null
+  upBorder: Float64Array | null
+  downBorder: Float64Array | null
   upWick: Float64Array | null
   downWick: Float64Array | null
 }
@@ -38,6 +40,10 @@ type PreparedCandles = {
   upBodyCount: number
   downBodyBuf: Float64Array
   downBodyCount: number
+  upBorderBuf: Float64Array
+  upBorderCount: number
+  downBorderBuf: Float64Array
+  downBorderCount: number
   upWickBuf: Float64Array
   upWickCount: number
   downWickBuf: Float64Array
@@ -51,7 +57,14 @@ export function createCandlePainter(): Pick<
   DrawListLayer<BoundRenderContext>,
   'paint' | 'dispose'
 > {
-  const buffers: CandleBuffers = { upBody: null, downBody: null, upWick: null, downWick: null }
+  const buffers: CandleBuffers = {
+    upBody: null,
+    downBody: null,
+    upBorder: null,
+    downBorder: null,
+    upWick: null,
+    downWick: null,
+  }
   const retained = createRetainedGeometry<PreparedCandles, ProjectionRevision>(
     sameProjectionRevision,
   )
@@ -79,6 +92,14 @@ export function createCandlePainter(): Pick<
       const rawData = data as KLineData[]
       if (!rawData.length) return
 
+      // 实体、边框与影线只有在颜色相同时才允许合并几何；颜色不同时必须分开提交各自批次。
+      const separateBorder =
+        colors.candleUpBorder !== colors.candleUpBody ||
+        colors.candleDownBorder !== colors.candleDownBody
+      const mergeWick =
+        colors.candleUpWick === colors.candleUpBody &&
+        colors.candleDownWick === colors.candleDownBody
+
       const build = () => {
         const effectiveData =
           klineShape === 'heikin-ashi'
@@ -98,6 +119,8 @@ export function createCandlePainter(): Pick<
           zoomLevel: context.zoomLevel ?? 1,
           buffers,
           shape,
+          separateBorder,
+          mergeWick,
         })
       }
       // 无版本的直接调用不能继续持有旧版本，缓冲将在下面重新写入。
@@ -111,22 +134,29 @@ export function createCandlePainter(): Pick<
                 context.dataView,
                 context.zoomLevel ?? 1,
                 klineShape ?? shape,
+                separateBorder,
+                mergeWick,
               ]),
               build,
             )
 
-      const upColor = colors.candleUpBody
-      const downColor = colors.candleDownBody
       paintBarBatches(context, [
-        { buf: prepared.upBodyBuf, count: prepared.upBodyCount, color: upColor },
-        { buf: prepared.downBodyBuf, count: prepared.downBodyCount, color: downColor },
-        { buf: prepared.upWickBuf, count: prepared.upWickCount, color: upColor },
-        { buf: prepared.downWickBuf, count: prepared.downWickCount, color: downColor },
+        { buf: prepared.upBodyBuf, count: prepared.upBodyCount, color: colors.candleUpBody },
+        { buf: prepared.downBodyBuf, count: prepared.downBodyCount, color: colors.candleDownBody },
+        { buf: prepared.upBorderBuf, count: prepared.upBorderCount, color: colors.candleUpBorder },
+        {
+          buf: prepared.downBorderBuf,
+          count: prepared.downBorderCount,
+          color: colors.candleDownBorder,
+        },
+        { buf: prepared.upWickBuf, count: prepared.upWickCount, color: colors.candleUpWick },
+        { buf: prepared.downWickBuf, count: prepared.downWickCount, color: colors.candleDownWick },
       ])
     },
     dispose() {
       retained.clear()
-      buffers.upBody = buffers.downBody = buffers.upWick = buffers.downWick = null
+      buffers.upBody = buffers.downBody = buffers.upBorder = buffers.downBorder = null
+      buffers.upWick = buffers.downWick = null
     },
   }
 }
@@ -141,22 +171,31 @@ function prepareCandles(args: {
   zoomLevel: number
   buffers: CandleBuffers
   shape: OhlcGeometryInput['shape']
+  separateBorder: boolean
+  mergeWick: boolean
 }): PreparedCandles {
-  const { axis, data, range, kWidthPx, dpr, kLineCenters, buffers } = args
+  const { axis, data, range, kWidthPx, dpr, kLineCenters, buffers, separateBorder, mergeWick } =
+    args
 
   const maxRects = Math.max(1, range.end - range.start)
-  const bodyRectsPerBar =
-    args.shape === 'ohlc-bar' ? 3 : args.shape === 'hollow-candlestick' ? 4 : 1
+  const bodyRectsPerBar = args.shape === 'ohlc-bar' ? 3 : 1
+  const borderRectsPerBar = args.shape === 'hollow-candlestick' || separateBorder ? 4 : 0
   const upBodyBuf = ensureBufferCapacity(buffers.upBody, maxRects * bodyRectsPerBar * 4)
   buffers.upBody = upBodyBuf
   const downBodyBuf = ensureBufferCapacity(buffers.downBody, maxRects * bodyRectsPerBar * 4)
   buffers.downBody = downBodyBuf
+  const upBorderBuf = ensureBufferCapacity(buffers.upBorder, maxRects * borderRectsPerBar * 4)
+  buffers.upBorder = upBorderBuf
+  const downBorderBuf = ensureBufferCapacity(buffers.downBorder, maxRects * borderRectsPerBar * 4)
+  buffers.downBorder = downBorderBuf
   const upWickBuf = ensureBufferCapacity(buffers.upWick, maxRects * 2 * 4)
   buffers.upWick = upWickBuf
   const downWickBuf = ensureBufferCapacity(buffers.downWick, maxRects * 2 * 4)
   buffers.downWick = downWickBuf
   let upBodyCount = 0
   let downBodyCount = 0
+  let upBorderCount = 0
+  let downBorderCount = 0
   let upWickCount = 0
   let downWickCount = 0
 
@@ -192,8 +231,8 @@ function prepareCandles(args: {
       dpr,
       zoomLevel: args.zoomLevel,
       shape: args.shape,
-      separateBorder: false,
-      mergeWick: true,
+      separateBorder,
+      mergeWick,
     })
 
     const preClose = i > 0 ? data[i - 1]?.close : undefined
@@ -201,9 +240,15 @@ function prepareCandles(args: {
     const isUp = trend === 'up'
 
     const bodyBuf = isUp ? upBodyBuf : downBodyBuf
-    for (const rect of [...geometry.body, ...geometry.border]) {
+    for (const rect of geometry.body) {
       const bodyOff = (isUp ? upBodyCount++ : downBodyCount++) * 4
       bodyBuf.set(rect, bodyOff)
+    }
+
+    const borderBuf = isUp ? upBorderBuf : downBorderBuf
+    for (const rect of geometry.border) {
+      const borderOff = (isUp ? upBorderCount++ : downBorderCount++) * 4
+      borderBuf.set(rect, borderOff)
     }
 
     for (const rect of geometry.wick) {
@@ -218,6 +263,10 @@ function prepareCandles(args: {
     upBodyCount,
     downBodyBuf,
     downBodyCount,
+    upBorderBuf,
+    upBorderCount,
+    downBorderBuf,
+    downBorderCount,
     upWickBuf,
     upWickCount,
     downWickBuf,

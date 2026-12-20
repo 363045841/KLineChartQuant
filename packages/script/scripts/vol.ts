@@ -10,10 +10,10 @@ defineIndicator({
     const previous = close[1]
     const color =
       Number.isNaN(previous) || close === previous
-        ? Color.gray
+        ? '@token:volumeNeutral'
         : close > previous
-          ? Color.green
-          : Color.red
+          ? '@token:volumeUp'
+          : '@token:volumeDown'
     plot.Columns(volume, 'vol', { label: 'VOL', color })
   },
 })

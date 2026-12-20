@@ -10,6 +10,7 @@ export { createValueProjection } from './impl/format.js'
 export { layoutTimeAxisLabels, layoutValueAxisLabels } from './impl/layout.js'
 export { measureAxisLabels } from './impl/measure.js'
 export { paintAxisLabels } from './impl/paint.js'
+export { resolveAxisPalette } from './impl/palette.js'
 export type {
   AxisColumnPalette,
   AxisLabel,

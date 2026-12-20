@@ -50,4 +50,13 @@ describe('语义主题覆盖', () => {
     expect(resolveThemeColors('light', false, reset)).toBe(lightTheme.colors)
     expect(resolveThemeColors('dark', false, reset).ui.text).toBe('#abcdef')
   })
+
+  it('前景覆盖同步给图例主文字和脚本前景别名', () => {
+    const colors = resolveThemeColors('dark', false, { dark: { foreground: '#123456' } })
+    expect(colors.foreground).toBe('#123456')
+    expect(colors.text.primary).toBe('#123456')
+    expect(colors.scriptPalette.foreground).toBe('#123456')
+    expect(colors.text.secondary).toBe(darkTheme.colors.text.secondary)
+    expect(darkTheme.colors.foreground).not.toBe('#123456')
+  })
 })
