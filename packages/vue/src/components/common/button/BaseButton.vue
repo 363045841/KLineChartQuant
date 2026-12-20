@@ -42,9 +42,8 @@
 </script>
 
 <style scoped>
-  /* 默认外观保持无层：宿主 reset 必须是零特异性 :where()，组件类才能压过它；不要改回 @layer。 */
-  .base-button {
-    /* 行内留白同时决定 Footer 下划线的宽度，两者共用同一个值。 */
+  /* 自定义属性放进零特异性 :where，业务组件在同一元素上的覆盖不依赖样式表加载顺序。 */
+  :where(.base-button) {
     --base-button-inline-padding: var(--klc-space-8, 8px);
     /* 下划线与按钮下缘的距离；小尺寸按钮单独收窄，避免线贴到文字底边。 */
     --base-button-underline-offset: 5px;
@@ -52,6 +51,10 @@
     --base-button-underline: '';
     --base-button-background: transparent;
     --base-button-hover-background: transparent;
+  }
+
+  /* 默认外观保持无层：宿主 reset 必须是零特异性 :where()，组件类才能压过它；不要改回 @layer。 */
+  .base-button {
     position: relative;
     box-sizing: border-box;
     display: inline-flex;
@@ -76,25 +79,29 @@
       color var(--klc-motion-dur-fast) var(--klc-motion-ease-standard);
   }
 
-  .base-button--sm {
+  :where(.base-button--sm) {
     --base-button-underline-offset: 3px;
+  }
 
+  .base-button--sm {
     height: var(--base-button-height, 24px);
     font-size: var(--klc-text-12-font-size, 12px);
   }
 
   /* 句子内的文字动作：不吃固定高度，字号、字重、行高全部继承所在文字。 */
-  .base-button--inline {
+  :where(.base-button--inline) {
     --base-button-inline-padding: 0px;
     --base-button-underline-offset: 0px;
+  }
 
+  .base-button--inline {
     height: auto;
     /* 去掉透明边框，行内元素才不会把所在行撑高。 */
     border: 0;
     font: inherit;
   }
 
-  .base-button--primary {
+  :where(.base-button--primary) {
     --base-button-color: var(--klc-color-ui-text);
   }
 
@@ -102,24 +109,28 @@
     链接档：句子内的动作。蓝色文字、无内边距，下划线复用与默认档相同的展开动画，
     hover 不变色也不加底色；只在真正像链接的位置使用（例如失败提示、表单内联操作）。
   */
-  .base-button--link {
+  :where(.base-button--link) {
     /* 0px 而不是 0：无单位零会让 calc(100% - 2 * 0) 在计算值阶段非法。 */
     --base-button-inline-padding: 0px;
     --base-button-color: var(--klc-brand-accent-text);
     --base-button-hover-color: var(--klc-brand-accent-text);
+  }
 
+  .base-button--link {
     gap: 0;
   }
 
   /*
     工具栏切换胶囊：没有文字下划线，hover 出底色；选中态由 aria-pressed 表达。
-    变量必须写在组件自己的 scoped 样式里——外部单类选择器压不过 .base-button[data-v]。
+    变量由按钮原语通过零特异性 :where 声明，业务组件在同一元素上的覆盖始终优先。
   */
-  .base-button--chip {
+  :where(.base-button--chip) {
     --base-button-underline: none;
     --base-button-hover-background: var(--klc-color-ui-hover);
     --base-button-inline-padding: var(--klc-space-8, 8px);
+  }
 
+  .base-button--chip {
     height: var(--base-button-height, 22px);
     border: 0;
     border-radius: var(--klc-radius-xs, 4px);
@@ -128,7 +139,7 @@
   }
 
   /* 开启档只靠底色与文字色区分；hover 底色指回开启色，避免悬停把开启态抹掉。 */
-  .base-button--chip[aria-pressed='true'] {
+  :where(.base-button--chip[aria-pressed='true']) {
     --base-button-background: var(--klc-color-ui-selected);
     --base-button-hover-background: var(--klc-color-ui-selected);
     --base-button-color: var(--klc-color-ui-text);

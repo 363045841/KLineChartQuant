@@ -45,9 +45,12 @@
 </script>
 
 <style scoped>
-  .base-icon-button {
+  /* 自定义属性放进零特异性 :where，业务组件在同一元素上的覆盖不依赖样式表加载顺序。 */
+  :where(.base-icon-button) {
     --base-icon-button-size: var(--klc-space-24, 24px);
+  }
 
+  .base-icon-button {
     display: inline-grid;
     place-items: center;
     box-sizing: border-box;
@@ -69,17 +72,17 @@
     border-radius: var(--klc-radius-full, 9999px);
   }
 
-  .base-icon-button--xs {
+  :where(.base-icon-button--xs) {
     --base-icon-button-size: var(--klc-space-16, 16px);
     --base-icon-button-icon-size: 12px;
   }
 
-  .base-icon-button--sm {
+  :where(.base-icon-button--sm) {
     --base-icon-button-size: calc(var(--klc-space-16, 16px) + var(--klc-space-4, 4px));
     --base-icon-button-icon-size: 16px;
   }
 
-  .base-icon-button--lg {
+  :where(.base-icon-button--lg) {
     --base-icon-button-size: calc(var(--klc-space-24, 24px) + var(--klc-space-4, 4px));
   }
 
