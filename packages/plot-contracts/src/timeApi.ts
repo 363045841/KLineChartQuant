@@ -49,7 +49,11 @@ const sessionDays = new WeakMap<
 >()
 const extendedClocks = new WeakMap<
   ScriptMarketSession,
-  { premarket: ScriptMarketSession; postmarket: ScriptMarketSession }
+  {
+    premarket: ScriptMarketSession
+    postmarket: ScriptMarketSession
+    overnight: ScriptMarketSession
+  }
 >()
 const customSpecifications = new Map<
   string,
@@ -135,18 +139,30 @@ function wall(dayIndex: number, minute: number, zone: string): number {
   return remember(clock.walls, desired, value, WALL_CACHE_LIMIT)
 }
 
-/** 官方年度例外优先于星期模板；没有覆盖的年份不伪造节假日数据。 */
+/** 由时间戳解析所属交易日索引；有 dayBoundary 时按边界墙钟时刻归属下一交易日。 */
+function tradingDayIndex(timestamp: number, session: ScriptMarketSession): number {
+  const boundary = session.dayBoundary
+  if (boundary) {
+    const offset = dayBoundaryMinutes(boundary.time)
+    const wallParts = parts(timestamp, boundary.zone)
+    return wallParts.dayIndex + (offset > 0 && wallParts.minute >= offset ? 1 : 0)
+  }
+  return parts(timestamp, session.timeZone).dayIndex
+}
+
+/** 官方年度例外优先于星期模板；按交易日日期而非时间戳当地日期匹配日历。 */
 function ranges(timestamp: number, session: ScriptMarketSession): readonly ScriptSessionRange[] {
-  const local = parts(timestamp, session.timeZone)
-  const calendar = session.calendars?.find((item) => item.year === local.year)
-  if (calendar?.closedDates.includes(local.date)) return []
-  const special = calendar?.specialSessions.find((item) => item.date === local.date)
+  const tradingDay = tradingDayIndex(timestamp, session)
+  const date = new Date(tradingDay * DAY)
+  const year = date.getUTCFullYear()
+  const month = date.getUTCMonth() + 1
+  const dayOfMonth = date.getUTCDate()
+  const tradingDate = `${year}-${String(month).padStart(2, '0')}-${String(dayOfMonth).padStart(2, '0')}`
+  const calendar = session.calendars?.find((item) => item.year === year)
+  if (calendar?.closedDates.includes(tradingDate)) return []
+  const special = calendar?.specialSessions.find((item) => item.date === tradingDate)
   if (special) return special.sessions
-  if (
-    session.tradingDays &&
-    !session.tradingDays.includes(new Date(local.dayIndex * DAY).getUTCDay())
-  )
-    return []
+  if (session.tradingDays && !session.tradingDays.includes(date.getUTCDay())) return []
   return session.sessions
 }
 
@@ -192,11 +208,13 @@ function dayRanges(
   if (!days) days = remember(variants, key, new Map(), SESSION_VARIANT_LIMIT)
   const cached = days.get(day)
   if (cached) return cached
-  const dateTime = wall(day, 720, zone)
   const specification = custom ? customRanges(custom) : undefined
   const active: ActiveSessionRange[] = []
   if (!specification || specification.days.includes(String(new Date(day * DAY).getUTCDay() + 1))) {
-    for (const range of specification?.ranges ?? ranges(dateTime, session)) {
+    // 以模板首段起点解析交易日：夜盘段起点可能已越过 dayBoundary，应归下一交易日。
+    const probeMinute = session.sessions[0]?.open ?? 720
+    const sessionRanges = specification?.ranges ?? ranges(wall(day, probeMinute, zone), session)
+    for (const range of sessionRanges) {
       active.push({
         start: wall(day, range.open, zone),
         end: wall(day, range.close, zone),
@@ -224,16 +242,29 @@ function activeRange(
   return undefined
 }
 
-/** 盘前盘后会话按原配置身份复用，避免每次查询复制整个市场配置。 */
+/** 扩展时段只继承休市日；常规盘的早收/特殊时段不覆盖盘前、盘后与夜盘。 */
+function withoutSpecialSessions(session: ScriptMarketSession): ScriptMarketSession {
+  if (session.calendars === undefined) return session
+  return {
+    ...session,
+    calendars: session.calendars.map((calendar) =>
+      calendar.specialSessions.length === 0 ? calendar : { ...calendar, specialSessions: [] },
+    ),
+  }
+}
+
+/** 盘前盘后与夜盘会话按原配置身份复用，避免每次查询复制整个市场配置。 */
 function extendedSession(
   session: ScriptMarketSession,
-  mode: 'premarket' | 'postmarket',
+  mode: 'premarket' | 'postmarket' | 'overnight',
 ): ScriptMarketSession {
   let cached = extendedClocks.get(session)
   if (!cached) {
+    const cleared = withoutSpecialSessions(session)
     cached = {
-      premarket: { ...session, sessions: session.premarket ?? [] },
-      postmarket: { ...session, sessions: session.postmarket ?? [] },
+      premarket: { ...cleared, sessions: session.premarket ?? [] },
+      postmarket: { ...cleared, sessions: session.postmarket ?? [] },
+      overnight: { ...cleared, sessions: session.overnight ?? [] },
     }
     extendedClocks.set(session, cached)
   }
@@ -264,7 +295,7 @@ export function timeValue(
   const zone = timezone || context.session.timeZone
   const active = activeRange(timestamp, context.session, custom, zone)
   if (mode === 'market') return active ? 1 : 0
-  if (mode === 'premarket' || mode === 'postmarket') {
+  if (mode === 'premarket' || mode === 'postmarket' || mode === 'overnight') {
     return activeRange(timestamp, extendedSession(context.session, mode), undefined, zone) ? 1 : 0
   }
   if (custom && !active) return Number.NaN
@@ -272,14 +303,7 @@ export function timeValue(
   const dayIndex = active?.day ?? local.dayIndex
   const tradingDay = dayIndex + (active && active.range.close > 1440 ? 1 : 0)
   if (mode === 'tradingday') {
-    const boundary = context.session.dayBoundary
-    if (boundary) {
-      // 换日不落在午夜的品种按配置时刻切分；本地时刻不早于日界的 bar 归下一交易日。
-      const offset = dayBoundaryMinutes(boundary.time)
-      const wallParts = parts(timestamp, boundary.zone)
-      const shift = offset > 0 && wallParts.minute >= offset ? 1 : 0
-      return (wallParts.dayIndex + shift) * DAY
-    }
+    if (context.session.dayBoundary) return tradingDayIndex(timestamp, context.session) * DAY
     return tradingDay * DAY
   }
   const normalized = period || context.period
@@ -298,7 +322,9 @@ export function timeValue(
     const from = Math.floor(ordinal / parsed.count) * parsed.count
     start = wall(Math.floor(Date.UTC(Math.floor(from / 12), from % 12, 1) / DAY), 0, zone)
     end = wall(
-      Math.floor(Date.UTC(Math.floor((from + parsed.count) / 12), (from + parsed.count) % 12, 1) / DAY),
+      Math.floor(
+        Date.UTC(Math.floor((from + parsed.count) / 12), (from + parsed.count) % 12, 1) / DAY,
+      ),
       0,
       zone,
     )

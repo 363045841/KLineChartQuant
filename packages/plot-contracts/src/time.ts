@@ -21,6 +21,8 @@ export interface ScriptMarketSession {
   readonly tradingDays?: readonly number[]
   readonly premarket?: readonly ScriptSessionRange[]
   readonly postmarket?: readonly ScriptSessionRange[]
+  /** 夜盘时段，可跨零点；归属下一交易日由 dayBoundary 决定。 */
+  readonly overnight?: readonly ScriptSessionRange[]
   readonly approximate?: boolean
   readonly calendars?: readonly {
     readonly year: number
@@ -32,6 +34,7 @@ export interface ScriptMarketSession {
   readonly extendedSessions?: Readonly<Record<string, {
     readonly premarket: readonly ScriptSessionRange[]
     readonly postmarket: readonly ScriptSessionRange[]
+    readonly overnight?: readonly ScriptSessionRange[]
     readonly sources: readonly string[]
   }>>
   readonly sources?: readonly string[]
