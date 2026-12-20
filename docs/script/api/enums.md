@@ -109,6 +109,7 @@ enum DataSource
 | `DataSource.tradingView` | `"tradingview"` | TradingView |
 | `DataSource.mt5` | `"mt5"` | MetaTrader 5 |
 | `DataSource.ths` | `"ths"` | 同花顺 |
+| `DataSource.usstock` | `"usstock"` | 美股（Finnhub 逐笔聚合 + Massive 历史回填） |
 | `DataSource.mock` | `"mock"` | 模拟数据 |
 
 <a id="klineperiod"></a>

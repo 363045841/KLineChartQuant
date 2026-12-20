@@ -127,6 +127,7 @@ flowchart TB
         Bn["Binance-Connector<br/>spot K-line / trades :8091"]
         Bs["Baostock-Tradingview-Connector<br/>BaoStock / TradingView :8000"]
         Mt["KCQ-MT5-connector<br/>MT5 (Exness) :8090"]
+        Us["KCQ-USStocks-connector<br/>US stocks :8096"]
     end
 
     UI --> WebRoot
@@ -154,6 +155,7 @@ flowchart TB
     Bn -->|market data| Runtime
     Bs -->|market data| Runtime
     Mt -->|"market data + SSE"| Runtime
+    Us -->|"market data + SSE"| Runtime
 ```
 
 > Edge convention: composition root → module means "assembles"; module → Worker means "owns a
@@ -320,6 +322,7 @@ KLineChart requires a market data backend. Supported data sources:
 | `tradingview` | TradingView global instruments, served by `Baostock-Tradingview-Connector` | [BaoStock](docs/data-sources/baostock.zh-CN.md) |
 | `mt5` | MT5 (Exness) local terminal: forex / metals / crypto CFDs, served by `KCQ-MT5-connector` | [MT5](docs/data-sources/mt5.zh-CN.md) |
 | `ths` | Tonghuashun (THS) daily K-lines: A-share / index / ETF / futures / options, requires API Key, served by `KCQ-THS-connector` | [THS](docs/data-sources/ths.zh-CN.md) |
+| `usstock` | US stocks: Finnhub trade-aggregated realtime minutes + Massive historical minutes & daily bars, covering minute and D/W/M K-lines, requires Massive and Finnhub API keys, regular session only, unadjusted, served by `KCQ-USStocks-connector` | [US Stocks](docs/data-sources/usstock.zh-CN.md) |
 | `option-data` | Deribit / Binance options: raw chain, aggregate levels (flip / walls / max pain / net GEX / expected-move bands / 25Δ skew) and historical IV, served by `KCQ-OptionData` on `:8095` (`-o`, not a connector, no K-lines) | [Option Data](docs/data-sources/option-data.zh-CN.md) |
 | `mock` | Debug only: local on-demand infinite MOCK daily bars, no backend needed, always online | — |
 
@@ -337,9 +340,10 @@ Then run `pnpm dev` with a `-c` argument to start the frontend and the selected 
 
 ```bash
 pnpm dev                      # frontend only (Vite dev server)
-pnpm dev -c all               # frontend + all backends (gotdx + binance + baostock; mt5 excluded)
+pnpm dev -c all               # frontend + all backends (gotdx + binance + baostock; mt5 / ths / usstock excluded)
 pnpm dev -c gotdx baostock    # frontend + selected backends
 pnpm dev -c mt5               # frontend + MT5 local terminal (Windows + logged-in MT5 terminal)
+pnpm dev -c usstock           # frontend + US stock connector (requires Massive & Finnhub API keys)
 pnpm dev -c tdx               # aliases supported (tdx / g / b / bnb / m / all)
 pnpm dev -o                   # frontend + option service (collector loop + read-only HTTP :8095, not a connector)
 pnpm dev -c binance -o        # frontend + selected connector + option service
@@ -360,18 +364,19 @@ pnpm dev:option               # frontend + option service
 pnpm dev:lan:all              # frontend (0.0.0.0) + all backends
 ```
 
-Parallel process logs stay in one terminal and are separated by colored source prefixes: `[vite]`, `[gotdx]`, `[binance]`, `[baostock]`, `[mt5]`, and `[option]`.
+Parallel process logs stay in one terminal and are separated by colored source prefixes: `[vite]`, `[gotdx]`, `[binance]`, `[baostock]`, `[mt5]`, `[usstock]`, and `[option]`.
 
 In Windows PowerShell, run `node scripts/dev.mjs -c gotdx` (or use the other `-c` arguments above) to finish shutdown logs before the next prompt after Ctrl+C. `pnpm dev` adds a pnpm process that also receives Ctrl+C; the child script cannot control when pnpm prints `[ELIFECYCLE]`.
 
 Backend only (no frontend):
 
 ```bash
-pnpm connector                # all backends (mt5 excluded)
+pnpm connector                # all backends (mt5 / ths / usstock excluded)
 pnpm connector gotdx          # gotdx (Tongdaxin) :8080
 pnpm connector binance        # binance (Binance spot K-line & trades) :8091
 pnpm connector baostock       # BaoStock / TradingView :8000
 pnpm connector mt5            # MT5 local terminal :8090 (Windows + logged-in MT5 terminal)
+pnpm connector usstock        # US stock connector :8096 (requires MASSIVE_API_KEY & FINNHUB_API_KEY)
 pnpm connector -o             # option service (collector + read-only HTTP) :8095 (not a connector)
 ```
 

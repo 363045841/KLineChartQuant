@@ -46,6 +46,7 @@ flowchart TB
         Bs["Baostock-Tradingview-Connector<br/>BaoStock / TradingView :8000"]
         Mt["KCQ-MT5-connector<br/>MT5（Exness）:8090"]
         Th["KCQ-THS-connector<br/>同花顺日线 :8092"]
+        Us["KCQ-USStocks-connector<br/>美股逐笔聚合 :8096"]
     end
 
     UI --> VuePkg
@@ -71,6 +72,7 @@ flowchart TB
     Bs -->|行情数据| Data
     Mt -->|"行情数据 + SSE"| Data
     Th -->|"行情数据（日线）"| Data
+    Us -->|"行情数据 + SSE"| Data
     Kernel --> Data
     Kernel --> Pipe
 ```
@@ -297,16 +299,17 @@ flowchart TB
 | Baostock-Tradingview-Connector | 同级 `Baostock-Tradingview-Connector/` | `8000` | BaoStock A 股 + TradingView 全球品种 |
 | KCQ-MT5-connector | 同级 `KCQ-MT5-connector/` | `8090` | MT5（Exness）本地终端：外汇 / 金属 / 加密 CFD + SSE 实时 K 线（Windows） |
 | KCQ-THS-connector | 同级 `KCQ-THS-connector/` | `8092` | 同花顺（fuyao）A 股 / 指数 / ETF / 期货 / 期权**日线**（需 API Key） |
+| KCQ-USStocks-connector | 同级 `KCQ-USStocks-connector/` | `8096` | 美股：Finnhub 逐笔聚合实时分钟 + Massive 历史分钟与日线，覆盖分钟与日 / 周 / 月线（需 Massive 与 Finnhub API Key） |
 
 前端对接代码：`packages/core/src/data/provider/impl/sources/gotdx.ts`、
 `packages/core/src/data/provider/impl/sources/binance.ts`、`packages/core/src/data/provider/impl/sources/mt5.ts`、
-`packages/core/src/data/provider/impl/sources/ths.ts`、
+`packages/core/src/data/provider/impl/sources/ths.ts`、`packages/core/src/data/provider/impl/sources/usstock.ts`、
 `packages/core/src/data/stream/impl/sseTransport.ts`、`packages/core/src/data/footprint/impl/footprintBucketStore.ts`。
 Vite 开发代理 `/api/public` → `:8080`、
 `/api/stock` → `:8000`；Binance 前端直连 `Binance-Connector` 的 `:8091`（不经 Vite 代理）。
 `pnpm setup:backends` 可幂等克隆上述后端，`pnpm dev -c all` 一键启动
-（`mt5` 依赖 Windows + 本机 MT5 终端、`ths` 依赖同花顺 API Key，均不纳入 `all`，
-需显式 `pnpm connector mt5` / `pnpm dev -c mt5` 与 `pnpm connector ths` / `pnpm dev -c ths`）。
+（`mt5` 依赖 Windows + 本机 MT5 终端、`ths` 依赖同花顺 API Key、`usstock` 依赖 Massive 与 Finnhub API Key，均不纳入 `all`，
+需显式 `pnpm connector mt5` / `pnpm dev -c mt5`、`pnpm connector ths` / `pnpm dev -c ths` 与 `pnpm connector usstock` / `pnpm dev -c usstock`）。
 
 ## 6. 关键文件索引
 

@@ -34,6 +34,7 @@ flowchart TB
         Bn["Binance-Connector<br/>现货 K 线 / 逐笔成交 :8091"]
         Bs["Baostock-Tradingview-Connector<br/>BaoStock / TradingView :8000"]
         Mt["KCQ-MT5-connector<br/>MT5（Exness）:8090"]
+        Us["KCQ-USStocks-connector<br/>美股逐笔聚合 :8096"]
     end
 
     UI --> WebRoot
@@ -61,6 +62,7 @@ flowchart TB
     Bn -->|行情数据| Runtime
     Bs -->|行情数据| Runtime
     Mt -->|"行情数据 + SSE"| Runtime
+    Us -->|"行情数据 + SSE"| Runtime
 ```
 
 > 箭头约定：组合根指向模块表示「装配」；模块指向 Worker 表示「线程归属」；后端指向运行时表示数据流入。
