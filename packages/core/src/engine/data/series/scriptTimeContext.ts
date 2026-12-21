@@ -27,6 +27,11 @@ export function createScriptTimeContext(
     session:
       venue === undefined
         ? profile
-        : { ...profile, premarket: venue.premarket, postmarket: venue.postmarket },
+        : {
+            ...profile,
+            premarket: venue.premarket,
+            postmarket: venue.postmarket,
+            ...(venue.overnight === undefined ? {} : { overnight: venue.overnight }),
+          },
   }
 }

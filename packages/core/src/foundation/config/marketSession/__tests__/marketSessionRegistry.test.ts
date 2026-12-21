@@ -65,6 +65,18 @@ describe('MarketSessionRegistry', () => {
     ).toThrow('Invalid market session: BROKEN')
   })
 
+  it('registers the US 23/5 day boundary and venue overnight windows without changing regular hours', () => {
+    const registry = new MarketSessionRegistry()
+    const us = registry.getRequired('US')
+
+    expect(us.dayBoundary).toEqual({ time: '21:00', zone: 'America/New_York' })
+    expect(us.sessions).toEqual([{ open: 570, close: 960 }])
+    expect(us.tradingDays).toEqual([1, 2, 3, 4, 5])
+    expect(us.extendedSessions?.NASDAQ.overnight).toEqual([{ open: 1260, close: 1680 }])
+    expect(us.extendedSessions?.NYSE_ARCA.overnight).toEqual([{ open: 1260, close: 1680 }])
+    expect(us.extendedSessions?.NYSE_AMERICAN.overnight).toBeUndefined()
+  })
+
   it('registers the futures venues with their night-session day start', () => {
     const registry = new MarketSessionRegistry()
 

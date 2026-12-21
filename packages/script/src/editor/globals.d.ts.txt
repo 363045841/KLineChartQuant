@@ -69,6 +69,7 @@ declare global {
     readonly isMarket: boolean
     readonly isPremarket: boolean
     readonly isPostmarket: boolean
+    readonly isOvernight: boolean
     readonly isFirstBar: boolean
     readonly isFirstBarRegular: boolean
     /** 根据实时事件时间判断常规盘或自定义时段，时段字符串使用交易所时区。 */

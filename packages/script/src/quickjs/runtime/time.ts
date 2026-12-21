@@ -40,6 +40,9 @@ const session = Object.freeze({
   get isPostmarket() {
     return __timeValue('postmarket', '', time[0]) === 1
   },
+  get isOvernight() {
+    return __timeValue('overnight', '', time[0]) === 1
+  },
   get isFirstBar() {
     return timeframe.change('D')
   },
