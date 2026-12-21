@@ -216,8 +216,17 @@
     ],
     "slotMinutes": 1,
     "tradingDays": [1, 2, 3, 4, 5],
-    "sources": ["https://www.nyse.com/markets/hours-calendars"],
-    "notes": ["美国股票常规交易时段；IANA时区自动适用夏令时。", "不同交易所的盘前盘后时间不同；按交易场所选择extendedSessions配置，不能把订单录入时间视为可成交时间。", "尚未生效的夜盘扩展规则不作为默认交易时段。"],
+    "sources": [
+      "https://www.nyse.com/markets/hours-calendars",
+      "https://www.nasdaq.com/market-activity/stock-market-holiday-schedule",
+      "https://www.federalregister.gov/documents/2026/04/15/2026-07259/self-regulatory-organizations-the-nasdaq-stock-market-llc-notice-of-filing-of-amendment-nos-2-and-3",
+      "https://www.finra.org/rules-guidance/notices/26-25"
+    ],
+    "notes": [
+      "美国股票23/5交易时段自2026-12-06生效：夜盘21:00–次日04:00、盘前04:00–09:30、常规盘09:30–16:00、盘后16:00–20:00，20:00–21:00暂停；周日21:00开周、周五20:00收周。",
+      "常规盘仍以官方常规开收盘为准，sessions只保留09:30–16:00；扩展时段按交易场所选择extendedSessions配置，不混入sessions，也不把订单录入时间视为可成交时间。",
+      "夜盘21:00–次日04:00归下一交易日，由dayBoundary=21:00表达；周日21:00至周一04:00属于周一交易日。IANA时区自动适用夏令时；NYSE American不声明夜盘。"
+    ],
     "extendedSessions": {
       "NASDAQ": {
         "premarket": [
@@ -230,6 +239,12 @@
           {
             "open": 960,
             "close": 1200
+          }
+        ],
+        "overnight": [
+          {
+            "open": 1260,
+            "close": 1680
           }
         ],
         "sources": ["https://www.nasdaq.com/market-activity/stock-market-holiday-schedule"]
@@ -245,6 +260,12 @@
           {
             "open": 960,
             "close": 1200
+          }
+        ],
+        "overnight": [
+          {
+            "open": 1260,
+            "close": 1680
           }
         ],
         "sources": ["https://www.nyse.com/markets/hours-calendars"]
@@ -305,7 +326,7 @@
       }
     ],
     "dayBoundary": {
-      "time": "00:00",
+      "time": "21:00",
       "zone": "America/New_York"
     },
     "defaultAggregation": "original"

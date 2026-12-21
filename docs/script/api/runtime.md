@@ -34,6 +34,7 @@
 | `session.isMarket` | `boolean` | — |
 | `session.isPremarket` | `boolean` | — |
 | `session.isPostmarket` | `boolean` | — |
+| `session.isOvernight` | `boolean` | — |
 | `session.isFirstBar` | `boolean` | — |
 | `session.isFirstBarRegular` | `boolean` | — |
 | `syminfo.tickerId` | `string` | — |
