@@ -1,8 +1,14 @@
 /** 两种执行后端共用时间语义；Intl只在宿主执行，VM不自行猜测时区或交易日。 */
 import { parseKLinePeriod } from './klinePeriod.js'
+import {
+  DAY_MS,
+  dayBoundaryMinutes,
+  resolveSessionZone,
+  tradingDayIndex,
+  wallClockParts,
+  wallClockToUtc,
+} from './sessionTime.js'
 import type { ScriptMarketSession, ScriptSessionRange, ScriptTimeContext } from './time.js'
-
-const DAY = 86_400_000
 
 /**
  * 周期的名义秒数；只由唯一周期解析器派生，月按名义月长返回。
@@ -15,45 +21,35 @@ export function timeframeSeconds(value: string): number {
   return parsed.kind === 'duration' ? parsed.seconds : parsed.nominalSeconds
 }
 
-// 各级缓存都有容量上限；会话缓存以只读配置对象为弱键，配置替换后自然失效。
-const ZONE_CACHE_LIMIT = 8
-const DATE_PARTS_CACHE_LIMIT = 8192
-const WALL_CACHE_LIMIT = 512
 const SESSION_VARIANT_LIMIT = 16
 const SESSION_DAY_LIMIT = 128
 const CUSTOM_CACHE_LIMIT = 64
 
-interface DateParts {
-  readonly year: number
-  readonly month: number
-  readonly day: number
-  readonly minute: number
-  readonly dayIndex: number
-  readonly date: string
-}
-interface ZoneClock {
-  readonly formatter: Intl.DateTimeFormat
-  readonly dates: Map<number, DateParts>
-  readonly walls: Map<number, number>
-}
-interface ActiveSessionRange {
+const SESSION_KINDS = ['regular', 'premarket', 'postmarket', 'overnight'] as const
+type SessionKind = (typeof SESSION_KINDS)[number]
+type PeriodKind = SessionKind | 'custom'
+
+interface ResolvedSessionRange {
   readonly start: number
   readonly end: number
-  readonly day: number
-  readonly range: ScriptSessionRange
+  readonly tradingDay: number
 }
-const zoneClocks = new Map<string, ZoneClock>()
-const sessionDays = new WeakMap<
+
+interface TradingDayEnvelope {
+  readonly start: number
+  readonly end: number
+}
+
+const EMPTY_RANGES: readonly ScriptSessionRange[] = Object.freeze([])
+const EMPTY_ACTIVE_RANGES: readonly ResolvedSessionRange[] = Object.freeze([])
+
+const sessionRanges = new WeakMap<
   ScriptMarketSession,
-  Map<string, Map<number, readonly ActiveSessionRange[]>>
+  Map<string, Map<number, readonly ResolvedSessionRange[]>>
 >()
-const extendedClocks = new WeakMap<
+const sessionEnvelopes = new WeakMap<
   ScriptMarketSession,
-  {
-    premarket: ScriptMarketSession
-    postmarket: ScriptMarketSession
-    overnight: ScriptMarketSession
-  }
+  Map<string, Map<number, TradingDayEnvelope>>
 >()
 const customSpecifications = new Map<
   string,
@@ -67,103 +63,17 @@ function remember<K, V>(cache: Map<K, V>, key: K, value: V, limit: number): V {
   return value
 }
 
-/** 按时区复用 formatter、日期字段与墙钟换算，最多保留固定数量的时区。 */
-function zoneClock(zone: string): ZoneClock {
-  const cached = zoneClocks.get(zone)
-  if (cached) return cached
-  return remember(
-    zoneClocks,
-    zone,
-    {
-      formatter: new Intl.DateTimeFormat('en-CA', {
-        timeZone: zone,
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-        hourCycle: 'h23',
-      }),
-      dates: new Map(),
-      walls: new Map(),
-    },
-    ZONE_CACHE_LIMIT,
-  )
-}
-
-/** 同一时间戳复用日期字段；保留完整时间戳键以兼容历史时区的秒级偏移。 */
-function parts(timestamp: number, zone: string): DateParts {
-  const clock = zoneClock(zone)
-  const cached = clock.dates.get(timestamp)
-  if (cached) return cached
-  let year = 0
-  let month = 0
-  let day = 0
-  let hour = 0
-  let minute = 0
-  for (const part of clock.formatter.formatToParts(timestamp)) {
-    if (part.type === 'year') year = Number(part.value)
-    else if (part.type === 'month') month = Number(part.value)
-    else if (part.type === 'day') day = Number(part.value)
-    else if (part.type === 'hour') hour = Number(part.value)
-    else if (part.type === 'minute') minute = Number(part.value)
-  }
-  return remember(
-    clock.dates,
-    timestamp,
-    {
-      year,
-      month,
-      day,
-      minute: hour * 60 + minute,
-      dayIndex: Math.floor(Date.UTC(year, month - 1, day) / DAY),
-      date: `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
-    },
-    DATE_PARTS_CACHE_LIMIT,
-  )
-}
-
-/** 交易所当地墙钟转为UTC；迭代修正同时覆盖夏令时与跨午夜。 */
-function wall(dayIndex: number, minute: number, zone: string): number {
-  const desired = dayIndex * DAY + minute * 60_000
-  const clock = zoneClock(zone)
-  const cached = clock.walls.get(desired)
-  if (cached !== undefined) return cached
-  let value = desired
-  for (let pass = 0; pass < 4; pass++) {
-    const actual = parts(value, zone)
-    const delta = desired - (actual.dayIndex * DAY + actual.minute * 60_000)
-    if (delta === 0) break
-    value += delta
-  }
-  return remember(clock.walls, desired, value, WALL_CACHE_LIMIT)
-}
-
-/** 由时间戳解析所属交易日索引；有 dayBoundary 时按边界墙钟时刻归属下一交易日。 */
-function tradingDayIndex(timestamp: number, session: ScriptMarketSession): number {
-  const boundary = session.dayBoundary
-  if (boundary) {
-    const offset = dayBoundaryMinutes(boundary.time)
-    const wallParts = parts(timestamp, boundary.zone)
-    return wallParts.dayIndex + (offset > 0 && wallParts.minute >= offset ? 1 : 0)
-  }
-  return parts(timestamp, session.timeZone).dayIndex
-}
-
-/** 官方年度例外优先于星期模板；按交易日日期而非时间戳当地日期匹配日历。 */
-function ranges(timestamp: number, session: ScriptMarketSession): readonly ScriptSessionRange[] {
-  const tradingDay = tradingDayIndex(timestamp, session)
-  const date = new Date(tradingDay * DAY)
+/** 交易日索引对应的 UTC 日历字段；索引本身是“交易日日期”的日序号。 */
+function tradingDateInfo(tradingDay: number) {
+  const date = new Date(tradingDay * DAY_MS)
   const year = date.getUTCFullYear()
   const month = date.getUTCMonth() + 1
-  const dayOfMonth = date.getUTCDate()
-  const tradingDate = `${year}-${String(month).padStart(2, '0')}-${String(dayOfMonth).padStart(2, '0')}`
-  const calendar = session.calendars?.find((item) => item.year === year)
-  if (calendar?.closedDates.includes(tradingDate)) return []
-  const special = calendar?.specialSessions.find((item) => item.date === tradingDate)
-  if (special) return special.sessions
-  if (session.tradingDays && !session.tradingDays.includes(date.getUTCDay())) return []
-  return session.sessions
+  const day = date.getUTCDate()
+  return {
+    year,
+    weekday: date.getUTCDay(),
+    isoDate: `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
+  }
 }
 
 /** 自定义Pine时段字符串支持多段、星期过滤与跨午夜。 */
@@ -191,94 +101,206 @@ function customRanges(value: string): { days: string; ranges: readonly ScriptSes
   return remember(customSpecifications, value, { days, ranges: list }, CUSTOM_CACHE_LIMIT)
 }
 
-/** 一天的实际时段只构建一次，保留既有星期、例外日历、自定义时区与 DST 换算语义。 */
-function dayRanges(
-  day: number,
+/** 某一类交易时段的基础模板。 */
+function templateForKind(
   session: ScriptMarketSession,
-  custom: string | undefined,
-  zone: string,
-): readonly ActiveSessionRange[] {
-  let variants = sessionDays.get(session)
-  if (!variants) {
-    variants = new Map()
-    sessionDays.set(session, variants)
+  kind: SessionKind,
+): readonly ScriptSessionRange[] {
+  switch (kind) {
+    case 'regular':
+      return session.sessions
+    case 'premarket':
+      return session.premarket ?? EMPTY_RANGES
+    case 'postmarket':
+      return session.postmarket ?? EMPTY_RANGES
+    case 'overnight':
+      return session.overnight ?? EMPTY_RANGES
   }
-  const key = `${zone}\0${custom || ''}`
-  let days = variants.get(key)
-  if (!days) days = remember(variants, key, new Map(), SESSION_VARIANT_LIMIT)
-  const cached = days.get(day)
-  if (cached) return cached
-  const specification = custom ? customRanges(custom) : undefined
-  const active: ActiveSessionRange[] = []
-  if (!specification || specification.days.includes(String(new Date(day * DAY).getUTCDay() + 1))) {
-    // 以模板首段起点解析交易日：夜盘段起点可能已越过 dayBoundary，应归下一交易日。
-    const probeMinute = session.sessions[0]?.open ?? 720
-    const sessionRanges = specification?.ranges ?? ranges(wall(day, probeMinute, zone), session)
-    for (const range of sessionRanges) {
-      active.push({
-        start: wall(day, range.open, zone),
-        end: wall(day, range.close, zone),
-        day,
-        range,
-      })
-    }
-  }
-  return remember(days, day, active, SESSION_DAY_LIMIT)
 }
 
-/** 返回当前时间所属的实际session片段；午休不计入常规盘，隔夜片段保留所属起始日。 */
-function activeRange(
+/**
+ * 取某交易日的时段模板。
+ *
+ * 休市日与 `tradingDays` 对所有时段生效；常规早收 `specialSessions` 只覆盖 regular。
+ */
+function templatesForTradingDay(
+  tradingDay: number,
+  session: ScriptMarketSession,
+  kind: PeriodKind,
+  custom: string | undefined,
+): readonly ScriptSessionRange[] {
+  const { year, weekday, isoDate } = tradingDateInfo(tradingDay)
+  if (kind === 'custom') {
+    if (custom === undefined) throw new TypeError('自定义时段缺少 session 字符串')
+    const specification = customRanges(custom)
+    return specification.days.includes(String(weekday + 1)) ? specification.ranges : EMPTY_RANGES
+  }
+  const calendar = session.calendars?.find((item) => item.year === year)
+  if (calendar?.closedDates.includes(isoDate)) return EMPTY_RANGES
+  if (kind === 'regular') {
+    const special = calendar?.specialSessions.find((item) => item.date === isoDate)
+    if (special) return special.sessions
+  }
+  if (session.tradingDays && !session.tradingDays.includes(weekday)) return EMPTY_RANGES
+  return templateForKind(session, kind)
+}
+
+/**
+ * 把日内模板挂到指定交易日上。
+ *
+ * 交易日起点为 B>0 时，交易日 T 覆盖 [T-1 的 B, T 的 B)；开时刻不早于 B 的时段
+ * 属于前一自然日，否则属于交易日当日。省略 dayBoundary 时全部属于当日。
+ */
+function anchorRanges(
+  tradingDay: number,
+  templates: readonly ScriptSessionRange[],
+  boundaryMinutes: number,
+  zone: string,
+): readonly ResolvedSessionRange[] {
+  if (templates.length === 0) return EMPTY_ACTIVE_RANGES
+  const resolved: ResolvedSessionRange[] = []
+  for (const range of templates) {
+    const anchorDay =
+      boundaryMinutes > 0 && range.open >= boundaryMinutes ? tradingDay - 1 : tradingDay
+    resolved.push({
+      start: wallClockToUtc(anchorDay, range.open, zone),
+      end: wallClockToUtc(anchorDay, range.close, zone),
+      tradingDay,
+    })
+  }
+  return resolved.sort((left, right) => left.start - right.start)
+}
+
+/** 某交易日的实际时段片段；缓存键包含时区、时段类型与自定义规则。 */
+function rangesForTradingDay(
+  tradingDay: number,
+  session: ScriptMarketSession,
+  kind: PeriodKind,
+  custom: string | undefined,
+  zone: string,
+): readonly ResolvedSessionRange[] {
+  let variants = sessionRanges.get(session)
+  if (!variants) {
+    variants = new Map()
+    sessionRanges.set(session, variants)
+  }
+  const key = `${zone}\0${kind}\0${custom === undefined ? '' : custom}`
+  let days = variants.get(key)
+  if (!days) days = remember(variants, key, new Map(), SESSION_VARIANT_LIMIT)
+  const cached = days.get(tradingDay)
+  if (cached) return cached
+  return remember(
+    days,
+    tradingDay,
+    anchorRanges(
+      tradingDay,
+      templatesForTradingDay(tradingDay, session, kind, custom),
+      dayBoundaryMinutes(session),
+      zone,
+    ),
+    SESSION_DAY_LIMIT,
+  )
+}
+
+/** 指定交易日外的 dayBoundary 区间；作为无交易时段时的稳定周期包络。 */
+function tradingDayBounds(
+  tradingDay: number,
+  boundaryMinutes: number,
+  zone: string,
+): TradingDayEnvelope {
+  const startDay = boundaryMinutes > 0 ? tradingDay - 1 : tradingDay
+  return {
+    start: wallClockToUtc(startDay, boundaryMinutes, zone),
+    end: wallClockToUtc(startDay + 1, boundaryMinutes, zone),
+  }
+}
+
+/** 当前时间所属的指定类型时段片段；跨日界时段回看前一个交易日。 */
+function activeSessionRange(
   timestamp: number,
   session: ScriptMarketSession,
-  custom?: string,
-  zone = session.timeZone,
-) {
-  const local = parts(timestamp, zone)
-  for (const shift of [0, -1]) {
-    const day = local.dayIndex + shift
-    for (const active of dayRanges(day, session, custom, zone))
-      if (timestamp >= active.start && timestamp < active.end) return active
+  kind: PeriodKind,
+  custom: string | undefined,
+  zone: string,
+): ResolvedSessionRange | undefined {
+  const tradingDay = tradingDayIndex(timestamp, session, zone)
+  for (const day of [tradingDay, tradingDay - 1]) {
+    const active = rangesForTradingDay(day, session, kind, custom, zone).find(
+      (range) => timestamp >= range.start && timestamp < range.end,
+    )
+    if (active) return active
   }
   return undefined
 }
 
-/** 扩展时段只继承休市日；常规盘的早收/特殊时段不覆盖盘前、盘后与夜盘。 */
-function withoutSpecialSessions(session: ScriptMarketSession): ScriptMarketSession {
-  if (session.calendars === undefined) return session
-  return {
-    ...session,
-    calendars: session.calendars.map((calendar) =>
-      calendar.specialSessions.length === 0 ? calendar : { ...calendar, specialSessions: [] },
-    ),
-  }
-}
-
-/** 盘前盘后与夜盘会话按原配置身份复用，避免每次查询复制整个市场配置。 */
-function extendedSession(
+/** 当前时间属于哪一日内交易时段；常规盘优先，用于盘中周期分桶。 */
+function activeTradingRange(
+  timestamp: number,
   session: ScriptMarketSession,
-  mode: 'premarket' | 'postmarket' | 'overnight',
-): ScriptMarketSession {
-  let cached = extendedClocks.get(session)
-  if (!cached) {
-    const cleared = withoutSpecialSessions(session)
-    cached = {
-      premarket: { ...cleared, sessions: session.premarket ?? [] },
-      postmarket: { ...cleared, sessions: session.postmarket ?? [] },
-      overnight: { ...cleared, sessions: session.overnight ?? [] },
+  zone: string,
+): ResolvedSessionRange | undefined {
+  const tradingDay = tradingDayIndex(timestamp, session, zone)
+  for (const day of [tradingDay, tradingDay - 1]) {
+    for (const kind of SESSION_KINDS) {
+      const active = rangesForTradingDay(day, session, kind, undefined, zone).find(
+        (range) => timestamp >= range.start && timestamp < range.end,
+      )
+      if (active) return active
     }
-    extendedClocks.set(session, cached)
   }
-  return cached[mode]
+  return undefined
 }
 
-/** 把 `HH:mm` 解析成当日分钟数；配置写错时直接报错。 */
-function dayBoundaryMinutes(value: string): number {
-  const match = /^(\d{1,2}):(\d{2})$/.exec(value)
-  if (!match) throw new TypeError(`dayBoundary.time 必须是 HH:mm：${value}`)
-  const hour = Number(match[1])
-  const minute = Number(match[2])
-  if (hour > 23 || minute > 59) throw new TypeError(`dayBoundary.time 超出范围：${value}`)
-  return hour * 60 + minute
+/** D 周期包络：该交易日全部交易时段（或自定义时段）的首尾；无时段时退到日界区间。 */
+function tradingDayEnvelope(
+  tradingDay: number,
+  session: ScriptMarketSession,
+  custom: string | undefined,
+  zone: string,
+): TradingDayEnvelope {
+  let variants = sessionEnvelopes.get(session)
+  if (!variants) {
+    variants = new Map()
+    sessionEnvelopes.set(session, variants)
+  }
+  const key = `${zone}\0${custom === undefined ? '' : custom}`
+  let days = variants.get(key)
+  if (!days) days = remember(variants, key, new Map(), SESSION_VARIANT_LIMIT)
+  const cached = days.get(tradingDay)
+  if (cached) return cached
+  let envelope: TradingDayEnvelope
+  if (custom !== undefined) {
+    const ranges = rangesForTradingDay(tradingDay, session, 'custom', custom, zone)
+    const first = ranges[0]
+    const last = ranges[ranges.length - 1]
+    if (first === undefined || last === undefined) {
+      throw new TypeError('自定义时段缺少可用的交易日范围')
+    }
+    envelope = { start: first.start, end: last.end }
+  } else {
+    const ranges = SESSION_KINDS.flatMap((kind) =>
+      rangesForTradingDay(tradingDay, session, kind, undefined, zone),
+    ).sort((left, right) => left.start - right.start)
+    if (ranges.length === 0) {
+      envelope = tradingDayBounds(tradingDay, dayBoundaryMinutes(session), zone)
+    } else {
+      let start = ranges[0]!.start
+      let end = ranges[0]!.end
+      for (const range of ranges) {
+        if (range.start < start) start = range.start
+        if (range.end > end) end = range.end
+      }
+      envelope = { start, end }
+    }
+  }
+  return remember(days, tradingDay, envelope, SESSION_DAY_LIMIT)
+}
+
+/** 月序号的月初 UTC 日索引；用于月/季/年周期的日界边界。 */
+function monthStartDayIndex(ordinal: number): number {
+  const year = Math.floor(ordinal / 12)
+  const month = ordinal - year * 12
+  return Math.floor(Date.UTC(year, month, 1) / DAY_MS)
 }
 
 /** 宿主时间入口：open/close返回周期边界，tradingday用于跨午夜分组，market等返回0/1。 */
@@ -292,55 +314,69 @@ export function timeValue(
 ): number {
   if (!context) throw new Error('脚本时间API需要宿主提供图表周期和市场交易时段')
   if (!Number.isFinite(timestamp)) return Number.NaN
-  const zone = timezone || context.session.timeZone
-  const active = activeRange(timestamp, context.session, custom, zone)
-  if (mode === 'market') return active ? 1 : 0
+  const { session } = context
+  const zone = resolveSessionZone(session, timezone)
+
+  if (mode === 'market') {
+    const active =
+      custom === undefined
+        ? activeSessionRange(timestamp, session, 'regular', undefined, zone)
+        : activeSessionRange(timestamp, session, 'custom', custom, zone)
+    return active ? 1 : 0
+  }
   if (mode === 'premarket' || mode === 'postmarket' || mode === 'overnight') {
-    return activeRange(timestamp, extendedSession(context.session, mode), undefined, zone) ? 1 : 0
+    return activeSessionRange(timestamp, session, mode, undefined, zone) ? 1 : 0
   }
-  if (custom && !active) return Number.NaN
-  const local = parts(timestamp, zone)
-  const dayIndex = active?.day ?? local.dayIndex
-  const tradingDay = dayIndex + (active && active.range.close > 1440 ? 1 : 0)
-  if (mode === 'tradingday') {
-    if (context.session.dayBoundary) return tradingDayIndex(timestamp, context.session) * DAY
-    return tradingDay * DAY
-  }
+
+  const customActive =
+    custom === undefined
+      ? undefined
+      : activeSessionRange(timestamp, session, 'custom', custom, zone)
+  if (custom !== undefined && customActive === undefined) return Number.NaN
+  const tradingDay = tradingDayIndex(timestamp, session, zone)
+  if (mode === 'tradingday') return tradingDay * DAY_MS
+
+  const active =
+    custom === undefined ? activeTradingRange(timestamp, session, zone) : customActive
   const normalized = period || context.period
   const parsed = parseKLinePeriod(normalized)
   let start: number
   let end: number
   if (parsed.kind === 'duration' && (parsed.unit === 'minute' || parsed.unit === 'S')) {
     const duration = parsed.seconds * 1000
-    const origin = active?.start ?? wall(dayIndex, 0, zone)
+    const origin =
+      active === undefined
+        ? wallClockToUtc(wallClockParts(timestamp, zone).localDayIndex, 0, zone)
+        : active.start
     start = origin + Math.floor((timestamp - origin) / duration) * duration
     end = start + duration
-    if (active) end = Math.min(end, active.end)
+    if (active !== undefined) end = Math.min(end, active.end)
   } else if (parsed.kind === 'calendar') {
-    const tradingDate = new Date(tradingDay * DAY)
+    const tradingDate = new Date(tradingDay * DAY_MS)
     const ordinal = tradingDate.getUTCFullYear() * 12 + tradingDate.getUTCMonth()
     const from = Math.floor(ordinal / parsed.count) * parsed.count
-    start = wall(Math.floor(Date.UTC(Math.floor(from / 12), from % 12, 1) / DAY), 0, zone)
-    end = wall(
-      Math.floor(
-        Date.UTC(Math.floor((from + parsed.count) / 12), (from + parsed.count) % 12, 1) / DAY,
-      ),
-      0,
+    const boundaryMinutes = dayBoundaryMinutes(session)
+    start = tradingDayBounds(monthStartDayIndex(from), boundaryMinutes, zone).start
+    end = tradingDayBounds(
+      monthStartDayIndex(from + parsed.count),
+      boundaryMinutes,
       zone,
-    )
+    ).start
   } else {
     const isWeek = parsed.kind === 'duration' && parsed.unit === 'W'
     const span = isWeek ? parsed.count * 7 : parsed.count
     const from = isWeek
       ? Math.floor((tradingDay + 3) / span) * span - 3
       : Math.floor(tradingDay / span) * span
-    if (!isWeek && parsed.count === 1 && active) {
-      const dailyRanges = dayRanges(dayIndex, context.session, custom, zone)
-      start = dailyRanges[0]!.start
-      end = dailyRanges[dailyRanges.length - 1]!.end
+    if (!isWeek && parsed.count === 1) {
+      const envelopeDay = active === undefined ? tradingDay : active.tradingDay
+      const envelope = tradingDayEnvelope(envelopeDay, session, custom, zone)
+      start = envelope.start
+      end = envelope.end
     } else {
-      start = wall(from, 0, zone)
-      end = wall(from + span, 0, zone)
+      const boundaryMinutes = dayBoundaryMinutes(session)
+      start = tradingDayBounds(from, boundaryMinutes, zone).start
+      end = tradingDayBounds(from + span, boundaryMinutes, zone).start
     }
   }
   return mode === 'close' ? end : start

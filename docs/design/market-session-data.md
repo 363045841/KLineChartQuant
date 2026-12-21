@@ -8,4 +8,8 @@
 
 `calendars` 记录明确年份的官方休市与特殊常规盘时段，日期为交易所本地日期。没有覆盖的年份表示未知。临时停牌、恶劣天气与维护不由固定年度表预测。MT5 仅保留原来的近似展示画像，标记 approximate；实际时段要按经纪商和品种读取 SymbolInfoSessionTrade，不能把所有 MT5 品种解释成外汇24/5。
 
-现有分时几何仍读取常规 sessions。脚本 time/time_close/session/timeframe.change 与低周期分桶统一消费 plot-contracts 的时间规则；Chart持有的同一份注册表传到MarketRuntime，再随快照提供给脚本。扩展时段必须明确选定交易场所后配置到premarket/postmarket/overnight；脚本按交易日归属检查休市日与交易日，`specialSessions` 早收只覆盖常规盘，不覆盖扩展时段；年度配置不取代行情源的权威历史交易日历。
+现有分时几何仍读取常规 sessions。脚本 time/time_close/session/timeframe.change 与低周期分桶统一消费 plot-contracts 的时间规则；Chart持有的同一份注册表传到MarketRuntime，再随快照提供给脚本。
+
+时间规则的单一事实来源是 `plot-contracts/src/sessionTime.ts` 的 `tradingDayIndex()`：交易日起点只由 `dayBoundary` 决定，Core 交易日分隔线与脚本时间 API 共用同一实现，不再从当前活动时段或自然日反推。各时段按交易日归属挂接：开时刻不早于 `dayBoundary` 的时段属于前一自然日，其余属于交易日当日；休市日与 `tradingDays` 同时约束常规盘和扩展时段，`specialSessions` 早收只覆盖常规盘，不覆盖扩展时段。
+
+D 周期的开收盘取该交易日全部已声明时段（常规盘、盘前、盘后、夜盘）的首尾；没有时段时退到该交易日的 `dayBoundary` 区间。周线与月线按交易日索引对齐，并以 `dayBoundary` 为周/月切换边界，不再用活动常规时段推算周期。扩展时段必须明确选定交易场所后配置到 premarket/postmarket/overnight；年度配置不取代行情源的权威历史交易日历。

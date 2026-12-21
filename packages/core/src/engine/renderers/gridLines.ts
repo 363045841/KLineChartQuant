@@ -184,9 +184,7 @@ function collectTradingDaySeparatorXs(
   const to = Math.min(range.end, klineData.length)
   if (to - from < 1) return NO_SEPARATORS
 
-  // 时区偏移只按窗口中点解析一次；与时间轴刻度的取舍保持一致。
-  const reference = klineData[Math.min(klineData.length - 1, (from + to - 1) >> 1)]!
-  const dayIndex = createTradingDayIndexer(session, reference.timestamp)
+  const dayIndex = createTradingDayIndexer(session)
   const xs: number[] = []
   for (let index = from; index < to; index++) {
     if (dayIndex(klineData[index]!.timestamp) === dayIndex(klineData[index - 1]!.timestamp))

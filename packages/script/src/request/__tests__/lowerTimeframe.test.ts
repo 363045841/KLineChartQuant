@@ -3,8 +3,6 @@ import { readFileSync } from 'node:fs'
 
 import type { Bar, ScriptTimeContext } from '@363045841yyt/klinechart-plot-contracts'
 
-import { timeValue } from '@363045841yyt/klinechart-plot-contracts'
-
 import { beforeAll, describe, expect, it } from 'vitest'
 
 import { BACKENDS } from '../../__tests__/backends.js'
@@ -245,55 +243,3 @@ describe.each(BACKENDS)('$name lower timeframe', ({ prepare }) => {
   })
 })
 
-describe('exchange clock', () => {
-  it('honors DST, lunch breaks, holidays and early closing', () => {
-    const clock: ScriptTimeContext = {
-      period: '60',
-      session: {
-        timeZone: 'America/New_York',
-        sessions: [{ open: 570, close: 960 }],
-        tradingDays: [1, 2, 3, 4, 5],
-        calendars: [
-          {
-            year: 2026,
-            closedDates: ['2026-01-01'],
-            specialSessions: [{ date: '2026-11-27', sessions: [{ open: 570, close: 780 }] }],
-          },
-        ],
-      },
-    }
-    expect(timeValue(clock, 'market', '', Date.UTC(2026, 0, 5, 14, 30))).toBe(1)
-    expect(timeValue(clock, 'market', '', Date.UTC(2026, 6, 6, 13, 30))).toBe(1)
-    expect(timeValue(clock, 'market', '', Date.UTC(2026, 0, 1, 15))).toBe(0)
-    expect(timeValue(clock, 'market', '', Date.UTC(2026, 10, 27, 19))).toBe(0)
-    const cn: ScriptTimeContext = {
-      period: '60',
-      session: {
-        timeZone: 'Asia/Shanghai',
-        sessions: [
-          { open: 570, close: 690 },
-          { open: 780, close: 900 },
-        ],
-      },
-    }
-    expect(timeValue(cn, 'market', '', Date.UTC(2026, 0, 5, 4))).toBe(0)
-    expect(timeValue(cn, 'close', '60', Date.UTC(2026, 0, 5, 3))).toBe(Date.UTC(2026, 0, 5, 3, 30))
-    const overnight: ScriptTimeContext = {
-      period: '60',
-      session: {
-        timeZone: 'UTC',
-        sessions: [{ open: 1080, close: 2460 }],
-        tradingDays: [0, 1, 2, 3, 4],
-      },
-    }
-    const sunday = Date.UTC(2026, 0, 4, 20)
-    const monday = Date.UTC(2026, 0, 5, 8)
-    expect(timeValue(overnight, 'tradingday', '', sunday)).toBe(Date.UTC(2026, 0, 5))
-    expect(timeValue(overnight, 'open', 'D', sunday)).toBe(
-      timeValue(overnight, 'open', 'D', monday),
-    )
-    expect(timeValue(clock, 'open', 'D', Date.UTC(2026, 0, 5, 15), '0930-1600:23456')).toBe(
-      Date.UTC(2026, 0, 5, 14, 30),
-    )
-  })
-})

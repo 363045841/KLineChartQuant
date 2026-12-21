@@ -8,15 +8,17 @@
 
 ## 归属规则
 
-`createTradingDayIndexer(session, referenceTimestamp)` 返回「时间戳 → 交易日索引」：
+`createTradingDayIndexer(session)` 返回「时间戳 → 交易日索引」，内部直接复用 `plot-contracts` 的 `tradingDayIndex()`；脚本时间 API 与渲染层消费同一份实现，不存在第二套交易日反推：
 
 ```
-dayIndex = floor((timestamp + zoneOffset(timestamp, boundary.zone) - boundaryMinutes * 60000) / DAY_MS)
+localDayIndex, minuteOfDay = wallClock(timestamp, boundary.zone ?? timeZone)
+tradingDayIndex = localDayIndex + (boundaryMinutes > 0 && minuteOfDay >= boundaryMinutes ? 1 : 0)
 ```
 
 - 同一个交易日内的 K 线索引相同，切换交易日时索引递增；分隔线只需比较相邻两根 K 线。
 - 时区偏移按每根 K 线自身时间戳解析，DST 切换时仍落在真实墙钟日界上。
 - 周末与节假日不单独处理：没有 K 线的时间段只表现为时间差，休市前后的两根 K 线自然分属不同交易日。
+- 交易日身份不依赖当前 `sessions` 是否命中、也不从自然日或跨午夜时段反推；夜盘、盘前、盘后只影响时段归属，不改变交易日算法。
 
 ## 夜盘归属
 
