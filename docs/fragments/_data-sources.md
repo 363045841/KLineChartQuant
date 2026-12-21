@@ -16,6 +16,36 @@ KLineChart requires a market data backend. Supported data sources:
 
 Backend repos live alongside this one (outside the monorepo).
 
+### US Stocks API Keys (Massive + Finnhub)
+
+The `usstock` connector uses two free-tier APIs. Register both and set user-level environment variables before first startup:
+
+1. **Massive** (historical minutes and daily bars): sign up at [massive.com/dashboard/signup](https://massive.com/dashboard/signup), choose **Stocks Basic ($0/month)**, copy the key from [massive.com/dashboard/keys](https://massive.com/dashboard/keys), and set `MASSIVE_API_KEY`.
+2. **Finnhub** (realtime trade aggregation): register at [finnhub.io/register](https://finnhub.io/register), copy the **API Key** from [finnhub.io/dashboard](https://finnhub.io/dashboard), and set `FINNHUB_API_KEY`.
+
+Windows PowerShell:
+
+```powershell
+setx MASSIVE_API_KEY "your-massive-key"
+setx FINNHUB_API_KEY "your-finnhub-key"
+```
+
+macOS / Linux:
+
+```bash
+export MASSIVE_API_KEY="your-massive-key"
+export FINNHUB_API_KEY="your-finnhub-key"
+```
+
+Restart the terminal, then start the connector and frontend:
+
+```bash
+pnpm dev -c usstock     # frontend + US stock connector
+pnpm connector usstock  # US stock connector only (:8096)
+```
+
+`usstock` is intentionally excluded from `-c all` because it requires API keys. Both keys are free-tier plans with usage limits; current quotas and paid upgrades are subject to each provider's pricing. Never commit keys or paste them into issues/logs.
+
 ### One-Command Dev Startup
 
 Clone the data-source backends first (idempotent: skips directories that already exist):

@@ -16,6 +16,38 @@
 
 需要用户级环境变量 `MASSIVE_API_KEY`（Massive Basic，历史）与 `FINNHUB_API_KEY`（Finnhub Free，实时）。未配置时 probe 返回 `degraded`。密钥不得写入仓库、日志或聊天。
 
+### Massive（历史分钟线 / 日线）
+
+1. 打开 [massive.com/dashboard/signup](https://massive.com/dashboard/signup) 注册。
+2. 选择免费 **Stocks Basic（$0/月）**。
+3. 登录后在 [massive.com/dashboard/keys](https://massive.com/dashboard/keys) 复制 API Key，配置为 `MASSIVE_API_KEY`。
+
+### Finnhub（实时逐笔成交）
+
+1. 打开 [finnhub.io/register](https://finnhub.io/register) 注册。
+2. 登录后在 [finnhub.io/dashboard](https://finnhub.io/dashboard) 找到 **API Key**，配置为 `FINNHUB_API_KEY`。
+
+Windows PowerShell：
+
+```powershell
+setx MASSIVE_API_KEY "你的 Massive Key"
+setx FINNHUB_API_KEY "你的 Finnhub Key"
+```
+
+macOS / Linux：
+
+```bash
+export MASSIVE_API_KEY="你的 Massive Key"
+export FINNHUB_API_KEY="你的 Finnhub Key"
+```
+
+重启终端后启动：
+
+```bash
+pnpm dev -c usstock     # 前端 + 美股连接器
+pnpm connector usstock  # 仅美股连接器（:8096）
+```
+
 手动注册步骤、Agent 协助清单、安全边界与代理配置见连接器仓库的 [PROVIDER_SETUP.md](https://github.com/EliteOtaku/KCQ-USStocks-connector/blob/main/docs/PROVIDER_SETUP.md)。
 
 Massive Basic 历史约 2 年：日线最多约 500 根、周线约 105 根、月线约 25 根；更早历史返回 `exhausted`，季线 / 年线因历史不足暂不提供。

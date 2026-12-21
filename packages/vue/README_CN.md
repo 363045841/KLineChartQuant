@@ -209,6 +209,36 @@ KLineChart 需要行情数据后端支持。支持的数据源如下：
 
 后端仓库与本仓库同级（不在 monorepo 内）。
 
+### 美股 API Key 注册（Massive + Finnhub）
+
+`usstock` 连接器使用两个免费档 API。首次启动前先注册并配置用户级环境变量：
+
+1. **Massive**（历史分钟线、日线）：打开 [massive.com/dashboard/signup](https://massive.com/dashboard/signup) 注册，选择 **Stocks Basic（$0/月）**，登录后在 [massive.com/dashboard/keys](https://massive.com/dashboard/keys) 复制 API Key，配置为 `MASSIVE_API_KEY`。
+2. **Finnhub**（实时逐笔成交聚合）：打开 [finnhub.io/register](https://finnhub.io/register) 注册，登录后在 [finnhub.io/dashboard](https://finnhub.io/dashboard) 找到 **API Key**，配置为 `FINNHUB_API_KEY`。
+
+Windows PowerShell：
+
+```powershell
+setx MASSIVE_API_KEY "你的 Massive Key"
+setx FINNHUB_API_KEY "你的 Finnhub Key"
+```
+
+macOS / Linux：
+
+```bash
+export MASSIVE_API_KEY="你的 Massive Key"
+export FINNHUB_API_KEY="你的 Finnhub Key"
+```
+
+重启终端后启动连接器和前端：
+
+```bash
+pnpm dev -c usstock     # 前端 + 美股连接器
+pnpm connector usstock  # 仅启动美股连接器（:8096）
+```
+
+`usstock` 依赖 API Key，因此不纳入 `pnpm dev -c all`，需要显式指定。两个 Key 都有免费额度限制，当前额度和付费升级以各自官网套餐为准。不要把密钥写入仓库、日志、Issue 或聊天。
+
 ### 一条命令启动开发环境
 
 先安装数据源后端：
