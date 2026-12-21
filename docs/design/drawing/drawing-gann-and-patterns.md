@@ -65,5 +65,5 @@
 ## 测试
 
 - 形状层用 `createDrawingComputeContext` 提供单轴投影，覆盖档位数、填充、比例、颈线与命中区域。
-- 交互层覆盖 5 次点击完成推动浪以及预览保留同 kind。
+- 交互层覆盖 6 次点击完成推动浪以及预览保留同 kind。
 - 既有绘图测试全部迁移到 `anchorSpec` 与 `ShapeGeometry.areas`，不保留旧契约的兼容分支。

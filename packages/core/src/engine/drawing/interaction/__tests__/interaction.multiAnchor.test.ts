@@ -25,21 +25,21 @@ describe('multi-anchor drawing', () => {
     })
     const controller = new DrawingInteractionController(adapter)
 
-    for (const x of [10, 20, 30, 40]) {
+    for (const x of [10, 20, 30, 40, 50]) {
       expect(controller.onPointerDown(pointerDown(x, 50), CONTAINER)).toBe(true)
       expect(createDrawing).not.toHaveBeenCalled()
     }
     expect(controller.getPaintOverlay()[0]?.kind).toBe('elliott-impulse')
-    expect(controller.getPaintOverlay()[0]?.anchors).toHaveLength(5)
+    expect(controller.getPaintOverlay()[0]?.anchors).toHaveLength(6)
 
-    controller.onPointerDown(pointerDown(50, 40), CONTAINER)
+    controller.onPointerDown(pointerDown(60, 40), CONTAINER)
     expect(createDrawing).toHaveBeenCalledWith(
       expect.objectContaining({
         kind: 'elliott-impulse',
         anchors: expect.arrayContaining([expect.objectContaining({ price: 40 })]),
       }),
     )
-    expect(createDrawing.mock.calls[0]?.[0].anchors).toHaveLength(5)
+    expect(createDrawing.mock.calls[0]?.[0].anchors).toHaveLength(6)
   })
 
   it('预览保留已落锚点并跟随当前指针，不切换成趋势线', () => {

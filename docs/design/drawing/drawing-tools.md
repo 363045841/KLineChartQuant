@@ -89,8 +89,8 @@ Fib 档位读数统一为 `比例小数 (价格)`，三个工具共用同一格�
 | `gann-box` | 2 | 价格/时间双向档位网格 + 两条对角线 + 框内命中 |
 | `gann-fan` | 2 | 9 条按价格差缩放的射线，向右无限延伸 |
 | `gann-square` | 2 | 网格 + 5 条角度扇 + 4 条同心四分之一椭圆 |
-| `elliott-impulse` | 5 | 折线 + 1–5 顶点标签 |
-| `elliott-correction` | 3 | 折线 + A–C 顶点标签 |
+| `elliott-impulse` | 6 | 折线 + 0–5 顶点标签（5 浪） |
+| `elliott-correction` | 4 | 折线 + 0、A–C 顶点标签（3 浪） |
 | `xabcd` / `abcd` | 5 / 4 | 折线 + 腿比例，`xabcd` 额外填充两块三角 |
 | `head-shoulders` | 7 | 折线 + LS/H/RS 标签 + 裁到首尾腿的虚线颈线 |
 | `gartley` / `bat` / `butterfly` / `crab` / `shark` / `cypher` | 5 | XABCD + 谐波比例区间校验与名称徽标 |
