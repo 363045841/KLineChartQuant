@@ -282,23 +282,23 @@ abstract class HarmonicPatternType extends PatternType {
   }
 }
 
-/** 艾略特推动浪：5 点折线，标 1–5。 */
+/** 艾略特推动浪：6 点 5 浪折线，标 0–5。 */
 export class ElliottImpulseType extends PatternType {
   readonly kind = 'elliott-impulse' as const
   readonly label = '艾略特推动浪'
   override readonly group = 'elliott'
   override vertexLabels(): readonly string[] {
-    return ['1', '2', '3', '4', '5']
+    return ['0', '1', '2', '3', '4', '5']
   }
 }
 
-/** 艾略特调整浪：3 点折线，标 A–C。 */
+/** 艾略特调整浪：4 点 3 浪折线，标 0、A–C。 */
 export class ElliottCorrectionType extends PatternType {
   readonly kind = 'elliott-correction' as const
   readonly label = '艾略特调整浪'
   override readonly group = 'elliott'
   override vertexLabels(): readonly string[] {
-    return ['A', 'B', 'C']
+    return ['0', 'A', 'B', 'C']
   }
 }
 

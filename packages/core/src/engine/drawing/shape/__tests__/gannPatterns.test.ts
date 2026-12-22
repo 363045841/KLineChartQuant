@@ -123,12 +123,27 @@ describe('pattern shapes', () => {
     ])
   })
 
-  it('艾略特推动浪只输出折线与 1–5 顶点标签', () => {
-    const geometry = resolveShapeGeometry(requireDrawingType('elliott-impulse'),
-      drawing('elliott-impulse', FIVE_POINTS),
+  it.each([
+    {
+      kind: 'elliott-impulse' as const,
+      points: [{ id: '0', type: 'point' as const, index: -1, price: 40 }, ...FIVE_POINTS],
+      segments: 5,
+      labels: ['0', '1', '2', '3', '4', '5'],
+    },
+    {
+      kind: 'elliott-correction' as const,
+      points: FIVE_POINTS.slice(0, 4),
+      segments: 3,
+      labels: ['0', 'A', 'B', 'C'],
+    },
+  ])('$kind 输出 $segments 条折线与起点 0 顶点标签', ({ kind, points, segments, labels }) => {
+    const geometry = resolveShapeGeometry(
+      requireDrawingType(kind),
+      drawing(kind, points),
       projection(),
     )
-    expect(geometry?.texts?.map((text) => text.value)).toEqual(['1', '2', '3', '4', '5'])
+    expect(geometry?.segments).toHaveLength(segments)
+    expect(geometry?.texts?.map((text) => text.value)).toEqual(labels)
     expect(geometry?.areas).toBeUndefined()
   })
 
