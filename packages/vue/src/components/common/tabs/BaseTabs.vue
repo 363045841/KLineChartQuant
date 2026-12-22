@@ -32,8 +32,8 @@
 
 <script setup lang="ts" generic="T extends string">
   import { useSlidingTabIndicator } from '@vue-src/composables/ui/useSlidingTabIndicator.js'
-  import { tabId } from './useTabPanel.js'
   import { computed, onUnmounted, ref } from 'vue'
+  import { tabId } from './useTabPanel.js'
 
   const props = withDefaults(
     defineProps<{
@@ -50,9 +50,9 @@
     { ariaLabel: undefined, variant: 'default' },
   )
   const emit = defineEmits<{ 'update:modelValue': [id: T] }>()
-  const tabStop = computed(() => props.tabs.some(({ id }) => id === props.modelValue)
-    ? props.modelValue
-    : props.tabs[0]?.id)
+  const tabStop = computed(() =>
+    props.tabs.some(({ id }) => id === props.modelValue) ? props.modelValue : props.tabs[0]?.id,
+  )
 
   const rootRef = ref<HTMLElement | null>(null)
   const { indicatorStyle } = useSlidingTabIndicator(rootRef, () => [props.modelValue, props.tabs])
@@ -113,8 +113,7 @@
 
   /** 方向键在标签间移动并同步选中，符合 tablist 的键盘约定。 */
   function onKeydown(event: KeyboardEvent): void {
-    const indexDelta =
-      event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
+    const indexDelta = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
     if (indexDelta === 0 && event.key !== 'Home' && event.key !== 'End') return
     event.preventDefault()
     if (props.tabs.length === 0) return
@@ -140,7 +139,7 @@
 <style scoped>
   .base-tabs {
     /* 标签自身的内边距：容器内边距要扣掉它，才能让标签文字压在弹窗内容左缘上。 */
-    --base-tabs-tab-pad-inline: calc(var(--klc-spacing-sm, 8px) + var(--klc-space-2, 2px));
+    --_base-tabs-tab-pad-inline: calc(var(--klc-spacing-sm, 8px) + var(--klc-space-2, 2px));
     position: relative;
     display: flex;
     gap: 2px;
@@ -149,7 +148,7 @@
     padding: 0
       var(
         --base-tabs-inline-padding,
-        max(0px, calc(var(--base-tabs-inset, 30px) - var(--base-tabs-tab-pad-inline)))
+        max(0px, calc(var(--base-tabs-inset, 30px) - var(--base-tabs-tab-pad-inline, var(--_base-tabs-tab-pad-inline))))
       );
     border-bottom: 1px solid var(--klc-color-ui-border);
     overflow-x: auto;
@@ -177,15 +176,15 @@
   }
 
   .base-tabs__tab {
-    --base-tabs-tab-color: var(--klc-color-ui-muted);
-    --base-tabs-tab-active-color: var(--klc-color-ui-text);
+    --_base-tabs-tab-color: var(--klc-color-ui-muted);
+    --_base-tabs-tab-active-color: var(--klc-color-ui-text);
 
     position: relative;
     flex: 0 0 auto;
-    padding: var(--klc-spacing-sm, 8px) var(--base-tabs-tab-pad-inline);
+    padding: var(--klc-spacing-sm, 8px) var(--base-tabs-tab-pad-inline, var(--_base-tabs-tab-pad-inline));
     border: 0;
     border-bottom: 2px solid transparent;
-    color: var(--base-tabs-tab-color);
+    color: var(--base-tabs-tab-color, var(--_base-tabs-tab-color));
     background: transparent;
     font: inherit;
     font-size: var(--klc-typography-font-size-md);
@@ -200,7 +199,7 @@
   }
 
   .base-tabs__tab.is-active {
-    color: var(--base-tabs-tab-active-color);
+    color: var(--base-tabs-tab-active-color, var(--_base-tabs-tab-active-color));
   }
 
   .base-tabs__indicator {

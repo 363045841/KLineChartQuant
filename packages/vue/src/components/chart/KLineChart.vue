@@ -446,7 +446,7 @@
       :renderer-runtime="rendererRuntime"
       :market-data-cache-stats="marketDataCacheStats"
       @confirm="confirmChartSettings"
-      @apply-theme-preset="handleSettingsChange({ ...chartSettings, colorPresetSettings: $event })"
+      @apply-color-preset-settings="handleSettingsChange({ ...chartSettings, colorPresetSettings: $event })"
       @clear-market-data-cache="controller?.clearMarketDataCache()"
     >
       <template v-if="slots['source-management']" #source-management>

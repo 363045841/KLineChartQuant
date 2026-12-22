@@ -22,14 +22,15 @@
 | 层 | 位置 | 负责 |
 | --- | --- | --- |
 | 契约 | `packages/plot-contracts/src/color.ts` | 别名是什么：`Color.Red = '@red'`、别名清单、`parseScriptColor` |
-| 语义 | `packages/core/src/foundation/tokens/` | 别名是什么颜色：主题的 `colors.scriptPalette` |
-| 解释 | `packages/core/src/foundation/tokens/scriptColorResolver.ts` | 把别名 + alpha 换成当前主题色值 |
+| 语义 | `packages/core/src/foundation/tokens/` | 别名是什么颜色：由 `colorRegistry.ts` 统一映射到 `scriptPalette.*`；`foreground` 直接映射 `ColorTokens.foreground` |
+| 解释 | `packages/core/src/foundation/tokens/scriptColorResolver.ts` | 把 `@token:*` 路径、别名 + alpha 统一解析成当前主题色值 |
 
 别名集合从 `Color` 的取值派生（`@` 前缀去掉），`ScriptColorPalette` 的类型是
-`Record<ScriptColorAlias, ColorValue>`：契约增删别名时，两个主题的 tokens 缺键或多键
-都会编译失败。18 个主题色别名的色值只写在 DTCG 源
+`Record<Exclude<ScriptColorAlias, 'foreground'>, ColorValue>`：契约增删别名时，两个主题的 tokens 缺键或多键
+都会编译失败。18 个别名里除 `foreground` 外有 17 个独立色值，只写在 DTCG 源
 （`dtcg/scheme/{light,dark}.tokens.json`），由 `pnpm tokens:build` 生成到
-`theme-{light,dark}.ts`，并自动进入 `contrastAudit` 的配对门禁。
+`theme-{light,dark}.ts`，并自动进入 `contrastAudit` 的配对门禁；`foreground` 直接复用画布前景 Token，不再存副本。
+`Color.*`、`@token:*` 表达式和取色器的 Token 预览共用同一个解析器与注册表，不再维护第二套别名色值表。
 
 `Color.White` / `Color.Black` 保持绝对色：它们用于标签文字和彩色底块上的叠加，
 语义上就不该随主题变，因此不是别名，也不参与解析。
@@ -65,9 +66,7 @@
 
 - 浅色别名按 3.8:1 起调，深色别名按 6.2:1 起调，留出预设画布差异的余量
   （预设里最亮的深色画布 `#17201E`、最暗的浅色画布 `#F0F2F5` 仍 ≥ 3:1）。
-- `contrastAudit` 为每个别名声明
-  `ui('colors.scriptPalette.<alias>', 'colors.chartBackground')`，新别名漏掉时会
-  被门禁与类型同时发现。
+- `contrastAudit` 为每个脚色别名声明 `colors.scriptPalette.<alias>`（`foreground` 为 `colors.foreground`）与画布的配对，新别名漏掉时会被门禁与类型同时发现。
 
 ## 已知边界
 

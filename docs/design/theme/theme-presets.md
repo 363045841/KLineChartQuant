@@ -55,11 +55,11 @@
 
 约束：
 
-- **预设不改写正文颜色**：`ui.text` / `ui.textSoft` / `ui.muted` / `ui.secondaryButtonText` / `foreground` 与 `text.*` 一律沿用模式基色
+- **预设不改写正文颜色**：`ui.text` / `ui.textSoft` / `ui.muted` / `ui.secondaryButtonText` / `foreground` 一律沿用模式基色
   （浅色 `#313131` / `#666666`，深色 `#DCE0E8` / `#ACB2BE`），换预设不改变正文与辅助文字的色相。
   图表内容色（轴文字、十字线标签、tooltip 文字）仍在各自色板里，跟随预设。
-- 深色不能沿用浅色的常量，必须由预设派生；DTCG 侧改 `preset/visual-mapping.tokens.json`，
-  运行时侧同步 `createVisualTheme()`，`pipeline.test.ts` 会校验两侧一致；`themePresets.test.ts` 守住正文色不随预设漂移。
+- 深色不能沿用浅色的常量，必须由预设派生；DTCG 侧改 `preset/visual-mapping.tokens.json` 与对应预设 Token，
+  `tokens:build` 直接生成 `presetColors.ts`，运行时主题只消费生成结果；`themePresets.test.ts` 守住正文色不随预设漂移。
 - 一个区域只画一层底色：父级画了，子级保持透明（模态搜索条整条透明、只用下边线分隔；
   活动标签填充取 `ui.tabActiveBackground`，与标题栏同色，边界由栏内 SVG 轮廓负责）。
 - 图例遮罩 `color.legendBackground` = 画布色 + 80% 不透明（`chartBackground` 的 `0xCC` 版本），

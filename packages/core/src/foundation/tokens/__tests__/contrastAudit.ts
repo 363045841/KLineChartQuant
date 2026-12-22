@@ -77,7 +77,11 @@ export const CONTRAST_PAIRS: readonly ContrastPair[] = [
   ui('foundation.brand.accent', 'colors.ui.background', 'brand accent on background'),
   // 脚本 Color 别名逐个当图形色使用，主题必须让每个别名在画布上都可读。
   ...SCRIPT_COLOR_ALIASES.map((alias) =>
-    ui(`colors.scriptPalette.${alias}`, 'colors.chartBackground', `script ${alias}`),
+    ui(
+      alias === 'foreground' ? 'colors.foreground' : `colors.scriptPalette.${alias}`,
+      'colors.chartBackground',
+      `script ${alias}`,
+    ),
   ),
 ]
 

@@ -107,7 +107,7 @@ export const darkTheme: Theme = {
       i10: '#9AA0A6', // neutral gray
       indicatorAtr: '#F59E0B',
     },
-    // 脚本 Color 枚举别名的主题取值。18 个别名按深色画布单独调亮度，与 chartBackground 的非文字对比度均不低于 3:1；脚本侧只写别名，具体色值由宿主解析。
+    // 脚本 Color 枚举别名的主题取值。17 个独立色值按深色画布单独调亮度，与 chartBackground 的非文字对比度均不低于 3:1；foreground 直接复用画布前景 Token，脚本侧只写别名，具体色值由宿主解析。
     scriptPalette: {
       red: '#E7766D', // 红
       deepOrange: '#EE752E', // 深橙
@@ -127,130 +127,7 @@ export const darkTheme: Theme = {
       brown: '#B78F78', // 棕
       blueGray: '#859AAA', // 蓝灰
       gray: '#989898', // 灰
-      foreground: darkInterfaceColors.text, // 前景：深色主题为浅色文字
     },
-    // ── Legacy indicator colours (from engine/theme/colors) ──
-    text: {
-      primary: darkInterfaceColors.text,
-      secondary: darkInterfaceColors.muted,
-      tertiary: darkInterfaceColors.textSoft,
-      weak: 'hsl(210, 5%, 45%)',
-      white: 'rgba(255, 255, 255, 0.95)',
-    },
-    price: {
-      lastPrice: 'rgba(230, 100, 115, 0.95)',
-    },
-    tagBg: {
-      white: darkInterfaceColors.surface,
-      lightGray: 'rgba(29, 31, 36, 0.92)',
-      pureWhite: darkInterfaceColors.card,
-      transparent: 'transparent',
-      active: darkInterfaceColors.accent,
-      activeHover: darkInterfaceColors.accentStrong,
-      hover: darkInterfaceColors.hover,
-    },
-    border: {
-      dark: 'rgba(255, 255, 255, 0.15)',
-      medium: 'rgba(255, 255, 255, 0.12)',
-      light: 'rgba(255, 255, 255, 0.08)',
-      separator: 'rgba(255, 255, 255, 0.10)',
-      button: darkInterfaceColors.borderStrong,
-      chart: darkInterfaceColors.border,
-    },
-    ma: {
-      ma5: '#e8590c',
-      ma10: '#0891b2',
-      ma20: '#2563eb',
-      ma30: '#2f9e44',
-      ma60: '#ae3ec9',
-    },
-    boll: {
-      upper: 'rgba(200, 60, 60, 1)',
-      middle: 'rgba(90, 140, 255, 1)',
-      lower: 'rgba(50, 170, 60, 1)',
-      bandFill: 'rgba(120, 170, 255, 0.15)',
-    },
-    macd: {
-      dif: 'rgba(90, 140, 255, 1)',
-      dea: 'rgba(255, 170, 50, 1)',
-      // MACD 柱与蜡烛遵循同一涨跌约定（base=Western：多头=绿、空头=红），
-      // 这样 withAsiaMarketColors 交换后即为亚洲市场「红涨绿跌」。
-      barUp: '#4ecdc4',
-      barUpLight: '#a8e6e1',
-      barDown: '#ff6b6b',
-      barDownLight: '#ffb3b3',
-    },
-    rsi: {
-      rsi1: 'rgba(90, 140, 255, 1)',
-      rsi2: 'rgba(255, 170, 50, 1)',
-      rsi3: 'rgba(180, 70, 205, 1)',
-      guide: 'rgba(255, 255, 255, 0.3)',
-    },
-    cci: {
-      cci: 'rgba(90, 140, 255, 1)',
-      overbought: 'rgba(255, 80, 100, 0.6)',
-      oversold: 'rgba(60, 200, 160, 0.6)',
-    },
-    kdj: {
-      k: 'rgba(90, 140, 255, 1)',
-      d: 'rgba(255, 170, 50, 1)',
-      j: 'rgba(180, 70, 205, 1)',
-      guide: 'rgba(255, 255, 255, 0.3)',
-    },
-    mom: {
-      mom: 'rgba(90, 140, 255, 1)',
-      zero: 'rgba(255, 255, 255, 0.2)',
-    },
-    wmsr: {
-      wmsr: 'rgba(90, 140, 255, 1)',
-      overbought: 'rgba(255, 80, 100, 0.6)',
-      oversold: 'rgba(60, 200, 160, 0.6)',
-      guide: 'rgba(255, 255, 255, 0.3)',
-    },
-    kst: {
-      kst: 'rgba(90, 140, 255, 1)',
-      signal: 'rgba(255, 170, 50, 1)',
-    },
-    expma: {
-      fast: 'rgba(255, 170, 50, 1)',
-      slow: 'rgba(90, 140, 255, 1)',
-    },
-    ene: {
-      upper: 'rgba(255, 80, 100, 1)',
-      middle: 'rgba(90, 140, 255, 1)',
-      lower: 'rgba(60, 200, 160, 1)',
-    },
-    ichimoku: {
-      tenkan: 'rgb(224, 96, 86)',
-      kijun: 'rgba(90, 140, 255, 1)',
-      spanA: 'rgba(60, 200, 160, 1)',
-      spanB: '#dc2626',
-      chikou: 'rgba(180, 70, 205, 1)',
-    },
-    fib: {
-      l618: '#f87171',
-      l786: '#d97706',
-    },
-    gmma: {
-      g8: '#f87171',
-      g10: '#fb7185',
-      g50: '#a78bfa',
-      g60: '#818cf8',
-    },
-    pivot: {
-      resistance: '#f87171',
-    },
-    label: {
-      bg: 'rgba(30, 30, 40, 0.9)',
-      text: '#ffffff',
-    },
-    lastPriceLabel: {
-      bg: 'rgba(60, 50, 55, 0.98)',
-    },
-    referenceLine: {
-      neutral: 'rgba(255, 255, 255, 0.3)',
-    },
-    wmsrGrid: 'rgba(255, 255, 255, 0.1)',
     ui: {
       background: darkInterfaceColors.background,
       surface: darkInterfaceColors.surface,

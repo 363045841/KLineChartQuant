@@ -5,24 +5,6 @@ export type ThemePresetId = 'pro' | 'exchange' | 'terminal' | 'zen' | 'quant'
 
 export const DEFAULT_THEME_PRESET: ThemePresetId = 'pro'
 
-/** 风格映射所需的语义色表；不含市场方向字段。 */
-export interface VisualPalette {
-  background: string
-  surface: string
-  card: string
-  input: string
-  hover: string
-  selected: string
-  border: string
-  borderStrong: string
-  text: string
-  muted: string
-  accent: string
-  onAccent: string
-  gridMajor: string
-  gridMinor: string
-}
-
 export interface ThemePreset {
   readonly id: ThemePresetId
   readonly label: string

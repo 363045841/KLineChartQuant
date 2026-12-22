@@ -112,7 +112,7 @@ export const lightTheme: Theme = {
       i10: '#6E6E6E', // neutral gray
       indicatorAtr: '#d97706',
     },
-    // 脚本 Color 枚举别名的主题取值。18 个别名按浅色画布单独调亮度，与 chartBackground 的非文字对比度均不低于 3:1；脚本侧只写别名，具体色值由宿主解析。
+    // 脚本 Color 枚举别名的主题取值。17 个独立色值按浅色画布单独调亮度，与 chartBackground 的非文字对比度均不低于 3:1；foreground 直接复用画布前景 Token，脚本侧只写别名，具体色值由宿主解析。
     scriptPalette: {
       red: '#DF453B', // 红
       deepOrange: '#D05711', // 深橙
@@ -132,130 +132,7 @@ export const lightTheme: Theme = {
       brown: '#A17257', // 棕
       blueGray: '#668093', // 蓝灰
       gray: '#7C7C7C', // 灰
-      foreground: lightInterfaceColors.text, // 前景：浅色主题为深色文字
     },
-    // ── Legacy indicator colours (from engine/theme/colors) ──
-    text: {
-      primary: lightInterfaceColors.text,
-      secondary: lightInterfaceColors.muted,
-      tertiary: lightInterfaceColors.textSoft,
-      weak: 'hsl(210, 7%, 65%)',
-      white: 'rgba(255, 255, 255, 0.92)',
-    },
-    price: {
-      lastPrice: 'rgba(230, 100, 115, 0.95)',
-    },
-    tagBg: {
-      white: lightInterfaceColors.surface,
-      lightGray: 'rgba(255, 255, 255, 0.92)',
-      pureWhite: lightInterfaceColors.card,
-      transparent: 'transparent',
-      active: lightInterfaceColors.accent,
-      activeHover: lightInterfaceColors.accentStrong,
-      hover: lightInterfaceColors.hover,
-    },
-    border: {
-      dark: 'rgba(0, 0, 0, 0.12)',
-      medium: 'rgba(0, 0, 0, 0.10)',
-      light: 'rgba(0, 0, 0, 0.08)',
-      separator: 'rgba(0, 0, 0, 0.10)',
-      button: lightInterfaceColors.borderStrong,
-      chart: lightInterfaceColors.border,
-    },
-    ma: {
-      ma5: '#e8590c',
-      ma10: '#0891b2',
-      ma20: '#2563eb',
-      ma30: '#2f9e44',
-      ma60: '#ae3ec9',
-    },
-    boll: {
-      upper: 'rgba(178, 34, 34, 1)',
-      middle: 'rgba(69, 112, 249, 1)',
-      lower: 'rgba(34, 139, 34, 1)',
-      bandFill: 'rgba(100, 149, 237, 0.1)',
-    },
-    macd: {
-      dif: 'rgba(69, 112, 249, 1)',
-      dea: 'rgba(255, 152, 0, 1)',
-      // MACD 柱与蜡烛遵循同一涨跌约定（base=Western：多头=绿、空头=红），
-      // 这样 withAsiaMarketColors 交换后即为亚洲市场「红涨绿跌」。
-      barUp: '#22ab94',
-      barUpLight: '#ace5dc',
-      barDown: '#ff5252',
-      barDownLight: '#fccbcd',
-    },
-    rsi: {
-      rsi1: 'rgba(69, 112, 249, 1)',
-      rsi2: 'rgba(255, 152, 0, 1)',
-      rsi3: 'rgba(156, 39, 176, 1)',
-      guide: 'rgba(0, 0, 0, 0.3)',
-    },
-    cci: {
-      cci: 'rgba(69, 112, 249, 1)',
-      overbought: 'rgba(214, 10, 34, 0.5)',
-      oversold: 'rgba(3, 123, 102, 0.5)',
-    },
-    kdj: {
-      k: 'rgba(69, 112, 249, 1)',
-      d: 'rgba(255, 152, 0, 1)',
-      j: 'rgba(156, 39, 176, 1)',
-      guide: 'rgba(0, 0, 0, 0.3)',
-    },
-    mom: {
-      mom: 'rgba(69, 112, 249, 1)',
-      zero: 'rgba(0, 0, 0, 0.2)',
-    },
-    wmsr: {
-      wmsr: 'rgba(69, 112, 249, 1)',
-      overbought: 'rgba(214, 10, 34, 0.5)',
-      oversold: 'rgba(3, 123, 102, 0.5)',
-      guide: 'rgba(0, 0, 0, 0.3)',
-    },
-    kst: {
-      kst: 'rgba(69, 112, 249, 1)',
-      signal: 'rgba(255, 152, 0, 1)',
-    },
-    expma: {
-      fast: 'rgba(255, 152, 0, 1)',
-      slow: 'rgba(69, 112, 249, 1)',
-    },
-    ene: {
-      upper: 'rgba(214, 10, 34, 1)',
-      middle: 'rgba(69, 112, 249, 1)',
-      lower: 'rgba(3, 123, 102, 1)',
-    },
-    ichimoku: {
-      tenkan: 'rgb(128, 25, 34)',
-      kijun: 'rgba(69, 112, 249, 1)',
-      spanA: 'rgba(3, 123, 102, 1)',
-      spanB: '#dc2626',
-      chikou: 'rgba(156, 39, 176, 1)',
-    },
-    fib: {
-      l618: '#dc2626',
-      l786: '#7c2d12',
-    },
-    gmma: {
-      g8: '#ef4444',
-      g10: '#e11d48',
-      g50: '#8b5cf6',
-      g60: '#6366f1',
-    },
-    pivot: {
-      resistance: '#dc2626',
-    },
-    label: {
-      bg: 'rgba(0, 0, 0, 0.8)',
-      text: '#ffffff',
-    },
-    lastPriceLabel: {
-      bg: 'rgba(255, 247, 248, 0.98)',
-    },
-    referenceLine: {
-      neutral: 'rgba(0, 0, 0, 0.3)',
-    },
-    wmsrGrid: 'rgba(0, 0, 0, 0.1)',
     ui: lightInterfaceColors,
     agent: {
       composerControlBackground: lightInterfaceColors.controlBackground,

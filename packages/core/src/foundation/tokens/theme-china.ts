@@ -20,6 +20,7 @@
  */
 
 import { applyColorPresetOverrides, type ColorPresetSettings } from './colorPresetSettings.js'
+import { swapColorPairs } from './colorRegistry.js'
 import { foundationTokens } from './foundation.js'
 import { resolveBaseTheme } from './presets/impl/themePresets.js'
 import type { ColorTokens, Theme } from './types.js'
@@ -32,63 +33,7 @@ import type { ColorTokens, Theme } from './types.js'
  * @returns a **new** Theme object; the original is not mutated.
  */
 export function withAsiaMarketColors(theme: Theme): Theme {
-  return {
-    ...theme,
-    colors: {
-      ...theme.colors,
-
-      // ── Candle / OHLC ──
-      candleUpBody: theme.colors.candleDownBody,
-      candleDownBody: theme.colors.candleUpBody,
-      candleUpBorder: theme.colors.candleDownBorder,
-      candleDownBorder: theme.colors.candleUpBorder,
-      candleUpWick: theme.colors.candleDownWick,
-      candleDownWick: theme.colors.candleUpWick,
-
-      // ── Performance text ──
-      performancePositive: theme.colors.performanceNegative,
-      performanceNegative: theme.colors.performancePositive,
-
-      // ── Time-share area fill ──
-      timeShareAreaUp: theme.colors.timeShareAreaDown,
-      timeShareAreaDown: theme.colors.timeShareAreaUp,
-
-      // ── Volume bars ──
-      volumeUp: theme.colors.volumeDown,
-      volumeDown: theme.colors.volumeUp,
-
-      // 足迹图的 footprintCell 是主动买卖方向色（Bid 红 / Ask 中性灰），
-      // 不是涨跌对，故不参与红涨绿跌翻转。
-
-      // ── Nested: price accents ──
-      price: {
-        ...theme.colors.price,
-      },
-
-      // ── Nested: MACD histogram bars ──
-      macd: {
-        ...theme.colors.macd,
-        barUp: theme.colors.macd.barDown,
-        barDown: theme.colors.macd.barUp,
-        barUpLight: theme.colors.macd.barDownLight,
-        barDownLight: theme.colors.macd.barUpLight,
-      },
-
-      // ── Nested: CCI overbought (bull) / oversold (bear) ──
-      cci: {
-        ...theme.colors.cci,
-        overbought: theme.colors.cci.oversold,
-        oversold: theme.colors.cci.overbought,
-      },
-
-      // ── Nested: WMSR overbought / oversold ──
-      wmsr: {
-        ...theme.colors.wmsr,
-        overbought: theme.colors.wmsr.oversold,
-        oversold: theme.colors.wmsr.overbought,
-      },
-    },
-  }
+  return { ...theme, colors: swapColorPairs(theme.colors) }
 }
 
 /**

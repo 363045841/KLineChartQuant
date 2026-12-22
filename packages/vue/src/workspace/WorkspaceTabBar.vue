@@ -667,7 +667,7 @@
     background: transparent;
     border: 1px solid transparent;
     box-sizing: border-box;
-    color: var(--klc-color-text-tertiary);
+    color: var(--klc-color-ui-text-soft);
     font-size: 12px;
     cursor: pointer;
     -webkit-app-region: no-drag;
@@ -782,7 +782,7 @@
     border-radius: 6px;
     /* 默认透明，悬停和键盘聚焦时显示状态底色。 */
     background: transparent;
-    color: var(--klc-color-text-tertiary);
+    color: var(--klc-color-ui-text-soft);
     cursor: pointer;
     -webkit-app-region: no-drag;
     app-region: no-drag;
@@ -805,7 +805,7 @@
     position: absolute;
     left: 50%;
     top: 50%;
-    color: var(--klc-color-text-tertiary);
+    color: var(--klc-color-ui-text-soft);
     font-size: 12px;
     letter-spacing: 0.02em;
     white-space: nowrap;
@@ -836,7 +836,7 @@
     padding: 0;
     border: 0;
     background: transparent;
-    color: var(--klc-color-text-tertiary);
+    color: var(--klc-color-ui-text-soft);
     cursor: pointer;
   }
 

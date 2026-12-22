@@ -38,7 +38,7 @@ export function createComparisonLineLayer(paneId: string): Layer<BoundRenderCont
               { x: context.paneWidth, y: baselineY },
             ],
           ],
-          color: colors.referenceLine.neutral,
+          color: colors.axisLine,
           width: 1 / context.dpr,
           dash: [4, 4],
         })

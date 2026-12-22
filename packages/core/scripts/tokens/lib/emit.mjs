@@ -150,22 +150,26 @@ export function emitThemeBaseTs(raw, sdTree, themeBaseDoc) {
   return out.join('\n')
 }
 
-export function emitVisualPalettesTs(presets) {
+export function emitPresetColorsTs(presets) {
   const out = [
     GENERATED('preset/*.tokens.json'),
-    '// 视觉风格的语义色表；市场涨跌沿用 base，不将强调色用作行情颜色。',
-    "import type { VisualPalette } from '../types.js'",
+    "import { darkInterfaceColors, lightInterfaceColors } from '../../interface-colors.js'",
+    "import type { ColorTokens } from '../../types.js'",
     '',
   ]
-  for (const { id, description, raw, sdTree } of presets) {
-    out.push(...comment(description, ''))
-    out.push(`export const ${id} = {`)
-    for (const mode of ['dark', 'light']) {
+  for (const { id, raw, sdTree } of presets) {
+    out.push(`export const ${id}Colors = {`)
+    for (const mode of ['light', 'dark']) {
+      const ident = `${mode}InterfaceColors`
       out.push(`  ${mode}: {`)
-      out.push(...objectLiteral(raw[mode].visual, sdTree[mode].visual, '    '))
+      out.push(
+        ...objectLiteral(raw[mode].color, sdTree[mode].color, '    ', {
+          [`${mode}.interface`]: ident,
+        }),
+      )
       out.push('  },')
     }
-    out.push("} satisfies Record<'light' | 'dark', VisualPalette>", '')
+    out.push("} satisfies Record<'light' | 'dark', ColorTokens>", '')
   }
   return out.join('\n')
 }

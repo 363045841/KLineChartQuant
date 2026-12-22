@@ -69,7 +69,7 @@ export interface IndicatorPalette {
  * 键集合直接取自 plot-contracts 的别名联合：每个别名都必须有值，多一个少一个
  * 都会在编译期暴露。脚本写入别名，宿主在投影渲染状态时换成这里的色值。
  */
-export type ScriptColorPalette = Record<ScriptColorAlias, ColorValue>
+export type ScriptColorPalette = Record<Exclude<ScriptColorAlias, 'foreground'>, ColorValue>
 
 /**
  * Semantic color roles every renderable surface element claims.
@@ -78,178 +78,6 @@ export type ScriptColorPalette = Record<ScriptColorAlias, ColorValue>
  * call them green / red — Asian markets use the opposite convention
  * and the token must let that flip with a single override.
  */
-/**
- * Text colors — importance levels for UI labels & annotations.
- */
-export interface TextColors {
-  readonly primary: ColorValue
-  readonly secondary: ColorValue
-  readonly tertiary: ColorValue
-  readonly weak: ColorValue
-  readonly white: ColorValue
-}
-
-/**
- * Price accent colors — tick highlights, last-price marker, etc.
- * The main up/down body colors live on the top-level ColorTokens
- * (candleUpBody / candleDownBody); this group covers extras.
- */
-export interface PriceColors {
-  readonly lastPrice: ColorValue
-}
-
-/**
- * Tag / label background colours — toolbar buttons, active states.
- */
-export interface TagBgColors {
-  readonly white: ColorValue
-  readonly lightGray: ColorValue
-  readonly pureWhite: ColorValue
-  readonly transparent: ColorValue
-  readonly active: ColorValue
-  readonly activeHover: ColorValue
-  readonly hover: ColorValue
-}
-
-/**
- * Border / stroke colours for UI chrome.
- */
-export interface BorderColors {
-  readonly dark: ColorValue
-  readonly medium: ColorValue
-  readonly light: ColorValue
-  readonly separator: ColorValue
-  readonly button: ColorValue
-  readonly chart: ColorValue
-}
-
-/** Moving-average line colours (MA5 / MA10 / MA20 / MA30 / MA60). */
-export interface MAColors {
-  readonly ma5: ColorValue
-  readonly ma10: ColorValue
-  readonly ma20: ColorValue
-  readonly ma30: ColorValue
-  readonly ma60: ColorValue
-}
-
-/** Bollinger Bands stroke & fill colours. */
-export interface BOLLColors {
-  readonly upper: ColorValue
-  readonly middle: ColorValue
-  readonly lower: ColorValue
-  readonly bandFill: ColorValue
-}
-
-/** MACD indicator colours. */
-export interface MACDColors {
-  readonly dif: ColorValue
-  readonly dea: ColorValue
-  readonly barUp: ColorValue
-  readonly barUpLight: ColorValue
-  readonly barDown: ColorValue
-  readonly barDownLight: ColorValue
-}
-
-/** RSI indicator colours. */
-export interface RSIColors {
-  readonly rsi1: ColorValue
-  readonly rsi2: ColorValue
-  readonly rsi3: ColorValue
-  readonly guide: ColorValue
-}
-
-/** CCI indicator colours. */
-export interface CCIColors {
-  readonly cci: ColorValue
-  readonly overbought: ColorValue
-  readonly oversold: ColorValue
-}
-
-/** KDJ / Stochastic indicator colours. */
-export interface KDJColors {
-  readonly k: ColorValue
-  readonly d: ColorValue
-  readonly j: ColorValue
-  readonly guide: ColorValue
-}
-
-/** MOM (Momentum) indicator colours. */
-export interface MOMColors {
-  readonly mom: ColorValue
-  readonly zero: ColorValue
-}
-
-/** WMSR (Williams %R) indicator colours. */
-export interface WMSRColors {
-  readonly wmsr: ColorValue
-  readonly overbought: ColorValue
-  readonly oversold: ColorValue
-  readonly guide: ColorValue
-}
-
-/** 通用副图零轴等参考线颜色。 */
-export interface ReferenceLineColors {
-  readonly neutral: ColorValue
-}
-
-/** KST (Know Sure Thing) indicator colours. */
-export interface KSTColors {
-  readonly kst: ColorValue
-  readonly signal: ColorValue
-}
-
-/** EXPMA (Exponential MA) indicator colours. */
-export interface EXPMAColors {
-  readonly fast: ColorValue
-  readonly slow: ColorValue
-}
-
-/** ENE (Envelope) indicator colours. */
-export interface ENEColors {
-  readonly upper: ColorValue
-  readonly middle: ColorValue
-  readonly lower: ColorValue
-}
-
-/** Ichimoku (一目均衡表) indicator colours. */
-export interface IchimokuColors {
-  readonly tenkan: ColorValue
-  readonly kijun: ColorValue
-  readonly spanA: ColorValue
-  readonly spanB: ColorValue
-  readonly chikou: ColorValue
-}
-
-/** Fibonacci retracement indicator colours. */
-export interface FibColors {
-  readonly l618: ColorValue
-  readonly l786: ColorValue
-}
-
-/** GMMA (Guernsey Multiple Moving Average) indicator colours. */
-export interface GMMAColors {
-  readonly g8: ColorValue
-  readonly g10: ColorValue
-  readonly g50: ColorValue
-  readonly g60: ColorValue
-}
-
-/** Pivot Points indicator colours. */
-export interface PivotColors {
-  readonly resistance: ColorValue
-}
-
-/** Generic label colours (tooltip-like overlays). */
-export interface LabelColors {
-  readonly bg: ColorValue
-  readonly text: ColorValue
-}
-
-/** Last-price marker label colours. */
-export interface LastPriceLabelColors {
-  readonly bg: ColorValue
-}
-
 /**
  * 足迹图横条与叠印数字的专用配色。
  * 使用独立红/灰约定（Bid 红、Ask 中性灰），不随 K 线涨跌方向翻转。
@@ -453,30 +281,6 @@ export interface ColorTokens {
   // 脚本 Color 枚举别名的主题取值
   readonly scriptPalette: ScriptColorPalette
 
-  // ── Legacy indicator colours (from engine/theme/colors) ──
-  readonly text: TextColors
-  readonly price: PriceColors
-  readonly tagBg: TagBgColors
-  readonly border: BorderColors
-  readonly ma: MAColors
-  readonly boll: BOLLColors
-  readonly macd: MACDColors
-  readonly rsi: RSIColors
-  readonly cci: CCIColors
-  readonly kdj: KDJColors
-  readonly mom: MOMColors
-  readonly wmsr: WMSRColors
-  readonly kst: KSTColors
-  readonly expma: EXPMAColors
-  readonly ene: ENEColors
-  readonly ichimoku: IchimokuColors
-  readonly fib: FibColors
-  readonly gmma: GMMAColors
-  readonly pivot: PivotColors
-  readonly label: LabelColors
-  readonly lastPriceLabel: LastPriceLabelColors
-  readonly referenceLine: ReferenceLineColors
-  readonly wmsrGrid: ColorValue
   readonly ui: UiColors
   readonly agent: AgentColors
 }

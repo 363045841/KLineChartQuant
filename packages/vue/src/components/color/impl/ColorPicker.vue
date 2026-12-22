@@ -11,7 +11,10 @@
     @click="onTriggerClick"
     @keydown.escape.stop="close(true)"
   >
-    <span class="color-picker__preview" :style="{ backgroundColor: modelValue }"></span>
+    <span
+      class="color-picker__preview"
+      :style="{ backgroundColor: colorPreview(modelValue) }"
+    ></span>
   </button>
   <Teleport :to="teleportTarget">
     <section
@@ -37,9 +40,9 @@
             <button
               type="button"
               class="color-picker__swatch"
-              :style="{ backgroundColor: `var(--klc-color-${color.token})` }"
+              :style="{ backgroundColor: colorPreview(color.token) }"
               :aria-label="color.label"
-              @click="selectCommon"
+              @click="selectCommon(color.token, $event)"
             ></button>
           </BaseTooltip>
         </div>
@@ -105,7 +108,10 @@
   import type { ColorPickerProps } from '../types.js'
   import { useColorPicker } from './useColorPicker.js'
 
-  const props = defineProps<ColorPickerProps>()
+  const props = withDefaults(defineProps<ColorPickerProps>(), {
+    disabled: false,
+    preserveTokens: true,
+  })
   const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
   const {
     triggerRef,
@@ -125,6 +131,7 @@
     onTriggerClick,
     commonColors,
     customColors,
+    colorPreview,
     eyeDropper,
     screenError,
     close,

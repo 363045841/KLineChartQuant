@@ -25,7 +25,7 @@
   },
   "modifiers": {
     "preset": {
-      "description": "Visual preset. Pro is the base scheme; the others map a 14-field VisualPalette per mode onto the color roles.",
+      "description": "Visual preset. Pro is the base scheme; the others map a 14-field visual palette per mode onto the formal color roles.",
       "contexts": {
         "pro": [{ "$ref": "preset/pro.tokens.json" }],
         "exchange": [

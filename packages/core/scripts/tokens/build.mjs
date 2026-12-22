@@ -12,10 +12,10 @@ import { fileURLToPath } from 'node:url'
 import {
   bundleResolver,
   emitInterfaceColorsTs,
+  emitPresetColorsTs,
   emitThemeBaseTs,
   emitThemeCss,
   emitThemeTs,
-  emitVisualPalettesTs,
 } from './lib/emit.mjs'
 import { collectFoundation, emitFontRolesCss, emitFoundationCss, emitFoundationTs } from './lib/emit-foundation.mjs'
 import { stringifyTokens } from './lib/json.mjs'
@@ -102,7 +102,7 @@ export async function buildAll() {
       description: readJson(path.join(DTCG_DIR, `preset/${id}.tokens.json`)).$description,
       ...find(id, 'dark'),
     }))
-  ts('presets/impl/visualPalettes.ts', emitVisualPalettesTs(visual))
+  ts('presets/impl/presetColors.ts', emitPresetColorsTs(visual))
 
   // 5. v2 基础 Token。Phase 1 中它们与 preset 无关（preset 个性化属于 Phase 3），这里强制校验。
   const foundation = {}

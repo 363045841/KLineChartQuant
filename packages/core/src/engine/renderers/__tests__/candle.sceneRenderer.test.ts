@@ -423,6 +423,116 @@ describe('candle preparation', () => {
     layer.dispose()
   })
 
+  /** 读取当前场景提交的矩形批次颜色与矩形数。 */
+  function rectBatches(renderer: ReturnType<typeof makeSceneRenderer>) {
+    return renderer.r.primitives.paint.mock.calls.flatMap(([, primitives]) =>
+      primitives.flatMap((primitive) =>
+        primitive.kind === 'rects'
+          ? [{ color: primitive.color, count: primitive.data.length / 4 }]
+          : [],
+      ),
+    )
+  }
+
+  const colors = {
+    candleUpBody: '#111111',
+    candleUpBorder: '#222222',
+    candleUpWick: '#333333',
+    candleDownBody: '#444444',
+    candleDownBorder: '#555555',
+    candleDownWick: '#666666',
+  }
+  const bars = [
+    { ...makeBars(1)[0]!, open: 100, close: 104, high: 106, low: 96 },
+    { ...makeBars(1)[0]!, open: 104, close: 100, high: 105, low: 95 },
+  ]
+  const createCandleContext = (
+    renderer: ReturnType<typeof makeSceneRenderer>,
+    palette: typeof colors,
+    kWidthPx = 8,
+  ) =>
+    createCtx(renderer.r, {
+      data: bars,
+      range: { start: 0, end: 2 },
+      kLineCenters: [10, 30],
+      kWidthPx,
+      dataRevision: 1,
+      colorPresetSettings: { dark: palette },
+    })
+
+  it.each([
+    {
+      name: '实体、边框、影线分别按各自 Token 提交',
+      palette: colors,
+      kWidthPx: 8,
+      expected: [
+        { color: colors.candleUpBody, count: 1 },
+        { color: colors.candleUpBorder, count: 4 },
+        { color: colors.candleUpWick, count: 2 },
+        { color: colors.candleDownBody, count: 1 },
+        { color: colors.candleDownBorder, count: 4 },
+        { color: colors.candleDownWick, count: 2 },
+      ],
+    },
+    {
+      name: '边框与实体同色时不额外提交边框批次',
+      palette: {
+        ...colors,
+        candleUpBorder: colors.candleUpBody,
+        candleDownBorder: colors.candleDownBody,
+      },
+      kWidthPx: 8,
+      expected: [
+        { color: colors.candleUpBody, count: 1 },
+        { color: colors.candleUpWick, count: 2 },
+        { color: colors.candleDownBody, count: 1 },
+        { color: colors.candleDownWick, count: 2 },
+      ],
+    },
+    {
+      name: '三色相同且窄实体时合并为单矩形批次',
+      palette: {
+        ...colors,
+        candleUpBorder: colors.candleUpBody,
+        candleUpWick: colors.candleUpBody,
+        candleDownBorder: colors.candleDownBody,
+        candleDownWick: colors.candleDownBody,
+      },
+      kWidthPx: 1,
+      expected: [
+        { color: colors.candleUpBody, count: 1 },
+        { color: colors.candleDownBody, count: 1 },
+      ],
+    },
+  ])('$name', ({ palette, kWidthPx, expected }) => {
+    const renderer = makeSceneRenderer()
+    const layer = createCandleLayer(MAIN_PANE_ID)
+    layer.paint(createCandleContext(renderer, palette, kWidthPx))
+    expect(rectBatches(renderer)).toEqual(expected)
+    layer.dispose()
+  })
+
+  it('切换边框颜色后重建保留几何，不复用旧拆批结果', () => {
+    const renderer = makeSceneRenderer()
+    const layer = createCandleLayer(MAIN_PANE_ID)
+    layer.paint(createCandleContext(renderer, colors))
+    renderer.r.primitives.paint.mockClear()
+
+    const merged = {
+      ...colors,
+      candleUpBorder: colors.candleUpBody,
+      candleDownBorder: colors.candleDownBody,
+    }
+    layer.paint(createCandleContext(renderer, merged))
+    expect(rectBatches(renderer)).toEqual([
+      { color: colors.candleUpBody, count: 1 },
+      { color: colors.candleUpWick, count: 2 },
+      { color: colors.candleDownBody, count: 1 },
+      { color: colors.candleDownWick, count: 2 },
+    ])
+    layer.dispose()
+  })
+
   it.each([
     { dpr: 2 },
     { kWidthPx: 9 },

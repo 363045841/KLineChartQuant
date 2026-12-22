@@ -53,4 +53,34 @@ describe('ColorPicker 浮层', () => {
     await trigger.trigger('click')
     await vi.waitFor(() => expect(panel().style.display).not.toBe('none'))
   })
+
+  it('选择常用 Token 时保留主题引用，供主题切换后继续解析', async () => {
+    const wrapper = mountPicker()
+    await wrapper.get<HTMLButtonElement>('.color-picker__trigger').trigger('click')
+    await vi.waitFor(() => expect(panel().style.display).not.toBe('none'))
+
+    const swatch = panel().querySelector<HTMLButtonElement>('.color-picker__swatch')
+    if (!swatch) throw new Error('缺少常用色块')
+    swatch.click()
+
+    await vi.waitFor(() =>
+      expect(wrapper.emitted('update:modelValue')).toEqual([['@token:ui.background']]),
+    )
+  })
+
+  it('输入 CSS 功能色时按边界规范成 hex 写出', async () => {
+    const wrapper = mountPicker()
+    await wrapper.get<HTMLButtonElement>('.color-picker__trigger').trigger('click')
+    await vi.waitFor(() => expect(panel().style.display).not.toBe('none'))
+
+    const input = panel().querySelector<HTMLInputElement>('.color-picker__entry input')
+    if (!input) throw new Error('缺少颜色输入框')
+    input.value = 'rgb(0, 0, 0)'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+
+    await vi.waitFor(() =>
+      expect(wrapper.emitted('update:modelValue')).toEqual([['#000000']]),
+    )
+  })
 })

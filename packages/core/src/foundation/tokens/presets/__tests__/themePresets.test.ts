@@ -39,7 +39,6 @@ describe('独立主题维度', () => {
       ] as const) {
         expect(theme.colors[key]).toBe(expected.colors[key])
       }
-      expect(theme.colors.macd).toEqual(expected.colors.macd)
       const css = themeToCssVars(theme)
       expect(css['--klc-color-ui-accent']).toBe(preset.schemes[mode].colors.ui.accent)
       expect(css['--klc-color-chart-background']).toBe(theme.colors.chartBackground)
@@ -61,7 +60,6 @@ describe('独立主题维度', () => {
       const base = mode === 'dark' ? darkTheme : lightTheme
       const colors = preset.schemes[mode].colors
       expect(colors.foreground).toBe(base.colors.foreground)
-      expect(colors.text).toEqual(base.colors.text)
       expect(colors.ui.text).toBe(base.colors.ui.text)
       expect(colors.ui.textSoft).toBe(base.colors.ui.textSoft)
       expect(colors.ui.muted).toBe(base.colors.ui.muted)
@@ -118,7 +116,7 @@ describe('独立主题维度', () => {
   it.each(THEME_PRESETS)('$id 切换明暗和市场后仍让用户颜色覆盖优先', (preset) => {
     const settings = normalizeColorPresetSettings({
       preset: preset.id,
-      dark: { candleUpBody: '#123456', ui: { accent: '#654321' } },
+      dark: { candleUpBody: '#123456', 'ui.accent': '#654321' },
     })
     const colors = resolveThemeColors('dark', true, settings)
     expect(colors.candleUpBody).toBe('#123456')

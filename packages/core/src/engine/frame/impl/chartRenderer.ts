@@ -6,8 +6,8 @@ import { symbolSpecIdentityKey } from '@/engine/data/symbolIdentity.js'
 import { resolveDrawingRenderAxis } from '@/engine/drawing/geometry/impl/drawingAxis.js'
 import {
   createDrawingSeriesSnapshot,
-  renderContextDrawingFrame,
   type DrawingSeriesSnapshot,
+  renderContextDrawingFrame,
 } from '@/engine/drawing/geometry/impl/drawingFrame.js'
 import { computeDrawingPriceRange } from '@/engine/drawing/geometry/impl/frameProjection.js'
 import { bindRenderAxis } from '@/foundation/geometry/axisBinding.js'
@@ -52,6 +52,12 @@ import {
   type AxisColumnPalette,
   type AxisLabelColors,
   type AxisLabelsFrame,
+  collectAxisLabels,
+  createValueProjection,
+  layoutTimeAxisLabels,
+  layoutValueAxisLabels,
+  measureAxisLabels,
+  paintAxisLabels,
   type TimeAxisColumn,
   type TimeAxisLabel,
   type TimeAxisLabelInput,
@@ -59,12 +65,6 @@ import {
   type ValueAxisLabel,
   type ValueAxisLabelInput,
   type ValueAxisProjection,
-  collectAxisLabels,
-  createValueProjection,
-  layoutTimeAxisLabels,
-  layoutValueAxisLabels,
-  measureAxisLabels,
-  paintAxisLabels,
 } from '../../axisLabels/index.js'
 import { estimateAxisWidths } from '../../axisWidth/impl/axisWidths.js'
 import type { KLinePositions, Viewport } from '../../chart/index.js'
@@ -1409,7 +1409,7 @@ export class ChartRenderer {
       this.getSettings().isAsiaMarket,
       this.getSettings().colorPresetSettings,
     )
-    return { text: colors.text.secondary, onBackground: colors.label.text }
+    return { text: colors.axisText, onBackground: colors.crosshairLabelText }
   }
 
   /** 标签来源使用的主题色；一帧只解析一次，来源不再各自读主题。 */

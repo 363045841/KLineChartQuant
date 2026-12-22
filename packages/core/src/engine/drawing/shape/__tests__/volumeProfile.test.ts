@@ -167,7 +167,7 @@ describe('fixed range volume profile', () => {
     expect(geometry?.segments?.map((segment) => segment.a.x)).toEqual([0, 0, 0])
     expect(geometry?.segments?.map((segment) => segment.b.x)).toEqual([10, 10, 10])
     expect(geometry?.segments?.[0]?.style).toEqual({
-      stroke: '@token:text.secondary',
+      stroke: '@token:ui.muted',
       strokeStyle: 'solid',
     })
     expect(geometry?.segments?.[2]?.style).toEqual({

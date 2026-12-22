@@ -30,7 +30,7 @@
 ## 三条水平线
 
 - VAH、VAL、POC 三条线横跨两个锚点的时间区间（`x0..x1`），不是只覆盖直方图。
-- 每条线独立声明显示开关、颜色与线型；默认 VAH/VAL 用 `@token:text.secondary`，POC 用 `@token:foreground`。
+- 每条线独立声明显示开关、颜色与线型；默认 VAH/VAL 用 `@token:ui.muted`，POC 用 `@token:foreground`。
 - 三条线的颜色是 params 颜色，和 style 颜色在帧投影边界用同一个主题解析器解析，跟随明暗主题；设置面板把 Token 显示成对应的 CSS 变量。
 - 线宽继承图元样式的 `strokeWidth`；全局描边色与线型不暴露，避免出现改了不生效的控件。
 

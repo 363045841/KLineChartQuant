@@ -1,113 +1,282 @@
 {
-  "$description": "Shared role mapping for the visual presets (exchange, terminal, zen, quant): maps each preset's 14-field VisualPalette onto Theme color roles. Mirrors createVisualTheme() in presets/impl/visualTheme.ts; pipeline.test.ts proves the two stay identical. Pro does not use it.",
+  "$description": "Shared role mapping for the visual presets (exchange, terminal, zen, quant): maps each preset's 14-field visual palette onto formal Theme color roles. tokens:build generates presetColors.ts directly from this source. Pro does not use it.",
   "light": {
     "color": {
-      "background": { "$type": "color", "$value": "{light.visual.background}" },
-      "chartBackground": { "$type": "color", "$value": "{light.visual.background}" },
-      "floatingSurface": { "$type": "color", "$value": "{light.visual.surface}" },
-      "axisText": { "$type": "color", "$value": "{light.visual.muted}" },
-      "axisLine": { "$type": "color", "$value": "{light.visual.border}" },
-      "axisTick": { "$type": "color", "$value": "{light.visual.border}" },
-      "gridMajor": { "$type": "color", "$value": "{light.visual.gridMajor}" },
-      "gridMinor": { "$type": "color", "$value": "{light.visual.gridMinor}" },
-      "crosshairLine": { "$type": "color", "$value": "{light.visual.muted}" },
-      "crosshairLabelBg": { "$type": "color", "$value": "{light.visual.text}" },
-      "crosshairLabelText": { "$type": "color", "$value": "{light.visual.background}" },
-      "selectionStroke": { "$type": "color", "$value": "{light.visual.accent}" },
-      "tooltipBg": { "$type": "color", "$value": "{light.visual.surface}" },
-      "tooltipText": { "$type": "color", "$value": "{light.visual.text}" },
-      "tooltipBorder": { "$type": "color", "$value": "{light.visual.borderStrong}" },
-      "tagBg": {
-        "active": { "$type": "color", "$value": "{light.visual.accent}" },
-        "activeHover": { "$type": "color", "$value": "{light.visual.accent}" },
-        "hover": { "$type": "color", "$value": "{light.visual.hover}" }
+      "background": {
+        "$type": "color",
+        "$value": "{light.visual.background}"
       },
-      "border": {
-        "button": { "$type": "color", "$value": "{light.visual.border}" },
-        "chart": { "$type": "color", "$value": "{light.visual.border}" },
-        "separator": { "$type": "color", "$value": "{light.visual.border}" }
+      "chartBackground": {
+        "$type": "color",
+        "$value": "{light.visual.background}"
+      },
+      "floatingSurface": {
+        "$type": "color",
+        "$value": "{light.visual.surface}"
+      },
+      "axisText": {
+        "$type": "color",
+        "$value": "{light.visual.muted}"
+      },
+      "axisLine": {
+        "$type": "color",
+        "$value": "{light.visual.border}"
+      },
+      "axisTick": {
+        "$type": "color",
+        "$value": "{light.visual.border}"
+      },
+      "gridMajor": {
+        "$type": "color",
+        "$value": "{light.visual.gridMajor}"
+      },
+      "gridMinor": {
+        "$type": "color",
+        "$value": "{light.visual.gridMinor}"
+      },
+      "crosshairLine": {
+        "$type": "color",
+        "$value": "{light.visual.muted}"
+      },
+      "crosshairLabelBg": {
+        "$type": "color",
+        "$value": "{light.visual.text}"
+      },
+      "crosshairLabelText": {
+        "$type": "color",
+        "$value": "{light.visual.background}"
+      },
+      "selectionStroke": {
+        "$type": "color",
+        "$value": "{light.visual.accent}"
+      },
+      "tooltipBg": {
+        "$type": "color",
+        "$value": "{light.visual.surface}"
+      },
+      "tooltipText": {
+        "$type": "color",
+        "$value": "{light.visual.text}"
+      },
+      "tooltipBorder": {
+        "$type": "color",
+        "$value": "{light.visual.borderStrong}"
       },
       "ui": {
-        "background": { "$type": "color", "$value": "{light.visual.background}" },
-        "surface": { "$type": "color", "$value": "{light.visual.surface}" },
+        "background": {
+          "$type": "color",
+          "$value": "{light.visual.background}"
+        },
+        "surface": {
+          "$type": "color",
+          "$value": "{light.visual.surface}"
+        },
         "tabActiveBackground": {
           "$type": "color",
           "$value": "{light.color.ui.surroundBackground}"
         },
-        "card": { "$type": "color", "$value": "{light.visual.card}" },
-        "input": { "$type": "color", "$value": "{light.visual.input}" },
-        "hover": { "$type": "color", "$value": "{light.visual.hover}" },
-        "selected": { "$type": "color", "$value": "{light.visual.selected}" },
-        "border": { "$type": "color", "$value": "{light.visual.border}" },
-        "borderStrong": { "$type": "color", "$value": "{light.visual.borderStrong}" },
-        "accent": { "$type": "color", "$value": "{light.visual.accent}" },
-        "accentStrong": { "$type": "color", "$value": "{light.visual.accent}" },
-        "focus": { "$type": "color", "$value": "{light.visual.accent}" },
-        "onAccent": { "$type": "color", "$value": "{light.visual.onAccent}" },
-        "controlBackground": { "$type": "color", "$value": "{light.visual.input}" }
+        "card": {
+          "$type": "color",
+          "$value": "{light.visual.card}"
+        },
+        "input": {
+          "$type": "color",
+          "$value": "{light.visual.input}"
+        },
+        "hover": {
+          "$type": "color",
+          "$value": "{light.visual.hover}"
+        },
+        "selected": {
+          "$type": "color",
+          "$value": "{light.visual.selected}"
+        },
+        "border": {
+          "$type": "color",
+          "$value": "{light.visual.border}"
+        },
+        "borderStrong": {
+          "$type": "color",
+          "$value": "{light.visual.borderStrong}"
+        },
+        "accent": {
+          "$type": "color",
+          "$value": "{light.visual.accent}"
+        },
+        "accentStrong": {
+          "$type": "color",
+          "$value": "{light.visual.accent}"
+        },
+        "focus": {
+          "$type": "color",
+          "$value": "{light.visual.accent}"
+        },
+        "onAccent": {
+          "$type": "color",
+          "$value": "{light.visual.onAccent}"
+        },
+        "controlBackground": {
+          "$type": "color",
+          "$value": "{light.visual.input}"
+        }
       },
       "agent": {
-        "userMessage": { "$type": "color", "$value": "{light.visual.card}" }
+        "userMessage": {
+          "$type": "color",
+          "$value": "{light.visual.card}"
+        }
       }
     }
   },
   "dark": {
     "color": {
-      "background": { "$type": "color", "$value": "{dark.visual.background}" },
-      "chartBackground": { "$type": "color", "$value": "{dark.visual.background}" },
-      "floatingSurface": { "$type": "color", "$value": "{dark.visual.surface}" },
+      "background": {
+        "$type": "color",
+        "$value": "{dark.visual.background}"
+      },
+      "chartBackground": {
+        "$type": "color",
+        "$value": "{dark.visual.background}"
+      },
+      "floatingSurface": {
+        "$type": "color",
+        "$value": "{dark.visual.surface}"
+      },
       "chartNavigationBackground": {
         "$type": "color",
         "$value": "{dark.color.ui.controlBackground}"
       },
-      "axisText": { "$type": "color", "$value": "{dark.visual.muted}" },
-      "axisLine": { "$type": "color", "$value": "{dark.visual.border}" },
-      "axisTick": { "$type": "color", "$value": "{dark.visual.border}" },
-      "gridMajor": { "$type": "color", "$value": "{dark.visual.gridMajor}" },
-      "gridMinor": { "$type": "color", "$value": "{dark.visual.gridMinor}" },
-      "crosshairLine": { "$type": "color", "$value": "{dark.visual.muted}" },
-      "crosshairLabelBg": { "$type": "color", "$value": "{dark.visual.input}" },
-      "crosshairLabelText": { "$type": "color", "$value": "{dark.visual.text}" },
-      "selectionStroke": { "$type": "color", "$value": "{dark.visual.accent}" },
-      "tooltipBg": { "$type": "color", "$value": "{dark.visual.surface}" },
-      "tooltipText": { "$type": "color", "$value": "{dark.visual.text}" },
-      "tooltipBorder": { "$type": "color", "$value": "{dark.visual.borderStrong}" },
-      "tagBg": {
-        "active": { "$type": "color", "$value": "{dark.visual.accent}" },
-        "activeHover": { "$type": "color", "$value": "{dark.visual.accent}" },
-        "hover": { "$type": "color", "$value": "{dark.visual.hover}" }
+      "axisText": {
+        "$type": "color",
+        "$value": "{dark.visual.muted}"
       },
-      "border": {
-        "button": { "$type": "color", "$value": "{dark.visual.border}" },
-        "chart": { "$type": "color", "$value": "{dark.visual.border}" },
-        "separator": { "$type": "color", "$value": "{dark.visual.border}" }
+      "axisLine": {
+        "$type": "color",
+        "$value": "{dark.visual.border}"
+      },
+      "axisTick": {
+        "$type": "color",
+        "$value": "{dark.visual.border}"
+      },
+      "gridMajor": {
+        "$type": "color",
+        "$value": "{dark.visual.gridMajor}"
+      },
+      "gridMinor": {
+        "$type": "color",
+        "$value": "{dark.visual.gridMinor}"
+      },
+      "crosshairLine": {
+        "$type": "color",
+        "$value": "{dark.visual.muted}"
+      },
+      "crosshairLabelBg": {
+        "$type": "color",
+        "$value": "{dark.visual.input}"
+      },
+      "crosshairLabelText": {
+        "$type": "color",
+        "$value": "{dark.visual.text}"
+      },
+      "selectionStroke": {
+        "$type": "color",
+        "$value": "{dark.visual.accent}"
+      },
+      "tooltipBg": {
+        "$type": "color",
+        "$value": "{dark.visual.surface}"
+      },
+      "tooltipText": {
+        "$type": "color",
+        "$value": "{dark.visual.text}"
+      },
+      "tooltipBorder": {
+        "$type": "color",
+        "$value": "{dark.visual.borderStrong}"
       },
       "ui": {
-        "background": { "$type": "color", "$value": "{dark.visual.background}" },
-        "surface": { "$type": "color", "$value": "{dark.visual.surface}" },
-        "tabActiveBackground": { "$type": "color", "$value": "{dark.color.ui.surroundBackground}" },
-        "noticeBackground": { "$type": "color", "$value": "{dark.color.ui.controlBackground}" },
-        "card": { "$type": "color", "$value": "{dark.visual.card}" },
-        "popover": { "$type": "color", "$value": "{dark.color.ui.card}" },
-        "input": { "$type": "color", "$value": "{dark.visual.input}" },
-        "inputBackground": { "$type": "color", "$value": "{dark.color.ui.controlBackground}" },
-        "hover": { "$type": "color", "$value": "{dark.visual.hover}" },
-        "selected": { "$type": "color", "$value": "{dark.visual.selected}" },
-        "border": { "$type": "color", "$value": "{dark.visual.border}" },
-        "borderStrong": { "$type": "color", "$value": "{dark.visual.borderStrong}" },
-        "accent": { "$type": "color", "$value": "{dark.visual.accent}" },
-        "accentStrong": { "$type": "color", "$value": "{dark.visual.accent}" },
-        "focus": { "$type": "color", "$value": "{dark.visual.accent}" },
-        "onAccent": { "$type": "color", "$value": "{dark.visual.onAccent}" },
-        "controlBackground": { "$type": "color", "$value": "{dark.visual.input}" }
+        "background": {
+          "$type": "color",
+          "$value": "{dark.visual.background}"
+        },
+        "surface": {
+          "$type": "color",
+          "$value": "{dark.visual.surface}"
+        },
+        "tabActiveBackground": {
+          "$type": "color",
+          "$value": "{dark.color.ui.surroundBackground}"
+        },
+        "noticeBackground": {
+          "$type": "color",
+          "$value": "{dark.color.ui.controlBackground}"
+        },
+        "card": {
+          "$type": "color",
+          "$value": "{dark.visual.card}"
+        },
+        "popover": {
+          "$type": "color",
+          "$value": "{dark.color.ui.card}"
+        },
+        "input": {
+          "$type": "color",
+          "$value": "{dark.visual.input}"
+        },
+        "inputBackground": {
+          "$type": "color",
+          "$value": "{dark.color.ui.controlBackground}"
+        },
+        "hover": {
+          "$type": "color",
+          "$value": "{dark.visual.hover}"
+        },
+        "selected": {
+          "$type": "color",
+          "$value": "{dark.visual.selected}"
+        },
+        "border": {
+          "$type": "color",
+          "$value": "{dark.visual.border}"
+        },
+        "borderStrong": {
+          "$type": "color",
+          "$value": "{dark.visual.borderStrong}"
+        },
+        "accent": {
+          "$type": "color",
+          "$value": "{dark.visual.accent}"
+        },
+        "accentStrong": {
+          "$type": "color",
+          "$value": "{dark.visual.accent}"
+        },
+        "focus": {
+          "$type": "color",
+          "$value": "{dark.visual.accent}"
+        },
+        "onAccent": {
+          "$type": "color",
+          "$value": "{dark.visual.onAccent}"
+        },
+        "controlBackground": {
+          "$type": "color",
+          "$value": "{dark.visual.input}"
+        }
       },
       "agent": {
-        "userMessage": { "$type": "color", "$value": "{dark.visual.card}" },
+        "userMessage": {
+          "$type": "color",
+          "$value": "{dark.visual.card}"
+        },
         "composerControlBackground": {
           "$type": "color",
           "$value": "{dark.color.ui.controlBackground}"
         },
-        "composerControlHover": { "$type": "color", "$value": "{dark.color.ui.hover}" }
+        "composerControlHover": {
+          "$type": "color",
+          "$value": "{dark.color.ui.hover}"
+        }
       }
     }
   }

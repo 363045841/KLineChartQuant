@@ -1,7 +1,8 @@
-/** K 线蜡烛图 Layer：投影实体与影线，通过公共原语写入 Scene 指定目标。 */
+/** K 线蜡烛图 Layer：投影实体、边框与影线，通过公共原语写入 Scene 指定目标。 */
+import type { WorldRectBatch } from '@/engine/renderers/barGeometry/types.js'
 import { HOLLOW_BODY_KLINE_SHAPES } from '../../foundation/config/chartSettings.js'
 import type { BoundRenderContext, RenderContext } from '../../foundation/plugin/index.js'
-import { resolveThemeColors } from '../../foundation/tokens/index.js'
+import { type ColorTokens, resolveThemeColors } from '../../foundation/tokens/index.js'
 import { ChartDataViewId } from '../../foundation/types/chartView.js'
 import { getKLineTrend } from '../../foundation/types/kLine.js'
 import type { KLineData } from '../../foundation/types/price.js'
@@ -17,15 +18,37 @@ import { paintBarBatches } from './barGeometry/impl/paintBars.js'
 import { paintCloseSeries } from './closeSeries/impl/paintCloseSeries.js'
 import { computeHeikinAshiBars, computeLineBreakBars, computeRenkoBars } from './derivedBars.js'
 import { projectOhlc } from './ohlcGeometry/impl/projectOhlc.js'
-import type { OhlcGeometryInput } from './ohlcGeometry/types.js'
+import type { OhlcGeometryInput, OhlcRect } from './ohlcGeometry/types.js'
+
+type CandleSide = 'up' | 'down'
+type CandlePart = 'body' | 'border' | 'wick'
+
+/** 每个涨跌方向都必须按实体、边框、影线分开提交，颜色关系只决定几何是否合并。 */
+const CANDLE_SIDES: readonly CandleSide[] = ['up', 'down']
+const CANDLE_PARTS: readonly CandlePart[] = ['body', 'border', 'wick']
+
+type CandleColorKey =
+  | 'candleUpBody'
+  | 'candleUpBorder'
+  | 'candleUpWick'
+  | 'candleDownBody'
+  | 'candleDownBorder'
+  | 'candleDownWick'
+
+const CANDLE_COLOR_KEYS: Record<CandleSide, Record<CandlePart, CandleColorKey>> = {
+  up: { body: 'candleUpBody', border: 'candleUpBorder', wick: 'candleUpWick' },
+  down: { body: 'candleDownBody', border: 'candleDownBorder', wick: 'candleDownWick' },
+}
 
 /** 缓冲池属于 Layer，避免其他图表覆盖已保留的几何。 */
-type CandleBuffers = {
-  upBody: Float64Array | null
-  downBody: Float64Array | null
-  upWick: Float64Array | null
-  downWick: Float64Array | null
+type CandleBuffers = Record<CandleSide, Record<CandlePart, Float64Array | null>>
+
+type CandleBatch = {
+  buf: Float64Array
+  count: number
 }
+
+type PreparedCandles = Record<CandleSide, Record<CandlePart, CandleBatch>>
 
 function ensureBufferCapacity(pool: Float64Array | null, requiredFloats: number): Float64Array {
   if (pool && pool.length >= requiredFloats) return pool
@@ -33,15 +56,24 @@ function ensureBufferCapacity(pool: Float64Array | null, requiredFloats: number)
   return new Float64Array(newLen)
 }
 
-type PreparedCandles = {
-  upBodyBuf: Float64Array
-  upBodyCount: number
-  downBodyBuf: Float64Array
-  downBodyCount: number
-  upWickBuf: Float64Array
-  upWickCount: number
-  downWickBuf: Float64Array
-  downWickCount: number
+/** 把一根 K 线的几何追加到目标批次，并维护矩形数量。 */
+function appendRects(batch: CandleBatch, rects: readonly OhlcRect[]): void {
+  for (const rect of rects) {
+    batch.buf.set(rect, batch.count * 4)
+    batch.count++
+  }
+}
+
+/** 按方向与部件组合出当前帧要提交的全部矩形批次。 */
+function collectBatches(prepared: PreparedCandles, colors: ColorTokens): WorldRectBatch[] {
+  const batches: WorldRectBatch[] = []
+  for (const side of CANDLE_SIDES) {
+    for (const part of CANDLE_PARTS) {
+      const { buf, count } = prepared[side][part]
+      batches.push({ buf, count, color: colors[CANDLE_COLOR_KEYS[side][part]] })
+    }
+  }
+  return batches
 }
 
 /**
@@ -51,7 +83,10 @@ export function createCandlePainter(): Pick<
   DrawListLayer<BoundRenderContext>,
   'paint' | 'dispose'
 > {
-  const buffers: CandleBuffers = { upBody: null, downBody: null, upWick: null, downWick: null }
+  const buffers: CandleBuffers = {
+    up: { body: null, border: null, wick: null },
+    down: { body: null, border: null, wick: null },
+  }
   const retained = createRetainedGeometry<PreparedCandles, ProjectionRevision>(
     sameProjectionRevision,
   )
@@ -79,6 +114,14 @@ export function createCandlePainter(): Pick<
       const rawData = data as KLineData[]
       if (!rawData.length) return
 
+      // 实体、边框与影线只有在颜色相同时才允许合并几何；颜色不同时必须分开提交各自批次。
+      const separateBorder =
+        colors.candleUpBorder !== colors.candleUpBody ||
+        colors.candleDownBorder !== colors.candleDownBody
+      const mergeWick =
+        colors.candleUpWick === colors.candleUpBody &&
+        colors.candleDownWick === colors.candleDownBody
+
       const build = () => {
         const effectiveData =
           klineShape === 'heikin-ashi'
@@ -98,6 +141,8 @@ export function createCandlePainter(): Pick<
           zoomLevel: context.zoomLevel ?? 1,
           buffers,
           shape,
+          separateBorder,
+          mergeWick,
         })
       }
       // 无版本的直接调用不能继续持有旧版本，缓冲将在下面重新写入。
@@ -111,26 +156,56 @@ export function createCandlePainter(): Pick<
                 context.dataView,
                 context.zoomLevel ?? 1,
                 klineShape ?? shape,
+                separateBorder,
+                mergeWick,
               ]),
               build,
             )
 
-      const upColor = colors.candleUpBody
-      const downColor = colors.candleDownBody
-      paintBarBatches(context, [
-        { buf: prepared.upBodyBuf, count: prepared.upBodyCount, color: upColor },
-        { buf: prepared.downBodyBuf, count: prepared.downBodyCount, color: downColor },
-        { buf: prepared.upWickBuf, count: prepared.upWickCount, color: upColor },
-        { buf: prepared.downWickBuf, count: prepared.downWickCount, color: downColor },
-      ])
+      paintBarBatches(context, collectBatches(prepared, colors))
     },
     dispose() {
       retained.clear()
-      buffers.upBody = buffers.downBody = buffers.upWick = buffers.downWick = null
+      for (const side of CANDLE_SIDES) {
+        for (const part of CANDLE_PARTS) buffers[side][part] = null
+      }
     },
   }
 }
 
+/** 准备逐方向逐部件的缓冲；只有保留几何失效或颜色合并条件变化时才重新填充。 */
+function createPreparedCandles(args: {
+  buffers: CandleBuffers
+  maxRects: number
+  shape: OhlcGeometryInput['shape']
+  separateBorder: boolean
+}): PreparedCandles {
+  const rectsPerBar: Record<CandlePart, number> = {
+    body: args.shape === 'ohlc-bar' ? 3 : 1,
+    border: args.shape === 'hollow-candlestick' || args.separateBorder ? 4 : 0,
+    wick: 2,
+  }
+  const createBatch = (side: CandleSide, part: CandlePart): CandleBatch => {
+    const requiredFloats = args.maxRects * rectsPerBar[part] * 4
+    const buf = ensureBufferCapacity(args.buffers[side][part], requiredFloats)
+    args.buffers[side][part] = buf
+    return { buf, count: 0 }
+  }
+  return {
+    up: {
+      body: createBatch('up', 'body'),
+      border: createBatch('up', 'border'),
+      wick: createBatch('up', 'wick'),
+    },
+    down: {
+      body: createBatch('down', 'body'),
+      border: createBatch('down', 'border'),
+      wick: createBatch('down', 'wick'),
+    },
+  }
+}
+
+/** 投影当前可见 K 线，并按涨跌方向把实体、边框、影线写入各自批次。 */
 function prepareCandles(args: {
   axis: RenderContext['pane']['axes'][number]['yAxis']
   data: KLineData[]
@@ -141,24 +216,17 @@ function prepareCandles(args: {
   zoomLevel: number
   buffers: CandleBuffers
   shape: OhlcGeometryInput['shape']
+  separateBorder: boolean
+  mergeWick: boolean
 }): PreparedCandles {
-  const { axis, data, range, kWidthPx, dpr, kLineCenters, buffers } = args
+  const { axis, data, range, kWidthPx, dpr, kLineCenters, shape, separateBorder, mergeWick } = args
 
-  const maxRects = Math.max(1, range.end - range.start)
-  const bodyRectsPerBar =
-    args.shape === 'ohlc-bar' ? 3 : args.shape === 'hollow-candlestick' ? 4 : 1
-  const upBodyBuf = ensureBufferCapacity(buffers.upBody, maxRects * bodyRectsPerBar * 4)
-  buffers.upBody = upBodyBuf
-  const downBodyBuf = ensureBufferCapacity(buffers.downBody, maxRects * bodyRectsPerBar * 4)
-  buffers.downBody = downBodyBuf
-  const upWickBuf = ensureBufferCapacity(buffers.upWick, maxRects * 2 * 4)
-  buffers.upWick = upWickBuf
-  const downWickBuf = ensureBufferCapacity(buffers.downWick, maxRects * 2 * 4)
-  buffers.downWick = downWickBuf
-  let upBodyCount = 0
-  let downBodyCount = 0
-  let upWickCount = 0
-  let downWickCount = 0
+  const prepared = createPreparedCandles({
+    buffers: args.buffers,
+    maxRects: Math.max(1, range.end - range.start),
+    shape,
+    separateBorder,
+  })
 
   // 预取 displayRange，避免循环内每根 K 线 4 次 getDisplayRange()
   const { maxPrice, minPrice } = axis.getDisplayRange()
@@ -191,36 +259,18 @@ function prepareCandles(args: {
       widthPx: kWidthPx,
       dpr,
       zoomLevel: args.zoomLevel,
-      shape: args.shape,
-      separateBorder: false,
-      mergeWick: true,
+      shape,
+      separateBorder,
+      mergeWick,
     })
 
     const preClose = i > 0 ? data[i - 1]?.close : undefined
-    const trend = getKLineTrend(e, preClose)
-    const isUp = trend === 'up'
-
-    const bodyBuf = isUp ? upBodyBuf : downBodyBuf
-    for (const rect of [...geometry.body, ...geometry.border]) {
-      const bodyOff = (isUp ? upBodyCount++ : downBodyCount++) * 4
-      bodyBuf.set(rect, bodyOff)
-    }
-
-    for (const rect of geometry.wick) {
-      const wickBuf = isUp ? upWickBuf : downWickBuf
-      const wickOff = (isUp ? upWickCount++ : downWickCount++) * 4
-      wickBuf.set(rect, wickOff)
-    }
+    const side = getKLineTrend(e, preClose) === 'up' ? 'up' : 'down'
+    const batches = prepared[side]
+    appendRects(batches.body, geometry.body)
+    appendRects(batches.border, geometry.border)
+    appendRects(batches.wick, geometry.wick)
   }
 
-  return {
-    upBodyBuf,
-    upBodyCount,
-    downBodyBuf,
-    downBodyCount,
-    upWickBuf,
-    upWickCount,
-    downWickBuf,
-    downWickCount,
-  }
+  return prepared
 }

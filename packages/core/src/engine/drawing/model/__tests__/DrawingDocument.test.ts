@@ -432,7 +432,10 @@ describe('DrawingDocument', () => {
     expect(document.listDrawings().map((drawing) => drawing.style.strokeWidth)).toEqual([3, 3])
 
     expect(document.applySettings(['a', 'b'], { 'style.stroke': '#0f0' })).toHaveLength(2)
-    expect(document.listDrawings().map((drawing) => drawing.style.stroke)).toEqual(['#0f0', '#0f0'])
+    expect(document.listDrawings().map((drawing) => drawing.style.stroke)).toEqual([
+      '#00ff00',
+      '#00ff00',
+    ])
   })
 
   it('treats fill as batch-modifiable only for all-channel selections', () => {
@@ -470,9 +473,9 @@ describe('DrawingDocument', () => {
     // 两种支持填充的图元共享 fill 字段。
     expect(document.applySettings(['rect', 'channel'], { 'style.fill': '#ff0' })).toHaveLength(2)
     expect(document.listDrawings().map((drawing) => drawing.style.fill)).toEqual([
-      '#ff0',
+      '#ffff00',
       undefined,
-      '#ff0',
+      '#ffff00',
     ])
 
     // 通道类与线类混合集合：线类没有 fill 声明，整批拒绝。
@@ -585,8 +588,8 @@ describe('DrawingDocument', () => {
     expect(
       document.applySettings([locked.id, free.id], { 'style.stroke': '#f00' }),
     ).toHaveLength(2)
-    expect(document.getDrawing(locked.id)?.style.stroke).toBe('#f00')
-    expect(document.getDrawing(free.id)?.style.stroke).toBe('#f00')
+    expect(document.getDrawing(locked.id)?.style.stroke).toBe('#ff0000')
+    expect(document.getDrawing(free.id)?.style.stroke).toBe('#ff0000')
   })
 
   it('global lock freezes movement without touching each drawing own locked or blocking removal', () => {

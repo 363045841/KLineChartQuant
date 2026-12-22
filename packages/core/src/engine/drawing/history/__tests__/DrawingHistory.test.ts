@@ -93,7 +93,10 @@ describe('drawing history', () => {
     ).toThrow()
     commands.previewSettings([line.id], { 'style.stroke': '#f00' })
     commands.previewSettings([line.id], { 'style.strokeWidth': 3 })
-    expect(document.listDrawings()[0]?.style).toMatchObject({ stroke: '#f00', strokeWidth: 3 })
+    expect(document.listDrawings()[0]?.style).toMatchObject({
+      stroke: '#ff0000',
+      strokeWidth: 3,
+    })
     expect(commands.history.undo()).toBe(false)
     commands.commitSettingsPreview()
     expect(commands.isSettingsPreviewing()).toBe(false)

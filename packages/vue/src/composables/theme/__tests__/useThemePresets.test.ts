@@ -12,7 +12,7 @@ describe('主题选择快照', () => {
       showGridLines: false,
       colorPresetSettings: {
         dark: { candleUpBody: '#123456' },
-        light: { ui: { accent: '#654321' } },
+        light: { 'ui.accent': '#654321' },
       },
     }
     let draft = original

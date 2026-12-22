@@ -103,8 +103,8 @@
 <style scoped>
   /* 默认外观保持无层：宿主 reset 必须是零特异性 :where()，组件类才能压过它；不要改回 @layer。 */
   .base-textarea {
-    --base-textarea-padding-block: var(--klc-space-8, 8px);
-    --base-textarea-border: 1px;
+    --_base-textarea-padding-block: var(--klc-space-8, 8px);
+    --_base-textarea-border: 1px;
 
     display: block;
     box-sizing: border-box;
@@ -112,16 +112,16 @@
     field-sizing: content;
     resize: none;
     min-block-size: calc(
-      var(--base-textarea-min-rows) * 1lh + 2 * var(--base-textarea-padding-block) + 2 *
-        var(--base-textarea-border)
+      var(--base-textarea-min-rows) * 1lh + 2 * var(--base-textarea-padding-block, var(--_base-textarea-padding-block)) + 2 *
+        var(--base-textarea-border, var(--_base-textarea-border))
     );
     max-block-size: calc(
-      var(--base-textarea-max-rows) * 1lh + 2 * var(--base-textarea-padding-block) + 2 *
-        var(--base-textarea-border)
+      var(--base-textarea-max-rows) * 1lh + 2 * var(--base-textarea-padding-block, var(--_base-textarea-padding-block)) + 2 *
+        var(--base-textarea-border, var(--_base-textarea-border))
     );
     overflow-y: auto;
-    padding: var(--base-textarea-padding-block) var(--klc-space-12, 12px);
-    border: var(--base-textarea-border) solid var(--klc-color-ui-border);
+    padding: var(--base-textarea-padding-block, var(--_base-textarea-padding-block)) var(--klc-space-12, 12px);
+    border: var(--base-textarea-border, var(--_base-textarea-border)) solid var(--klc-color-ui-border);
     border-radius: var(--klc-radius-sm, 6px);
     background: var(--klc-color-ui-input, transparent);
     color: var(--klc-color-ui-text);
@@ -139,7 +139,7 @@
   }
 
   .base-textarea--sm {
-    --base-textarea-padding-block: var(--klc-space-4, 4px);
+    --_base-textarea-padding-block: var(--klc-space-4, 4px);
 
     padding-inline: var(--klc-space-8, 8px);
     font-size: var(--klc-text-12-font-size, 12px);
@@ -148,7 +148,7 @@
 
   /* 下划线变体：嵌在设置卡片/连接表单里，只提亮底线，不画四周框。 */
   .base-textarea--underline {
-    --base-textarea-border: 0;
+    --_base-textarea-border: 0;
 
     padding-inline: var(--klc-space-2, 2px);
     border-bottom: 1px solid var(--klc-color-ui-border);
