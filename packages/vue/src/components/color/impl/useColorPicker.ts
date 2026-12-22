@@ -2,7 +2,7 @@
 import { COLOR_PICKER_CSS_VARS } from '@363045841yyt/klinechart-core'
 import { useAnchoredPopover } from '@vue-src/composables/overlay/useAnchoredPopover.js'
 import { useFullscreenTeleportTarget } from '@vue-src/composables/ui/useFullscreenTeleportTarget.js'
-import { computed, nextTick, onBeforeUnmount, ref, type CSSProperties } from 'vue'
+import { type CSSProperties, computed, nextTick, onBeforeUnmount, ref } from 'vue'
 import type { ColorPickerProps, PickerColor, ScreenEyeDropper } from '../types.js'
 import { parsePickerColor, pickerColorToHex } from './colorSpace.js'
 
@@ -81,9 +81,16 @@ export function useColorPicker(props: ColorPickerProps, emitColor: (color: strin
     popover.hide({ restoreFocus })
   }
 
+  /** 把任意浏览器支持的 CSS 颜色规范成带 alpha 的 hex，文档只保存这一种格式。 */
+  function normalizeColor(value: string): string {
+    const parsed = parsePickerColor(value)
+    if (!parsed) throw new TypeError(`Color picker cannot parse color: ${value}`)
+    return pickerColorToHex(parsed)
+  }
+
   /** 选中颜色并关闭面板。 */
   function select(color: string) {
-    emitColor(color)
+    emitColor(normalizeColor(color))
     close(true)
   }
 
@@ -99,11 +106,12 @@ export function useColorPicker(props: ColorPickerProps, emitColor: (color: strin
     const value = color.trim()
     invalid.value = !CSS.supports('color', value)
     if (invalid.value) return
-    customColors.value = [value, ...customColors.value.filter((item) => item !== value)].slice(
-      0,
-      MAX_CUSTOM_COLORS,
-    )
-    select(value)
+    const normalized = normalizeColor(value)
+    customColors.value = [
+      normalized,
+      ...customColors.value.filter((item) => item !== normalized),
+    ].slice(0, MAX_CUSTOM_COLORS)
+    select(normalized)
   }
 
   /** 同步色板坐标；无彩色保持色相，方便从灰色继续调色。 */
@@ -179,10 +187,13 @@ export function useColorPicker(props: ColorPickerProps, emitColor: (color: strin
 
   /** 手动编辑颜色值后同步色板与预览，非法输入保留给用户修正。 */
   function onDraftChange() {
-    invalid.value = !CSS.supports('color', draft.value.trim())
+    const value = draft.value.trim()
+    invalid.value = !CSS.supports('color', value)
     if (invalid.value) return
-    syncColor(draft.value.trim())
-    emitColor(draft.value.trim())
+    syncColor(value)
+    const normalized = normalizeColor(value)
+    draft.value = normalized
+    emitColor(normalized)
   }
 
   /** 使用浏览器 EyeDropper 读取屏幕颜色，取消时保持当前颜色。 */

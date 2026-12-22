@@ -10,6 +10,7 @@ import {
   FOUR_BAR_TIMESTAMPS,
 } from '../../__tests__/helpers/drawingTestKit'
 import { LINE_LABEL_NORMAL_OFFSET } from '../../geometry/impl/labelLayout'
+import { requireDrawingType } from '../../shape/registry'
 import type { DrawingObject } from '../../types'
 import { HitTester } from '../impl/HitTester'
 
@@ -611,6 +612,28 @@ describe('fill hit surfaces', () => {
       isBackground: true,
     })
     expect(tester.hitTest(160, 300, [drawing], adapter)).toEqual({
+      drawing,
+      target: { type: 'all' },
+      cursor: 'move',
+      isBackground: false,
+    })
+  })
+
+  it('fib 档位使用浏览器 rgb 黑色时仍可命中，不因背景填充颜色抛错', () => {
+    const defaults = requireDrawingType('fib-retracement').params.defaults()
+    const levels = Array.isArray(defaults.levels) ? defaults.levels : []
+    const drawing = {
+      ...fibDrawing(),
+      params: {
+        ...defaults,
+        background: true,
+        levels: levels.map((level) =>
+          level.ratio === 1 ? { ...level, color: 'rgb(0, 0, 0)' } : level,
+        ),
+      },
+    }
+    const adapter = createFibAdapter()
+    expect(new HitTester().hitTest(160, 300, [drawing], adapter)).toEqual({
       drawing,
       target: { type: 'all' },
       cursor: 'move',
