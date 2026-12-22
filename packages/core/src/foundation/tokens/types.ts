@@ -69,7 +69,7 @@ export interface IndicatorPalette {
  * 键集合直接取自 plot-contracts 的别名联合：每个别名都必须有值，多一个少一个
  * 都会在编译期暴露。脚本写入别名，宿主在投影渲染状态时换成这里的色值。
  */
-export type ScriptColorPalette = Record<ScriptColorAlias, ColorValue>
+export type ScriptColorPalette = Record<Exclude<ScriptColorAlias, 'foreground'>, ColorValue>
 
 /**
  * Semantic color roles every renderable surface element claims.
@@ -82,7 +82,6 @@ export type ScriptColorPalette = Record<ScriptColorAlias, ColorValue>
  * Text colors — importance levels for UI labels & annotations.
  */
 export interface TextColors {
-  readonly primary: ColorValue
   readonly secondary: ColorValue
   readonly tertiary: ColorValue
   readonly weak: ColorValue

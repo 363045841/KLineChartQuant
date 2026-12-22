@@ -5,51 +5,15 @@ import type { ColorTokens, ColorValue, UiColors } from './types.js'
 
 export type ColorPresetThemeName = 'light' | 'dark'
 
-export type ColorPresetKey = keyof Pick<
-  ColorTokens,
-  | 'background'
-  | 'foreground'
-  | 'chartBackground'
-  | 'candleUpBody'
-  | 'candleUpBorder'
-  | 'candleUpWick'
-  | 'candleDownBody'
-  | 'candleDownBorder'
-  | 'candleDownWick'
-  | 'performancePositive'
-  | 'performanceNegative'
-  | 'performanceNeutral'
-  | 'volumeUp'
-  | 'volumeDown'
-  | 'axisText'
-  | 'axisLine'
-  | 'axisTick'
-  | 'gridMajor'
-  | 'gridMinor'
-  | 'crosshairLine'
-  | 'crosshairLabelBg'
-  | 'crosshairLabelText'
-  | 'selectionFill'
-  | 'selectionStroke'
-  | 'tooltipBg'
-  | 'tooltipText'
-  | 'tooltipBorder'
-  | 'alertActive'
-  | 'alertTriggered'
-  | 'alertMuted'
-  | 'avwapLine'
-  | 'avwapBand'
-  | 'mtfOverlay'
->
+/** ColorTokens 中可被预设覆盖的顶层字符串 Token 键；嵌套分组不进入扁平覆盖。 */
+type ColorPresetColorKey = {
+  [K in keyof ColorTokens]: ColorTokens[K] extends ColorValue ? K : never
+}[keyof ColorTokens]
 
 export interface ColorPresetItem {
-  readonly key: ColorPresetKey
+  readonly key: ColorPresetColorKey
   readonly label: string
   readonly group: 'canvas' | 'candle' | 'axis' | 'interaction'
-}
-
-export type ColorPresetOverrides = Partial<Record<ColorPresetKey, ColorValue>> & {
-  ui?: Partial<Record<UiColorPresetKey, ColorValue>>
 }
 
 /** 主题编辑器的基础界面颜色，key 直接对应现有 UI Token。 */
@@ -79,20 +43,11 @@ export const UI_COLOR_PRESET_ITEMS = [
 }>
 export type UiColorPresetKey = (typeof UI_COLOR_PRESET_ITEMS)[number]['key']
 
-export interface ColorPresetSettings {
-  preset?: ThemePresetId
-  light?: ColorPresetOverrides
-  dark?: ColorPresetOverrides
-}
-
-export const COLOR_PRESET_STORAGE_KEY = 'kline-chart-color-presets'
-
-export const COLOR_PRESET_ITEMS: readonly ColorPresetItem[] = [
+export const COLOR_PRESET_ITEMS = [
   { key: 'background', label: '背景', group: 'canvas' },
   { key: 'chartBackground', label: '图表背景', group: 'canvas' },
   { key: 'foreground', label: '前景', group: 'canvas' },
   { key: 'gridMajor', label: '主网格线', group: 'canvas' },
-  { key: 'gridMinor', label: '次网格线', group: 'canvas' },
 
   { key: 'candleUpBody', label: '上涨实体', group: 'candle' },
   { key: 'candleUpBorder', label: '上涨边框', group: 'candle' },
@@ -102,13 +57,12 @@ export const COLOR_PRESET_ITEMS: readonly ColorPresetItem[] = [
   { key: 'candleDownWick', label: '下跌影线', group: 'candle' },
   { key: 'volumeUp', label: '上涨成交量', group: 'candle' },
   { key: 'volumeDown', label: '下跌成交量', group: 'candle' },
+  { key: 'volumeNeutral', label: '持平成交量', group: 'candle' },
   { key: 'performancePositive', label: '正收益', group: 'candle' },
   { key: 'performanceNegative', label: '负收益', group: 'candle' },
   { key: 'performanceNeutral', label: '持平收益', group: 'candle' },
 
   { key: 'axisText', label: '坐标文字', group: 'axis' },
-  { key: 'axisLine', label: '坐标轴线', group: 'axis' },
-  { key: 'axisTick', label: '坐标刻度', group: 'axis' },
 
   { key: 'crosshairLine', label: '十字光标', group: 'interaction' },
   { key: 'crosshairLabelBg', label: '光标标签背景', group: 'interaction' },
@@ -119,13 +73,24 @@ export const COLOR_PRESET_ITEMS: readonly ColorPresetItem[] = [
   { key: 'tooltipText', label: '提示文字', group: 'interaction' },
   { key: 'tooltipBorder', label: '提示边框', group: 'interaction' },
 
-  { key: 'alertActive', label: '活动警报', group: 'interaction' },
-  { key: 'alertTriggered', label: '触发警报', group: 'interaction' },
-  { key: 'alertMuted', label: '静音警报', group: 'interaction' },
   { key: 'avwapLine', label: 'AVWAP 线', group: 'interaction' },
   { key: 'avwapBand', label: 'AVWAP 区域', group: 'interaction' },
   { key: 'mtfOverlay', label: '多周期叠加', group: 'interaction' },
-]
+] as const satisfies readonly ColorPresetItem[]
+
+export type ColorPresetKey = (typeof COLOR_PRESET_ITEMS)[number]['key']
+
+export type ColorPresetOverrides = Partial<Record<ColorPresetKey, ColorValue>> & {
+  ui?: Partial<Record<UiColorPresetKey, ColorValue>>
+}
+
+export interface ColorPresetSettings {
+  preset?: ThemePresetId
+  light?: ColorPresetOverrides
+  dark?: ColorPresetOverrides
+}
+
+export const COLOR_PRESET_STORAGE_KEY = 'kline-chart-color-presets'
 
 /** 判断外部配置是否为普通键值集合。 */
 function isRecord(value: unknown): value is Record<string, unknown> {

@@ -22,14 +22,14 @@
 | 层 | 位置 | 负责 |
 | --- | --- | --- |
 | 契约 | `packages/plot-contracts/src/color.ts` | 别名是什么：`Color.Red = '@red'`、别名清单、`parseScriptColor` |
-| 语义 | `packages/core/src/foundation/tokens/` | 别名是什么颜色：主题的 `colors.scriptPalette` |
+| 语义 | `packages/core/src/foundation/tokens/` | 别名是什么颜色：主题的 `colors.scriptPalette`；`foreground` 直接取 `ColorTokens.foreground` |
 | 解释 | `packages/core/src/foundation/tokens/scriptColorResolver.ts` | 把别名 + alpha 换成当前主题色值 |
 
 别名集合从 `Color` 的取值派生（`@` 前缀去掉），`ScriptColorPalette` 的类型是
-`Record<ScriptColorAlias, ColorValue>`：契约增删别名时，两个主题的 tokens 缺键或多键
-都会编译失败。18 个主题色别名的色值只写在 DTCG 源
+`Record<Exclude<ScriptColorAlias, 'foreground'>, ColorValue>`：契约增删别名时，两个主题的 tokens 缺键或多键
+都会编译失败。18 个别名里除 `foreground` 外有 17 个独立色值，只写在 DTCG 源
 （`dtcg/scheme/{light,dark}.tokens.json`），由 `pnpm tokens:build` 生成到
-`theme-{light,dark}.ts`，并自动进入 `contrastAudit` 的配对门禁。
+`theme-{light,dark}.ts`，并自动进入 `contrastAudit` 的配对门禁；`foreground` 直接复用画布前景 Token，不再存副本。
 
 `Color.White` / `Color.Black` 保持绝对色：它们用于标签文字和彩色底块上的叠加，
 语义上就不该随主题变，因此不是别名，也不参与解析。

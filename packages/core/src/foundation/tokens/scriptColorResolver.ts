@@ -7,9 +7,8 @@
  */
 
 import { parseScriptColor } from '@363045841yyt/klinechart-plot-contracts'
-
-import type { ColorTokens } from './types.js'
 import { camelToKebab } from './themeToCssVars.js'
+import type { ColorTokens } from './types.js'
 
 /** 把脚本颜色（别名或 CSS 字面量）解析成渲染可用的颜色字符串。 */
 export type ScriptColorResolver = (value: string) => string
@@ -26,7 +25,8 @@ export function createScriptColorResolver(colors: ColorTokens): ScriptColorResol
     if (value.startsWith('@token:')) {
       let token: unknown = colors
       for (const key of value.slice(7).split('.')) {
-        if (token === null || typeof token !== 'object' || !Object.hasOwn(token, key)) throw new TypeError(`Unknown theme color token: ${value}`)
+        if (token === null || typeof token !== 'object' || !Object.hasOwn(token, key))
+          throw new TypeError(`Unknown theme color token: ${value}`)
         token = Reflect.get(token, key)
       }
       if (typeof token !== 'string') throw new TypeError(`Theme token is not a color: ${value}`)
@@ -34,7 +34,9 @@ export function createScriptColorResolver(colors: ColorTokens): ScriptColorResol
     }
     const parsed = parseScriptColor(value)
     if (parsed.kind === 'css') return parsed.value
-    return `${colors.scriptPalette[parsed.alias]}${parsed.alpha}`
+    const base =
+      parsed.alias === 'foreground' ? colors.foreground : colors.scriptPalette[parsed.alias]
+    return `${base}${parsed.alpha}`
   }
 }
 
@@ -45,7 +47,7 @@ export function createScriptColorResolver(colors: ColorTokens): ScriptColorResol
  * Token 路径映射成主题 CSS 变量，两个入口共用同一份命名规则。
  *
  * @param value 颜色值；不是 Token 时返回 null
- * @returns 形如 `var(--klc-color-text-primary)` 的引用，或 null
+ * @returns 形如 `var(--klc-color-foreground)` 的引用，或 null
  */
 export function scriptColorTokenCssVar(value: string): string | null {
   if (!value.startsWith('@token:')) return null

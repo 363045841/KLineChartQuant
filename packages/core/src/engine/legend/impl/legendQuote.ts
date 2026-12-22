@@ -22,7 +22,7 @@ export {
 
 /** 涨跌颜色：正为涨色、负为跌色，零与缺失用正文色。 */
 export function legendChangeColor(value: number | null, colors: ColorTokens): string {
-  if (value === null || value === 0) return colors.text.primary
+  if (value === null || value === 0) return colors.foreground
   return value > 0 ? colors.candleUpBody : colors.candleDownBody
 }
 

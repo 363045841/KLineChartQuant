@@ -5,10 +5,13 @@
  * 层级由 Scene 目标带（main 0 / drawing 1 / overlay 2）唯一决定，天然高于网格线与 K 线、
  * 低于十字线，不在 Vue 层叠加 DOM 覆盖层或自定义 z-index。
  */
-import { computeMarketProfileSnapshot, type MarketProfileSnapshot } from '../../components/volumeProfile/impl/marketProfile.js'
+import {
+  computeMarketProfileSnapshot,
+  type MarketProfileSnapshot,
+} from '../../components/volumeProfile/impl/marketProfile.js'
+import { makePluginLayerId } from '../../foundation/plugin/impl/rendererLayerId.js'
 import type { BoundRenderContext } from '../../foundation/plugin/index.js'
 import { RENDERER_PRIORITY } from '../../foundation/plugin/index.js'
-import { makePluginLayerId } from '../../foundation/plugin/impl/rendererLayerId.js'
 import { getFont } from '../../foundation/tokens/fonts.js'
 import { resolveThemeColors } from '../../foundation/tokens/index.js'
 import { ChartDataViewId } from '../../foundation/types/chartView.js'
@@ -167,7 +170,7 @@ export function createMarketProfileOverlayLayer(paneId: string): DrawListLayer<B
             x: right - LABEL_INSET,
             y: centerY,
             font: LABEL_FONT,
-            color: row.isPoc ? colors.text.primary : colors.text.secondary,
+            color: row.isPoc ? colors.foreground : colors.text.secondary,
             align: 'right',
             baseline: 'middle',
           })
@@ -266,7 +269,7 @@ export function createMarketProfileOverlayLayer(paneId: string): DrawListLayer<B
           x: left + LABEL_INSET,
           y: tagY,
           font: LABEL_FONT,
-          color: colors.text.primary,
+          color: colors.foreground,
           align: 'left',
           baseline: 'middle',
           maxWidth: Math.max(1, tagWidth),

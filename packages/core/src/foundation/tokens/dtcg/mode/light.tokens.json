@@ -101,11 +101,9 @@
       "pink": { "$type": "color", "$value": "{light.color.scriptPalette.pink}" },
       "brown": { "$type": "color", "$value": "{light.color.scriptPalette.brown}" },
       "blueGray": { "$type": "color", "$value": "{light.color.scriptPalette.blueGray}" },
-      "gray": { "$type": "color", "$value": "{light.color.scriptPalette.gray}" },
-      "foreground": { "$type": "color", "$value": "{light.color.scriptPalette.foreground}" }
+      "gray": { "$type": "color", "$value": "{light.color.scriptPalette.gray}" }
     },
     "text": {
-      "primary": { "$type": "color", "$value": "{light.color.text.primary}" },
       "secondary": { "$type": "color", "$value": "{light.color.text.secondary}" },
       "tertiary": { "$type": "color", "$value": "{light.color.text.tertiary}" },
       "weak": { "$type": "color", "$value": "{light.color.text.weak}" },

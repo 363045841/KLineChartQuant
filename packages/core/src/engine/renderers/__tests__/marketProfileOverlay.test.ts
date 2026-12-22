@@ -3,12 +3,15 @@
  * 筹码条裁剪与 TPO/价值区/POC 文本产出。
  */
 import { describe, expect, it } from 'vitest'
-import { createMockBoundRenderContext, createKLineData } from '@/engine/__tests__/helpers/renderTestKit'
-import { ChartDataViewId } from '@/foundation/types/chartView'
-import { resolveThemeColors } from '@/foundation/tokens/index'
-import type { PrimitiveDrawContext } from '@/rendering/scene/types'
+import {
+  createKLineData,
+  createMockBoundRenderContext,
+} from '@/engine/__tests__/helpers/renderTestKit'
 import type { BoundRenderContext } from '@/foundation/plugin/index'
+import { resolveThemeColors } from '@/foundation/tokens/index'
+import { ChartDataViewId } from '@/foundation/types/chartView'
 import type { PaintPrimitive } from '@/rendering/primitives/types'
+import type { PrimitiveDrawContext } from '@/rendering/scene/types'
 import { createMarketProfileOverlayLayer } from '../marketProfileOverlay'
 
 const PANE_HEIGHT = 400
@@ -59,7 +62,7 @@ describe('marketProfileOverlay', () => {
     expect(vahLabel).toBeDefined()
     expect(valLabel).toBeDefined()
     expect(pocLabel).toBeDefined()
-    expect(pocLabel?.color).toBe(resolveThemeColors('light').text.primary)
+    expect(pocLabel?.color).toBe(resolveThemeColors('light').foreground)
     expect(pocLabel?.x).toBe(vahLabel?.x)
     expect(pocLabel?.x).toBe(valLabel?.x)
 
@@ -71,7 +74,9 @@ describe('marketProfileOverlay', () => {
       expect(rect.y + rect.height).toBeLessThanOrEqual(PANE_HEIGHT + 1e-6)
     }
     expect(
-      rects.some((item) => item.color === colors.valueAreaUp || item.color === colors.valueAreaDown),
+      rects.some(
+        (item) => item.color === colors.valueAreaUp || item.color === colors.valueAreaDown,
+      ),
     ).toBe(true)
 
     const pocs = commands.filter(
@@ -110,8 +115,6 @@ describe('marketProfileOverlay', () => {
 
   it('SVP 可独立产出快照，分时视图不绘制', () => {
     expect(paintModel('svp').length).toBeGreaterThan(0)
-    expect(
-      paintModel('vrvp', { dataView: ChartDataViewId.TimeShare }),
-    ).toHaveLength(0)
+    expect(paintModel('vrvp', { dataView: ChartDataViewId.TimeShare })).toHaveLength(0)
   })
 })

@@ -8,7 +8,7 @@
  */
 import { SCRIPT_COLOR_ALIASES } from '@363045841yyt/klinechart-plot-contracts'
 import { describe, expect, it } from 'vitest'
-import { darkTheme, lightTheme } from '../index.js'
+import { darkTheme, lightTheme, resolveThemeColors } from '../index.js'
 import { createScriptColorResolver, scriptColorTokenCssVar } from '../scriptColorResolver.js'
 
 const light = createScriptColorResolver(lightTheme.colors)
@@ -16,15 +16,34 @@ const dark = createScriptColorResolver(darkTheme.colors)
 
 describe('createScriptColorResolver', () => {
   it('resolves namespaced tokens at paint time and rejects non-color paths', () => {
-    expect(light('@token:volumeProfile.pointOfControl')).toBe(lightTheme.colors.volumeProfile.pointOfControl)
-    expect(dark('@token:volumeProfile.valueAreaUp')).toBe(darkTheme.colors.volumeProfile.valueAreaUp)
+    expect(light('@token:volumeProfile.pointOfControl')).toBe(
+      lightTheme.colors.volumeProfile.pointOfControl,
+    )
+    expect(dark('@token:volumeProfile.valueAreaUp')).toBe(
+      darkTheme.colors.volumeProfile.valueAreaUp,
+    )
     expect(() => light('@token:volumeProfile')).toThrow(TypeError)
     expect(() => light('@token:__proto__.anything')).toThrow(TypeError)
   })
-  it('resolves every alias to the theme palette value', () => {
-    for (const alias of SCRIPT_COLOR_ALIASES) {
-      expect(light(`@${alias}`)).toBe(lightTheme.colors.scriptPalette[alias])
-    }
+  it.each(SCRIPT_COLOR_ALIASES)('把 %s 别名解析到主题色值', (alias) => {
+    const expected =
+      alias === 'foreground' ? lightTheme.colors.foreground : lightTheme.colors.scriptPalette[alias]
+    expect(light(`@${alias}`)).toBe(expected)
+  })
+
+  it('前景别名跟随用户前景覆盖，不再维护独立脚本前景色', () => {
+    const colors = resolveThemeColors('dark', false, { dark: { foreground: '#123456' } })
+    expect(createScriptColorResolver(colors)('@foreground')).toBe('#123456')
+  })
+
+  it('把成交量 Token 解析到当前主题的成交量颜色', () => {
+    expect(
+      ['volumeUp', 'volumeDown', 'volumeNeutral'].map((token) => dark(`@token:${token}`)),
+    ).toEqual([
+      darkTheme.colors.volumeUp,
+      darkTheme.colors.volumeDown,
+      darkTheme.colors.volumeNeutral,
+    ])
   })
 
   it('appends the alpha suffix after the resolved theme color', () => {
@@ -48,7 +67,7 @@ describe('createScriptColorResolver', () => {
 describe('scriptColorTokenCssVar', () => {
   it('maps theme token paths to CSS variables and ignores other colors', () => {
     expect(scriptColorTokenCssVar('@token:foreground')).toBe('var(--klc-color-foreground)')
-    expect(scriptColorTokenCssVar('@token:text.primary')).toBe('var(--klc-color-text-primary)')
+    expect(scriptColorTokenCssVar('@token:text.secondary')).toBe('var(--klc-color-text-secondary)')
     expect(scriptColorTokenCssVar('@token:volumeProfile.pointOfControl')).toBe(
       'var(--klc-color-volume-profile-point-of-control)',
     )

@@ -112,7 +112,7 @@ export const lightTheme: Theme = {
       i10: '#6E6E6E', // neutral gray
       indicatorAtr: '#d97706',
     },
-    // 脚本 Color 枚举别名的主题取值。18 个别名按浅色画布单独调亮度，与 chartBackground 的非文字对比度均不低于 3:1；脚本侧只写别名，具体色值由宿主解析。
+    // 脚本 Color 枚举别名的主题取值。17 个独立色值按浅色画布单独调亮度，与 chartBackground 的非文字对比度均不低于 3:1；foreground 直接复用画布前景 Token，脚本侧只写别名，具体色值由宿主解析。
     scriptPalette: {
       red: '#DF453B', // 红
       deepOrange: '#D05711', // 深橙
@@ -132,11 +132,9 @@ export const lightTheme: Theme = {
       brown: '#A17257', // 棕
       blueGray: '#668093', // 蓝灰
       gray: '#7C7C7C', // 灰
-      foreground: lightInterfaceColors.text, // 前景：浅色主题为深色文字
     },
     // ── Legacy indicator colours (from engine/theme/colors) ──
     text: {
-      primary: lightInterfaceColors.text,
       secondary: lightInterfaceColors.muted,
       tertiary: lightInterfaceColors.textSoft,
       weak: 'hsl(210, 7%, 65%)',

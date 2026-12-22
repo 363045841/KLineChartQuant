@@ -112,8 +112,10 @@ describe('theme parity', () => {
     ])
   })
 
-  it('script palette covers every Color alias', () => {
-    expect(keysSorted(lightTheme.colors.scriptPalette)).toEqual([...SCRIPT_COLOR_ALIASES].sort())
+  it('script palette 覆盖除前景外的全部 Color 别名', () => {
+    expect(keysSorted(lightTheme.colors.scriptPalette)).toEqual(
+      SCRIPT_COLOR_ALIASES.filter((alias) => alias !== 'foreground').sort(),
+    )
   })
 })
 

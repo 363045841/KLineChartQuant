@@ -90,8 +90,6 @@ exports[`theme baseline — dark > CSS declaration block (snapshot) 1`] = `
   --klc-color-script-palette-brown: #B78F78;
   --klc-color-script-palette-blue-gray: #859AAA;
   --klc-color-script-palette-gray: #989898;
-  --klc-color-script-palette-foreground: #ECEFF5;
-  --klc-color-text-primary: #ECEFF5;
   --klc-color-text-secondary: #B0B8C7;
   --klc-color-text-tertiary: #8891A2;
   --klc-color-text-weak: hsl(210, 5%, 45%);
@@ -323,8 +321,6 @@ exports[`theme baseline — light > CSS declaration block (snapshot) 1`] = `
   --klc-color-script-palette-brown: #A17257;
   --klc-color-script-palette-blue-gray: #668093;
   --klc-color-script-palette-gray: #7C7C7C;
-  --klc-color-script-palette-foreground: #11151C;
-  --klc-color-text-primary: #11151C;
   --klc-color-text-secondary: #4B5363;
   --klc-color-text-tertiary: #5D6677;
   --klc-color-text-weak: hsl(210, 7%, 65%);

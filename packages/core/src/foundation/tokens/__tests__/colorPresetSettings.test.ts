@@ -7,11 +7,14 @@ import { lightTheme } from '../theme-light.js'
 import { themeToCssVars } from '../themeToCssVars.js'
 
 describe('语义主题覆盖', () => {
-  it('保留原有图表字段，并过滤嵌套 UI 的未知字段与空值', () => {
+  it('只保留预设白名单内的覆盖项，并过滤未知字段与空值', () => {
     expect(
       normalizeColorPresetSettings({
         light: {
           candleUpBody: '#123456',
+          volumeNeutral: '#abcdef',
+          gridMinor: '#000000',
+          alertActive: '#111111',
           axisText: 12,
           unknown: '#fff',
           ui: { text: '#abcdef', input: ' ', unknown: '#fff' },
@@ -19,7 +22,13 @@ describe('语义主题覆盖', () => {
         dark: { ui: {} },
         other: { chartBackground: '#fff' },
       }),
-    ).toEqual({ light: { candleUpBody: '#123456', ui: { text: '#abcdef' } } })
+    ).toEqual({
+      light: {
+        candleUpBody: '#123456',
+        volumeNeutral: '#abcdef',
+        ui: { text: '#abcdef' },
+      },
+    })
   })
 
   it.each([null, [], 'invalid', { light: [] }, { dark: { ui: [] } }])(

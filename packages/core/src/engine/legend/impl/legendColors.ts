@@ -10,7 +10,7 @@ import type { LegendTemplateContext } from '../types.js'
 /** 从主题色投影图例文本与涨跌颜色。 */
 export function projectLegendColors(colors: ColorTokens): LegendTemplateContext['colors'] {
   return {
-    textPrimary: colors.text.primary,
+    textPrimary: colors.foreground,
     textTertiary: colors.text.tertiary,
     up: colors.candleUpBody,
     down: colors.candleDownBody,

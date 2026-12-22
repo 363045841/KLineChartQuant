@@ -42,16 +42,22 @@
 </script>
 
 <style scoped>
-  /* 默认外观保持无层：宿主 reset 必须是零特异性 :where()，组件类才能压过它；不要改回 @layer。 */
+  /*
+   * 公开的 --base-button-* 只作为外部覆盖输入，原语自身只声明私有的 --_base-button-* 默认值：
+   * 两个命名空间互不竞争，业务覆盖不依赖选择器特异性或样式表加载顺序，也不需要 :where() 降特异性。
+   * 默认外观保持无层：宿主 reset 必须是零特异性 :where()，组件类才能压过它；不要改回 @layer。
+   */
   .base-button {
     /* 行内留白同时决定 Footer 下划线的宽度，两者共用同一个值。 */
-    --base-button-inline-padding: var(--klc-space-8, 8px);
+    --_base-button-inline-padding: var(--klc-space-8, 8px);
     /* 下划线与按钮下缘的距离；小尺寸按钮单独收窄，避免线贴到文字底边。 */
-    --base-button-underline-offset: 5px;
+    --_base-button-underline-offset: 5px;
     /* 默认外观就是文字动作：悬停/聚焦时下划线由中间展开，不出底色。 */
-    --base-button-underline: '';
-    --base-button-background: transparent;
-    --base-button-hover-background: transparent;
+    --_base-button-underline: '';
+    --_base-button-background: transparent;
+    --_base-button-hover-background: transparent;
+    --_base-button-color: var(--klc-color-ui-muted);
+    --_base-button-hover-color: var(--klc-color-ui-text);
     position: relative;
     box-sizing: border-box;
     display: inline-flex;
@@ -61,7 +67,8 @@
     gap: var(--base-button-gap, var(--klc-space-4, 4px));
     min-width: 0;
     height: var(--base-button-height, 28px);
-    padding: var(--base-button-padding-block, 0) var(--base-button-inline-padding);
+    padding: var(--base-button-padding-block, 0)
+      var(--base-button-inline-padding, var(--_base-button-inline-padding));
     border: 1px var(--base-button-border-style, solid)
       var(--base-button-border-color, transparent);
     border-radius: var(--base-button-radius, var(--klc-radius-xs, 4px));
@@ -69,25 +76,23 @@
     line-height: var(--base-button-line-height, 1.2);
     white-space: nowrap;
     cursor: pointer;
-    color: var(--base-button-color, var(--klc-color-ui-muted));
-    background: var(--base-button-background);
+    color: var(--base-button-color, var(--_base-button-color));
+    background: var(--base-button-background, var(--_base-button-background));
     transition:
       background var(--klc-motion-dur-fast) var(--klc-motion-ease-standard),
       color var(--klc-motion-dur-fast) var(--klc-motion-ease-standard);
   }
 
   .base-button--sm {
-    --base-button-underline-offset: 3px;
-
+    --_base-button-underline-offset: 3px;
     height: var(--base-button-height, 24px);
     font-size: var(--klc-text-12-font-size, 12px);
   }
 
   /* 句子内的文字动作：不吃固定高度，字号、字重、行高全部继承所在文字。 */
   .base-button--inline {
-    --base-button-inline-padding: 0px;
-    --base-button-underline-offset: 0px;
-
+    --_base-button-inline-padding: 0px;
+    --_base-button-underline-offset: 0px;
     height: auto;
     /* 去掉透明边框，行内元素才不会把所在行撑高。 */
     border: 0;
@@ -95,7 +100,7 @@
   }
 
   .base-button--primary {
-    --base-button-color: var(--klc-color-ui-text);
+    --_base-button-color: var(--klc-color-ui-text);
   }
 
   /*
@@ -104,22 +109,20 @@
   */
   .base-button--link {
     /* 0px 而不是 0：无单位零会让 calc(100% - 2 * 0) 在计算值阶段非法。 */
-    --base-button-inline-padding: 0px;
-    --base-button-color: var(--klc-brand-accent-text);
-    --base-button-hover-color: var(--klc-brand-accent-text);
-
+    --_base-button-inline-padding: 0px;
+    --_base-button-color: var(--klc-brand-accent-text);
+    --_base-button-hover-color: var(--klc-brand-accent-text);
     gap: 0;
   }
 
   /*
     工具栏切换胶囊：没有文字下划线，hover 出底色；选中态由 aria-pressed 表达。
-    变量必须写在组件自己的 scoped 样式里——外部单类选择器压不过 .base-button[data-v]。
+    公开覆盖变量和内部默认值分开命名，业务组件在同一元素上的覆盖始终生效。
   */
   .base-button--chip {
-    --base-button-underline: none;
-    --base-button-hover-background: var(--klc-color-ui-hover);
-    --base-button-inline-padding: var(--klc-space-8, 8px);
-
+    --_base-button-underline: none;
+    --_base-button-hover-background: var(--klc-color-ui-hover);
+    --_base-button-inline-padding: var(--klc-space-8, 8px);
     height: var(--base-button-height, 22px);
     border: 0;
     border-radius: var(--klc-radius-xs, 4px);
@@ -129,23 +132,22 @@
 
   /* 开启档只靠底色与文字色区分；hover 底色指回开启色，避免悬停把开启态抹掉。 */
   .base-button--chip[aria-pressed='true'] {
-    --base-button-background: var(--klc-color-ui-selected);
-    --base-button-hover-background: var(--klc-color-ui-selected);
-    --base-button-color: var(--klc-color-ui-text);
+    --_base-button-background: var(--klc-color-ui-selected);
+    --_base-button-hover-background: var(--klc-color-ui-selected);
+    --_base-button-color: var(--klc-color-ui-text);
   }
 
   /*
-    文字动作下划线：默认生成；工具栏胶囊用 chip 变体关闭它（变体在组件内声明变量，
-    才不会被这里的默认值反压）。
+    文字动作下划线：默认生成；工具栏胶囊用 chip 变体关闭它。
     宽度用 width 展开而不是 scaleX：合成层回收时缩放会突然变细；
     宽度由控件自己的行内留白变量推导，换尺寸或响应式留白都不会和文字错位。
     与 control-button.css 的同名动画互为镜像，改一处必须同步另一处。
   */
   .base-button::after {
-    content: var(--base-button-underline, none);
+    content: var(--base-button-underline, var(--_base-button-underline));
     position: absolute;
     left: 50%;
-    bottom: var(--base-button-underline-offset);
+    bottom: var(--base-button-underline-offset, var(--_base-button-underline-offset));
     width: 0;
     height: 1px;
     background: currentColor;
@@ -155,13 +157,18 @@
 
   .base-button:not(:disabled):hover::after,
   .base-button:not(:disabled):focus-visible::after {
-    width: calc(100% - 2 * var(--base-button-inline-padding, 8px));
+    width: calc(
+      100% - 2 * var(--base-button-inline-padding, var(--_base-button-inline-padding))
+    );
   }
 
   @media (hover: hover) and (pointer: fine) {
     .base-button:hover:not(:disabled) {
-      background: var(--base-button-hover-background, var(--klc-color-ui-hover));
-      color: var(--base-button-hover-color, var(--klc-color-ui-text));
+      background: var(
+        --base-button-hover-background,
+        var(--_base-button-hover-background)
+      );
+      color: var(--base-button-hover-color, var(--_base-button-hover-color));
     }
   }
 
@@ -174,5 +181,4 @@
     opacity: 0.45;
     cursor: default;
   }
-
 </style>

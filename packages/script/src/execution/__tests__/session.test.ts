@@ -11,7 +11,13 @@ function bar(time: number, close: number): Bar {
 }
 
 /** 只比较序列部分；绘图增量与时序相关，不参与跨会话等价断言。 */
-function seriesOf(output: { plots: unknown; fills: unknown; drawings?: unknown; hlines?: unknown; hlineFills?: unknown }) {
+function seriesOf(output: {
+  plots: unknown
+  fills: unknown
+  drawings?: unknown
+  hlines?: unknown
+  hlineFills?: unknown
+}) {
   const { plots, fills, drawings, hlines, hlineFills } = output
   return { plots, fills, drawings, hlines, hlineFills }
 }
@@ -59,6 +65,33 @@ describe.each(BACKENDS)('$name session', ({ prepare }) => {
     }
     script.dispose()
     fresh.dispose()
+  })
+
+  it.each([
+    {
+      name: '首根无前收按平盘成交量列出',
+      closes: [10],
+      expected: ['@token:volumeNeutral'],
+    },
+    {
+      name: '涨、跌、平盘分别输出对应成交量 Token',
+      closes: [10, 11, 10, 10],
+      expected: [
+        '@token:volumeNeutral',
+        '@token:volumeUp',
+        '@token:volumeDown',
+        '@token:volumeNeutral',
+      ],
+    },
+  ])('VOL $name', ({ closes, expected }) => {
+    const script = prepare(volumeSource)
+    const bars = closes.map((close, index) => ({
+      ...bar(index * 60_000, close),
+      volume: index + 1,
+    }))
+    const result = script.output(bars, {}, undefined, undefined, reset(0))
+    expect(result.plots[0]?.data.map((point) => point?.color)).toEqual(expected)
+    script.dispose()
   })
 
   it('rolls declared state back when the last bar updates', () => {
@@ -137,11 +170,17 @@ defineIndicator({ version: 2, name:'StateAppend', position:Position.main, onBar(
     const values = (output: typeof first) =>
       output.plots[0]?.data.map((point) => (point && 'value' in point ? point.value : undefined))
     const firstValues = values(first)
-    const updated = script.output([bars[0]!, bars[1]!, bar(120_000, 99)], {}, undefined, undefined, {
-      kind: 'update',
-      start: 2,
-      revision: 1,
-    })
+    const updated = script.output(
+      [bars[0]!, bars[1]!, bar(120_000, 99)],
+      {},
+      undefined,
+      undefined,
+      {
+        kind: 'update',
+        start: 2,
+        revision: 1,
+      },
+    )
     expect(firstValues).toEqual([10, 20, 30])
     expect(values(updated)).toEqual([10, 20, 99])
     script.dispose()
