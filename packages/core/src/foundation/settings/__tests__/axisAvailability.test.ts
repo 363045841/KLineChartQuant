@@ -1,4 +1,4 @@
-/** 轴可用性：仅在对数轴下可用的字段在非对数轴时标记为 disabled，值不删除。 */
+/** 轴可用性投影：对数轴字段按当前轴状态标注 disabled，保留已存值并复用无受限字段的读取结果。 */
 
 import { describe, expect, it } from 'vitest'
 import type { SettingField, SettingsReading } from '../index'
@@ -12,35 +12,52 @@ const logField: SettingField = {
 }
 const styleField: SettingField = { path: 'style.stroke', label: '颜色', kind: 'color' }
 
-/** 一份带“仅对数轴可用”字段的读取结果。 */
-function reading(): SettingsReading {
+const CASES: ReadonlyArray<{
+  readonly name: string
+  readonly logScale: boolean
+  readonly fields: ReadonlyArray<SettingField>
+  readonly disabled: boolean | undefined
+  readonly sameReference: boolean
+}> = [
+  {
+    name: '对数轴不添加 disabled',
+    logScale: true,
+    fields: [logField, styleField],
+    disabled: undefined,
+    sameReference: true,
+  },
+  {
+    name: '非对数轴禁用受限字段并保留已存值',
+    logScale: false,
+    fields: [logField, styleField],
+    disabled: true,
+    sameReference: false,
+  },
+  {
+    name: '没有受限字段时直接复用读取结果',
+    logScale: false,
+    fields: [styleField],
+    disabled: undefined,
+    sameReference: true,
+  },
+]
+
+/** 由字段表构造一份设置读取结果。 */
+function reading(fields: ReadonlyArray<SettingField>): SettingsReading {
   return {
-    schema: { fields: [logField, styleField] },
+    schema: { fields },
     values: { 'params.logScale': true, 'style.stroke': '#fff' },
     mixed: new Set(),
   }
 }
 
 describe('withAxisAvailability', () => {
-  it('对数轴下不改字段', () => {
-    const result = withAxisAvailability(reading(), { logScale: true })
-    expect(result.schema.fields[0]?.disabled).toBeUndefined()
+  it.each(CASES)('$name', ({ logScale, fields, disabled, sameReference }) => {
+    const source = reading(fields)
+    const result = withAxisAvailability(source, { logScale })
+    expect(result === source).toBe(sameReference)
+    const field = result.schema.fields.find((candidate) => candidate.path === 'params.logScale')
+    if (field !== undefined) expect(field.disabled).toBe(disabled)
     expect(result.values['params.logScale']).toBe(true)
-  })
-
-  it('非对数轴下把受限字段标记为 disabled，保留已存值', () => {
-    const result = withAxisAvailability(reading(), { logScale: false })
-    expect(result.schema.fields[0]).toMatchObject({ disabled: true })
-    expect(result.schema.fields[1]?.disabled).toBeUndefined()
-    expect(result.values['params.logScale']).toBe(true)
-  })
-
-  it('没有受限字段时原样返回', () => {
-    const plain: SettingsReading = {
-      schema: { fields: [styleField] },
-      values: {},
-      mixed: new Set(),
-    }
-    expect(withAxisAvailability(plain, { logScale: false })).toBe(plain)
   })
 })

@@ -7,7 +7,9 @@
  */
 
 import { createDrawingObject } from '@363045841yyt/klinechart-plot-contracts'
+import { GENERIC_ERROR_CODES, KLineChartError } from '@/errors.js'
 import type { Chart } from '@/engine/chart/index.js'
+import { symbolSpecIdentityKey } from '@/engine/data/symbolIdentity.js'
 import { resolveCopyPlacements } from '@/engine/drawing/geometry/impl/copyPlacement.js'
 import {
   CURSOR_DRAWING_TOOL_ID,
@@ -17,12 +19,17 @@ import {
   type DrawingWorkspaceId,
   type PersistedDrawingAnchor,
   projectFinerTimeframeSetting,
+  resolveDrawingRenderAxis,
   type SnapIndicatorValue,
   type SnapLine,
 } from '@/engine/drawing/index.js'
 import { CANDLE_LAYER_ID } from '@/engine/renderers/rendererIds.js'
 import { computed, createSignal } from '@/foundation/reactivity/index.js'
-import { type SettingsPatch, withAxisAvailability } from '@/foundation/settings/index.js'
+import {
+  EMPTY_SETTINGS_READING,
+  type SettingsPatch,
+  withAxisAvailability,
+} from '@/foundation/settings/index.js'
 import {
   createScriptColorResolver,
   resolveThemeColors,
@@ -35,6 +42,10 @@ import type {
   PaneLayoutInfo,
   SettingsReading,
 } from '../types.js'
+import {
+  buildDrawingSettingsKey,
+  drawingsUseLogAxis as evaluateDrawingsUseLogAxis,
+} from './drawingSettingsSource.js'
 
 /**
  * 构造绘图相关方法集合。
@@ -244,9 +255,52 @@ export function createDrawingMethods(
     return drawingCommands.commitDrags(updates)
   }
 
+  /** 按 Pane ID 取当前运行时 Pane；存在性由调用方按业务上下文判定。 */
+  function findPane(paneId: string) {
+    return chart.getPaneRenderers().find((item) => item.getPane().id === paneId)?.getPane()
+  }
+
+  /** 解析图元的运行时 Pane 与渲染轴；缺失属于非法状态，不降级到其他轴。 */
+  function requireDrawingAxis(drawing: DrawingObject) {
+    const pane = findPane(drawing.paneId)
+    if (!pane) {
+      throw new KLineChartError(
+        GENERIC_ERROR_CODES.INVALID_STATE,
+        `绘图 ${drawing.id} 所在窗格 ${drawing.paneId} 不存在`,
+      )
+    }
+    return { pane, axisId: resolveDrawingRenderAxis(pane, drawing) }
+  }
+
+  /** 解析图元的渲染轴与当前显示范围；缺失属于非法状态，不降级到其他轴。 */
+  function resolveDrawingAxisState(drawing: DrawingObject) {
+    const { pane, axisId } = requireDrawingAxis(drawing)
+    return { axisId, range: pane.axis(axisId).getDisplayRange() }
+  }
+
+  /**
+   * 图元设置声明的派生依赖签名：只编码影响轴可用性与周期投影的事实。
+   * 订阅方只在签名字符串实际变化时重读 getDrawingSettings，不自行枚举轴信号。
+   */
+  const drawingSettingsKey = computed(() => {
+    const drawings = chart.drawing.drawings()
+    const spec = chart.selection.spec()
+    const period = chart.selection.period()
+    const axisConfigs = chart.uiState.axisConfigs()
+    chart.uiState.paneGeometry()
+    chart.frameGeometry()
+    return buildDrawingSettingsKey({
+      drawings,
+      axisConfigs,
+      symbolKey: spec ? symbolSpecIdentityKey(spec) : null,
+      period,
+      resolveAxis: resolveDrawingAxisState,
+    })
+  })
+
   /** 读取一批图元的设置声明、当前值与混合字段。 */
   function getDrawingSettings(ids: ReadonlyArray<string>): SettingsReading {
-    if (isDisposed()) return { schema: { fields: [] }, values: {}, mixed: new Set() }
+    if (isDisposed()) return EMPTY_SETTINGS_READING
     const reading = drawingCommands.readSettings(ids)
     const spec = chart.selection.spec.peek()
     const projected =
@@ -263,13 +317,16 @@ export function createDrawingMethods(
 
   /** 目标图元是否全部位于实际生效的对数轴上；多选时任一非对数轴即不可用。 */
   function drawingsUseLogAxis(ids: ReadonlyArray<string>): boolean {
-    if (ids.length === 0) return false
-    const drawings = drawingDocument.listDrawings()
-    for (const id of ids) {
-      const drawing = drawings.find((item) => item.id === id)
-      if (!drawing || getPaneInfo(drawing.paneId)?.isLogAxis !== true) return false
-    }
-    return true
+    const axisConfigs = chart.uiState.axisConfigs.peek()
+    const drawingsById = new Map(
+      drawingDocument.listDrawings().map((drawing) => [drawing.id, drawing]),
+    )
+    return evaluateDrawingsUseLogAxis(
+      ids,
+      drawingsById,
+      axisConfigs,
+      resolveDrawingAxisState,
+    )
   }
 
   /** 原子应用一份设置 patch；UI 不再直接拼整快照。 */
@@ -521,10 +578,7 @@ export function createDrawingMethods(
   /** 按 Pane ID 读取只读 Pane 元数据。 */
   function getPaneInfo(paneId: string): PaneLayoutInfo | undefined {
     if (isDisposed()) return undefined
-    const pane = chart
-      .getPaneRenderers()
-      .find((item) => item.getPane().id === paneId)
-      ?.getPane()
+    const pane = findPane(paneId)
     return pane === undefined ? undefined : paneLayoutInfo(pane)
   }
 
@@ -573,6 +627,7 @@ export function createDrawingMethods(
     updateDrawing,
     commitDrawingDrag,
     commitDrawingDrags,
+    drawingSettingsKey,
     getDrawingSettings,
     applyDrawingSettings,
     beginDrawingSettingsPreview,

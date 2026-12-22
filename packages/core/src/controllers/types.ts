@@ -496,6 +496,11 @@ export interface ChartController
   readonly magnetMode: ReadonlySignal<import('../engine/drawing/index.js').MagnetMode>
   readonly continuousDrawing: ReadonlySignal<boolean>
   readonly drawings: ReadonlySignal<ReadonlyArray<DrawingObject>>
+  /**
+   * 图元设置声明的派生依赖签名：由 Core 汇总轴实际状态、图元轴归属与标的选择。
+   * 字符串内容不变时下游不会收到通知；宿主只订阅这一份来源后重读设置。
+   */
+  readonly drawingSettingsKey: ReadonlySignal<string>
   readonly canUndoDrawing: ReadonlySignal<boolean>
   readonly canRedoDrawing: ReadonlySignal<boolean>
   /** 当前选中绘图 id 集合（kernel.drawing SSOT） */

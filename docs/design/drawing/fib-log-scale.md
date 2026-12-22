@@ -22,13 +22,18 @@ TradingView 的 Fib Retracement 与 Trend-Based Fib Extension 在 Style 页提�
 
 ## 轴门控只在一处
 
-- 轴只回答一个问题：`PriceScale.isLogScale()`，与刻度投影共用实际生效判定；范围含非正
-  价格时轴按线性投影，这里也返回 false。
+- 轴实际生效判定由唯一函数 `isEffectiveLogScale(scaleType, range)` 回答：`PriceScale` 投影与
+  设置侧共用这一份规则；范围含非正价格时按线性投影，返回 false。
+- 设置侧用 `resolveDrawingRenderAxis` 解析图元的渲染轴（指标图元取 owner 轴，用户图元取
+  Pane 主轴），再用已提交轴配置与当前 Pane 显示范围调用 `isEffectiveLogScale`；多选时任一
+  目标图元所在轴不是对数轴即不可用。设置侧不复制判定，也不静默把缺失配置降级为不可用。
 - 字段声明 `requiresLogScale: true`，是“仅对数轴可用”的唯一声明源。
 - 几何侧：`resolveShapeGeometry` 解析参数后调用一次 `applyAxisGates`，把受限参数归零；
   形状只读 `params.logScale`，不出现任何轴判断。
-- 设置侧：`getDrawingSettings` 调用 `withAxisAvailability` 标记 `disabled`；多选时要求
-  所有目标 Pane 都是对数轴。
+- 设置侧：`getDrawingSettings` 调用 `withAxisAvailability` 标记 `disabled`。
+- 刷新侧：Core 暴露派生信号 `drawingSettingsKey`，只编码影响设置声明的事实（标的与周期、
+  图元归属、轴实际生效的对数状态）。内容不变时字符串不变，下游不会收到通知；Vue 只订阅
+  这一份来源并重读设置，不再自行枚举 `axisConfigs` 等轴信号。
 - 以后新增“仅某轴可用”的参数，只需在声明里标一次，不用写进工具代码。
 
 ## 为什么不是“全自动跟随坐标轴”

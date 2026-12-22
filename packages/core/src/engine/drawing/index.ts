@@ -20,6 +20,7 @@ export type {
 } from '../../foundation/plugin/index.js'
 
 export { projectDrawingsForFrame } from './geometry/impl/frameProjection.js'
+export { resolveDrawingRenderAxis } from './geometry/impl/drawingAxis.js'
 export { computeLinearRegression } from './geometry/impl/linearRegression.js'
 export type {
   AngleLockOptions,

@@ -1,6 +1,7 @@
 /** 通用设置契约的唯一入口；所有设置域只依赖这里。 */
 
 export {
+  EMPTY_SETTINGS_READING,
   fieldsForTab,
   readSettingPath,
   readSettings,

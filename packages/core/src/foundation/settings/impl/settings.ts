@@ -138,6 +138,13 @@ export interface SettingsReading {
   readonly mixed: ReadonlySet<string>
 }
 
+/** 没有可编辑目标时的共享空声明；调用方只读复用，避免每处重复构造。 */
+export const EMPTY_SETTINGS_READING: SettingsReading = Object.freeze({
+  schema: Object.freeze({ fields: Object.freeze([]) }),
+  values: Object.freeze({}),
+  mixed: new Set<string>(),
+})
+
 /** 逐个字段读取多个目标，产出声明、当前值与混合路径集合。 */
 export function readSettings(
   schema: SettingsSchema,

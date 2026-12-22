@@ -11,6 +11,18 @@ export function isValidPercentBase(value: number | null): value is number {
 }
 
 /**
+ * 刻度配置与显示范围是否实际按对数投影。
+ * 价格范围含非正数时按线性投影，投影、刻度与设置可用性共用这一份判定。
+ *
+ * @param scaleType - 已提交的刻度类型
+ * @param range - 当前显示价格范围
+ * @returns 实际按对数投影时为 true
+ */
+export function isEffectiveLogScale(scaleType: ScaleType, range: PriceRange): boolean {
+  return scaleType === ScaleType.Log && range.minPrice > 0
+}
+
+/**
  * Pane 级别的价格坐标系（价格 -> pane 内 Y）
  * - y=0 在 pane 顶部，y=height 在 pane 底部
  * - range 是唯一几何来源：显示哪段价格由它决定，不再持有独立的平移/缩放状态
@@ -70,7 +82,7 @@ export class PriceScale {
   }
 
   private isLog(): boolean {
-    return this.scaleType === ScaleType.Log && this.range.minPrice > 0
+    return isEffectiveLogScale(this.scaleType, this.range)
   }
 
   /** 价格 → 刻度原生空间（对数换底、百分比换百分比、线性直通）。 */

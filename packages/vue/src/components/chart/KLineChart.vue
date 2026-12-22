@@ -532,7 +532,6 @@
     type LegendTemplateContext,
     type RendererBackendRuntime,
     type SettingsPatch,
-    type SettingsReading,
     TIME_SHARE_PERIOD,
   } from '@363045841yyt/klinechart-core/controllers'
   import { bindChartInput, type ChartInputHooks } from '@363045841yyt/klinechart-core/input'
@@ -621,6 +620,7 @@
     useDrawingContextMenu,
   } from '@vue-src/composables/chart/useDrawingContextMenu.js'
   import { useDrawingManager } from '@vue-src/composables/chart/useDrawingManager.js'
+  import { useEditingDrawingSettings } from '@vue-src/composables/chart/useEditingDrawingSettings.js'
   import { useIndicatorManager } from '@vue-src/composables/chart/useIndicatorManager.js'
   import { useInteractionBridge } from '@vue-src/composables/chart/useInteractionBridge.js'
   import { useKLineTooltip } from '@vue-src/composables/chart/useKLineTooltip.js'
@@ -1417,18 +1417,11 @@
     save: saveCanvasTemplate,
     saveExisting: saveCanvasTemplateExisting,
   } = useCanvasDrawingTemplates(selectedDrawings, onApplyDrawingSettings)
-  const editingDrawing = computed(() =>
-    drawings.value.find((drawing) => drawing.id === editingDrawingId.value),
+  const editingDrawing = computed(
+    () => drawings.value.find((drawing) => drawing.id === editingDrawingId.value) ?? null,
   )
-  /** 图元设置由控制器返回：周期选项已按数据源能力收窄。 */
-  const editingDrawingSettings = computed<SettingsReading>(() => {
-    const drawing = editingDrawing.value
-    const ctrl = controller.value
-    if (drawing === null || drawing === undefined || ctrl === null) {
-      return { schema: { fields: [] }, values: {}, mixed: new Set() }
-    }
-    return ctrl.getDrawingSettings([drawing.id])
-  })
+  /** 图元设置由控制器返回：周期选项按数据源能力收窄，轴变化由 Core 设置来源驱动重读。 */
+  const editingDrawingSettings = useEditingDrawingSettings(controller, editingDrawing)
 
   /** 所有图元设置走同一个 patch 入口；样式、参数、文本、坐标不再分路。 */
   function onApplyDrawingSettings(patch: SettingsPatch) {
@@ -1443,13 +1436,18 @@
     if (!drawing) return
     controller.value?.previewDrawingSettings([drawing.id], patch)
   }
+  /** 关闭弹窗并清空编辑目标，弹窗关闭后不再持有图元或订阅设置来源。 */
+  function closeDrawingSettings(): void {
+    showDrawingSettingsDialog.value = false
+    editingDrawingId.value = null
+  }
   function onConfirmEditingDrawingSettings() {
     controller.value?.commitDrawingSettingsPreview()
-    showDrawingSettingsDialog.value = false
+    closeDrawingSettings()
   }
   function onCancelEditingDrawingSettings() {
     controller.value?.cancelDrawingSettingsPreview()
-    showDrawingSettingsDialog.value = false
+    closeDrawingSettings()
   }
   function openDrawingSettings(drawingId: string) {
     const ctrl = controller.value
@@ -1461,9 +1459,9 @@
   }
 
   watch(editingDrawing, (drawing) => {
-    if (!drawing && showDrawingSettingsDialog.value) {
+    if (drawing === null && showDrawingSettingsDialog.value) {
       controller.value?.cancelDrawingSettingsPreview()
-      showDrawingSettingsDialog.value = false
+      closeDrawingSettings()
     }
   })
   const lineLabelTarget = shallowRef<DrawingLineLabelTarget | null>(null)
