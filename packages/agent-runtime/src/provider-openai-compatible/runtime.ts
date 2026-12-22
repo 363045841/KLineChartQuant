@@ -6,7 +6,10 @@ import type { RuntimeSupport } from '../application/types.js'
 import { AgentRuntimeError, toAgentRuntimeError } from '../contracts/errors.js'
 import type { AgentRunContext } from '../contracts/ui.js'
 import type { AgentRunPlan } from '../pi/types.js'
+import { emitProviderDiagnostic } from './diagnostics.js'
+import { providerFailureError } from './failure.js'
 import {
+  type ProviderHttpOptions,
   normalizeProviderBaseUrl,
   redactProviderUrl,
   requestProviderJson,
@@ -24,31 +27,78 @@ import type {
   ProviderDiagnostic,
   ProviderModelsInput,
   ProviderModelsResult,
+  ProviderRuntime,
 } from './types.js'
 import { OPENAI_COMPATIBLE_PROVIDER_ID, OPENAI_COMPATIBLE_PROVIDER_LABEL } from './types.js'
 
-/** 合并 Provider 附加请求头，保留运行时生成的鉴权和协议头优先级。 */
-function createProviderFetch(
-  fetchImplementation: typeof globalThis.fetch,
-  headers: Record<string, string>,
-): typeof globalThis.fetch {
-  return (input, init) => {
-    const mergedHeaders = new Headers(headers)
-    new Headers(init?.headers).forEach((value, name) => mergedHeaders.set(name, value))
-    return fetchImplementation(input, { ...init, headers: mergedHeaders })
+/**
+ * 合并 Provider 附加请求头；运行时生成的同名请求头优先。
+ *
+ * @param headers Provider 设置里的附加请求头。
+ * @param override 本次请求携带的请求头。
+ * @returns 合并后的请求头集合。
+ */
+function mergeProviderHeaders(headers: Record<string, string>, override?: HeadersInit): Headers {
+  const merged = new Headers(headers)
+  new Headers(override).forEach((value, name) => merged.set(name, value))
+  return merged
+}
+
+/** 流式请求包装器的运行参数。 */
+interface StreamFetchOptions {
+  readonly baseFetch: typeof globalThis.fetch
+  readonly headers: Record<string, string>
+  readonly runtime: ProviderRuntime
+  readonly now: () => number
+  readonly diagnostics?: (diagnostic: ProviderDiagnostic) => void
+}
+
+/**
+ * 构造 Pi 使用的流式 fetch：合并附加头、记录脱敏诊断并投影传输失败。
+ *
+ * @param options 基础 fetch、附加头、运行环境与诊断出口。
+ * @returns 供 Pi 发起的流式请求函数。
+ */
+function createStreamFetch(options: StreamFetchOptions): FetchFunction {
+  return async (input, init) => {
+    const url = redactProviderUrl(input instanceof URL ? input.toString() : String(input))
+    const method = init?.method?.toUpperCase() ?? 'POST'
+    const startedAt = options.now()
+    const baseDiagnostic = { method, url, attempt: 1, stage: 'stream' as const }
+    emitProviderDiagnostic(options.diagnostics, { phase: 'request', ...baseDiagnostic })
+    try {
+      const response = await options.baseFetch(input, {
+        ...init,
+        headers: mergeProviderHeaders(options.headers, init?.headers),
+      })
+      emitProviderDiagnostic(options.diagnostics, {
+        phase: 'response',
+        ...baseDiagnostic,
+        status: response.status,
+        contentType: response.headers.get('content-type') ?? undefined,
+        durationMs: Math.max(0, options.now() - startedAt),
+      })
+      return response
+    } catch (cause) {
+      const aborted = init?.signal?.aborted === true
+      const failure = aborted
+        ? providerFailureError({ kind: 'aborted', cause })
+        : providerFailureError({ kind: 'transport', runtime: options.runtime, cause })
+      emitProviderDiagnostic(options.diagnostics, {
+        phase: 'failure',
+        ...baseDiagnostic,
+        durationMs: Math.max(0, options.now() - startedAt),
+        code: failure.code,
+      })
+      // 取消语义由调用方 Pi 保留：原样抛出取消原因，不包装成 Provider 错误。
+      if (aborted) throw cause
+      throw failure
+    }
   }
 }
 
 /** Agent 参照行情交易日与盘中的固定时区。 */
 const AGENT_REFERENCE_TIMEZONE = 'Asia/Shanghai'
-
-/** 创建统一的 Provider 响应格式错误。 */
-function malformed(message = 'The Provider returned a malformed response.'): AgentRuntimeError {
-  return new AgentRuntimeError('PROVIDER_MALFORMED_RESPONSE', message, {
-    retryable: true,
-    recommendedAction: 'Retry the request or select another model.',
-  })
-}
 
 /** 将毫秒时间戳格式化为行情时区的可读日期时间，供系统提示词注入。 */
 function formatReferenceTime(timestamp: number): string {
@@ -112,13 +162,13 @@ export function createOpenAiCompatibleRuntimeSupport(
   const maxRetries = options.maxRetries ?? 0
   const maxRetryDelayMs = options.maxRetryDelayMs ?? 60_000
 
-  /** 构造各阶段共用的 HTTP 运行参数。 */
+  /** 构造目录请求共用的 HTTP 运行参数。 */
   const httpOptions = (
-    headers: Record<string, string> = {},
-    signal?: AbortSignal,
-    stage?: ProviderDiagnostic['stage'],
-  ) => ({
-    fetch: createProviderFetch(fetchImplementation, headers),
+    signal: AbortSignal | undefined,
+    stage: ProviderDiagnostic['stage'],
+  ): ProviderHttpOptions => ({
+    fetch: fetchImplementation,
+    runtime: options.runtime,
     now,
     sleep,
     timeoutMs,
@@ -157,17 +207,21 @@ export function createOpenAiCompatibleRuntimeSupport(
   async function listModels(input: ProviderModelsInput): Promise<ProviderModelsResult> {
     const baseUrl = normalizeProviderBaseUrl(input.baseUrl)
     const apiKey = await resolveCredential(input.apiKey)
-    const result = await requestProviderJson(
+    const value = await requestProviderJson(
       `${baseUrl}/models`,
       { headers: { Accept: 'application/json', Authorization: `Bearer ${apiKey}` } },
       // 目录请求不合并附加请求头：浏览器预检只允许固定的几个头，未知头会让请求被直接拦掉。
-      httpOptions({}, undefined, 'catalog'),
+      httpOptions(undefined, 'catalog'),
     )
     let models: NormalizedProviderCatalogModel[]
     try {
-      models = parseProviderModelCatalog(result.value)
-    } catch {
-      throw malformed('The Provider returned an invalid model catalog.')
+      models = parseProviderModelCatalog(value)
+    } catch (cause) {
+      throw providerFailureError({
+        kind: 'malformed',
+        message: 'The Provider returned an invalid model catalog.',
+        cause,
+      })
     }
     return {
       models: models.map((model) => providerModelView(model)),
@@ -215,39 +269,13 @@ export function createOpenAiCompatibleRuntimeSupport(
     })
     const models = createModels()
     models.setProvider(provider)
-    const providerFetch = createProviderFetch(fetchImplementation, settings.headers)
-    // 包装 Pi 的 fetch，只采集方法、URL、状态与耗时，不记录请求正文。
-    const trackedFetch: FetchFunction = async (input, init) => {
-      const url = redactProviderUrl(input instanceof URL ? input.toString() : String(input))
-      const method = init?.method?.toUpperCase() ?? 'POST'
-      const startedAt = now()
-      options.diagnostics?.({ phase: 'request', method, url, attempt: 1, stage: 'stream' })
-      try {
-        const response = await providerFetch(input, init)
-        options.diagnostics?.({
-          phase: 'response',
-          method,
-          url,
-          attempt: 1,
-          status: response.status,
-          contentType: response.headers.get('content-type') ?? undefined,
-          durationMs: Math.max(0, now() - startedAt),
-          stage: 'stream',
-        })
-        return response
-      } catch (error) {
-        options.diagnostics?.({
-          phase: 'failure',
-          method,
-          url,
-          attempt: 1,
-          durationMs: Math.max(0, now() - startedAt),
-          code: init?.signal?.aborted ? 'ABORTED' : 'PROVIDER_UNAVAILABLE',
-          stage: 'stream',
-        })
-        throw error
-      }
-    }
+    const streamFetch = createStreamFetch({
+      baseFetch: fetchImplementation,
+      headers: settings.headers,
+      runtime: options.runtime,
+      now,
+      ...(options.diagnostics === undefined ? {} : { diagnostics: options.diagnostics }),
+    })
     // 工具表由会话配置与设置文档决定，与运行模式无关；模式只在执行期 gate 写工具。
     const tools = (await options.tools?.(run)) ?? []
     return {
@@ -256,7 +284,7 @@ export function createOpenAiCompatibleRuntimeSupport(
       tools,
       reasoningEffort: settings.reasoningEffort,
       streamOptions: adapter.streamOptions({
-        fetch: trackedFetch,
+        fetch: streamFetch,
         timeoutMs,
         maxRetries,
         maxRetryDelayMs,
@@ -275,7 +303,7 @@ export function createOpenAiCompatibleRuntimeSupport(
       try {
         return await createPlan(context)
       } catch (error) {
-        throw error instanceof AgentRuntimeError ? error : toAgentRuntimeError(error)
+        throw toAgentRuntimeError(error)
       }
     },
   }

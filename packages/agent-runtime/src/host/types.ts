@@ -5,6 +5,7 @@
  */
 
 import type { AgentSessionService } from '../sessions/session-service.js'
+import type { ProviderDiagnostic, ProviderRuntime } from '../provider-openai-compatible/types.js'
 import type { AgentSettings } from './settings.js'
 import type {
   AgentClientRequest,
@@ -31,6 +32,10 @@ export interface AgentHostOptions {
   readonly createSessions: () => Promise<AgentRuntimeSessions>
   /** 可替换的 fetch，测试与诊断用。 */
   readonly fetch?: typeof globalThis.fetch
+  /** Provider 请求所处的宿主运行环境。 */
+  readonly providerRuntime: ProviderRuntime
+  /** 接收不含凭据的 Provider 诊断信息；省略时宿主不对外输出。 */
+  readonly diagnostics?: (diagnostic: ProviderDiagnostic) => void
   /** 请求标识生成器；默认使用 `crypto.randomUUID`。 */
   readonly createId?: () => string
 }

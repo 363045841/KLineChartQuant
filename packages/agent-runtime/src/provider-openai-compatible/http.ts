@@ -1,8 +1,9 @@
-// OpenAI-compatible Provider 的 HTTP 请求、超时、重试与脱敏诊断工具。
+// OpenAI-compatible Provider 的 HTTP 传输：URL 归一化、超时取消、重试、JSON 解析与脱敏诊断。
 
-import type { AgentRuntimeErrorCode } from '../contracts/errors.js'
-import { AgentRuntimeError } from '../contracts/errors.js'
-import type { ProviderDiagnostic } from './types.js'
+import { AgentRuntimeError, toAgentRuntimeError } from '../contracts/errors.js'
+import { emitProviderDiagnostic } from './diagnostics.js'
+import { parseProviderErrorDetails, providerFailureError } from './failure.js'
+import type { ProviderDiagnostic, ProviderRuntime } from './types.js'
 
 const DEFAULT_TIMEOUT_MS = 30_000
 // 目录请求同样不自动重试：失败即返回，交给用户手动重试。
@@ -12,6 +13,7 @@ const DEFAULT_MAX_RETRY_DELAY_MS = 60_000
 /** Provider JSON 请求的可注入运行参数。 */
 export interface ProviderHttpOptions {
   fetch: typeof globalThis.fetch
+  runtime: ProviderRuntime
   now: () => number
   sleep: (milliseconds: number, signal?: AbortSignal) => Promise<void>
   timeoutMs?: number
@@ -20,40 +22,6 @@ export interface ProviderHttpOptions {
   signal?: AbortSignal
   stage?: ProviderDiagnostic['stage']
   diagnostics?: (diagnostic: ProviderDiagnostic) => void
-}
-
-/** HTTP 调用中可用于错误分类的观察结果。 */
-export interface ProviderHttpObservation {
-  status?: number
-  retryAfterMs?: number
-  timedOut: boolean
-  malformed: boolean
-  networkFailure: boolean
-}
-
-/** Provider 失败响应中可安全展示的原始错误字段。 */
-export interface ProviderErrorDetails {
-  message?: string
-  code?: string
-  raw?: string
-}
-
-/** 单次请求成功后返回的 JSON 值及请求观察结果。 */
-interface RequestResult {
-  value: unknown
-  observation: ProviderHttpObservation
-}
-
-/** 创建带有统一重试语义和用户建议的运行时错误。 */
-function stableError(
-  code: AgentRuntimeErrorCode,
-  message: string,
-  retryable: boolean,
-  recommendedAction: string,
-  providerCode?: string,
-  raw?: string,
-): AgentRuntimeError {
-  return new AgentRuntimeError(code, message, { retryable, recommendedAction, providerCode, raw })
 }
 
 /**
@@ -101,106 +69,47 @@ export function parseRetryAfter(value: string | null, now = Date.now()): number 
   return Math.max(0, at - now)
 }
 
-/**
- * 将 Provider HTTP 状态码映射为稳定的 Agent 运行时错误。
- *
- * @param status Provider 返回的 HTTP 状态码。
- * @param retryAfterMs 服务端建议的重试等待时间。
- * @returns 面向调用方的分类错误。
- */
-export function providerHttpError(
-  status: number,
-  retryAfterMs?: number,
-  details?: ProviderErrorDetails,
-): AgentRuntimeError {
-  const providerCode = details?.code ?? String(status)
-  switch (status) {
-    case 401:
-      return stableError(
-        'PROVIDER_AUTHENTICATION',
-        details?.message ?? 'The Provider rejected the API credential.',
-        false,
-        'Check the API key and test the connection again.',
-        providerCode,
-        details?.raw,
-      )
-    case 403:
-      return stableError(
-        'PROVIDER_PERMISSION',
-        details?.message ?? 'The Provider denied access to this resource.',
-        false,
-        'Check the credential permissions or account access.',
-        providerCode,
-        details?.raw,
-      )
-    case 404:
-      return stableError(
-        'PROVIDER_MODEL_NOT_FOUND',
-        details?.message ?? 'The selected Provider model is unavailable.',
-        false,
-        'Refresh the model list and select another model.',
-        providerCode,
-        details?.raw,
-      )
-    case 429: {
-      const wait =
-        retryAfterMs === undefined ? '' : ` Retry after ${Math.ceil(retryAfterMs / 1_000)} seconds.`
-      return stableError(
-        'PROVIDER_RATE_LIMITED',
-        details?.message ?? `The Provider rate-limited the request.${wait}`,
-        true,
-        'Wait for the retry window or select another model.',
-        providerCode,
-        details?.raw,
-      )
-    }
-    default:
-      if (status >= 500) {
-        return stableError(
-          'PROVIDER_UNAVAILABLE',
-          details?.message ?? 'The Provider is temporarily unavailable.',
-          true,
-          'Retry later or select another model.',
-          providerCode,
-          details?.raw,
-        )
-      }
-      return stableError(
-        'PROVIDER_ERROR',
-        details?.message ?? 'The Provider request was rejected.',
-        false,
-        'Review the Provider configuration and retry.',
-        providerCode,
-        details?.raw,
-      )
-  }
+/** 判断状态码是否允许按 Provider 协议重试。 */
+function shouldRetry(status: number): boolean {
+  return status === 429 || status >= 500
 }
 
-/** 从 OpenAI-compatible 错误响应中读取原始 message、code 和 metadata.raw。 */
-export function parseProviderErrorDetails(body: string): ProviderErrorDetails | undefined {
-  try {
-    const value = JSON.parse(body) as unknown
-    if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined
-    const error = (value as Record<string, unknown>).error
-    if (typeof error !== 'object' || error === null || Array.isArray(error)) return undefined
-    const fields = error as Record<string, unknown>
-    const message = typeof fields.message === 'string' ? fields.message : undefined
-    const code =
-      typeof fields.code === 'string' || typeof fields.code === 'number'
-        ? String(fields.code)
-        : undefined
-    let raw: string | undefined
-    const metadata = fields.metadata
-    if (typeof metadata === 'object' && metadata !== null && !Array.isArray(metadata)) {
-      const m = metadata as Record<string, unknown>
-      if (typeof m.raw === 'string') raw = m.raw
-    }
-    return message === undefined && code === undefined && raw === undefined
-      ? undefined
-      : { message, code, raw }
-  } catch {
-    return undefined
-  }
+/**
+ * 移除 URL 中可能泄漏认证信息的字段，供诊断日志使用。
+ *
+ * @param value 原始请求地址。
+ * @returns 可安全记录的地址。
+ */
+export function redactProviderUrl(value: string): string {
+  const url = new URL(value)
+  url.username = ''
+  url.password = ''
+  url.search = ''
+  url.hash = ''
+  return url.toString()
+}
+
+/**
+ * 提取无法解析响应体的非敏感形态信息。
+ *
+ * @param body 原始响应体文本。
+ * @returns 用于诊断的字节数和内容形态。
+ */
+function malformedBodyDetails(
+  body: string,
+): Pick<ProviderDiagnostic, 'responseBodyBytes' | 'responseBodyShape'> {
+  const firstContent = body.trimStart().toLowerCase()
+  const responseBodyShape =
+    firstContent.length === 0
+      ? 'empty'
+      : firstContent.startsWith('data:')
+        ? 'sse'
+        : firstContent.startsWith('<!doctype html') || firstContent.startsWith('<html')
+          ? 'html'
+          : firstContent.startsWith('{') || firstContent.startsWith('[')
+            ? 'json-like'
+            : 'other'
+  return { responseBodyBytes: new TextEncoder().encode(body).byteLength, responseBodyShape }
 }
 
 /**
@@ -210,7 +119,6 @@ export function parseProviderErrorDetails(body: string): ProviderErrorDetails | 
  * @param signal 取消信号。
  * @returns 在延时完成后兑现的 Promise。
  */
-/** 默认可取消延时；请求重试与超时共享同一实现。 */
 export function sleepWithSignal(milliseconds: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) {
@@ -264,170 +172,137 @@ function requestSignal(
   }
 }
 
-/** 判断状态码是否允许按 Provider 协议重试。 */
-function shouldRetry(status: number): boolean {
-  return status === 429 || status >= 500
+// 按请求边界观察到的信号状态区分超时、取消与真实传输失败。
+function classifyFetchFailure(
+  cause: unknown,
+  timedOut: boolean,
+  parentAborted: boolean,
+  runtime: ProviderRuntime,
+): ReturnType<typeof providerFailureError> {
+  if (timedOut) return providerFailureError({ kind: 'timeout', cause })
+  if (parentAborted) return providerFailureError({ kind: 'aborted', cause })
+  return providerFailureError({ kind: 'transport', runtime, cause })
 }
 
 /**
- * 移除 URL 中可能泄漏认证信息的字段，供诊断日志使用。
- *
- * @param value 原始请求地址。
- * @returns 可安全记录的地址。
- */
-export function redactProviderUrl(value: string): string {
-  const url = new URL(value)
-  url.username = ''
-  url.password = ''
-  url.search = ''
-  url.hash = ''
-  return url.toString()
-}
-
-/**
- * 提取无法解析响应体的非敏感形态信息。
- *
- * @param body 原始响应体文本。
- * @returns 用于诊断的字节数和内容形态。
- */
-function malformedBodyDetails(
-  body: string,
-): Pick<ProviderDiagnostic, 'responseBodyBytes' | 'responseBodyShape'> {
-  const firstContent = body.trimStart().toLowerCase()
-  const responseBodyShape =
-    firstContent.length === 0
-      ? 'empty'
-      : firstContent.startsWith('data:')
-        ? 'sse'
-        : firstContent.startsWith('<!doctype html') || firstContent.startsWith('<html')
-          ? 'html'
-          : firstContent.startsWith('{') || firstContent.startsWith('[')
-            ? 'json-like'
-            : 'other'
-  return { responseBodyBytes: new TextEncoder().encode(body).byteLength, responseBodyShape }
-}
-
-/**
- * 请求 Provider JSON 接口，并统一处理超时、重试、错误分类和脱敏诊断。
+ * 请求 Provider JSON 接口，并统一处理超时、取消、重试、错误分类和脱敏诊断。
  *
  * @param url Provider 请求地址。
  * @param init 原生 fetch 请求配置。
  * @param options 可注入的网络与重试运行参数。
- * @returns 已解析 JSON 及本次请求观察结果。
- * @throws {AgentRuntimeError} 请求失败、超时或响应不是合法 JSON 时抛出。
+ * @returns 已解析的 JSON 值。
+ * @throws {AgentRuntimeError} 请求失败、取消、超时或响应不是合法 JSON 时抛出。
  */
 export async function requestProviderJson(
   url: string,
   init: RequestInit,
   options: ProviderHttpOptions,
-): Promise<RequestResult> {
+): Promise<unknown> {
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS
   const maxRetries = options.maxRetries ?? DEFAULT_MAX_RETRIES
   const maxRetryDelayMs = options.maxRetryDelayMs ?? DEFAULT_MAX_RETRY_DELAY_MS
-  let attempt = 0
   const method = init.method?.toUpperCase() ?? 'GET'
   const safeUrl = redactProviderUrl(url)
+  let attempt = 0
 
-  // 重试计数仅在服务端明确允许重试的状态码后递增。
   while (true) {
-    options.signal?.throwIfAborted()
-    const scoped = requestSignal(options.signal, timeoutMs)
-    const observation: ProviderHttpObservation = {
-      timedOut: false,
-      malformed: false,
-      networkFailure: false,
+    if (options.signal?.aborted) {
+      throw providerFailureError({ kind: 'aborted', cause: options.signal.reason })
     }
+    const scoped = requestSignal(options.signal, timeoutMs)
     const startedAt = options.now()
-    options.diagnostics?.({
-      phase: 'request',
+    const baseDiagnostic = {
       method,
       url: safeUrl,
       attempt: attempt + 1,
       stage: options.stage,
-    })
+    }
+    let malformedBody: string | undefined
+    emitProviderDiagnostic(options.diagnostics, { phase: 'request', ...baseDiagnostic })
     try {
-      const response = await options.fetch(url, { ...init, signal: scoped.signal })
-      observation.status = response.status
-      observation.retryAfterMs = parseRetryAfter(response.headers.get('retry-after'), options.now())
+      let response: Response
+      try {
+        response = await options.fetch(url, { ...init, signal: scoped.signal })
+      } catch (cause) {
+        throw classifyFetchFailure(
+          cause,
+          scoped.timedOut(),
+          options.signal?.aborted === true,
+          options.runtime,
+        )
+      }
       const responseDiagnostic = {
-        method,
-        url: safeUrl,
-        attempt: attempt + 1,
+        ...baseDiagnostic,
         status: response.status,
         contentType: response.headers.get('content-type') ?? undefined,
         durationMs: Math.max(0, options.now() - startedAt),
-        stage: options.stage,
       }
-      options.diagnostics?.({ phase: 'response', ...responseDiagnostic })
+      emitProviderDiagnostic(options.diagnostics, { phase: 'response', ...responseDiagnostic })
+
       if (!response.ok) {
-        // 限制服务端等待建议，防止异常响应无限拉长交互。
-        const retryDelay = Math.min(observation.retryAfterMs ?? 0, maxRetryDelayMs)
+        const retryAfterMs = parseRetryAfter(response.headers.get('retry-after'), options.now())
         if (attempt < maxRetries && shouldRetry(response.status)) {
-          options.diagnostics?.({ phase: 'retry', ...responseDiagnostic })
+          emitProviderDiagnostic(options.diagnostics, { phase: 'retry', ...responseDiagnostic })
           attempt += 1
-          await options.sleep(retryDelay, options.signal)
+          // 先释放本次请求的超时计时器，再等待重试窗口，避免计时器跨重试误触发。
+          scoped.cleanup()
+          try {
+            await options.sleep(Math.min(retryAfterMs ?? 0, maxRetryDelayMs), options.signal)
+          } catch (cause) {
+            throw providerFailureError({ kind: 'aborted', cause })
+          }
           continue
         }
-        const details = parseProviderErrorDetails(await response.text())
-        throw providerHttpError(response.status, observation.retryAfterMs, details)
+        let body: string
+        try {
+          body = await response.text()
+        } catch (cause) {
+          throw classifyFetchFailure(
+            cause,
+            scoped.timedOut(),
+            options.signal?.aborted === true,
+            options.runtime,
+          )
+        }
+        throw providerFailureError({
+          kind: 'http',
+          status: response.status,
+          ...(retryAfterMs === undefined ? {} : { retryAfterMs }),
+          details: parseProviderErrorDetails(body),
+        })
       }
-      let body = ''
+
+      let body: string
       try {
         body = await response.text()
-        return { value: JSON.parse(body), observation }
-      } catch {
-        observation.malformed = true
-        const error = stableError(
-          'PROVIDER_MALFORMED_RESPONSE',
-          'The Provider returned malformed JSON.',
-          true,
-          'Retry the request or select another model.',
+      } catch (cause) {
+        throw classifyFetchFailure(
+          cause,
+          scoped.timedOut(),
+          options.signal?.aborted === true,
+          options.runtime,
         )
-        options.diagnostics?.({
-          phase: 'failure',
-          ...responseDiagnostic,
-          code: error.code,
-          ...malformedBodyDetails(body),
+      }
+      try {
+        return JSON.parse(body)
+      } catch (cause) {
+        malformedBody = body
+        throw providerFailureError({
+          kind: 'malformed',
+          message: 'The Provider returned malformed JSON.',
+          cause,
         })
-        throw error
       }
     } catch (error) {
-      if (error instanceof AgentRuntimeError) throw error
-      if (options.signal?.aborted) throw options.signal.reason
-      if (scoped.timedOut()) {
-        observation.timedOut = true
-        const timeoutError = stableError(
-          'PROVIDER_TIMEOUT',
-          'The Provider request timed out.',
-          true,
-          'Retry the request or use a faster model.',
-        )
-        options.diagnostics?.({
-          phase: 'failure',
-          method,
-          url: safeUrl,
-          attempt: attempt + 1,
-          durationMs: Math.max(0, options.now() - startedAt),
-          code: timeoutError.code,
-        })
-        throw timeoutError
-      }
-      observation.networkFailure = true
-      const networkError = stableError(
-        'PROVIDER_UNAVAILABLE',
-        'The app could not reach the Provider.',
-        true,
-        'Check the network connection and retry.',
-      )
-      options.diagnostics?.({
+      const runtimeError = toAgentRuntimeError(error)
+      emitProviderDiagnostic(options.diagnostics, {
         phase: 'failure',
-        method,
-        url: safeUrl,
-        attempt: attempt + 1,
+        ...baseDiagnostic,
         durationMs: Math.max(0, options.now() - startedAt),
-        code: networkError.code,
+        code: runtimeError.code,
+        ...(malformedBody === undefined ? {} : malformedBodyDetails(malformedBody)),
       })
-      throw networkError
+      throw runtimeError
     } finally {
       scoped.cleanup()
     }

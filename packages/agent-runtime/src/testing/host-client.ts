@@ -13,6 +13,7 @@ import { AgentHost } from '../host/impl/agent-host.js'
 import { AgentSettingsStore } from '../host/impl/agent-settings.js'
 import type { AgentSettingsStorage } from '../host/settings.js'
 import type { AgentClientMessage, AgentHostMessage } from '../host/protocol.js'
+import type { ProviderDiagnostic, ProviderRuntime } from '../provider-openai-compatible/types.js'
 import { createMemoryRuntimeSessions } from './memory-sessions.js'
 
 /** 内存设置存储；读不到时返回 null，与 IndexedDB 实现一致。 */
@@ -43,6 +44,10 @@ export interface HostClientOptions {
   initialSettings?: unknown
   /** 可替换的 fetch；未提供时任何网络请求都会真实发出。 */
   fetch?: typeof globalThis.fetch
+  /** Provider 请求所处的宿主运行环境；默认按浏览器语义处理。 */
+  providerRuntime?: ProviderRuntime
+  /** 接收 Provider 诊断；省略时不采集。 */
+  diagnostics?: (diagnostic: ProviderDiagnostic) => void
 }
 
 /** 一套已连接的宿主与页面客户端。 */
@@ -69,6 +74,8 @@ export async function createHostClient(options: HostClientOptions = {}): Promise
   const host = new AgentHost({
     settings: new AgentSettingsStore(storage, () => `pf_test_${crypto.randomUUID()}`),
     createSessions: createMemoryRuntimeSessions,
+    providerRuntime: options.providerRuntime ?? 'browser',
+    ...(options.diagnostics === undefined ? {} : { diagnostics: options.diagnostics }),
     ...(options.fetch === undefined ? {} : { fetch: options.fetch }),
   })
   const listeners = new Set<(message: AgentHostMessage) => void>()

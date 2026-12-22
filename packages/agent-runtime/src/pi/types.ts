@@ -1,13 +1,11 @@
 // Agent 运行计划与工具适配契约：驱动只消费官方 Harness 需要的模型、工具与提示词。
 import type {
   Api,
-  AssistantMessage,
   Model,
   Models,
   ModelsSimpleStreamOptions,
 } from '@earendil-works/pi-ai'
 import type { TSchema } from 'typebox'
-import type { AgentRuntimeError } from '../contracts/errors.js'
 import type { ProviderReasoningEffort } from '../contracts/provider.js'
 import type {
   AgentErrorView,
@@ -93,6 +91,4 @@ export interface AgentRunPlan {
   readonly reasoningEffort?: ProviderReasoningEffort
   /** 覆盖 Provider 流式调用参数。 */
   readonly streamOptions?: ModelsSimpleStreamOptions
-  /** 将 Pi 流式错误归类为运行时错误的可选函数。 */
-  readonly classifyProviderError?: (message: AssistantMessage) => AgentRuntimeError | undefined
 }

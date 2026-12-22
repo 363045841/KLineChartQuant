@@ -6,6 +6,8 @@
 
 import { AgentHost } from '../../host/impl/agent-host.js'
 import { AgentSettingsStore } from '../../host/impl/agent-settings.js'
+import { logProviderDiagnostic } from '../../provider-openai-compatible/diagnostics.js'
+import type { ProviderDiagnostic } from '../../provider-openai-compatible/types.js'
 import { startAgentHostInSharedWorker } from './host-worker.js'
 import { createIndexedDbSettingsStorage } from './indexeddb-settings-storage.js'
 import { createBrowserRuntimeSessions } from './sessions.js'
@@ -18,16 +20,9 @@ export interface BrowserAgentHostOptions {
   readonly sessionDatabaseName?: string
   /** 可替换的 fetch。 */
   readonly fetch?: typeof globalThis.fetch
+  /** 接收脱敏 Provider 诊断；默认输出到 worker 控制台。 */
+  readonly diagnostics?: (diagnostic: ProviderDiagnostic) => void
 }
-
-/**
- * 浏览器网络失败的补充说明。
- *
- * `fetch` 对「网络不可达」和「跨域被拦」抛的是同一个 `TypeError`，无法区分，
- * 因此如实并列两种可能，并把桌面端作为不受该限制的替代路径指出来。
- */
-const BROWSER_NETWORK_HINT =
-  'The browser could not complete this request: the network may be unreachable, or the gateway may not allow requests from this origin (CORS). Use the desktop app, which is not subject to this limit: https://github.com/363045841/KLineChartQuant/releases/latest'
 
 /**
  * 启动浏览器宿主。
@@ -37,7 +32,6 @@ export function startBrowserAgentHost(options: BrowserAgentHostOptions = {}): Ag
   const settings = new AgentSettingsStore(
     createIndexedDbSettingsStorage(options.settingsDatabaseName),
   )
-  const implementation = options.fetch ?? globalThis.fetch.bind(globalThis)
   return startAgentHostInSharedWorker({
     settings,
     createSessions: () =>
@@ -46,18 +40,8 @@ export function startBrowserAgentHost(options: BrowserAgentHostOptions = {}): Ag
           ? {}
           : { databaseName: options.sessionDatabaseName },
       ),
-    // 网络失败补上浏览器侧诊断；提示必须写进原始错误本身——Pi 只保留最深一层
-    // cause 的 message，另包一层会被丢弃。中止信号原样抛出，不改变取消语义。
-    fetch: async (input, init) => {
-      try {
-        return await implementation(input, init)
-      } catch (error) {
-        if (error instanceof Error && error.name !== 'AbortError') {
-          error.message = `${error.message} ${BROWSER_NETWORK_HINT}`
-          throw error
-        }
-        throw error
-      }
-    },
+    providerRuntime: 'browser',
+    diagnostics: options.diagnostics ?? logProviderDiagnostic,
+    ...(options.fetch === undefined ? {} : { fetch: options.fetch }),
   })
 }

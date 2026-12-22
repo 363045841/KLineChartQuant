@@ -128,6 +128,8 @@ export class AgentHost {
       credentials: this.credentials,
       settings: { read: async () => projectProviderSettings(await this.settings.read()) },
       fetch: this.fetchImplementation,
+      runtime: options.providerRuntime,
+      ...(options.diagnostics === undefined ? {} : { diagnostics: options.diagnostics }),
       tools: (input) => this.resolveTools(input),
     })
     this.handlers = this.createHandlers()

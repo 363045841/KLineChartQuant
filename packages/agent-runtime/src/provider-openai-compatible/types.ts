@@ -18,6 +18,9 @@ export const PROVIDER_SETTINGS_VERSION = 4 as const
 /** Provider 未声明模型容量时使用的上下文窗口回退值。 */
 export const DEFAULT_PROVIDER_CONTEXT_WINDOW = 1_000_000
 
+/** Provider 请求所处的宿主运行环境；决定传输失败的诊断口径。 */
+export type ProviderRuntime = 'browser' | 'node'
+
 /** OpenAI-compatible Provider 的已选模型设置；由宿主文档投影得到。 */
 export interface OpenAiCompatibleProviderSettings {
   /** 用于兼容后续迁移的持久化数据版本。 */
@@ -62,7 +65,7 @@ export interface ProviderModelsResult {
 /** 单个 Provider HTTP 或流式请求阶段的脱敏诊断记录。 */
 export interface ProviderDiagnostic {
   /** 当前诊断所处的请求生命周期阶段。 */
-  phase: 'request' | 'response' | 'retry' | 'failure' | 'validation'
+  phase: 'request' | 'response' | 'retry' | 'failure'
   /** 请求 HTTP 方法。 */
   method: string
   /** 已移除认证与查询参数的请求地址。 */
@@ -91,6 +94,8 @@ export interface OpenAiCompatibleRuntimeOptions {
   credentials: ProviderCredentialStore
   /** Provider 设置存储实现。 */
   settings: ProviderSettingsStore
+  /** 请求所处的宿主运行环境。 */
+  runtime: ProviderRuntime
   /** 可替换的 fetch 实现，便于宿主适配和测试。 */
   fetch?: typeof globalThis.fetch
   /** 时钟函数，便于测试稳定的时间相关行为。 */

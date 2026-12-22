@@ -16,6 +16,8 @@ import { AgentSettingsStore } from './host/impl/agent-settings.js'
 import type { AgentSettingsStorage } from './host/settings.js'
 import type { AgentRuntimeSessions } from './host/types.js'
 import { createNodeRuntimeSessions, type NodeRuntimeSessions } from './node.js'
+import { logProviderDiagnostic } from './provider-openai-compatible/diagnostics.js'
+import type { ProviderDiagnostic } from './provider-openai-compatible/types.js'
 
 /** 设置文档文件名；与会话数据库同放在宿主数据目录。 */
 const SETTINGS_FILE = 'agent-settings.json'
@@ -87,6 +89,8 @@ export interface NodeAgentHostOptions {
   readonly dataDir: string
   /** 可替换的 fetch；桌面端注入 Electron 的 `net.fetch`。 */
   readonly fetch?: typeof globalThis.fetch
+  /** 接收脱敏 Provider 诊断；默认输出到主进程控制台。 */
+  readonly diagnostics?: (diagnostic: ProviderDiagnostic) => void
 }
 
 /** Node 宿主句柄。 */
@@ -121,6 +125,8 @@ export async function startNodeAgentHost(options: NodeAgentHostOptions): Promise
         close: () => opened.close(),
       }
     },
+    providerRuntime: 'node',
+    diagnostics: options.diagnostics ?? logProviderDiagnostic,
     ...(options.fetch === undefined ? {} : { fetch: options.fetch }),
   })
 
