@@ -527,8 +527,8 @@ describe('projectDrawingsForFrame', () => {
         rows: 2,
         valueAreaPct: 100,
         widthPct: 100,
-        vahColor: '@token:text.secondary',
-        valColor: '@token:text.secondary',
+        vahColor: '@token:ui.muted',
+        valColor: '@token:ui.muted',
         pocColor: '@token:foreground',
       },
     })
@@ -546,10 +546,10 @@ describe('projectDrawingsForFrame', () => {
       ).map((primitive) => primitive.style.stroke)
     // 参数颜色和样式颜色走同一个主题解析边界，切换主题后三条线跟着变。
     expect(strokes('light')).toEqual(
-      expect.arrayContaining([lightTheme.colors.foreground, lightTheme.colors.text.secondary]),
+      expect.arrayContaining([lightTheme.colors.foreground, lightTheme.colors.ui.muted]),
     )
     expect(strokes('dark')).toEqual(
-      expect.arrayContaining([darkTheme.colors.foreground, darkTheme.colors.text.secondary]),
+      expect.arrayContaining([darkTheme.colors.foreground, darkTheme.colors.ui.muted]),
     )
   })
   it('projects indicator index anchors with no handles even if selected', () => {

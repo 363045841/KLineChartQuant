@@ -35,7 +35,7 @@
 
 ## 颜色与主题
 
-- 默认样式：描边 `@token:foreground`、背景 `@token:chartBackground`、文字 `@token:text.secondary`；涨跌色 `@token:candleUpBody` / `@token:candleDownBody`。
+- 默认样式：描边 `@token:foreground`、背景 `@token:chartBackground`、文字 `@token:ui.muted`；涨跌色 `@token:candleUpBody` / `@token:candleDownBody`。
 - 背景必须不透明，否则原蜡烛会透出与细 K 线叠加。
 - 样式与参数颜色在帧投影和命中检测两个入口共用 `resolveDrawingColors`：几何允许对颜色做 alpha 合成，因此任何调用几何的路径都必须先解析 Token/别名。
 

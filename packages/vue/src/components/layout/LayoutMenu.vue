@@ -238,7 +238,7 @@
     justify-content: space-between;
     gap: var(--klc-space-4, 4px);
     padding: var(--klc-space-6, 6px) var(--klc-space-8, 8px);
-    border-bottom: 1px solid var(--klc-color-border-light);
+    border-bottom: 1px solid var(--klc-color-ui-border);
   }
 
   .layout-grid-btn {

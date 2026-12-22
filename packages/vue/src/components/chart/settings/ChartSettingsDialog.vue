@@ -106,7 +106,7 @@
       :color-preset-settings="settings.colorPresetSettings"
       :editing-theme="colorPresetTheme"
       :is-asia-market="settings.isAsiaMarket"
-      @update:color-preset-settings="settings = { ...settings, colorPresetSettings: $event }"
+      @update:color-preset-settings="onColorPresetChange"
     />
     <template #footer-start>
       <BaseButton @click="colorPresetPanelRef?.resetCurrentThemeColors()">重置颜色</BaseButton>
@@ -147,6 +147,7 @@
   import { IconChevronDown, IconTrash as IconTablerTrash } from '@vue-src/icons/index.js'
   import { computed, ref, watch } from 'vue'
   import SettingsNavRow from './SettingsNavRow.vue'
+  import { useColorPresetDialog } from './useColorPresetDialog.js'
 
   const props = withDefaults(
     defineProps<{
@@ -165,9 +166,9 @@
     (e: 'update:open', value: boolean): void
     (e: 'confirm', settings: ChartSettings): void
     (e: 'clearMarketDataCache'): void
-    /** 主题预设点击即生效，无需等“确定”。 */
+    /** 颜色预设（含主题风格预设）立即应用，无需等主弹窗确认。 */
     (
-      e: 'applyThemePreset',
+      e: 'applyColorPresetSettings',
       colorPresetSettings: NonNullable<ChartSettings['colorPresetSettings']>,
     ): void
   }>()
@@ -220,8 +221,14 @@
   const activeSection = ref<SettingsSectionId>('main')
   const { panelId, panelAttrs } = useTabPanel(() => activeSection.value)
   const showAggregationSourceModal = ref(false)
-  const showColorPresetModal = ref(false)
-  const colorPresetTheme = ref<ColorPresetThemeName>('light')
+  const {
+    open: showColorPresetModal,
+    editingTheme: colorPresetTheme,
+    update: onColorPresetChange,
+  } = useColorPresetDialog(props, (next) => {
+    settings.value = { ...settings.value, colorPresetSettings: next }
+    emit('applyColorPresetSettings', next)
+  })
   const colorThemeOptions: readonly { id: ColorPresetThemeName; label: string }[] = [
     { id: 'light', label: '浅色' },
     { id: 'dark', label: '深色' },
@@ -283,10 +290,10 @@
     emit('confirm', chartSettings)
   }
 
-  /** 主题预设点击即生效：先写入草稿，再立即提交给上层应用并持久化，不关闭弹窗。 */
+  /** 主题预设点击即生效：先写入草稿，再立即应用并持久化，不关闭弹窗。 */
   function onThemePresetChange(next: ChartSettings): void {
     settings.value = next
-    emit('applyThemePreset', next.colorPresetSettings ?? {})
+    emit('applyColorPresetSettings', next.colorPresetSettings ?? {})
   }
 
   function clearCache() {

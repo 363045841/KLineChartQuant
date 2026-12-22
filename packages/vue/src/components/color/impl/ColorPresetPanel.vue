@@ -1,150 +1,63 @@
+<!-- 颜色预设面板：复用标准设置行，左侧标签左对齐，右侧色块触发器对齐，按主题提交完整覆盖快照。 -->
 <template>
-  <div class="color-preset-container">
-    <!-- 颜色分组列表 -->
-    <template v-for="group in colorPresetGroups" :key="group.group">
-      <div class="color-group-label">{{ group.label }}</div>
-      <div class="color-grid">
-        <div v-for="item in group.items" :key="item.key" class="color-item">
-          <span class="color-item-text">{{ item.label }}</span>
+  <div class="settings-form color-preset-panel">
+    <section
+      v-for="group in groups"
+      :key="group.id"
+      class="color-preset-group"
+      :aria-label="group.label"
+    >
+      <div class="settings-form__heading">{{ group.label }}</div>
+      <SettingsRow v-for="item in group.items" :key="item.key" :label="item.label">
+        <div class="color-preset-control">
+          <span class="color-preset-value" :title="item.value">{{ item.value }}</span>
           <ColorPicker
-            :model-value="getColorValue(item.key)"
+            :model-value="item.value"
             :label="item.label"
+            :preserve-tokens="false"
             @update:model-value="setColorValue(item.key, $event)"
           />
         </div>
-      </div>
-    </template>
+      </SettingsRow>
+    </section>
   </div>
 </template>
 
 <script setup lang="ts">
-  import {
-    COLOR_PRESET_ITEMS,
-    type ColorPresetKey,
-    type ColorPresetSettings,
-    type ColorPresetThemeName,
-    normalizeColorPresetSettings,
-    resolveThemeColors,
-  } from '@363045841yyt/klinechart-core'
-  import { computed } from 'vue'
+  import type { ColorPresetSettings } from '@363045841yyt/klinechart-core'
+  import SettingsRow from '@vue-src/components/settings/impl/SettingsRow.vue'
+  import '@vue-src/components/settings/impl/settings-form.css'
+  import type { ColorPresetPanelProps } from '../types.js'
   import ColorPicker from './ColorPicker.vue'
+  import { useColorPresetPanel } from './useColorPresetPanel.js'
 
-  const props = defineProps<{
-    colorPresetSettings: ColorPresetSettings | undefined
-    editingTheme: ColorPresetThemeName
-    isAsiaMarket?: boolean
-  }>()
-
+  const props = defineProps<ColorPresetPanelProps>()
   const emit = defineEmits<{
-    (e: 'update:colorPresetSettings', value: ColorPresetSettings): void
+    'update:colorPresetSettings': [value: ColorPresetSettings]
   }>()
 
-  const colorGroupLabels = {
-    canvas: '画布',
-    candle: 'K线 / 成交量',
-    axis: '坐标轴',
-    interaction: '交互 / 标记',
-  } as const
-
-  const colorPresetGroups = computed(() => {
-    return (Object.keys(colorGroupLabels) as Array<keyof typeof colorGroupLabels>)
-      .map((group) => ({
-        group,
-        label: colorGroupLabels[group],
-        items: COLOR_PRESET_ITEMS.filter((item) => item.group === group),
-      }))
-      .filter((group) => group.items.length > 0)
-  })
-
-  /** 编辑入口展示与图表一致的最终配色，包括预设与亚洲涨跌约定。 */
-  function getColorValue(key: ColorPresetKey): string {
-    return resolveThemeColors(props.editingTheme, props.isAsiaMarket, props.colorPresetSettings)[
-      key
-    ]
-  }
-
-  function setColorValue(key: ColorPresetKey, value: string): void {
-    const colorSettings = normalizeColorPresetSettings(props.colorPresetSettings)
-    emit('update:colorPresetSettings', {
-      ...colorSettings,
-      [props.editingTheme]: {
-        ...colorSettings[props.editingTheme],
-        [key]: value,
-      },
-    })
-  }
-
-  function resetCurrentThemeColors(): void {
-    const colorSettings = normalizeColorPresetSettings(props.colorPresetSettings)
-    const nextColorSettings = { ...colorSettings }
-    delete nextColorSettings[props.editingTheme]
-    emit('update:colorPresetSettings', nextColorSettings)
-  }
+  const { groups, setColorValue, resetCurrentThemeColors } = useColorPresetPanel(props, (value) =>
+    emit('update:colorPresetSettings', value),
+  )
 
   defineExpose({ resetCurrentThemeColors })
 </script>
 
 <style scoped>
-  /* 弹窗正文贴边：网格容器持有弹窗 inset，颜色条目保持自己的尺寸与间距。 */
-  .color-preset-container {
-    padding-inline: var(--base-modal-content-inset);
-    /* 与 tab 栏、动作栏之间保留 8px 安全区。 */
-    padding-block: var(--klc-space-8, 8px);
-  }
-
-  /* 分组标签 */
-  .color-group-label {
-    margin: 18px 0 6px;
-    color: var(--klc-color-axis-text);
-    font-size: 12px;
-    letter-spacing: 0.3px;
-    line-height: 1;
-  }
-
-  .color-group-label:first-of-type {
-    margin-top: 0;
-  }
-
-  /* ── 颜色网格 ── */
-  .color-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 4px;
-  }
-
-  /* ── 颜色条目 (扁平化样式) ── */
-  .color-item {
+  .color-preset-control {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    min-height: 40px;
-    padding: 8px 12px;
-    border-radius: 6px;
-    background: transparent;
-    color: var(--klc-color-foreground);
-    font-size: 13px;
-    cursor: pointer;
-    transition: background var(--klc-motion-dur-fast) var(--klc-motion-ease-standard);
+    gap: var(--klc-space-8, 8px);
+    min-inline-size: 0;
   }
 
-  .color-item:hover {
-    background: var(--klc-color-grid-minor);
-  }
-
-  .color-item-text {
-    min-width: 0;
+  .color-preset-value {
     overflow: hidden;
+    color: var(--klc-color-ui-muted);
+    font-family: var(--klc-font-family-mono);
+    font-size: var(--klc-text-copy-12-font-size, 12px);
+    line-height: var(--klc-text-copy-12-line-height, 16px);
     text-overflow: ellipsis;
     white-space: nowrap;
-    user-select: none;
-    line-height: 1.4;
-  }
-
-  /* ── 响应式 ── */
-  @media (max-width: 480px) {
-    .color-grid {
-      grid-template-columns: 1fr;
-    }
   }
 </style>

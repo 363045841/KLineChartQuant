@@ -35,7 +35,7 @@ const MAGNIFIER = createDrawingObject({
   style: {
     stroke: '@token:foreground',
     fill: '@token:chartBackground',
-    textColor: '@token:text.secondary',
+    textColor: '@token:ui.muted',
   },
 })
 

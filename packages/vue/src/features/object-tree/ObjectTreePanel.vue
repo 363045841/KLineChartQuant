@@ -276,7 +276,7 @@
   .object-group__divider::before,
   .object-group__divider::after {
     flex: 1 1 auto;
-    border-top: 1px solid var(--klc-color-border-light);
+    border-top: 1px solid var(--klc-color-ui-border);
     content: '';
   }
 
@@ -316,7 +316,7 @@
   .object-tree__new-pane-title::before,
   .object-tree__new-pane-title::after {
     flex: 1 1 auto;
-    border-top: 1px solid var(--klc-color-border-light);
+    border-top: 1px solid var(--klc-color-ui-border);
     content: '';
     transition: border-color var(--klc-motion-dur-fast) var(--klc-motion-ease-standard);
   }

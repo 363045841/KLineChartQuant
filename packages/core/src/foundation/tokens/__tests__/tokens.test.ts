@@ -189,9 +189,6 @@ describe('Asia-market colour convention (红涨绿跌)', () => {
     expect(isReddish(theme.colors.candleUpBody)).toBe(false)
     expect(isReddish(theme.colors.volumeDown)).toBe(true)
     expect(isReddish(theme.colors.volumeUp)).toBe(false)
-    // MACD 柱与蜡烛遵循同一涨跌约定：多头（正柱）用绿色，空头（负柱）用红色
-    expect(isReddish(theme.colors.macd.barDown)).toBe(true)
-    expect(isReddish(theme.colors.macd.barUp)).toBe(false)
   })
 
   it.each([
@@ -203,25 +200,21 @@ describe('Asia-market colour convention (红涨绿跌)', () => {
     expect(isReddish(asia.colors.candleDownBody)).toBe(false)
     expect(isReddish(asia.colors.volumeUp)).toBe(true)
     expect(isReddish(asia.colors.volumeDown)).toBe(false)
-    // MACD 正柱（多头）= 红，负柱（空头）= 绿
-    expect(isReddish(asia.colors.macd.barUp)).toBe(true)
-    expect(isReddish(asia.colors.macd.barDown)).toBe(false)
-    expect(isReddish(asia.colors.macd.barUpLight)).toBe(true)
-    expect(isReddish(asia.colors.macd.barDownLight)).toBe(false)
+    expect(isReddish(asia.colors.performancePositive)).toBe(true)
+    expect(isReddish(asia.colors.performanceNegative)).toBe(false)
   })
 
   it.each(['light', 'dark'] as const)(
-    '%s: resolveThemeColors keeps MACD convention aligned with candles',
+    '%s: resolveThemeColors keeps swap pairs aligned with candles',
     (themeName) => {
       const western = resolveThemeColors(themeName, false)
-      expect(isReddish(western.macd.barDown)).toBe(true)
-      expect(isReddish(western.macd.barUp)).toBe(false)
-
       const asia = resolveThemeColors(themeName, true)
-      expect(isReddish(asia.macd.barUp)).toBe(true)
-      expect(isReddish(asia.macd.barDown)).toBe(false)
-      expect(asia.macd.barUp).toBe(western.macd.barDown)
-      expect(asia.macd.barDown).toBe(western.macd.barUp)
+      expect(asia.candleUpBody).toBe(western.candleDownBody)
+      expect(asia.candleDownBody).toBe(western.candleUpBody)
+      expect(asia.volumeUp).toBe(western.volumeDown)
+      expect(asia.volumeDown).toBe(western.volumeUp)
+      expect(asia.performancePositive).toBe(western.performanceNegative)
+      expect(asia.performanceNegative).toBe(western.performancePositive)
     },
   )
 })

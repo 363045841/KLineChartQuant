@@ -4,17 +4,23 @@
  * 渲染与几何消费的是归一化后的对象，不再写默认值兜底。
  */
 
+import { normalizeColorValue } from '@/foundation/tokens/index.js'
 import { findDrawingType, requireDrawingType } from '../../shape/registry.js'
+import { mapDrawingParamColors, mapDrawingStyleColors } from '../../shape/colorFields.js'
 import { resolveDrawingStyle } from '../../shape/style.js'
 import type { DrawingType } from '../../shape/types.js'
 import type { DrawingObject } from '../../types.js'
 import { normalizeDrawingLabels } from './drawingLabels.js'
 import { materializeDrawingAnchors } from './materializeAnchors.js'
 
-/** 应用已解析参数与完整样式，并按当前参数筛掉不再存在的标签目标。 */
+/** 应用已解析参数与完整样式，归一化颜色后再筛掉不再存在的标签目标。 */
 function rewriteDrawing(drawing: DrawingObject, type: DrawingType): DrawingObject {
-  const params = type.params.parse(drawing.params)
-  const style = resolveDrawingStyle(type.styleSpec(), drawing.style)
+  const parsed = type.params.parse(drawing.params)
+  const params = mapDrawingParamColors(type, parsed, normalizeColorValue)
+  const style = mapDrawingStyleColors(
+    resolveDrawingStyle(type.styleSpec(), drawing.style),
+    normalizeColorValue,
+  )
   const labels = normalizeDrawingLabels(drawing.kind, drawing.labels, params)
   const defaultText = type.defaultText?.()
   const defaultExtend = type.defaultExtend

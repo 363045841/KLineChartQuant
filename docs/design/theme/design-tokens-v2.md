@@ -15,7 +15,7 @@ packages/core/src/foundation/tokens/dtcg/
   kcq.resolver.json            DTCG Resolver Module 2025.10：sets + modifiers（preset × mode）
   foundation/*.tokens.json     与 mode、preset 无关：旧 Theme 族 + v2 基础 Token
   scheme/{light,dark}.tokens.json  Pro 基底，按 light.* / dark.* 分支并存
-  preset/*.tokens.json         预设覆盖；visual-mapping 对应 createVisualTheme 的映射
+  preset/*.tokens.json         预设覆盖；visual-mapping 定义视觉色表到正式语义 Token 的映射
   mode/{light,dark}.tokens.json    生成的选择器：把选中分支别名到公开名称（勿手改）
 ```
 
@@ -32,7 +32,7 @@ Style Dictionary 尚未支持 Resolver（style-dictionary#1590），由 `package
 
 | 文件 | 内容 |
 | --- | --- |
-| `theme-base.ts`、`interface-colors.ts`、`theme-light.ts`、`theme-dark.ts`、`presets/impl/visualPalettes.ts` | 既有 Theme 源文件，现由 DTCG 生成 |
+| `theme-base.ts`、`interface-colors.ts`、`theme-light.ts`、`theme-dark.ts`、`presets/impl/presetColors.ts` | 既有 Theme 源与预设颜色文件，现由 DTCG 生成 |
 | `foundation.ts` | v2 基础 Token（`lightFoundation` / `darkFoundation` / `foundationTokens`） |
 | `packages/core/design-tokens/css/theme.<preset>.<mode>.css` | 每个排列的 Theme 层 `--klc-*`，与运行时 `themeToCssVars` 逐字节一致 |
 | `packages/core/design-tokens/css/foundation.css` | 基础 Token：`:root` + `[data-theme='light'/'dark']` |
@@ -98,7 +98,7 @@ Style Dictionary 尚未支持 Resolver（style-dictionary#1590），由 `package
 
 ## 不变量与测试
 
-- `pipeline.test.ts`：生成文件与源同步；每个 preset × mode 的 Theme CSS 与 `themeToCssVars(resolveTheme(…))` 逐字节一致，DTCG 中的预设映射与 `createVisualTheme` 因此不会各自漂移；`foundation.css` 与运行时 foundation 变量一致。
+- `pipeline.test.ts`：生成文件与源同步；每个 preset × mode 的 Theme CSS 与 `themeToCssVars(resolveTheme(…))` 逐字节一致，运行时预设颜色由同一份 DTCG 源生成；`foundation.css` 与运行时 foundation 变量一致。
 - `foundation.test.ts`：锁定研究取值，并校验字距随字号收紧、同心圆角、层级单调、两种 mode 键集一致、品牌色在 Pro 表面满足 AA。
 - `contrastGate.test.ts`：见上节。
 - `baseline.test.ts.snap`：Theme 层快照，保持不变。

@@ -1,66 +1,52 @@
 /**
- * 绘图颜色的唯一解析边界：脚本别名与主题 Token 在这里换成实际色值。
+ * 绘图颜色的唯一解释边界：边界归一化保存规范值，帧投影把 Token/别名解析成最终颜色。
  *
- * 帧投影与命中检测都调用几何，因此两条路径必须共用这一份解析；
- * 形状层只消费已解析颜色，允许对颜色做 alpha 合成。
+ * 帧投影、命中检测和几何计算共用同一份解析结果；形状层只拿到可渲染的颜色值，
+ * 不再各自解析颜色格式。
  */
 
 import type { DrawingStyle } from '@363045841yyt/klinechart-plot-contracts'
-import type { DrawingKind } from '../../types.js'
+import { normalizeColorValue, type ScriptColorResolver } from '@/foundation/tokens/index.js'
+import { mapDrawingParamColors, mapDrawingStyleColors } from '../../shape/colorFields.js'
 import { requireDrawingType } from '../../shape/registry.js'
-import type { ScriptColorResolver } from '@/foundation/tokens/index.js'
+import type { DrawingKind } from '../../types.js'
 
-/** 已解析的样式与参数；字段集合与输入一致。 */
+/** 把已解析样式、参数中的颜色字段解析为当前主题最终颜色。 */
 export interface ResolvedDrawingColors {
   readonly style: DrawingStyle
   readonly params: Record<string, unknown>
 }
 
-/** 解析图元样式里的颜色：缺省的可选颜色保持缺省，不被补成默认值。 */
-function resolveStyle(style: DrawingStyle, resolve: ScriptColorResolver): DrawingStyle {
-  return {
-    ...style,
-    stroke: resolve(style.stroke),
-    ...(style.fill === undefined ? {} : { fill: resolve(style.fill) }),
-    ...(style.textColor === undefined ? {} : { textColor: resolve(style.textColor) }),
-  }
-}
-
-/** 解析参数里的扁平颜色字段；非颜色字段原样保留。 */
-function resolveParams(
-  kind: DrawingKind,
-  params: Record<string, unknown>,
-  resolve: ScriptColorResolver,
-): Record<string, unknown> {
-  let next: Record<string, unknown> | null = null
-  for (const field of requireDrawingType(kind).params.fields()) {
-    if (field.kind !== 'color' || !field.path.startsWith('params.')) continue
-    const key = field.path.slice('params.'.length)
-    const value = params[key]
-    if (typeof value !== 'string' || !value.startsWith('@')) continue
-    next ??= { ...params }
-    next[key] = resolve(value)
-  }
-  return next ?? params
+/**
+ * 解析绘图颜色表达式；字面量先规范化，再交给当前主题解析器。
+ *
+ * @param color 存储的颜色值
+ * @param resolve 当前主题脚本颜色解析器
+ * @returns 最终用于几何与渲染的颜色值
+ */
+function resolveColor(color: string, resolve: ScriptColorResolver): string {
+  return resolve(normalizeColorValue(color))
 }
 
 /**
- * 把图元的样式与参数颜色解析成当前主题的实际色值。
+ * 把绘图样式和参数中的颜色解析成当前主题的真实色值。
  *
- * @param kind 图元种类；参数颜色字段由形状声明决定
+ * @param kind 图元类型
  * @param style 持久化样式
  * @param params 持久化参数
- * @param resolve 当前主题的颜色解析器
+ * @param resolve 当前主题颜色解析器
  * @returns 已解析的样式与参数
  */
 export function resolveDrawingColors(
   kind: DrawingKind,
   style: DrawingStyle,
-  params: Record<string, unknown>,
+  params: Readonly<Record<string, unknown>>,
   resolve: ScriptColorResolver,
 ): ResolvedDrawingColors {
+  const type = requireDrawingType(kind)
+  const transform = (color: string) => resolveColor(color, resolve)
   return {
-    style: resolveStyle(style, resolve),
-    params: resolveParams(kind, params, resolve),
+    style: mapDrawingStyleColors(style, transform),
+    params: mapDrawingParamColors(type, params, transform),
   }
 }

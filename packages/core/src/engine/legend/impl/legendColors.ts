@@ -11,7 +11,7 @@ import type { LegendTemplateContext } from '../types.js'
 export function projectLegendColors(colors: ColorTokens): LegendTemplateContext['colors'] {
   return {
     textPrimary: colors.foreground,
-    textTertiary: colors.text.tertiary,
+    textTertiary: colors.ui.textSoft,
     up: colors.candleUpBody,
     down: colors.candleDownBody,
   }

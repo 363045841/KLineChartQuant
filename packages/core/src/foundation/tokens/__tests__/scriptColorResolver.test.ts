@@ -65,14 +65,16 @@ describe('createScriptColorResolver', () => {
 })
 
 describe('scriptColorTokenCssVar', () => {
-  it('maps theme token paths to CSS variables and ignores other colors', () => {
-    expect(scriptColorTokenCssVar('@token:foreground')).toBe('var(--klc-color-foreground)')
-    expect(scriptColorTokenCssVar('@token:text.secondary')).toBe('var(--klc-color-text-secondary)')
-    expect(scriptColorTokenCssVar('@token:volumeProfile.pointOfControl')).toBe(
-      'var(--klc-color-volume-profile-point-of-control)',
-    )
-    expect(scriptColorTokenCssVar('@teal')).toBeNull()
-    expect(scriptColorTokenCssVar('#123456')).toBeNull()
-    expect(scriptColorTokenCssVar('@token:')).toBeNull()
+  it.each([
+    ['@token:foreground', 'var(--klc-color-foreground)'],
+    ['@token:ui.muted', 'var(--klc-color-ui-muted)'],
+    ['@token:volumeProfile.pointOfControl', 'var(--klc-color-volume-profile-point-of-control)'],
+    ['@red', 'var(--klc-color-script-palette-red)'],
+  ] as const)('%s 映射到主题 CSS 变量', (input, expected) => {
+    expect(scriptColorTokenCssVar(input)).toBe(expected)
+  })
+
+  it.each(['@teal80', '#123456', '@token:'])('%s 不生成 CSS 变量引用', (value) => {
+    expect(scriptColorTokenCssVar(value)).toBeNull()
   })
 })

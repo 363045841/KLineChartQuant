@@ -3,9 +3,8 @@
  *
  *   1. 生成文件与源同步（等价于 `pnpm tokens:check`）。
  *   2. 每个 preset × mode 排列由 DTCG 构建出的 `--klc-*` CSS，与运行时
- *      `toCssDeclarationBlock(themeToCssVars(resolveTheme(...)))` 逐字节一致。
- *      这把 DTCG 中的预设映射（preset/visual-mapping.tokens.json）与
- *      `createVisualTheme` 锁成同一份事实；任何一侧单独改动都会在此失败。
+ *      `toCssDeclarationBlock(themeToCssVars(resolveTheme(...)))` 逐字节一致；
+ *      运行时预设颜色也由同一份 DTCG 解析结果生成，只有一份事实来源。
  */
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'

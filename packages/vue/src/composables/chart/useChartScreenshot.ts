@@ -29,8 +29,7 @@ const PNG_MIME_TYPE = 'image/png'
 const CHART_BACKGROUND_TOKEN = '--klc-color-ui-background'
 const SCREENSHOT_SURFACE_TOKEN = '--klc-color-ui-surface'
 const SCREENSHOT_PADDING = 24
-const WATERMARK_LIGHT_TEXT_TOKEN = '--klc-color-foreground'
-const WATERMARK_DARK_TEXT_TOKEN = '--klc-color-text-white'
+const WATERMARK_TEXT_TOKEN = '--klc-color-foreground'
 const WATERMARK_BRAND_TEXT_TOKEN = '--klc-color-ui-muted'
 const WATERMARK_TEXT = BRAND_NAME
 /** 品牌主标相对字号的视觉高度，略高于文字大写高度以保持识别度。 */
@@ -209,8 +208,7 @@ async function createScreenshot(
     fontFamily.brand,
     fontWeight.brand,
   )
-  const watermarkTextToken =
-    styles.colorScheme === 'dark' ? WATERMARK_DARK_TEXT_TOKEN : WATERMARK_LIGHT_TEXT_TOKEN
+  const watermarkTextToken = WATERMARK_TEXT_TOKEN
   const instrument = createWatermarkTextImage(
     result.width,
     scale,

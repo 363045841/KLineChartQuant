@@ -140,7 +140,7 @@
     flex-direction: column;
     min-width: 0;
     min-height: 0;
-    border: 1px solid var(--klc-color-border-light);
+    border: 1px solid var(--klc-color-ui-border);
     border-radius: var(--klc-radius-sm, 4px);
     background: var(--klc-color-ui-background);
     overflow: hidden;
@@ -158,7 +158,7 @@
     gap: var(--klc-space-6, 6px);
     height: 28px;
     padding: 0 var(--klc-space-6, 6px) 0 var(--klc-space-8, 8px);
-    border-bottom: 1px solid var(--klc-color-border-light);
+    border-bottom: 1px solid var(--klc-color-ui-border);
     background: var(--klc-color-ui-surround-background);
     font-size: var(--klc-text-label-12-font-size, 11px);
     overflow-x: auto;

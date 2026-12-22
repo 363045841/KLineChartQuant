@@ -170,7 +170,7 @@ export function createMarketProfileOverlayLayer(paneId: string): DrawListLayer<B
             x: right - LABEL_INSET,
             y: centerY,
             font: LABEL_FONT,
-            color: row.isPoc ? colors.foreground : colors.text.secondary,
+            color: row.isPoc ? colors.foreground : colors.ui.muted,
             align: 'right',
             baseline: 'middle',
           })
@@ -220,7 +220,7 @@ export function createMarketProfileOverlayLayer(paneId: string): DrawListLayer<B
           x: left + LABEL_INSET,
           y: vahYLabel,
           font: LABEL_FONT,
-          color: colors.text.secondary,
+          color: colors.ui.muted,
           align: 'left',
           baseline: 'middle',
         })
@@ -230,7 +230,7 @@ export function createMarketProfileOverlayLayer(paneId: string): DrawListLayer<B
           x: left + LABEL_INSET,
           y: valYLabel,
           font: LABEL_FONT,
-          color: colors.text.secondary,
+          color: colors.ui.muted,
           align: 'left',
           baseline: 'middle',
         })

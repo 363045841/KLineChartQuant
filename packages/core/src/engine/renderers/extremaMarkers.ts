@@ -112,7 +112,7 @@ export function createExtremaMarkersLayer(paneId: string): Layer<BoundRenderCont
       // 批量绘制所有 markers
       submitPrimitives(
         context,
-        buildMarkers(markers, dpr, colors.text.weak, colors.foreground),
+        buildMarkers(markers, dpr, colors.ui.muted, colors.foreground),
         dpr,
       )
     },

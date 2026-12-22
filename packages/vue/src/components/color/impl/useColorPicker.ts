@@ -1,5 +1,10 @@
 // 管理取色浮层、Token 色块和会话内共享的自定义颜色。
-import { COLOR_PICKER_CSS_VARS } from '@363045841yyt/klinechart-core'
+import {
+  COLOR_PICKER_COMMON_TOKENS,
+  COLOR_PICKER_CSS_VARS,
+  normalizeColorValue,
+  scriptColorTokenCssVar,
+} from '@363045841yyt/klinechart-core'
 import { useAnchoredPopover } from '@vue-src/composables/overlay/useAnchoredPopover.js'
 import { useFullscreenTeleportTarget } from '@vue-src/composables/ui/useFullscreenTeleportTarget.js'
 import { computed, nextTick, onBeforeUnmount, ref, type CSSProperties } from 'vue'
@@ -8,17 +13,10 @@ import { parsePickerColor, pickerColorToHex } from './colorSpace.js'
 
 const customColors = ref<string[]>([])
 const MAX_CUSTOM_COLORS = 12
-const commonColors = [
-  { token: 'ui-background', label: '背景色' },
-  { token: 'ui-text', label: '文字色' },
-  { token: 'ui-muted', label: '灰色' },
-  { token: 'candle-up-body', label: '上涨色' },
-  { token: 'candle-down-body', label: '下跌色' },
-  ...Array.from({ length: 7 }, (_, index) => ({
-    token: `palette-i${index + 1}`,
-    label: `常用色 ${index + 1}`,
-  })),
-]
+const commonColors = COLOR_PICKER_COMMON_TOKENS.map(({ path, label }) => ({
+  token: `@token:${path}`,
+  label,
+}))
 
 /** 连接颜色输入与浮层交互，所有颜色修改通过 emit 交给调用方。 */
 export function useColorPicker(props: ColorPickerProps, emitColor: (color: string) => void) {
@@ -52,9 +50,11 @@ export function useColorPicker(props: ColorPickerProps, emitColor: (color: strin
       screenError.value = ''
       const preview = triggerRef.value?.querySelector<HTMLElement>('.color-picker__preview')
       const background = preview ? getComputedStyle(preview).backgroundColor : ''
-      // 主题 Token 以 CSS 变量预览；草稿只显示实际色值，避免把变量写回文档。
-      const usesTokenVar = props.modelValue.trimStart().startsWith('var(')
-      draft.value = usesTokenVar && background.length > 0 ? background : props.modelValue
+      // 主题 Token/别名和显式 CSS 变量都先读取预览计算色，草稿只显示实际颜色值。
+      const usesThemeColor =
+        props.modelValue.trimStart().startsWith('var(') ||
+        props.modelValue.trimStart().startsWith('@')
+      draft.value = usesThemeColor && background.length > 0 ? background : props.modelValue
       if (preview) syncColor(background)
       // 浏览器支持时才展示额外的屏幕取色入口。
       if (window.EyeDropper) eyeDropper.value = new window.EyeDropper()
@@ -81,24 +81,35 @@ export function useColorPicker(props: ColorPickerProps, emitColor: (color: strin
     popover.hide({ restoreFocus })
   }
 
-  /** 选中颜色并关闭面板。 */
+  /** 选中颜色并关闭面板；所有写入值先经唯一颜色值解析器规范化。 */
   function select(color: string) {
-    emitColor(color)
+    emitColor(normalizeColorValue(color))
     close(true)
   }
 
+  /** 把 Token 表达式换成 CSS 变量预览，普通颜色原样交给浏览器。 */
+  function colorPreview(value: string): string {
+    return scriptColorTokenCssVar(value) ?? value
+  }
+
   /** 从 Token 渲染后的色块读取实际颜色，保持当前主题的颜色语义。 */
-  function selectCommon(event: MouseEvent) {
-    if (event.currentTarget instanceof HTMLElement) {
-      select(getComputedStyle(event.currentTarget).backgroundColor)
-    }
+  function selectCommon(tokenColor: string, event: MouseEvent) {
+    const value =
+      props.preserveTokens === false && event.currentTarget instanceof HTMLElement
+        ? getComputedStyle(event.currentTarget).backgroundColor
+        : tokenColor
+    select(value)
   }
 
   /** 校验并添加颜色，最多保留最近的十二种供所有实例复用。 */
-  function addColor(color: string) {
-    const value = color.trim()
-    invalid.value = !CSS.supports('color', value)
-    if (invalid.value) return
+  function addColor(input: string) {
+    let value: string
+    try {
+      value = normalizeColorValue(input)
+    } catch {
+      invalid.value = true
+      return
+    }
     customColors.value = [value, ...customColors.value.filter((item) => item !== value)].slice(
       0,
       MAX_CUSTOM_COLORS,
@@ -179,10 +190,18 @@ export function useColorPicker(props: ColorPickerProps, emitColor: (color: strin
 
   /** 手动编辑颜色值后同步色板与预览，非法输入保留给用户修正。 */
   function onDraftChange() {
-    invalid.value = !CSS.supports('color', draft.value.trim())
-    if (invalid.value) return
-    syncColor(draft.value.trim())
-    emitColor(draft.value.trim())
+    const raw = draft.value.trim()
+    let value: string
+    try {
+      value = normalizeColorValue(raw)
+    } catch {
+      invalid.value = true
+      return
+    }
+    invalid.value = false
+    draft.value = value
+    syncColor(value)
+    emitColor(value)
   }
 
   /** 使用浏览器 EyeDropper 读取屏幕颜色，取消时保持当前颜色。 */
@@ -227,6 +246,7 @@ export function useColorPicker(props: ColorPickerProps, emitColor: (color: strin
     onTriggerClick: popover.onTriggerClick,
     commonColors,
     customColors,
+    colorPreview,
     eyeDropper,
     screenError,
     close,
