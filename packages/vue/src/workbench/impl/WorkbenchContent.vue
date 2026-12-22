@@ -60,7 +60,7 @@
   import AlertPanel from '@vue-src/components/alert/AlertPanel.vue'
   import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import {
-    IconBookmark,
+    IconBookmark24,
     IconSettings24 as IconSettings,
     IconSparkles,
     IconStack2,
@@ -110,7 +110,7 @@
   const panels = computed<ReadonlyArray<SidePanelDefinition>>(() => [
     ...(props.agent ? [{ id: AGENT_PANEL_ID, label: 'Agent', icon: IconSparkles }] : []),
     ...(props.scripts ? [{ id: ALERT_PANEL_ID, label: '警报', icon: IconTablerBell }] : []),
-    { id: WATCHLIST_PANEL_ID, label: '自选股', icon: IconBookmark },
+    { id: WATCHLIST_PANEL_ID, label: '自选股', icon: IconBookmark24 },
     { id: OBJECT_TREE_PANEL_ID, label: '对象树', icon: IconStack2 },
   ])
   const initialPanel = props.agent && props.initialAgentPanelOpen ? AGENT_PANEL_ID : null

@@ -435,7 +435,7 @@ export const KLC_CHART_AND_RAIL_ICON_SPECS: readonly KlcIconSpec[] = [
       stagger: 1,
     }),
   ]),
-  rail24('bookmark', '自选观察列表', [
+  rail24('bookmark-24', '自选观察列表', [
     g('arrow-u', [
       p(
         'M16.3 4.26a1.72 1.72 0 0 1 1.72 1.72v12.9a0.86 0.86 0 0 1 -1.29 0.75l-3.88 -2.22a1.72 1.72 0 0 0 -1.71 0l-3.88 2.22A0.86 0.86 0 0 1 5.98 18.88V5.98a1.72 1.72 0 0 1 1.72 -1.72Z',

@@ -373,6 +373,18 @@ export const KLC_UI_ICON_SPECS: readonly KlcIconSpec[] = [
       },
     ),
   ]),
+  ui('actions', 'bookmark', '模板与收藏', [
+    p(
+      'M5.2 2.4h7.6a1.8 1.8 0 0 1 1.8 1.8v11.55a0.9 0.9 0 0 1 -1.35 0.78l-3.55 -2.02a1.8 1.8 0 0 0 -1.8 0l-3.55 2.02A0.9 0.9 0 0 1 3.4 15.75V4.2a1.8 1.8 0 0 1 1.8 -1.8Z',
+      {
+        wash: true,
+        fillTone: 'blue',
+        strokeTone: 'blue',
+        join: 'round',
+        fx: 'sheet-front',
+      },
+    ),
+  ]),
   ui('actions', 'eye', '可见', [
     p(
       'M2.24 9.24a0.68 0.68 0 0 1 0 -0.47a7.31 7.31 0 0 1 13.52 0a0.68 0.68 0 0 1 0 0.47a7.31 7.31 0 0 1 -13.52 0Z',

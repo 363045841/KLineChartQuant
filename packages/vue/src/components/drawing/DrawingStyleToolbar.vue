@@ -53,7 +53,7 @@
       @save-existing="emit('saveExistingTemplate', $event)"
       @remove="emit('deleteTemplate', $event)"
     >
-      <IconTablerBookmarks class="toolbar-icon" aria-hidden="true" />
+      <IconTablerBookmark aria-hidden="true" />
     </DrawingTemplateMenu>
 
     <BaseTooltip v-if="drawings.length === 1" content="图元设置" placement="top" trigger-display="contents">
@@ -63,7 +63,7 @@
         aria-label="图元设置"
         @click="emit('openSettings', drawings[0]!.id)"
       >
-        <IconTablerSettings class="settings-icon" aria-hidden="true" />
+        <IconTablerSettings aria-hidden="true" />
       </button>
     </BaseTooltip>
 
@@ -91,7 +91,7 @@
     IconAlignCenter as IconTablerAlignCenter,
     IconAlignLeft as IconTablerAlignLeft,
     IconAlignRight as IconTablerAlignRight,
-    IconBookmarks as IconTablerBookmarks,
+    IconBookmark as IconTablerBookmark,
     IconSettings as IconTablerSettings,
   } from '@vue-src/icons/index.js'
   import { onMounted, onUnmounted } from 'vue'
@@ -178,12 +178,6 @@
     width: 26px;
     padding: 0;
     box-sizing: border-box;
-  }
-
-  .label-position__button svg {
-    flex: none;
-    width: 18px;
-    height: 18px;
   }
 
   .label-position__button.is-active {

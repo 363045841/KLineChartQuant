@@ -9,7 +9,7 @@
   >
     <SlidingHighlight ref="highlight" />
     <div class="left-toolbar__group">
-      <BaseTooltip v-if="scriptsEnabled !== false" content="代码编辑器">
+      <BaseTooltip v-if="scriptsEnabled !== false" content="代码编辑器" trigger-display="contents">
         <button
           type="button"
           class="left-toolbar__button"
@@ -20,7 +20,7 @@
           @pointermove.stop
           @pointerup.stop
         >
-          <IconTablerCode class="tool-icon" aria-hidden="true" />
+          <IconTablerCode aria-hidden="true" />
         </button>
       </BaseTooltip>
     </div>
@@ -28,8 +28,16 @@
     <span class="left-toolbar__divider"></span>
 
     <div class="left-toolbar__group">
-      <div v-for="tool in primaryTools" :key="tool.kind === 'tool' ? tool.id : tool.group.id" class="tool-item">
-        <BaseTooltip :content="entryTitle(tool)" :disabled="menuOpen">
+      <div
+        v-for="tool in primaryTools"
+        :key="tool.kind === 'tool' ? tool.id : tool.group.id"
+        class="tool-item"
+        :class="{
+          'tool-item--split': tool.kind === 'drawing-group',
+          'is-expanded': tool.kind === 'drawing-group' && openGroup === tool,
+        }"
+      >
+        <BaseTooltip :content="entryTitle(tool)" :disabled="menuOpen" trigger-display="contents">
           <button
             type="button"
             class="left-toolbar__button"
@@ -40,13 +48,14 @@
             @pointermove.stop
             @pointerup.stop
           >
-            <component :is="entryIcon(tool)" class="tool-icon" aria-hidden="true" />
+            <component :is="entryIcon(tool)" aria-hidden="true" />
           </button>
         </BaseTooltip>
         <BaseTooltip
           v-if="tool.kind === 'drawing-group'"
           :content="`${entryTitle(tool)}工具`"
           :disabled="menuOpen"
+          trigger-display="contents"
         >
           <button
             type="button"
@@ -67,8 +76,8 @@
     <span class="left-toolbar__divider"></span>
 
     <div class="left-toolbar__group">
-      <div class="tool-item">
-        <BaseTooltip :content="`磁吸：${magnetSelection.title}`" :disabled="menuOpen">
+      <div class="tool-item tool-item--split" :class="{ 'is-expanded': openGroup === magnetGroup }">
+        <BaseTooltip :content="`磁吸：${magnetSelection.title}`" :disabled="menuOpen" trigger-display="contents">
           <button
             type="button"
             class="left-toolbar__button"
@@ -80,10 +89,10 @@
             @pointermove.stop
             @pointerup.stop
           >
-            <component :is="magnetSelection.icon" class="tool-icon" aria-hidden="true" />
+            <component :is="magnetSelection.icon" aria-hidden="true" />
           </button>
         </BaseTooltip>
-        <BaseTooltip content="磁吸选项" :disabled="menuOpen">
+        <BaseTooltip content="磁吸选项" :disabled="menuOpen" trigger-display="contents">
           <button
             type="button"
             class="tool-item__expand"
@@ -101,7 +110,7 @@
     </div>
 
     <div class="left-toolbar__group">
-      <BaseTooltip :content="continuousDrawing ? '关闭连续绘图' : '开启连续绘图'">
+      <BaseTooltip :content="continuousDrawing ? '关闭连续绘图' : '开启连续绘图'" trigger-display="contents">
         <button
           type="button"
           class="left-toolbar__button"
@@ -113,7 +122,7 @@
           @pointermove.stop
           @pointerup.stop
         >
-          <IconTablerPencil class="tool-icon" aria-hidden="true" />
+          <IconTablerPencil aria-hidden="true" />
         </button>
       </BaseTooltip>
     </div>
@@ -121,7 +130,7 @@
     <span class="left-toolbar__divider"></span>
 
     <div class="left-toolbar__group">
-      <BaseTooltip :content="globalDrawingLocked ? '解锁全部图元' : '锁定全部图元'">
+      <BaseTooltip :content="globalDrawingLocked ? '解锁全部图元' : '锁定全部图元'" trigger-display="contents">
         <button
           type="button"
           class="left-toolbar__button"
@@ -133,11 +142,11 @@
           @pointermove.stop
           @pointerup.stop
         >
-          <IconTablerLock v-if="globalDrawingLocked" class="tool-icon" aria-hidden="true" />
-          <IconTablerLockOpen v-else class="tool-icon" aria-hidden="true" />
+          <IconTablerLock v-if="globalDrawingLocked" aria-hidden="true" />
+          <IconTablerLockOpen v-else aria-hidden="true" />
         </button>
       </BaseTooltip>
-      <BaseTooltip :content="allDrawingsHidden ? '显示所有图元' : '隐藏所有图元'">
+      <BaseTooltip :content="allDrawingsHidden ? '显示所有图元' : '隐藏所有图元'" trigger-display="contents">
         <button
           type="button"
           class="left-toolbar__button"
@@ -150,15 +159,15 @@
           @pointermove.stop
           @pointerup.stop
         >
-          <IconTablerEyeOff v-if="allDrawingsHidden" class="tool-icon" aria-hidden="true" />
-          <IconTablerEye v-else class="tool-icon" aria-hidden="true" />
+          <IconTablerEyeOff v-if="allDrawingsHidden" aria-hidden="true" />
+          <IconTablerEye v-else aria-hidden="true" />
         </button>
       </BaseTooltip>
     </div>
 
     <div class="left-toolbar__group">
-      <div class="tool-item">
-        <BaseTooltip :content="selectedDeleteTool.title" :disabled="menuOpen">
+      <div class="tool-item tool-item--split" :class="{ 'is-expanded': openGroup === deleteGroup }">
+        <BaseTooltip :content="selectedDeleteTool.title" :disabled="menuOpen" trigger-display="contents">
           <button
             type="button"
             class="left-toolbar__button"
@@ -169,10 +178,10 @@
             @pointermove.stop
             @pointerup.stop
           >
-            <component :is="selectedDeleteTool.icon" class="tool-icon" aria-hidden="true" />
+            <component :is="selectedDeleteTool.icon" aria-hidden="true" />
           </button>
         </BaseTooltip>
-        <BaseTooltip content="删除选项" :disabled="menuOpen">
+        <BaseTooltip content="删除选项" :disabled="menuOpen" trigger-display="contents">
           <button
             type="button"
             class="tool-item__expand"
@@ -193,7 +202,7 @@
     <span class="left-toolbar__divider"></span>
 
     <div class="left-toolbar__group left-toolbar__group--bottom">
-      <BaseTooltip>
+      <BaseTooltip trigger-display="contents">
         <template #content>
           <span class="github-tooltip">
             <span class="github-tooltip__meta">
@@ -217,10 +226,10 @@
           @pointermove.stop
           @pointerup.stop
         >
-          <IconTablerBrandGithub class="tool-icon" aria-hidden="true" />
+          <IconTablerBrandGithub aria-hidden="true" />
         </a>
       </BaseTooltip>
-      <CommandTooltip content="命令面板" command="palette.open">
+      <CommandTooltip content="命令面板" command="palette.open" trigger-display="contents">
         <button
           type="button"
           class="left-toolbar__button"
@@ -230,7 +239,7 @@
           @pointermove.stop
           @pointerup.stop
         >
-          <IconTablerCommand class="tool-icon" aria-hidden="true" />
+          <IconTablerCommand aria-hidden="true" />
         </button>
       </CommandTooltip>
     </div>
@@ -647,20 +656,24 @@
 
 <style scoped>
   .left-toolbar {
-    --tool-button-size: 34px;
+    --tool-button-size: 28px;
+    --tool-icon-size: 20px;
+    --tool-expand-size: 12px;
+    /* 主按钮居中后左右各留一格：左格留白，右格承载展开按钮，左栏宽度完全由变量推导。 */
+    --tool-rail-width: calc(var(--tool-button-size) + 2 * var(--tool-expand-size));
+    --tool-row-gap: 2px;
+    --tool-section-gap: 4px;
+    --tool-rail-padding: 6px;
     /* 边框由绘图区承担，左栏只保留表面色。 */
     background: var(--klc-color-ui-surround-background);
     box-sizing: border-box;
-  }
-
-  .left-toolbar {
-    flex: 0 0 54px;
+    flex: 0 0 var(--tool-rail-width);
     position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 6px;
-    padding: 8px 0;
+    gap: var(--tool-section-gap);
+    padding: var(--tool-rail-padding) 0;
     user-select: none;
     overflow-x: hidden;
     overflow-y: auto;
@@ -673,10 +686,12 @@
   }
 
   .left-toolbar__group {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: var(--tool-expand-size) var(--tool-button-size) var(--tool-expand-size);
     align-items: center;
-    gap: 4px;
+    justify-items: center;
+    row-gap: var(--tool-row-gap);
+    width: 100%;
   }
 
   /* 命令面板固定在工具栏底部；内容溢出时 auto margin 归零，不挤占上方工具。 */
@@ -685,7 +700,7 @@
   }
 
   .left-toolbar__divider {
-    width: 18px;
+    width: 16px;
     height: 1px;
     background: var(--klc-color-ui-border);
   }
@@ -694,6 +709,8 @@
   .left-toolbar__button {
     position: relative;
     z-index: 1;
+    grid-column: 2;
+    box-sizing: border-box;
     width: var(--tool-button-size);
     height: var(--tool-button-size);
     padding: 0;
@@ -705,7 +722,10 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    transition: color 0.15s ease;
+    transition:
+      color 0.15s ease,
+      background-color 0.15s ease,
+      border-color 0.15s ease;
   }
 
   /* 悬停底色由滑动高亮块提供，按钮本身只提亮图标，避免两层底色叠加。 */
@@ -740,55 +760,121 @@
     border-color: var(--klc-color-ui-accent);
   }
 
-  .tool-icon {
-    width: 24px;
-    height: 24px;
+  /* 左栏主按钮图标统一跟随作用域变量；展开箭头有独立的微角标尺寸。 */
+  .left-toolbar__button :deep(.klc-icon) {
+    width: var(--tool-icon-size);
+    height: var(--tool-icon-size);
   }
 
-  /* --- 工具组折叠触发器 --- */
-  .tool-item__expand {
-    position: absolute;
-    left: 100%;
-    top: 50%;
-    transform: translateY(-50%);
-    width: 11px;
+  /*
+   * 工具项布局：普通工具项只有主按钮；split 工具项才有展开按钮和共享外观。
+   * 拼接状态只在箭头自身被悬停/聚焦，或菜单已展开时生效。
+   */
+  .tool-item {
+    display: grid;
+    grid-column: 2 / -1;
+    grid-template-columns: var(--tool-button-size) var(--tool-expand-size);
+    align-items: center;
+  }
+
+  .tool-item .left-toolbar__button {
+    grid-column: 1;
+  }
+
+  .tool-item--split {
+    --tool-item-surface: transparent;
+    --tool-item-border-color: transparent;
+    --tool-item-color: var(--klc-color-ui-muted);
+    --tool-item-main-end-radius: var(--klc-radius-xs, 4px);
+    --tool-item-expand-start-radius: var(--klc-radius-xs, 4px);
+    --tool-item-expand-opacity: 0;
+  }
+
+  .tool-item--split .left-toolbar__button {
+    grid-column: 1;
+    border-color: var(--tool-item-border-color);
+    border-inline-end-color: var(--tool-item-main-end-border, var(--tool-item-border-color));
+    border-start-start-radius: var(--klc-radius-xs, 4px);
+    border-end-start-radius: var(--klc-radius-xs, 4px);
+    border-start-end-radius: var(--tool-item-main-end-radius);
+    border-end-end-radius: var(--tool-item-main-end-radius);
+    background: var(--tool-item-surface);
+    color: var(--tool-item-color);
+  }
+
+  .tool-item--split .tool-item__expand {
+    grid-column: 2;
+    box-sizing: border-box;
+    width: 100%;
     height: var(--tool-button-size);
     padding: 0;
-    border: 0;
-    border-radius: var(--klc-radius-xs, 2px);
-    background: transparent;
-    color: var(--klc-color-ui-muted);
+    border: 1px solid var(--tool-item-border-color);
+    border-inline-start-color: var(--tool-item-expand-start-border, var(--tool-item-border-color));
+    border-start-start-radius: var(--tool-item-expand-start-radius);
+    border-end-start-radius: var(--tool-item-expand-start-radius);
+    border-start-end-radius: var(--klc-radius-xs, 4px);
+    border-end-end-radius: var(--klc-radius-xs, 4px);
+    background: var(--tool-item-surface);
+    color: var(--tool-item-color);
     cursor: pointer;
     display: grid;
     place-items: center;
-    opacity: 0;
+    opacity: var(--tool-item-expand-opacity);
+    transition:
+      opacity 0.15s ease,
+      color 0.15s ease,
+      background-color 0.15s ease,
+      border-color 0.15s ease;
   }
 
-  .tool-item:hover .tool-item__expand,
-  .tool-item:focus-within .tool-item__expand {
-    opacity: 1;
-  }
-
-  .tool-item__expand-icon {
+  .tool-item--split .tool-item__expand-icon {
     width: 12px;
     height: 12px;
   }
 
-  .tool-item__expand:hover,
-  .tool-item__expand[aria-expanded='true'] {
-    background: var(--klc-color-ui-hover);
-    color: var(--klc-color-ui-text);
+  /* 激活态：整个 split button 共用同一份选中表面与描边。 */
+  .tool-item--split:has(.left-toolbar__button.active) {
+    --tool-item-surface: var(--klc-color-ui-selected);
+    --tool-item-border-color: color-mix(in srgb, var(--klc-color-ui-accent) 28%, transparent);
+    --tool-item-color: var(--klc-color-ui-text);
   }
 
-  .tool-item__expand:focus-visible {
+  /* 悬停/聚焦只改变共享表面与前景色，不拉出箭头，也不改变圆角。 */
+  .tool-item--split:not(:has(:disabled)):is(:hover, :focus-within),
+  .tool-item--split.is-expanded {
+    --tool-item-color: var(--klc-color-ui-text);
+  }
+
+  .tool-item--split:not(:has(:disabled)):is(:hover, :focus-within):not(
+      :has(.left-toolbar__button.active)
+    ),
+  .tool-item--split.is-expanded:not(:has(.left-toolbar__button.active)) {
+    --tool-item-surface: var(--klc-color-ui-hover);
+  }
+
+  /* 只有箭头自身被悬停/聚焦，或菜单已展开时，才显示箭头并拼接内侧直角。 */
+  .tool-item--split:not(:has(:disabled)):has(
+      .tool-item__expand:is(:hover, :focus-visible)
+    ),
+  .tool-item--split.is-expanded {
+    --tool-item-main-end-radius: 0px;
+    --tool-item-expand-start-radius: 0px;
+    --tool-item-main-end-border: transparent;
+    --tool-item-expand-start-border: transparent;
+    --tool-item-expand-opacity: 1;
+  }
+
+  .tool-item--split:not(:has(:disabled)):has(:focus-visible) {
+    --tool-item-border-color: var(--klc-color-ui-muted);
+  }
+
+  .tool-item--split:not(:has(:disabled)):has(.left-toolbar__button.active):has(:focus-visible) {
+    --tool-item-border-color: var(--klc-color-ui-accent);
+  }
+
+  .tool-item--split .tool-item__expand:focus-visible {
     outline: 1px solid var(--klc-color-ui-muted);
-  }
-
-  /* --- 工具项容器 --- */
-  .tool-item {
-    position: relative;
-    display: flex;
-    align-items: center;
+    outline-offset: -1px;
   }
 
   /* --- GitHub 入口的自定义 tooltip 内容 --- */
@@ -827,26 +913,9 @@
   /* --- 响应式 --- */
   @media (max-width: 768px), (max-height: 640px) {
     .left-toolbar {
-      --tool-button-size: 30px;
-    }
-
-    .tool-icon {
-      width: 22px;
-      height: 22px;
-    }
-
-    .left-toolbar {
-      flex-basis: 50px;
-      padding: 6px 0;
-      gap: 5px;
-    }
-
-    .left-toolbar__group {
-      gap: 3px;
-    }
-
-    .left-toolbar__divider {
-      width: 16px;
+      --tool-button-size: 26px;
+      --tool-section-gap: 3px;
+      --tool-rail-padding: 4px;
     }
   }
 </style>

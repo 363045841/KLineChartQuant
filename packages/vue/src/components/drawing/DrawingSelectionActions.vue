@@ -7,7 +7,7 @@
       aria-label="复制所选图元"
       @click="emit('copy')"
     >
-      <IconTablerCopy class="lock-icon" aria-hidden="true" />
+      <IconTablerCopy aria-hidden="true" />
     </button>
   </CommandTooltip>
 
@@ -18,7 +18,7 @@
       aria-label="克隆所选图元"
       @click="emit('clone')"
     >
-      <IconTablerCopyPlus class="lock-icon" aria-hidden="true" />
+      <IconTablerCopyPlus aria-hidden="true" />
     </button>
   </BaseTooltip>
 
@@ -29,7 +29,7 @@
       aria-label="隐藏所选图元"
       @click="emit('hide')"
     >
-      <IconTablerEyeOff class="lock-icon" aria-hidden="true" />
+      <IconTablerEyeOff aria-hidden="true" />
     </button>
   </BaseTooltip>
 
@@ -41,8 +41,8 @@
       :aria-label="allLocked ? '解锁' : '锁定'"
       @click="emit('toggleLock', !allLocked)"
     >
-      <IconTablerLock v-if="allLocked" class="lock-icon" aria-hidden="true" />
-      <IconTablerLockOpen v-else class="lock-icon" aria-hidden="true" />
+      <IconTablerLock v-if="allLocked" aria-hidden="true" />
+      <IconTablerLockOpen v-else aria-hidden="true" />
     </button>
   </BaseTooltip>
 
