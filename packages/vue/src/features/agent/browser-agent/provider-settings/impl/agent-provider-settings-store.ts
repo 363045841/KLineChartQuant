@@ -1,428 +1,275 @@
 /**
- * Agent Provider 设置弹窗的状态：宿主快照是唯一事实，页面只持有未提交的连接草稿。
+ * Agent Provider 设置状态：宿主快照是唯一事实，目录按提供商归属，错误按操作域隔离。
  *
- * 所有读写都经 `ProviderAdmin` 命令完成；这里不做状态拼装、不做失效推断，
- * 快照落后于当前版本时直接丢弃。
+ * 所有读写都经 `ProviderAdmin` 命令完成；这里不保存表单草稿，不维护激活提供商，
+ * 版本落后的快照直接丢弃，连接版本变化时同步丢弃该提供商的过期目录状态。
  */
 
-import { createPinia, defineStore, type Pinia } from 'pinia'
+import type { Pinia } from 'pinia'
+import { defineStore } from 'pinia'
 import { computed, reactive, ref, shallowRef } from 'vue'
 import type {
-  AgentErrorView,
-  AgentToolDebugResult,
-  AgentToolView,
   ProviderAdmin,
   ProviderCatalogView,
+  ProviderConnectionDraftInput,
+  ProviderConnectionInput,
   ProviderModelView,
   ProviderReasoningEffort,
   ProviderSnapshot,
 } from '../../../agent-contracts.js'
-import { PROVIDER_API_PROTOCOLS, PROVIDER_REASONING_EFFORTS } from '../../../agent-contracts.js'
 import { toAgentErrorView } from '../../../agent-error-view.js'
-import type { AgentProviderSettingsStore, AgentToolAdmin, ProviderDraft } from '../types.js'
+import {
+  type AgentProviderSettingsStore,
+  isProviderConnected,
+  type ProviderCatalogState,
+  type ProviderErrorScope,
+  providerModelBusyKey,
+  type ProviderSettingsErrors,
+} from '../types.js'
 
-/** 连接保存时禁止覆盖的协议头；由运行时统一生成。 */
-const MANAGED_HEADERS = ['accept', 'authorization', 'content-type']
-
-/** 创建独立 Pinia 容器，避免多个图表实例共享 Provider 弹窗草稿。 */
-export function createAgentProviderSettingsPinia(): Pinia {
-  return createPinia()
+/** 创建 Provider 设置的初始错误槽：每个操作域独立。 */
+function emptyErrors(): ProviderSettingsErrors {
+  return { snapshot: null, provider: null, connection: null, models: null }
 }
 
-/** 管理单个 Agent Workspace 的 Provider 设置快照与草稿。 */
+/** 管理单个 Agent Workspace 的 Provider 快照、目录与命令状态。 */
 function setupAgentProviderSettingsStore() {
   const snapshot = shallowRef<ProviderSnapshot | null>(null)
-  const catalog = shallowRef<ProviderCatalogView | null>(null)
-  const catalogLoading = ref(false)
-  const error = ref<AgentErrorView | null>(null)
-  const profileNameError = ref<AgentErrorView | null>(null)
-  const exaApiKey = ref('')
-  const draft = reactive<ProviderDraft>({
-    profileId: '',
-    name: '',
-    baseUrl: '',
-    apiKey: '',
-    headers: '{}',
-    protocol: PROVIDER_API_PROTOCOLS[0],
-  })
-  const tools = shallowRef<AgentToolView[]>([])
-  const toolInputs = ref<Record<string, string>>({})
-  const toolResults = ref<Record<string, AgentToolDebugResult>>({})
-  const toolErrors = ref<Record<string, string>>({})
-  const runningToolName = ref<string | null>(null)
-  let admin: ProviderAdmin | undefined
-  let toolAdmin: AgentToolAdmin | undefined
-  let catalogRequest = 0
-
-  /** 派生：已保存配置。 */
-  const profiles = computed(() => snapshot.value?.profiles ?? [])
-  /** 派生：模型池。 */
-  const models = computed(() => snapshot.value?.models ?? [])
-  /** 派生：模型池成员 id。 */
-  const poolIds = computed(() => new Set(models.value.map((model) => model.id)))
-  /** 派生：连接、凭据与模型都已就绪。 */
+  const catalogStates = shallowRef<Readonly<Record<string, ProviderCatalogState>>>({})
+  const providerBusy = ref(false)
+  const savingConnection = ref(false)
+  const modelBusyKeys = shallowRef<ReadonlySet<string>>(new Set())
+  const errors = reactive<ProviderSettingsErrors>(emptyErrors())
+  const providers = computed(() => snapshot.value?.providers ?? [])
+  const selectedModel = computed(() => snapshot.value?.selectedModel ?? null)
   const ready = computed(() => {
-    const current = snapshot.value
-    return Boolean(current?.connection && current.selectedModelId && current.credentialPresent)
+    const selection = selectedModel.value
+    if (!selection) return false
+    const provider = providers.value.find((item) => item.id === selection.providerId)
+    return Boolean(
+      isProviderConnected(provider ?? null) &&
+        provider?.enabledModels.some((model) => model.id === selection.modelId),
+    )
   })
+  let admin: ProviderAdmin | undefined
+  const catalogRequests = new Map<string, number>()
 
-  /** 绑定当前 Workspace 的 Provider 与工具 API。 */
-  function bindAdmin(provider: ProviderAdmin, toolsApi: AgentToolAdmin): void {
+  /** 绑定当前 Workspace 的命令实现。 */
+  function bindAdmin(provider: ProviderAdmin): void {
     admin = provider
-    toolAdmin = toolsApi
   }
 
-  /** 替换快照；版本落后的应答直接丢弃，连接或配置变化后丢弃目录。 */
+  /** 清理指定操作域的错误，不影响其他区域的反馈。 */
+  function clearError(scope: ProviderErrorScope): void {
+    errors[scope] = null
+  }
+
+  /** 写入单个提供商的目录状态；null 表示清理该提供商状态。 */
+  function setCatalogState(providerId: string, state: ProviderCatalogState | null): void {
+    const next = { ...catalogStates.value }
+    if (state) next[providerId] = state
+    else delete next[providerId]
+    catalogStates.value = next
+  }
+
+  /** 写入已落定快照；旧版本快照与连接版本不匹配的目录状态直接丢弃。 */
   function applySnapshot(next: ProviderSnapshot): void {
     const current = snapshot.value
     if (current !== null && next.revision < current.revision) return
     snapshot.value = next
-    const fetched = catalog.value
-    if (
-      fetched !== null &&
-      (fetched.profileId !== next.activeProfileId ||
-        fetched.connectionRevision !== next.connectionRevision)
-    ) {
-      catalog.value = null
+    const nextStates: Record<string, ProviderCatalogState> = {}
+    for (const [providerId, state] of Object.entries(catalogStates.value)) {
+      const provider = next.providers.find((item) => item.id === providerId)
+      if (!provider) continue
+      const revision =
+        state.phase === 'ready' ? state.catalog.connectionRevision : state.connectionRevision
+      if (revision === provider.connectionRevision) nextStates[providerId] = state
     }
+    catalogStates.value = nextStates
   }
 
-  /** 执行一次读写命令；错误统一落到可见错误，不让界面崩溃。 */
-  async function run<T>(operation: (api: ProviderAdmin) => Promise<T>): Promise<T | undefined> {
-    if (!admin) return undefined
-    const api = admin
-    error.value = null
-    try {
-      return await operation(api)
-    } catch (caught) {
-      error.value = toAgentErrorView(caught)
-      return undefined
-    }
-  }
-
-  /** 执行一次写命令并应用返回的快照。 */
+  /** 执行一次写命令；错误只落入对应操作域。 */
   async function write(
+    scope: ProviderErrorScope,
     operation: (api: ProviderAdmin) => Promise<ProviderSnapshot>,
   ): Promise<ProviderSnapshot | undefined> {
-    const next = await run(operation)
-    if (next) applySnapshot(next)
-    return next
-  }
-
-  /** 读取宿主快照。 */
-  async function loadSnapshot(): Promise<void> {
-    const next = await run((api) => api.snapshot())
-    if (next) applySnapshot(next)
-  }
-
-  /** 用最近一次快照重建连接草稿。 */
-  function resetDraft(): void {
-    const current = snapshot.value
-    const profile = current?.profiles.find((item) => item.id === current.activeProfileId)
-    draft.profileId = profile?.id ?? ''
-    draft.name = profile?.name ?? ''
-    draft.baseUrl = current?.connection?.baseUrl ?? ''
-    draft.headers = JSON.stringify(current?.connection?.headers ?? {}, null, 2)
-    draft.protocol = current?.connection?.protocol ?? PROVIDER_API_PROTOCOLS[0]
-    draft.apiKey = ''
-  }
-
-  /**
-   * 现拉远端模型目录。
-   *
-   * 没有连接或凭据时不发请求，直接清空目录——没有可读的远端数据。
-   */
-  async function refreshCatalog(): Promise<void> {
-    const request = ++catalogRequest
-    const current = snapshot.value
-    const profileId = current?.activeProfileId
-    if (!admin || !profileId || !current?.credentialPresent) {
-      catalog.value = null
-      catalogLoading.value = false
-      return
-    }
-    catalogLoading.value = true
-    error.value = null
+    if (!admin) return undefined
+    errors[scope] = null
     try {
-      const next = await admin.refreshCatalog(profileId)
-      if (request === catalogRequest && next.profileId === snapshot.value?.activeProfileId &&
-        next.connectionRevision === snapshot.value.connectionRevision) catalog.value = next
+      const next = await operation(admin)
+      applySnapshot(next)
+      return next
     } catch (caught) {
-      if (request === catalogRequest) {
-        error.value = toAgentErrorView(caught)
-        catalog.value = null
-      }
-    } finally {
-      if (request === catalogRequest) catalogLoading.value = false
+      errors[scope] = toAgentErrorView(caught)
+      return undefined
     }
   }
 
-  /** 读取宿主工具状态并初始化调试参数草稿。 */
-  async function loadTools(): Promise<void> {
-    if (!toolAdmin) return
-    await loadSnapshot()
-    try {
-      const next = await toolAdmin.listTools()
-      tools.value = next
-      for (const tool of next) toolInputs.value[tool.name] ??= '{\n  \n}'
-    } catch (caught) {
-      error.value = toAgentErrorView(caught)
-    }
+  /** 标记/解除模型命令忙碌状态。 */
+  function setModelBusy(providerId: string, modelId: string, busy: boolean): void {
+    const key = providerModelBusyKey(providerId, modelId)
+    const next = new Set(modelBusyKeys.value)
+    if (busy) next.add(key)
+    else next.delete(key)
+    modelBusyKeys.value = next.size > 0 ? next : new Set()
   }
 
-  /** 读取一次宿主快照；不打开弹窗、不访问远端。 */
+  /** 读取一次完整快照。 */
   async function load(): Promise<void> {
-    await loadSnapshot()
+    await write('snapshot', (api) => api.snapshot())
   }
 
-  /** 加载供应商页使用的快照、连接草稿和模型目录。 */
-  async function loadProvider(): Promise<void> {
-    await loadSnapshot()
-    resetDraft()
-    await refreshCatalog()
-  }
-
-  /** 离开设置页时清除只应存在于内存中的凭据草稿。 */
-  function clearDrafts(): void {
-    draft.apiKey = ''
-    exaApiKey.value = ''
-    error.value = null
-    profileNameError.value = null
-  }
-
-  /** 更新协议草稿；非法值忽略。 */
-  function setProtocol(value: string): void {
-    const protocol = PROVIDER_API_PROTOCOLS.find((candidate) => candidate === value)
-    if (protocol) draft.protocol = protocol
-  }
-
-  /** 解析附加请求头草稿；非法输入直接落到可见错误。 */
-  function parseHeaders(): Record<string, string> | undefined {
-    let value: unknown
+  /** 拉取指定提供商的远端可用模型目录，只接受当前连接版本的应答。 */
+  async function loadCatalog(providerId: string): Promise<void> {
+    if (!admin) return
+    const provider = snapshot.value?.providers.find((item) => item.id === providerId)
+    if (!provider?.connection) return
+    const revision = provider.connectionRevision
+    const request = (catalogRequests.get(providerId) ?? 0) + 1
+    catalogRequests.set(providerId, request)
+    setCatalogState(providerId, { phase: 'loading', connectionRevision: revision })
     try {
-      value = JSON.parse(draft.headers)
-    } catch {
-      error.value = {
-        code: 'INVALID_PAYLOAD',
-        message: 'Additional headers must be a JSON object with string values.',
-        retryable: false,
-      }
-      return undefined
-    }
-    if (
-      typeof value !== 'object' ||
-      value === null ||
-      Array.isArray(value) ||
-      Object.entries(value).some(
-        ([name, header]) =>
-          !name.trim() ||
-          typeof header !== 'string' ||
-          MANAGED_HEADERS.includes(name.toLowerCase()),
-      )
-    ) {
-      error.value = {
-        code: 'INVALID_PAYLOAD',
-        message:
-          'Additional headers must have string values and cannot override authentication or protocol headers.',
-        retryable: false,
-      }
-      return undefined
-    }
-    return value as Record<string, string>
-  }
-
-  /** 保存连接；成功后重建草稿并现拉目录。 */
-  async function saveConnection(): Promise<boolean> {
-    if (!draft.profileId) return false
-    const headers = parseHeaders()
-    if (!headers) return false
-    const apiKey = draft.apiKey.trim()
-    const saved = await write((api) =>
-      api.saveConnection({
-        profileId: draft.profileId,
-        baseUrl: draft.baseUrl,
-        headers,
-        protocol: draft.protocol,
-        ...(apiKey ? { apiKey } : {}),
-      }),
-    )
-    if (!saved) return false
-    resetDraft()
-    await refreshCatalog()
-    return true
-  }
-
-  /** 切换激活配置并现拉它的目录。 */
-  async function selectProfile(profileId: string): Promise<void> {
-    if (profileId === snapshot.value?.activeProfileId) return
-    const next = await write((api) => api.selectProfile(profileId))
-    if (!next) return
-    resetDraft()
-    await refreshCatalog()
-  }
-
-  /** 新建并激活配置。 */
-  async function createProfile(name: string): Promise<boolean> {
-    profileNameError.value = null
-    const next = await write((api) => api.createProfile(name))
-    if (!next) {
-      profileNameError.value = error.value
-      error.value = null
-      return false
-    }
-    resetDraft()
-    await refreshCatalog()
-    return true
-  }
-
-  /** 重命名配置。 */
-  async function renameProfile(profileId: string, name: string): Promise<boolean> {
-    profileNameError.value = null
-    const next = await write((api) => api.renameProfile(profileId, name))
-    if (!next) {
-      profileNameError.value = error.value
-      error.value = null
-      return false
-    }
-    resetDraft()
-    return true
-  }
-
-  /** 删除配置及其凭据与模型池。 */
-  async function deleteProfile(profileId: string): Promise<boolean> {
-    const next = await write((api) => api.deleteProfile(profileId))
-    if (!next) return false
-    resetDraft()
-    await refreshCatalog()
-    return true
-  }
-
-  /** 清除配置命名的校验错误。 */
-  function clearProfileNameError(): void {
-    profileNameError.value = null
-  }
-
-  /** 把模型加入模型池。 */
-  async function addModel(model: ProviderModelView): Promise<void> {
-    const profileId = snapshot.value?.activeProfileId
-    if (!profileId) return
-    await write((api) => api.addModel(profileId, model))
-  }
-
-  /** 从模型池移除模型。 */
-  async function removeModel(modelId: string): Promise<void> {
-    const profileId = snapshot.value?.activeProfileId
-    if (!profileId) return
-    await write((api) => api.removeModel(profileId, modelId))
-  }
-
-  /** 选择运行使用的模型。 */
-  async function selectModel(modelId: string): Promise<void> {
-    const profileId = snapshot.value?.activeProfileId
-    if (!profileId) return
-    await write((api) => api.selectModel(profileId, modelId))
-  }
-
-  /** 设置思考强度；超出模型声明范围的取值忽略。 */
-  async function setReasoningEffort(effort: string | undefined): Promise<void> {
-    const profileId = snapshot.value?.activeProfileId
-    if (!profileId) return
-    const value: ProviderReasoningEffort | undefined =
-      effort === undefined
-        ? undefined
-        : PROVIDER_REASONING_EFFORTS.find((candidate) => candidate === effort)
-    if (effort !== undefined && value === undefined) return
-    await write((api) => api.setReasoningEffort(profileId, value))
-  }
-
-  /** 保存全局 Web Search 凭据；空值表示清除。 */
-  async function saveExaKey(): Promise<void> {
-    const apiKey = exaApiKey.value.trim()
-    const next = await write((api) => api.saveExaKey(apiKey))
-    if (next) exaApiKey.value = ''
-  }
-
-  /** 更新工具启用状态并刷新工具表。 */
-  async function setToolEnabled(name: string, enabled: boolean): Promise<void> {
-    if (!toolAdmin) return
-    error.value = null
-    try {
-      await toolAdmin.setToolEnabled(name, enabled)
-      await loadTools()
+      const next = await admin.refreshCatalog(providerId)
+      if (catalogRequests.get(providerId) !== request) return
+      const latest = snapshot.value?.providers.find((item) => item.id === providerId)
+      if (!latest || latest.connectionRevision !== revision) return
+      const catalog: ProviderCatalogView = next
+      setCatalogState(providerId, { phase: 'ready', catalog })
     } catch (caught) {
-      error.value = toAgentErrorView(caught)
+      if (catalogRequests.get(providerId) !== request) return
+      const latest = snapshot.value?.providers.find((item) => item.id === providerId)
+      if (!latest || latest.connectionRevision !== revision) return
+      setCatalogState(providerId, {
+        phase: 'error',
+        connectionRevision: revision,
+        error: toAgentErrorView(caught),
+      })
     }
   }
 
-  /** 保存工具调试参数草稿。 */
-  function setToolInput(name: string, input: string): void {
-    toolInputs.value = { ...toolInputs.value, [name]: input }
+  /** 加载所有尚未就绪的提供商目录；失败状态等待用户显式重试。 */
+  async function loadCatalogs(): Promise<void> {
+    const targets = providers.value.filter((provider) => {
+      if (!provider.connection) return false
+      const state = catalogStates.value[provider.id]
+      if (!state) return true
+      if (state.phase === 'loading') return false
+      if (state.phase === 'error') return false
+      return state.catalog.connectionRevision !== provider.connectionRevision
+    })
+    await Promise.all(targets.map((provider) => loadCatalog(provider.id)))
   }
 
-  /** 执行一次工具调试，并保留最近一次结果或错误。 */
-  async function debugTool(name: string): Promise<void> {
-    if (!toolAdmin || runningToolName.value) return
-    let input: unknown
-    try {
-      input = JSON.parse(toolInputs.value[name] ?? '{}')
-    } catch {
-      toolErrors.value = { ...toolErrors.value, [name]: 'Parameters must be valid JSON.' }
-      return
-    }
+  /** 强制刷新指定提供商的可用模型目录。 */
+  async function refreshCatalog(providerId: string): Promise<void> {
+    await loadCatalog(providerId)
+  }
 
-    runningToolName.value = name
-    toolErrors.value = { ...toolErrors.value, [name]: '' }
+  /** 原子创建提供商及其连接，返回新提供商标识。 */
+  async function createProvider(
+    name: string,
+    connection: ProviderConnectionDraftInput,
+  ): Promise<string | null> {
+    providerBusy.value = true
     try {
-      const result = await toolAdmin.debugTool(name, input)
-      toolResults.value = { ...toolResults.value, [name]: result }
-    } catch (caught) {
-      toolErrors.value = { ...toolErrors.value, [name]: toAgentErrorView(caught).message }
+      const previousIds = new Set(providers.value.map((provider) => provider.id))
+      const next = await write('provider', (api) => api.createProvider(name, connection))
+      if (!next) return null
+      return next.providers.find((provider) => !previousIds.has(provider.id))?.id ?? null
     } finally {
-      runningToolName.value = null
+      providerBusy.value = false
     }
+  }
+
+  /** 删除提供商及其凭据与启用模型。 */
+  async function deleteProvider(providerId: string): Promise<boolean> {
+    providerBusy.value = true
+    try {
+      const next = await write('provider', (api) => api.deleteProvider(providerId))
+      if (!next) return false
+      setCatalogState(providerId, null)
+      catalogRequests.delete(providerId)
+      return true
+    } finally {
+      providerBusy.value = false
+    }
+  }
+
+  /** 同时保存提供商名称与连接。 */
+  async function saveConnection(input: ProviderConnectionInput): Promise<boolean> {
+    savingConnection.value = true
+    try {
+      return Boolean(await write('connection', (api) => api.saveConnection(input)))
+    } finally {
+      savingConnection.value = false
+    }
+  }
+
+  /** 执行模型命令并在集合上避免同模型并发提交。 */
+  async function runModelCommand(
+    providerId: string,
+    modelId: string,
+    operation: (api: ProviderAdmin) => Promise<ProviderSnapshot>,
+  ): Promise<boolean> {
+    if (!admin || modelBusyKeys.value.has(providerModelBusyKey(providerId, modelId))) return false
+    setModelBusy(providerId, modelId, true)
+    try {
+      return Boolean(await write('models', operation))
+    } finally {
+      setModelBusy(providerId, modelId, false)
+    }
+  }
+
+  /** 把模型加入指定提供商的启用模型集合。 */
+  function addModel(providerId: string, model: ProviderModelView): Promise<boolean> {
+    return runModelCommand(providerId, model.id, (api) => api.addModel(providerId, model))
+  }
+
+  /** 从指定提供商的启用模型集合移除模型。 */
+  function removeModel(providerId: string, modelId: string): Promise<boolean> {
+    return runModelCommand(providerId, modelId, (api) => api.removeModel(providerId, modelId))
+  }
+
+  /** 选择全局运行模型。 */
+  function selectModel(providerId: string, modelId: string): Promise<boolean> {
+    return runModelCommand(providerId, modelId, (api) => api.selectModel(providerId, modelId))
+  }
+
+  /** 更新全局选中模型的思考强度。 */
+  function setReasoningEffort(effort: ProviderReasoningEffort | undefined): Promise<boolean> {
+    const selection = selectedModel.value
+    if (!selection) return Promise.resolve(false)
+    return runModelCommand(selection.providerId, selection.modelId, (api) =>
+      api.setReasoningEffort(effort),
+    )
   }
 
   return {
     snapshot,
-    catalog,
-    catalogLoading,
-    error,
-    profileNameError,
-    draft,
-    profiles,
-    models,
-    poolIds,
+    catalogStates,
+    providerBusy,
+    savingConnection,
+    modelBusyKeys,
+    errors,
+    providers,
+    selectedModel,
     ready,
-    tools,
-    toolInputs,
-    toolResults,
-    toolErrors,
-    runningToolName,
-    exaApiKey,
     bindAdmin,
     load,
-    loadProvider,
-    loadTools,
-    clearDrafts,
-    setProtocol,
-    saveConnection,
+    loadCatalogs,
     refreshCatalog,
-    selectProfile,
-    createProfile,
-    renameProfile,
-    deleteProfile,
-    clearProfileNameError,
+    createProvider,
+    deleteProvider,
+    saveConnection,
     addModel,
     removeModel,
     selectModel,
     setReasoningEffort,
-    saveExaKey,
-    setToolEnabled,
-    setToolInput,
-    debugTool,
+    clearError,
   }
 }
 
-/** 管理单个 Agent Workspace 的 Provider 设置；返回类型受公共契约约束。 */
-export const useAgentProviderSettingsStore: (pinia?: Pinia) => AgentProviderSettingsStore =
-  defineStore('agent-provider-settings', setupAgentProviderSettingsStore)
+/** 管理单个 Agent Workspace 的 Provider 设置；返回契约受公共接口约束。 */
+export const useAgentProviderSettingsStore: (
+  pinia?: Pinia,
+) => AgentProviderSettingsStore = defineStore('agent-provider-settings', setupAgentProviderSettingsStore)

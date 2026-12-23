@@ -1,11 +1,17 @@
-// Agent 聊天面板与设置页面共享的偏好和 Provider 状态。
+// Agent 聊天面板与设置页面共享的偏好和三个独立设置模块。
 import { loadPreference } from '@vue-src/utils/loadPreference.js'
+import { createPinia } from 'pinia'
 import { type InjectionKey, ref, watch } from 'vue'
 import type { AgentClient } from '../../agent-contracts.js'
 import {
-  createAgentProviderSettingsPinia,
   useAgentProviderSettingsStore,
 } from '../../browser-agent/provider-settings/impl/agent-provider-settings-store.js'
+import {
+  useAgentToolSettingsStore,
+} from '../../browser-agent/tool-settings/impl/agent-tool-settings-store.js'
+import {
+  useAgentWebSearchSettingsStore,
+} from '../../browser-agent/web-search-settings/impl/agent-web-search-settings-store.js'
 import {
   agentWorkspacePreferencesPersistence,
   defaultAgentWorkspacePreferences,
@@ -20,7 +26,10 @@ export function useAgentSettings(connect: () => AgentClient | Promise<AgentClien
   const locale = ref(preferences.locale)
   const mode = ref(preferences.mode)
   const collapseReasoning = ref(preferences.collapseReasoning)
-  const provider = useAgentProviderSettingsStore(createAgentProviderSettingsPinia())
+  const pinia = createPinia()
+  const provider = useAgentProviderSettingsStore(pinia)
+  const tools = useAgentToolSettingsStore(pinia)
+  const webSearch = useAgentWebSearchSettingsStore(pinia)
 
   watch([locale, mode, collapseReasoning], () => {
     agentWorkspacePreferencesPersistence.schedule(() => ({
@@ -30,12 +39,19 @@ export function useAgentSettings(connect: () => AgentClient | Promise<AgentClien
     }))
   })
 
+  /** 把同一客户端绑定到各设置模块，避免各页面重复绑定。 */
+  function bind(current: AgentClient): void {
+    provider.bindAdmin(current)
+    tools.bindAdmin(current)
+    webSearch.bindAdmin(current)
+  }
+
   /** 连接宿主并绑定设置命令，返回聊天面板可共用的客户端。 */
   async function client(): Promise<AgentClient> {
     const value = await connect()
-    provider.bindAdmin(value, value)
+    bind(value)
     return value
   }
 
-  return { locale, mode, collapseReasoning, provider, client }
+  return { locale, mode, collapseReasoning, provider, tools, webSearch, bind, client }
 }

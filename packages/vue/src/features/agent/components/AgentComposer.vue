@@ -17,7 +17,7 @@
             :label="text.model"
             :groups="modelGroups"
             :empty-text="text.noModelsInPool"
-            :disabled="running || !snapshot?.credentialPresent"
+            :disabled="running || !hasConfiguredProvider"
             :tooltip="false"
             placement="top"
             @select="selectModel"
@@ -42,7 +42,7 @@
             @select="(_groupId, value) => emit('reasoning-effort', value)"
           >
             <template #trigger="{ open }">
-              <span class="composer__reasoning-value">{{ snapshot?.reasoningEffort || text.reasoning }}</span>
+              <span class="composer__reasoning-value">{{ selectedModelSelection?.reasoningEffort || text.reasoning }}</span>
               <IconChevronDown
                 class="composer__trigger-chevron"
                 :class="{ 'is-open': open }"
@@ -105,7 +105,7 @@
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
   import { IconArrowUp, IconChevronDown, IconPlayerStopFilled } from '@vue-src/icons/index.js'
   import { computed } from 'vue'
-  import type { ProviderModelView, ProviderSnapshot } from '../agent-contracts.js'
+  import type { ProviderSnapshot } from '../agent-contracts.js'
   import { type AgentLocale, getAgentCopy } from '../agent-copy/index.js'
 
   const props = defineProps<{
@@ -114,13 +114,12 @@
     mode: AgentRunMode
     locale: AgentLocale
     snapshot: ProviderSnapshot | null
-    models: readonly ProviderModelView[]
   }>()
   const emit = defineEmits<{
     'update:draft': [value: string]
     send: []
     stop: []
-    model: [value: string]
+    model: [providerId: string, modelId: string]
     'reasoning-effort': [value: string]
     'mode-change': [value: AgentRunMode]
   }>()
@@ -128,25 +127,38 @@
   const text = computed(() => getAgentCopy(props.locale))
   /** 快照就绪前模型列表还在拉取；派生自同一次 props，不再单独传一个 loading 标志。 */
   const modelsLoading = computed(() => props.snapshot === null)
-  /** 当前激活的配置名；没有配置时退回 Provider 名称。 */
-  const providerLabel = computed(
-    () => props.snapshot?.profiles.find((profile) => profile.active)?.name ?? 'OpenAI-compatible',
+  const selectedModelSelection = computed(() => props.snapshot?.selectedModel ?? null)
+  const selectedProvider = computed(() => {
+    const selection = selectedModelSelection.value
+    if (!selection) return null
+    return props.snapshot?.providers.find((provider) => provider.id === selection.providerId) ?? null
+  })
+  const selectedModel = computed(() => {
+    const selection = selectedModelSelection.value
+    if (!selection) return null
+    return (
+      selectedProvider.value?.enabledModels.find((model) => model.id === selection.modelId) ?? null
+    )
+  })
+  const hasConfiguredProvider = computed(
+    () => props.snapshot?.providers.some((provider) => provider.credentialPresent) ?? false,
   )
-  const selectedModel = computed(() =>
-    props.models.find((model) => model.id === props.snapshot?.selectedModelId),
-  )
-  const modelGroups = computed<DropMenuGroup[]>(() => [
-    {
-      id: 'models',
-      label: providerLabel.value,
-      items: props.models.map((model) => ({
-        id: model.id,
-        label: model.name,
-        checked: model.id === props.snapshot?.selectedModelId,
-        selection: 'radio',
+  const modelGroups = computed<DropMenuGroup[]>(() =>
+    (props.snapshot?.providers ?? [])
+      .filter((provider) => provider.enabledModels.length > 0)
+      .map((provider) => ({
+        id: provider.id,
+        label: provider.name,
+        items: provider.enabledModels.map((model) => ({
+          id: model.id,
+          label: model.name,
+          checked:
+            selectedModelSelection.value?.providerId === provider.id &&
+            selectedModelSelection.value.modelId === model.id,
+          selection: 'radio',
+        })),
       })),
-    },
-  ])
+  )
   const modelTriggerLabel = computed(() => {
     if (selectedModel.value) return selectedModel.value.name
     return modelsLoading.value ? text.value.loadingModels : text.value.modelPlaceholder
@@ -159,7 +171,7 @@
         id: effort,
         label: effort,
         selection: 'radio',
-        checked: effort === props.snapshot?.reasoningEffort,
+        checked: effort === selectedModelSelection.value?.reasoningEffort,
       })),
     },
   ])
@@ -198,9 +210,9 @@
   function selectMode(_groupId: string, value: string): void {
     if (value === 'plan' || value === 'build') emit('mode-change', value)
   }
-  /** 从模型菜单选择模型并上报。 */
-  function selectModel(_groupId: string, modelId: string): void {
-    emit('model', modelId)
+  /** 从模型菜单选择模型并上报所属提供商与模型。 */
+  function selectModel(providerId: string, modelId: string): void {
+    emit('model', providerId, modelId)
   }
 
   function onKeydown(event: KeyboardEvent): void {

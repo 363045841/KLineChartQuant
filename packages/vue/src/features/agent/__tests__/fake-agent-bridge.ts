@@ -17,6 +17,7 @@ import type {
   ProviderCatalogView,
   ProviderSnapshot,
   RunFailureReason,
+  WebSearchSnapshot,
   StartRunInput,
   ToolCall,
   TranscriptItem,
@@ -32,14 +33,8 @@ interface FakeRunFailure {
 /** 未配置 Provider 的空快照；工作区据此判断需要打开设置。 */
 const EMPTY_PROVIDER_SNAPSHOT: ProviderSnapshot = {
   revision: 0,
-  profiles: [],
-  activeProfileId: null,
-  connection: null,
-  connectionRevision: 0,
-  credentialPresent: false,
-  models: [],
-  selectedModelId: null,
-  exaConfigured: false,
+  providers: [],
+  selectedModel: null,
 }
 
 /** Provider 写命令不在夹具范围内：显式失败，提示改用真实宿主测试。 */
@@ -179,20 +174,12 @@ export class FakeAgentBridge implements AgentClient {
     return structuredClone(EMPTY_PROVIDER_SNAPSHOT)
   }
 
-  createProfile(): Promise<ProviderSnapshot> {
-    return unsupportedProviderCommand('createProfile')
+  createProvider(): Promise<ProviderSnapshot> {
+    return unsupportedProviderCommand('createProvider')
   }
 
-  renameProfile(): Promise<ProviderSnapshot> {
-    return unsupportedProviderCommand('renameProfile')
-  }
-
-  deleteProfile(): Promise<ProviderSnapshot> {
-    return unsupportedProviderCommand('deleteProfile')
-  }
-
-  selectProfile(): Promise<ProviderSnapshot> {
-    return unsupportedProviderCommand('selectProfile')
+  deleteProvider(): Promise<ProviderSnapshot> {
+    return unsupportedProviderCommand('deleteProvider')
   }
 
   saveConnection(): Promise<ProviderSnapshot> {
@@ -219,7 +206,11 @@ export class FakeAgentBridge implements AgentClient {
     return unsupportedProviderCommand('setReasoningEffort')
   }
 
-  saveExaKey(): Promise<ProviderSnapshot> {
+  readWebSearch(): Promise<WebSearchSnapshot> {
+    return unsupportedProviderCommand('readWebSearch')
+  }
+
+  saveExaKey(): Promise<WebSearchSnapshot> {
     return unsupportedProviderCommand('saveExaKey')
   }
 

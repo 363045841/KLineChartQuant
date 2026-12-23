@@ -70,6 +70,10 @@
   }
 
   .settings-dialog__layout {
+    /* 设置域统一覆盖搜索框边框：普通与聚焦态均不展示边框。 */
+    --search-field-border-color: transparent;
+    --search-field-focus-border-color: transparent;
+
     display: grid;
     grid-template-columns: 204px minmax(0, 1fr);
     flex: 1;

@@ -1,5 +1,6 @@
-// Provider 管理 API：文档迁移、快照投影、命令行为、目录读取与错误语义。
+// Provider 管理 API：文档迁移、快照投影、全局模型选择、目录读取与错误语义。
 import { describe, expect, it, vi } from 'vitest'
+import type { ProviderConnectionDraftInput, ProviderSnapshot } from '../contracts/provider.js'
 import {
   createEmptyAgentSettingsDocument,
   parseAgentSettingsDocument,
@@ -8,10 +9,22 @@ import {
 import { createHostClient, providerSettingsDocument } from '../testing/host-client.js'
 
 const baseUrl = 'https://provider.example.test/v1'
+const connection: ProviderConnectionDraftInput = {
+  baseUrl,
+  headers: {},
+  protocol: 'openai-completions',
+}
 
-/** 固定 id 的迁移函数，便于断言生成的配置标识。 */
+/** 固定 id 的迁移函数，便于断言生成的提供商标识。 */
 function fixedId(): string {
   return 'pf_generated'
+}
+
+/** 读取快照中的提供商，缺失时直接失败。 */
+function providerOf(snapshot: ProviderSnapshot, providerId: string) {
+  const provider = snapshot.providers.find((entry) => entry.id === providerId)
+  if (!provider) throw new Error('missing provider')
+  return provider
 }
 
 /** 构造只响应 `/models` 的 Provider fetch。 */
@@ -30,9 +43,9 @@ function catalogFetch(models: Array<{ id: string; name: string }>) {
 describe('Agent settings document', () => {
   it('starts empty at the current version', () => {
     expect(parseAgentSettingsDocument(createEmptyAgentSettingsDocument())).toEqual({
-      version: 3,
+      version: 4,
       revision: 0,
-      profiles: [],
+      providers: [],
       disabledTools: [],
     })
   })
@@ -43,15 +56,15 @@ describe('Agent settings document', () => {
     )
     expect(() =>
       parseAgentSettingsDocument({
-        version: 3,
+        version: 4,
         revision: 0,
-        profiles: [{ id: 'pf', name: 'main', apiKey: 'k', active: 'yes' }],
+        providers: [{ id: 'pf', name: '', apiKey: 'k', connectionRevision: 0, enabledModels: [] }],
         disabledTools: [],
       }),
     ).toThrowError(expect.objectContaining({ code: 'INVALID_PAYLOAD' }))
   })
 
-  it('migrates version 2 into nested pools and projectable settings', () => {
+  it('migrates version 2 into providers and a global selected model', () => {
     const parsed = parseAgentSettingsDocument(
       {
         version: 2,
@@ -89,13 +102,16 @@ describe('Agent settings document', () => {
       fixedId,
     )
 
-    expect(parsed.version).toBe(3)
-    expect(parsed.profiles[0]).toMatchObject({
+    expect(parsed.version).toBe(4)
+    expect(parsed.providers[0]).toMatchObject({
       id: 'pf_generated',
       name: 'main',
-      selectedModelId: 'fast',
+      enabledModels: [{ id: 'fast', name: 'Fast', maxOutputTokens: 8_192 }],
+    })
+    expect(parsed.selectedModel).toEqual({
+      providerId: 'pf_generated',
+      modelId: 'fast',
       reasoningEffort: 'low',
-      models: [{ id: 'fast', name: 'Fast', maxOutputTokens: 8_192 }],
     })
     expect(parsed.disabledTools).toEqual(['web_search'])
     expect(projectProviderSettings(parsed)).toMatchObject({
@@ -106,7 +122,40 @@ describe('Agent settings document', () => {
     })
   })
 
-  it('treats a selection that is no longer in the pool as unconfigured', () => {
+  it('migrates version 3 profiles without keeping an active provider concept', () => {
+    const parsed = parseAgentSettingsDocument(
+      {
+        version: 3,
+        revision: 2,
+        profiles: [
+          {
+            id: 'pf_one',
+            name: 'One',
+            apiKey: 'k',
+            active: true,
+            connectionRevision: 1,
+            connection: { baseUrl, headers: {}, protocol: 'openai-responses' },
+            models: [{ id: 'fast', name: 'Fast', maxOutputTokens: 8_192, reasoningEfforts: [] }],
+            selectedModelId: 'fast',
+          },
+          {
+            id: 'pf_two',
+            name: 'Two',
+            apiKey: 'k2',
+            active: false,
+            connectionRevision: 1,
+            models: [],
+          },
+        ],
+        disabledTools: [],
+      },
+      fixedId,
+    )
+    expect(parsed.providers.map((provider) => provider.id)).toEqual(['pf_one', 'pf_two'])
+    expect(parsed.selectedModel).toEqual({ providerId: 'pf_one', modelId: 'fast' })
+  })
+
+  it('drops a stale v3 selection during migration instead of keeping invalid state', () => {
     const parsed = parseAgentSettingsDocument(
       {
         version: 3,
@@ -118,7 +167,6 @@ describe('Agent settings document', () => {
             apiKey: 'k',
             active: true,
             connectionRevision: 1,
-            connection: { baseUrl, headers: {}, protocol: 'openai-responses' },
             models: [],
             selectedModelId: 'gone',
           },
@@ -127,97 +175,117 @@ describe('Agent settings document', () => {
       },
       fixedId,
     )
+    expect(parsed.selectedModel).toBeUndefined()
     expect(projectProviderSettings(parsed)).toBeUndefined()
   })
 })
 
 describe('ProviderAdmin commands', () => {
-  it('writes a versioned snapshot and bumps the document revision once', async () => {
+  it('creates providers without an active concept and bumps revision once', async () => {
     const pair = await createHostClient()
     const empty = await pair.client.snapshot()
-    expect(empty).toMatchObject({ revision: 0, profiles: [], activeProfileId: null })
+    expect(empty).toMatchObject({ revision: 0, providers: [], selectedModel: null })
 
-    const created = await pair.client.createProfile('Main')
+    const created = await pair.client.createProvider('Main', connection)
     expect(created.revision).toBe(1)
-    expect(created.profiles).toEqual([
-      { id: expect.stringMatching(/^pf_/), name: 'Main', active: true },
+    expect(created.providers).toEqual([
+      expect.objectContaining({
+        name: 'Main',
+        connection,
+        credentialPresent: false,
+        enabledModels: [],
+      }),
     ])
-    await expect(pair.client.createProfile('Main')).rejects.toMatchObject({
+    await expect(pair.client.createProvider('Main', connection)).rejects.toMatchObject({
       code: 'INVALID_PAYLOAD',
     })
     await pair.dispose()
   })
 
-  it('keeps the model pool when the connection changes and bumps connectionRevision', async () => {
+  it('saves provider name and connection together', async () => {
     const pair = await createHostClient({
       initialSettings: providerSettingsDocument({ models: [{ id: 'fast', name: 'Fast' }] }),
     })
-    const before = await pair.client.snapshot()
+    const before = providerOf(await pair.client.snapshot(), 'pf_main')
     const saved = await pair.client.saveConnection({
-      profileId: 'pf_main',
+      providerId: 'pf_main',
+      name: 'Renamed',
       baseUrl: 'https://other.example.test/v1',
       headers: {},
       protocol: 'openai-completions',
     })
-    expect(saved.connectionRevision).toBe(before.connectionRevision + 1)
-    expect(saved.models.map((model) => model.id)).toEqual(['fast'])
+    const savedProvider = providerOf(saved, 'pf_main')
+    expect(savedProvider.name).toBe('Renamed')
+    expect(savedProvider.connectionRevision).toBe(before.connectionRevision + 1)
+    expect(savedProvider.enabledModels.map((model) => model.id)).toEqual(['fast'])
 
-    const unchanged = await pair.client.saveConnection({
-      profileId: 'pf_main',
+    const renamedOnly = await pair.client.saveConnection({
+      providerId: 'pf_main',
+      name: 'Renamed again',
       baseUrl: 'https://other.example.test/v1',
       headers: {},
       protocol: 'openai-completions',
-      apiKey: 'next-key',
     })
-    expect(unchanged.connectionRevision).toBe(saved.connectionRevision)
-    expect(unchanged.credentialPresent).toBe(true)
+    const renamedProvider = providerOf(renamedOnly, 'pf_main')
+    expect(renamedProvider.name).toBe('Renamed again')
+    expect(renamedProvider.connectionRevision).toBe(savedProvider.connectionRevision)
     await pair.dispose()
   })
 
-  it('adds, selects and removes pool models with explicit errors', async () => {
+  it('adds, selects and removes global pool models with explicit errors', async () => {
     const pair = await createHostClient()
-    await pair.client.createProfile('Main')
-    const profileId = (await pair.client.snapshot()).activeProfileId
-    if (!profileId) throw new Error('missing profile')
+    await pair.client.createProvider('Main', connection)
+    const providerId = (await pair.client.snapshot()).providers[0]?.id
+    if (!providerId) throw new Error('missing provider')
 
-    await expect(pair.client.selectModel(profileId, 'fast')).rejects.toMatchObject({
+    await expect(pair.client.selectModel(providerId, 'fast')).rejects.toMatchObject({
       code: 'PROVIDER_MODEL_NOT_FOUND',
     })
 
-    await pair.client.addModel(profileId, {
+    await pair.client.addModel(providerId, {
       id: 'fast',
       name: 'Fast',
       maxOutputTokens: 8_192,
       reasoningEfforts: ['low', 'none'],
       defaultReasoningEffort: 'low',
     })
-    const selected = await pair.client.selectModel(profileId, 'fast')
-    expect(selected.selectedModelId).toBe('fast')
-    expect(selected.reasoningEffort).toBe('low')
+    const selected = await pair.client.selectModel(providerId, 'fast')
+    expect(selected.selectedModel).toEqual({
+      providerId,
+      modelId: 'fast',
+      reasoningEffort: 'low',
+    })
 
-    await expect(pair.client.setReasoningEffort(profileId, 'high')).rejects.toMatchObject({
+    await expect(pair.client.setReasoningEffort('high')).rejects.toMatchObject({
       code: 'INVALID_PAYLOAD',
     })
-    const effort = await pair.client.setReasoningEffort(profileId, 'none')
-    expect(effort.reasoningEffort).toBe('none')
+    const effort = await pair.client.setReasoningEffort('none')
+    expect(effort.selectedModel?.reasoningEffort).toBe('none')
 
-    const removed = await pair.client.removeModel(profileId, 'fast')
-    expect(removed.models).toEqual([])
-    expect(removed.selectedModelId).toBeNull()
-    expect(removed.reasoningEffort).toBeUndefined()
+    const removed = await pair.client.removeModel(providerId, 'fast')
+    expect(providerOf(removed, providerId).enabledModels).toEqual([])
+    expect(removed.selectedModel).toBeNull()
     await pair.dispose()
   })
 
-  it('deletes a profile with its credential and models, keeping one active profile', async () => {
+  it('deleting a provider clears its selected model and keeps other providers', async () => {
     const pair = await createHostClient()
-    await pair.client.createProfile('First')
-    await pair.client.createProfile('Second')
-
-    const first = (await pair.client.snapshot()).profiles[0]
-    const deleted = await pair.client.deleteProfile(first.id)
-    expect(deleted.profiles).toHaveLength(1)
-    expect(deleted.profiles[0].active).toBe(true)
-    expect(deleted.activeProfileId).toBe(deleted.profiles[0].id)
+    await pair.client.createProvider('First', connection)
+    await pair.client.createProvider('Second', connection)
+    const before = await pair.client.snapshot()
+    const first = before.providers[0]
+    if (!first) throw new Error('missing provider')
+    await pair.client.addModel(first.id, {
+      id: 'fast',
+      name: 'Fast',
+      maxOutputTokens: 8_192,
+      reasoningEfforts: [],
+    })
+    await pair.client.selectModel(first.id, 'fast')
+    const deleted = await pair.client.deleteProvider(first.id)
+    expect(deleted.providers).toHaveLength(1)
+    expect(deleted.providers[0].name).toBe('Second')
+    expect(deleted.selectedModel).toBeNull()
     await pair.dispose()
   })
 
@@ -230,31 +298,34 @@ describe('ProviderAdmin commands', () => {
 
     const first = await pair.client.refreshCatalog('pf_main')
     const second = await pair.client.refreshCatalog('pf_main')
-    expect(first.models.map((model) => model.id)).toEqual(['fast'])
-    expect(second.models.map((model) => model.id)).toEqual(['fast'])
+    expect(first.providerId).toBe('pf_main')
+    expect(first.availableModels.map((model) => model.id)).toEqual(['fast'])
+    expect(second.availableModels.map((model) => model.id)).toEqual(['fast'])
     expect(fetch).toHaveBeenCalledTimes(2)
     expect(first.connectionRevision).toBe(1)
     await pair.dispose()
   })
 
-  it('stores the Exa key and never exposes it in the snapshot', async () => {
+  it('stores the Exa key and never exposes it in snapshots', async () => {
     const pair = await createHostClient()
     const saved = await pair.client.saveExaKey('  exa-secret  ')
-    expect(saved.exaConfigured).toBe(true)
-    expect(JSON.stringify(saved)).not.toContain('exa-secret')
+    expect(saved).toEqual({ configured: true })
+    await expect(pair.client.readWebSearch()).resolves.toEqual({ configured: true })
+    const snapshot = await pair.client.snapshot()
+    expect(JSON.stringify(snapshot)).not.toContain('exa-secret')
 
     const cleared = await pair.client.saveExaKey('')
-    expect(cleared.exaConfigured).toBe(false)
+    expect(cleared).toEqual({ configured: false })
     await pair.dispose()
   })
 
   it('keeps revisions monotonic across writes', async () => {
     const pair = await createHostClient({ initialSettings: providerSettingsDocument() })
-    const first = await pair.client.saveExaKey('a')
-    const second = await pair.client.saveExaKey('b')
-    expect(second.revision).toBe(first.revision + 1)
+    const before = await pair.client.snapshot()
+    await pair.client.saveExaKey('a')
+    await pair.client.saveExaKey('b')
     const snapshotted = await pair.client.snapshot()
-    expect(snapshotted.revision).toBe(second.revision)
+    expect(snapshotted.revision).toBe(before.revision + 2)
     await pair.dispose()
   })
 })

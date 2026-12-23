@@ -58,7 +58,6 @@
           :running="isRunning"
           :mode="mode"
           :snapshot="providerSettings.snapshot"
-          :models="providerSettings.models"
           :locale="locale"
           @send="send"
           @stop="stop"

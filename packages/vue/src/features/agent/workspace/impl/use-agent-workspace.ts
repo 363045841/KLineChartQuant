@@ -1,15 +1,16 @@
 // 组装 Agent 工作区：订阅官方会话读取结果，只维护输入、偏好与宿主提问。
 
 import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue'
-import type {
-  AgentClient,
-  AgentContextItem,
-  AgentRunMode,
-  AgentSessionLease,
-  AgentTranscriptView,
-  AgentWorkspaceEvent,
-  EntryId,
-  QuestionAnswerView,
+import {
+  PROVIDER_REASONING_EFFORTS,
+  type AgentClient,
+  type AgentContextItem,
+  type AgentRunMode,
+  type AgentSessionLease,
+  type AgentTranscriptView,
+  type AgentWorkspaceEvent,
+  type EntryId,
+  type QuestionAnswerView,
 } from '../../agent-contracts.js'
 import { getAgentCopy } from '../../agent-copy/index.js'
 import { toAgentErrorView } from '../../agent-error-view.js'
@@ -38,7 +39,7 @@ export function useAgentWorkspace(
   const draft = ref('')
   const submitting = ref(false)
   const { mode, collapseReasoning, locale, provider: providerSettings } = settings
-  providerSettings.bindAdmin(client, client)
+  settings.bind(client)
   let unsubscribe: (() => void) | undefined
   let unsubscribeContextItems: (() => void) | undefined
   /** 当前会话的观察租约；切换或卸载时释放，宿主据此回收订阅。 */
@@ -252,15 +253,17 @@ export function useAgentWorkspace(
     mode.value = value
   }
 
-  /** 保存 Composer 中选择的模型，使后续运行使用其能力配置。 */
-  async function setModel(id: string): Promise<void> {
+  /** 保存 Composer 中选择的全局模型，使后续运行使用其能力配置。 */
+  async function setModel(providerId: string, modelId: string): Promise<void> {
     if (isRunning.value) return
-    await providerSettings.selectModel(id)
+    await providerSettings.selectModel(providerId, modelId)
   }
 
-  /** 保存当前配置的思考强度。 */
+  /** 保存全局模型的思考强度。 */
   async function setReasoningEffort(value: string): Promise<void> {
-    await providerSettings.setReasoningEffort(value)
+    const effort = PROVIDER_REASONING_EFFORTS.find((candidate) => candidate === value)
+    if (effort === undefined) return
+    await providerSettings.setReasoningEffort(effort)
   }
 
   onMounted(initialize)

@@ -6,6 +6,7 @@ import type {
   TranscriptItem,
 } from '@earendil-works/pi-durable'
 import type { ProviderAdmin } from './provider.js'
+import type { WebSearchAdmin } from './web-search.js'
 
 export const AGENT_UI_PROTOCOL_VERSION = 7 as const
 
@@ -330,5 +331,5 @@ export type AgentHostClientApi = Omit<
   importLegacy(document: unknown): Promise<void>
 }
 
-/** 页面消费的完整 Agent 客户端：会话/运行桥 + Provider 管理。 */
-export interface AgentClient extends AgentBridgeClient, ProviderAdmin {}
+/** 页面消费的完整 Agent 客户端：会话/运行桥 + Provider 与网络搜索管理。 */
+export interface AgentClient extends AgentBridgeClient, ProviderAdmin, WebSearchAdmin {}

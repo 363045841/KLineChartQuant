@@ -13,10 +13,12 @@ import {
 } from '../contracts/errors.js'
 import type {
   ProviderAdmin,
+  ProviderConnectionDraftInput,
   ProviderConnectionInput,
   ProviderModelView,
   ProviderReasoningEffort,
 } from '../contracts/provider.js'
+import type { WebSearchAdmin } from '../contracts/web-search.js'
 import type {
   AgentHostClientApi,
   AgentToolDebugResult,
@@ -55,7 +57,7 @@ interface PendingQuestion {
 }
 
 /** 宿主客户端：实现 UI 需要的桥接口，同时处理宿主回路由的页面能力请求。 */
-export type AgentHostClient = AgentHostClientApi & ProviderAdmin
+export type AgentHostClient = AgentHostClientApi & ProviderAdmin & WebSearchAdmin
 
 /** 创建客户端所需的依赖。 */
 export interface AgentHostClientOptions {
@@ -315,22 +317,21 @@ export function createAgentHostClient(options: AgentHostClientOptions): AgentHos
     editMessage: (input: EditMessageInput) =>
       call('runs.edit', { input, tools: options.toolHost.catalog() }),
     snapshot: () => call('provider.snapshot', undefined),
-    createProfile: (name: string) => call('provider.profile.create', { name }),
-    renameProfile: (profileId: string, name: string) =>
-      call('provider.profile.rename', { profileId, name }),
-    deleteProfile: (profileId: string) => call('provider.profile.delete', { profileId }),
-    selectProfile: (profileId: string) => call('provider.profile.select', { profileId }),
+    createProvider: (name: string, connection: ProviderConnectionDraftInput) =>
+      call('provider.create', { name, connection }),
+    deleteProvider: (providerId: string) => call('provider.delete', { providerId }),
     saveConnection: (input: ProviderConnectionInput) => call('provider.connection.save', input),
-    refreshCatalog: (profileId: string) => call('provider.catalog', { profileId }),
-    addModel: (profileId: string, model: ProviderModelView) =>
-      call('provider.model.add', { profileId, model }),
-    removeModel: (profileId: string, modelId: string) =>
-      call('provider.model.remove', { profileId, modelId }),
-    selectModel: (profileId: string, modelId: string) =>
-      call('provider.model.select', { profileId, modelId }),
-    setReasoningEffort: (profileId: string, effort: ProviderReasoningEffort | undefined) =>
-      call('provider.reasoningEffort', { profileId, effort }),
-    saveExaKey: (apiKey: string) => call('provider.exaKey', { apiKey }),
+    refreshCatalog: (providerId: string) => call('provider.catalog', { providerId }),
+    addModel: (providerId: string, model: ProviderModelView) =>
+      call('provider.model.add', { providerId, model }),
+    removeModel: (providerId: string, modelId: string) =>
+      call('provider.model.remove', { providerId, modelId }),
+    selectModel: (providerId: string, modelId: string) =>
+      call('provider.model.select', { providerId, modelId }),
+    setReasoningEffort: (effort: ProviderReasoningEffort | undefined) =>
+      call('provider.reasoningEffort', { effort }),
+    readWebSearch: () => call('webSearch.snapshot', undefined),
+    saveExaKey: (apiKey: string) => call('webSearch.exaKey', { apiKey }),
 
     /** 图表工具与宿主工具合并成一份可配置清单。 */
     async listTools(): Promise<AgentToolView[]> {

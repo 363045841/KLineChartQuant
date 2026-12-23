@@ -1,4 +1,4 @@
-// 进入 Agent 设置页时按需加载宿主，离开时释放凭据草稿。
+// 进入 Agent 设置页时按需加载对应设置域，离开时释放未提交凭据草稿。
 import { onMounted, onScopeDispose, shallowRef } from 'vue'
 import type { AgentSettingsPageId } from '@vue-src/components/settings/impl/useSettingsNavigation.js'
 import { toAgentErrorView } from '../agent-error-view.js'
@@ -19,9 +19,9 @@ export function useAgentSettingsPage(page: AgentSettingsPageId, settings: Return
     try {
       await settings.client()
       if (disposed) return
-      if (page === 'agent-provider') await settings.provider.loadProvider()
-      else if (page === 'agent-tools') await settings.provider.loadTools()
-      else await settings.provider.load()
+      if (page === 'agent-provider') await settings.provider.load()
+      else if (page === 'agent-tools') await settings.tools.loadTools()
+      else await settings.webSearch.load()
       if (!disposed) state.value = { phase: 'ready' }
     } catch (error) {
       if (!disposed) state.value = { phase: 'error', message: toAgentErrorView(error).message }
@@ -31,7 +31,8 @@ export function useAgentSettingsPage(page: AgentSettingsPageId, settings: Return
   onMounted(load)
   onScopeDispose(() => {
     disposed = true
-    if (page !== 'agent-interface') settings.provider.clearDrafts()
+    if (page === 'agent-web-search') settings.webSearch.clearDraft()
+    if (page === 'agent-tools') settings.tools.clearError()
   })
 
   return { state, load }

@@ -87,7 +87,7 @@
     gap: 6px;
     height: var(--search-field-height);
     padding: 0 var(--klc-space-12, 12px);
-    border: 1px solid var(--klc-color-ui-border);
+    border: 1px solid var(--search-field-border-color, var(--klc-color-ui-border));
     border-radius: var(--klc-radius-sm, 6px);
     background: var(--klc-color-ui-input-background);
   }
@@ -116,7 +116,7 @@
   }
 
   .search-field:not(.search-field--flush):focus-within {
-    border-color: var(--klc-color-ui-border-strong);
+    border-color: var(--search-field-focus-border-color, var(--klc-color-ui-border-strong));
   }
 
   .search-field--disabled {

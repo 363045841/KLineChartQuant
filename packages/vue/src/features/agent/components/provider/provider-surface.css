@@ -1,0 +1,4 @@
+/* 提供商界面共享的相对表面叠加：基于当前表面叠加前景色，随主题和宿主状态自适应。 */
+.provider-inset-surface {
+  background: color-mix(in srgb, var(--klc-color-ui-text) 8%, transparent);
+}

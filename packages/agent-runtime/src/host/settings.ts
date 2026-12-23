@@ -3,7 +3,11 @@
  *
  * 实现（存储、校验、迁移）在 `impl/agent-settings`，本文件不依赖它。
  */
-import type { ProviderApiProtocol, ProviderReasoningEffort } from '../contracts/provider.js'
+import type {
+  ProviderApiProtocol,
+  ProviderModelSelection,
+  ProviderReasoningEffort,
+} from '../contracts/provider.js'
 
 /** 一个已保存的 Provider 连接。 */
 export interface AgentProviderConnection {
@@ -12,7 +16,7 @@ export interface AgentProviderConnection {
   protocol: ProviderApiProtocol
 }
 
-/** 模型池中的一条记录；元数据在加入时由宿主校验并固化。 */
+/** 启用模型池中的一条记录；元数据在加入时由宿主校验并固化。 */
 export interface AgentProviderModel {
   id: string
   name: string
@@ -22,17 +26,14 @@ export interface AgentProviderModel {
   defaultReasoningEffort?: ProviderReasoningEffort
 }
 
-/** 一个已保存的 Provider 配置；模型池随配置存储，不再有跨表外键。 */
-export interface AgentProviderProfile {
+/** 一个已保存的 Provider；所有 Provider 同时可用，不存在激活标记。 */
+export interface AgentProvider {
   id: string
   name: string
   apiKey: string
-  active: boolean
   connectionRevision: number
   connection?: AgentProviderConnection
-  models: AgentProviderModel[]
-  selectedModelId?: string
-  reasoningEffort?: ProviderReasoningEffort
+  enabledModels: AgentProviderModel[]
 }
 
 /** 宿主设置文档；唯一事实来源。 */
@@ -40,7 +41,9 @@ export interface AgentSettingsDocument {
   version: number
   /** 每次写入递增；跨线程快照用它丢弃过期应答。 */
   revision: number
-  profiles: AgentProviderProfile[]
+  providers: AgentProvider[]
+  /** 全局选中的模型；由 providerId + modelId 唯一标识。 */
+  selectedModel?: ProviderModelSelection
   disabledTools: string[]
   exaApiKey?: string
 }
@@ -51,7 +54,7 @@ export interface AgentSettingsStorage {
   write(document: unknown): Promise<void>
 }
 
-/** 宿主只依赖这一个写入端口；校验、迁移与规范化留在实现里。 */
+/** 宿主只依赖这一个写入端口；校验、迁移与规范化留在实现。 */
 export interface AgentSettings {
   read(): Promise<AgentSettingsDocument>
   update(change: (draft: AgentSettingsDocument) => void): Promise<AgentSettingsDocument>

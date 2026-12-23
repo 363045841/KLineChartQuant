@@ -136,22 +136,21 @@ export function providerSettingsDocument(
   overrides: { models?: readonly { id: string; name: string }[] } = {},
 ): unknown {
   return {
-    version: 3,
+    version: 4,
     revision: 1,
     disabledTools: [],
-    profiles: [
+    providers: [
       {
         id: 'pf_main',
         name: 'Default',
         apiKey: 'test-key',
-        active: true,
         connectionRevision: 1,
         connection: {
           baseUrl: 'https://provider.example.test/v1',
           headers: {},
           protocol: 'openai-responses',
         },
-        models: (overrides.models ?? []).map((model) => ({
+        enabledModels: (overrides.models ?? []).map((model) => ({
           id: model.id,
           name: model.name,
           maxOutputTokens: 8_192,

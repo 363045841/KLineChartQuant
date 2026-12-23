@@ -9,11 +9,13 @@ import type { EntryId } from '@earendil-works/pi-durable'
 import type { TSchema } from 'typebox'
 import type {
   ProviderCatalogView,
+  ProviderConnectionDraftInput,
   ProviderConnectionInput,
   ProviderModelView,
   ProviderReasoningEffort,
   ProviderSnapshot,
 } from '../contracts/provider.js'
+import type { WebSearchSnapshot } from '../contracts/web-search.js'
 import type {
   AgentErrorView,
   AgentSessionView,
@@ -31,7 +33,7 @@ import type {
 import type { RuntimeToolResult, ToolEffect } from '../pi/types.js'
 
 /** 线上协议版本；消息与语义同时变化时才递增。 */
-export const AGENT_HOST_PROTOCOL_VERSION = 1 as const
+export const AGENT_HOST_PROTOCOL_VERSION = 3 as const
 
 /**
  * 图表工具的可序列化描述。
@@ -90,32 +92,31 @@ export interface AgentHostMethods {
   }
 
   'provider.snapshot': { params: undefined; result: ProviderSnapshot }
-  'provider.profile.create': { params: { name: string }; result: ProviderSnapshot }
-  'provider.profile.rename': {
-    params: { profileId: string; name: string }
+  'provider.create': {
+    params: { name: string; connection: ProviderConnectionDraftInput }
     result: ProviderSnapshot
   }
-  'provider.profile.delete': { params: { profileId: string }; result: ProviderSnapshot }
-  'provider.profile.select': { params: { profileId: string }; result: ProviderSnapshot }
+  'provider.delete': { params: { providerId: string }; result: ProviderSnapshot }
   'provider.connection.save': { params: ProviderConnectionInput; result: ProviderSnapshot }
-  'provider.catalog': { params: { profileId: string }; result: ProviderCatalogView }
+  'provider.catalog': { params: { providerId: string }; result: ProviderCatalogView }
   'provider.model.add': {
-    params: { profileId: string; model: ProviderModelView }
+    params: { providerId: string; model: ProviderModelView }
     result: ProviderSnapshot
   }
   'provider.model.remove': {
-    params: { profileId: string; modelId: string }
+    params: { providerId: string; modelId: string }
     result: ProviderSnapshot
   }
   'provider.model.select': {
-    params: { profileId: string; modelId: string }
+    params: { providerId: string; modelId: string }
     result: ProviderSnapshot
   }
   'provider.reasoningEffort': {
-    params: { profileId: string; effort: ProviderReasoningEffort | undefined }
+    params: { effort: ProviderReasoningEffort | undefined }
     result: ProviderSnapshot
   }
-  'provider.exaKey': { params: { apiKey: string }; result: ProviderSnapshot }
+  'webSearch.snapshot': { params: undefined; result: WebSearchSnapshot }
+  'webSearch.exaKey': { params: { apiKey: string }; result: WebSearchSnapshot }
 
   /** 宿主侧工具（Web 搜索、提问）的状态；页面再与本地图表工具合并成完整列表。 */
   'tools.list': { params: undefined; result: AgentHostToolState }

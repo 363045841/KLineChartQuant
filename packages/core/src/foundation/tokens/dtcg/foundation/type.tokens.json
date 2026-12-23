@@ -1,5 +1,15 @@
 {
   "text": {
+    "11": {
+      "$description": "Compact chip and status pill text. Keeps pills visually subordinate to labels while matching the existing 16px compact line grid.",
+      "fontSize": { "$type": "dimension", "$value": { "value": 11, "unit": "px" } },
+      "lineHeight": { "$type": "dimension", "$value": { "value": 16, "unit": "px" } },
+      "letterSpacing": {
+        "$type": "number",
+        "$value": 0,
+        "$extensions": { "io.github.363045841.kcq": { "unit": "em" } }
+      }
+    },
     "12": {
       "$description": "Tertiary label, table meta. Basis: Geist label-12 (S4). Line-height [derived]: Geist gives labels \"ample line-height for single lines\" and copy more; rounded to a 2/4px grid (CP §4.2).",
       "fontSize": { "$type": "dimension", "$value": { "value": 12, "unit": "px" } },

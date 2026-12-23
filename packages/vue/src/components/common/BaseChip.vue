@@ -64,7 +64,8 @@
   .base-chip--sm {
     height: 18px;
     padding: 0 7px;
-    font-size: var(--klc-text-11-font-size, 11px);
+    font-size: var(--klc-text-11-font-size);
+    line-height: var(--klc-text-11-line-height);
   }
 
   .base-chip__label {

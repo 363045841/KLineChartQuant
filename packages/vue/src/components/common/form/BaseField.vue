@@ -32,7 +32,7 @@
   }
 
   .base-field__label {
-    color: var(--klc-color-ui-text-secondary);
+    color: var(--klc-color-ui-muted);
     font-size: var(--klc-text-12-font-size, 12px);
     line-height: var(--klc-text-12-line-height, 16px);
   }
@@ -44,7 +44,7 @@
   }
 
   .base-field__error {
-    color: var(--klc-color-danger, #e04a4a);
+    color: var(--klc-color-ui-danger-text);
     font-size: var(--klc-text-12-font-size, 12px);
     line-height: var(--klc-text-12-line-height, 16px);
   }

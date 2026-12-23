@@ -32,9 +32,9 @@
   import { IconChevronDown } from '@vue-src/icons/index.js'
   import { computed } from 'vue'
   import { type AgentLocale, getAgentCopy } from '../agent-copy/index.js'
-  import type { AgentProviderSettingsStore } from '../browser-agent/provider-settings/types.js'
+  import type { AgentToolSettingsStore } from '../browser-agent/tool-settings/types.js'
 
-  const props = defineProps<{ store: AgentProviderSettingsStore; locale: AgentLocale }>()
+  const props = defineProps<{ store: AgentToolSettingsStore; locale: AgentLocale }>()
   const text = computed(() => getAgentCopy(props.locale))
 </script>
 
