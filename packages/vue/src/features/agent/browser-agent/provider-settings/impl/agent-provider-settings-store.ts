@@ -31,7 +31,6 @@ export function createAgentProviderSettingsPinia(): Pinia {
 
 /** 管理单个 Agent Workspace 的 Provider 设置快照与草稿。 */
 function setupAgentProviderSettingsStore() {
-  const open = ref(false)
   const snapshot = shallowRef<ProviderSnapshot | null>(null)
   const catalog = shallowRef<ProviderCatalogView | null>(null)
   const catalogLoading = ref(false)
@@ -53,6 +52,7 @@ function setupAgentProviderSettingsStore() {
   const runningToolName = ref<string | null>(null)
   let admin: ProviderAdmin | undefined
   let toolAdmin: AgentToolAdmin | undefined
+  let catalogRequest = 0
 
   /** 派生：已保存配置。 */
   const profiles = computed(() => snapshot.value?.profiles ?? [])
@@ -133,27 +133,34 @@ function setupAgentProviderSettingsStore() {
    * 没有连接或凭据时不发请求，直接清空目录——没有可读的远端数据。
    */
   async function refreshCatalog(): Promise<void> {
+    const request = ++catalogRequest
     const current = snapshot.value
     const profileId = current?.activeProfileId
     if (!admin || !profileId || !current?.credentialPresent) {
       catalog.value = null
+      catalogLoading.value = false
       return
     }
     catalogLoading.value = true
     error.value = null
     try {
-      catalog.value = await admin.refreshCatalog(profileId)
+      const next = await admin.refreshCatalog(profileId)
+      if (request === catalogRequest && next.profileId === snapshot.value?.activeProfileId &&
+        next.connectionRevision === snapshot.value.connectionRevision) catalog.value = next
     } catch (caught) {
-      error.value = toAgentErrorView(caught)
-      catalog.value = null
+      if (request === catalogRequest) {
+        error.value = toAgentErrorView(caught)
+        catalog.value = null
+      }
     } finally {
-      catalogLoading.value = false
+      if (request === catalogRequest) catalogLoading.value = false
     }
   }
 
   /** 读取宿主工具状态并初始化调试参数草稿。 */
   async function loadTools(): Promise<void> {
     if (!toolAdmin) return
+    await loadSnapshot()
     try {
       const next = await toolAdmin.listTools()
       tools.value = next
@@ -168,20 +175,15 @@ function setupAgentProviderSettingsStore() {
     await loadSnapshot()
   }
 
-  /** 打开设置：读取快照、现拉目录并载入工具。 */
-  async function show(): Promise<void> {
-    open.value = true
-    error.value = null
-    profileNameError.value = null
+  /** 加载供应商页使用的快照、连接草稿和模型目录。 */
+  async function loadProvider(): Promise<void> {
     await loadSnapshot()
     resetDraft()
-    await loadTools()
     await refreshCatalog()
   }
 
-  /** 关闭弹窗并清除只应存在于内存中的凭据草稿。 */
-  function close(): void {
-    open.value = false
+  /** 离开设置页时清除只应存在于内存中的凭据草稿。 */
+  function clearDrafts(): void {
     draft.apiKey = ''
     exaApiKey.value = ''
     error.value = null
@@ -381,7 +383,6 @@ function setupAgentProviderSettingsStore() {
   }
 
   return {
-    open,
     snapshot,
     catalog,
     catalogLoading,
@@ -400,8 +401,9 @@ function setupAgentProviderSettingsStore() {
     exaApiKey,
     bindAdmin,
     load,
-    show,
-    close,
+    loadProvider,
+    loadTools,
+    clearDrafts,
     setProtocol,
     saveConnection,
     refreshCatalog,

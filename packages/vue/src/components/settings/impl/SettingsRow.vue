@@ -30,3 +30,25 @@
     },
   )
 </script>
+
+<style scoped>
+  @container (max-width: 280px) {
+    .settings-item {
+      flex-wrap: wrap;
+      gap: var(--klc-space-4) var(--klc-space-8);
+      padding-block: var(--klc-space-8);
+    }
+
+    .settings-item__label {
+      flex: 1 1 auto;
+      min-inline-size: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .settings-item__control {
+      flex: 1 0 auto;
+      flex-wrap: wrap;
+      max-inline-size: 100%;
+    }
+  }
+</style>

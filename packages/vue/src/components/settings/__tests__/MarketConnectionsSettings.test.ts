@@ -9,7 +9,7 @@ import type {
   MarketDataProvider,
 } from '@363045841yyt/klinechart-core/market-data'
 import { flushPromises, mount } from '@vue/test-utils'
-import MarketDataManagementDialog from '@vue-src/components/market/MarketDataManagementDialog.vue'
+import MarketConnectionsSettings from '../impl/MarketConnectionsSettings.vue'
 import { MARKET_DATA_CONTEXT_KEY } from '@vue-src/composables/market/useMarketDataContext.js'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -51,21 +51,19 @@ function register(
   )
 }
 
-/** 挂载管理对话框并等待初始刷新完成。 */
-async function mountDialog(context: MarketDataContext, slots = {}) {
-  const wrapper = mount(MarketDataManagementDialog, {
-    props: { show: true },
+/** 挂载行情连接页并等待初始刷新完成。 */
+async function mountPage(context: MarketDataContext, slots = {}) {
+  const wrapper = mount(MarketConnectionsSettings, {
     slots,
     global: {
       provide: { [MARKET_DATA_CONTEXT_KEY]: context },
-      stubs: { BaseModal: { template: '<section><slot name="tabs" /><slot /></section>' } },
     },
   })
   await flushPromises()
   return wrapper
 }
 
-describe('MarketDataManagementDialog', () => {
+describe('MarketConnectionsSettings', () => {
   it.each([true, false])('toggles routing and search from enabled=%s', async (enabled) => {
     const context = createContext()
     register(
@@ -73,7 +71,7 @@ describe('MarketDataManagementDialog', () => {
       { id: 'source', displayName: '数据源' },
       { enabled, searchEnabled: !enabled },
     )
-    const wrapper = await mountDialog(context)
+    const wrapper = await mountPage(context)
     const toggle = wrapper.get('input[type="checkbox"]')
     for (const nextEnabled of [!enabled, enabled]) {
       await toggle.setValue(nextEnabled)
@@ -92,24 +90,45 @@ describe('MarketDataManagementDialog', () => {
     context.dispose()
   })
 
+  it('uses the provider as the single-connection heading and lists shared providers under their subsection', async () => {
+    const context = createContext()
+    register(context, { id: 'solo', displayName: 'GOTDX' })
+    register(context, { id: 'bao', displayName: 'BaoStock', connectionId: 'shared' })
+    register(context, { id: 'tv', displayName: 'TradingView', connectionId: 'shared' })
+    const wrapper = await mountPage(context)
+    const sections = wrapper.findAll('section[aria-labelledby]')
+    expect(sections).toHaveLength(2)
+
+    expect(sections[0].get('h3').text()).toBe('GOTDX')
+    expect(sections[0].text().match(/GOTDX/g)).toHaveLength(1)
+    expect(sections[0].findAll('input[type="checkbox"]')).toHaveLength(1)
+    expect(sections[0].findAll('.market-provider')).toHaveLength(0)
+
+    expect(sections[1].get('h3').text()).toBe('BaoStock / TradingView')
+    expect(sections[1].findAll('h4').map((heading) => heading.text())).toEqual(['数据源'])
+    expect(sections[1].findAll('.market-provider')).toHaveLength(2)
+    wrapper.unmount()
+    context.dispose()
+  })
+
   it('shows the empty state and host slot only when configured', async () => {
     const empty = createContext()
-    const withSlot = await mountDialog(empty, {
+    const withSlot = await mountPage(empty, {
       'source-management': '<button>连接外部数据源</button>',
     })
     expect(withSlot.get('[role="status"]').text()).toContain('暂无可用数据源')
-    expect(withSlot.get('.source-host').text()).toContain('连接外部数据源')
+    expect(withSlot.get('.market-connections__toolbar').text()).toContain('连接外部数据源')
     withSlot.unmount()
     empty.dispose()
 
     const withoutSlot = createContext()
-    const plain = await mountDialog(withoutSlot)
-    expect(plain.find('.source-host').exists()).toBe(false)
+    const plain = await mountPage(withoutSlot)
+    expect(plain.find('.market-connections__toolbar').text()).not.toContain('连接外部数据源')
     plain.unmount()
     withoutSlot.dispose()
   })
 
-  it('applies a shared address only after submit', async () => {
+  it('commits a shared address on change without an apply action', async () => {
     const context = createContext()
     for (const id of ['one', 'two']) {
       register(context, {
@@ -119,16 +138,48 @@ describe('MarketDataManagementDialog', () => {
         defaultBaseUrl: 'http://localhost:8000',
       })
     }
-    const wrapper = await mountDialog(context)
+    const wrapper = await mountPage(context)
     expect(wrapper.findAll('input[type="url"]')).toHaveLength(1)
+    expect(wrapper.findAll('button').some((button) => button.text() === '应用')).toBe(false)
+
     const input = wrapper.get('input[type="url"]')
-    await input.setValue('http://localhost:9000')
+    const element = input.element
+    if (!(element instanceof HTMLInputElement)) throw new Error('Expected a URL input')
+    element.value = 'http://localhost:9000'
+    await input.trigger('input')
     expect(context.registry.getConfig('one').baseUrl).toBeUndefined()
-    const apply = wrapper.findAll('button').find((button) => button.text() === '应用')
-    expect(apply).toBeDefined()
-    await apply?.trigger('click')
+    await input.trigger('change')
     await flushPromises()
     expect(context.registry.getConfig('two').baseUrl).toBe('http://localhost:9000')
+    wrapper.unmount()
+    context.dispose()
+  })
+
+  it('keeps a rejected address input visible until a valid change commits', async () => {
+    const context = createContext()
+    register(context, {
+      id: 'source',
+      displayName: 'Source',
+      connectionId: 'conn',
+      defaultBaseUrl: 'http://localhost:8000',
+    })
+    const wrapper = await mountPage(context)
+    const input = wrapper.get('input[type="url"]')
+    const element = input.element
+    if (!(element instanceof HTMLInputElement)) throw new Error('Expected a URL input')
+
+    element.value = 'http://'
+    await input.trigger('change')
+    await flushPromises()
+    expect(context.registry.getConfig('source').baseUrl).toBeUndefined()
+    expect(wrapper.get('[role="alert"]').text()).toContain('complete HTTP(S) connection URL')
+    expect(element.value).toBe('http://')
+
+    element.value = 'http://localhost:9200'
+    await input.trigger('change')
+    await flushPromises()
+    expect(context.registry.getConfig('source').baseUrl).toBe('http://localhost:9200')
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
     wrapper.unmount()
     context.dispose()
   })
@@ -152,13 +203,13 @@ describe('MarketDataManagementDialog', () => {
       })
     }
     register(context, { id: 'mock', displayName: 'Mock' })
-    const wrapper = await mountDialog(context)
+    const wrapper = await mountPage(context)
     expect(wrapper.findAll('.source-network')).toHaveLength(2)
     expect(wrapper.findAll('.source-network__content')).toHaveLength(0)
     expect(read).not.toHaveBeenCalled()
     expect(wrapper.text()).toContain('Mock')
 
-    await wrapper.get('.source-network__toggle').trigger('click')
+    await wrapper.get('button[aria-expanded]').trigger('click')
     await flushPromises()
     expect(read).toHaveBeenCalledTimes(1)
     expect(read).toHaveBeenCalledWith('http://127.0.0.1:8091', undefined)
@@ -187,10 +238,10 @@ describe('MarketDataManagementDialog', () => {
         throw new KLineChartError(ERROR_CODES.CONNECTOR_UNREACHABLE, 'Failed to fetch')
       },
     )
-    const wrapper = await mountDialog(context)
-    expect(wrapper.find('.source-network').exists()).toBe(true)
+    const wrapper = await mountPage(context)
+    expect(wrapper.find('section[aria-label$="网络代理"]').exists()).toBe(true)
     expect(read).not.toHaveBeenCalled()
-    await wrapper.get('.source-network__toggle').trigger('click')
+    await wrapper.get('button[aria-expanded]').trigger('click')
     await flushPromises()
     expect(read).toHaveBeenCalledTimes(1)
     expect(wrapper.find('[data-network-mode]').exists()).toBe(true)

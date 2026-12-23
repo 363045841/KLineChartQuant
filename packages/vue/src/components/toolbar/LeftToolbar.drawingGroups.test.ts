@@ -22,7 +22,6 @@ function mountToolbar(
   return mount(LeftToolbar, {
     attachTo: document.body,
     props: { drawingToolId, groupMemory },
-    global: { stubs: { ChartSettingsDialog: true } },
   })
 }
 

@@ -1,6 +1,7 @@
 /* 设置表单的基础控件：数字、文本与文本域共享宽度和收缩规则。 */
 .settings-number {
   width: 120px;
+  max-inline-size: 100%;
   height: 28px;
   padding: 0 10px;
   border-radius: 4px;

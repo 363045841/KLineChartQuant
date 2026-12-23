@@ -31,8 +31,6 @@ export interface AgentToolAdmin {
 
 /** Provider 设置弹窗的公共契约：快照、草稿、命令与工具调试。 */
 export interface AgentProviderSettingsStore {
-  /** 设置弹窗是否可见。 */
-  open: boolean
   /** 宿主文档的最近一次完整快照；页面渲染 Provider 的唯一事实。 */
   snapshot: ProviderSnapshot | null
   /** 最近一次远端目录读取结果；连接或配置变化后自动丢弃。 */
@@ -66,10 +64,12 @@ export interface AgentProviderSettingsStore {
   bindAdmin(admin: ProviderAdmin, tools: AgentToolAdmin): void
   /** 读取一次宿主快照；不打开弹窗、不访问远端。 */
   load(): Promise<void>
-  /** 打开弹窗：读取快照、现拉目录并载入工具。 */
-  show(): Promise<void>
-  /** 关闭弹窗并清除内存中的凭据草稿。 */
-  close(): void
+  /** 进入供应商页时加载连接及模型目录。 */
+  loadProvider(): Promise<void>
+  /** 进入工具页时加载工具和凭据状态。 */
+  loadTools(): Promise<void>
+  /** 清除内存中的凭据草稿和页面错误。 */
+  clearDrafts(): void
   /** 更新协议草稿；非法值忽略。 */
   setProtocol(value: string): void
   /** 保存连接；成功后刷新目录。 */

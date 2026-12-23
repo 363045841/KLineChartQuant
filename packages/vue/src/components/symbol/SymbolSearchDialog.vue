@@ -18,7 +18,7 @@
         :placeholder="searchPlaceholder"
         :aria-label="searchAriaLabel"
       >
-        <AggregationSourceButton v-if="manageSources" @click="emit('manageSources')" />
+        <AggregationSourceButton v-if="manageSources" @click="openSources" />
       </ModalSearchBar>
     </template>
     <slot name="body" />
@@ -56,6 +56,12 @@
     (e: 'close'): void
     (e: 'manageSources'): void
   }>()
+
+  /** 先退出商品选择，再把焦点和操作交给行情设置。 */
+  function openSources(): void {
+    emit('close')
+    emit('manageSources')
+  }
 
 </script>
 

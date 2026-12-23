@@ -35,7 +35,7 @@ describe('AgentProviderSettingsStore', () => {
     setActivePinia(createAgentProviderSettingsPinia())
   })
 
-  it('opens with the host snapshot, the fresh catalog and the tool list', async () => {
+  it('loads a fresh catalog for providers and loads tools on demand', async () => {
     const fetch = catalogFetch()
     const pair = await createHostClient({
       initialSettings: providerSettingsDocument(),
@@ -44,12 +44,14 @@ describe('AgentProviderSettingsStore', () => {
     const store = useAgentProviderSettingsStore()
     store.bindAdmin(pair.client, pair.client)
 
-    await store.show()
+    await store.loadProvider()
 
     expect(store.draft.baseUrl).toBe('https://provider.example.test/v1')
     expect(store.draft.name).toBe('Default')
     expect(store.snapshot?.activeProfileId).toBe('pf_main')
     expect(store.catalog?.models.map((model) => model.id)).toEqual(['fast', 'slow'])
+    expect(store.tools).toEqual([])
+    await store.loadTools()
     expect(store.tools.map((tool) => tool.name).sort()).toEqual(['ask_user', 'web_search'])
     expect(fetch).toHaveBeenCalledTimes(1)
     await pair.dispose()
@@ -62,7 +64,7 @@ describe('AgentProviderSettingsStore', () => {
     })
     const store = useAgentProviderSettingsStore()
     store.bindAdmin(pair.client, pair.client)
-    await store.show()
+    await store.loadProvider()
 
     expect(store.ready).toBe(false)
     await store.addModel({ id: 'fast', name: 'Fast', reasoningEfforts: ['low'] })
@@ -86,7 +88,7 @@ describe('AgentProviderSettingsStore', () => {
     })
     const store = useAgentProviderSettingsStore()
     store.bindAdmin(pair.client, pair.client)
-    await store.show()
+    await store.loadProvider()
     const before = store.snapshot?.connectionRevision
 
     store.draft.baseUrl = 'https://other.example.test/v1'
@@ -102,7 +104,7 @@ describe('AgentProviderSettingsStore', () => {
     const pair = await createHostClient({ initialSettings: providerSettingsDocument() })
     const store = useAgentProviderSettingsStore()
     store.bindAdmin(pair.client, pair.client)
-    await store.show()
+    await store.loadProvider()
 
     await expect(store.createProfile('Second')).resolves.toBe(true)
     const second = store.profiles.find((profile) => profile.name === 'Second')
@@ -123,7 +125,7 @@ describe('AgentProviderSettingsStore', () => {
     const store = useAgentProviderSettingsStore()
     store.bindAdmin(pair.client, pair.client)
 
-    await store.show()
+    await store.loadProvider()
 
     expect(store.error?.code).toBe('PROVIDER_AUTHENTICATION')
     expect(store.error?.message).not.toBe('The Provider operation failed.')

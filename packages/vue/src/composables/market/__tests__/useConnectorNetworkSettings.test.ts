@@ -10,6 +10,7 @@ import {
   configFromDraft,
   type ConnectorNetworkDraft,
   draftFromConfig,
+  isConnectorNetworkDirty,
   networkTestStageLabel,
 } from '../useConnectorNetworkSettings.js'
 
@@ -102,5 +103,44 @@ describe('connector network draft conversion', () => {
 
   it.each(labels)('labels %s stage as %s', (stage, label) => {
     expect(networkTestStageLabel(stage)).toBe(label)
+  })
+
+  const dirtyCases: ReadonlyArray<
+    readonly [string, ConnectorNetworkConfig, ConnectorNetworkDraft, boolean]
+  > = [
+    [
+      'same direct mode',
+      { mode: 'direct' },
+      { mode: 'direct', scheme: 'http', host: '', port: '' },
+      false,
+    ],
+    [
+      'same manual proxy after normalization',
+      { mode: 'manual', proxy: { scheme: 'socks5', host: '127.0.0.1', port: 7890 } },
+      { mode: 'manual', scheme: 'socks5', host: ' 127.0.0.1 ', port: ' 7890 ' },
+      false,
+    ],
+    [
+      'mode changed',
+      { mode: 'direct' },
+      { mode: 'environment', scheme: 'http', host: '', port: '' },
+      true,
+    ],
+    [
+      'proxy changed',
+      { mode: 'manual', proxy: { scheme: 'http', host: '127.0.0.1', port: 7890 } },
+      { mode: 'manual', scheme: 'socks5', host: '127.0.0.1', port: '7890' },
+      true,
+    ],
+    [
+      'invalid draft is dirty',
+      { mode: 'manual', proxy: { scheme: 'http', host: '127.0.0.1', port: 7890 } },
+      { mode: 'manual', scheme: 'http', host: '', port: '7890' },
+      true,
+    ],
+  ]
+
+  it.each(dirtyCases)('derives dirty for %s', (_label, saved, draft, expected) => {
+    expect(isConnectorNetworkDirty(saved, draft)).toBe(expected)
   })
 })

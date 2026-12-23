@@ -46,9 +46,20 @@ function buttonByText(wrapper: VueWrapper, text: string) {
   return wrapper.findAll('button').find((item) => item.text() === text)
 }
 
+/** 当前网络代理折叠按钮。 */
+function toggle(wrapper: VueWrapper) {
+  return wrapper.get('button[aria-expanded]')
+}
+
+/** 按 aria-controls 对应的内容节点判断展开内容是否已经出现。 */
+function hasContent(wrapper: VueWrapper): boolean {
+  const id = toggle(wrapper).attributes('aria-controls')
+  return id !== undefined && wrapper.find(`[id="${id}"]`).exists()
+}
+
 /** 展开折叠的代理面板并等待读取完成。 */
 async function expand(wrapper: VueWrapper): Promise<void> {
-  await wrapper.get('.source-network__toggle').trigger('click')
+  await toggle(wrapper).trigger('click')
   await flushPromises()
 }
 
@@ -66,7 +77,7 @@ function setup(network: ConnectorNetworkClient) {
   })
   const refresh = vi.spyOn(context.health, 'refresh')
   const wrapper = mount(ConnectorNetworkEditor, {
-    props: { show: true, connectionId: CONNECTION_ID, connectionTitle: 'Binance' },
+    props: { connectionId: CONNECTION_ID, connectionTitle: 'Binance' },
     global: { provide: { [MARKET_DATA_CONTEXT_KEY]: context } },
   })
   return { context, wrapper, refresh }
@@ -92,9 +103,9 @@ describe('ConnectorNetworkEditor', () => {
         }),
     )
     const { context, wrapper } = setup(networkClient({ read }))
-    await wrapper.get('.source-network__toggle').trigger('click')
-    expect(wrapper.get('.source-network__toggle').attributes('aria-expanded')).toBe('true')
-    expect(wrapper.find('.source-network__content').exists()).toBe(false)
+    await toggle(wrapper).trigger('click')
+    expect(toggle(wrapper).attributes('aria-expanded')).toBe('true')
+    expect(hasContent(wrapper)).toBe(false)
     expect(wrapper.text()).not.toContain('正在读取')
 
     resolveRead?.({ mode: 'environment' })
@@ -104,12 +115,16 @@ describe('ConnectorNetworkEditor', () => {
     context.dispose()
   })
 
-  it('starts collapsed and does not request the connector', async () => {
+  it('starts collapsed as a disclosure row without a form field', async () => {
     const read = vi.fn(async (): Promise<ConnectorNetworkConfig> => ({ mode: 'direct' }))
     const { context, wrapper } = setup(networkClient({ read }))
     await flushPromises()
-    expect(wrapper.get('.source-network__toggle').attributes('aria-expanded')).toBe('false')
-    expect(wrapper.find('.source-network__content').exists()).toBe(false)
+    expect(toggle(wrapper).attributes('aria-expanded')).toBe('false')
+    expect(toggle(wrapper).text()).toContain('网络代理')
+    expect(toggle(wrapper).find('.source-network__chevron').exists()).toBe(true)
+    expect(wrapper.find('.selection-field').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('展开设置')
+    expect(hasContent(wrapper)).toBe(false)
     expect(wrapper.find('[data-network-mode]').exists()).toBe(false)
     expect(read).not.toHaveBeenCalled()
     wrapper.unmount()
@@ -133,7 +148,7 @@ describe('ConnectorNetworkEditor', () => {
     const { context, wrapper } = setup(networkClient({ read }))
     await expand(wrapper)
     expect(read).toHaveBeenCalledTimes(1)
-    expect(wrapper.get('.source-network__toggle').attributes('aria-expanded')).toBe('true')
+    expect(toggle(wrapper).attributes('aria-expanded')).toBe('true')
     expect(activeMode(wrapper)).toBe(mode)
     const host = wrapper.find('input[aria-label$="代理服务器"]')
     expect(host.exists()).toBe(hasManualFields)
@@ -145,12 +160,12 @@ describe('ConnectorNetworkEditor', () => {
       expect(inputValue(wrapper, 'input[aria-label$="代理端口"]')).toBe(String(config.proxy.port))
     }
     if (config.mode === 'environment') {
-      const example = wrapper.get('.source-network__example')
+      const example = wrapper.get('pre[aria-label="环境变量示例"]')
       expect(example.element.tagName).toBe('PRE')
       expect(example.text()).toContain('HTTP_PROXY=http://127.0.0.1:7890')
       expect(example.text()).toContain('NO_PROXY=localhost,.internal.example')
     } else {
-      expect(wrapper.find('.source-network__example').exists()).toBe(false)
+      expect(wrapper.find('pre[aria-label="环境变量示例"]').exists()).toBe(false)
     }
     wrapper.unmount()
     context.dispose()
@@ -171,10 +186,10 @@ describe('ConnectorNetworkEditor', () => {
     await flushPromises()
     expect(wrapper.text()).toContain('未保存')
 
-    await wrapper.get('.source-network__toggle').trigger('click')
+    await toggle(wrapper).trigger('click')
     await flushPromises()
-    expect(wrapper.get('.source-network__toggle').attributes('aria-expanded')).toBe('false')
-    expect(wrapper.find('.source-network__content').exists()).toBe(false)
+    expect(toggle(wrapper).attributes('aria-expanded')).toBe('false')
+    expect(hasContent(wrapper)).toBe(false)
     expect(wrapper.text()).toContain('未保存')
 
     await expand(wrapper)
@@ -187,19 +202,52 @@ describe('ConnectorNetworkEditor', () => {
 
   it('resets to collapsed and reloads after reopening', async () => {
     const read = vi.fn(async (): Promise<ConnectorNetworkConfig> => ({ mode: 'manual', proxy: { scheme: 'http', host: '127.0.0.1', port: 7890 } }))
-    const { context, wrapper } = setup(networkClient({ read }))
-    await expand(wrapper)
+    const network = networkClient({ read })
+    const first = setup(network)
+    await expand(first.wrapper)
     expect(read).toHaveBeenCalledTimes(1)
 
-    await wrapper.setProps({ show: false })
-    await flushPromises()
-    await wrapper.setProps({ show: true })
-    await flushPromises()
-    expect(wrapper.get('.source-network__toggle').attributes('aria-expanded')).toBe('false')
-    expect(wrapper.find('.source-network__content').exists()).toBe(false)
+    first.wrapper.unmount()
+    first.context.dispose()
+    const { context, wrapper } = setup(network)
+    expect(toggle(wrapper).attributes('aria-expanded')).toBe('false')
+    expect(hasContent(wrapper)).toBe(false)
 
     await expand(wrapper)
     expect(read).toHaveBeenCalledTimes(2)
+    wrapper.unmount()
+    context.dispose()
+  })
+
+  it('ignores an in-flight read from the previous connection after switching', async () => {
+    let resolveFirst: ((config: ConnectorNetworkConfig) => void) | undefined
+    const read = vi.fn((baseUrl: string) => {
+      if (baseUrl === 'http://127.0.0.1:8091') {
+        return new Promise<ConnectorNetworkConfig>((resolve) => {
+          resolveFirst = resolve
+        })
+      }
+      return Promise.resolve<ConnectorNetworkConfig>({ mode: 'environment' })
+    })
+    const { context, wrapper } = setup(networkClient({ read }))
+    context.registry.register({
+      source: {
+        id: 'next-source',
+        displayName: 'Next',
+        connectionId: 'next',
+        defaultBaseUrl: 'http://127.0.0.1:8092',
+      },
+      probe: async () => ({ status: 'online', checkedAt: 1 }),
+    })
+    await toggle(wrapper).trigger('click')
+    await wrapper.setProps({ connectionId: 'next' })
+    await expand(wrapper)
+    expect(activeMode(wrapper)).toBe('environment')
+
+    resolveFirst?.({ mode: 'manual', proxy: { scheme: 'http', host: '127.0.0.1', port: 7890 } })
+    await flushPromises()
+    expect(activeMode(wrapper)).toBe('environment')
+    expect(wrapper.find('input[aria-label$="代理服务器"]').exists()).toBe(false)
     wrapper.unmount()
     context.dispose()
   })
@@ -320,9 +368,9 @@ describe('ConnectorNetworkEditor', () => {
     const { context, wrapper } = setup(networkClient({ read }))
     await expand(wrapper)
     expect(read).toHaveBeenCalledTimes(1)
-    expect(wrapper.find('.source-network').exists()).toBe(true)
-    expect(wrapper.get('.source-network__toggle').attributes('aria-expanded')).toBe('true')
-    expect(wrapper.find('.source-network__content').exists()).toBe(true)
+    expect(wrapper.find('section[aria-label$="网络代理"]').exists()).toBe(true)
+    expect(toggle(wrapper).attributes('aria-expanded')).toBe('true')
+    expect(hasContent(wrapper)).toBe(true)
     expect(wrapper.text()).toContain('连接器未连接')
     expect(wrapper.text()).not.toContain('代理设置不可用')
 
@@ -351,9 +399,9 @@ describe('ConnectorNetworkEditor', () => {
       if (action === 'save') await wrapper.get('[data-network-mode="environment"]').trigger('click')
       await buttonByText(wrapper, action === 'save' ? '保存' : '测试连通性')?.trigger('click')
       await flushPromises()
-      expect(wrapper.find('.source-network').exists()).toBe(true)
-      expect(wrapper.get('.source-network__toggle').attributes('aria-expanded')).toBe('true')
-      expect(wrapper.find('.source-network__content').exists()).toBe(true)
+      expect(wrapper.find('section[aria-label$="网络代理"]').exists()).toBe(true)
+      expect(toggle(wrapper).attributes('aria-expanded')).toBe('true')
+      expect(hasContent(wrapper)).toBe(true)
       expect(wrapper.text()).toContain('连接器未连接')
       expect(wrapper.text()).not.toContain('代理设置不可用')
       wrapper.unmount()

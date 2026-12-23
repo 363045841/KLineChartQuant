@@ -12,7 +12,8 @@
         :is-fullscreen="isFullscreen"
         @toggle-fullscreen="handleToggleFullscreen"
         @toggle-indicator="onToggleIndicator"
-        @footprint-settings="footprintSettingsOpen = true"
+        @footprint-settings="openSettings('footprint')"
+        @manage-sources="openSettings('connections')"
         :can-undo-drawing="canUndoDrawing"
         :can-redo-drawing="canRedoDrawing"
         @undo-drawing="controller?.undoDrawing()"
@@ -51,9 +52,6 @@
         @add-watchlist="addWatchlistItem"
         @back="onBackFromTimeShare"
       >
-        <template v-if="slots['source-management']" #source-management>
-          <slot name="source-management" />
-        </template>
         <template v-if="slots['toolbar-start']" #start>
           <slot name="toolbar-start" />
         </template>
@@ -438,27 +436,18 @@
       @create-script="openBlankScriptEditor"
       @close="replacementPaneId = null"
     />
-    <ChartSettingsDialog
-      v-model:open="chartSettingsOpen"
-      :initial-section="chartSettingsSection"
-      :initial-settings="chartSettings"
-      :effective-theme="chartTheme"
-      :renderer-runtime="rendererRuntime"
-      :market-data-cache-stats="marketDataCacheStats"
-      @confirm="confirmChartSettings"
-      @apply-color-preset-settings="handleSettingsChange({ ...chartSettings, colorPresetSettings: $event })"
-      @clear-market-data-cache="controller?.clearMarketDataCache()"
+    <ApplicationSettings
+      v-if="!sharedSettings"
+      :controller="controller"
+      :initial-settings="settings"
+      :page="settingsPage"
+      @navigate="openSettings"
     >
       <template v-if="slots['source-management']" #source-management>
         <slot name="source-management" />
       </template>
-    </ChartSettingsDialog>
-    <FootprintSettingsDialog
-      v-model:open="footprintSettingsOpen"
-      :initial-settings="chartSettings"
-      @confirm="handleSettingsChange({ ...chartSettings, ...$event }); footprintSettingsOpen = false"
-    />
-    <CommandPalette v-model:open="paletteOpen" @open-shortcuts="openChartSettings('shortcuts')" />
+    </ApplicationSettings>
+    <CommandPalette v-model:open="paletteOpen" @open-shortcuts="openSettings('shortcuts')" />
     <ScriptEditorHost
       v-if="scriptEditorOpen"
       mode="dialog"
@@ -530,7 +519,6 @@
     isTimeShareDataView,
     type LegendOptions,
     type LegendTemplateContext,
-    type RendererBackendRuntime,
     type SettingsPatch,
     TIME_SHARE_PERIOD,
   } from '@363045841yyt/klinechart-core/controllers'
@@ -576,8 +564,8 @@
   const hasKLineTooltipSlot = ref(Boolean(slots['kline-tooltip']))
 
   import './tooltip.css'
-  import ChartSettingsDialog from '@vue-src/components/chart/settings/ChartSettingsDialog.vue'
-  import FootprintSettingsDialog from '@vue-src/components/chart/settings/FootprintSettingsDialog.vue'
+  import ApplicationSettings from '@vue-src/components/settings/impl/ApplicationSettings.vue'
+  import { SETTINGS_NAVIGATION, useSettingsNavigation } from '@vue-src/components/settings/impl/useSettingsNavigation.js'
   import PaneAxisControls from '@vue-src/components/chart/settings/PaneAxisControls.vue'
   import CommandPalette from '@vue-src/components/commands/CommandPalette.vue'
   import ToastViewport from '@vue-src/components/common/feedback/ToastViewport.vue'
@@ -1038,19 +1026,8 @@
 
   // ── Browser fullscreen ──
   const isFullscreen = ref(false)
-  const chartSettingsOpen = ref(false)
-  const footprintSettingsOpen = ref(false)
-  const chartSettingsSection = ref<'main' | 'shortcuts'>('main')
-
-  function openChartSettings(section: 'main' | 'shortcuts'): void {
-    chartSettingsSection.value = section
-    chartSettingsOpen.value = true
-  }
-
-  function confirmChartSettings(settings: ChartSettings): void {
-    handleSettingsChange(settings)
-    chartSettingsOpen.value = false
-  }
+  const sharedSettings = inject(SETTINGS_NAVIGATION, null)
+  const { page: settingsPage, openSettings } = sharedSettings ?? useSettingsNavigation()
   const paletteOpen = ref(false)
   function onFullscreenChange(): void {
     isFullscreen.value = !!document.fullscreenElement
@@ -1088,11 +1065,6 @@
     controller,
     (ctrl) => ctrl.chartMode,
     () => 'kline' as const,
-  )
-  const marketDataCacheStats = useControllerSignal(
-    controller,
-    (ctrl) => ctrl.marketDataCacheStats,
-    () => ({ usedBytes: 0, maxBytes: 0, entryCount: 0 }),
   )
   const kLineLevel = computed(() => {
     if (chartMode.value === 'timeshare') return 'timeshare'
@@ -1184,7 +1156,7 @@
         paletteOpen.value = !paletteOpen.value
       },
       toggleFullscreen: handleToggleFullscreen,
-      openSettings: () => openChartSettings('main'),
+      openSettings: () => openSettings('main'),
       screenshot: (action) => void captureScreenshot(action),
     }),
   )
@@ -1254,12 +1226,6 @@
   const legendMoveMenuAnchor = computed<MenuAnchor | null>(() =>
     legendMoveMenuOrigin.value === null ? null : { kind: 'point', ...legendMoveMenuOrigin.value },
   )
-  const rendererRuntime = useControllerSignal<RendererBackendRuntime | null>(
-    controller,
-    (ctrl) => ctrl.rendererRuntime,
-    () => null,
-  )
-
   const {
     activeIndicators,
     indicatorParams,
@@ -1964,7 +1930,7 @@
     getZoomLevelCount: () => controller.value?.getZoomLevelCount() ?? 10,
     getController: () => controller.value,
     /** 由宿主（侧栏底部设置项）打开图表设置。 */
-    openSettings: (section: 'main' | 'shortcuts' = 'main') => openChartSettings(section),
+    openSettings,
   })
 
   // ── Lifecycle Setup ──

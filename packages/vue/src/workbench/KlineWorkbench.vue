@@ -7,7 +7,9 @@
       @controller-ready="emit('controller-ready', $event)"
       @theme-change="onThemeChange"
       @error="emit('error', $event)"
-    />
+    >
+      <template v-if="$slots['source-management']" #source-management><slot name="source-management" /></template>
+    </WorkbenchContent>
   </div>
 </template>
 
@@ -43,7 +45,10 @@
     theme.value = value
     emit('theme-change', value)
   }
-  defineExpose({ getController: () => content.value?.getController() ?? null })
+  defineExpose({
+    getController: () => content.value?.getController() ?? null,
+    openSettings: (page: Parameters<KlineWorkbenchHandle['openSettings']>[0]) => content.value?.openSettings(page),
+  })
 </script>
 
 <style>

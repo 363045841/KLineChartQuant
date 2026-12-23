@@ -1,6 +1,7 @@
 /** 完整工作台的公开配置；功能开关在挂载时确定。 */
 import type { ChartController } from '@363045841yyt/klinechart-core/controllers'
 import type { KLinePeriod } from '@363045841yyt/klinechart-core/market-data'
+import type { SettingsPageId } from '@vue-src/components/settings/impl/useSettingsNavigation.js'
 import type KlineChart from '../components/chart/KLineChart.vue'
 
 export interface KlineWorkbenchProps {
@@ -35,4 +36,6 @@ export interface KlineWorkbenchProps {
 
 export interface KlineWorkbenchHandle {
   getController(): ChartController | null
+  /** 打开设置子页，默认进入主图，传 null 关闭。 */
+  openSettings(page?: SettingsPageId | null): void
 }

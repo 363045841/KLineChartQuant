@@ -7,7 +7,7 @@
       :panel-side="panelSide"
       @create="handleCreateSession"
       @toggle-sessions="sessionDrawerOpen = !sessionDrawerOpen"
-      @settings="providerSettings.show()"
+      @settings="openProviderSettings"
       @close="handleClosePanel"
     />
 
@@ -82,27 +82,28 @@
 
     <p class="sr-only" aria-live="polite" aria-atomic="true">{{ liveAnnouncement }}</p>
 
-    <AgentSettingsDialog
-      v-model:locale="locale"
-      v-model:collapse-reasoning="collapseReasoning"
-      :provider-settings="providerSettings"
-    />
+    <SettingsDialog v-if="!sharedNavigation" :page="settingsPage" :groups="settingsGroups" :title="text.settings" @update:page="openSettings">
+      <template #default="{ page }"><AgentSettingsPage :page="page" :settings="settings" /></template>
+    </SettingsDialog>
   </section>
 </template>
 
 <script setup lang="ts">
   import './agent-icon.css'
 
-  import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
+  import SettingsDialog from '@vue-src/components/settings/impl/SettingsDialog.vue'
+  import { agentSettingsGroups, SETTINGS_NAVIGATION, useSettingsNavigation } from '@vue-src/components/settings/impl/useSettingsNavigation.js'
+  import { computed, inject, nextTick, onUnmounted, ref, watch } from 'vue'
   import type { SidePanelSide } from '../../side-panel/types.js'
   import type { AgentClient } from '../agent-contracts.js'
   import { getAgentCopy } from '../agent-copy/index.js'
   import { useAgentWorkspace } from '../workspace/impl/use-agent-workspace.js'
+  import { AGENT_SETTINGS, useAgentSettings } from '../workspace/impl/useAgentSettings.js'
   import AgentComposer from './AgentComposer.vue'
   import AgentContextBar from './AgentContextBar.vue'
   import AgentHeader from './AgentHeader.vue'
   import AgentSessionDrawer from './AgentSessionDrawer.vue'
-  import AgentSettingsDialog from './AgentSettingsDialog.vue'
+  import AgentSettingsPage from './AgentSettingsPage.vue'
   import AgentTimeline from './AgentTimeline.vue'
   import AgentUnavailableNotice from './AgentUnavailableNotice.vue'
 
@@ -115,6 +116,13 @@
   const sessionDrawerOpen = ref(false)
   const liveAnnouncement = ref('')
   let announcementTimer: ReturnType<typeof setTimeout> | undefined
+  const sharedNavigation = inject(SETTINGS_NAVIGATION, null)
+  const { page, openSettings } = sharedNavigation ?? useSettingsNavigation()
+  const settings = inject(AGENT_SETTINGS, null) ?? useAgentSettings(() => props.client)
+  const settingsGroups = computed(() => agentSettingsGroups(getAgentCopy(settings.locale.value)))
+  const settingsPage = computed(() =>
+    settingsGroups.value.flatMap((group) => group.pages).find((entry) => entry.id === page.value)?.id ?? null,
+  )
 
   const {
     state,
@@ -146,7 +154,7 @@
     setMode,
     setModel,
     setReasoningEffort,
-  } = useAgentWorkspace(props.client)
+  } = useAgentWorkspace(props.client, settings, openProviderSettings)
 
   const text = computed(() => getAgentCopy(locale.value))
   const available = computed(() => availability.value.status === 'ready')
@@ -184,7 +192,7 @@
 
   /** 失败提示里的「打开模型设置」直接复用同一份 Provider 设置面板。 */
   function openProviderSettings(): void {
-    void providerSettings.show()
+    openSettings('agent-provider')
   }
 
   // 提问卡片内联在回答里，焦点与播报按同一条待答提问推进；

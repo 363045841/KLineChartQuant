@@ -48,8 +48,6 @@
 <style scoped>
   .theme-presets {
     min-inline-size: 0;
-    /* 正文贴边：面板持有弹窗 inset，卡片保持自己的尺寸与间距。 */
-    padding-inline: var(--base-modal-content-inset);
   }
 
   .theme-presets__heading {

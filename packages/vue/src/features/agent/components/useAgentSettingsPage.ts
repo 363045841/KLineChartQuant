@@ -1,0 +1,38 @@
+// 进入 Agent 设置页时按需加载宿主，离开时释放凭据草稿。
+import { onMounted, onScopeDispose, shallowRef } from 'vue'
+import type { AgentSettingsPageId } from '@vue-src/components/settings/impl/useSettingsNavigation.js'
+import { toAgentErrorView } from '../agent-error-view.js'
+import type { useAgentSettings } from '../workspace/impl/useAgentSettings.js'
+
+/** 从同一 Agent 客户端加载当前子页的设置，提供显式加载和失败状态。 */
+export function useAgentSettingsPage(page: AgentSettingsPageId, settings: ReturnType<typeof useAgentSettings>) {
+  const state = shallowRef<{ phase: 'loading' | 'ready' } | { phase: 'error'; message: string }>({ phase: 'loading' })
+  let disposed = false
+
+  /** 获取子页所需的宿主数据，界面偏好直接读取本地状态。 */
+  async function load(): Promise<void> {
+    if (page === 'agent-interface') {
+      state.value = { phase: 'ready' }
+      return
+    }
+    state.value = { phase: 'loading' }
+    try {
+      await settings.client()
+      if (disposed) return
+      if (page === 'agent-provider') await settings.provider.loadProvider()
+      else if (page === 'agent-tools') await settings.provider.loadTools()
+      else await settings.provider.load()
+      if (!disposed) state.value = { phase: 'ready' }
+    } catch (error) {
+      if (!disposed) state.value = { phase: 'error', message: toAgentErrorView(error).message }
+    }
+  }
+
+  onMounted(load)
+  onScopeDispose(() => {
+    disposed = true
+    if (page !== 'agent-interface') settings.provider.clearDrafts()
+  })
+
+  return { state, load }
+}
