@@ -43,10 +43,11 @@ function catalogFetch(models: Array<{ id: string; name: string }>) {
 describe('Agent settings document', () => {
   it('starts empty at the current version', () => {
     expect(parseAgentSettingsDocument(createEmptyAgentSettingsDocument())).toEqual({
-      version: 4,
+      version: 6,
       revision: 0,
       providers: [],
       disabledTools: [],
+      webSearchProviders: [],
     })
   })
 
@@ -56,10 +57,11 @@ describe('Agent settings document', () => {
     )
     expect(() =>
       parseAgentSettingsDocument({
-        version: 4,
+        version: 6,
         revision: 0,
         providers: [{ id: 'pf', name: '', apiKey: 'k', connectionRevision: 0, enabledModels: [] }],
         disabledTools: [],
+        webSearchProviders: [],
       }),
     ).toThrowError(expect.objectContaining({ code: 'INVALID_PAYLOAD' }))
   })
@@ -102,7 +104,7 @@ describe('Agent settings document', () => {
       fixedId,
     )
 
-    expect(parsed.version).toBe(4)
+    expect(parsed.version).toBe(6)
     expect(parsed.providers[0]).toMatchObject({
       id: 'pf_generated',
       name: 'main',
@@ -121,6 +123,28 @@ describe('Agent settings document', () => {
       reasoningEffort: 'low',
     })
   })
+
+  it.each([
+    [4, 'exaApiKey'],
+    [5, 'webSearchApiKey'],
+  ] as const)(
+    'migrates version %i single-provider key into the provider list',
+    (version, field) => {
+      const parsed = parseAgentSettingsDocument(
+        {
+          version,
+          revision: 3,
+          providers: [],
+          disabledTools: [],
+          [field]: 'legacy-search-key',
+        },
+        fixedId,
+      )
+      expect(parsed.version).toBe(6)
+      expect(parsed.webSearchProviders).toEqual([{ id: 'exa', apiKey: 'legacy-search-key' }])
+      expect(parsed).not.toHaveProperty(field)
+    },
+  )
 
   it('migrates version 3 profiles without keeping an active provider concept', () => {
     const parsed = parseAgentSettingsDocument(
@@ -306,24 +330,50 @@ describe('ProviderAdmin commands', () => {
     await pair.dispose()
   })
 
-  it('stores the Exa key and never exposes it in snapshots', async () => {
+  it('stores the web search provider API key and never exposes it in snapshots', async () => {
     const pair = await createHostClient()
-    const saved = await pair.client.saveExaKey('  exa-secret  ')
-    expect(saved).toEqual({ configured: true })
-    await expect(pair.client.readWebSearch()).resolves.toEqual({ configured: true })
+    const saved = await pair.client.saveWebSearchProviderApiKey('exa', '  search-secret  ')
+    expect(saved.providers).toEqual([
+      {
+        id: 'exa',
+        name: 'EXA',
+        apiKeyUrl: 'https://dashboard.exa.ai/api-keys',
+        apiKeyConfigured: true,
+      },
+    ])
+    await expect(pair.client.readWebSearchProvider()).resolves.toEqual({
+      providers: [
+        {
+          id: 'exa',
+          name: 'EXA',
+          apiKeyUrl: 'https://dashboard.exa.ai/api-keys',
+          apiKeyConfigured: true,
+        },
+      ],
+    })
     const snapshot = await pair.client.snapshot()
-    expect(JSON.stringify(snapshot)).not.toContain('exa-secret')
+    expect(JSON.stringify(snapshot)).not.toContain('search-secret')
 
-    const cleared = await pair.client.saveExaKey('')
-    expect(cleared).toEqual({ configured: false })
+    const cleared = await pair.client.saveWebSearchProviderApiKey('exa', '')
+    expect(cleared.providers).toEqual([
+      {
+        id: 'exa',
+        name: 'EXA',
+        apiKeyUrl: 'https://dashboard.exa.ai/api-keys',
+        apiKeyConfigured: false,
+      },
+    ])
+    await expect(
+      pair.client.saveWebSearchProviderApiKey('missing', 'secret'),
+    ).rejects.toMatchObject({ code: 'PROVIDER_NOT_CONFIGURED' })
     await pair.dispose()
   })
 
   it('keeps revisions monotonic across writes', async () => {
     const pair = await createHostClient({ initialSettings: providerSettingsDocument() })
     const before = await pair.client.snapshot()
-    await pair.client.saveExaKey('a')
-    await pair.client.saveExaKey('b')
+    await pair.client.saveWebSearchProviderApiKey('exa', 'a')
+    await pair.client.saveWebSearchProviderApiKey('exa', 'b')
     const snapshotted = await pair.client.snapshot()
     expect(snapshotted.revision).toBe(before.revision + 2)
     await pair.dispose()

@@ -54,7 +54,7 @@
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: var(--klc-space-8, 8px);
-  padding: var(--klc-space-12, 12px) var(--base-modal-content-inset);
+  padding: var(--klc-space-12, 12px) var(--settings-row-inset, var(--base-modal-content-inset));
 }
 
 .settings-section__label {

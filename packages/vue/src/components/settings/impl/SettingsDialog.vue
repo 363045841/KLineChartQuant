@@ -60,7 +60,10 @@
 
   // 直接打开子页时，将侧栏选中项滚入视野。
   watchPostEffect(() => {
-    if (active.value) navigation.value?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: 'nearest' })
+    if (active.value)
+      navigation.value
+        ?.querySelector('[aria-current="page"]')
+        ?.scrollIntoView?.({ block: 'nearest' })
   })
 </script>
 
@@ -164,9 +167,8 @@
     scrollbar-gutter: stable;
   }
 
+  /* 内容区独占页面横向安全区；页面内组件只负责纵向间距，卡片内边距归 SettingsCard。 */
   .settings-dialog__content {
-    --settings-row-inset: var(--klc-space-12);
-
     box-sizing: border-box;
     max-width: 760px;
     margin-inline: auto;
@@ -195,10 +197,6 @@
       --settings-nav-inline-inset: var(--klc-space-8);
 
       padding-inline: var(--klc-space-4);
-    }
-
-    .settings-dialog__content {
-      --settings-row-inset: var(--klc-space-8);
     }
   }
 </style>

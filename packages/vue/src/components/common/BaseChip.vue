@@ -1,10 +1,15 @@
 <!--
-  共享胶囊：展示短标签或已选指标，可选关闭按钮。
-  - soft：默认的填充胶囊；outline：描边胶囊；
-  - 关闭按钮只发出 remove 事件，由调用方决定移除语义。
+  共享展示胶囊：全仓库唯一的标签、元信息、状态与计数胶囊。
+  基准外观为前景叠加表面 + 11px 紧凑文字 + 小圆角；语义差异只通过 tone、icon-only、mono 与 removable 表达。
 -->
 <template>
-  <span class="base-chip" :class="[`base-chip--${variant}`, `base-chip--${size}`]">
+  <span
+    class="base-chip base-inset-surface"
+    :class="[
+      `base-chip--${tone}`,
+      { 'base-chip--icon-only': iconOnly, 'base-chip--mono': mono },
+    ]"
+  >
     <span class="base-chip__label"><slot /></span>
     <button
       v-if="removable"
@@ -19,20 +24,30 @@
 </template>
 
 <script setup lang="ts">
+  import './inset-surface.css'
+
   import { IconX as IconTablerX } from '@vue-src/icons/index.js'
 
   withDefaults(
     defineProps<{
+      /** 语义色调；默认 neutral 使用前景叠加表面。 */
+      tone?: 'neutral' | 'success' | 'warning' | 'danger' | 'accent'
+      /** 仅承载图标的方形胶囊。 */
+      iconOnly?: boolean
+      /** 等宽字体与字距，用于交易代码等元信息。 */
+      mono?: boolean
       /** 是否显示关闭按钮。 */
       removable?: boolean
       /** 关闭按钮的可访问名称。 */
       removeLabel?: string
-      /** 尺寸；sm 用于紧凑的元信息标签。 */
-      size?: 'sm' | 'md'
-      /** 外观：soft 填充，outline 描边。 */
-      variant?: 'soft' | 'outline'
     }>(),
-    { removable: false, removeLabel: '移除', size: 'sm', variant: 'soft' },
+    {
+      tone: 'neutral',
+      iconOnly: false,
+      mono: false,
+      removable: false,
+      removeLabel: '移除',
+    },
   )
 
   const emit = defineEmits<{ remove: [] }>()
@@ -40,38 +55,72 @@
 
 <style scoped>
   .base-chip {
+    box-sizing: border-box;
     display: inline-flex;
+    flex: 0 0 auto;
     align-items: center;
     gap: var(--klc-space-4, 4px);
     max-width: 100%;
-    height: 22px;
-    padding: 0 var(--klc-space-8, 8px) 0 10px;
-    border: 1px solid transparent;
-    border-radius: 999px;
-    background: var(--klc-color-ui-hover);
-    color: var(--klc-color-ui-text);
-    font-size: var(--klc-text-12-font-size, 12px);
-    line-height: 1;
+    padding: 2px var(--klc-space-8, 8px);
+    border-radius: var(--klc-radius-xs);
+    color: var(--klc-color-ui-muted);
+    font-size: var(--klc-text-11-font-size);
+    line-height: var(--klc-text-11-line-height);
     white-space: nowrap;
   }
 
-  .base-chip--outline {
-    border-color: var(--klc-color-ui-border);
-    background: transparent;
-    color: var(--klc-color-ui-muted);
+  .base-chip.base-chip--success {
+    background-color: color-mix(in srgb, var(--klc-color-ui-success) 14%, transparent);
+    color: var(--klc-color-ui-success);
   }
 
-  .base-chip--sm {
-    height: 18px;
-    padding: 0 7px;
-    font-size: var(--klc-text-11-font-size);
-    line-height: var(--klc-text-11-line-height);
+  .base-chip.base-chip--warning {
+    background-color: color-mix(in srgb, var(--klc-color-ui-warning) 14%, transparent);
+    color: var(--klc-color-ui-warning);
+  }
+
+  .base-chip.base-chip--danger {
+    background-color: color-mix(in srgb, var(--klc-color-ui-danger) 14%, transparent);
+    color: var(--klc-color-ui-danger-text);
+  }
+
+  .base-chip.base-chip--accent {
+    background-color: var(--klc-color-ui-accent);
+    color: var(--klc-color-ui-on-accent);
+  }
+
+  .base-chip--icon-only {
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+  }
+
+  .base-chip--mono {
+    font-family: var(--klc-font-family-mono);
+    font-weight: var(--klc-font-weight-mono);
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
   }
 
   .base-chip__label {
+    display: block;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  .base-chip--icon-only .base-chip__label {
+    display: inline-grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+
+  .base-chip--icon-only :slotted(svg) {
+    width: 13px;
+    height: 13px;
   }
 
   .base-chip__remove {
@@ -79,8 +128,8 @@
     flex: 0 0 auto;
     align-items: center;
     justify-content: center;
-    width: 16px;
-    height: 16px;
+    width: 14px;
+    height: 14px;
     margin-inline-end: calc(-1 * var(--klc-space-4, 4px));
     padding: 0;
     border: 0;
@@ -100,7 +149,7 @@
   }
 
   .base-chip__remove svg {
-    width: 12px;
-    height: 12px;
+    width: 11px;
+    height: 11px;
   }
 </style>

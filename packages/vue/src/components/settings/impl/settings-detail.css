@@ -1,0 +1,70 @@
+/* 设置详情页通用区块与卡片表单排版：页容器、返回头、标题与卡内间距只在这里定义。 */
+.settings-detail-page {
+  display: grid;
+  gap: var(--klc-space-16);
+  min-inline-size: 0;
+}
+
+.settings-detail-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--klc-space-12);
+  min-inline-size: 0;
+}
+
+.settings-detail-header__identity {
+  display: flex;
+  align-items: center;
+  gap: var(--klc-space-8);
+  min-inline-size: 0;
+}
+
+.settings-detail-header__title {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--klc-color-ui-text);
+  font-size: var(--klc-text-16-font-size);
+  font-weight: var(--klc-font-weight-brand);
+  line-height: var(--klc-text-16-line-height);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-detail-section {
+  display: grid;
+  gap: var(--klc-space-8);
+  min-inline-size: 0;
+}
+
+.settings-detail-section__heading {
+  margin: 0;
+  color: var(--klc-color-ui-muted);
+  font-size: var(--klc-text-12-font-size);
+  font-weight: var(--klc-text-label-12-font-weight);
+  line-height: var(--klc-text-12-line-height);
+}
+
+.settings-detail-form {
+  display: grid;
+  gap: var(--klc-space-12);
+  padding: var(--klc-space-12);
+  min-inline-size: 0;
+}
+
+/* 详情表单内的外部申请/文档链接：与字段标签同行展示。 */
+.settings-detail-link {
+  color: var(--klc-brand-accent-text);
+  font-size: var(--klc-text-12-font-size);
+  line-height: var(--klc-text-12-line-height);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+}
+
+.settings-detail-link:focus-visible {
+  outline: 2px solid var(--klc-color-ui-focus);
+  outline-offset: 2px;
+}

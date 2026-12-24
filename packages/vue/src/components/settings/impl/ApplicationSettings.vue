@@ -7,16 +7,27 @@
       </MarketConnectionsSettings>
       <AgentSettingsPage v-else-if="agent && agentPage" :page="agentPage.id" :settings="agent" />
       <ShortcutSettings v-else-if="active === 'shortcuts'" />
-      <template v-else>
-        <SettingsCard>
+      <div v-else class="settings-page-stack">
+        <ChartThemeSettings
+          v-if="active === 'theme'"
+          :settings="settings"
+          :theme="theme"
+          @colors="applyColors"
+        />
+        <SettingsCard v-if="fields.length > 0 || (active === 'cache' && cache)">
           <SettingsFieldRow v-for="field in fields" :key="field.path" :field="field" :value="readSetting(settings, field.path)" @update="updateField(field.path, $event)" />
           <SettingsRow v-if="active === 'cache' && cache" label="当前用量">
             <span class="settings-cache-usage">{{ cacheUsage }}</span>
             <BaseButton :disabled="cache.entryCount === 0" @click="controller?.clearMarketDataCache()">清除缓存</BaseButton>
           </SettingsRow>
         </SettingsCard>
-        <ChartAppearanceSettings v-if="active === 'style'" :settings="settings" :theme="theme" @colors="applyColors" />
-      </template>
+        <ChartColorSettings
+          v-if="active === 'colors'"
+          :settings="settings"
+          :theme="theme"
+          @colors="applyColors"
+        />
+      </div>
     </template>
 
     <template v-if="editor || hasEdits" #actions>
@@ -28,33 +39,61 @@
 </template>
 
 <script setup lang="ts">
-  import { readSetting, type ChartSettings } from '@363045841yyt/klinechart-core/config'
+  import { type ChartSettings, readSetting } from '@363045841yyt/klinechart-core/config'
   import type { ChartController } from '@363045841yyt/klinechart-core/controllers'
   import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import ShortcutSettings from '@vue-src/components/shortcut/settings/ShortcutSettings.vue'
   import { getAgentCopy } from '@vue-src/features/agent/agent-copy/index.js'
   import { AGENT_SETTINGS } from '@vue-src/features/agent/workspace/impl/useAgentSettings.js'
   import { computed, defineAsyncComponent, inject, toRef } from 'vue'
-  import ChartAppearanceSettings from './ChartAppearanceSettings.vue'
+  import ChartColorSettings from './ChartColorSettings.vue'
+  import ChartThemeSettings from './ChartThemeSettings.vue'
   import MarketConnectionsSettings from './MarketConnectionsSettings.vue'
   import SettingsCard from './SettingsCard.vue'
   import SettingsDialog from './SettingsDialog.vue'
   import SettingsFieldRow from './SettingsFieldRow.vue'
   import SettingsRow from './SettingsRow.vue'
   import { useChartSettingsPages } from './useChartSettingsPages.js'
-  import { agentSettingsGroups, settingsGroups, type SettingsPageId } from './useSettingsNavigation.js'
+  import {
+    agentSettingsGroups,
+    type SettingsPageId,
+    settingsGroups,
+  } from './useSettingsNavigation.js'
 
-  const props = defineProps<{ controller: ChartController | null; initialSettings?: ChartSettings; page: SettingsPageId | null }>()
+  const props = defineProps<{
+    controller: ChartController | null
+    initialSettings?: ChartSettings
+    page: SettingsPageId | null
+  }>()
   const emit = defineEmits<{ navigate: [page: SettingsPageId | null] }>()
   const agent = inject(AGENT_SETTINGS, null)
-  const agentGroups = computed(() => agent ? agentSettingsGroups(getAgentCopy(agent.locale.value)) : undefined)
+  const agentGroups = computed(() =>
+    agent ? agentSettingsGroups(getAgentCopy(agent.locale.value)) : undefined,
+  )
   const agentPage = computed(() =>
     agentGroups.value?.flatMap((group) => group.pages).find((entry) => entry.id === props.page),
   )
   const groups = computed(() => settingsGroups(true, agentGroups.value))
-  const AgentSettingsPage = defineAsyncComponent(() => import('@vue-src/features/agent/components/AgentSettingsPage.vue'))
-  const { settings, editor, fields, theme, cache, cacheUsage, hasEdits, updateField, resetFields, applyFields, applyColors } =
-    useChartSettingsPages(toRef(props, 'controller'), () => props.page, () => props.initialSettings)
+  const AgentSettingsPage = defineAsyncComponent(
+    () => import('@vue-src/features/agent/components/AgentSettingsPage.vue'),
+  )
+  const {
+    settings,
+    editor,
+    fields,
+    theme,
+    cache,
+    cacheUsage,
+    hasEdits,
+    updateField,
+    resetFields,
+    applyFields,
+    applyColors,
+  } = useChartSettingsPages(
+    toRef(props, 'controller'),
+    () => props.page,
+    () => props.initialSettings,
+  )
 
   /** 一次提交会话内的图表草稿，然后关闭。 */
   function confirm(): void {
@@ -64,6 +103,7 @@
 </script>
 
 <style scoped>
+  .settings-page-stack { display: grid; gap: var(--klc-space-16); min-inline-size: 0; }
   .settings-reset { margin-inline-end: auto; }
   .settings-cache-usage { color: var(--klc-color-ui-muted); }
 </style>

@@ -2,7 +2,7 @@
  * 网络代理编辑器的单连接状态机。
  *
  * Connector 的持久化配置是唯一事实来源：首次展开才读取，成功直接投影为草稿，
- * 保存/测试由 Connector 执行；dirty 由 saved 与 draft 派生，不落状态也不缓存到其他模块。
+ * 保存/测试由 Connector 执行；dirty 与草稿写入动作都在这一层处理，组件只消费状态。
  */
 import { ERROR_CODES, isKLineChartError } from '@363045841yyt/klinechart-core'
 import type {
@@ -12,7 +12,7 @@ import type {
   ConnectorProxyScheme,
   MarketDataContext,
 } from '@363045841yyt/klinechart-core/market-data'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useMarketDataContext } from './useMarketDataContext.js'
 
 export const CONNECTOR_NETWORK_MODES = ['direct', 'environment', 'manual'] as const
@@ -32,13 +32,13 @@ export type ConnectorNetworkTestOutcome =
   | { kind: 'error'; message: string }
   | { kind: 'result'; result: ConnectorNetworkTestResult }
 
-type ConnectorNetworkReadyState = {
-  phase: 'ready'
-  saved: ConnectorNetworkConfig
-  draft: ConnectorNetworkDraft
-  busy: 'idle' | 'saving' | 'testing'
-  error: string
-  test: ConnectorNetworkTestOutcome
+export interface ConnectorNetworkReadyState {
+  readonly phase: 'ready'
+  readonly saved: ConnectorNetworkConfig
+  readonly draft: ConnectorNetworkDraft
+  readonly busy: 'idle' | 'saving' | 'testing'
+  readonly error: string
+  readonly test: ConnectorNetworkTestOutcome
 }
 
 export type ConnectorNetworkOutcome =
@@ -72,7 +72,8 @@ export function configFromDraft(
   if (draft.mode !== 'manual') return { ok: true, config: { mode: draft.mode } }
   const host = draft.host.trim()
   if (host.length === 0) return { ok: false, message: '请填写代理服务器地址' }
-  if (/\s|\//u.test(host)) return { ok: false, message: '代理服务器只能填写主机名或 IP，不含端口和路径' }
+  if (/\s|\//u.test(host))
+    return { ok: false, message: '代理服务器只能填写主机名或 IP，不含端口和路径' }
   const portText = draft.port.trim()
   if (!/^[0-9]+$/u.test(portText) || Number(portText) < 1 || Number(portText) > 65535) {
     return { ok: false, message: '代理端口必须是 1-65535 的整数' }
@@ -123,11 +124,17 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
-/** 单个网络代理面板的请求结果与操作；请求结果由 epoch 判定是否仍属于当前连接。 */
+/** 单个网络代理面板的请求结果与显式动作；请求结果由 epoch 判定是否仍属于当前连接。 */
 export function useConnectorNetworkSettings(context: MarketDataContext = useMarketDataContext()) {
   const state = ref<ConnectorNetworkOutcome | null>(null)
   let epoch = 0
   let loading = false
+
+  /** 草稿是否偏离已保存配置；非 ready 状态没有草稿，直接视为未修改。 */
+  const dirty = computed(() => {
+    const current = state.value
+    return current?.phase === 'ready' && isConnectorNetworkDirty(current.saved, current.draft)
+  })
 
   /** 写入已经落定的结果。 */
   function setOutcome(next: ConnectorNetworkOutcome): void {
@@ -152,6 +159,16 @@ export function useConnectorNetworkSettings(context: MarketDataContext = useMark
   ): void {
     if (state.value?.phase !== 'ready') return
     state.value = updater(state.value)
+  }
+
+  /** 在 ready 状态下合并草稿补丁并清理旧的错误与测试反馈。 */
+  function patchDraft(patch: Partial<ConnectorNetworkDraft>): void {
+    patchReady((value) => ({
+      ...value,
+      draft: { ...value.draft, ...patch },
+      error: '',
+      test: { kind: 'idle' },
+    }))
   }
 
   /** 读取 Connector 持久化配置；请求未返回前不写状态，重复点击只保留一个在途请求。 */
@@ -184,14 +201,25 @@ export function useConnectorNetworkSettings(context: MarketDataContext = useMark
     state.value = null
   }
 
-  /** 替换草稿；dirty 由 saved 与 draft 实时派生，不在这里写入。 */
-  function updateDraft(draft: ConnectorNetworkDraft): void {
-    patchReady((value) => ({
-      ...value,
-      draft,
-      error: '',
-      test: { kind: 'idle' },
-    }))
+  /** 更新代理模式。 */
+  function setMode(mode: ConnectorNetworkMode): void {
+    patchDraft({ mode })
+  }
+
+  /** 更新代理协议；只接受受支持协议，由状态层直接丢弃非法值。 */
+  function setScheme(value: string): void {
+    if (!isConnectorProxyScheme(value)) return
+    patchDraft({ scheme: value })
+  }
+
+  /** 更新代理主机草稿。 */
+  function setHost(host: string): void {
+    patchDraft({ host })
+  }
+
+  /** 更新代理端口草稿。 */
+  function setPort(port: string): void {
+    patchDraft({ port })
   }
 
   /** 保存草稿；Connector 校验并持久化后刷新该连接下 Provider 的健康状态。 */
@@ -212,8 +240,7 @@ export function useConnectorNetworkSettings(context: MarketDataContext = useMark
         context.registry
           .getAll()
           .filter(
-            (provider) =>
-              (provider.source.connectionId ?? provider.source.id) === connectionId,
+            (provider) => (provider.source.connectionId ?? provider.source.id) === connectionId,
           )
           .map((provider) => provider.source.id),
       )
@@ -264,9 +291,13 @@ export function useConnectorNetworkSettings(context: MarketDataContext = useMark
 
   return {
     state,
+    dirty,
     load,
     reset,
-    updateDraft,
+    setMode,
+    setScheme,
+    setHost,
+    setPort,
     save,
     test,
   }

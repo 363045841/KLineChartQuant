@@ -1,18 +1,18 @@
 <!-- 提供商详情：局部返回头、连接与名称表单、模型区和删除确认。 -->
 <template>
-  <div class="provider-detail">
-    <header class="provider-detail__header">
-      <div class="provider-detail__identity">
+  <div class="provider-detail settings-detail-page">
+    <header class="settings-detail-header">
+      <div class="settings-detail-header__identity">
         <BaseIconButton :label="text.back" @click="emit('back')">
           <IconArrowLeft aria-hidden="true" />
         </BaseIconButton>
-        <ProviderGlyph :name="provider.name" />
-        <div class="provider-detail__titles">
-          <h3>{{ provider.name }}</h3>
-        </div>
+        <BaseGlyph :text="provider.name" />
+        <h3 class="settings-detail-header__title">{{ provider.name }}</h3>
       </div>
       <div class="provider-detail__actions">
-        <ProviderStatusPill :connected="isConnected" :locale="locale" />
+        <BaseChip :tone="isConnected ? 'success' : 'neutral'">
+          {{ isConnected ? text.connected : text.needsSetup }}
+        </BaseChip>
         <BaseIconButton
           :label="text.deleteProvider"
           tone="danger"
@@ -28,10 +28,10 @@
       {{ store.errors.provider.message }}
     </p>
 
-    <section class="provider-detail__section">
-      <h4>{{ text.connectionSection }}</h4>
+    <section class="settings-detail-section">
+      <h4 class="settings-detail-section__heading">{{ text.connectionSection }}</h4>
       <SettingsCard>
-        <div class="provider-detail__form">
+        <div class="settings-detail-form">
           <ProviderConnectionFields
             :draft="draft"
             :protocol-options="protocolOptions"
@@ -63,8 +63,8 @@
       </SettingsCard>
     </section>
 
-    <section class="provider-detail__section">
-      <h4>{{ text.models }}</h4>
+    <section class="settings-detail-section">
+      <h4 class="settings-detail-section__heading">{{ text.models }}</h4>
       <ProviderModelSection
         :provider="provider"
         :catalog-state="catalogState"
@@ -102,20 +102,21 @@
 </template>
 
 <script setup lang="ts">
-  import type { ProviderView } from '@vue-src/features/agent/agent-contracts.js'
-  import { type AgentLocale, getAgentCopy } from '@vue-src/features/agent/agent-copy/index.js'
-  import type { AgentProviderSettingsStore } from '@vue-src/features/agent/browser-agent/provider-settings/types.js'
+  import BaseChip from '@vue-src/components/common/BaseChip.vue'
+  import BaseGlyph from '@vue-src/components/common/BaseGlyph.vue'
   import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
   import BaseModal from '@vue-src/components/common/dialog/BaseModal.vue'
+  import type { ProviderView } from '@vue-src/features/agent/agent-contracts.js'
+  import { type AgentLocale, getAgentCopy } from '@vue-src/features/agent/agent-copy/index.js'
+  import type { AgentProviderSettingsStore } from '@vue-src/features/agent/browser-agent/provider-settings/types.js'
+  import '@vue-src/components/settings/impl/settings-detail.css'
   import SettingsCard from '@vue-src/components/settings/impl/SettingsCard.vue'
   import { IconArrowLeft, IconTrash } from '@vue-src/icons/index.js'
   import { computed } from 'vue'
   import { useProviderDetail } from './impl/useProviderDetail.js'
   import ProviderConnectionFields from './ProviderConnectionFields.vue'
-  import ProviderGlyph from './ProviderGlyph.vue'
   import ProviderModelSection from './ProviderModelSection.vue'
-  import ProviderStatusPill from './ProviderStatusPill.vue'
 
   const props = defineProps<{
     store: AgentProviderSettingsStore
@@ -151,63 +152,11 @@
 </script>
 
 <style scoped>
-  .provider-detail {
-    display: grid;
-    gap: var(--klc-space-16);
-    min-inline-size: 0;
-  }
-
-  .provider-detail__header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--klc-space-12);
-    min-inline-size: 0;
-  }
-
-  .provider-detail__identity {
-    display: flex;
-    align-items: center;
-    gap: var(--klc-space-8);
-    min-inline-size: 0;
-  }
-
-  .provider-detail__titles {
-    min-inline-size: 0;
-  }
-
-  .provider-detail__titles h3 {
-    margin: 0;
-    font-size: var(--klc-text-16-font-size);
-    line-height: var(--klc-text-16-line-height);
-  }
-
   .provider-detail__actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--klc-space-4) var(--klc-space-8);
-  }
-
-  .provider-detail__section {
-    display: grid;
-    gap: var(--klc-space-8);
-    min-inline-size: 0;
-  }
-
-  .provider-detail__section h4 {
-    margin: 0;
-    color: var(--klc-color-ui-muted);
-    font-size: var(--klc-text-12-font-size);
-    font-weight: var(--klc-text-label-12-font-weight);
-    line-height: var(--klc-text-12-line-height);
-  }
-
-  .provider-detail__form {
-    display: grid;
-    gap: var(--klc-space-12);
-    padding: var(--klc-space-12);
   }
 
   .provider-detail__form-footer {

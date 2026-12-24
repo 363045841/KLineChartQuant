@@ -1,0 +1,4 @@
+/* 当前表面上的前景叠加底色：随主题与宿主状态自适应，供胶囊与非胶囊图标块共用。 */
+.base-inset-surface {
+  background-color: color-mix(in srgb, var(--klc-color-ui-text) 8%, transparent);
+}

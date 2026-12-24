@@ -1,0 +1,85 @@
+/*
+ * 设置页实体列表：模型、工具与数据源 Provider 等开关行共用同一套行布局与排版。
+ * 行与行之间不画分割线，也不使用独立卡片隔离。
+ */
+.settings-list {
+  display: grid;
+  gap: var(--klc-space-8);
+  min-inline-size: 0;
+}
+
+.settings-list__items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.settings-list__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--klc-space-8) var(--klc-space-12);
+  padding-block: var(--klc-space-8);
+  min-inline-size: 0;
+}
+
+.settings-list__identity {
+  display: flex;
+  flex: 1 1 160px;
+  flex-direction: column;
+  gap: var(--klc-space-2);
+  min-inline-size: 0;
+}
+
+.settings-list__title {
+  min-inline-size: 0;
+  overflow: hidden;
+  font-size: var(--klc-text-13-font-size);
+  font-weight: var(--klc-font-weight-ui);
+  line-height: var(--klc-text-13-line-height);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-list__description {
+  margin: 0;
+  color: var(--klc-color-ui-muted);
+  font-size: var(--klc-text-12-font-size);
+  line-height: var(--klc-text-12-line-height);
+  overflow-wrap: anywhere;
+}
+
+.settings-list__details {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--klc-space-4);
+  min-inline-size: 0;
+}
+
+.settings-list__actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--klc-space-8);
+  min-inline-size: 0;
+}
+
+.settings-list__empty {
+  margin: 0;
+  padding-block: var(--klc-space-8);
+  color: var(--klc-color-ui-muted);
+  font-size: var(--klc-text-12-font-size);
+}
+
+.settings-list__error {
+  margin: 0;
+  color: var(--klc-color-ui-danger-text);
+  font-size: var(--klc-text-12-font-size);
+  overflow-wrap: anywhere;
+}

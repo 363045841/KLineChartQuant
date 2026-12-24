@@ -1,14 +1,26 @@
-// 网络搜索服务凭据域契约：独立于 Provider 配置与工具开关。
+// 网络搜索提供商域契约：管理提供商状态与凭据视图；密钥本身永不出宿主。
 
-/** 网络搜索服务凭据的只读状态；密钥永不出宿主。 */
-export interface WebSearchSnapshot {
-  configured: boolean
+/** 单个网络搜索提供商的只读视图。 */
+export interface WebSearchProviderView {
+  readonly id: string
+  readonly name: string
+  /** 用户申请 API Key 的提供商官方页面。 */
+  readonly apiKeyUrl: string
+  readonly apiKeyConfigured: boolean
 }
 
-/** 网络搜索服务凭据管理 API；空 Key 保存表示清除已保存凭据。 */
-export interface WebSearchAdmin {
-  /** 读取当前凭据配置状态。 */
-  readWebSearch(): Promise<WebSearchSnapshot>
-  /** 保存或清除 Exa API Key。 */
-  saveExaKey(apiKey: string): Promise<WebSearchSnapshot>
+/** 网络搜索提供商状态的只读投影。 */
+export interface WebSearchProviderSnapshot {
+  readonly providers: readonly WebSearchProviderView[]
+}
+
+/** 网络搜索提供商管理 API；空 API Key 表示清除该提供商已保存凭据。 */
+export interface WebSearchProviderAdmin {
+  /** 读取当前网络搜索提供商列表与配置状态。 */
+  readWebSearchProvider(): Promise<WebSearchProviderSnapshot>
+  /** 保存或清除指定网络搜索提供商的 API Key。 */
+  saveWebSearchProviderApiKey(
+    providerId: string,
+    apiKey: string,
+  ): Promise<WebSearchProviderSnapshot>
 }

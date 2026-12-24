@@ -23,10 +23,8 @@ import type {
   ProviderReasoningEffort,
   ProviderSnapshot,
 } from '../../contracts/provider.js'
-import type { WebSearchSnapshot } from '../../contracts/web-search.js'
 import type {
   AgentSessionView,
-  AgentToolDebugResult,
   AgentToolView,
   AgentTranscriptView,
   AgentWorkspaceEvent,
@@ -36,12 +34,14 @@ import type {
   StartRunInput,
 } from '../../contracts/ui.js'
 import { AGENT_UI_PROTOCOL_VERSION } from '../../contracts/ui.js'
+import type { WebSearchProviderSnapshot } from '../../contracts/web-search.js'
 import type { AgentRunPlan, RuntimeToolDefinition, RuntimeToolResult } from '../../pi/types.js'
 import { normalizeProviderBaseUrl } from '../../provider-openai-compatible/http.js'
 import type { OpenAiCompatibleRuntimeSupport } from '../../provider-openai-compatible/runtime.js'
 import { createOpenAiCompatibleRuntimeSupport } from '../../provider-openai-compatible/runtime.js'
 import { createExaWebSearchProvider } from '../../search/impl/exa-web-search-provider.js'
 import { createWebSearchTool, WEB_SEARCH_TOOL_METADATA } from '../../search/impl/web-search-tool.js'
+import { EXA_WEB_SEARCH_PROVIDER, WEB_SEARCH_PROVIDERS } from '../../search/web-search-providers.js'
 import {
   ASK_USER_TOOL_METADATA,
   type AskUserExecutionContext,
@@ -63,8 +63,8 @@ import {
   type AgentHostToolState,
   type ChartToolDescriptor,
 } from '../protocol.js'
-import type { AgentClientSender, AgentHostOptions, AgentRuntimeSessions } from '../types.js'
 import type { AgentSettings, AgentSettingsDocument } from '../settings.js'
+import type { AgentClientSender, AgentHostOptions, AgentRuntimeSessions } from '../types.js'
 import {
   normalizeProviderHeaders,
   normalizeProviderModel,
@@ -72,7 +72,7 @@ import {
   normalizeProviderProtocol,
   projectProviderSettings,
   projectProviderSnapshot,
-  projectWebSearchSnapshot,
+  projectWebSearchProviderSnapshot,
   requireProvider,
 } from './agent-settings.js'
 import { withModeGate } from './mode-gate.js'
@@ -302,16 +302,15 @@ export class AgentHost {
         this.selectProviderModel(params.providerId, params.modelId),
       'provider.reasoningEffort': async (_clientId, params) =>
         this.setProviderReasoningEffort(params.effort),
-      'webSearch.snapshot': async () => this.webSearchSnapshot(),
-      'webSearch.exaKey': async (_clientId, params) => this.saveExaApiKey(params.apiKey),
+      'webSearchProvider.snapshot': async () => this.webSearchProviderSnapshot(),
+      'webSearchProvider.apiKey': async (_clientId, params) =>
+        this.saveWebSearchProviderApiKey(params.providerId, params.apiKey),
 
       'tools.list': async () => this.listHostTools(),
       'tools.setEnabled': async (_clientId, params) => {
         await this.setToolEnabled(params.name, params.enabled)
         return undefined
       },
-      'tools.debug': async (clientId, params) =>
-        this.debugTool(clientId, params.name, params.input),
 
       'settings.importLegacy': async (_clientId, params) => {
         await this.settings.importLegacy(params.document)
@@ -561,7 +560,10 @@ export class AgentHost {
   }
 
   /** 从启用模型集合移除；若是全局选中模型则一并清空选择。 */
-  private async removeProviderModel(providerId: string, modelId: string): Promise<ProviderSnapshot> {
+  private async removeProviderModel(
+    providerId: string,
+    modelId: string,
+  ): Promise<ProviderSnapshot> {
     return this.updateProvider((document) => {
       const provider = requireProvider(document, providerId)
       provider.enabledModels = provider.enabledModels.filter((item) => item.id !== modelId)
@@ -575,7 +577,10 @@ export class AgentHost {
   }
 
   /** 选择全局模型；思考强度回到该模型声明的默认档位。 */
-  private async selectProviderModel(providerId: string, modelId: string): Promise<ProviderSnapshot> {
+  private async selectProviderModel(
+    providerId: string,
+    modelId: string,
+  ): Promise<ProviderSnapshot> {
     return this.updateProvider((document) => {
       const provider = requireProvider(document, providerId)
       const model = provider.enabledModels.find((item) => item.id === modelId)
@@ -629,19 +634,30 @@ export class AgentHost {
     })
   }
 
-  /** 读取网络搜索凭据配置状态。 */
-  private async webSearchSnapshot(): Promise<WebSearchSnapshot> {
-    return projectWebSearchSnapshot(await this.settings.read())
+  /** 读取网络搜索提供商状态。 */
+  private async webSearchProviderSnapshot(): Promise<WebSearchProviderSnapshot> {
+    return projectWebSearchProviderSnapshot(await this.settings.read())
   }
 
-  /** 保存全局 Web Search 凭据；空值表示清除。 */
-  private async saveExaApiKey(apiKey: string): Promise<WebSearchSnapshot> {
+  /** 保存指定网络搜索提供商的 API Key；空值表示清除。 */
+  private async saveWebSearchProviderApiKey(
+    providerId: string,
+    apiKey: string,
+  ): Promise<WebSearchProviderSnapshot> {
+    if (!WEB_SEARCH_PROVIDERS.some((provider) => provider.id === providerId)) {
+      throw new AgentRuntimeError(
+        'PROVIDER_NOT_CONFIGURED',
+        `The web search provider '${providerId}' was not found.`,
+      )
+    }
     const trimmed = apiKey.trim()
     const document = await this.settings.update((draft) => {
-      if (trimmed) draft.exaApiKey = trimmed
-      else delete draft.exaApiKey
+      const remaining = draft.webSearchProviders.filter((entry) => entry.id !== providerId)
+      draft.webSearchProviders = trimmed
+        ? [...remaining, { id: providerId, apiKey: trimmed }]
+        : remaining
     })
-    return projectWebSearchSnapshot(document)
+    return projectWebSearchProviderSnapshot(document)
   }
 
   /** 宿主侧工具状态；页面再与本地图表工具合并。 */
@@ -676,28 +692,6 @@ export class AgentHost {
     })
   }
 
-  /** 手动执行宿主侧工具；图表工具由页面自己执行。 */
-  private async debugTool(
-    clientId: string,
-    name: string,
-    input: unknown,
-  ): Promise<AgentToolDebugResult> {
-    const document = await this.settings.read()
-    const tool = this.hostToolDefinitions(clientId, document.exaApiKey?.trim()).find(
-      (item) => item.name === name,
-    )
-    if (!tool)
-      throw new AgentRuntimeError('TOOL_NOT_ALLOWED', `Agent tool '${name}' is not a host tool.`)
-    const result = await tool.execute(input, {
-      sessionId: 'debug',
-      runId: `debug:${this.createId()}`,
-      toolCallId: `debug:${this.createId()}`,
-      signal: new AbortController().signal,
-      progress: () => undefined,
-    })
-    return { content: result.content, summary: result.summary }
-  }
-
   /** 组装一次运行的完整工具表：模式只包执行期 gate，不裁剪工具。 */
   private async resolveTools(input: RunPlanInput): Promise<readonly RuntimeToolDefinition[]> {
     const source = this.runSources.get(input.sessionId)
@@ -714,7 +708,10 @@ export class AgentHost {
       if (!isEnabled(descriptor.name)) continue
       tools.push(this.chartToolDefinition(source.clientId, descriptor))
     }
-    for (const tool of this.hostToolDefinitions(source.clientId, document.exaApiKey?.trim())) {
+    const exaCredential = document.webSearchProviders.find(
+      (entry) => entry.id === EXA_WEB_SEARCH_PROVIDER.id,
+    )
+    for (const tool of this.hostToolDefinitions(source.clientId, exaCredential?.apiKey.trim())) {
       if (isEnabled(tool.name)) tools.push(tool)
     }
     return tools.map((tool) => withModeGate(tool, input.mode))
@@ -753,12 +750,12 @@ export class AgentHost {
   /** 宿主原生工具：Web 搜索与提问。 */
   private hostToolDefinitions(
     clientId: string,
-    exaApiKey: string | undefined,
+    webSearchApiKey: string | undefined,
   ): readonly RuntimeToolDefinition[] {
     return [
       createWebSearchTool(
         createExaWebSearchProvider({
-          ...(exaApiKey ? { apiKey: exaApiKey } : {}),
+          ...(webSearchApiKey ? { apiKey: webSearchApiKey } : {}),
           fetch: this.fetchImplementation,
         }),
       ),
@@ -897,7 +894,9 @@ function requireUniqueProviderName(
   exceptProviderId?: string,
 ): void {
   if (
-    document.providers.some((provider) => provider.name === name && provider.id !== exceptProviderId)
+    document.providers.some(
+      (provider) => provider.name === name && provider.id !== exceptProviderId,
+    )
   )
     throw new AgentRuntimeError('INVALID_PAYLOAD', 'The Provider name is already in use.')
 }

@@ -9,7 +9,7 @@
     </header>
 
     <SettingsCard>
-      <div class="provider-create__form">
+      <div class="settings-detail-form">
         <ProviderConnectionFields
           :draft="draft"
           :protocol-options="protocolOptions"
@@ -32,10 +32,11 @@
 </template>
 
 <script setup lang="ts">
-  import type { AgentProviderSettingsStore } from '@vue-src/features/agent/browser-agent/provider-settings/types.js'
-  import { type AgentLocale, getAgentCopy } from '@vue-src/features/agent/agent-copy/index.js'
   import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
+  import { type AgentLocale, getAgentCopy } from '@vue-src/features/agent/agent-copy/index.js'
+  import type { AgentProviderSettingsStore } from '@vue-src/features/agent/browser-agent/provider-settings/types.js'
+  import '@vue-src/components/settings/impl/settings-detail.css'
   import SettingsCard from '@vue-src/components/settings/impl/SettingsCard.vue'
   import { IconArrowLeft } from '@vue-src/icons/index.js'
   import { computed } from 'vue'
@@ -54,9 +55,7 @@
     removeHeader,
     submit,
   } = useProviderCreate(props.store, () => text.value)
-  const errorMessage = computed(
-    () => validationError.value || providerError.value?.message || '',
-  )
+  const errorMessage = computed(() => validationError.value || providerError.value?.message || '')
 
   /** 创建成功时进入新提供商详情。 */
   async function create(): Promise<void> {
@@ -82,12 +81,6 @@
     margin: 0;
     font-size: var(--klc-text-16-font-size);
     line-height: var(--klc-text-16-line-height);
-  }
-
-  .provider-create__form {
-    display: grid;
-    gap: var(--klc-space-12);
-    padding: var(--klc-space-12);
   }
 
   .provider-create__error {

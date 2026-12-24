@@ -17,9 +17,13 @@ import {
   type ProviderReasoningEffort,
   type ProviderSnapshot,
 } from '../../contracts/provider.js'
-import type { WebSearchSnapshot } from '../../contracts/web-search.js'
+import type { WebSearchProviderSnapshot } from '../../contracts/web-search.js'
 import type { OpenAiCompatibleProviderSettings } from '../../provider-openai-compatible/types.js'
 import { PROVIDER_SETTINGS_VERSION } from '../../provider-openai-compatible/types.js'
+import {
+  LEGACY_WEB_SEARCH_PROVIDER_ID,
+  WEB_SEARCH_PROVIDERS,
+} from '../../search/web-search-providers.js'
 import type {
   AgentProvider,
   AgentProviderConnection,
@@ -27,14 +31,21 @@ import type {
   AgentSettings,
   AgentSettingsDocument,
   AgentSettingsStorage,
+  AgentWebSearchProvider,
 } from '../settings.js'
 
 /** 当前设置文档版本；结构变化必须递增并给出迁移。 */
-const AGENT_SETTINGS_VERSION = 4
+const AGENT_SETTINGS_VERSION = 6
 
 /** 新装用户的空文档。 */
 export function createEmptyAgentSettingsDocument(): AgentSettingsDocument {
-  return { version: AGENT_SETTINGS_VERSION, revision: 0, providers: [], disabledTools: [] }
+  return {
+    version: AGENT_SETTINGS_VERSION,
+    revision: 0,
+    providers: [],
+    disabledTools: [],
+    webSearchProviders: [],
+  }
 }
 
 /** 解析失败统一抛出可展示错误，不尝试修补输入。 */
@@ -205,12 +216,11 @@ function parseSelectedModel(
   const model = provider.enabledModels.find((entry) => entry.id === modelId)
   if (!model)
     throw invalid('Agent settings field "selectedModel.modelId" is not enabled by the Provider.')
-  const reasoningEffort = normalizeEffort(
-    value.reasoningEffort,
-    'selectedModel.reasoningEffort',
-  )
+  const reasoningEffort = normalizeEffort(value.reasoningEffort, 'selectedModel.reasoningEffort')
   if (reasoningEffort !== undefined && !model.reasoningEfforts.includes(reasoningEffort))
-    throw invalid('Agent settings field "selectedModel.reasoningEffort" is not supported by the model.')
+    throw invalid(
+      'Agent settings field "selectedModel.reasoningEffort" is not supported by the model.',
+    )
   return {
     providerId,
     modelId,
@@ -226,9 +236,52 @@ function parseDisabledTools(value: unknown): string[] {
   )
 }
 
-/** 解析全局 Web Search 凭据。 */
-function parseExaApiKey(value: unknown): { exaApiKey?: string } {
-  return value === undefined ? {} : { exaApiKey: requireString(value, 'exaApiKey') }
+/** 解析当前版本的多提供商凭据列表；id 重复或字段类型错误直接失败。 */
+function parseWebSearchProviders(value: unknown): AgentWebSearchProvider[] {
+  const entries = requireArray(value, 'webSearchProviders').map((entry, index) => {
+    const field = `webSearchProviders[${index}]`
+    if (!isRecord(entry)) throw invalid(`Agent settings field "${field}" must be an object.`)
+    const id = requireString(entry.id, `${field}.id`).trim()
+    if (!id) throw invalid(`Agent settings field "${field}.id" must be non-empty.`)
+    return { id, apiKey: requireString(entry.apiKey, `${field}.apiKey`) }
+  })
+  const ids = new Set<string>()
+  for (const entry of entries) {
+    if (ids.has(entry.id))
+      throw invalid(
+        `Agent settings field "webSearchProviders" contains duplicate id "${entry.id}".`,
+      )
+    ids.add(entry.id)
+  }
+  return entries
+}
+
+/** 把旧版单提供商 API Key 迁移为当前多提供商列表；空值不保留条目。 */
+function migrateLegacyWebSearchProviders(value: unknown, field: string): AgentWebSearchProvider[] {
+  if (value === undefined) return []
+  const apiKey = requireString(value, field)
+  if (!apiKey.trim()) return []
+  return [{ id: LEGACY_WEB_SEARCH_PROVIDER_ID, apiKey }]
+}
+
+/** 解析当前结构下的通用字段，版本迁移只负责转换字段名。 */
+function parseCanonicalDocument(
+  value: Record<string, unknown>,
+  createId: () => string,
+  webSearchProviders: AgentWebSearchProvider[],
+): AgentSettingsDocument {
+  const providers = requireArray(value.providers, 'providers').map((provider, index) =>
+    parseProvider(provider, index, createId),
+  )
+  const selectedModel = parseSelectedModel(value.selectedModel, providers)
+  return {
+    version: AGENT_SETTINGS_VERSION,
+    revision: requireCount(value.revision, 'revision'),
+    providers,
+    ...(selectedModel === undefined ? {} : { selectedModel }),
+    disabledTools: parseDisabledTools(value.disabledTools),
+    webSearchProviders,
+  }
 }
 
 /** 生成一个提供商标识。 */
@@ -248,18 +301,25 @@ export function parseAgentSettingsDocument(
 ): AgentSettingsDocument {
   if (!isRecord(value)) throw invalid('Agent settings document must be an object.')
   if (value.version === AGENT_SETTINGS_VERSION) {
-    const providers = requireArray(value.providers, 'providers').map((provider, index) =>
-      parseProvider(provider, index, createId),
+    return parseCanonicalDocument(
+      value,
+      createId,
+      parseWebSearchProviders(value.webSearchProviders),
     )
-    const selectedModel = parseSelectedModel(value.selectedModel, providers)
-    return {
-      version: AGENT_SETTINGS_VERSION,
-      revision: requireCount(value.revision, 'revision'),
-      providers,
-      ...(selectedModel === undefined ? {} : { selectedModel }),
-      disabledTools: parseDisabledTools(value.disabledTools),
-      ...parseExaApiKey(value.exaApiKey),
-    }
+  }
+  if (value.version === 5) {
+    return parseCanonicalDocument(
+      value,
+      createId,
+      migrateLegacyWebSearchProviders(value.webSearchApiKey, 'webSearchApiKey'),
+    )
+  }
+  if (value.version === 4) {
+    return parseCanonicalDocument(
+      value,
+      createId,
+      migrateLegacyWebSearchProviders(value.exaApiKey, 'exaApiKey'),
+    )
   }
   if (value.version === 3) return migrateV3Document(value, createId)
   if (value.version !== 1 && value.version !== 2)
@@ -294,10 +354,7 @@ function migrateV3Document(
     if (entry.active && legacySelectedId !== undefined) {
       const selected = enabledModels.find((model) => model.id === legacySelectedId)
       if (selected) {
-        const reasoningEffort = normalizeEffort(
-          entry.reasoningEffort,
-          `${field}.reasoningEffort`,
-        )
+        const reasoningEffort = normalizeEffort(entry.reasoningEffort, `${field}.reasoningEffort`)
         selectedModel = {
           providerId: id,
           modelId: legacySelectedId,
@@ -322,7 +379,7 @@ function migrateV3Document(
     providers,
     ...(selectedModel === undefined ? {} : { selectedModel }),
     disabledTools: parseDisabledTools(value.disabledTools),
-    ...parseExaApiKey(value.exaApiKey),
+    webSearchProviders: migrateLegacyWebSearchProviders(value.exaApiKey, 'exaApiKey'),
   }
 }
 
@@ -352,9 +409,7 @@ function migrateLegacyDocument(
     if (typeof entry.active !== 'boolean')
       throw invalid(`Agent settings field "${field}.active" must be a boolean.`)
     const id = createId()
-    const enabledModels = pool
-      .filter((item) => item.provider === name)
-      .map((item) => item.model)
+    const enabledModels = pool.filter((item) => item.provider === name).map((item) => item.model)
     const settings = isRecord(entry.settings) ? entry.settings : undefined
     const configuredModelId =
       settings !== undefined && typeof settings.modelId === 'string' ? settings.modelId : undefined
@@ -394,7 +449,7 @@ function migrateLegacyDocument(
     providers,
     ...(selectedModel === undefined ? {} : { selectedModel }),
     disabledTools: value.version === 2 ? parseDisabledTools(value.disabledTools) : [],
-    ...parseExaApiKey(value.exaApiKey),
+    webSearchProviders: migrateLegacyWebSearchProviders(value.exaApiKey, 'exaApiKey'),
   }
 }
 
@@ -412,7 +467,10 @@ function parseLegacySettingsDocument(
 }
 
 /** 取指定提供商；不存在时明确报错，不做静默兜底。 */
-export function requireProvider(document: AgentSettingsDocument, providerId: string): AgentProvider {
+export function requireProvider(
+  document: AgentSettingsDocument,
+  providerId: string,
+): AgentProvider {
   const provider = document.providers.find((item) => item.id === providerId)
   if (!provider)
     throw new AgentRuntimeError('PROVIDER_NOT_CONFIGURED', 'The Provider was not found.')
@@ -420,10 +478,12 @@ export function requireProvider(document: AgentSettingsDocument, providerId: str
 }
 
 /** 取全局选中模型对应的提供商与启用模型；任一缺失返回 undefined。 */
-function resolveSelectedModel(document: AgentSettingsDocument): {
-  provider: AgentProvider
-  model: AgentProviderModel
-} | undefined {
+function resolveSelectedModel(document: AgentSettingsDocument):
+  | {
+      provider: AgentProvider
+      model: AgentProviderModel
+    }
+  | undefined {
   const selection = document.selectedModel
   if (!selection) return undefined
   const provider = document.providers.find((item) => item.id === selection.providerId)
@@ -475,9 +535,21 @@ export function projectProviderSnapshot(document: AgentSettingsDocument): Provid
   }
 }
 
-/** 把文档投影成网络搜索凭据状态；密钥本身永不出宿主。 */
-export function projectWebSearchSnapshot(document: AgentSettingsDocument): WebSearchSnapshot {
-  return { configured: Boolean(document.exaApiKey?.trim()) }
+/** 把文档投影成网络搜索提供商列表；密钥本身永不出宿主。 */
+export function projectWebSearchProviderSnapshot(
+  document: AgentSettingsDocument,
+): WebSearchProviderSnapshot {
+  return {
+    providers: WEB_SEARCH_PROVIDERS.map((provider) => {
+      const credential = document.webSearchProviders.find((entry) => entry.id === provider.id)
+      return {
+        id: provider.id,
+        name: provider.name,
+        apiKeyUrl: provider.apiKeyUrl,
+        apiKeyConfigured: Boolean(credential?.apiKey.trim()),
+      }
+    }),
+  }
 }
 
 /** 把持久化模型记录投影成视图；数组复制，避免页面拿到宿主引用。 */

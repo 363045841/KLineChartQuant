@@ -4,19 +4,19 @@
 -->
 <template>
   <span class="provider-meta">
+    <BaseChip v-for="badge in provider.badges" :key="badge">
+      {{ badge }}
+    </BaseChip>
     <span class="provider-meta__status" :class="`is-${provider.status.tone}`">
       <span class="provider-meta__status-dot" aria-hidden="true" />
       {{ provider.status.label }}
     </span>
-    <BaseChip v-for="badge in provider.badges" :key="badge" size="sm">
-      {{ badge }}
-    </BaseChip>
   </span>
 </template>
 
 <script setup lang="ts">
   import BaseChip from '@vue-src/components/common/BaseChip.vue'
-  import type { MarketProviderView } from '@vue-src/composables/market/useMarketDataManagement.js'
+  import type { MarketProviderView } from '@vue-src/composables/market/types.js'
 
   defineProps<{ provider: MarketProviderView }>()
 </script>
@@ -24,7 +24,8 @@
 <style scoped>
   .provider-meta {
     display: flex;
-    flex-wrap: wrap;
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
     align-items: center;
     gap: var(--klc-space-8);
     min-width: 0;

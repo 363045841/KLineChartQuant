@@ -3,8 +3,9 @@
  *
  * 品种切换、对比品种和嵌入工作台的初始化都从这里构造，避免各处重复拼装字段。
  */
-import type { SymbolInfo } from '@363045841yyt/klinechart-core/controllers'
+
 import type { SymbolSpec } from '@363045841yyt/klinechart-core'
+import type { SymbolInfo } from '@363045841yyt/klinechart-core/controllers'
 import type {
   InstrumentDescriptor,
   KLineAdjustment,
@@ -74,4 +75,15 @@ export function fromSymbolInfo(info: SymbolInfo): InstrumentDescriptor {
  */
 export function symbolItemForSpec(spec: SymbolSpec): InstrumentDescriptor {
   return spec.instrument
+}
+
+/** 商品元信息胶囊文本：交易所、品种类别与会话模型，缺失字段直接省略。 */
+export function formatSymbolMeta(
+  symbol: Pick<InstrumentDescriptor, 'exchange' | 'instrumentType' | 'marketModelId'> | undefined,
+): string {
+  if (!symbol) return ''
+  const parts = [symbol.exchange]
+  if (symbol.instrumentType !== 'unknown') parts.push(symbol.instrumentType)
+  if (symbol.marketModelId) parts.push(symbol.marketModelId)
+  return parts.join(' · ')
 }

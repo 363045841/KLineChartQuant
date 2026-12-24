@@ -6,13 +6,19 @@ import type { SettingsGroup } from '../types.js'
 const marketGroup = {
   id: 'market',
   label: '行情',
-  pages: [{ id: 'connections', label: '数据源' }, { id: 'cache', label: '缓存' }],
+  pages: [
+    { id: 'connections', label: '数据源' },
+    { id: 'cache', label: '缓存' },
+  ],
 } as const
 
 const appearanceGroup = {
   id: 'appearance',
   label: '外观',
-  pages: [{ id: 'style', label: '显示与配色' }],
+  pages: [
+    { id: 'theme', label: '主题' },
+    { id: 'colors', label: '配色' },
+  ],
 } as const
 
 const chartGroup = {
@@ -22,15 +28,17 @@ const chartGroup = {
     { id: 'main', label: '主图' },
     { id: 'shortcuts', label: '快捷键' },
     { id: 'footprint', label: '足迹图' },
-    { id: 'experimental', label: '实验性' },
   ],
 } as const
 
+const experimentGroup = {
+  id: 'experiment',
+  label: '实验',
+  pages: [{ id: 'performance', label: '性能' }],
+} as const
+
 export type AgentSettingsPageId =
-  | 'agent-provider'
-  | 'agent-tools'
-  | 'agent-interface'
-  | 'agent-web-search'
+  'agent-provider' | 'agent-tools' | 'agent-interface' | 'agent-web-search-provider'
 export type AgentSettingsGroup = SettingsGroup<AgentSettingsPageId>
 
 /** Agent 导航跟随 Agent 自身的界面语言，网络搜索作为紧随其后的独立分组。 */
@@ -48,15 +56,16 @@ export function agentSettingsGroups(text: AgentCopy): readonly AgentSettingsGrou
     {
       id: 'web-search',
       label: text.webSearch,
-      pages: [{ id: 'agent-web-search', label: 'API Key' }],
+      pages: [{ id: 'agent-web-search-provider', label: text.providerSettings }],
     },
   ]
 }
 
 export type SettingsPageId =
-  | typeof marketGroup.pages[number]['id']
-  | typeof appearanceGroup.pages[number]['id']
-  | typeof chartGroup.pages[number]['id']
+  | (typeof marketGroup.pages)[number]['id']
+  | (typeof appearanceGroup.pages)[number]['id']
+  | (typeof chartGroup.pages)[number]['id']
+  | (typeof experimentGroup.pages)[number]['id']
   | AgentSettingsPageId
 
 export const SETTINGS_NAVIGATION: InjectionKey<ReturnType<typeof useSettingsNavigation>> =
@@ -67,7 +76,7 @@ export function settingsGroups(chart: boolean, agentGroups?: readonly AgentSetti
   return [
     ...(chart ? [marketGroup] : []),
     ...(agentGroups ?? []),
-    ...(chart ? [appearanceGroup, chartGroup] : []),
+    ...(chart ? [appearanceGroup, chartGroup, experimentGroup] : []),
   ]
 }
 

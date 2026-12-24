@@ -11,7 +11,11 @@
     </div>
     <AgentProviderPage v-if="page === 'agent-provider'" :store="provider" :locale="locale" />
     <AgentToolsPage v-else-if="page === 'agent-tools'" :store="tools" :locale="locale" />
-    <AgentWebSearchPage v-else-if="page === 'agent-web-search'" :store="webSearch" :locale="locale" />
+    <AgentWebSearchProviderPage
+      v-else-if="page === 'agent-web-search-provider'"
+      :store="webSearchProvider"
+      :locale="locale"
+    />
     <SettingsCard v-else>
       <SettingsRow :label="text.language">
         <SettingsSelect :value="locale" :label="text.language" :options="AGENT_LOCALE_OPTIONS" @update="setLocale" />
@@ -33,13 +37,16 @@
   import { computed } from 'vue'
   import { AGENT_LOCALE_OPTIONS, getAgentCopy } from '../agent-copy/index.js'
   import type { useAgentSettings } from '../workspace/impl/useAgentSettings.js'
-  import AgentProviderPage from './provider/AgentProviderPage.vue'
   import AgentToolsPage from './AgentToolsPage.vue'
-  import AgentWebSearchPage from './AgentWebSearchPage.vue'
+  import AgentProviderPage from './provider/AgentProviderPage.vue'
   import { useAgentSettingsPage } from './useAgentSettingsPage.js'
+  import AgentWebSearchProviderPage from './web-search-provider/AgentWebSearchProviderPage.vue'
 
-  const props = defineProps<{ page: AgentSettingsPageId; settings: ReturnType<typeof useAgentSettings> }>()
-  const { provider, tools, webSearch, locale, collapseReasoning } = props.settings
+  const props = defineProps<{
+    page: AgentSettingsPageId
+    settings: ReturnType<typeof useAgentSettings>
+  }>()
+  const { provider, tools, webSearchProvider, locale, collapseReasoning } = props.settings
   const text = computed(() => getAgentCopy(locale.value))
   const pageError = computed(() => {
     switch (props.page) {
@@ -47,8 +54,8 @@
         return provider.errors.snapshot
       case 'agent-tools':
         return tools.error
-      case 'agent-web-search':
-        return webSearch.snapshotError
+      case 'agent-web-search-provider':
+        return webSearchProvider.snapshotError
       default:
         return null
     }

@@ -1,6 +1,7 @@
 <!--
-  通用搜索输入框：统一搜索图标、输入控件与清空按钮的样式与交互。
-  仅承载受控输入本身；宽度、聚焦时机等布局与业务逻辑由调用方决定。
+  通用搜索输入框：统一搜索图标、输入控件、清空按钮与框内行尾操作。
+  搜索框外框始终由所在列决定宽度；行内操作通过 actions 插槽放在外框右侧，不参与外部布局挤压。
+  宽度、聚焦时机等布局与业务逻辑由调用方决定。
 -->
 <template>
   <div class="search-field" :class="[`search-field--${variant}`, { 'search-field--disabled': disabled }]">
@@ -28,6 +29,7 @@
     >
       <IconX aria-hidden="true" />
     </button>
+    <span v-if="$slots.actions" class="search-field__actions"><slot name="actions" /></span>
   </div>
 </template>
 
@@ -180,5 +182,16 @@
   .search-field__clear svg {
     width: var(--search-field-clear-icon-size, 13px);
     height: var(--search-field-clear-icon-size, 13px);
+  }
+
+  .search-field__actions {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: var(--klc-space-4, 4px);
+  }
+
+  .search-field__actions:empty {
+    display: none;
   }
 </style>

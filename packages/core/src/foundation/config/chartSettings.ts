@@ -241,7 +241,7 @@ export const DEFAULT_SETTINGS = [
     label: 'K 线密度',
     kind: 'select',
     default: KLINE_DENSITY.Standard,
-    group: 'style',
+    group: 'main',
     options: [
       { value: KLINE_DENSITY.Compact, label: '紧凑' },
       { value: KLINE_DENSITY.Standard, label: '标准' },
@@ -254,14 +254,14 @@ export const DEFAULT_SETTINGS = [
     label: '交易日间隔',
     kind: 'boolean',
     default: true,
-    group: 'style',
+    group: 'main',
   },
   {
     path: 'isAsiaMarket',
     label: '亚洲市场颜色（红涨绿跌）',
     kind: 'boolean',
     default: false,
-    group: 'style',
+    group: 'main',
   },
   {
     path: 'rendererBackend',
@@ -292,7 +292,7 @@ export const DEFAULT_SETTINGS = [
     label: 'Canvas 性能分析插桩',
     kind: 'boolean',
     default: false,
-    group: 'experimental',
+    group: 'performance',
   },
   {
     path: 'marketDataCacheMaxMiB',

@@ -36,6 +36,12 @@ export interface AgentProvider {
   enabledModels: AgentProviderModel[]
 }
 
+/** 一个已保存凭据的网络搜索提供商。 */
+export interface AgentWebSearchProvider {
+  id: string
+  apiKey: string
+}
+
 /** 宿主设置文档；唯一事实来源。 */
 export interface AgentSettingsDocument {
   version: number
@@ -45,7 +51,8 @@ export interface AgentSettingsDocument {
   /** 全局选中的模型；由 providerId + modelId 唯一标识。 */
   selectedModel?: ProviderModelSelection
   disabledTools: string[]
-  exaApiKey?: string
+  /** 网络搜索提供商凭据；仅存宿主文档，密钥永不出宿主。 */
+  webSearchProviders: AgentWebSearchProvider[]
 }
 
 /** 设置文档的持久化端口；`read` 在从未写入时返回 null。 */

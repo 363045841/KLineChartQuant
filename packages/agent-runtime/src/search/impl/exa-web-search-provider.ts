@@ -4,8 +4,15 @@
 // keyless 只开在托管 MCP 这一侧，所以这里只有一个传输实现：
 // 一次 stateless 的 tools/call，自有 Key 只是多一个 x-api-key 头。
 import { AgentRuntimeError } from '../../contracts/errors.js'
-import { DEFAULT_WEB_SEARCH_LIMIT } from '../types.js'
 import type { WebSearchProvider, WebSearchRequest, WebSearchSource } from '../types.js'
+import { DEFAULT_WEB_SEARCH_LIMIT } from '../types.js'
+
+/** Exa 网络搜索提供商目录元数据；设置页按该定义展示与迁移旧配置。 */
+export const EXA_WEB_SEARCH_PROVIDER = {
+  id: 'exa',
+  name: 'EXA',
+  apiKeyUrl: 'https://dashboard.exa.ai/api-keys',
+} as const
 
 /** Exa 托管 MCP 端点；免费额度与自有额度都走这里。 */
 const EXA_MCP_URL = 'https://mcp.exa.ai/mcp'
@@ -133,7 +140,9 @@ function upstreamFailure(raw: string): AgentRuntimeError {
 
 /** 读取 JSON-RPC 层错误；限流只以文本形式出现，是唯一可按内容分类的失败。 */
 function rpcFailure(message: string, hasApiKey: boolean): AgentRuntimeError {
-  return /rate\s*limit/i.test(message) ? exaFailure(429, hasApiKey, message) : upstreamFailure(message)
+  return /rate\s*limit/i.test(message)
+    ? exaFailure(429, hasApiKey, message)
+    : upstreamFailure(message)
 }
 
 /** 读取工具级错误；Key 无效时 HTTP 仍是 200，状态码只写在正文开头。 */
@@ -192,7 +201,10 @@ function parseSources(text: string): WebSearchSource[] {
         const value = line.slice(PUBLISHED_PREFIX.length).trim()
         if (value.length > 0 && value !== UNKNOWN_PUBLISHED) publishedAt = value
       } else if (line.startsWith(HIGHLIGHTS_PREFIX)) {
-        snippet = lines.slice(index + 1).join('\n').trim()
+        snippet = lines
+          .slice(index + 1)
+          .join('\n')
+          .trim()
         break
       }
     }
