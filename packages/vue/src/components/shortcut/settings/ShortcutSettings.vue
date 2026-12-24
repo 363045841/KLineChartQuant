@@ -31,11 +31,11 @@
     type CommandRegistry,
     primaryShortcut,
   } from '@363045841yyt/klinechart-core'
+  import BaseEmptyState from '@vue-src/components/common/feedback/BaseEmptyState.vue'
   import { CHART_COMMAND_ICONS } from '@vue-src/composables/commands/chartCommands.js'
   import { comboFromEvent } from '@vue-src/composables/commands/keyCombo.js'
   import { injectCommands, useCommandList } from '@vue-src/composables/commands/useCommands.js'
   import { computed, nextTick, reactive, ref, watch } from 'vue'
-  import BaseEmptyState from '@vue-src/components/common/feedback/BaseEmptyState.vue'
   import ShortcutSettingsRow from './ShortcutSettingsRow.vue'
 
   const props = defineProps<{ registry?: CommandRegistry | null }>()
@@ -130,14 +130,7 @@
 
   .shortcut-settings__error {
     margin: 4px 0 0;
-    padding-inline: var(--base-modal-content-inset);
-    color: var(--klc-color-ui-muted);
     font-size: 12px;
-  }
-
-  /* 正文贴边时空态也要留在安全区内。 */
-  .shortcut-settings {
-    --base-empty-state-inline-padding: var(--base-modal-content-inset);
   }
 
   .shortcut-settings__list {

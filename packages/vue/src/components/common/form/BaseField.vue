@@ -1,7 +1,10 @@
-<!-- 统一字段排版与可访问关联。默认插槽把 controlAttrs 绑定到实际表单控件。 -->
+<!-- 统一字段排版与可访问关联：默认插槽把 controlAttrs 绑定到实际表单控件。 -->
 <template>
   <div class="base-field">
-    <label class="base-field__label" :for="id">{{ label }}</label>
+    <div class="base-field__label-row">
+      <label class="base-field__label" :for="id">{{ label }}</label>
+      <slot name="label-action" />
+    </div>
     <slot :control-attrs="controlAttrs" />
     <span v-if="hint" :id="hintId" class="base-field__hint">{{ hint }}</span>
     <span v-if="error" :id="errorId" class="base-field__error" role="alert">{{ error }}</span>
@@ -18,7 +21,8 @@
   const errorId = `${id}-error`
   const controlAttrs = computed(() => ({
     id,
-    'aria-describedby': [props.hint && hintId, props.error && errorId].filter(Boolean).join(' ') || undefined,
+    'aria-describedby':
+      [props.hint && hintId, props.error && errorId].filter(Boolean).join(' ') || undefined,
     'aria-invalid': props.error ? true : undefined,
   }))
 </script>
@@ -28,6 +32,14 @@
     display: flex;
     flex-direction: column;
     gap: var(--klc-space-8, 8px);
+    min-width: 0;
+  }
+
+  .base-field__label-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--klc-space-4, 4px) var(--klc-space-8, 8px);
     min-width: 0;
   }
 

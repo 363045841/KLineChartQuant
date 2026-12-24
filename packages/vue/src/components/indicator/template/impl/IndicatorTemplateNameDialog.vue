@@ -26,7 +26,7 @@
         <p v-if="indicators.length === 0" class="template-name__empty">当前图表没有指标</p>
         <p v-else-if="visibleIndicators.length === 0" class="template-name__empty">未选择指标</p>
         <div v-else class="template-name__chips">
-          <BaseChip size="md"
+          <BaseChip
             v-for="entry in visibleIndicators"
             :key="entry.id"
             removable

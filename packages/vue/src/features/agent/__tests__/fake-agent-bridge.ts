@@ -17,10 +17,10 @@ import type {
   ProviderCatalogView,
   ProviderSnapshot,
   RunFailureReason,
-  WebSearchSnapshot,
   StartRunInput,
   ToolCall,
   TranscriptItem,
+  WebSearchProviderSnapshot,
 } from '../agent-contracts.js'
 import { AGENT_UI_PROTOCOL_VERSION } from '../agent-contracts.js'
 
@@ -206,12 +206,12 @@ export class FakeAgentBridge implements AgentClient {
     return unsupportedProviderCommand('setReasoningEffort')
   }
 
-  readWebSearch(): Promise<WebSearchSnapshot> {
-    return unsupportedProviderCommand('readWebSearch')
+  async readWebSearchProvider(): Promise<WebSearchProviderSnapshot> {
+    return { providers: [] }
   }
 
-  saveExaKey(): Promise<WebSearchSnapshot> {
-    return unsupportedProviderCommand('saveExaKey')
+  async saveWebSearchProviderApiKey(): Promise<WebSearchProviderSnapshot> {
+    return { providers: [] }
   }
 
   async listTools() {
@@ -220,10 +220,6 @@ export class FakeAgentBridge implements AgentClient {
 
   async setToolEnabled(): Promise<void> {
     return undefined
-  }
-
-  async debugTool() {
-    return { content: '', summary: '' }
   }
 
   subscribe(listener: (event: AgentWorkspaceEvent) => void): () => void {

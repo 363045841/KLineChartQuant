@@ -116,16 +116,6 @@ describe('transport wiring', () => {
     fail?.(new AgentRuntimeError('ABORTED', 'The Agent transport is gone.'))
     await expect(pending).rejects.toMatchObject({ code: 'ABORTED' })
   })
-
-  it('rejects a payload that cannot cross the thread boundary', async () => {
-    const pair = await createHostClient()
-    const proxyInput = new Proxy({}, {})
-    await expect(pair.client.debugTool('web_search', proxyInput)).rejects.toMatchObject({
-      code: 'INVALID_PAYLOAD',
-      message: 'The request could not be serialized for the Agent host.',
-    })
-    await pair.dispose()
-  })
 })
 
 describe('AgentHost tool state', () => {

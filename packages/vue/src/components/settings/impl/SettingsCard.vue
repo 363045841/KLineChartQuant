@@ -5,6 +5,8 @@
 
 <style scoped>
   .settings-card {
+    --settings-row-inset: var(--klc-space-12);
+
     min-width: 0;
     container-type: inline-size;
     border: 1px solid var(--klc-color-ui-border);
@@ -14,5 +16,11 @@
 
   .settings-card > :slotted(*) + :slotted(*) {
     border-top: 1px solid var(--klc-color-ui-border);
+  }
+
+  @media (max-width: 640px) {
+    .settings-card {
+      --settings-row-inset: var(--klc-space-8);
+    }
   }
 </style>

@@ -11,8 +11,8 @@ import { AgentRuntimeError } from '../contracts/errors.js'
 import type { ProviderAdmin, ProviderSnapshot } from '../contracts/provider.js'
 import { AgentHost } from '../host/impl/agent-host.js'
 import { AgentSettingsStore } from '../host/impl/agent-settings.js'
-import type { AgentSettingsStorage } from '../host/settings.js'
 import type { AgentClientMessage, AgentHostMessage } from '../host/protocol.js'
+import type { AgentSettingsStorage } from '../host/settings.js'
 import type { ProviderDiagnostic, ProviderRuntime } from '../provider-openai-compatible/types.js'
 import { createMemoryRuntimeSessions } from './memory-sessions.js'
 
@@ -136,9 +136,10 @@ export function providerSettingsDocument(
   overrides: { models?: readonly { id: string; name: string }[] } = {},
 ): unknown {
   return {
-    version: 4,
+    version: 6,
     revision: 1,
     disabledTools: [],
+    webSearchProviders: [],
     providers: [
       {
         id: 'pf_main',

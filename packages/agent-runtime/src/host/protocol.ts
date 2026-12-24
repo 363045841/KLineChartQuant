@@ -15,11 +15,9 @@ import type {
   ProviderReasoningEffort,
   ProviderSnapshot,
 } from '../contracts/provider.js'
-import type { WebSearchSnapshot } from '../contracts/web-search.js'
 import type {
   AgentErrorView,
   AgentSessionView,
-  AgentToolDebugResult,
   AgentToolView,
   AgentTranscriptView,
   AgentWorkspaceEvent,
@@ -30,10 +28,11 @@ import type {
   QuestionOptionView,
   StartRunInput,
 } from '../contracts/ui.js'
+import type { WebSearchProviderSnapshot } from '../contracts/web-search.js'
 import type { RuntimeToolResult, ToolEffect } from '../pi/types.js'
 
 /** 线上协议版本；消息与语义同时变化时才递增。 */
-export const AGENT_HOST_PROTOCOL_VERSION = 3 as const
+export const AGENT_HOST_PROTOCOL_VERSION = 4 as const
 
 /**
  * 图表工具的可序列化描述。
@@ -115,8 +114,11 @@ export interface AgentHostMethods {
     params: { effort: ProviderReasoningEffort | undefined }
     result: ProviderSnapshot
   }
-  'webSearch.snapshot': { params: undefined; result: WebSearchSnapshot }
-  'webSearch.exaKey': { params: { apiKey: string }; result: WebSearchSnapshot }
+  'webSearchProvider.snapshot': { params: undefined; result: WebSearchProviderSnapshot }
+  'webSearchProvider.apiKey': {
+    params: { providerId: string; apiKey: string }
+    result: WebSearchProviderSnapshot
+  }
 
   /** 宿主侧工具（Web 搜索、提问）的状态；页面再与本地图表工具合并成完整列表。 */
   'tools.list': { params: undefined; result: AgentHostToolState }
@@ -124,7 +126,6 @@ export interface AgentHostMethods {
     params: { name: string; enabled: boolean }
     result: undefined
   }
-  'tools.debug': { params: { name: string; input: unknown }; result: AgentToolDebugResult }
 
   /** 把旧版 LocalStorage 文档一次性导入宿主存储；宿主只接受一次。 */
   'settings.importLegacy': { params: { document: unknown }; result: undefined }
@@ -191,9 +192,7 @@ export interface AgentCallCancelNotification {
 }
 
 export type AgentHostToClientNotification =
-  | AgentEventNotification
-  | AgentQuestionDismissNotification
-  | AgentCallCancelNotification
+  AgentEventNotification | AgentQuestionDismissNotification | AgentCallCancelNotification
 
 /** 页面发给宿主的请求信封。 */
 export type AgentHostRequest<K extends AgentHostMethodName = AgentHostMethodName> = {
@@ -250,9 +249,7 @@ export type AgentClientResponse =
 
 /** 页面收到的全部宿主消息。 */
 export type AgentHostMessage =
-  | AgentHostResponse
-  | AgentClientRequest
-  | AgentHostToClientNotification
+  AgentHostResponse | AgentClientRequest | AgentHostToClientNotification
 
 /** 宿主收到的全部页面消息。 */
 export type AgentClientMessage = AgentHostRequest | AgentClientResponse | AgentDetachNotification

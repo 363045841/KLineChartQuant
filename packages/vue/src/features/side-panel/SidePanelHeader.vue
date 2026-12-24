@@ -4,7 +4,7 @@
     <div class="side-panel-header__content">
       <slot>
         <h2 class="side-panel-header__title">{{ title }}</h2>
-        <span v-if="count !== undefined && count > 0" class="side-panel-header__count">{{ count }}</span>
+        <BaseChip v-if="count !== undefined && count > 0">{{ count }}</BaseChip>
       </slot>
     </div>
     <div v-if="$slots.actions" class="side-panel-header__actions">
@@ -14,6 +14,8 @@
 </template>
 
 <script setup lang="ts">
+  import BaseChip from '@vue-src/components/common/BaseChip.vue'
+
   defineProps<{ title?: string; count?: number }>()
 </script>
 
@@ -50,16 +52,5 @@
     display: flex;
     align-items: center;
     gap: var(--klc-space-2, 2px);
-  }
-
-  .side-panel-header__count {
-    min-width: 18px;
-    padding: 0 var(--klc-space-4, 4px);
-    border-radius: var(--klc-radius-full, 9999px);
-    background: var(--klc-color-ui-control-background);
-    color: var(--klc-color-ui-muted);
-    font-size: var(--klc-text-label-12-font-size);
-    line-height: 16px;
-    text-align: center;
   }
 </style>

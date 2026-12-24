@@ -1,30 +1,31 @@
 <!-- 提供商模型区：目录搜索、刷新、模型启用开关与离线标记。 -->
 <template>
-  <div class="provider-models">
-    <div class="provider-models__toolbar">
-      <SearchField
-        v-model="search"
-        :placeholder="text.modelSearchPlaceholder"
-        :aria-label="text.modelSearchPlaceholder"
-      />
-      <BaseIconButton
-        :label="text.refreshModels"
-        :disabled="refreshDisabled"
-        @click="emit('refresh')"
-      >
-        <IconRefresh :class="{ 'klc-spin': loading }" aria-hidden="true" />
-      </BaseIconButton>
-    </div>
-    <p v-if="catalogError" class="provider-models__error" role="alert">
+  <div class="settings-list">
+    <SearchField
+      v-model="search"
+      :placeholder="text.modelSearchPlaceholder"
+      :aria-label="text.modelSearchPlaceholder"
+    >
+      <template #actions>
+        <BaseIconButton
+          :label="text.refreshModels"
+          :disabled="refreshDisabled"
+          @click="emit('refresh')"
+        >
+          <IconRefresh :class="{ 'klc-spin': loading }" aria-hidden="true" />
+        </BaseIconButton>
+      </template>
+    </SearchField>
+    <p v-if="catalogError" class="settings-list__error" role="alert">
       {{ catalogError.message }}
     </p>
-    <p v-if="modelsError" class="provider-models__error" role="alert">
+    <p v-if="modelsError" class="settings-list__error" role="alert">
       {{ modelsError.message }}
     </p>
-    <p v-if="rows.length === 0" class="provider-models__empty" role="status">
+    <p v-if="rows.length === 0" class="settings-list__empty" role="status">
       {{ search.trim() ? text.noModelsMatch : text.noModels }}
     </p>
-    <ul v-else class="provider-models__list">
+    <ul v-else class="settings-list__items">
       <ProviderModelRow
         v-for="row in rows"
         :key="row.model.id"
@@ -51,6 +52,7 @@
     type ProviderCatalogState,
     providerModelBusyKey,
   } from '@vue-src/features/agent/browser-agent/provider-settings/types.js'
+  import '@vue-src/components/settings/impl/settings-list.css'
   import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
   import SearchField from '@vue-src/components/common/form/SearchField.vue'
   import { IconRefresh } from '@vue-src/icons/index.js'
@@ -84,40 +86,4 @@
   )
 </script>
 
-<style scoped>
-  .provider-models {
-    display: grid;
-    gap: var(--klc-space-8);
-    min-inline-size: 0;
-  }
 
-  .provider-models__toolbar {
-    display: flex;
-    align-items: center;
-    gap: var(--klc-space-8);
-  }
-
-  .provider-models__toolbar > :first-child {
-    flex: 1 1 auto;
-  }
-
-  .provider-models__list {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .provider-models__empty {
-    margin: 0;
-    padding-block: var(--klc-space-8);
-    color: var(--klc-color-ui-muted);
-    font-size: var(--klc-text-12-font-size);
-  }
-
-  .provider-models__error {
-    margin: 0;
-    color: var(--klc-color-ui-danger-text);
-    font-size: var(--klc-text-12-font-size);
-    overflow-wrap: anywhere;
-  }
-</style>

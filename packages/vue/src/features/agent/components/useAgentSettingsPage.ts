@@ -1,12 +1,18 @@
-// 进入 Agent 设置页时按需加载对应设置域，离开时释放未提交凭据草稿。
-import { onMounted, onScopeDispose, shallowRef } from 'vue'
+// 进入 Agent 设置页时按需加载对应设置域，离开时清理页面级错误状态。
+
 import type { AgentSettingsPageId } from '@vue-src/components/settings/impl/useSettingsNavigation.js'
+import { onMounted, onScopeDispose, shallowRef } from 'vue'
 import { toAgentErrorView } from '../agent-error-view.js'
 import type { useAgentSettings } from '../workspace/impl/useAgentSettings.js'
 
 /** 从同一 Agent 客户端加载当前子页的设置，提供显式加载和失败状态。 */
-export function useAgentSettingsPage(page: AgentSettingsPageId, settings: ReturnType<typeof useAgentSettings>) {
-  const state = shallowRef<{ phase: 'loading' | 'ready' } | { phase: 'error'; message: string }>({ phase: 'loading' })
+export function useAgentSettingsPage(
+  page: AgentSettingsPageId,
+  settings: ReturnType<typeof useAgentSettings>,
+) {
+  const state = shallowRef<{ phase: 'loading' | 'ready' } | { phase: 'error'; message: string }>({
+    phase: 'loading',
+  })
   let disposed = false
 
   /** 获取子页所需的宿主数据，界面偏好直接读取本地状态。 */
@@ -21,7 +27,7 @@ export function useAgentSettingsPage(page: AgentSettingsPageId, settings: Return
       if (disposed) return
       if (page === 'agent-provider') await settings.provider.load()
       else if (page === 'agent-tools') await settings.tools.loadTools()
-      else await settings.webSearch.load()
+      else if (page === 'agent-web-search-provider') await settings.webSearchProvider.load()
       if (!disposed) state.value = { phase: 'ready' }
     } catch (error) {
       if (!disposed) state.value = { phase: 'error', message: toAgentErrorView(error).message }
@@ -31,7 +37,6 @@ export function useAgentSettingsPage(page: AgentSettingsPageId, settings: Return
   onMounted(load)
   onScopeDispose(() => {
     disposed = true
-    if (page === 'agent-web-search') settings.webSearch.clearDraft()
     if (page === 'agent-tools') settings.tools.clearError()
   })
 

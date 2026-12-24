@@ -6,9 +6,9 @@ import type {
   TranscriptItem,
 } from '@earendil-works/pi-durable'
 import type { ProviderAdmin } from './provider.js'
-import type { WebSearchAdmin } from './web-search.js'
+import type { WebSearchProviderAdmin } from './web-search.js'
 
-export const AGENT_UI_PROTOCOL_VERSION = 7 as const
+export const AGENT_UI_PROTOCOL_VERSION = 8 as const
 
 /** Agent 正文中引用来源的稳定标记边界。 */
 export const AGENT_CITATION_MARKER_PREFIX = '[[cite:'
@@ -61,12 +61,6 @@ export interface AgentToolView {
   enabled: boolean
 }
 
-/** 工具管理页手动执行一次工具后的可展示结果。 */
-export interface AgentToolDebugResult {
-  content: string
-  summary: string
-}
-
 /** Ask Question 卡片的一个可选项。 */
 export interface QuestionOptionView {
   /** 机器可读的唯一值；作为答复回传给模型，必须在同一提问内唯一。 */
@@ -100,12 +94,7 @@ export interface AgentContextObject {
 
 /** 可安全跨 UI、Bridge 与 Provider 传递的上下文值。 */
 export type AgentContextValue =
-  | null
-  | boolean
-  | number
-  | string
-  | ReadonlyArray<AgentContextValue>
-  | AgentContextObject
+  null | boolean | number | string | ReadonlyArray<AgentContextValue> | AgentContextObject
 
 /** 单个运行上下文；kind 用于让模型和运行时识别上下文语义。 */
 export interface AgentContextItem<
@@ -300,7 +289,6 @@ export interface AgentBridgeClient {
   fillGap(sessionId: string, after: EntryId, upTo: EntryId): Promise<AgentTranscriptView>
   listTools(): Promise<AgentToolView[]>
   setToolEnabled(name: string, enabled: boolean): Promise<void>
-  debugTool(name: string, input: unknown): Promise<AgentToolDebugResult>
   createSession(): Promise<AgentSessionView>
   renameSession(sessionId: string, title: string): Promise<void>
   deleteSession(sessionId: string): Promise<void>
@@ -332,4 +320,4 @@ export type AgentHostClientApi = Omit<
 }
 
 /** 页面消费的完整 Agent 客户端：会话/运行桥 + Provider 与网络搜索管理。 */
-export interface AgentClient extends AgentBridgeClient, ProviderAdmin, WebSearchAdmin {}
+export interface AgentClient extends AgentBridgeClient, ProviderAdmin, WebSearchProviderAdmin {}

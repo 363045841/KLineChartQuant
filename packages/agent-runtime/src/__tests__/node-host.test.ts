@@ -52,7 +52,13 @@ describe('createFileAgentSettingsStorage', () => {
       const storage = createFileAgentSettingsStorage(join(directory, 'settings.json'))
       expect(await storage.read()).toBeNull()
 
-      const document = { version: 4, revision: 1, providers: [], disabledTools: [] }
+      const document = {
+        version: 6,
+        revision: 1,
+        providers: [],
+        disabledTools: [],
+        webSearchProviders: [],
+      }
       await storage.write(document)
 
       expect(await storage.read()).toEqual(document)

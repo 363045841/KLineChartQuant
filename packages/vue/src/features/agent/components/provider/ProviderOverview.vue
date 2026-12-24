@@ -8,14 +8,14 @@
       :aria-label="text.providerSearchPlaceholder"
       @update:model-value="emit('update:search', $event)"
     />
-    <div class="provider-overview__grid">
+    <BaseOverviewGrid>
       <button
         v-if="!search.trim()"
         type="button"
         class="provider-add-card"
         @click="emit('create')"
       >
-        <span class="provider-add-card__icon provider-inset-surface">
+        <span class="provider-add-card__icon base-inset-surface">
           <IconPlus aria-hidden="true" />
         </span>
         <span class="provider-add-card__title">{{ text.addProvider }}</span>
@@ -29,7 +29,7 @@
         :locale="locale"
         @open="emit('open', $event)"
       />
-    </div>
+    </BaseOverviewGrid>
     <p v-if="providers.length === 0 && search.trim()" class="provider-overview__empty" role="status">
       {{ text.noProvidersMatch }}
     </p>
@@ -37,16 +37,17 @@
 </template>
 
 <script setup lang="ts">
+  import BaseOverviewGrid from '@vue-src/components/common/card/BaseOverviewGrid.vue'
+  import SearchField from '@vue-src/components/common/form/SearchField.vue'
   import type { ProviderView } from '@vue-src/features/agent/agent-contracts.js'
   import { type AgentLocale, getAgentCopy } from '@vue-src/features/agent/agent-copy/index.js'
   import {
-    providerAvailableModelCount,
     type ProviderCatalogState,
+    providerAvailableModelCount,
   } from '@vue-src/features/agent/browser-agent/provider-settings/types.js'
-  import SearchField from '@vue-src/components/common/form/SearchField.vue'
+  import '@vue-src/components/common/inset-surface.css'
   import { IconPlus } from '@vue-src/icons/index.js'
   import { computed } from 'vue'
-  import './provider-surface.css'
   import ProviderCard from './ProviderCard.vue'
 
   const props = defineProps<{
@@ -68,17 +69,10 @@
     display: grid;
     gap: var(--klc-space-12);
     min-inline-size: 0;
-    container-type: inline-size;
   }
 
   .provider-overview__search {
     width: 100%;
-  }
-
-  .provider-overview__grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--klc-space-12);
   }
 
   .provider-add-card {
@@ -141,17 +135,5 @@
     color: var(--klc-color-ui-muted);
     font-size: var(--klc-text-12-font-size);
     text-align: center;
-  }
-
-  @container (max-width: 620px) {
-    .provider-overview__grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-
-  @container (max-width: 380px) {
-    .provider-overview__grid {
-      grid-template-columns: minmax(0, 1fr);
-    }
   }
 </style>

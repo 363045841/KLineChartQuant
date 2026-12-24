@@ -1,0 +1,37 @@
+/* 网络代理编辑器的共享反馈与状态文本样式：折叠状态行与 ready 表单反馈共用。 */
+.source-network__feedback {
+  min-width: 0;
+}
+
+.source-network__state,
+.source-network__message {
+  margin: 0;
+  color: var(--klc-color-ui-muted);
+  font-size: var(--klc-text-12-font-size);
+  line-height: var(--klc-text-12-line-height);
+  overflow-wrap: anywhere;
+}
+
+.source-network__state--error,
+.source-network__message--error {
+  color: var(--klc-color-ui-danger);
+}
+
+.source-network__result {
+  --source-network-dot-size: 4px;
+
+  display: inline-flex;
+  align-items: center;
+  gap: var(--klc-space-4);
+  color: var(--klc-color-ui-success);
+  font-size: var(--klc-text-12-font-size);
+  line-height: var(--klc-text-12-line-height);
+}
+
+.source-network__dot {
+  flex: 0 0 auto;
+  width: var(--source-network-dot-size);
+  height: var(--source-network-dot-size);
+  border-radius: var(--klc-radius-full);
+  background: currentColor;
+}

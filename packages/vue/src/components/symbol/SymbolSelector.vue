@@ -97,7 +97,7 @@
                   <span class="symbol-list__desc">{{ item.name }}</span>
                 </span>
               </span>
-              <SymbolMetaBadge :symbol="item" />
+              <BaseChip v-if="formatSymbolMeta(item)" mono>{{ formatSymbolMeta(item) }}</BaseChip>
             </button>
             <BaseTooltip
               v-if="showWatchlistAction && !watchlistKeys.has(symbolIdentityKey(item))"
@@ -125,6 +125,7 @@
   import './symbol-list.css'
   import '@vue-src/components/common/list-text.css'
 
+  import BaseChip from '@vue-src/components/common/BaseChip.vue'
   import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
   import LoadingSpinner from '@vue-src/components/common/feedback/LoadingSpinner.vue'
   import SelectionField from '@vue-src/components/common/form/SelectionField.vue'
@@ -132,6 +133,7 @@
   import SlidingHighlight from '@vue-src/components/common/SlidingHighlight.vue'
   import BaseTabs from '@vue-src/components/common/tabs/BaseTabs.vue'
   import type { AggregationSourceDefinition } from '@vue-src/composables/market/useAggregationSources.js'
+  import { formatSymbolMeta } from '@vue-src/composables/symbol/symbolSpec.js'
   import {
     type SearchableSymbol,
     type SymbolSearchFn,
@@ -145,7 +147,6 @@
   } from '@vue-src/icons/index.js'
   import { computed, ref, watch } from 'vue'
   import SymbolAvatar from './logo/SymbolAvatar.vue'
-  import SymbolMetaBadge from './SymbolMetaBadge.vue'
   import SymbolSearchDialog from './SymbolSearchDialog.vue'
   import SymbolSearchEmpty from './SymbolSearchEmpty.vue'
 

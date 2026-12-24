@@ -18,10 +18,8 @@ import type {
   ProviderModelView,
   ProviderReasoningEffort,
 } from '../contracts/provider.js'
-import type { WebSearchAdmin } from '../contracts/web-search.js'
 import type {
   AgentHostClientApi,
-  AgentToolDebugResult,
   AgentToolView,
   AgentWorkspaceEvent,
   BranchMessageInput,
@@ -32,6 +30,7 @@ import type {
   StartRunInput,
 } from '../contracts/ui.js'
 import { AGENT_UI_PROTOCOL_VERSION } from '../contracts/ui.js'
+import type { WebSearchProviderAdmin } from '../contracts/web-search.js'
 import {
   AGENT_HOST_PROTOCOL_VERSION,
   type AgentClientRequest,
@@ -57,7 +56,7 @@ interface PendingQuestion {
 }
 
 /** 宿主客户端：实现 UI 需要的桥接口，同时处理宿主回路由的页面能力请求。 */
-export type AgentHostClient = AgentHostClientApi & ProviderAdmin & WebSearchAdmin
+export type AgentHostClient = AgentHostClientApi & ProviderAdmin & WebSearchProviderAdmin
 
 /** 创建客户端所需的依赖。 */
 export interface AgentHostClientOptions {
@@ -330,8 +329,9 @@ export function createAgentHostClient(options: AgentHostClientOptions): AgentHos
       call('provider.model.select', { providerId, modelId }),
     setReasoningEffort: (effort: ProviderReasoningEffort | undefined) =>
       call('provider.reasoningEffort', { effort }),
-    readWebSearch: () => call('webSearch.snapshot', undefined),
-    saveExaKey: (apiKey: string) => call('webSearch.exaKey', { apiKey }),
+    readWebSearchProvider: () => call('webSearchProvider.snapshot', undefined),
+    saveWebSearchProviderApiKey: (providerId: string, apiKey: string) =>
+      call('webSearchProvider.apiKey', { providerId, apiKey }),
 
     /** 图表工具与宿主工具合并成一份可配置清单。 */
     async listTools(): Promise<AgentToolView[]> {
@@ -348,19 +348,6 @@ export function createAgentHostClient(options: AgentHostClientOptions): AgentHos
     /** 工具启用状态由宿主持久化为禁用集合。 */
     async setToolEnabled(name: string, enabled: boolean): Promise<void> {
       await call('tools.setEnabled', { name, enabled })
-    },
-
-    /** 图表工具在页面执行，宿主工具回宿主执行。 */
-    async debugTool(name: string, input: unknown): Promise<AgentToolDebugResult> {
-      const isChartTool = options.toolHost.metadata().some((tool) => tool.name === name)
-      if (!isChartTool) return call('tools.debug', { name, input })
-      const result = await executeChartTool(name, input, {
-        sessionId: 'debug',
-        runId: `debug:${createId()}`,
-        toolCallId: `debug:${createId()}`,
-        signal: new AbortController().signal,
-      })
-      return { content: result.content, summary: result.summary }
     },
 
     answerQuestion(questionId: string, answer: QuestionAnswerView): Promise<void> {

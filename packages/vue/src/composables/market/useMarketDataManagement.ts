@@ -1,61 +1,22 @@
 /**
- * 行情数据源管理视图模型：把注册表、健康状态和本地表单输入收敛为连接视图与显式动作。
- * 地址在 change 边界直接提交；失败时保留输入值用于修正，成功后不维护输入副本。
+ * 行情数据源数据层：把注册表、健康状态和地址表单输入投影为完整连接视图与显式动作。
+ * 视图投影在顶层完成判别、标题、状态和地址形态；页面与组件只消费结果，不做兜底。
  */
 import type {
   MarketConnection,
   MarketDataProvider,
   MarketProviderHealth,
 } from '@363045841yyt/klinechart-core/market-data'
-import {
-  supportsLiveBars,
-  supportsTimeShare,
-} from '@363045841yyt/klinechart-core/market-data'
+import { supportsLiveBars, supportsTimeShare } from '@363045841yyt/klinechart-core/market-data'
 import { coreSignalToVueRef } from '@vue-src/utils/signalBridge.js'
 import { computed, ref } from 'vue'
+import type {
+  MarketConnectionAddressView,
+  MarketConnectionView,
+  MarketProviderStatus,
+  MarketProviderView,
+} from './types.js'
 import { useMarketDataContext } from './useMarketDataContext.js'
-
-/** Provider 健康状态的展示色调。 */
-export type MarketProviderStatusTone = 'online' | 'warning' | 'offline' | 'checking'
-
-/** Provider 行的健康状态文案与色调。 */
-export interface MarketProviderStatus {
-  label: string
-  tone: MarketProviderStatusTone
-}
-
-/** 单个 Provider 的展示模型；模板只消费该结构。 */
-export interface MarketProviderView {
-  id: string
-  name: string
-  description: string
-  enabled: boolean
-  status: MarketProviderStatus
-  badges: string[]
-}
-
-/** 连接地址行：可编辑输入与宿主只读展示是互斥形态。 */
-export type MarketConnectionAddressView =
-  | {
-      kind: 'editable'
-      value: string
-      placeholder: string
-      error: string
-    }
-  | {
-      kind: 'readonly'
-      value: string
-    }
-
-/** 一个连接区及其 Provider 列表；连接是地址、代理和策略提交的共同边界。 */
-export interface MarketConnectionView {
-  id: string
-  title: string
-  shared: boolean
-  networkConfigurable: boolean
-  address: MarketConnectionAddressView | null
-  providers: MarketProviderView[]
-}
 
 /** 错误对象的可读消息。 */
 function errorMessage(error: unknown): string {
@@ -75,7 +36,7 @@ function statusOf(entry: MarketProviderHealth | undefined): MarketProviderStatus
 function badgesOf(
   provider: MarketDataProvider,
   observation: MarketProviderHealth | undefined,
-): string[] {
+): readonly string[] {
   const view = { source: observation?.capabilities ?? provider.source.capabilities }
   const badges: string[] = []
   if (provider.catalog) badges.push('搜索')
@@ -102,7 +63,7 @@ function addressOf(
   }
 }
 
-/** 按连接分组 Provider，并统一控制搜索和行情获取的启用状态。 */
+/** 按连接分组 Provider，并把地址输入与动作收敛为完整视图模型。 */
 export function useMarketDataManagement() {
   const context = useMarketDataContext()
   const state = coreSignalToVueRef(context.registry.state)
@@ -110,53 +71,45 @@ export function useMarketDataManagement() {
   // 仅保存提交失败后仍需展示的用户输入；成功提交后立即删除，展示值回落到注册表。
   const inputs = ref<Record<string, string>>({})
   const errors = ref<Record<string, string>>({})
-  const searchQuery = ref('')
   const refreshing = ref(false)
   let pendingRefresh: Promise<void> | undefined
 
-  /** 完整连接视图；搜索过滤只作用在 Provider 上，不改变连接配置。 */
+  /** 完整连接视图；每个成员都已在本层完成状态与形态归一化。 */
   const connections = computed<MarketConnectionView[]>(() => {
     const providers = [...state.value.providers.values()]
-    return [...state.value.connections.values()]
-      .map((connection): MarketConnectionView => {
-        const members = providers.filter(
-          (provider) => (provider.source.connectionId ?? provider.source.id) === connection.id,
-        )
+    return [...state.value.connections.values()].flatMap((connection): MarketConnectionView[] => {
+      const members = providers.filter(
+        (provider) => (provider.source.connectionId ?? provider.source.id) === connection.id,
+      )
+      if (members.length === 0) return []
+
+      const providerViews = members.map((provider): MarketProviderView => {
+        const policy = state.value.policies.get(provider.source.id)
         return {
-          id: connection.id,
-          title: members.map((provider) => provider.source.displayName).join(' / '),
-          shared: members.length > 1,
-          networkConfigurable:
-            (connection.baseUrl ?? connection.defaultBaseUrl) !== undefined,
-          address: addressOf(connection, inputs.value, errors.value),
-          providers: members.map((provider): MarketProviderView => {
-            const policy = state.value.policies.get(provider.source.id)
-            return {
-              id: provider.source.id,
-              name: provider.source.displayName,
-              description: provider.source.description ?? '',
-              enabled: policy?.enabled ?? true,
-              status: statusOf(health.value[provider.source.id]),
-              badges: badgesOf(provider, health.value[provider.source.id]),
-            }
-          }),
+          id: provider.source.id,
+          name: provider.source.displayName,
+          description: provider.source.description ?? '',
+          enabled: policy?.enabled ?? true,
+          status: statusOf(health.value[provider.source.id]),
+          badges: badgesOf(provider, health.value[provider.source.id]),
         }
       })
-      .filter((connection) => connection.providers.length > 0)
-  })
-
-  /** 搜索只过滤 Provider；没有匹配项时整组隐藏。 */
-  const filteredConnections = computed<MarketConnectionView[]>(() => {
-    const keyword = searchQuery.value.trim().toLowerCase()
-    if (!keyword) return connections.value
-    return connections.value
-      .map((connection) => ({
-        ...connection,
-        providers: connection.providers.filter((provider) =>
-          `${provider.name} ${provider.description}`.toLowerCase().includes(keyword),
-        ),
-      }))
-      .filter((connection) => connection.providers.length > 0)
+      const [firstView, ...restViews] = providerViews
+      if (!firstView) return []
+      const connectionProviders: readonly [MarketProviderView, ...MarketProviderView[]] = [
+        firstView,
+        ...restViews,
+      ]
+      return [
+        {
+          id: connection.id,
+          title: members.map((provider) => provider.source.displayName).join(' / '),
+          networkConfigurable: (connection.baseUrl ?? connection.defaultBaseUrl) !== undefined,
+          address: addressOf(connection, inputs.value, errors.value),
+          providers: connectionProviders,
+        },
+      ]
+    })
   })
 
   /** 删除已经失效的地址提交错误。 */
@@ -169,7 +122,7 @@ export function useMarketDataManagement() {
 
   /**
    * 在输入框 change 边界直接提交地址。
-   * 成功时清除本次表单输入并刷新 Provider 健康；失败时保留输入值与错误供用户修正。
+   * 成功时清除本次表单输入并刷新该连接下 Provider 健康；失败时保留输入值与错误供用户修正。
    */
   function commitAddress(id: string, value: string): void {
     const connection = connections.value.find((item) => item.id === id)
@@ -206,8 +159,6 @@ export function useMarketDataManagement() {
 
   return {
     connections,
-    filteredConnections,
-    searchQuery,
     refreshing,
     refresh,
     commitAddress,
