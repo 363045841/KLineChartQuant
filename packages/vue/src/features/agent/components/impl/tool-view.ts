@@ -1,9 +1,6 @@
 // 工具结果展示字段：从官方 details 读取宿主写入的展示元数据，不做结构转换。
-import type {
-  AgentErrorView,
-  EvidenceView,
-  JsonValue,
-} from '../../agent-contracts.js'
+import { isAgentErrorViewCode } from '@363045841yyt/klinechart-core'
+import type { AgentErrorView, EvidenceView, JsonValue } from '../../agent-contracts.js'
 
 /** 工具展示元数据，与工具扩展写入 details 的形状一致。 */
 interface ToolDetailsView {
@@ -42,11 +39,11 @@ function evidence(value: unknown): EvidenceView | undefined {
 /** 读取工具失败字段。 */
 function failure(value: unknown): AgentErrorView | undefined {
   if (!isObject(value)) return undefined
-  const code = text(value.code)
+  const rawCode = value.code
   const message = text(value.message)
-  if (!code || !message) return undefined
+  if (!isAgentErrorViewCode(rawCode) || !message) return undefined
   return {
-    code,
+    code: rawCode,
     message,
     retryable: value.retryable === true,
     ...(text(value.providerCode) ? { providerCode: text(value.providerCode) } : {}),

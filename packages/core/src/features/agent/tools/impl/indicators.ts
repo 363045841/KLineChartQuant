@@ -1,5 +1,5 @@
 /** 指标实例工具：按名称与位置定位，内部实例 ID 不进入工具契约。 */
-import { Type } from 'typebox'
+import { type Static, Type } from 'typebox'
 
 import { ToolInputValidationError } from '../../../../foundation/agent/index.js'
 import {
@@ -10,7 +10,6 @@ import {
 import type {
   ChartAgentIndicatorCommands,
   ChartAgentIndicatorDefinition,
-  ChartAgentIndicatorTarget,
   ChartAgentIndicatorView,
 } from '../../types.js'
 import type { ChartToolDefinition, ChartToolMetadata } from '../types.js'
@@ -77,17 +76,11 @@ const IndicatorsWriteParameters = Type.Object(
   { additionalProperties: false },
 )
 
-interface IndicatorsWriteInput {
-  readonly action: 'add' | 'update' | 'move' | 'remove'
-  readonly indicator?: string
-  readonly inputs?: Readonly<Record<string, unknown>>
-  readonly placement?: 'main' | 'sub'
-  readonly target?: ChartAgentIndicatorTarget
-  readonly targetRow?: number
-}
+/** 输入类型直接由 TypeBox schema 推导，避免接口与 schema 两份定义漂移。 */
+type IndicatorsWriteInput = Static<typeof IndicatorsWriteParameters>
 
 /** 各 action 接受的字段；扁平 schema 无法表达，因此分发前显式拒绝多余字段。 */
-const ALLOWED_FIELDS: Readonly<Record<string, ReadonlyArray<string>>> = {
+const ALLOWED_FIELDS: Readonly<Record<IndicatorsWriteInput['action'], ReadonlyArray<string>>> = {
   add: ['indicator', 'inputs', 'placement'],
   update: ['target', 'inputs'],
   move: ['target', 'targetRow'],

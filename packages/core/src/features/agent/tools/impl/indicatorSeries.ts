@@ -1,10 +1,6 @@
 /** 指标序列读取工具：读图上实例或按输入计算一次，返回列、行与绘图对象。 */
-import { Type } from 'typebox'
-import type {
-  ChartAgentIndicatorCommands,
-  ChartAgentIndicatorSeriesQuery,
-  ChartAgentIndicatorSeriesResult,
-} from '../../types.js'
+import { type Static, Type } from 'typebox'
+import type { ChartAgentIndicatorCommands, ChartAgentIndicatorSeriesResult } from '../../types.js'
 import { INDICATOR_SERIES_DEFAULT_LIMIT, INDICATOR_SERIES_MAX_LIMIT } from '../../types.js'
 import type { ChartToolDefinition, ChartToolMetadata } from '../types.js'
 import { jsonResult } from './helpers.js'
@@ -60,6 +56,7 @@ const IndicatorSeriesParameters = Type.Object(
   },
   { additionalProperties: false },
 )
+type IndicatorSeriesQueryInput = Static<typeof IndicatorSeriesParameters>
 
 /** 摘要描述本次返回，不重复输入。 */
 function summarize(indicator: string, result: ChartAgentIndicatorSeriesResult): string {
@@ -79,9 +76,9 @@ export function createIndicatorSeriesQueryTool(
   return {
     ...INDICATOR_SERIES_QUERY_METADATA,
     parameters: IndicatorSeriesParameters,
-    summarizeInput: (input) => (input as ChartAgentIndicatorSeriesQuery).indicator,
+    summarizeInput: (input) => (input as IndicatorSeriesQueryInput).indicator,
     async execute(input, context) {
-      const query = input as ChartAgentIndicatorSeriesQuery
+      const query = input as IndicatorSeriesQueryInput
       const result = await indicators.series(query, context)
       return jsonResult(result, summarize(query.indicator, result))
     },

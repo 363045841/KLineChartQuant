@@ -6,6 +6,7 @@
  * 提交一次完整变更，读到的永远是 projection，而不是可变文档。
  */
 
+import { AGENT_RUNTIME_ERROR_CODES } from '@363045841yyt/klinechart-core'
 import { AgentRuntimeError } from '../../contracts/errors.js'
 import {
   DEFAULT_PROVIDER_MAX_OUTPUT_TOKENS,
@@ -50,7 +51,7 @@ export function createEmptyAgentSettingsDocument(): AgentSettingsDocument {
 
 /** 解析失败统一抛出可展示错误，不尝试修补输入。 */
 function invalid(message: string): AgentRuntimeError {
-  return new AgentRuntimeError('INVALID_PAYLOAD', message)
+  return new AgentRuntimeError(AGENT_RUNTIME_ERROR_CODES.INVALID_PAYLOAD, message)
 }
 
 /** 判定值是否为普通对象。 */
@@ -473,7 +474,10 @@ export function requireProvider(
 ): AgentProvider {
   const provider = document.providers.find((item) => item.id === providerId)
   if (!provider)
-    throw new AgentRuntimeError('PROVIDER_NOT_CONFIGURED', 'The Provider was not found.')
+    throw new AgentRuntimeError(
+      AGENT_RUNTIME_ERROR_CODES.PROVIDER_NOT_CONFIGURED,
+      'The Provider was not found.',
+    )
   return provider
 }
 
@@ -606,7 +610,7 @@ export class AgentSettingsStore implements AgentSettings {
   async importLegacy(raw: unknown): Promise<void> {
     if ((await this.storage.read()) !== null)
       throw new AgentRuntimeError(
-        'DUPLICATE_REQUEST',
+        AGENT_RUNTIME_ERROR_CODES.DUPLICATE_REQUEST,
         'Agent settings were already imported into the host store.',
       )
     await this.commit(parseLegacySettingsDocument(raw, this.createId))

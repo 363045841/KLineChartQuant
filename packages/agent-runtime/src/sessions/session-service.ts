@@ -1,4 +1,5 @@
 // 会话服务：Pi 官方会话之上的薄封装，只维护会话标题与运行、分支入口。
+import { AGENT_RUNTIME_ERROR_CODES } from '@363045841yyt/klinechart-core'
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context'
 import type { UserMessage } from '@earendil-works/pi-ai'
 import type {
@@ -54,7 +55,10 @@ export interface AgentSessionWatch {
 function parseSessionId(sessionId: string): ConversationId {
   const value = Number(sessionId)
   if (!Number.isSafeInteger(value) || value < 1) {
-    throw new AgentRuntimeError('SESSION_NOT_FOUND', 'The Agent session id is invalid.')
+    throw new AgentRuntimeError(
+      AGENT_RUNTIME_ERROR_CODES.SESSION_NOT_FOUND,
+      'The Agent session id is invalid.',
+    )
   }
   return value as ConversationId
 }
@@ -168,7 +172,11 @@ export class AgentSessionService {
    */
   async rename(sessionId: string, title: string): Promise<void> {
     const value = title.trim()
-    if (!value) throw new AgentRuntimeError('INVALID_PAYLOAD', 'The session title is required.')
+    if (!value)
+      throw new AgentRuntimeError(
+        AGENT_RUNTIME_ERROR_CODES.INVALID_PAYLOAD,
+        'The session title is required.',
+      )
     const conversation = await this.conversation(sessionId)
     await this.writeSessionDoc(conversation.id, value)
   }
@@ -199,7 +207,10 @@ export class AgentSessionService {
       BACKGROUND_CONTEXT,
     )
     if (!doc) {
-      throw new AgentRuntimeError('SESSION_NOT_FOUND', 'The Agent session does not exist.')
+      throw new AgentRuntimeError(
+        AGENT_RUNTIME_ERROR_CODES.SESSION_NOT_FOUND,
+        'The Agent session does not exist.',
+      )
     }
     const watch = await conversation.watch(BACKGROUND_CONTEXT)
     const title = doc.title
@@ -240,11 +251,17 @@ export class AgentSessionService {
   async readUserPrompt(entryId: EntryId): Promise<string> {
     const entry = await this.execution.harness.commit((tx) => tx.entry(entryId), BACKGROUND_CONTEXT)
     if (!entry) {
-      throw new AgentRuntimeError('INVALID_PAYLOAD', 'The edited message is not in the session.')
+      throw new AgentRuntimeError(
+        AGENT_RUNTIME_ERROR_CODES.INVALID_PAYLOAD,
+        'The edited message is not in the session.',
+      )
     }
     const message = entry.model?.[0]
     if (!message || message.role !== 'user') {
-      throw new AgentRuntimeError('INVALID_PAYLOAD', 'The edited message is not a user message.')
+      throw new AgentRuntimeError(
+        AGENT_RUNTIME_ERROR_CODES.INVALID_PAYLOAD,
+        'The edited message is not a user message.',
+      )
     }
     return entryPrompt(entry, message)
   }
@@ -340,7 +357,10 @@ export class AgentSessionService {
       BACKGROUND_CONTEXT,
     )
     if (!conversation) {
-      throw new AgentRuntimeError('SESSION_NOT_FOUND', 'The Agent session does not exist.')
+      throw new AgentRuntimeError(
+        AGENT_RUNTIME_ERROR_CODES.SESSION_NOT_FOUND,
+        'The Agent session does not exist.',
+      )
     }
     return conversation
   }
@@ -405,7 +425,10 @@ export class AgentSessionService {
       BACKGROUND_CONTEXT,
     )
     if (!sourceDoc) {
-      throw new AgentRuntimeError('SESSION_NOT_FOUND', 'The Agent session does not exist.')
+      throw new AgentRuntimeError(
+        AGENT_RUNTIME_ERROR_CODES.SESSION_NOT_FOUND,
+        'The Agent session does not exist.',
+      )
     }
     const page = await source.entries(
       { maxEntryId: entryId, order: 'descending' },
@@ -414,7 +437,10 @@ export class AgentSessionService {
       BACKGROUND_CONTEXT,
     )
     if (!page.items.some((item) => item.id === entryId)) {
-      throw new AgentRuntimeError('INVALID_PAYLOAD', 'The edited message is not in the session.')
+      throw new AgentRuntimeError(
+        AGENT_RUNTIME_ERROR_CODES.INVALID_PAYLOAD,
+        'The edited message is not in the session.',
+      )
     }
     const predecessor = page.items.find((item) => item.id < entryId)
     const branch = predecessor

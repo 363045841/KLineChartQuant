@@ -5,6 +5,7 @@
  * 不静默退化为内存状态。
  */
 
+import { AGENT_RUNTIME_ERROR_CODES } from '@363045841yyt/klinechart-core'
 import { AgentRuntimeError } from '../../contracts/errors.js'
 import type { AgentSettingsStorage } from '../../host/settings.js'
 
@@ -24,9 +25,13 @@ function openDatabase(name: string): Promise<IDBDatabase> {
     request.onsuccess = () => resolve(request.result)
     request.onerror = () =>
       reject(
-        new AgentRuntimeError('INTERNAL_ERROR', 'Unable to open the Agent settings database.', {
-          cause: request.error,
-        }),
+        new AgentRuntimeError(
+          AGENT_RUNTIME_ERROR_CODES.INTERNAL_ERROR,
+          'Unable to open the Agent settings database.',
+          {
+            cause: request.error,
+          },
+        ),
       )
   })
 }
@@ -43,15 +48,23 @@ function transact<T>(
     request.onsuccess = () => resolve(request.result)
     request.onerror = () =>
       reject(
-        new AgentRuntimeError('INTERNAL_ERROR', 'The Agent settings database request failed.', {
-          cause: request.error,
-        }),
+        new AgentRuntimeError(
+          AGENT_RUNTIME_ERROR_CODES.INTERNAL_ERROR,
+          'The Agent settings database request failed.',
+          {
+            cause: request.error,
+          },
+        ),
       )
     transaction.onabort = () =>
       reject(
-        new AgentRuntimeError('INTERNAL_ERROR', 'The Agent settings transaction was aborted.', {
-          cause: transaction.error,
-        }),
+        new AgentRuntimeError(
+          AGENT_RUNTIME_ERROR_CODES.INTERNAL_ERROR,
+          'The Agent settings transaction was aborted.',
+          {
+            cause: transaction.error,
+          },
+        ),
       )
   })
 }

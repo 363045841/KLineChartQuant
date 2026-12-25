@@ -3,6 +3,7 @@
 // Exa 不为 api.exa.ai/search 提供免费档，无凭据请求直接返回 402；
 // keyless 只开在托管 MCP 这一侧，所以这里只有一个传输实现：
 // 一次 stateless 的 tools/call，自有 Key 只是多一个 x-api-key 头。
+import { AGENT_RUNTIME_ERROR_CODES } from '@363045841yyt/klinechart-core'
 import { AgentRuntimeError } from '../../contracts/errors.js'
 import type { WebSearchProvider, WebSearchRequest, WebSearchSource } from '../types.js'
 import { DEFAULT_WEB_SEARCH_LIMIT } from '../types.js'
@@ -57,7 +58,7 @@ function isMcpResponse(value: unknown): value is McpResponse {
 /** 响应体不是可解析的 MCP 信封时，如实报解析失败，不猜测内容。 */
 function malformedResponse(detail: string): AgentRuntimeError {
   return new AgentRuntimeError(
-    'PROVIDER_MALFORMED_RESPONSE',
+    AGENT_RUNTIME_ERROR_CODES.PROVIDER_MALFORMED_RESPONSE,
     `Exa returned a web search response the runtime could not read: ${detail}`,
     { retryable: false, recommendedAction: 'Retry with a different query.' },
   )
@@ -65,11 +66,15 @@ function malformedResponse(detail: string): AgentRuntimeError {
 
 /** 网络层失败统一报可重试的不可用；取消由调用方先行上抛。 */
 function unreachable(cause: unknown): AgentRuntimeError {
-  return new AgentRuntimeError('PROVIDER_UNAVAILABLE', 'Web search could not reach Exa.', {
-    retryable: true,
-    recommendedAction: 'Retry the search.',
-    cause,
-  })
+  return new AgentRuntimeError(
+    AGENT_RUNTIME_ERROR_CODES.PROVIDER_UNAVAILABLE,
+    'Web search could not reach Exa.',
+    {
+      retryable: true,
+      recommendedAction: 'Retry the search.',
+      cause,
+    },
+  )
 }
 
 /**
@@ -81,16 +86,20 @@ function unreachable(cause: unknown): AgentRuntimeError {
 function exaFailure(status: number, hasApiKey: boolean, raw?: string): AgentRuntimeError {
   const diagnostic = raw === undefined ? {} : { raw }
   if (status === 401) {
-    return new AgentRuntimeError('PROVIDER_AUTHENTICATION', 'The Exa API key was rejected.', {
-      retryable: false,
-      recommendedAction:
-        'Tell the user the saved Exa API key is invalid, and ask them to replace or clear it in Agent settings.',
-      ...diagnostic,
-    })
+    return new AgentRuntimeError(
+      AGENT_RUNTIME_ERROR_CODES.PROVIDER_AUTHENTICATION,
+      'The Exa API key was rejected.',
+      {
+        retryable: false,
+        recommendedAction:
+          'Tell the user the saved Exa API key is invalid, and ask them to replace or clear it in Agent settings.',
+        ...diagnostic,
+      },
+    )
   }
   if (status === 403) {
     return new AgentRuntimeError(
-      'PROVIDER_PERMISSION',
+      AGENT_RUNTIME_ERROR_CODES.PROVIDER_PERMISSION,
       'Exa refused web search for this connection.',
       {
         retryable: false,
@@ -102,7 +111,7 @@ function exaFailure(status: number, hasApiKey: boolean, raw?: string): AgentRunt
   }
   if (status === 429) {
     return new AgentRuntimeError(
-      'PROVIDER_RATE_LIMITED',
+      AGENT_RUNTIME_ERROR_CODES.PROVIDER_RATE_LIMITED,
       hasApiKey
         ? 'The Exa web search quota for the saved key is exhausted.'
         : 'The free Exa web search quota is exhausted.',
@@ -116,26 +125,38 @@ function exaFailure(status: number, hasApiKey: boolean, raw?: string): AgentRunt
     )
   }
   if (status >= 500) {
-    return new AgentRuntimeError('PROVIDER_UNAVAILABLE', 'Exa web search is unavailable.', {
-      retryable: true,
-      recommendedAction: 'Retry the search.',
-      ...diagnostic,
-    })
+    return new AgentRuntimeError(
+      AGENT_RUNTIME_ERROR_CODES.PROVIDER_UNAVAILABLE,
+      'Exa web search is unavailable.',
+      {
+        retryable: true,
+        recommendedAction: 'Retry the search.',
+        ...diagnostic,
+      },
+    )
   }
-  return new AgentRuntimeError('PROVIDER_UNAVAILABLE', 'Exa rejected the web search request.', {
-    retryable: false,
-    recommendedAction: 'Retry with a different query.',
-    ...diagnostic,
-  })
+  return new AgentRuntimeError(
+    AGENT_RUNTIME_ERROR_CODES.PROVIDER_UNAVAILABLE,
+    'Exa rejected the web search request.',
+    {
+      retryable: false,
+      recommendedAction: 'Retry with a different query.',
+      ...diagnostic,
+    },
+  )
 }
 
 /** 无法归类的上游失败：如实报可重试的失败并附原文。 */
 function upstreamFailure(raw: string): AgentRuntimeError {
-  return new AgentRuntimeError('PROVIDER_UNAVAILABLE', 'Exa web search failed.', {
-    retryable: true,
-    recommendedAction: 'Retry the search.',
-    raw,
-  })
+  return new AgentRuntimeError(
+    AGENT_RUNTIME_ERROR_CODES.PROVIDER_UNAVAILABLE,
+    'Exa web search failed.',
+    {
+      retryable: true,
+      recommendedAction: 'Retry the search.',
+      raw,
+    },
+  )
 }
 
 /** 读取 JSON-RPC 层错误；限流只以文本形式出现，是唯一可按内容分类的失败。 */

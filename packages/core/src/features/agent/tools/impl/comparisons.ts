@@ -4,9 +4,8 @@
  * 身份由系统分配并从 list / create 返回，update 与 remove 只用 identity 寻址；
  * 品种寻址字段与 instruments_query 的输出列同构，source 省略时由 Core 自行解析。
  */
-import { Type } from 'typebox'
+import { type Static, Type } from 'typebox'
 
-import type { KnownInstrumentType } from '../../../../data/provider/types.js'
 import type { ChartAgentComparisonCommands } from '../../types.js'
 import type { ChartToolDefinition, ChartToolMetadata } from '../types.js'
 import { jsonResult, rejectUnusedFields, requireFields } from './helpers.js'
@@ -18,10 +17,9 @@ import {
 
 const ComparisonsWriteParameters = Type.Object(
   {
-    action: Type.Union(
-      [Type.Literal('create'), Type.Literal('update'), Type.Literal('remove')],
-      { description: 'create adds a comparison; update changes its visibility; remove deletes it.' },
-    ),
+    action: Type.Union([Type.Literal('create'), Type.Literal('update'), Type.Literal('remove')], {
+      description: 'create adds a comparison; update changes its visibility; remove deletes it.',
+    }),
     symbol: Type.Optional(
       Type.String({
         minLength: 1,
@@ -46,15 +44,8 @@ const ComparisonsWriteParameters = Type.Object(
   { additionalProperties: false },
 )
 
-interface ComparisonsWriteInput {
-  readonly action: 'create' | 'update' | 'remove'
-  readonly symbol?: string
-  readonly exchange?: string
-  readonly source?: string
-  readonly instrumentType?: KnownInstrumentType
-  readonly identity?: string
-  readonly visible?: boolean
-}
+/** 输入类型由 TypeBox schema 推导，避免字段与类型定义两份漂移。 */
+type ComparisonsWriteInput = Static<typeof ComparisonsWriteParameters>
 
 export const COMPARISONS_LIST_METADATA: ChartToolMetadata = {
   name: 'comparisons_list',
@@ -112,9 +103,7 @@ export function createComparisonsWriteTool(
               symbol: args.symbol!,
               ...(args.exchange === undefined ? {} : { exchange: args.exchange }),
               ...(args.source === undefined ? {} : { source: args.source }),
-              ...(args.instrumentType === undefined
-                ? {}
-                : { instrumentType: args.instrumentType }),
+              ...(args.instrumentType === undefined ? {} : { instrumentType: args.instrumentType }),
             },
             context.signal,
           )

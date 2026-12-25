@@ -8,11 +8,7 @@ import type {
 } from '@363045841yyt/klinechart-plot-contracts'
 import { GENERIC_ERROR_CODES, KLineChartError } from '@/errors.js'
 import type { Point } from '@/foundation/geometry/index.js'
-import type {
-  SettingsPreset,
-  SettingsSchema,
-  SettingField,
-} from '@/foundation/settings/index.js'
+import type { SettingField, SettingsPreset, SettingsSchema } from '@/foundation/settings/index.js'
 import { anchorExtent } from '../geometry/impl/drawingExtent.js'
 import type { MovingAnchor } from '../interaction/types.js'
 import type {
@@ -99,11 +95,27 @@ const EMPTY_PARAMS_CODEC: TypedParamsCodec<Record<string, unknown>> = Object.fre
   fields: (): readonly SettingField[] => [],
 })
 
-/** 非法参数统一按领域错误抛出，避免静默回到默认值。 */
-export function invalidDrawingParams(kind: string, message: string): never {
+/** 非法参数统一按领域错误抛出；details 统一携带 kind 与出错字段 field。 */
+export function invalidDrawingParams(kind: string, message: string, field?: string): never {
   throw new KLineChartError(GENERIC_ERROR_CODES.INVALID_PARAM, message, {
-    details: { kind },
+    details: { kind, ...(field === undefined ? {} : { field }) },
   })
+}
+
+/**
+ * 参数字段值校验失败：同一份错误格式供 scalar/levels/text 等所有绘图参数边界使用。
+ *
+ * @param kind 图元种类
+ * @param field 字段路径，例如 sigma / levels[0].ratio / text.align
+ * @param expected 由字段声明派生的约束描述
+ * @returns 永不返回，抛出带 kind / field 的领域错误
+ */
+export function invalidDrawingParamValue(kind: string, field: string, expected: string): never {
+  return invalidDrawingParams(
+    kind,
+    `Parameter '${field}' for '${kind}' must be ${expected}.`,
+    field,
+  )
 }
 
 /**
@@ -182,11 +194,23 @@ export abstract class BaseDrawingType implements DrawingType {
         ...styleSettings(spec),
         ...this.extraStyleFields(),
         ...(this.textIsContent ? [textField()] : []),
-        ...(hasLabels ? [labelsField(), {
-          path: 'labels.position', label: '标签位置', kind: 'select' as const,
-          options: [{ value: 'start', label: '起点' }, { value: 'center', label: '中间' }, { value: 'end', label: '终点' }],
-          templateOnly: true, tab: labelsField().tab,
-        }] : []),
+        ...(hasLabels
+          ? [
+              labelsField(),
+              {
+                path: 'labels.position',
+                label: '标签位置',
+                kind: 'select' as const,
+                options: [
+                  { value: 'start', label: '起点' },
+                  { value: 'center', label: '中间' },
+                  { value: 'end', label: '终点' },
+                ],
+                templateOnly: true,
+                tab: labelsField().tab,
+              },
+            ]
+          : []),
         ...(this.pointsEditable ? [pointsField()] : []),
         ...visibilityFields(),
       ],
@@ -197,15 +221,11 @@ export abstract class BaseDrawingType implements DrawingType {
   protected readonly staticLabels: readonly DrawingLabelTarget[] = []
 
   /** 标签目标 spec：形状可覆盖以声明名称、位置与上下侧。 */
-  labelTargetSpecs(
-    _params: Readonly<Record<string, unknown>>,
-  ): readonly DrawingLabelTargetSpec[] {
+  labelTargetSpecs(_params: Readonly<Record<string, unknown>>): readonly DrawingLabelTargetSpec[] {
     return this.staticLabels.map((id) => ({
       id,
       name: id,
-      ...(id !== 'inside'
-        ? { positions: ['start', 'center', 'end'] as const, side: true }
-        : {}),
+      ...(id !== 'inside' ? { positions: ['start', 'center', 'end'] as const, side: true } : {}),
       default: id === 'inside',
     }))
   }
@@ -360,11 +380,14 @@ export function resolveShapeGeometry(
     return polylineGeometry(drawing.anchors, projection)
   }
   const parsed = type.params.parse(drawing.params)
-  return type.geometry({
-    ...drawing,
-    params: applyAxisGates(parsed, type.params.fields(), { logScale: projection.isLogAxis }),
-    extend: drawing.extend ?? (type.defaultExtend === 'none' ? undefined : type.defaultExtend),
-  }, projection)
+  return type.geometry(
+    {
+      ...drawing,
+      params: applyAxisGates(parsed, type.params.fields(), { logScale: projection.isLogAxis }),
+      extend: drawing.extend ?? (type.defaultExtend === 'none' ? undefined : type.defaultExtend),
+    },
+    projection,
+  )
 }
 
 /** 两个屏幕点是否重合。 */

@@ -7,6 +7,7 @@
  * - 事件统一广播给已接入页面，页面只做展示与转发。
  */
 
+import { AGENT_RUNTIME_ERROR_CODES } from '@363045841yyt/klinechart-core'
 import type { EntryId } from '@earendil-works/pi-durable'
 import { AgentApplicationService } from '../../application/agent-application-service.js'
 import type { RunPlanInput } from '../../application/types.js'
@@ -49,6 +50,7 @@ import {
   type AskUserRequest,
   createAskUserTool,
 } from '../../tools/ask-user-tool.js'
+import { withToolFailureBoundary } from '../../tools/failure.js'
 import {
   AGENT_HOST_PROTOCOL_VERSION,
   type AgentClientMessage,
@@ -159,9 +161,13 @@ export class AgentHost {
       this.pendingCalls.delete(id)
       pending.detach()
       pending.reject(
-        new AgentRuntimeError('TARGET_LOST', 'The Agent client disconnected before replying.', {
-          retryable: false,
-        }),
+        new AgentRuntimeError(
+          AGENT_RUNTIME_ERROR_CODES.TARGET_LOST,
+          'The Agent client disconnected before replying.',
+          {
+            retryable: false,
+          },
+        ),
       )
     }
     for (const [leaseId, owner] of [...this.leaseClients]) {
@@ -196,7 +202,9 @@ export class AgentHost {
     for (const [id, pending] of this.pendingCalls) {
       this.pendingCalls.delete(id)
       pending.detach()
-      pending.reject(new AgentRuntimeError('ABORTED', 'The Agent host is closing.'))
+      pending.reject(
+        new AgentRuntimeError(AGENT_RUNTIME_ERROR_CODES.ABORTED, 'The Agent host is closing.'),
+      )
     }
     const pending = this.runtimePromise
     this.runtimePromise = undefined
@@ -216,7 +224,7 @@ export class AgentHost {
         request.id,
         false,
         new AgentRuntimeError(
-          'INVALID_PROTOCOL',
+          AGENT_RUNTIME_ERROR_CODES.INVALID_PROTOCOL,
           `Agent host protocol ${request.protocolVersion} is not supported.`,
         ),
       )
@@ -343,7 +351,7 @@ export class AgentHost {
   private async releaseLease(clientId: string, leaseId: string): Promise<void> {
     if (this.leaseClients.get(leaseId) !== clientId)
       throw new AgentRuntimeError(
-        'TARGET_LOST',
+        AGENT_RUNTIME_ERROR_CODES.TARGET_LOST,
         'The Agent session lease is not held by this client.',
       )
     await this.dropLease(leaseId)
@@ -454,7 +462,10 @@ export class AgentHost {
     tools: readonly ChartToolDescriptor[],
   ): void {
     if (!this.clients.has(clientId))
-      throw new AgentRuntimeError('TARGET_LOST', 'The Agent client is not attached to the host.')
+      throw new AgentRuntimeError(
+        AGENT_RUNTIME_ERROR_CODES.TARGET_LOST,
+        'The Agent client is not attached to the host.',
+      )
     this.runSources.set(sessionId, { clientId, tools })
   }
 
@@ -531,7 +542,7 @@ export class AgentHost {
     const provider = requireProvider(document, providerId)
     if (!provider.connection)
       throw new AgentRuntimeError(
-        'PROVIDER_NOT_CONFIGURED',
+        AGENT_RUNTIME_ERROR_CODES.PROVIDER_NOT_CONFIGURED,
         'Save the Provider connection before reading the model catalog.',
       )
     const result = await this.support.catalog.listModels({
@@ -586,7 +597,7 @@ export class AgentHost {
       const model = provider.enabledModels.find((item) => item.id === modelId)
       if (!model)
         throw new AgentRuntimeError(
-          'PROVIDER_MODEL_NOT_FOUND',
+          AGENT_RUNTIME_ERROR_CODES.PROVIDER_MODEL_NOT_FOUND,
           'The model is not enabled by this Provider.',
         )
       document.selectedModel = {
@@ -607,19 +618,19 @@ export class AgentHost {
       const selection = document.selectedModel
       if (!selection)
         throw new AgentRuntimeError(
-          'PROVIDER_MODEL_NOT_FOUND',
+          AGENT_RUNTIME_ERROR_CODES.PROVIDER_MODEL_NOT_FOUND,
           'Select a model before choosing a reasoning effort.',
         )
       const provider = requireProvider(document, selection.providerId)
       const model = provider.enabledModels.find((item) => item.id === selection.modelId)
       if (!model)
         throw new AgentRuntimeError(
-          'PROVIDER_MODEL_NOT_FOUND',
+          AGENT_RUNTIME_ERROR_CODES.PROVIDER_MODEL_NOT_FOUND,
           'Select a model before choosing a reasoning effort.',
         )
       if (effort !== undefined && !model.reasoningEfforts.includes(effort))
         throw new AgentRuntimeError(
-          'INVALID_PAYLOAD',
+          AGENT_RUNTIME_ERROR_CODES.INVALID_PAYLOAD,
           'The selected model does not support this reasoning effort.',
         )
       if (effort === undefined) {
@@ -646,7 +657,7 @@ export class AgentHost {
   ): Promise<WebSearchProviderSnapshot> {
     if (!WEB_SEARCH_PROVIDERS.some((provider) => provider.id === providerId)) {
       throw new AgentRuntimeError(
-        'PROVIDER_NOT_CONFIGURED',
+        AGENT_RUNTIME_ERROR_CODES.PROVIDER_NOT_CONFIGURED,
         `The web search provider '${providerId}' was not found.`,
       )
     }
@@ -697,7 +708,7 @@ export class AgentHost {
     const source = this.runSources.get(input.sessionId)
     if (!source)
       throw new AgentRuntimeError(
-        'TARGET_LOST',
+        AGENT_RUNTIME_ERROR_CODES.TARGET_LOST,
         `No Agent client declared tools for session ${input.sessionId}.`,
       )
     const document = await this.settings.read()
@@ -714,7 +725,7 @@ export class AgentHost {
     for (const tool of this.hostToolDefinitions(source.clientId, exaCredential?.apiKey.trim())) {
       if (isEnabled(tool.name)) tools.push(tool)
     }
-    return tools.map((tool) => withModeGate(tool, input.mode))
+    return tools.map((tool) => withToolFailureBoundary(withModeGate(tool, input.mode)))
   }
 
   /** 把页面声明的图表工具包装成宿主可执行的定义；执行经协议回路由。 */
@@ -813,7 +824,10 @@ export class AgentHost {
   ): Promise<AgentClientResult<K>> {
     const send = this.clients.get(clientId)
     if (!send)
-      throw new AgentRuntimeError('TARGET_LOST', 'The Agent client that started this run is gone.')
+      throw new AgentRuntimeError(
+        AGENT_RUNTIME_ERROR_CODES.TARGET_LOST,
+        'The Agent client that started this run is gone.',
+      )
     const id = this.createId()
     return new Promise<AgentClientResult<K>>((resolve, reject) => {
       const onAbort = (): void => {
@@ -823,7 +837,9 @@ export class AgentHost {
           protocolVersion: AGENT_HOST_PROTOCOL_VERSION,
           requestId: id,
         })
-        reject(new AgentRuntimeError('ABORTED', 'The Agent call was aborted.'))
+        reject(
+          new AgentRuntimeError(AGENT_RUNTIME_ERROR_CODES.ABORTED, 'The Agent call was aborted.'),
+        )
       }
       const detach = (): void => signal?.removeEventListener('abort', onAbort)
       // 序列化边界：应答体由同一份代码在另一端构造，按声明的结果类型消费。
@@ -898,7 +914,10 @@ function requireUniqueProviderName(
       (provider) => provider.name === name && provider.id !== exceptProviderId,
     )
   )
-    throw new AgentRuntimeError('INVALID_PAYLOAD', 'The Provider name is already in use.')
+    throw new AgentRuntimeError(
+      AGENT_RUNTIME_ERROR_CODES.INVALID_PAYLOAD,
+      'The Provider name is already in use.',
+    )
 }
 
 /** 比较两份附加请求头是否等价。 */

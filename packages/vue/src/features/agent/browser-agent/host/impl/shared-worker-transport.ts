@@ -12,6 +12,7 @@ import {
   AgentRuntimeError,
   isAgentHostMessage,
 } from '@363045841yyt/klinechart-agent-runtime/browser'
+import { AGENT_RUNTIME_ERROR_CODES } from '@363045841yyt/klinechart-core'
 
 /**
  * 连接共享宿主 worker。
@@ -21,7 +22,7 @@ import {
 export function connectSharedWorkerTransport(): AgentHostTransport {
   if (typeof SharedWorker === 'undefined')
     throw new AgentRuntimeError(
-      'INTERNAL_ERROR',
+      AGENT_RUNTIME_ERROR_CODES.INTERNAL_ERROR,
       'The Agent requires SharedWorker support, which this browser does not provide.',
       { recommendedAction: 'Open the workbench in a browser that supports SharedWorker.' },
     )
@@ -35,7 +36,7 @@ export function connectSharedWorkerTransport(): AgentHostTransport {
   worker.port.onmessage = (event: MessageEvent) => {
     if (!isAgentHostMessage(event.data)) {
       const error = new AgentRuntimeError(
-        'INVALID_PROTOCOL',
+        AGENT_RUNTIME_ERROR_CODES.INVALID_PROTOCOL,
         'The Agent host sent an unsupported message.',
       )
       errorListeners.forEach((listener) => listener(error))
@@ -46,7 +47,7 @@ export function connectSharedWorkerTransport(): AgentHostTransport {
   // worker 脚本加载或启动失败时不会再有端口消息，这里把失败变成显式错误。
   worker.addEventListener('error', (event) => {
     const error = new AgentRuntimeError(
-      'INTERNAL_ERROR',
+      AGENT_RUNTIME_ERROR_CODES.INTERNAL_ERROR,
       event.message || 'The Agent host worker failed to start.',
       { retryable: true, recommendedAction: 'Reload the page to restart the Agent host.' },
     )

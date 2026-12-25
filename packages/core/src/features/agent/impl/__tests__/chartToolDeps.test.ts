@@ -5,7 +5,6 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import type { IndicatorInputDef } from '@/controllers/types'
-import type { SymbolSpec } from '@/data/symbolSpec.js'
 import type {
   BarsWindowCacheQuery,
   BarsWindowCacheResult,
@@ -14,6 +13,7 @@ import type {
   TimeShareRangeCacheResult,
 } from '@/data/buffer/types'
 import type { InstrumentDescriptor, InstrumentRef, TradingDate } from '@/data/provider/types'
+import type { SymbolSpec } from '@/data/symbolSpec.js'
 import type { IndicatorInstance } from '@/engine/chart/types'
 import type { ComparisonCommandsApi, ComparisonSnapshot } from '@/engine/data/comparisonCommands'
 import type { DrawingObject } from '@/engine/drawing/index'
@@ -22,6 +22,7 @@ import {
   CHART_AGENT_ERROR_CODES,
   DRAWING_ERROR_CODES,
   ERROR_CODES,
+  GENERIC_ERROR_CODES,
   KLineChartError,
   MARKET_QUERY_ERROR_CODES,
 } from '@/errors'
@@ -296,14 +297,14 @@ describe('indicator commands', () => {
       name: '跨行歧义提示补 row',
       instances: [instance('a', 'pane-a'), instance('b', 'pane-b')],
       target: { indicator: 'MACD' },
-      code: CHART_AGENT_ERROR_CODES.INVALID_QUERY,
+      code: GENERIC_ERROR_CODES.INVALID_ARGUMENTS,
       pattern: /Add row/,
     },
     {
       name: '同行歧义提示补 order',
       instances: [instance('a', 'pane-a', 'RSI', {}, 0), instance('b', 'pane-a', 'RSI', {}, 1)],
       target: { indicator: 'RSI' },
-      code: CHART_AGENT_ERROR_CODES.INVALID_QUERY,
+      code: GENERIC_ERROR_CODES.INVALID_ARGUMENTS,
       pattern: /Add order/,
     },
   ])('定位拒绝：$name', ({ instances, target, code, pattern }) => {
@@ -462,19 +463,7 @@ describe('drawing commands', () => {
         },
         updateFromInput: (id, patch) => {
           updated.push([id, patch])
-          const current = drawings.find((item) => item.id === id)
-          if (current === undefined) return null
-          return {
-            ...current,
-            ...(patch.style === undefined ? {} : { style: { ...current.style, ...patch.style } }),
-            ...(patch.labels === undefined ? {} : { labels: patch.labels }),
-            ...(patch.visible === undefined ? {} : { visible: patch.visible }),
-            ...(patch.locked === undefined ? {} : { locked: patch.locked }),
-            ...(patch.zIndex === undefined ? {} : { zIndex: patch.zIndex }),
-            ...(patch.timeframeVisibility === undefined
-              ? {}
-              : { timeframeVisibility: patch.timeframeVisibility }),
-          }
+          return drawings.find((item) => item.id === id) ?? null
         },
         remove: (id) => {
           removed.push(id)
@@ -508,7 +497,6 @@ describe('drawing commands', () => {
         id: 'd-1',
         row: 0,
         anchors: [{ price: 10 }],
-        timeframeVisibility: { mode: 'all' },
         visibleInCurrentPeriod: true,
       }),
       expect.objectContaining({
@@ -531,36 +519,50 @@ describe('drawing commands', () => {
     })
   })
 
-  it('accepts named vertical-line labels and rejects targets on the wrong kind before writing', () => {
-    const { commands, created, updated } = fixture([
-      drawing('vertical', 'main', { kind: 'vertical-line' }),
-    ])
-    const input = {
-      row: 0,
-      kind: 'vertical-line',
-      anchors: [{ time: ANCHOR_TIME }],
-      style: { stroke: '#fff' },
-    } as const
+  it('图元属性与标签原样交给领域层，由领域边界统一校验和合并', () => {
+    const { commands, created, updated } = fixture([drawing('box', 'main', { kind: 'rectangle' })])
     const label = { text: 'Listing\nFirst trade', position: 'start' } as const
-    expect(() => commands.create({ ...input, labels: { top: label } })).toThrow(
-      /Allowed targets: line/,
-    )
-    expect(created).toEqual([])
-    expect(() => commands.update('vertical', { labels: { inside: label } })).toThrow(
-      /Allowed targets: line/,
-    )
-    expect(updated).toEqual([])
-    expect(commands.create({ ...input, labels: { line: label } }).labels).toEqual({ line: label })
+    commands.create({
+      row: 0,
+      kind: 'rectangle',
+      anchors: [
+        { time: ANCHOR_TIME, price: 10 },
+        { time: LATER_TIME, price: 12 },
+      ],
+      style: { stroke: '#fff' },
+      params: { bogus: 1 },
+      labels: { top: label },
+      text: { value: '忽略我' },
+    })
+    expect(created).toEqual([
+      expect.objectContaining({
+        params: { bogus: 1 },
+        labels: { top: label },
+        text: { value: '忽略我' },
+      }),
+    ])
+    commands.update('box', { labels: { top: label, inside: null }, text: { value: '新文字' } })
+    expect(updated).toEqual([
+      ['box', { labels: { top: label, inside: null }, text: { value: '新文字' } }],
+    ])
   })
 
-  it('updates and removes targets independently and returns the stored named labels', () => {
-    const inside = { text: 'Range', position: 'center' } as const
-    const top = { text: 'Breakout', position: 'start' } as const
+  it('列表快照从领域对象派生，自动带上文字与扩展字段', () => {
     const { commands } = fixture([
-      drawing('box', 'main', { kind: 'rectangle', labels: { inside } }),
+      drawing('label', 'main', {
+        kind: 'label',
+        anchors: [{ id: 'a', type: 'point', time: 1_000, price: 9 }],
+        text: { value: '压力位', align: 'left', verticalAlign: 'middle' },
+        extend: 'right',
+      }),
     ])
-    expect(commands.update('box', { labels: { top } }).labels).toEqual({ inside, top })
-    expect(commands.update('box', { labels: { top, inside: null } }).labels).toEqual({ top })
+    expect(commands.list().drawings[0]).toMatchObject({
+      id: 'label',
+      kind: 'label',
+      row: 0,
+      text: { value: '压力位', align: 'left', verticalAlign: 'middle' },
+      extend: 'right',
+    })
   })
 
   it('未知行拒绝创建并给出行数', () => {

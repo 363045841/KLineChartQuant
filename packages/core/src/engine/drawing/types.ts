@@ -5,10 +5,7 @@
  * 本模块只增加当前帧已解析坐标和图形计算接口，不再重复定义领域模型。
  */
 
-import type {
-  DrawingObject,
-  PersistedDrawingAnchor,
-} from '@363045841yyt/klinechart-plot-contracts'
+import type { DrawingObject, PersistedDrawingAnchor } from '@363045841yyt/klinechart-plot-contracts'
 import type { Point } from '../../foundation/geometry/types.js'
 import type { DrawingPrimitive } from '../../foundation/plugin/types.js'
 
@@ -17,9 +14,14 @@ export type {
   DrawingLabel,
   DrawingLabelSide,
   DrawingLabels,
+  DrawingLabelsPatch,
   DrawingLabelTarget,
   DrawingLabelTargetSpec,
   DrawingObject,
+  DrawingText,
+  DrawingTextAlign,
+  DrawingTextInput,
+  DrawingTextVerticalAlign,
   DrawingTimeframeVisibility,
   DrawingWorkspaceId,
   PersistedDrawingAnchor,
@@ -50,7 +52,12 @@ export type DrawingGeometry = {
   /** 选中态的可点控件区域；与形状几何同源。 */
   controls?: ReadonlyArray<{
     readonly id: string
-    readonly rect: { readonly x: number; readonly y: number; readonly width: number; readonly height: number }
+    readonly rect: {
+      readonly x: number
+      readonly y: number
+      readonly width: number
+      readonly height: number
+    }
   }>
 }
 

@@ -28,8 +28,8 @@
  * error" we can ship.
  */
 
-import type { KLineChartError, KLineChartErrorCode } from './errors.js'
-import { isKLineChartError } from './errors.js'
+import type { AgentErrorViewCode, KLineChartError, KLineChartErrorCode } from './errors.js'
+import { isAgentRuntimeErrorCode, isAgentToolErrorCode, isKLineChartError } from './errors.js'
 
 // ---------------------------------------------------------------------------
 // Recovery hints — keyed by KLineChartErrorCode
@@ -288,4 +288,18 @@ function hasCause(err: unknown): boolean {
   if (typeof err !== 'object' || err === null) return false
   const cause = (err as { cause?: unknown }).cause
   return cause !== undefined && cause !== null
+}
+
+const KLINE_CHART_ERROR_CODE_SET: ReadonlySet<string> = new Set(Object.keys(HINTS))
+
+/** 判定任意字符串是否属于 core 领域错误码表。 */
+export function isKLineChartErrorCode(value: unknown): value is KLineChartErrorCode {
+  return typeof value === 'string' && KLINE_CHART_ERROR_CODE_SET.has(value)
+}
+
+/** 判定任意字符串是否属于 AgentErrorView 的稳定协议码表。 */
+export function isAgentErrorViewCode(value: unknown): value is AgentErrorViewCode {
+  return (
+    isKLineChartErrorCode(value) || isAgentRuntimeErrorCode(value) || isAgentToolErrorCode(value)
+  )
 }

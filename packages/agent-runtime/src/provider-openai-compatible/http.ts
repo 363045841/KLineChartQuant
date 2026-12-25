@@ -1,5 +1,6 @@
 // OpenAI-compatible Provider 的 HTTP 传输：URL 归一化、超时取消、重试、JSON 解析与脱敏诊断。
 
+import { AGENT_RUNTIME_ERROR_CODES } from '@363045841yyt/klinechart-core'
 import { AgentRuntimeError, toAgentRuntimeError } from '../contracts/errors.js'
 import { emitProviderDiagnostic } from './diagnostics.js'
 import { parseProviderErrorDetails, providerFailureError } from './failure.js'
@@ -36,14 +37,20 @@ export function normalizeProviderBaseUrl(value: string): string {
   try {
     url = new URL(value.trim())
   } catch {
-    throw new AgentRuntimeError('INVALID_PAYLOAD', 'The Provider Base URL is invalid.')
+    throw new AgentRuntimeError(
+      AGENT_RUNTIME_ERROR_CODES.INVALID_PAYLOAD,
+      'The Provider Base URL is invalid.',
+    )
   }
   if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
-    throw new AgentRuntimeError('INVALID_PAYLOAD', 'The Provider Base URL is invalid.')
+    throw new AgentRuntimeError(
+      AGENT_RUNTIME_ERROR_CODES.INVALID_PAYLOAD,
+      'The Provider Base URL is invalid.',
+    )
   }
   if (url.search || url.hash) {
     throw new AgentRuntimeError(
-      'INVALID_PAYLOAD',
+      AGENT_RUNTIME_ERROR_CODES.INVALID_PAYLOAD,
       'The Provider Base URL cannot contain a query or fragment.',
     )
   }

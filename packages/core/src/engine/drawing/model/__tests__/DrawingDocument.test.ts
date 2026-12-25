@@ -1,9 +1,7 @@
 // 本文件验证绘图文档将声明式 CRUD 原子提交到 drawingState。
-import {
-  DEFAULT_DRAWING_FONT_SIZE,
-  DEFAULT_DRAWING_STROKE,
-} from '@/foundation/tokens/index.js'
+
 import { describe, expect, it } from 'vitest'
+import { DEFAULT_DRAWING_FONT_SIZE, DEFAULT_DRAWING_STROKE } from '@/foundation/tokens/index.js'
 import { createDrawingDocumentFixture as createDocument } from '../../__tests__/helpers/drawingDocumentFixture'
 import { PREVIEW_ID } from '../../session/impl/DrawingSessionOverlay'
 import type { PersistedDrawingAnchor } from '../../types.js'
@@ -91,9 +89,169 @@ describe('DrawingDocument', () => {
       kind: 'label',
       paneId: 'main',
       anchors: [{ timestamp: 2_000, price: 9 }],
-      text: { value: '压力位', align: 'left', verticalAlign: 'middle' },
+      text: { value: '压力位' },
     })
     expect(custom.text).toEqual({ value: '压力位', align: 'left', verticalAlign: 'middle' })
+  })
+
+  it('更新文字只合并给出的排版字段', () => {
+    const { document } = createDocument()
+    const label = document.createDrawing({
+      style: CREATE_DRAWING_STYLE,
+      kind: 'label',
+      paneId: 'main',
+      anchors: [{ timestamp: 1_000, price: 9 }],
+      text: { value: '压力位' },
+    })
+    expect(
+      document.updateDrawingFromInput(label.id, {
+        text: { value: '支撑位', align: 'right' },
+      })?.text,
+    ).toEqual({ value: '支撑位', align: 'right', verticalAlign: 'middle' })
+  })
+
+  it.each([
+    {
+      name: '非文字种类写入文字',
+      setup: (document: ReturnType<typeof createDocument>['document']) => () =>
+        document.createDrawing({
+          style: CREATE_DRAWING_STYLE,
+          kind: 'trend-line',
+          paneId: 'main',
+          anchors: [
+            { timestamp: 1_000, price: 10 },
+            { timestamp: 2_000, price: 12 },
+          ],
+          text: { value: '非法' },
+        }),
+      pattern: /does not take text content/,
+    },
+    {
+      name: '创建时未知参数键',
+      setup: (document: ReturnType<typeof createDocument>['document']) => () =>
+        document.createDrawing({
+          style: CREATE_DRAWING_STYLE,
+          kind: 'horizontal-line',
+          paneId: 'main',
+          anchors: [{ price: 10 }],
+          params: { text: '非法' },
+        }),
+      pattern: /has no parameters; unexpected 'text'/,
+    },
+    {
+      name: '创建时非法标签目标',
+      setup: (document: ReturnType<typeof createDocument>['document']) => () =>
+        document.createDrawing({
+          style: CREATE_DRAWING_STYLE,
+          kind: 'vertical-line',
+          paneId: 'main',
+          anchors: [{ timestamp: 1_000 }],
+          labels: { top: { text: 'x', position: 'start' } },
+        }),
+      pattern: /Allowed targets: line/,
+    },
+    {
+      name: '周期可见性缺少参考周期',
+      setup: (document: ReturnType<typeof createDocument>['document']) => {
+        const drawing = document.createDrawing({
+          style: CREATE_DRAWING_STYLE,
+          kind: 'horizontal-line',
+          paneId: 'main',
+          anchors: [{ price: 10 }],
+        })
+        return () =>
+          document.applySettings([drawing.id], { timeframeVisibility: { mode: 'above' } })
+      },
+      pattern: /timeframeVisibility\.period.*mode is 'above'/,
+    },
+  ])('命令输入边界拒绝非法值：$name', ({ setup, pattern }) => {
+    const { document } = createDocument()
+    expect(setup(document)).toThrow(pattern)
+  })
+
+  it('参数更新按字段合并，未知参数与非法标签目标都拒绝', () => {
+    const { document } = createDocument()
+    const drawing = document.createDrawing({
+      style: CREATE_DRAWING_STYLE,
+      kind: 'date-price-range',
+      paneId: 'main',
+      anchors: [
+        { timestamp: 1_000, price: 10 },
+        { timestamp: 2_000, price: 12 },
+      ],
+      params: { showDate: false },
+    })
+    expect(
+      document.updateDrawingFromInput(drawing.id, { params: { showPrice: false } })?.params,
+    ).toMatchObject({ showDate: false, showPrice: false })
+    expect(() => document.updateDrawingFromInput(drawing.id, { params: { bogus: true } })).toThrow(
+      /Unknown parameter 'bogus'.*Allowed parameters: showPrice, showDate/,
+    )
+  })
+
+  it.each([
+    {
+      name: '错误目标',
+      kind: 'vertical-line' as const,
+      anchors: [{ timestamp: 1_000 }] as const,
+      run: (document: ReturnType<typeof createDocument>['document'], id: string) => () =>
+        document.updateDrawingFromInput(id, {
+          labels: { inside: { text: 'x', position: 'center' as const } },
+        }),
+      pattern: /Allowed targets: line/,
+    },
+    {
+      name: '没有目标的种类',
+      kind: 'label' as const,
+      anchors: [{ timestamp: 2_000, price: 9 }] as const,
+      run: (document: ReturnType<typeof createDocument>['document'], id: string) => () =>
+        document.updateDrawingFromInput(id, { labels: { inside: null } }),
+      pattern: /has no label targets/,
+    },
+  ])('标签目标按种类校验：$name', ({ kind, anchors, run, pattern }) => {
+    const { document } = createDocument()
+    const drawing = document.createDrawing({
+      style: CREATE_DRAWING_STYLE,
+      kind,
+      paneId: 'main',
+      anchors: [...anchors],
+    })
+    expect(run(document, drawing.id)).toThrow(pattern)
+  })
+
+  it('持久化加载兼容未知字段，命令输入仍严格拒绝', () => {
+    const { document } = createDocument()
+    const imported = {
+      id: 'fib-imported',
+      kind: 'fib-retracement' as const,
+      paneId: 'main',
+      visible: true,
+      anchors: [
+        { id: 'a', type: 'point' as const, time: 1_000, price: 10 },
+        { id: 'b', type: 'point' as const, time: 2_000, price: 12 },
+      ],
+      params: {
+        levels: [{ ratio: 0.5, color: '#fff', enabled: true, futureField: true }],
+        futureParam: true,
+      },
+      style: CREATE_DRAWING_STYLE,
+    }
+    document.replaceDrawings([imported])
+    expect(document.getDrawing(imported.id)?.params).toMatchObject({
+      levels: [{ ratio: 0.5, enabled: true }],
+    })
+    expect(() =>
+      document.createDrawing({
+        style: CREATE_DRAWING_STYLE,
+        kind: 'fib-retracement',
+        paneId: 'main',
+        anchors: [
+          { timestamp: 1_000, price: 10 },
+          { timestamp: 2_000, price: 12 },
+        ],
+        params: { futureParam: true },
+      }),
+    ).toThrow(/Unknown parameter 'futureParam'/)
   })
 
   it('persists the derived parallel-channel anchor and accepts it on drag', () => {
@@ -207,7 +365,7 @@ describe('DrawingDocument', () => {
     expect(document.getDrawing(drawing.id)?.labels?.line?.text).toBe('导入\\n标签')
   })
 
-  it('commits a complete named label snapshot, including removals', () => {
+  it('标签补丁按目标合并，省略保持、null 删除', () => {
     const { document } = createDocument()
     const drawing = document.createDrawing({
       style: CREATE_DRAWING_STYLE,
@@ -225,10 +383,13 @@ describe('DrawingDocument', () => {
     const updated = document.updateDrawingFromInput(drawing.id, {
       labels: { top: { text: '边', position: 'start' } },
     })
-
     expect(updated?.labels).toEqual({
+      inside: { text: '箱体', position: 'center' },
       top: { text: '边', position: 'start' },
     })
+
+    const removed = document.updateDrawingFromInput(drawing.id, { labels: { inside: null } })
+    expect(removed?.labels).toEqual({ top: { text: '边', position: 'start' } })
   })
 
   it('保存任意绝对时间，文档不要求时间戳命中当前周期的 K 线', () => {
@@ -424,9 +585,7 @@ describe('DrawingDocument', () => {
       },
     ])
 
-    const paths = document
-      .readSettings(['a', 'b'])
-      .schema.fields.map((field) => field.path)
+    const paths = document.readSettings(['a', 'b']).schema.fields.map((field) => field.path)
     expect(paths).toContain('style.stroke')
     expect(document.applySettings(['a', 'b'], { 'style.strokeWidth': 3 })).toHaveLength(2)
     expect(document.listDrawings().map((drawing) => drawing.style.strokeWidth)).toEqual([3, 3])
@@ -479,18 +638,23 @@ describe('DrawingDocument', () => {
     ])
 
     // 通道类与线类混合集合：线类没有 fill 声明，整批拒绝。
-    expect(() =>
-      document.applySettings(['rect', 'line'], { 'style.fill': '#fff' }),
-    ).toThrow()
+    expect(() => document.applySettings(['rect', 'line'], { 'style.fill': '#fff' })).toThrow()
   })
 
   it('applies the handle constraints to point settings and respects the movement lock', () => {
     const { document, state } = createDocument()
     const drawing = document.createDrawing({
-      kind: 'position', paneId: 'main', style: CREATE_DRAWING_STYLE,
-      anchors: [{ timestamp: 1000, price: 100 }, { timestamp: 2000, price: 120 }],
+      kind: 'position',
+      paneId: 'main',
+      style: CREATE_DRAWING_STYLE,
+      anchors: [
+        { timestamp: 1000, price: 100 },
+        { timestamp: 2000, price: 120 },
+      ],
     })
-    const anchors = drawing.anchors.map((anchor, index) => index === 2 ? { ...anchor, price: 80 } : anchor)
+    const anchors = drawing.anchors.map((anchor, index) =>
+      index === 2 ? { ...anchor, price: 80 } : anchor,
+    )
     const [edited] = document.applySettings([drawing.id], { anchors })
     expect(edited?.anchors.map((anchor) => anchor.price)).toEqual([100, 110, 80])
     state.actions.setGlobalDrawingLock(true)
@@ -585,9 +749,7 @@ describe('DrawingDocument', () => {
     })
     document.applySettings([locked.id], { locked: true })
 
-    expect(
-      document.applySettings([locked.id, free.id], { 'style.stroke': '#f00' }),
-    ).toHaveLength(2)
+    expect(document.applySettings([locked.id, free.id], { 'style.stroke': '#f00' })).toHaveLength(2)
     expect(document.getDrawing(locked.id)?.style.stroke).toBe('#ff0000')
     expect(document.getDrawing(free.id)?.style.stroke).toBe('#ff0000')
   })

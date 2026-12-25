@@ -31,6 +31,12 @@ export type DrawingLabelPosition = (typeof LABEL_POSITION_VALUES)[number]
 export const LABEL_SIDE_VALUES = ['above', 'below'] as const
 export type DrawingLabelSide = (typeof LABEL_SIDE_VALUES)[number]
 
+/** 文字对齐的唯一值表；类型、schema 与写入校验共用。 */
+export const TEXT_ALIGN_VALUES = ['left', 'center', 'right'] as const
+export type DrawingTextAlign = (typeof TEXT_ALIGN_VALUES)[number]
+export const TEXT_VERTICAL_ALIGN_VALUES = ['top', 'middle', 'bottom'] as const
+export type DrawingTextVerticalAlign = (typeof TEXT_VERTICAL_ALIGN_VALUES)[number]
+
 /** 周期可见性模式的唯一值表。 */
 export const TIMEFRAME_MODE_VALUES = ['all', 'above', 'below', 'current'] as const
 export type TimeframeMode = (typeof TIMEFRAME_MODE_VALUES)[number]
@@ -112,9 +118,7 @@ export type VerticalDrawingAnchor = {
 
 /** 时间锚点用于用户文档；logicalIndex 对应脚本当前运行的数据。 */
 export type PersistedDrawingAnchor =
-  | PointDrawingAnchor
-  | HorizontalDrawingAnchor
-  | VerticalDrawingAnchor
+  PointDrawingAnchor | HorizontalDrawingAnchor | VerticalDrawingAnchor
 export type DrawingKind =
   | 'trend-line'
   | 'ray'
@@ -212,6 +216,8 @@ export type DrawingLabelTarget =
   | 'lower'
   | `level:${number}`
 export type DrawingLabels = Partial<Record<DrawingLabelTarget, DrawingLabel>>
+/** 按目标合并的标签补丁：省略保持，null 删除。 */
+export type DrawingLabelsPatch = Partial<Record<DrawingLabelTarget, DrawingLabel | null>>
 
 /** 标签目标的完整声明：显示名、可用位置、是否支持上下侧、是否默认选中。 */
 export interface DrawingLabelTargetSpec {
@@ -265,11 +271,14 @@ export type DrawingObject<TParams = Record<string, unknown>> = {
  */
 export interface DrawingText {
   value: string
-  align: 'left' | 'center' | 'right'
-  verticalAlign: 'top' | 'middle' | 'bottom'
+  align: DrawingTextAlign
+  verticalAlign: DrawingTextVerticalAlign
   /** 垂直像素偏移；正数向上，0 表示贴合锚点。点标签与 Box 文字消费。 */
   offsetY?: number
 }
+
+/** 文字写入输入：只要求内容，排版字段省略时沿用当前值或种类默认值。 */
+export type DrawingTextInput = Pick<DrawingText, 'value'> & Partial<Omit<DrawingText, 'value'>>
 
 /** Box 的边框不包含箭头。 */
 export type BoxBorderStyle = 'solid' | 'dashed' | 'dotted'
@@ -476,20 +485,7 @@ export interface DrawingObjectContext {
   readonly barCount: number
   readonly maxObjects: number
 }
-/**
- * 声明式修改：undefined 表示不修改，style 按字段合并而不是整体替换。
- * 手绘命令、脚本结果与 Agent 共用同一份字段语义。
- */
-export type DrawingPatch = {
-  readonly anchors?: ReadonlyArray<PersistedDrawingAnchor> | undefined
-  readonly style?: Partial<DrawingStyle> | undefined
-  readonly params?: Readonly<Record<string, unknown>> | undefined
-  readonly labels?: DrawingLabels | undefined
-  readonly visible?: boolean | undefined
-  readonly timeframeVisibility?: DrawingTimeframeVisibility | undefined
-  readonly locked?: boolean | undefined
-  readonly zIndex?: number | undefined
-}
+
 /** 指标归属禁用全部交互；与用户的移动锁定分开。 */
 export function isDrawingInteractive(drawing: DrawingObject): boolean {
   return drawing.ownerId === undefined

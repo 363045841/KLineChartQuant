@@ -1,8 +1,8 @@
 /**
  * 图元快照投影：把绘图文档对象收敛成 Agent 可读的结构。
  *
- * 落点用显示行表达（窗格身份来自布局），锚点时间统一格式化为 RFC 3339；
- * 工具返回值与上下文投影共用这一份实现，避免两处各写一份漂移。
+ * 视图字段直接从领域 DrawingObject 派生，只把落点换成显示行、锚点时间换成 RFC 3339；
+ * 不在 Agent 侧维护第二份字段清单，领域新增字段自动出现在快照里。
  */
 import type { DrawingObject } from '@/engine/drawing/index.js'
 import { drawingSlotAxes } from '@/engine/drawing/index.js'
@@ -37,7 +37,7 @@ function projectAnchors(
 }
 
 /**
- * 把图元投影为 Agent 快照。
+ * 把领域图元投影为 Agent 快照。
  *
  * @param drawing 图元对象
  * @param row 图元所在显示行（0 是最上面一行）
@@ -49,24 +49,36 @@ export function projectDrawingSnapshot(
   row: number,
   formatAnchorTime: (timestamp: number) => string,
 ): ChartAgentDrawingSnapshot {
+  const {
+    paneId: _paneId,
+    workspaceId: _workspaceId,
+    symbolKey: _symbolKey,
+    ownerId: _ownerId,
+    xloc: _xloc,
+    anchors: _anchors,
+    ...fields
+  } = drawing
   return Object.freeze({
-    id: drawing.id,
-    kind: drawing.kind,
-    row,
-    visible: drawing.visible,
-    locked: drawing.locked ?? false,
-    zIndex: drawing.zIndex ?? null,
-    anchors: projectAnchors(drawing, formatAnchorTime),
-    style: Object.freeze({ ...drawing.style }),
+    ...fields,
+    ...(drawing.labels === undefined
+      ? {}
+      : {
+          labels: Object.freeze(
+            Object.fromEntries(
+              Object.entries(drawing.labels).flatMap(([target, label]) =>
+                label ? [[target, Object.freeze({ ...label })]] : [],
+              ),
+            ),
+          ),
+        }),
     params: Object.freeze({ ...drawing.params }),
-    labels: Object.freeze(
-      Object.fromEntries(
-        Object.entries(drawing.labels ?? {}).flatMap(([target, label]) =>
-          label ? [[target, Object.freeze({ ...label })]] : [],
-        ),
-      ),
-    ),
-    timeframeVisibility: Object.freeze({ ...(drawing.timeframeVisibility ?? { mode: 'all' }) }),
+    style: Object.freeze({ ...drawing.style }),
+    ...(drawing.text === undefined ? {} : { text: Object.freeze({ ...drawing.text }) }),
+    ...(drawing.timeframeVisibility === undefined
+      ? {}
+      : { timeframeVisibility: Object.freeze({ ...drawing.timeframeVisibility }) }),
+    row,
+    anchors: projectAnchors(drawing, formatAnchorTime),
   })
 }
 
