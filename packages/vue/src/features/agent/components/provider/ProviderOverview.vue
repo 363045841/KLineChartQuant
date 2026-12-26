@@ -1,6 +1,9 @@
 <!-- 提供商概览：搜索、添加卡片与宽松的提供商卡片网格。 -->
 <template>
-  <div class="settings-page">
+  <div
+    class="settings-page"
+    :class="{ 'settings-overview--empty': providers.length === 0 && search.trim() }"
+  >
     <SearchField
       class="settings-overview__search"
       :model-value="search"
@@ -8,7 +11,7 @@
       :aria-label="text.providerSearchPlaceholder"
       @update:model-value="emit('update:search', $event)"
     />
-    <BaseOverviewGrid>
+    <BaseOverviewGrid v-if="providers.length > 0 || !search.trim()">
       <ProviderAddCard
         v-if="!search.trim()"
         :title="text.addProvider"

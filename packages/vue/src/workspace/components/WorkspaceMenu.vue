@@ -1,4 +1,4 @@
-<!-- 标签栏应用图标菜单：普通按钮作为锚点，菜单与外观切换共用同一面板。 -->
+<!-- 标签栏应用图标菜单：普通按钮作为锚点，外观看板常驻同一面板。 -->
 <template>
   <BaseTooltip content="应用菜单" placement="bottom">
     <button
@@ -22,8 +22,7 @@
     placement="bottom"
     density="loose"
     semantics="dialog"
-    :groups="menu.groups"
-    @select="menu.select"
+    :groups="[]"
   >
     <template #footer>
       <div class="workspace-menu__appearance">
@@ -36,7 +35,6 @@
       </div>
     </template>
   </MenuSurface>
-  <AboutDialog v-model:open="menu.aboutOpen.value" />
 </template>
 
 <script setup lang="ts">
@@ -47,13 +45,10 @@
   import { useMenuButton } from '@vue-src/components/common/menu/useMenuButton.js'
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
   import greenMarkUrl from '@vue-src/workspace/assets/kcq-button-mark-green.svg'
-  import { useWorkspaceMenu } from '../impl/useWorkspaceMenu.js'
-  import AboutDialog from './AboutDialog.vue'
   import ThemeModeControl from './ThemeModeControl.vue'
 
   defineProps<{ themeMode?: ChartSettings['theme'] }>()
   const emit = defineEmits<{ 'theme-change': [mode: ChartSettings['theme']] }>()
-  const menu = useWorkspaceMenu()
   const dropdown = useMenuButton(undefined, 'dialog')
 </script>
 
@@ -86,11 +81,11 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: var(--klc-spacing-lg);
+    gap: var(--klc-space-16);
     /* 菜单 header 自带 8px，补齐选项行的 12px，左右内容保持同一基线。 */
-    padding-inline: var(--klc-space-4, 4px);
-    padding-block: var(--klc-space-4, 4px);
+    padding-inline: var(--klc-space-4);
+    padding-block: var(--klc-space-4);
     color: var(--klc-color-ui-muted);
-    font-size: var(--klc-typography-font-size-md);
+    font-size: var(--klc-text-12-font-size);
   }
 </style>

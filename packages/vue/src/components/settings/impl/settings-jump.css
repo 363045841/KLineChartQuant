@@ -1,0 +1,28 @@
+/*
+ * 设置项跳转高亮：高亮背景直接画在目标元素自身，由浏览器布局决定精确几何；
+ * 目标行通过 Settings 全宽布局契约横向铺满详情区。
+ */
+@keyframes settings-jump-fade {
+  from {
+    background-color: var(--klc-color-ui-selected);
+  }
+
+  60% {
+    background-color: var(--klc-color-ui-selected);
+  }
+
+  to {
+    background-color: transparent;
+  }
+}
+
+.settings-jump-highlight {
+  animation: settings-jump-fade calc(var(--klc-motion-flash) * 3) var(--klc-motion-ease-standard)
+    both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-jump-highlight {
+    animation-duration: var(--klc-motion-flash);
+  }
+}

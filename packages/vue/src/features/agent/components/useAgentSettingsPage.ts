@@ -1,6 +1,6 @@
 // 进入 Agent 设置页时按需加载对应设置域，离开时清理页面级错误状态。
 
-import type { AgentSettingsPageId } from '@vue-src/components/settings/impl/useSettingsNavigation.js'
+import type { AgentSettingsPageId } from '@vue-src/components/settings/impl/settingsCatalog.js'
 import { onMounted, onScopeDispose, shallowRef } from 'vue'
 import { toAgentErrorView } from '../agent-error-view.js'
 import type { useAgentSettings } from '../workspace/impl/useAgentSettings.js'

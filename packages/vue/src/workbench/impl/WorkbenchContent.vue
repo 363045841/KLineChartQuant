@@ -7,7 +7,7 @@
     :width-storage="widthStorage"
     :side-storage="sideStorage"
     :rail-footer="railFooter"
-    @rail-footer="openSettings('main')"
+    @rail-footer="openSettings({ page: 'main' })"
   >
     <template #chart>
       <div v-if="market.error.value" class="kline-workbench__market-error" role="alert">
@@ -50,7 +50,7 @@
       <ObjectTreePanel :controller="controller" />
     </template>
   </SidePanelShell>
-  <ApplicationSettings :controller="controller" :initial-settings="chart?.settings" :page="settingsPage" @navigate="openSettings">
+  <ApplicationSettings :controller="controller" :initial-settings="chart?.settings" :target="settingsTarget" @navigate="openSettings">
     <template v-if="$slots['source-management']" #source-management><slot name="source-management" /></template>
   </ApplicationSettings>
 </template>
@@ -120,8 +120,12 @@
   const initialPanel = props.agent && props.initialAgentPanelOpen ? AGENT_PANEL_ID : null
 
   const controller = shallowRef<ChartController | null>(null)
-  const { page: settingsPage, openSettings } = provideSettingsNavigation()
-  if (props.agent) provideWorkbenchAgentSettings(() => controller.value, () => props.agentContextActive)
+  const { target: settingsTarget, openSettings } = provideSettingsNavigation()
+  if (props.agent)
+    provideWorkbenchAgentSettings(
+      () => controller.value,
+      () => props.agentContextActive,
+    )
   const railFooter = { label: '设置', icon: IconSettings } as const
   // 命令表由工作台创建：图表与侧栏面板共用同一份，快捷键作用域仍绑定图表根元素。
   provideChartCommands()

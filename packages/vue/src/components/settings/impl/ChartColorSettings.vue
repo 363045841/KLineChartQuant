@@ -1,7 +1,7 @@
 <!-- 显示与配色页的配色编辑区：按明暗主题切换颜色预设，不再折叠隐藏。 -->
 <template>
   <div class="settings-page">
-    <SettingsRow label="主题">
+    <SettingsRow :label="COLOR_THEME_ITEM.label" :item-id="COLOR_THEME_ITEM.id">
       <BaseSegmentedControl
         v-model="editingTheme"
         :options="THEME_OPTIONS"
@@ -30,6 +30,7 @@
   import '@vue-src/components/settings/impl/settings-page.css'
   import { ref, useTemplateRef } from 'vue'
   import SettingsRow from './SettingsRow.vue'
+  import { COLOR_THEME_ITEM } from './settingsCatalog.js'
 
   const props = defineProps<{ settings: ChartSettings; theme: ColorPresetThemeName }>()
   const emit = defineEmits<{ colors: [value: ColorPresetSettings] }>()

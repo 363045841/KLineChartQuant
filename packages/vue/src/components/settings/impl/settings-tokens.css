@@ -11,25 +11,11 @@
   --settings-inline-input-inline-size: var(--klc-space-80);
   --settings-list-identity-basis: var(--klc-space-160);
   --settings-group-title-inset: 0;
-  --settings-dialog-block-size: calc(
-    var(--klc-space-160) +
-    var(--klc-space-160) +
-    var(--klc-space-160) +
-    var(--klc-space-160) +
-    var(--klc-space-80)
-  );
+  --settings-dialog-block-size: 80dvh;
   --settings-dialog-nav-inline-size: calc(
     var(--klc-space-160) +
     var(--klc-space-40) +
     var(--klc-space-4)
-  );
-  --settings-dialog-content-max-inline-size: calc(
-    var(--klc-space-160) +
-    var(--klc-space-160) +
-    var(--klc-space-160) +
-    var(--klc-space-160) +
-    var(--klc-space-80) +
-    var(--klc-space-40)
   );
   --settings-dialog-compact-nav-min-inline-size: calc(var(--klc-space-80) + var(--klc-space-4));
   --settings-dialog-compact-nav-max-inline-size: calc(

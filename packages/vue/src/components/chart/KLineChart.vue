@@ -12,8 +12,8 @@
         :is-fullscreen="isFullscreen"
         @toggle-fullscreen="handleToggleFullscreen"
         @toggle-indicator="onToggleIndicator"
-        @footprint-settings="openSettings('footprint')"
-        @manage-sources="openSettings('connections')"
+        @footprint-settings="openSettings({ page: 'footprint' })"
+        @manage-sources="openSettings({ page: 'connections' })"
         :can-undo-drawing="canUndoDrawing"
         :can-redo-drawing="canRedoDrawing"
         @undo-drawing="controller?.undoDrawing()"
@@ -440,14 +440,14 @@
       v-if="!sharedSettings"
       :controller="controller"
       :initial-settings="settings"
-      :page="settingsPage"
+      :target="settingsTarget"
       @navigate="openSettings"
     >
       <template v-if="slots['source-management']" #source-management>
         <slot name="source-management" />
       </template>
     </ApplicationSettings>
-    <CommandPalette v-model:open="paletteOpen" @open-shortcuts="openSettings('shortcuts')" />
+    <CommandPalette v-model:open="paletteOpen" @open-shortcuts="openSettings({ page: 'shortcuts' })" />
     <ScriptEditorHost
       v-if="scriptEditorOpen"
       mode="dialog"
@@ -1030,7 +1030,7 @@
   // ── Browser fullscreen ──
   const isFullscreen = ref(false)
   const sharedSettings = inject(SETTINGS_NAVIGATION, null)
-  const { page: settingsPage, openSettings } = sharedSettings ?? useSettingsNavigation()
+  const { target: settingsTarget, openSettings } = sharedSettings ?? useSettingsNavigation()
   const paletteOpen = ref(false)
   function onFullscreenChange(): void {
     isFullscreen.value = !!document.fullscreenElement
@@ -1159,7 +1159,7 @@
         paletteOpen.value = !paletteOpen.value
       },
       toggleFullscreen: handleToggleFullscreen,
-      openSettings: () => openSettings('main'),
+      openSettings: () => openSettings({ page: 'main' }),
       screenshot: (action) => void captureScreenshot(action),
     }),
   )

@@ -19,13 +19,15 @@
     <template v-else>
       <section class="settings-group">
         <h4 class="settings-group-title">{{ text.languageSection }}</h4>
-        <SettingsRow :label="text.language">
+        <SettingsRow :label="text.language" :item-id="AGENT_INTERFACE_ITEM_IDS.language">
           <SettingsSelect :value="locale" :label="text.language" :options="AGENT_LOCALE_OPTIONS" @update="setLocale" />
         </SettingsRow>
       </section>
       <section class="settings-group">
         <h4 class="settings-group-title">{{ text.conversationSection }}</h4>
-        <BaseCheckbox v-model="collapseReasoning">{{ text.collapseReasoning }}</BaseCheckbox>
+        <SettingsItemTarget :item-id="AGENT_INTERFACE_ITEM_IDS.collapseReasoning">
+          <BaseCheckbox v-model="collapseReasoning">{{ text.collapseReasoning }}</BaseCheckbox>
+        </SettingsItemTarget>
       </section>
     </template>
   </div>
@@ -34,9 +36,13 @@
 <script setup lang="ts">
   import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import BaseCheckbox from '@vue-src/components/common/form/BaseCheckbox.vue'
+  import SettingsItemTarget from '@vue-src/components/settings/impl/SettingsItemTarget.vue'
   import SettingsRow from '@vue-src/components/settings/impl/SettingsRow.vue'
   import SettingsSelect from '@vue-src/components/settings/impl/SettingsSelect.vue'
-  import type { AgentSettingsPageId } from '@vue-src/components/settings/impl/useSettingsNavigation.js'
+  import {
+    AGENT_INTERFACE_ITEM_IDS,
+    type AgentSettingsPageId,
+  } from '@vue-src/components/settings/impl/settingsCatalog.js'
   import '@vue-src/components/settings/impl/settings-page.css'
   import { computed } from 'vue'
   import { AGENT_LOCALE_OPTIONS, getAgentCopy } from '../agent-copy/index.js'

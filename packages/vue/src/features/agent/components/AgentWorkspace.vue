@@ -81,8 +81,19 @@
 
     <p class="sr-only" aria-live="polite" aria-atomic="true">{{ liveAnnouncement }}</p>
 
-    <SettingsDialog v-if="!sharedNavigation" :page="settingsPage" :groups="settingsGroups" :title="text.settings" @update:page="openSettings">
-      <template #default="{ page }"><AgentSettingsPage :page="page" :settings="settings" /></template>
+    <SettingsDialog
+      v-if="!sharedNavigation"
+      :target="target"
+      :groups="settingsGroups"
+      :title="text.settings"
+      :search-placeholder="text.settingsSearchPlaceholder"
+      :search-empty-label="text.noSettingsMatch"
+      @update:target="openSettings"
+    >
+      <template #default="{ page }">
+        <AboutSettings v-if="page === 'about'" />
+        <AgentSettingsPage v-else-if="activeAgentPage" :page="activeAgentPage" :settings="settings" />
+      </template>
     </SettingsDialog>
   </section>
 </template>
@@ -90,8 +101,18 @@
 <script setup lang="ts">
   import './agent-icon.css'
 
+  import AboutSettings from '@vue-src/components/settings/impl/AboutSettings.vue'
   import SettingsDialog from '@vue-src/components/settings/impl/SettingsDialog.vue'
-  import { agentSettingsGroups, SETTINGS_NAVIGATION, useSettingsNavigation } from '@vue-src/components/settings/impl/useSettingsNavigation.js'
+  import {
+    type AgentSettingsPageId,
+    agentSettingsGroups,
+    createSettingsGroups,
+    isAgentSettingsPageId,
+  } from '@vue-src/components/settings/impl/settingsCatalog.js'
+  import {
+    SETTINGS_NAVIGATION,
+    useSettingsNavigation,
+  } from '@vue-src/components/settings/impl/useSettingsNavigation.js'
   import { computed, inject, nextTick, onUnmounted, ref, watch } from 'vue'
   import type { SidePanelSide } from '../../side-panel/types.js'
   import type { AgentClient } from '../agent-contracts.js'
@@ -116,12 +137,15 @@
   const liveAnnouncement = ref('')
   let announcementTimer: ReturnType<typeof setTimeout> | undefined
   const sharedNavigation = inject(SETTINGS_NAVIGATION, null)
-  const { page, openSettings } = sharedNavigation ?? useSettingsNavigation()
+  const { target, openSettings } = sharedNavigation ?? useSettingsNavigation()
   const settings = inject(AGENT_SETTINGS, null) ?? useAgentSettings(() => props.client)
-  const settingsGroups = computed(() => agentSettingsGroups(getAgentCopy(settings.locale.value)))
-  const settingsPage = computed(() =>
-    settingsGroups.value.flatMap((group) => group.pages).find((entry) => entry.id === page.value)?.id ?? null,
+  const settingsGroups = computed(() =>
+    createSettingsGroups({ agentGroups: agentSettingsGroups(getAgentCopy(settings.locale.value)) }),
   )
+  const activeAgentPage = computed<AgentSettingsPageId | null>(() => {
+    const page = target.value?.page
+    return isAgentSettingsPageId(page) ? page : null
+  })
 
   const {
     state,
@@ -191,7 +215,7 @@
 
   /** 失败提示里的「打开模型设置」直接复用同一份 Provider 设置面板。 */
   function openProviderSettings(): void {
-    openSettings('agent-provider')
+    openSettings({ page: 'agent-provider' })
   }
 
   // 提问卡片内联在回答里，焦点与播报按同一条待答提问推进；

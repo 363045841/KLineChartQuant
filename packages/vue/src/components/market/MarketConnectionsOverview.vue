@@ -1,6 +1,9 @@
 <!-- 数据源概览页：搜索连接卡片并提供刷新与宿主管理入口。 -->
 <template>
-  <div class="settings-page">
+  <div
+    class="settings-page market-connections-overview"
+    :class="{ 'settings-overview--empty': connections.length === 0 }"
+  >
     <SearchField
       class="settings-overview__search"
       :model-value="search"

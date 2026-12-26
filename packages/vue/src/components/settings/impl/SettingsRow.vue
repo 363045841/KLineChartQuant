@@ -1,6 +1,6 @@
 <!-- 单行设置：固定标签列与右对齐的共享控件槽位；区块字段走 SettingsSection。 -->
 <template>
-  <div class="settings-item">
+  <SettingsItemTarget class="settings-item" :item-id="itemId">
     <span v-if="label" class="form-label" :title="title ?? label">
       {{ label }}
       <span v-if="mixed" class="settings-mixed">混合</span>
@@ -11,23 +11,26 @@
     >
       <slot />
     </div>
-  </div>
+  </SettingsItemTarget>
 </template>
 
 <script setup lang="ts">
   import '@vue-src/components/common/form/form-label.css'
   import '@vue-src/components/common/settings-item.css'
+  import SettingsItemTarget from './SettingsItemTarget.vue'
 
   withDefaults(
     defineProps<{
       label?: string
       title?: string
       mixed?: boolean
+      itemId?: string
     }>(),
     {
       label: '',
       title: '',
       mixed: false,
+      itemId: '',
     },
   )
 </script>

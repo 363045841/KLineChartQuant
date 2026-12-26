@@ -8,7 +8,12 @@
       :aria-label="group.label"
     >
       <h4 class="settings-group-title">{{ group.label }}</h4>
-      <SettingsRow v-for="item in group.items" :key="item.key" :label="item.label">
+      <SettingsRow
+        v-for="item in group.items"
+        :key="item.key"
+        :label="item.label"
+        :item-id="item.key"
+      >
         <div class="color-preset-control">
           <span class="color-preset-value" :title="item.value">{{ item.value }}</span>
           <ColorPicker

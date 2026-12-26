@@ -476,13 +476,14 @@ export const KLC_UI_ICON_SPECS: readonly KlcIconSpec[] = [
   // ── 设置导航（5 枚） ──────────────────────────────────────────────────
   ui('actions', 'data-source', '数据源连接', [
     g('search-scan', [
-      p('M3.8 5.4a5.2 1.9 0 0 1 10.4 0a5.2 1.9 0 0 1 -10.4 0Z', {
+      // 纯矩形机柜结构：对称占格与水平分层，避免非对称曲线造成视觉重心偏移。
+      r(3.2, 3.8, 11.6, 10.4, 1.2, {
         wash: true,
         fillTone: 'blue',
         strokeTone: 'blue',
       }),
-      p('M3.8 5.4v6.3a5.2 1.9 0 0 0 10.4 0V5.4', { strokeTone: 'blue' }),
-      p('M3.8 8.6a5.2 1.9 0 0 0 10.4 0', { op: 0.52, strokeTone: 'cyan' }),
+      l(3.2, 7.2, 14.8, 7.2, { op: 0.52, strokeTone: 'cyan' }),
+      l(3.2, 10.8, 14.8, 10.8, { op: 0.52, strokeTone: 'cyan' }),
     ]),
   ]),
   ui('actions', 'cache', '行情缓存', [

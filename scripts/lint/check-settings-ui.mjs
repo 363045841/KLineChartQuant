@@ -31,6 +31,7 @@ const PAGE_COMPONENTS = [
   'packages/vue/src/components/settings/impl/ApplicationSettings.vue',
   'packages/vue/src/components/settings/impl/ChartColorSettings.vue',
   'packages/vue/src/components/settings/impl/ChartThemeSettings.vue',
+  'packages/vue/src/components/settings/impl/AboutSettings.vue',
   'packages/vue/src/components/market/MarketConnectionDetail.vue',
   'packages/vue/src/components/market/MarketConnectionsOverview.vue',
   'packages/vue/src/features/agent/components/AgentSettingsPage.vue',
@@ -111,14 +112,14 @@ function dynamicClassPrefixes(source) {
   return prefixes
 }
 
-/** 扫描所有 Vue 源码供全局类被其他文件引用的判断。 */
-function allVueSources() {
+/** 扫描所有 Vue / TS 源码，供共享样式类与契约类名的引用判断。 */
+function allSourceFiles() {
   const files = []
   const walk = (dir) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const full = path.join(dir, entry.name)
       if (entry.isDirectory()) walk(full)
-      else if (entry.name.endsWith('.vue')) files.push(full)
+      else if (entry.name.endsWith('.vue') || entry.name.endsWith('.ts')) files.push(full)
     }
   }
   walk(VUE_SRC)
@@ -126,10 +127,10 @@ function allVueSources() {
 }
 
 const settingsFiles = [...new Set(SETTINGS_ROOTS.flatMap((target) => collectFiles(target)))]
-const allVue = allVueSources()
-const allSourceText = allVue.map(({ source }) => source).join('\n')
+const allSources = allSourceFiles()
+const allSourceText = allSources.map(({ source }) => source).join('\n')
 const globalDynamicPrefixes = new Set()
-for (const { source } of allVue) {
+for (const { source } of allSources) {
   for (const prefix of dynamicClassPrefixes(source)) globalDynamicPrefixes.add(prefix)
 }
 
@@ -207,7 +208,7 @@ const collectCss = (dir) => {
   }
 }
 collectCss(VUE_SRC)
-const allSourceTextWithCss = allVue
+const allSourceTextWithCss = allSources
   .map(({ source }) => source)
   .concat(allCssFiles)
   .join('\n')
@@ -223,8 +224,8 @@ for (const full of settingsFiles) {
 }
 
 // 6. 设置域失效 class 检查：scoped 样式只看本文件，共享样式看全仓库。
-const allUsageText = allVue
-  .map(({ file }) => splitSfc(readFileSync(file, 'utf8')).template)
+const allUsageText = allSources
+  .map(({ file, source }) => (file.endsWith('.vue') ? splitSfc(source).template : source))
   .join('\n')
 for (const full of settingsFiles) {
   const source = readFileSync(full, 'utf8')
@@ -251,7 +252,50 @@ for (const full of settingsFiles) {
   }
 }
 
-// 8. Settings 域不应带走样式豁免。
+// 8. 设置项目标高亮必须由全局 Settings 样式承载，不能靠弹窗 scoped 样式命中 slot 内容。
+const targetContractFile = path.join(
+  ROOT,
+  'packages/vue/src/components/settings/impl/settingsTargets.ts',
+)
+const targetContract = readFileSync(targetContractFile, 'utf8')
+const jumpClassMatch = targetContract.match(
+  /export const SETTINGS_JUMP_HIGHLIGHT_CLASS = '([^']+)'/,
+)
+if (!jumpClassMatch) {
+  fail(targetContractFile, '缺少 SETTINGS_JUMP_HIGHLIGHT_CLASS 契约')
+} else {
+  const jumpClass = jumpClassMatch[1]
+  const jumpStyleFile = path.join(
+    ROOT,
+    'packages/vue/src/components/settings/impl/settings-jump.css',
+  )
+  const jumpStyle = readFileSync(jumpStyleFile, 'utf8')
+  if (!new RegExp(`\\.${jumpClass}\\b`).test(jumpStyle)) {
+    fail(jumpStyleFile, `缺少全局跳转高亮样式 .${jumpClass}`)
+  }
+  for (const full of settingsFiles) {
+    const source = readFileSync(full, 'utf8')
+    if (!/<style\b[^>]*\bscoped\b/.test(source)) continue
+    const { style } = splitSfc(source)
+    if (new RegExp(`\\.${jumpClass}\\b`).test(style)) {
+      fail(full, `跳转高亮 .${jumpClass} 必须定义在全局 Settings 样式，不能写在 scoped style 中`)
+    }
+  }
+}
+
+// 9. 设置跳转不得自行推算目标几何，高亮由目标元素自身布局承载。
+const jumpModuleFile = path.join(
+  ROOT,
+  'packages/vue/src/components/settings/impl/useSettingsJump.ts',
+)
+const jumpModuleSource = readFileSync(jumpModuleFile, 'utf8')
+if (
+  /getBoundingClientRect|getClientRects|scrollTop|offsetTop|offsetHeight/.test(jumpModuleSource)
+) {
+  fail(jumpModuleFile, '设置跳转不得读取或推算目标几何位置，高亮必须由目标元素自身布局承载')
+}
+
+// 10. Settings 域不应带走样式豁免。
 const suppressions = JSON.parse(
   readFileSync(path.join(ROOT, 'stylelint-suppressions.json'), 'utf8'),
 )

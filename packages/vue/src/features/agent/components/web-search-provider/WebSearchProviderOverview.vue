@@ -1,6 +1,9 @@
 <!-- 网络搜索提供商概览：搜索与共享卡片网格。 -->
 <template>
-  <div class="settings-page">
+  <div
+    class="settings-page"
+    :class="{ 'settings-overview--empty': providers.length === 0 }"
+  >
     <SearchField
       class="settings-overview__search"
       :model-value="search"

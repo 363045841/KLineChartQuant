@@ -3,11 +3,14 @@
   <section class="theme-presets settings-group" aria-label="主题">
     <h4 class="settings-group-title">主题</h4>
     <div class="theme-presets__grid">
-      <button
+      <SettingsItemTarget
         v-for="preset in presets"
         :key="preset.id"
+        tag="button"
         type="button"
         class="theme-preset"
+        :item-id="preset.id"
+        :full-bleed="false"
         :style="preset.style"
         :aria-pressed="isSelected(preset)"
         @click="selectPreset(preset)"
@@ -19,7 +22,7 @@
           </span>
         </span>
         <strong>{{ preset.label }}</strong>
-      </button>
+      </SettingsItemTarget>
     </div>
   </section>
 </template>
@@ -27,6 +30,7 @@
 <script setup lang="ts">
   import type { ChartSettings } from '@363045841yyt/klinechart-core/config'
   import '@vue-src/components/settings/impl/settings-page.css'
+  import SettingsItemTarget from '@vue-src/components/settings/impl/SettingsItemTarget.vue'
   import { useThemePresets } from '@vue-src/composables/theme/useThemePresets.js'
   import { IconCheck as IconTablerCheck } from '@vue-src/icons/index.js'
 

@@ -1,8 +1,9 @@
 <!-- 通用设置单行：控件与布局都由注册表决定，渲染层不再按具体 kind 分支。 -->
 <template>
-  <div
+  <SettingsItemTarget
     class="settings-field"
     :class="{ 'settings-field--disabled': field.disabled }"
+    :item-id="field.path"
     :inert="field.disabled ? true : undefined"
     :aria-disabled="field.disabled ? 'true' : undefined"
   >
@@ -29,7 +30,7 @@
         @update="(next: unknown) => emit('update', next)"
       />
     </SettingsRow>
-  </div>
+  </SettingsItemTarget>
 </template>
 
 <script setup lang="ts">
@@ -37,6 +38,7 @@
   import type { DrawingObject } from '@363045841yyt/klinechart-core/controllers'
   import { computed } from 'vue'
   import { SETTINGS_CONTROLS } from './controls.js'
+  import SettingsItemTarget from './SettingsItemTarget.vue'
   import SettingsRow from './SettingsRow.vue'
   import SettingsSection from './SettingsSection.vue'
 
