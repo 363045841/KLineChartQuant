@@ -1,10 +1,11 @@
 /* 弹窗表单控件的共享外观：输入框、文本域与下拉的统一尺寸、边框、文字与交互底色。 */
 /* 聚焦不画焦点环也不改边框：文本框只靠光标提示，因此基础样式统一关闭原生 outline。 */
 .form-control {
-  width: 100%;
+  inline-size: var(--form-control-inline-size, 100%);
+  flex: var(--form-control-flex, 0 1 auto);
   height: var(--klc-density-default, 32px);
   box-sizing: border-box;
-  padding: 0 var(--klc-space-12, 12px);
+  padding: 0 var(--form-control-padding-inline, var(--klc-space-12, 12px));
   border: 1px solid var(--klc-color-ui-border);
   border-radius: var(--klc-radius-sm, 6px);
   outline: none;

@@ -4,12 +4,16 @@ import {
   createHostClient,
   providerSettingsDocument,
 } from '@363045841yyt/klinechart-agent-runtime/testing'
-import { setActivePinia } from 'pinia'
+import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  createAgentProviderSettingsPinia,
-  useAgentProviderSettingsStore,
-} from '../impl/agent-provider-settings-store'
+import type { ProviderConnectionDraftInput } from '../../../agent-contracts.js'
+import { useAgentProviderSettingsStore } from '../impl/agent-provider-settings-store.js'
+
+const connection: ProviderConnectionDraftInput = {
+  baseUrl: 'https://provider.example.test/v1',
+  headers: {},
+  protocol: 'openai-completions',
+}
 
 /** 只响应 `/models` 的 Provider fetch。 */
 function catalogFetch() {
@@ -32,102 +36,148 @@ function catalogFetch() {
 
 describe('AgentProviderSettingsStore', () => {
   beforeEach(() => {
-    setActivePinia(createAgentProviderSettingsPinia())
+    setActivePinia(createPinia())
   })
 
-  it('opens with the host snapshot, the fresh catalog and the tool list', async () => {
+  it('loads a fresh catalog for each provider and enables all returned models', async () => {
     const fetch = catalogFetch()
     const pair = await createHostClient({
       initialSettings: providerSettingsDocument(),
       fetch,
     })
     const store = useAgentProviderSettingsStore()
-    store.bindAdmin(pair.client, pair.client)
+    store.bindAdmin(pair.client)
 
-    await store.show()
+    await store.load()
+    const provider = store.providers[0]
+    if (!provider) throw new Error('missing provider')
+    expect(provider.name).toBe('Default')
+    expect(provider.connection?.baseUrl).toBe('https://provider.example.test/v1')
+    expect(store.catalogStates[provider.id]).toBeUndefined()
 
-    expect(store.draft.baseUrl).toBe('https://provider.example.test/v1')
-    expect(store.draft.name).toBe('Default')
-    expect(store.snapshot?.activeProfileId).toBe('pf_main')
-    expect(store.catalog?.models.map((model) => model.id)).toEqual(['fast', 'slow'])
-    expect(store.tools.map((tool) => tool.name).sort()).toEqual(['ask_user', 'web_search'])
+    await store.loadModels()
+    expect(store.providers[0]?.models.map((model) => model.id)).toEqual(['fast', 'slow'])
+    const state = store.catalogStates[provider.id]
+    expect(state?.phase).toBe('ready')
+    if (state?.phase === 'ready') {
+      expect(state.availableModelIds).toEqual(['fast', 'slow'])
+    }
     expect(fetch).toHaveBeenCalledTimes(1)
     await pair.dispose()
   })
 
-  it('adds, selects and removes pool models through commands only', async () => {
+  it('selects from the default model set and toggles the disabled blacklist', async () => {
     const pair = await createHostClient({
       initialSettings: providerSettingsDocument(),
       fetch: catalogFetch(),
     })
     const store = useAgentProviderSettingsStore()
-    store.bindAdmin(pair.client, pair.client)
-    await store.show()
+    store.bindAdmin(pair.client)
+    await store.load()
+    await store.loadModels()
+    const providerId = store.providers[0]?.id
+    if (!providerId) throw new Error('missing provider')
 
+    expect(store.providers[0]?.models.map((model) => model.id)).toEqual(['fast', 'slow'])
     expect(store.ready).toBe(false)
-    await store.addModel({ id: 'fast', name: 'Fast', reasoningEfforts: ['low'] })
-    await store.selectModel('fast')
-
-    expect(store.models.map((model) => model.id)).toEqual(['fast'])
-    expect(store.snapshot?.selectedModelId).toBe('fast')
+    await store.selectModel(providerId, 'fast')
+    expect(store.selectedModel).toEqual({ providerId, modelId: 'fast' })
     expect(store.ready).toBe(true)
 
-    await store.removeModel('fast')
-    expect(store.models).toEqual([])
-    expect(store.snapshot?.selectedModelId).toBeNull()
+    await store.setModelEnabled(providerId, 'slow', false)
+    expect(store.providers[0]?.disabledModelIds).toEqual(['slow'])
+    await expect(store.selectModel(providerId, 'slow')).resolves.toBe(false)
+    expect(store.errors.models?.code).toBe('PROVIDER_MODEL_NOT_FOUND')
+
+    await store.setModelEnabled(providerId, 'fast', false)
+    expect(store.providers[0]?.disabledModelIds).toEqual(['slow', 'fast'])
+    expect(store.selectedModel).toBeNull()
     expect(store.ready).toBe(false)
     await pair.dispose()
   })
 
-  it('keeps the model pool when the connection changes and refetches the catalog', async () => {
+  it('keeps models when the connection changes and refreshes the catalog', async () => {
+    const fetch = catalogFetch()
     const pair = await createHostClient({
       initialSettings: providerSettingsDocument({ models: [{ id: 'fast', name: 'Fast' }] }),
-      fetch: catalogFetch(),
+      fetch,
     })
     const store = useAgentProviderSettingsStore()
-    store.bindAdmin(pair.client, pair.client)
-    await store.show()
-    const before = store.snapshot?.connectionRevision
+    store.bindAdmin(pair.client)
+    await store.load()
+    await store.loadModels()
+    const providerId = store.providers[0]?.id
+    if (!providerId) throw new Error('missing provider')
+    const before = store.providers[0]?.connectionRevision
+    expect(store.providers[0]?.models.map((model) => model.id)).toEqual(['fast', 'slow'])
 
-    store.draft.baseUrl = 'https://other.example.test/v1'
-    await expect(store.saveConnection()).resolves.toBe(true)
+    await expect(
+      store.saveConnection({
+        providerId,
+        name: 'Renamed',
+        baseUrl: 'https://other.example.test/v1',
+        headers: {},
+        protocol: 'openai-completions',
+      }),
+    ).resolves.toBe(true)
+    await store.loadModels()
 
-    expect(store.snapshot?.connectionRevision).toBe((before ?? 0) + 1)
-    expect(store.models.map((model) => model.id)).toEqual(['fast'])
-    expect(store.catalog?.connectionRevision).toBe(store.snapshot?.connectionRevision)
+    const provider = store.providers[0]
+    expect(provider?.name).toBe('Renamed')
+    expect(provider?.connectionRevision).toBe((before ?? 0) + 1)
+    expect(provider?.models.map((model) => model.id)).toEqual(['fast', 'slow'])
+    expect(fetch).toHaveBeenCalledTimes(2)
+    const state = store.catalogStates[providerId]
+    expect(state?.phase).toBe('ready')
+    if (state?.phase === 'ready') {
+      expect(state.connectionRevision).toBe(provider?.connectionRevision)
+    }
     await pair.dispose()
   })
 
-  it('reports duplicate profile names inline instead of as a provider failure', async () => {
+  it('reports duplicate provider names in the provider error slot', async () => {
     const pair = await createHostClient({ initialSettings: providerSettingsDocument() })
     const store = useAgentProviderSettingsStore()
-    store.bindAdmin(pair.client, pair.client)
-    await store.show()
+    store.bindAdmin(pair.client)
+    await store.load()
 
-    await expect(store.createProfile('Second')).resolves.toBe(true)
-    const second = store.profiles.find((profile) => profile.name === 'Second')
-    if (!second) throw new Error('missing created profile')
-
-    await expect(store.renameProfile(second.id, 'Default')).resolves.toBe(false)
-    expect(store.profileNameError?.code).toBe('INVALID_PAYLOAD')
-    expect(store.profiles.map((profile) => profile.name)).toEqual(['Default', 'Second'])
-    expect(store.error).toBeNull()
+    const secondId = await store.createProvider('Second', connection)
+    if (!secondId) throw new Error('missing created provider')
+    await expect(
+      store.saveConnection({
+        providerId: secondId,
+        name: 'Default',
+        baseUrl: connection.baseUrl,
+        headers: connection.headers,
+        protocol: connection.protocol,
+      }),
+    ).resolves.toBe(false)
+    expect(store.errors.connection?.code).toBe('INVALID_PAYLOAD')
+    expect(store.errors.provider).toBeNull()
+    expect(store.providers.map((provider) => provider.name)).toEqual(['Default', 'Second'])
     await pair.dispose()
   })
 
-  it('surfaces a real error when the catalog cannot be read', async () => {
+  it('surfaces a catalog error per provider without overwriting other domains', async () => {
     const pair = await createHostClient({
       initialSettings: providerSettingsDocument(),
       fetch: vi.fn<typeof globalThis.fetch>(async () => new Response('', { status: 401 })),
     })
     const store = useAgentProviderSettingsStore()
-    store.bindAdmin(pair.client, pair.client)
+    store.bindAdmin(pair.client)
+    await store.load()
+    const providerId = store.providers[0]?.id
+    if (!providerId) throw new Error('missing provider')
 
-    await store.show()
+    await store.loadModels()
 
-    expect(store.error?.code).toBe('PROVIDER_AUTHENTICATION')
-    expect(store.error?.message).not.toBe('The Provider operation failed.')
-    expect(store.catalog).toBeNull()
+    const state = store.catalogStates[providerId]
+    expect(state?.phase).toBe('error')
+    if (state?.phase === 'error') {
+      expect(state.error.code).toBe('PROVIDER_AUTHENTICATION')
+      expect(state.error.message).not.toBe('The Provider operation failed.')
+    }
+    expect(store.errors.snapshot).toBeNull()
     await pair.dispose()
   })
 })

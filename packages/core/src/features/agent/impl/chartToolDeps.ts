@@ -5,11 +5,8 @@
  * 与快照投影在这里一次完成，工具层只声明合同，不接触 paneId 或实例 id 生成。
  */
 
-import type { DrawingStyle } from '@363045841yyt/klinechart-plot-contracts'
-import { DEFAULT_DRAWING_STROKE } from '@/foundation/tokens/index.js'
 import { projectIndicatorSeriesView } from '@/engine/indicators/projection/impl/seriesView.js'
 import type {
-  InstrumentDescriptor,
   InstrumentRef,
   ProviderTimeShareSeries,
   TimeShareDay,
@@ -29,20 +26,15 @@ import type {
 import type {
   DrawingAnchorCommandInput,
   DrawingKind,
-  DrawingLabels,
   DrawingObject,
 } from '../../../engine/drawing/index.js'
-import {
-  drawingInputAxes,
-  drawingLabelTargets,
-  isDrawingVisibleInPeriod,
-  requireDrawingType,
-} from '../../../engine/drawing/index.js'
+import { drawingInputAxes, isDrawingVisibleInPeriod } from '../../../engine/drawing/index.js'
 import { INSTANCE_MOVE_KIND, MAIN_PANE_ID } from '../../../engine/pane/types.js'
 import {
   CHART_AGENT_ERROR_CODES,
   DRAWING_ERROR_CODES,
   ERROR_CODES,
+  GENERIC_ERROR_CODES,
   KLineChartError,
   MARKET_QUERY_ERROR_CODES,
 } from '../../../errors.js'
@@ -172,7 +164,7 @@ export function createChartAgentIndicatorCommands(
         ? 'Add row; if several candidates share that row, add order too.'
         : 'Add order.'
     throw new KLineChartError(
-      CHART_AGENT_ERROR_CODES.INVALID_QUERY,
+      GENERIC_ERROR_CODES.INVALID_ARGUMENTS,
       `Indicator '${target.indicator}' matches ${matches.length} instances. ${hint} Candidates: ${candidates}.`,
     )
   }
@@ -225,7 +217,7 @@ export function createChartAgentIndicatorCommands(
         !deps.facade.move(instanceId, { kind: INSTANCE_MOVE_KIND.PANE, paneId: destination.id })
       ) {
         throw new KLineChartError(
-          CHART_AGENT_ERROR_CODES.INVALID_QUERY,
+          GENERIC_ERROR_CODES.INVALID_ARGUMENTS,
           `Indicator ${describeTarget(target)} could not be moved to row ${row}. Call indicators_list and retry.`,
         )
       }
@@ -297,7 +289,7 @@ export function createChartAgentIndicatorCommands(
         if (error instanceof KLineChartError || error instanceof ToolInputValidationError)
           throw error
         throw new KLineChartError(
-          CHART_AGENT_ERROR_CODES.INVALID_QUERY,
+          GENERIC_ERROR_CODES.INVALID_ARGUMENTS,
           error instanceof Error ? error.message : 'Indicator series could not be read.',
         )
       }
@@ -354,28 +346,6 @@ function rowOutOfRange(row: number, rowCount: number): KLineChartError {
     `row ${row} is outside the chart layout. Valid rows: ${valid}.`,
     { details: { row, rowCount } },
   )
-}
-
-/** 校验整份标签变更并合成领域文档需要的完整快照。 */
-function applyAgentLabels(
-  kind: DrawingKind,
-  params: Record<string, unknown>,
-  patch: NonNullable<ChartAgentDrawingPatch['labels']>,
-  current?: DrawingLabels,
-): DrawingLabels {
-  const targets = drawingLabelTargets(kind, params)
-  const next = { ...current }
-  for (const [key, label] of Object.entries(patch)) {
-    const target = targets.find((candidate) => candidate === key)
-    if (!target) {
-      throw new ToolInputValidationError(
-        `Invalid label target '${key}' for '${kind}'. Allowed targets: ${targets.join(', ') || 'none'}.`,
-      )
-    }
-    if (label === null) delete next[target]
-    else if (label !== undefined) next[target] = label
-  }
-  return next
 }
 
 /** 图元不存在错误：候选与 list 使用同一份投影，不会列出不可见的对象。 */
@@ -448,7 +418,6 @@ export function createChartAgentDrawingCommands(
       const scope = deps.scope()
       const paneId = scope.rows[input.row]
       if (paneId === undefined) throw rowOutOfRange(input.row, scope.rows.length)
-      const params = requireDrawingType(input.kind).params.parse(input.params ?? {})
       const drawing = deps.drawingCommands.create({
         kind: input.kind,
         paneId,
@@ -457,14 +426,10 @@ export function createChartAgentDrawingCommands(
           period: scope.period,
           timezone: scope.timezone,
         }),
-        style: {
-          stroke: DEFAULT_DRAWING_STROKE,
-          ...(input.style ?? {}),
-        } as DrawingStyle,
-        params,
-        ...(input.labels === undefined
-          ? {}
-          : { labels: applyAgentLabels(input.kind, params, input.labels) }),
+        style: input.style,
+        ...(input.params === undefined ? {} : { params: input.params }),
+        ...(input.labels === undefined ? {} : { labels: input.labels }),
+        ...(input.text === undefined ? {} : { text: input.text }),
         ...(input.visible === undefined ? {} : { visible: input.visible }),
         ...(input.locked === undefined ? {} : { locked: input.locked }),
         ...(input.zIndex === undefined ? {} : { zIndex: input.zIndex }),
@@ -477,26 +442,8 @@ export function createChartAgentDrawingCommands(
 
     update(drawingId: string, patch: ChartAgentDrawingPatch) {
       const scope = deps.scope()
-      const current = requireCurrent(drawingId, scope)
-      const nextParams =
-        patch.params === undefined
-          ? current.params
-          : requireDrawingType(current.kind).params.parse({ ...current.params, ...patch.params })
-      const drawing = deps.drawingCommands.updateFromInput(drawingId, {
-        ...(patch.style === undefined ? {} : { style: patch.style }),
-        ...(patch.params === undefined ? {} : { params: nextParams }),
-        ...(patch.labels === undefined
-          ? {}
-          : {
-              labels: applyAgentLabels(current.kind, nextParams, patch.labels, current.labels),
-            }),
-        ...(patch.visible === undefined ? {} : { visible: patch.visible }),
-        ...(patch.locked === undefined ? {} : { locked: patch.locked }),
-        ...(patch.zIndex === undefined ? {} : { zIndex: patch.zIndex }),
-        ...(patch.timeframeVisibility === undefined
-          ? {}
-          : { timeframeVisibility: patch.timeframeVisibility }),
-      })
+      requireCurrent(drawingId, scope)
+      const drawing = deps.drawingCommands.updateFromInput(drawingId, patch)
       if (drawing === null) {
         throw new KLineChartError(
           DRAWING_ERROR_CODES.NOT_FOUND,

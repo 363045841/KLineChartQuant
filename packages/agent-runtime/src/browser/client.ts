@@ -5,6 +5,7 @@
  * 这里没有任何业务状态：会话、模型、Provider 与提问登记都在宿主。
  */
 
+import { AGENT_RUNTIME_ERROR_CODES } from '@363045841yyt/klinechart-core'
 import type { EntryId } from '@earendil-works/pi-durable'
 import {
   AgentRuntimeError,
@@ -13,13 +14,12 @@ import {
 } from '../contracts/errors.js'
 import type {
   ProviderAdmin,
+  ProviderConnectionDraftInput,
   ProviderConnectionInput,
-  ProviderModelView,
   ProviderReasoningEffort,
 } from '../contracts/provider.js'
 import type {
   AgentHostClientApi,
-  AgentToolDebugResult,
   AgentToolView,
   AgentWorkspaceEvent,
   BranchMessageInput,
@@ -30,6 +30,10 @@ import type {
   StartRunInput,
 } from '../contracts/ui.js'
 import { AGENT_UI_PROTOCOL_VERSION } from '../contracts/ui.js'
+import type {
+  WebSearchProviderAdmin,
+  WebSearchSelection,
+} from '../contracts/web-search.js'
 import {
   AGENT_HOST_PROTOCOL_VERSION,
   type AgentClientRequest,
@@ -55,7 +59,7 @@ interface PendingQuestion {
 }
 
 /** 宿主客户端：实现 UI 需要的桥接口，同时处理宿主回路由的页面能力请求。 */
-export type AgentHostClient = AgentHostClientApi & ProviderAdmin
+export type AgentHostClient = AgentHostClientApi & ProviderAdmin & WebSearchProviderAdmin
 
 /** 创建客户端所需的依赖。 */
 export interface AgentHostClientOptions {
@@ -104,7 +108,7 @@ export function createAgentHostClient(options: AgentHostClientOptions): AgentHos
       } catch (error) {
         reject(
           new AgentRuntimeError(
-            'INVALID_PAYLOAD',
+            AGENT_RUNTIME_ERROR_CODES.INVALID_PAYLOAD,
             'The request could not be serialized for the Agent host.',
             { raw: error instanceof Error ? error.message : String(error) },
           ),
@@ -118,9 +122,13 @@ export function createAgentHostClient(options: AgentHostClientOptions): AgentHos
       } catch (error) {
         pendingCalls.delete(id)
         reject(
-          new AgentRuntimeError('ABORTED', 'The Agent transport is not available.', {
-            raw: error instanceof Error ? error.message : String(error),
-          }),
+          new AgentRuntimeError(
+            AGENT_RUNTIME_ERROR_CODES.ABORTED,
+            'The Agent transport is not available.',
+            {
+              raw: error instanceof Error ? error.message : String(error),
+            },
+          ),
         )
       }
     })
@@ -192,7 +200,10 @@ export function createAgentHostClient(options: AgentHostClientOptions): AgentHos
         return
       }
       if (pendingQuestions.has(request.params.questionId)) {
-        throw new AgentRuntimeError('DUPLICATE_REQUEST', 'The Agent question is already open.')
+        throw new AgentRuntimeError(
+          AGENT_RUNTIME_ERROR_CODES.DUPLICATE_REQUEST,
+          'The Agent question is already open.',
+        )
       }
       pendingQuestions.set(request.params.questionId, {
         requestId: request.id,
@@ -233,7 +244,10 @@ export function createAgentHostClient(options: AgentHostClientOptions): AgentHos
       const view = message.error
       if (typeof view?.code !== 'string' || typeof view.message !== 'string') {
         pending.reject(
-          new AgentRuntimeError('INVALID_PROTOCOL', 'The Agent host sent a malformed error.'),
+          new AgentRuntimeError(
+            AGENT_RUNTIME_ERROR_CODES.INVALID_PROTOCOL,
+            'The Agent host sent a malformed error.',
+          ),
         )
         return
       }
@@ -315,22 +329,22 @@ export function createAgentHostClient(options: AgentHostClientOptions): AgentHos
     editMessage: (input: EditMessageInput) =>
       call('runs.edit', { input, tools: options.toolHost.catalog() }),
     snapshot: () => call('provider.snapshot', undefined),
-    createProfile: (name: string) => call('provider.profile.create', { name }),
-    renameProfile: (profileId: string, name: string) =>
-      call('provider.profile.rename', { profileId, name }),
-    deleteProfile: (profileId: string) => call('provider.profile.delete', { profileId }),
-    selectProfile: (profileId: string) => call('provider.profile.select', { profileId }),
+    createProvider: (name: string, connection: ProviderConnectionDraftInput) =>
+      call('provider.create', { name, connection }),
+    deleteProvider: (providerId: string) => call('provider.delete', { providerId }),
     saveConnection: (input: ProviderConnectionInput) => call('provider.connection.save', input),
-    refreshCatalog: (profileId: string) => call('provider.catalog', { profileId }),
-    addModel: (profileId: string, model: ProviderModelView) =>
-      call('provider.model.add', { profileId, model }),
-    removeModel: (profileId: string, modelId: string) =>
-      call('provider.model.remove', { profileId, modelId }),
-    selectModel: (profileId: string, modelId: string) =>
-      call('provider.model.select', { profileId, modelId }),
-    setReasoningEffort: (profileId: string, effort: ProviderReasoningEffort | undefined) =>
-      call('provider.reasoningEffort', { profileId, effort }),
-    saveExaKey: (apiKey: string) => call('provider.exaKey', { apiKey }),
+    refreshModels: (providerId: string) => call('provider.models.refresh', { providerId }),
+    setModelEnabled: (providerId: string, modelId: string, enabled: boolean) =>
+      call('provider.model.setEnabled', { providerId, modelId, enabled }),
+    selectModel: (providerId: string, modelId: string) =>
+      call('provider.model.select', { providerId, modelId }),
+    setReasoningEffort: (effort: ProviderReasoningEffort | undefined) =>
+      call('provider.reasoningEffort', { effort }),
+    readWebSearchProvider: () => call('webSearchProvider.snapshot', undefined),
+    saveWebSearchProviderApiKey: (providerId: string, apiKey: string) =>
+      call('webSearchProvider.apiKey', { providerId, apiKey }),
+    selectWebSearchProvider: (selection: WebSearchSelection) =>
+      call('webSearchProvider.select', { selection }),
 
     /** 图表工具与宿主工具合并成一份可配置清单。 */
     async listTools(): Promise<AgentToolView[]> {
@@ -349,19 +363,6 @@ export function createAgentHostClient(options: AgentHostClientOptions): AgentHos
       await call('tools.setEnabled', { name, enabled })
     },
 
-    /** 图表工具在页面执行，宿主工具回宿主执行。 */
-    async debugTool(name: string, input: unknown): Promise<AgentToolDebugResult> {
-      const isChartTool = options.toolHost.metadata().some((tool) => tool.name === name)
-      if (!isChartTool) return call('tools.debug', { name, input })
-      const result = await executeChartTool(name, input, {
-        sessionId: 'debug',
-        runId: `debug:${createId()}`,
-        toolCallId: `debug:${createId()}`,
-        signal: new AbortController().signal,
-      })
-      return { content: result.content, summary: result.summary }
-    },
-
     answerQuestion(questionId: string, answer: QuestionAnswerView): Promise<void> {
       settleQuestion(questionId, { status: 'answered', answer })
       return Promise.resolve()
@@ -371,7 +372,5 @@ export function createAgentHostClient(options: AgentHostClientOptions): AgentHos
       settleQuestion(questionId, { status: 'cancelled' })
       return Promise.resolve()
     },
-
-    importLegacy: (document: unknown) => call('settings.importLegacy', { document }),
   }
 }

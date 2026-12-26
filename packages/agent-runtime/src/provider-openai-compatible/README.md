@@ -11,7 +11,7 @@
 - `options.runtime` 必须声明为 `browser` 或 `node`，用于区分浏览器的 CORS 限制与 Node/桌面端的真实网络失败。
 - `options.diagnostics` 接收脱敏后的请求生命周期记录，由宿主注入；写入异常不会改变请求结果。
 
-连接、凭据与模型池都由宿主设置文档负责；这里只读取 `credentials.read` 与 `settings.read`，不写任何配置。
+连接、凭据与模型集合都由宿主设置文档负责；这里只读取 `credentials.read` 与 `settings.read`，不写任何配置。
 
 ## 宿主职责
 
@@ -46,6 +46,6 @@
 
 ## 配置约束
 
-`baseUrl` 必须是 HTTP 或 HTTPS 地址，不能包含用户名、密码、查询参数或片段。运行计划只使用宿主文档投影出的已选模型设置；选中模型不在模型池中时投影为空，运行会以 `PROVIDER_NOT_CONFIGURED` 拒绝。
+`baseUrl` 必须是 HTTP 或 HTTPS 地址，不能包含用户名、密码、查询参数或片段。运行计划只使用宿主文档投影出的已选模型设置；选中模型不在模型集合中时投影为空，运行会以 `PROVIDER_NOT_CONFIGURED` 拒绝。
 
 不要将 API Key、未经脱敏的请求 URL、Authorization 头或原始 Provider 响应写入日志、诊断回调或持久化设置。

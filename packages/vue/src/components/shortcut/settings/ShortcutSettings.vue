@@ -3,8 +3,8 @@
   快捷键变更直接写入命令注册表；冲突时提示并保留原绑定。
 -->
 <template>
-  <section class="shortcut-settings">
-    <div v-if="rows.length > 0" class="shortcut-settings__list">
+  <section class="shortcut-settings settings-scope">
+    <div v-if="rows.length > 0" class="settings-list">
       <ShortcutSettingsRow
         v-for="row in rows"
         :key="row.id"
@@ -21,7 +21,7 @@
     </div>
 
     <BaseEmptyState v-else size="compact">暂无可配置的快捷键</BaseEmptyState>
-    <p v-if="error" class="shortcut-settings__error" role="alert">{{ error }}</p>
+    <p v-if="error" class="settings-form-error" role="alert">{{ error }}</p>
   </section>
 </template>
 
@@ -31,11 +31,12 @@
     type CommandRegistry,
     primaryShortcut,
   } from '@363045841yyt/klinechart-core'
+  import BaseEmptyState from '@vue-src/components/common/feedback/BaseEmptyState.vue'
+  import '@vue-src/components/settings/impl/settings-list.css'
   import { CHART_COMMAND_ICONS } from '@vue-src/composables/commands/chartCommands.js'
   import { comboFromEvent } from '@vue-src/composables/commands/keyCombo.js'
   import { injectCommands, useCommandList } from '@vue-src/composables/commands/useCommands.js'
   import { computed, nextTick, reactive, ref, watch } from 'vue'
-  import BaseEmptyState from '@vue-src/components/common/feedback/BaseEmptyState.vue'
   import ShortcutSettingsRow from './ShortcutSettingsRow.vue'
 
   const props = defineProps<{ registry?: CommandRegistry | null }>()
@@ -125,27 +126,7 @@
   .shortcut-settings {
     display: flex;
     flex-direction: column;
+    gap: var(--settings-stack-gap);
     min-width: 0;
-  }
-
-  .shortcut-settings__error {
-    margin: 4px 0 0;
-    padding-inline: var(--base-modal-content-inset);
-    color: var(--klc-color-ui-muted);
-    font-size: 12px;
-  }
-
-  /* 正文贴边时空态也要留在安全区内。 */
-  .shortcut-settings {
-    --base-empty-state-inline-padding: var(--base-modal-content-inset);
-  }
-
-  .shortcut-settings__list {
-    display: flex;
-    flex-direction: column;
-  }
-
-  .shortcut-settings__error {
-    color: var(--klc-color-ui-danger, var(--klc-color-ui-text));
   }
 </style>

@@ -9,6 +9,7 @@
  */
 import type { KlcIconCategory, KlcIconGrid, KlcIconSpec } from '../types.js'
 import { c, g, l, p, r } from './builders.js'
+
 const ui = (
   category: KlcIconCategory,
   id: string,
@@ -471,6 +472,65 @@ export const KLC_UI_ICON_SPECS: readonly KlcIconSpec[] = [
       }),
     ]),
     p('M9.8 12.6L12.2 8.4L15 5.4', { strokeTone: 'up', join: 'round', fx: 'draw' }),
+  ]),
+  // ── 设置导航（5 枚） ──────────────────────────────────────────────────
+  ui('actions', 'data-source', '数据源连接', [
+    g('search-scan', [
+      // 纯矩形机柜结构：对称占格与水平分层，避免非对称曲线造成视觉重心偏移。
+      r(3.2, 3.8, 11.6, 10.4, 1.2, {
+        wash: true,
+        fillTone: 'blue',
+        strokeTone: 'blue',
+      }),
+      l(3.2, 7.2, 14.8, 7.2, { op: 0.52, strokeTone: 'cyan' }),
+      l(3.2, 10.8, 14.8, 10.8, { op: 0.52, strokeTone: 'cyan' }),
+    ]),
+  ]),
+  ui('actions', 'cache', '行情缓存', [
+    r(3.2, 3.8, 11.6, 4.2, 1.3, { op: 0.52, strokeTone: 'cyan' }),
+    r(3.2, 10, 11.6, 4.2, 1.3, {
+      wash: true,
+      fillTone: 'blue',
+      strokeTone: 'blue',
+    }),
+  ]),
+  ui('actions', 'theme', '主题预设', [
+    g(
+      'twinkle',
+      [
+        c(9, 9, 5.9, { wash: true, fillTone: 'blue', strokeTone: 'blue' }),
+        p('M9 3.1a5.9 5.9 0 0 1 0 11.8Z', { fillSolid: true, fillTone: 'blue' }),
+      ],
+      { ox: 9, oy: 9 },
+    ),
+  ]),
+  ui('actions', 'palette', '配色', [
+    p(
+      'M9 2.9C5.4 2.9 2.6 5.7 2.6 9.2c0 3.4 2.7 5.9 6 5.9.95 0 1.7-.65 1.7-1.5 0-.45-.2-.8-.2-1.2 0-.65.55-1.15 1.2-1.15h1.35c1.85 0 3.05-1.35 3.05-3.15C15.7 5.4 12.65 2.9 9 2.9Z',
+      {
+        wash: true,
+        fillTone: 'violet',
+        strokeTone: 'violet',
+        join: 'round',
+      },
+    ),
+    c(11.4, 11.75, 1.15, { op: 0.52, strokeTone: 'gold' }),
+    c(6.4, 7.3, 0.95, { fillSolid: true, fillTone: 'violet' }),
+    c(9.1, 5.9, 0.95, { fillSolid: true, fillTone: 'gold', stagger: 1 }),
+    c(11.7, 7.1, 0.95, { fillSolid: true, fillTone: 'violet', stagger: 2 }),
+  ]),
+  ui('actions', 'gauge', '性能', [
+    p('M2.8 12.1A6.2 6.2 0 0 1 15.2 12.1', {
+      wash: true,
+      fillTone: 'cyan',
+      strokeTone: 'cyan',
+    }),
+    p('M9 7.2V8.6M5.1 8.1L6.1 9.1M12.9 8.1L11.9 9.1', {
+      op: 0.52,
+      strokeTone: 'gold',
+    }),
+    g('arc-cw', [l(9, 11.7, 12, 7.7, { strokeTone: 'gold' })], { ox: 9, oy: 12.1 }),
+    c(9, 12.1, 1.3, { fillSolid: true, fillTone: 'cyan' }),
   ]),
   // ── 脚本编辑器、排版与回放传输（23 枚） ──────────────────────────────
   ui('dev', 'code', 'Pine / 量化脚本源码', [

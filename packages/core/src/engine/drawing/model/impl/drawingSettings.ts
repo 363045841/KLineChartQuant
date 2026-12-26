@@ -5,19 +5,15 @@
  * 非法路径或非法值直接抛出领域错误，不做静默回退。
  */
 
+import type {
+  DrawingLabelPosition,
+  DrawingStyle,
+  LineExtend,
+} from '@363045841yyt/klinechart-plot-contracts'
 import {
   LABEL_POSITION_VALUES,
   LINE_EXTEND_VALUES,
-  TIMEFRAME_MODE_VALUES,
-} from '@363045841yyt/klinechart-plot-contracts'
-import type {
-  DrawingLabelPosition,
-  DrawingLabels,
-  DrawingLabelTarget,
-  DrawingStyle,
-  DrawingText,
-  LineExtend,
-  TimeframeVisibility,
+  TEXT_ALIGN_VALUES,
 } from '@363045841yyt/klinechart-plot-contracts'
 import { GENERIC_ERROR_CODES, KLineChartError } from '@/errors.js'
 import type {
@@ -33,17 +29,17 @@ import {
   sharedSettingFields,
   writeSettingPath,
 } from '@/foundation/settings/index.js'
+import { DRAWING_TIMEFRAME_AUTO, finerTimeframes } from '../../data/impl/finerTimeframes.js'
 import { requireDrawingType } from '../../shape/registry.js'
 import { constrainDrawingAnchors } from '../../shape/sharedAnchors.js'
 import type { DrawingKind, DrawingObject, PersistedDrawingAnchor } from '../../types.js'
 import { isAnchorStorageValid } from './anchorValidation.js'
-import { DRAWING_TIMEFRAME_AUTO, finerTimeframes } from '../../data/impl/finerTimeframes.js'
+import { parseDrawingParams, parseDrawingText, parseTimeframeVisibility } from './drawingInput.js'
 import { drawingKindSettings } from './drawingKindSpecs.js'
-import { drawingLabelTargets, readDrawingLabel } from './drawingLabels.js'
+import { drawingLabelTargets, parseDrawingLabels } from './drawingLabels.js'
 import { normalizeCurrentDrawing } from './drawingNormalization.js'
 
 const LABEL_POSITIONS: ReadonlySet<string> = new Set(LABEL_POSITION_VALUES)
-const TIMEFRAME_MODES: ReadonlySet<string> = new Set(TIMEFRAME_MODE_VALUES)
 const LINE_EXTENDS: ReadonlySet<string> = new Set(LINE_EXTEND_VALUES)
 
 /** 取单个图元的完整设置声明。 */
@@ -123,9 +119,7 @@ export function projectFinerTimeframeSetting(
     ...reading,
     schema: {
       ...reading.schema,
-      fields: reading.schema.fields.map((item) =>
-        item === field ? { ...item, options } : item,
-      ),
+      fields: reading.schema.fields.map((item) => (item === field ? { ...item, options } : item)),
     },
   }
 }
@@ -157,7 +151,7 @@ export function applyDrawingSettings(drawing: DrawingObject, patch: SettingsPatc
       continue
     }
     if (path === 'params') {
-      next.params = structuredClone(requireRecord(value, path))
+      next.params = parseDrawingParams(next.kind, requireRecord(value, path))
       paramsChanged = true
       continue
     }
@@ -174,23 +168,30 @@ export function applyDrawingSettings(drawing: DrawingObject, patch: SettingsPatc
     }
     if (path === 'labels.position') continue
     if (path === 'text') {
-      next.text = parseDrawingText(next.text, value)
+      next.text = parseDrawingText(next.kind, next.text, value)
       continue
     }
     if (path === 'text.align') {
-      if (value !== 'left' && value !== 'center' && value !== 'right') throw invalidSetting(path, 'Invalid text alignment.')
+      const align = TEXT_ALIGN_VALUES.find((candidate) => candidate === value)
+      if (align === undefined) throw invalidSetting(path, 'Invalid text alignment.')
       const text = next.text ?? requireDrawingType(next.kind).defaultText?.()
-      if (text) next.text = { ...text, align: value }
+      if (text) next.text = { ...text, align }
       continue
     }
     if (path === 'anchors') {
       const anchors = parseAnchors(next.kind, value)
-      const changed = anchors.flatMap((anchor, index) => JSON.stringify(anchor) === JSON.stringify(drawing.anchors[index]) ? [] : [index])
-      next.anchors = constrainDrawingAnchors(requireDrawingType(next.kind), anchors, changed.length === 1 ? changed[0] : undefined)
+      const changed = anchors.flatMap((anchor, index) =>
+        JSON.stringify(anchor) === JSON.stringify(drawing.anchors[index]) ? [] : [index],
+      )
+      next.anchors = constrainDrawingAnchors(
+        requireDrawingType(next.kind),
+        anchors,
+        changed.length === 1 ? changed[0] : undefined,
+      )
       continue
     }
     if (path === 'timeframeVisibility') {
-      next.timeframeVisibility = parseTimeframeVisibility(value)
+      next.timeframeVisibility = parseTimeframeVisibility(next.kind, value)
       continue
     }
     if (path === 'visible') {
@@ -211,13 +212,18 @@ export function applyDrawingSettings(drawing: DrawingObject, patch: SettingsPatc
   next = normalizeCurrentDrawing(next)
   // 标签依赖参数生成的命名目标，必须等参数落定后再校验。
   if (labelsChanged) {
-    next.labels = parseLabels(next.kind, next.params, labelsValue)
+    next.labels = parseDrawingLabels(next.kind, next.params, labelsValue)
   }
   if (Object.hasOwn(patch, 'labels.position')) {
     const position = patch['labels.position']
-    if (typeof position !== 'string' || !LABEL_POSITIONS.has(position)) throw invalidSetting('labels.position', 'Label position is invalid.')
+    if (typeof position !== 'string' || !LABEL_POSITIONS.has(position))
+      throw invalidSetting('labels.position', 'Label position is invalid.')
     const existing = firstExistingLabelTarget(next)
-    if (existing) next.labels = { ...next.labels, [existing[0]]: { ...existing[1], position: position as DrawingLabelPosition } }
+    if (existing)
+      next.labels = {
+        ...next.labels,
+        [existing[0]]: { ...existing[1], position: position as DrawingLabelPosition },
+      }
   }
   return next
 }
@@ -263,41 +269,6 @@ function applyStyleSetting(
   }
 }
 
-/** 文字内容统一由 DrawingText 承载；用户只改 value，排版字段沿用当前值。 */
-function parseDrawingText(
-  current: DrawingText | undefined,
-  value: unknown,
-): DrawingText {
-  const record = requireRecord(value, 'text')
-  if (typeof record.value !== 'string') throw invalidSetting('text.value', 'Text value must be a string.')
-  return {
-    value: record.value,
-    align: current?.align ?? 'left',
-    verticalAlign: current?.verticalAlign ?? 'top',
-    ...(current?.offsetY === undefined ? {} : { offsetY: current.offsetY }),
-  }
-}
-
-/** 标签映射必须落在当前 kind 的命名目标内，文字与位置都做严格校验。 */
-function parseLabels(
-  kind: DrawingKind,
-  params: Readonly<Record<string, unknown>>,
-  value: unknown,
-): DrawingLabels {
-  const record = requireRecord(value, 'labels')
-  const allowed = new Set(drawingLabelTargets(kind, params as Record<string, unknown>))
-  const labels: DrawingLabels = {}
-  for (const [target, raw] of Object.entries(record)) {
-    if (!allowed.has(target as DrawingLabelTarget)) {
-      throw invalidSetting('labels', `Unknown label target '${target}'.`)
-    }
-    const entry = readDrawingLabel(raw)
-    if (!entry) throw invalidSetting(`labels.${target}`, 'Invalid label.')
-    if (entry.text.length > 0) labels[target as DrawingLabelTarget] = entry
-  }
-  return labels
-}
-
 /** 锚点数组必须与当前 kind 的持久槽位完全对应。 */
 function parseAnchors(kind: DrawingKind, value: unknown): PersistedDrawingAnchor[] {
   if (!Array.isArray(value)) throw invalidSetting('anchors', 'Anchors must be an array.')
@@ -316,20 +287,6 @@ function parseAnchors(kind: DrawingKind, value: unknown): PersistedDrawingAnchor
     }
     return { ...(anchor as PersistedDrawingAnchor) }
   })
-}
-
-/** 周期可见性只接受契约里的四种模式。 */
-function parseTimeframeVisibility(value: unknown): TimeframeVisibility {
-  const record = requireRecord(value, 'timeframeVisibility')
-  const mode = record.mode
-  if (typeof mode !== 'string' || !TIMEFRAME_MODES.has(mode)) {
-    throw invalidSetting('timeframeVisibility', 'Unknown timeframe visibility mode.')
-  }
-  if (mode === 'all') return { mode: 'all' }
-  if (typeof record.period !== 'string' || record.period.length === 0) {
-    throw invalidSetting('timeframeVisibility', 'Timeframe visibility needs a period.')
-  }
-  return { mode: mode as 'above' | 'below' | 'current', period: record.period }
 }
 
 /** 延伸语义只接受四个契约值。 */
@@ -370,9 +327,9 @@ function requireRecord(value: unknown, path: string): Record<string, unknown> {
   return value as Record<string, unknown>
 }
 
-/** 统一的非法设置错误；携带路径便于 UI 定位。 */
-function invalidSetting(path: string, message: string): KLineChartError {
+/** 统一的非法设置错误；details 使用 field 与输入边界保持同一字段命名。 */
+function invalidSetting(field: string, message: string): KLineChartError {
   return new KLineChartError(GENERIC_ERROR_CODES.INVALID_PARAM, message, {
-    details: { path },
+    details: { field },
   })
 }

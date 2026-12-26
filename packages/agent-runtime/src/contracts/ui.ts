@@ -1,4 +1,6 @@
 // 宿主与 UI 的稳定契约：会话视图直接复用官方条目记录，不再维护第二套消息模型。
+
+import type { AgentErrorViewCode } from '@363045841yyt/klinechart-core'
 import type {
   ConversationRecord,
   EntryId,
@@ -6,8 +8,9 @@ import type {
   TranscriptItem,
 } from '@earendil-works/pi-durable'
 import type { ProviderAdmin } from './provider.js'
+import type { WebSearchProviderAdmin } from './web-search.js'
 
-export const AGENT_UI_PROTOCOL_VERSION = 7 as const
+export const AGENT_UI_PROTOCOL_VERSION = 10 as const
 
 /** Agent 正文中引用来源的稳定标记边界。 */
 export const AGENT_CITATION_MARKER_PREFIX = '[[cite:'
@@ -44,12 +47,14 @@ export type ToolProgressView = {
 
 /** 可展示的运行时错误。 */
 export type AgentErrorView = {
-  code: string
+  code: AgentErrorViewCode
   message: string
   providerCode?: string
   raw?: string
   retryable: boolean
   recommendedAction?: string
+  /** 可序列化的领域细节（字段、允许值、索引等），原样进入模型可见的失败信封。 */
+  details?: JsonObject
 }
 
 /** 用户可管理的 Agent 工具设置项。 */
@@ -58,12 +63,6 @@ export interface AgentToolView {
   label: string
   description: string
   enabled: boolean
-}
-
-/** 工具管理页手动执行一次工具后的可展示结果。 */
-export interface AgentToolDebugResult {
-  content: string
-  summary: string
 }
 
 /** Ask Question 卡片的一个可选项。 */
@@ -99,12 +98,7 @@ export interface AgentContextObject {
 
 /** 可安全跨 UI、Bridge 与 Provider 传递的上下文值。 */
 export type AgentContextValue =
-  | null
-  | boolean
-  | number
-  | string
-  | ReadonlyArray<AgentContextValue>
-  | AgentContextObject
+  null | boolean | number | string | ReadonlyArray<AgentContextValue> | AgentContextObject
 
 /** 单个运行上下文；kind 用于让模型和运行时识别上下文语义。 */
 export interface AgentContextItem<
@@ -299,7 +293,6 @@ export interface AgentBridgeClient {
   fillGap(sessionId: string, after: EntryId, upTo: EntryId): Promise<AgentTranscriptView>
   listTools(): Promise<AgentToolView[]>
   setToolEnabled(name: string, enabled: boolean): Promise<void>
-  debugTool(name: string, input: unknown): Promise<AgentToolDebugResult>
   createSession(): Promise<AgentSessionView>
   renameSession(sessionId: string, title: string): Promise<void>
   deleteSession(sessionId: string): Promise<void>
@@ -325,10 +318,7 @@ export interface AgentBridgeClient {
 export type AgentHostClientApi = Omit<
   AgentBridgeClient,
   'getContextItems' | 'subscribeContextItems'
-> & {
-  /** 把旧版 LocalStorage 设置一次性导入宿主存储。 */
-  importLegacy(document: unknown): Promise<void>
-}
+>
 
-/** 页面消费的完整 Agent 客户端：会话/运行桥 + Provider 管理。 */
-export interface AgentClient extends AgentBridgeClient, ProviderAdmin {}
+/** 页面消费的完整 Agent 客户端：会话/运行桥 + Provider 与网络搜索管理。 */
+export interface AgentClient extends AgentBridgeClient, ProviderAdmin, WebSearchProviderAdmin {}

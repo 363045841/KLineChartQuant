@@ -1,0 +1,183 @@
+/*
+ * 设置域唯一页面布局：页面、分组与标题；共享 Token 由 settings-tokens.css 统一声明。
+ */
+@import "./settings-tokens.css";
+.settings-page,
+.settings-list {
+  font-size: var(--klc-text-copy-12-font-size);
+  line-height: var(--klc-text-copy-12-line-height);
+  letter-spacing: var(--klc-text-copy-12-letter-spacing);
+  color: var(--klc-color-ui-text);
+}
+
+.settings-page {
+  display: grid;
+  gap: var(--settings-section-gap);
+  min-inline-size: 0;
+}
+
+/* 设置弹窗高度由页面比例决定，与当前页设置项数量无关。 */
+.settings-dialog {
+  block-size: var(--settings-dialog-block-size);
+}
+
+/* 内容区拉满滚动视口，让整页状态可以占满剩余高度并居中。 */
+.settings-dialog__content {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 100%;
+}
+
+/* 页面包含整页状态时撑满详情区，让状态占据搜索栏等前置内容后的剩余空间。 */
+.settings-page:has(> .settings-page-state) {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-block-size: 0;
+}
+
+/* 整页状态统一水平垂直居中：加载与空状态沿用分组标题的弱化灰色，错误态切换为危险色。 */
+.settings-page-state {
+  display: grid;
+  flex: 1 1 auto;
+  align-content: center;
+  justify-items: center;
+  gap: var(--klc-space-8);
+  min-block-size: 0;
+  margin: 0;
+  padding-block: var(--klc-space-8);
+  text-align: center;
+}
+
+.settings-page-state__message {
+  margin: 0;
+  color: var(--klc-color-ui-muted);
+  font-size: var(--klc-text-12-font-size);
+  line-height: var(--klc-text-12-line-height);
+  overflow-wrap: anywhere;
+}
+
+.settings-page-state[role='alert'] .settings-page-state__message {
+  color: var(--klc-color-ui-danger-text);
+}
+
+.settings-page-state__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--klc-space-8);
+}
+
+/* 设置项通过键盘或程序化方式获得焦点时保留持久焦点环；瞬时跳转高亮不替代焦点指示。 */
+[data-settings-item]:focus-visible {
+  border-radius: var(--klc-radius-sm);
+  outline: 2px solid var(--klc-color-ui-focus);
+  outline-offset: 2px;
+}
+
+/* 设置窗口中的行级目标横向铺满详情区，内容通过等量内边距保持原对齐。 */
+.settings-dialog__content [data-settings-item]:not([data-settings-item-bleed="false"]) {
+  box-sizing: border-box;
+  margin-inline: calc(-1 * var(--base-modal-content-inset));
+  padding-inline: var(--base-modal-content-inset);
+}
+
+.settings-group {
+  display: grid;
+  gap: var(--settings-stack-gap);
+  min-inline-size: 0;
+}
+
+.settings-group-title {
+  margin: 0;
+  padding-block: var(--klc-space-4) 0;
+  padding-inline: var(--settings-group-title-inset);
+  color: var(--klc-color-ui-muted);
+  font-size: var(--klc-text-11-font-size);
+  font-weight: var(--klc-font-weight-ui);
+  line-height: var(--klc-text-12-line-height);
+}
+
+.settings-empty {
+  margin: 0;
+  padding-block: var(--klc-space-8);
+  color: var(--klc-color-ui-muted);
+  font-size: var(--klc-text-12-font-size);
+  line-height: var(--klc-text-12-line-height);
+}
+
+/* 设置项附带的说明文本：灰阶弱提示，不承担列表描述行。 */
+.settings-hint {
+  margin: 0;
+  color: var(--klc-color-ui-muted);
+  font-size: var(--klc-text-12-font-size);
+  line-height: var(--klc-text-12-line-height);
+  overflow-wrap: anywhere;
+}
+
+/* 全宽表单字段栈：字段内部用 stack gap，字段之间复用设置分组间距形成清晰层级。 */
+.settings-form-fields {
+  display: grid;
+  gap: var(--settings-section-gap);
+  min-inline-size: 0;
+}
+
+/* 设置总览布局：搜索区、卡片网格与空状态共享同一套页面节奏。 */
+.settings-overview__search {
+  inline-size: 100%;
+}
+
+.settings-overview-count {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--klc-space-4);
+}
+
+.settings-overview-count svg {
+  inline-size: calc(var(--klc-space-12) + var(--klc-space-2));
+  block-size: calc(var(--klc-space-12) + var(--klc-space-2));
+  opacity: 0.75;
+}
+
+/* 表单错误文案：所有设置表单共用。 */
+.settings-form-error {
+  margin: 0;
+  color: var(--klc-color-ui-danger-text);
+  font-size: var(--klc-text-12-font-size);
+  line-height: var(--klc-text-12-line-height);
+  overflow-wrap: anywhere;
+}
+
+.settings-confirm-text {
+  margin: 0;
+  color: var(--klc-color-ui-muted);
+  font-size: var(--klc-text-13-font-size);
+  line-height: var(--klc-text-13-line-height);
+}
+
+.settings-danger-action {
+  --base-button-color: var(--klc-color-ui-danger-text);
+  --base-button-hover-color: var(--klc-color-ui-danger);
+}
+
+/* 只读字段值：与表单输入在视觉上保持同一层级。 */
+.settings-readonly {
+  display: flex;
+  align-items: center;
+  gap: var(--klc-space-8);
+  min-inline-size: 0;
+  margin: 0;
+}
+
+.settings-readonly__value {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  color: var(--klc-color-ui-muted);
+  font-family: var(--klc-font-family-mono);
+  font-size: var(--klc-text-13-font-size);
+  line-height: var(--klc-text-13-line-height);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

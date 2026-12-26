@@ -1,75 +1,84 @@
 <!--
   下拉菜单：触发器 + 受控面板。
-  开关状态与焦点意图由自身持有，面板只按 open 渲染、把关闭意图回传。
+  开关状态与焦点意图由自身持有，面板只按 open 渲染、把关闭意图回传；
+  触发器变体与选中值外观由菜单原语统一提供，调用方不再拼接值文本与箭头。
 -->
 <template>
-  <div class="drop-menu" :class="{ 'drop-menu--fill': fill }">
-    <!-- 触发器提示固定向上：提示方向与菜单弹出方向无关，同一工具栏里不会出现一上一下。 -->
-    <!-- field 触发器用 contents：按钮直接参与 DropMenu 根的布局，width:100% 才能吃到根节点宽度。 -->
-    <BaseTooltip
-      :content="tooltip ? label : ''"
-      :placement="tooltipPlacement"
-      :disabled="open || disabled"
-      :fill="fill"
-      :trigger-display="triggerVariant === 'field' ? 'contents' : 'inline-flex'"
-    >
-      <ControlTrigger
-        v-bind="buttonProps"
-        class="drop-menu__trigger"
-        :class="{
-          'control-button--sm': triggerSize === 'sm',
-          'control-button--field': triggerVariant === 'field',
-        }"
-        :id="triggerId"
-        :label="label"
-        :disabled="disabled"
-      >
-        <slot name="trigger" :open="open">{{ label }}</slot>
-      </ControlTrigger>
-    </BaseTooltip>
-    <MenuSurface
-      ref="surface"
-      v-bind="menuProps"
+  <BaseTooltip
+    :content="tooltip ? label : ''"
+    :placement="tooltipPlacement"
+    :disabled="open || disabled"
+  >
+    <ControlTrigger
+      v-bind="triggerProps"
+      :id="triggerId"
       :label="label"
-      :groups="groups"
-      :empty-text="emptyText"
-      :density="density"
-      :keep-open-on-select="keepOpenOnSelect"
-      :placement="placement"
-      :semantics="semantics"
-      @open="emit('open')"
-      @close="emit('close')"
-      @select="onSelect"
+      :disabled="disabled"
     >
-      <template v-if="$slots.header" #header>
-        <slot name="header" />
+      <template v-if="$slots.trigger">
+        <slot name="trigger" :open="open" />
       </template>
-      <template v-if="$slots.footer" #footer>
-        <slot name="footer" />
+      <template v-else-if="triggerValue !== undefined">
+        <slot name="trigger-leading" :open="open" />
+        <span class="drop-menu__trigger-value">{{ triggerValue }}</span>
+        <slot name="trigger-trailing" :open="open" />
+        <IconChevronDown class="drop-menu__trigger-chevron" aria-hidden="true" />
       </template>
-      <template v-if="$slots.item" #item="scope">
-        <slot name="item" v-bind="scope" />
-      </template>
-      <template v-if="$slots['item-status']" #item-status="scope">
-        <slot name="item-status" v-bind="scope" />
-      </template>
-      <template v-if="$slots['item-action']" #item-action="scope">
-        <slot name="item-action" v-bind="scope" />
-      </template>
-    </MenuSurface>
-  </div>
+      <template v-else>{{ label }}</template>
+    </ControlTrigger>
+  </BaseTooltip>
+  <MenuSurface
+    ref="surface"
+    v-bind="menuProps"
+    :label="label"
+    :groups="groups"
+    :empty-text="emptyText"
+    :density="density"
+    :keep-open-on-select="keepOpenOnSelect"
+    :placement="placement"
+    :semantics="semantics"
+    @open="emit('open')"
+    @close="emit('close')"
+    @select="onSelect"
+  >
+    <template v-if="$slots.header" #header>
+      <slot name="header" />
+    </template>
+    <template v-if="$slots.footer" #footer>
+      <slot name="footer" />
+    </template>
+    <template v-if="$slots.item" #item="scope">
+      <slot name="item" v-bind="scope" />
+    </template>
+    <template v-if="$slots['item-status']" #item-status="scope">
+      <slot name="item-status" v-bind="scope" />
+    </template>
+    <template v-if="$slots['item-action']" #item-action="scope">
+      <slot name="item-action" v-bind="scope" />
+    </template>
+  </MenuSurface>
 </template>
 
 <script setup lang="ts">
-  import { computed, useTemplateRef } from 'vue'
-  import type { TooltipPlacement } from '@vue-src/composables/ui/useTooltip.js'
+  import './drop-menu.css'
+
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
+  import type { TooltipPlacement } from '@vue-src/composables/ui/useTooltip.js'
+  import { IconChevronDown } from '@vue-src/icons/index.js'
+  import { computed, useAttrs, useTemplateRef } from 'vue'
   import ControlTrigger from './ControlTrigger.vue'
-  import type { DropMenuGroup, MenuPopupSemantics } from './dropMenuTypes.js'
+  import type {
+    DropMenuGroup,
+    DropMenuItemAuxSlotScope,
+    DropMenuItemSlotScope,
+    MenuPopupSemantics,
+  } from './dropMenuTypes.js'
   import MenuSurface from './MenuSurface.vue'
   import { useMenuButton } from './useMenuButton.js'
 
   export type { DropMenuGroup, DropMenuItem } from './dropMenuTypes.js'
+
+  defineOptions({ inheritAttrs: false })
 
   const props = withDefaults(
     defineProps<{
@@ -79,8 +88,10 @@
       semantics?: MenuPopupSemantics
       disabled?: boolean
       triggerSize?: 'sm'
-      /** 触发器外观：field 用于表单里的字段，默认是工具栏文字触发器。 */
-      triggerVariant?: 'default' | 'field'
+      /** 触发器外观：field 用于表单字段，select 用于紧凑单选，默认是工具栏按钮。 */
+      triggerVariant?: 'default' | 'field' | 'select'
+      /** 选中值展示文本；提供时由菜单统一渲染值文本与展开箭头。 */
+      triggerValue?: string
       /** 触发按钮 id；表单可见标签用它建立关联。 */
       triggerId?: string
       /** 菜单相对触发按钮的弹出方向。 */
@@ -98,7 +109,14 @@
       /** 撑满父容器：设置行里的下拉与输入同宽，轴边入口占满整格。 */
       fill?: boolean
     }>(),
-    { tooltipPlacement: 'top', tooltip: true, density: 'compact', semantics: 'menu', triggerVariant: 'default' },
+    {
+      triggerValue: undefined,
+      tooltipPlacement: 'top',
+      tooltip: true,
+      density: 'compact',
+      semantics: 'menu',
+      triggerVariant: 'default',
+    },
   )
 
   const emit = defineEmits<{
@@ -107,12 +125,38 @@
     close: []
   }>()
 
+  defineSlots<{
+    header?: () => unknown
+    footer?: () => unknown
+    trigger?: (scope: { readonly open: boolean }) => unknown
+    'trigger-leading'?: (scope: { readonly open: boolean }) => unknown
+    'trigger-trailing'?: (scope: { readonly open: boolean }) => unknown
+    item?: (scope: DropMenuItemSlotScope) => unknown
+    'item-status'?: (scope: DropMenuItemAuxSlotScope) => unknown
+    'item-action'?: (scope: DropMenuItemAuxSlotScope) => unknown
+  }>()
+
+  const attrs = useAttrs()
   const surface = useTemplateRef<InstanceType<typeof MenuSurface>>('surface')
   const { buttonProps, menuProps } = useMenuButton(
     () => surface.value?.focusFirst(),
     props.semantics,
   )
   const open = computed(() => menuProps.value.open)
+  const triggerProps = computed(() => ({
+    ...buttonProps.value,
+    ...attrs,
+    class: [
+      'drop-menu__trigger',
+      attrs.class,
+      {
+        'control-button--sm': props.triggerSize === 'sm',
+        'control-button--field': props.triggerVariant === 'field',
+        'drop-menu__trigger--select': props.triggerVariant === 'select',
+        'control-button--fill': props.fill,
+      },
+    ],
+  }))
 
   /** 选择事件按原有参数个数转发：顶层两项，二级菜单带父项 id。 */
   function onSelect(groupId: string, itemId: string, parentId?: string): void {
@@ -120,20 +164,3 @@
     else emit('select', groupId, itemId, parentId)
   }
 </script>
-
-<style scoped>
-  /* 撑满父容器：触发按钮随之铺满，轴边/设置行不再需要穿透改尺寸。 */
-  .drop-menu--fill {
-    display: block;
-    width: 100%;
-    height: 100%;
-  }
-
-  .drop-menu--fill .drop-menu__trigger {
-    width: 100%;
-  }
-
-  .drop-menu {
-    flex: 0 0 auto;
-  }
-</style>

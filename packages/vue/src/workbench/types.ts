@@ -1,6 +1,7 @@
 /** 完整工作台的公开配置；功能开关在挂载时确定。 */
 import type { ChartController } from '@363045841yyt/klinechart-core/controllers'
 import type { KLinePeriod } from '@363045841yyt/klinechart-core/market-data'
+import type { SettingsPageId, SettingsTarget } from '@vue-src/components/settings/types.js'
 import type KlineChart from '../components/chart/KLineChart.vue'
 
 export interface KlineWorkbenchProps {
@@ -27,12 +28,11 @@ export interface KlineWorkbenchProps {
   restoreLayout?: boolean
   /** 布局归档持有者的稳定身份。 */
   layoutStorageId?: string
-  chart?: Omit<
-    InstanceType<typeof KlineChart>['$props'],
-    'runtime' | 'scriptsEnabled' | 'symbols'
-  >
+  chart?: Omit<InstanceType<typeof KlineChart>['$props'], 'runtime' | 'scriptsEnabled' | 'symbols'>
 }
 
 export interface KlineWorkbenchHandle {
   getController(): ChartController | null
+  /** 打开设置目标（页面或页面内设置项），省略时进入主图，传 null 关闭。 */
+  openSettings(target?: SettingsTarget<SettingsPageId> | null): void
 }

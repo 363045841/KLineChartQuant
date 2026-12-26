@@ -1,29 +1,21 @@
 // 组装 Agent 工作区：订阅官方会话读取结果，只维护输入、偏好与宿主提问。
 
-import { loadPreference } from '@vue-src/utils/loadPreference.js'
-import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
-import type {
-  AgentClient,
-  AgentContextItem,
-  AgentRunMode,
-  AgentSessionLease,
-  AgentTranscriptView,
-  AgentWorkspaceEvent,
-  EntryId,
-  QuestionAnswerView,
+import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue'
+import {
+  PROVIDER_REASONING_EFFORTS,
+  type AgentClient,
+  type AgentContextItem,
+  type AgentRunMode,
+  type AgentSessionLease,
+  type AgentWorkspaceEvent,
+  type EntryId,
+  type QuestionAnswerView,
 } from '../../agent-contracts.js'
 import { getAgentCopy } from '../../agent-copy/index.js'
 import { toAgentErrorView } from '../../agent-error-view.js'
-import {
-  createAgentProviderSettingsPinia,
-  useAgentProviderSettingsStore,
-} from '../../browser-agent/provider-settings/impl/agent-provider-settings-store.js'
 import type { AgentWorkspaceAvailability } from '../types.js'
 import { isRunActive, readLiveAnswer, readLiveTools, readRunFailure } from './agent-live.js'
-import {
-  agentWorkspacePreferencesPersistence,
-  defaultAgentWorkspacePreferences,
-} from './agent-workspace-preferences.js'
+import { useAgentSettings } from './useAgentSettings.js'
 import {
   activateSession,
   addQuestion,
@@ -33,9 +25,11 @@ import {
 } from './workspace-state.js'
 
 /** 组装 Agent 工作区的响应式状态与操作，并挂载 Bridge 事件订阅。 */
-export function useAgentWorkspace(client: AgentClient) {
-  const preferences =
-    loadPreference(agentWorkspacePreferencesPersistence.load) ?? defaultAgentWorkspacePreferences()
+export function useAgentWorkspace(
+  client: AgentClient,
+  settings = useAgentSettings(() => client),
+  configure?: () => void,
+) {
   const state = shallowRef(createWorkspaceState())
   // 运行时可用性与单次运行错误分离：不可用时展示独立视图而不是时间线错误。
   const availability = ref<AgentWorkspaceAvailability>({ status: 'initializing' })
@@ -43,11 +37,8 @@ export function useAgentWorkspace(client: AgentClient) {
   const contextItems = shallowRef<ReadonlyArray<AgentContextItem>>(client.getContextItems())
   const draft = ref('')
   const submitting = ref(false)
-  const mode = ref<AgentRunMode>(preferences.mode)
-  const collapseReasoning = ref(preferences.collapseReasoning)
-  const providerSettings = useAgentProviderSettingsStore(createAgentProviderSettingsPinia())
-  providerSettings.bindAdmin(client, client)
-  const locale = ref<'en' | 'zh-CN'>(preferences.locale)
+  const { mode, collapseReasoning, locale, provider: providerSettings } = settings
+  settings.bind(client)
   let unsubscribe: (() => void) | undefined
   let unsubscribeContextItems: (() => void) | undefined
   /** 当前会话的观察租约；切换或卸载时释放，宿主据此回收订阅。 */
@@ -180,7 +171,7 @@ export function useAgentWorkspace(client: AgentClient) {
     const prompt = draft.value.trim()
     if (!prompt || isRunning.value) return
     if (!providerReady.value) {
-      void providerSettings.show()
+      configure?.()
       return
     }
     let sessionId = state.value.activeSessionId
@@ -261,25 +252,20 @@ export function useAgentWorkspace(client: AgentClient) {
     mode.value = value
   }
 
-  /** 保存 Composer 中选择的模型，使后续运行使用其能力配置。 */
-  async function setModel(id: string): Promise<void> {
+  /** 保存 Composer 中选择的全局模型，使后续运行使用其能力配置。 */
+  async function setModel(providerId: string, modelId: string): Promise<void> {
     if (isRunning.value) return
-    await providerSettings.selectModel(id)
+    await providerSettings.selectModel(providerId, modelId)
   }
 
-  /** 保存当前配置的思考强度。 */
+  /** 保存全局模型的思考强度。 */
   async function setReasoningEffort(value: string): Promise<void> {
-    await providerSettings.setReasoningEffort(value)
+    const effort = PROVIDER_REASONING_EFFORTS.find((candidate) => candidate === value)
+    if (effort === undefined) return
+    await providerSettings.setReasoningEffort(effort)
   }
 
   onMounted(initialize)
-  watch([locale, mode, collapseReasoning], () => {
-    agentWorkspacePreferencesPersistence.schedule(() => ({
-      locale: locale.value,
-      mode: mode.value,
-      collapseReasoning: collapseReasoning.value,
-    }))
-  })
   onUnmounted(() => {
     selectionGeneration++
     void lease?.release()

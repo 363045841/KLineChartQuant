@@ -7,8 +7,8 @@
 
 import type {
   DrawingLabels,
-  DrawingText,
-  DrawingPatch,
+  DrawingLabelsPatch,
+  DrawingTextInput,
   DrawingTimeframeVisibility,
 } from '@363045841yyt/klinechart-plot-contracts'
 import type { DrawingStyle } from '@/foundation/plugin/index.js'
@@ -49,7 +49,7 @@ export interface CreateDrawingInput {
   readonly style: DrawingStyle
   readonly params?: Readonly<Record<string, unknown>>
   readonly labels?: DrawingLabels
-  readonly text?: DrawingText
+  readonly text?: DrawingTextInput
   readonly visible?: boolean
   readonly locked?: boolean
   readonly zIndex?: number
@@ -69,9 +69,22 @@ export interface PaneDrawingScope extends DrawingScope {
   readonly paneId: string
 }
 
-/** 更新已确认图元的声明式 patch；只有锚点需要命令输入，其余字段沿用公共 patch。 */
-export interface UpdateDrawingPatch extends Omit<DrawingPatch, 'anchors'> {
+/**
+ * 更新已确认图元的声明式 patch。
+ *
+ * undefined 表示保持原值；标签按目标合并（省略保持，null 删除），文字按字段合并；
+ * 所有字段在同一领域边界校验，调用方不自行合并或预解析。
+ */
+export interface UpdateDrawingPatch {
   readonly anchors?: ReadonlyArray<DrawingAnchorCommandInput> | undefined
+  readonly style?: Partial<DrawingStyle> | undefined
+  readonly params?: Readonly<Record<string, unknown>> | undefined
+  readonly labels?: DrawingLabelsPatch | undefined
+  readonly text?: DrawingTextInput | undefined
+  readonly visible?: boolean | undefined
+  readonly timeframeVisibility?: DrawingTimeframeVisibility | undefined
+  readonly locked?: boolean | undefined
+  readonly zIndex?: number | undefined
 }
 
 /** DrawingStyle 的字段名；由公共契约统一拥有。 */

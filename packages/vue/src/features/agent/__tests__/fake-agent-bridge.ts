@@ -14,12 +14,13 @@ import type {
   EditMessageInput,
   EntryRecord,
   JsonObject,
-  ProviderCatalogView,
+  ProviderModelsRefresh,
   ProviderSnapshot,
   RunFailureReason,
   StartRunInput,
   ToolCall,
   TranscriptItem,
+  WebSearchProviderSnapshot,
 } from '../agent-contracts.js'
 import { AGENT_UI_PROTOCOL_VERSION } from '../agent-contracts.js'
 
@@ -32,14 +33,8 @@ interface FakeRunFailure {
 /** 未配置 Provider 的空快照；工作区据此判断需要打开设置。 */
 const EMPTY_PROVIDER_SNAPSHOT: ProviderSnapshot = {
   revision: 0,
-  profiles: [],
-  activeProfileId: null,
-  connection: null,
-  connectionRevision: 0,
-  credentialPresent: false,
-  models: [],
-  selectedModelId: null,
-  exaConfigured: false,
+  providers: [],
+  selectedModel: null,
 }
 
 /** Provider 写命令不在夹具范围内：显式失败，提示改用真实宿主测试。 */
@@ -179,36 +174,24 @@ export class FakeAgentBridge implements AgentClient {
     return structuredClone(EMPTY_PROVIDER_SNAPSHOT)
   }
 
-  createProfile(): Promise<ProviderSnapshot> {
-    return unsupportedProviderCommand('createProfile')
+  createProvider(): Promise<ProviderSnapshot> {
+    return unsupportedProviderCommand('createProvider')
   }
 
-  renameProfile(): Promise<ProviderSnapshot> {
-    return unsupportedProviderCommand('renameProfile')
-  }
-
-  deleteProfile(): Promise<ProviderSnapshot> {
-    return unsupportedProviderCommand('deleteProfile')
-  }
-
-  selectProfile(): Promise<ProviderSnapshot> {
-    return unsupportedProviderCommand('selectProfile')
+  deleteProvider(): Promise<ProviderSnapshot> {
+    return unsupportedProviderCommand('deleteProvider')
   }
 
   saveConnection(): Promise<ProviderSnapshot> {
     return unsupportedProviderCommand('saveConnection')
   }
 
-  refreshCatalog(): Promise<ProviderCatalogView> {
-    return unsupportedProviderCommand('refreshCatalog')
+  refreshModels(): Promise<ProviderModelsRefresh> {
+    return unsupportedProviderCommand('refreshModels')
   }
 
-  addModel(): Promise<ProviderSnapshot> {
-    return unsupportedProviderCommand('addModel')
-  }
-
-  removeModel(): Promise<ProviderSnapshot> {
-    return unsupportedProviderCommand('removeModel')
+  setModelEnabled(): Promise<ProviderSnapshot> {
+    return unsupportedProviderCommand('setModelEnabled')
   }
 
   selectModel(): Promise<ProviderSnapshot> {
@@ -219,8 +202,16 @@ export class FakeAgentBridge implements AgentClient {
     return unsupportedProviderCommand('setReasoningEffort')
   }
 
-  saveExaKey(): Promise<ProviderSnapshot> {
-    return unsupportedProviderCommand('saveExaKey')
+  async readWebSearchProvider(): Promise<WebSearchProviderSnapshot> {
+    return { providers: [], selection: { kind: 'any' } }
+  }
+
+  async saveWebSearchProviderApiKey(): Promise<WebSearchProviderSnapshot> {
+    return { providers: [], selection: { kind: 'any' } }
+  }
+
+  async selectWebSearchProvider(): Promise<WebSearchProviderSnapshot> {
+    return { providers: [], selection: { kind: 'any' } }
   }
 
   async listTools() {
@@ -229,10 +220,6 @@ export class FakeAgentBridge implements AgentClient {
 
   async setToolEnabled(): Promise<void> {
     return undefined
-  }
-
-  async debugTool() {
-    return { content: '', summary: '' }
   }
 
   subscribe(listener: (event: AgentWorkspaceEvent) => void): () => void {

@@ -310,7 +310,6 @@ function __metadata(): QuickJSScriptDefinition {
           maxLinesCount: definition.maxLinesCount,
           maxBoxesCount: definition.maxBoxesCount,
           maxLabelsCount: definition.maxLabelsCount,
-          panelSection: definition.panelSection,
           ...(definition.option === true ? { option: true } : {}),
         }),
     inputs: __inputs,

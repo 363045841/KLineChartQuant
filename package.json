@@ -97,6 +97,7 @@
     "script:run": "tsx scripts/run-script.mts",
     "lint:ui": "stylelint \"packages/vue/src/**/*.{vue,css}\"",
     "lint:ui:prune": "stylelint \"packages/vue/src/**/*.{vue,css}\" --suppress",
+    "lint:settings": "stylelint \"packages/vue/src/components/settings/**/*.{vue,css}\" \"packages/vue/src/components/common/settings-item.css\" \"packages/vue/src/components/common/form/BaseField.vue\" \"packages/vue/src/components/market/**/*.{vue,css}\" \"packages/vue/src/components/shortcut/settings/**/*.{vue,css}\" \"packages/vue/src/components/theme/**/*.{vue,css}\" \"packages/vue/src/components/color/impl/ColorPresetPanel.vue\" \"packages/vue/src/features/agent/components/provider/**/*.{vue,css}\" \"packages/vue/src/features/agent/components/web-search-provider/**/*.{vue,css}\" \"packages/vue/src/features/agent/components/AgentSettingsPage.vue\" \"packages/vue/src/features/agent/components/AgentToolsPage.vue\" && node scripts/lint/check-settings-ui.mjs",
     "lint:fix": "biome check --write .",
     "format": "biome format --write ."
   },

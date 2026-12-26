@@ -2,20 +2,16 @@
 <template>
   <BaseField :label="label" v-slot="{ controlAttrs }">
     <DropMenu
-      class="alert-select-field"
+      fill
       :label="label"
       :trigger-id="controlAttrs.id"
+      :trigger-value="display"
       :groups="groups"
       :keep-open-on-select="multiple"
       trigger-variant="field"
       :tooltip="false"
       @select="(_, id) => emit('select', id)"
-    >
-      <template #trigger>
-        <span class="selection-menu__value">{{ display }}</span>
-        <IconChevronDown class="selection-menu__chevron" aria-hidden="true" />
-      </template>
-    </DropMenu>
+    />
   </BaseField>
 </template>
 
@@ -23,8 +19,6 @@
   import BaseField from '@vue-src/components/common/form/BaseField.vue'
   import DropMenu, { type DropMenuGroup } from '@vue-src/components/common/menu/DropMenu.vue'
   import type { DropMenuItem } from '@vue-src/components/common/menu/dropMenuTypes.js'
-  import '@vue-src/components/common/menu/selection-menu.css'
-  import { IconChevronDown } from '@vue-src/icons/index.js'
   import { computed } from 'vue'
 
   const props = withDefaults(
@@ -65,10 +59,3 @@
   ])
 </script>
 
-<style scoped>
-  /* 下拉触发器铺满字段宽度；高度保持内容驱动，说明文字才能留在字段盒内。 */
-  .alert-select-field {
-    width: 100%;
-    --control-button-width: 100%;
-  }
-</style>

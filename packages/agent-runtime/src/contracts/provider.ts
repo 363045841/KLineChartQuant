@@ -1,5 +1,5 @@
 /**
- * Provider 域契约：宿主文档的只读投影、远端目录视图与页面可发起的命令集合。
+ * Provider 域契约：宿主文档的只读投影、远端模型目录与页面可发起的命令集合。
  *
  * 页面不持有 Provider 状态：读只有一个入口 `snapshot()`，写全部是命令并返回同一口径的
  * 完整快照；跨线程载荷只含标识与普通数据，不传视图对象。
@@ -18,21 +18,14 @@ export type ProviderReasoningEffort = (typeof PROVIDER_REASONING_EFFORTS)[number
 /** Provider 未声明单次输出上限时使用的具名默认值。 */
 export const DEFAULT_PROVIDER_MAX_OUTPUT_TOKENS = 16_384
 
-/** 一个可加入模型池或被选中的模型记录。 */
+/** 一个完整 Provider 模型记录；宿主归一化后同时用于持久化与页面投影。 */
 export interface ProviderModelView {
   id: string
   name: string
   contextWindow?: number
-  maxOutputTokens?: number
-  reasoningEfforts?: readonly ProviderReasoningEffort[]
+  maxOutputTokens: number
+  reasoningEfforts: readonly ProviderReasoningEffort[]
   defaultReasoningEffort?: ProviderReasoningEffort
-}
-
-/** 已保存的供应商配置条目；API Key 永不出宿主。 */
-export interface ProviderProfileView {
-  id: string
-  name: string
-  active: boolean
 }
 
 /** 已保存的连接设置；不含凭据。 */
@@ -42,72 +35,75 @@ export interface ProviderConnectionView {
   protocol: ProviderApiProtocol
 }
 
-/** 当前激活配置的完整只读快照；页面渲染 Provider 的唯一事实来源。 */
+/** 一份完整提供商的只读视图；所有提供商同时可用，不存在激活项。 */
+export interface ProviderView {
+  id: string
+  name: string
+  connection: ProviderConnectionView | null
+  /** 连接版本；连接或有效凭据变化时递增，用于判定已取回的目录是否仍对应当前配置。 */
+  connectionRevision: number
+  credentialPresent: boolean
+  /** 该 Provider 已同步的全部模型。 */
+  models: readonly ProviderModelView[]
+  /** 用户显式停用的模型 id；可用模型为 models 与该集合的差集。 */
+  disabledModelIds: readonly string[]
+}
+
+/** 全局选中的模型；跨提供商唯一标识由 providerId + modelId 组成。 */
+export interface ProviderModelSelection {
+  providerId: string
+  modelId: string
+  reasoningEffort?: ProviderReasoningEffort
+}
+
+/** 全部提供商与全局模型选择的完整只读快照；页面渲染 Provider 的唯一事实来源。 */
 export interface ProviderSnapshot {
   /** 宿主文档的写入版本；页面据此丢弃过期应答。 */
   revision: number
-  profiles: readonly ProviderProfileView[]
-  activeProfileId: string | null
-  connection: ProviderConnectionView | null
-  /** 连接版本；保存连接时递增，用于判定已取回的目录是否仍对应当前连接。 */
-  connectionRevision: number
-  credentialPresent: boolean
-  /** 当前配置已启用（模型池）的模型记录。 */
-  models: readonly ProviderModelView[]
-  selectedModelId: string | null
-  reasoningEffort?: ProviderReasoningEffort
-  exaConfigured: boolean
+  providers: readonly ProviderView[]
+  selectedModel: ProviderModelSelection | null
 }
 
-/** 一次远端模型目录读取结果；不持久化，每次按需现取。 */
-export interface ProviderCatalogView {
-  /** 读取时该配置的标识。 */
-  profileId: string
-  /** 读取时该配置的连接版本。 */
-  connectionRevision: number
-  models: readonly ProviderModelView[]
+/** 一次模型刷新结果：最新完整快照与远端当前提供的模型 id 集合。 */
+export interface ProviderModelsRefresh {
+  readonly snapshot: ProviderSnapshot
+  readonly availableModelIds: readonly string[]
 }
 
-/** 保存连接的命令输入；`apiKey` 省略或为空表示保留已保存的凭据。 */
-export interface ProviderConnectionInput {
-  profileId: string
+/** 新建提供商时提交的连接输入；API Key 为空表示不保存凭据。 */
+export interface ProviderConnectionDraftInput {
   baseUrl: string
   headers: Record<string, string>
   protocol: ProviderApiProtocol
   apiKey?: string
 }
 
+/** 保存连接的命令输入；名称与连接一次提交，`apiKey` 留空表示保留已保存的凭据。 */
+export interface ProviderConnectionInput extends ProviderConnectionDraftInput {
+  providerId: string
+  name: string
+}
+
 /**
  * Provider 管理 API：宿主实现、页面调用，任何行为都不得绕过。
  *
- * 命令只接收标识与普通数据，返回新快照；唯一触网的是 `refreshCatalog`。
+ * 命令只接收标识与普通数据；唯一触网的是 `refreshModels`，它同时把远端模型同步到本机模型集合。
  */
 export interface ProviderAdmin {
   /** 读取当前完整快照。 */
   snapshot(): Promise<ProviderSnapshot>
-  /** 新建配置并设为激活项。 */
-  createProfile(name: string): Promise<ProviderSnapshot>
-  /** 重命名配置；模型池随配置存储，不需要级联改写。 */
-  renameProfile(profileId: string, name: string): Promise<ProviderSnapshot>
-  /** 删除配置及其凭据与模型池。 */
-  deleteProfile(profileId: string): Promise<ProviderSnapshot>
-  /** 切换激活配置。 */
-  selectProfile(profileId: string): Promise<ProviderSnapshot>
-  /** 保存连接；连接变化时递增连接版本，模型池保持不动。 */
+  /** 原子新建提供商并保存其连接。 */
+  createProvider(name: string, connection: ProviderConnectionDraftInput): Promise<ProviderSnapshot>
+  /** 删除提供商及其凭据与模型；若选中其模型同步清空选择。 */
+  deleteProvider(providerId: string): Promise<ProviderSnapshot>
+  /** 同时保存提供商名称与连接；连接或有效凭据变化时递增连接版本，模型保持不动。 */
   saveConnection(input: ProviderConnectionInput): Promise<ProviderSnapshot>
-  /** 读取远端模型目录；宿主不缓存，每次都现取。 */
-  refreshCatalog(profileId: string): Promise<ProviderCatalogView>
-  /** 把一个模型加入模型池。 */
-  addModel(profileId: string, model: ProviderModelView): Promise<ProviderSnapshot>
-  /** 从模型池移除一个模型；若是当前选中项则一并清空选择。 */
-  removeModel(profileId: string, modelId: string): Promise<ProviderSnapshot>
-  /** 选择当前运行使用的模型。 */
-  selectModel(profileId: string, modelId: string): Promise<ProviderSnapshot>
-  /** 设置思考强度；模型未声明该档位时明确报错。 */
-  setReasoningEffort(
-    profileId: string,
-    effort: ProviderReasoningEffort | undefined,
-  ): Promise<ProviderSnapshot>
-  /** 保存全局 Web Search 凭据；空值表示清除。 */
-  saveExaKey(apiKey: string): Promise<ProviderSnapshot>
+  /** 读取远端模型目录，把远端模型全部同步到 Provider 模型集合，并返回可用模型 id 与最新快照。 */
+  refreshModels(providerId: string): Promise<ProviderModelsRefresh>
+  /** 更新模型停用黑名单；停用当前选中模型时同步清空选择。 */
+  setModelEnabled(providerId: string, modelId: string, enabled: boolean): Promise<ProviderSnapshot>
+  /** 选择全局运行使用的模型。 */
+  selectModel(providerId: string, modelId: string): Promise<ProviderSnapshot>
+  /** 设置全局选中模型的思考强度；模型未声明该档位时明确报错。 */
+  setReasoningEffort(effort: ProviderReasoningEffort | undefined): Promise<ProviderSnapshot>
 }

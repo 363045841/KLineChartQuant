@@ -3,7 +3,6 @@
 import type { ProviderCredentialStore } from '../contracts/credentials.js'
 import type {
   ProviderApiProtocol,
-  ProviderModelView,
   ProviderReasoningEffort,
 } from '../contracts/provider.js'
 
@@ -13,18 +12,14 @@ export type { ProviderCredentialStore } from '../contracts/credentials.js'
 export const OPENAI_COMPATIBLE_PROVIDER_ID = 'openai-compatible'
 /** 在 UI 中展示的 Provider 名称。 */
 export const OPENAI_COMPATIBLE_PROVIDER_LABEL = 'OpenAI-compatible'
-/** 已持久化 Provider 设置的当前数据版本。 */
-export const PROVIDER_SETTINGS_VERSION = 4 as const
 /** Provider 未声明模型容量时使用的上下文窗口回退值。 */
 export const DEFAULT_PROVIDER_CONTEXT_WINDOW = 1_000_000
 
 /** Provider 请求所处的宿主运行环境；决定传输失败的诊断口径。 */
 export type ProviderRuntime = 'browser' | 'node'
 
-/** OpenAI-compatible Provider 的已选模型设置；由宿主文档投影得到。 */
+/** OpenAI-compatible Provider 的已选模型投影；由宿主文档生成，不单独持久化。 */
 export interface OpenAiCompatibleProviderSettings {
-  /** 用于兼容后续迁移的持久化数据版本。 */
-  version: typeof PROVIDER_SETTINGS_VERSION
   /** 不含末尾斜杠的 Provider API 根地址。 */
   baseUrl: string
   /** 附加的请求头只用于对话请求；目录请求不带。 */
@@ -54,12 +49,6 @@ export interface ProviderSettingsStore {
 export interface ProviderModelsInput {
   baseUrl: string
   apiKey?: string
-}
-
-/** 一次模型目录请求的结果。 */
-export interface ProviderModelsResult {
-  models: ProviderModelView[]
-  refreshedAt: number
 }
 
 /** 单个 Provider HTTP 或流式请求阶段的脱敏诊断记录。 */

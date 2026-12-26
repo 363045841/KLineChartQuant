@@ -27,7 +27,7 @@
         :watchlist-keys="watchlistKeys"
         @change="onSymbolSelectorChange"
         @add-watchlist="emit('addWatchlist', $event)"
-        @manage-sources="showSourceDialog = true"
+        @manage-sources="emit('manageSources')"
       />
       <CompareSymbolSelector
         class="top-toolbar__item"
@@ -41,7 +41,7 @@
         :enabled-source-names="enabledSourceNames"
         @add="emit('addOverlaySymbol', $event)"
         @remove="emit('removeOverlaySymbol', $event)"
-        @manage-sources="showSourceDialog = true"
+        @manage-sources="emit('manageSources')"
       />
       <KLineLevelDropdown
         class="top-toolbar__item"
@@ -85,14 +85,6 @@
           <IconTablerSettings class="footprint-settings-button__icon" aria-hidden="true" />
         </BaseIconButton>
       </BaseTooltip>
-      <MarketDataManagementDialog
-        :show="showSourceDialog"
-        @close="showSourceDialog = false"
-      >
-        <template v-if="$slots['source-management']" #source-management>
-          <slot name="source-management" />
-        </template>
-      </MarketDataManagementDialog>
     </div>
     <div class="top-toolbar__actions" role="group" aria-label="布局与图表操作">
     <div class="layout-actions">
@@ -185,7 +177,6 @@
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
   import IndicatorTemplateMenu from '@vue-src/components/indicator/template/impl/IndicatorTemplateMenu.vue'
   import LayoutMenu from '@vue-src/components/layout/LayoutMenu.vue'
-  import MarketDataManagementDialog from '@vue-src/components/market/MarketDataManagementDialog.vue'
   import CompareSymbolSelector from '@vue-src/components/symbol/CompareSymbolSelector.vue'
   import type { SymbolItem } from '@vue-src/components/symbol/SymbolSelector.vue'
   import SymbolSelector from '@vue-src/components/symbol/SymbolSelector.vue'
@@ -216,7 +207,6 @@
   export type { SymbolItem }
 
   const toolbarRef = ref<HTMLElement | null>(null)
-  const showSourceDialog = ref(false)
 
   const screenshotMenuGroups: ReadonlyArray<DropMenuGroup> = [
     {
@@ -346,6 +336,7 @@
     (e: 'redoDrawing'): void
     (e: 'toggleFullscreen'): void
     (e: 'footprintSettings'): void
+    (e: 'manageSources'): void
     (e: 'toggleIndicator'): void
     (e: 'screenshot', action: ChartScreenshotAction): void
   }>()

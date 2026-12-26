@@ -3,15 +3,12 @@
   键盘录入与冲突处理由父级 ShortcutSettings 负责，本组件只负责展示与转发事件。
 -->
 <template>
-  <div class="shortcut-settings__row">
+  <div class="settings-list__row shortcut-settings__row">
     <div class="shortcut-settings__label">
       <span class="shortcut-settings__icon">
         <component :is="icon" v-if="icon" aria-hidden="true" />
       </span>
-      <span class="shortcut-settings__text">
-        <span class="shortcut-settings__title">{{ title.zh }}</span>
-        <span class="shortcut-settings__description">{{ title.en }}</span>
-      </span>
+      <span class="settings-list__title">{{ title.zh }}</span>
     </div>
 
     <button
@@ -44,8 +41,6 @@
 </template>
 
 <script setup lang="ts">
-  import '@vue-src/components/common/list-text.css'
-
   import type { CommandTitle } from '@363045841yyt/klinechart-core'
   import ShortcutKeys from '@vue-src/components/common/ShortcutKeys.vue'
   import { IconX as IconTablerX } from '@vue-src/icons/index.js'
@@ -78,58 +73,43 @@
 
 <style scoped>
   .shortcut-settings__row {
-    display: flex;
-    align-items: center;
-    gap: var(--klc-space-8, 8px);
-    min-height: 52px;
-    /* 弹窗正文贴边，行自己消费横向 inset。 */
-    padding-inline: var(--base-modal-content-inset);
+    --shortcut-icon-slot-size: calc(var(--klc-space-16) + var(--klc-space-4));
+    --shortcut-icon-size: calc(var(--klc-space-16) + var(--klc-space-2));
+    --shortcut-capture-inline-size: calc(
+      var(--klc-space-160) - var(--klc-space-16) - var(--klc-space-4)
+    );
+    --shortcut-clear-size: calc(var(--klc-space-24) + var(--klc-space-4));
+    --shortcut-clear-icon-size: calc(var(--klc-space-12) + var(--klc-space-2));
   }
 
   .shortcut-settings__label {
     display: flex;
-    align-items: center;
     flex: 1 1 auto;
-    gap: 10px;
-    min-width: 0;
+    align-items: center;
+    gap: var(--klc-space-8);
+    min-inline-size: 0;
   }
 
   .shortcut-settings__icon {
     display: inline-flex;
+    flex: 0 0 var(--shortcut-icon-slot-size);
     align-items: center;
     justify-content: center;
-    flex: 0 0 20px;
-    width: 20px;
+    inline-size: var(--shortcut-icon-slot-size);
     color: var(--klc-color-ui-muted);
   }
 
   .shortcut-settings__icon svg {
-    width: 18px;
-    height: 18px;
-  }
-
-  .shortcut-settings__title {
-    overflow: hidden;
-    color: var(--klc-color-ui-text);
-    font-size: 13px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .shortcut-settings__description {
-    overflow: hidden;
-    color: var(--klc-color-ui-muted);
-    font-size: 11px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    inline-size: var(--shortcut-icon-size);
+    block-size: var(--shortcut-icon-size);
   }
 
   .shortcut-settings__capture {
     display: inline-flex;
+    flex: 0 0 var(--shortcut-capture-inline-size);
     align-items: center;
     justify-content: center;
-    flex: 0 0 140px;
-    min-height: 30px;
+    min-block-size: var(--klc-density-default);
     padding: 0;
     border: 0;
     background: transparent;
@@ -144,28 +124,28 @@
 
   /* 录入态是临时交互态：虚线强调边框 + 轻强调底，文字回到正文色保证可读。 */
   .shortcut-settings__capture.is-capturing {
-    padding: 5px 8px;
+    padding: var(--klc-space-4) var(--klc-space-8);
     border: 1px dashed var(--klc-color-ui-accent);
-    border-radius: var(--klc-radius-sm, 6px);
+    border-radius: var(--klc-radius-sm);
     background: var(--klc-color-ui-highlight);
     color: var(--klc-color-ui-text);
   }
 
   .shortcut-settings__placeholder {
     color: var(--klc-color-ui-muted);
-    font-size: 12px;
+    font-size: var(--klc-text-12-font-size);
   }
 
   .shortcut-settings__clear {
     display: inline-flex;
+    flex: 0 0 var(--shortcut-clear-size);
     align-items: center;
     justify-content: center;
-    flex: 0 0 28px;
-    width: 28px;
-    height: 28px;
+    inline-size: var(--shortcut-clear-size);
+    block-size: var(--shortcut-clear-size);
     padding: 0;
     border: 0;
-    border-radius: var(--klc-radius-sm, 6px);
+    border-radius: var(--klc-radius-sm);
     background: transparent;
     color: var(--klc-color-ui-muted);
     cursor: pointer;
@@ -177,7 +157,7 @@
   }
 
   .shortcut-settings__clear svg {
-    width: 14px;
-    height: 14px;
+    inline-size: var(--shortcut-clear-icon-size);
+    block-size: var(--shortcut-clear-icon-size);
   }
 </style>

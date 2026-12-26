@@ -15,7 +15,7 @@
       @input="emit('update:endDate', ($event.target as HTMLInputElement).value)"
     />
     <span class="range-count">共 {{ count }} 条</span>
-    <BaseTooltip content="按区间首尾收盘价计算" placement="top" trigger-display="contents">
+    <BaseTooltip content="按区间首尾收盘价计算" placement="top">
       <span
         class="range-return toolbar-separated"
         :class="`range-return--${returnDirection}`"
@@ -27,7 +27,7 @@
     </BaseTooltip>
     <button type="button" class="toolbar-btn" @click="emit('batchSetting')">批量导出代码</button>
     <button type="button" class="toolbar-btn" @click="emit('export')">导出</button>
-    <BaseTooltip content="取消选区" placement="top" trigger-display="contents">
+    <BaseTooltip content="取消选区" placement="top">
     <button
       type="button"
       class="toolbar-btn toolbar-btn--delete"

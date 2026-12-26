@@ -1,83 +1,69 @@
-/* 设置列表：容器只负责布局；文本样式在两个入口之间共用一份。 */
-.settings-form,
-.settings-body {
-  font-size: var(--klc-text-copy-12-font-size, 12px);
-  line-height: var(--klc-text-copy-12-line-height, 16px);
-  letter-spacing: var(--klc-text-copy-12-letter-spacing, 0);
-  color: var(--klc-color-ui-text);
-}
-
-.settings-body {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  /* 与 tab 栏、动作栏之间保留 8px 安全区，正文不贴边。 */
-  padding-block: var(--klc-space-8, 8px);
-}
-
-/* 单行设置：标签左、控件右，行高本身提供上下留白。 */
-.settings-item {
-  box-sizing: border-box;
-  display: flex;
+/* 设置行、字段与区块的唯一共享布局原语；共享 Token 由 settings-tokens.css 统一声明。 */
+@import "../settings/impl/settings-tokens.css";
+.settings-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
-  justify-content: space-between;
-  gap: var(--klc-spacing-md);
-  min-block-size: var(--klc-density-comfortable, 40px);
-  padding-block: 0;
-  /* 行自己消费横向 inset：hover/选中背景通栏，文字仍停在统一键线。
-     区块体可以用组件局部 token 归零，不必改写弹窗的全局契约。 */
-  padding-inline: var(--settings-row-inset, var(--base-modal-content-inset));
-  border-radius: 6px;
-  font: inherit;
-  color: inherit;
-  transition: background-color var(--klc-motion-dur-fast) var(--klc-motion-ease-standard);
+  min-block-size: var(--settings-row-block-size);
+  min-inline-size: 0;
 }
 
-.settings-item__label {
-  flex: 0 0 auto;
-  min-inline-size: var(--settings-label-width, 96px);
-  line-height: var(--klc-text-copy-12-line-height, 16px);
+/* 轴相关的不可用设置：保留已存值，只降对比度并阻止交互（inert 由行组件设置）。 */
+.settings-field--disabled {
+  opacity: 0.55;
 }
 
+/* 单行设置：固定标签列 + 右对齐共享控件槽位。 */
+.settings-item {
+  display: grid;
+  grid-template-columns: var(--settings-label-inline-size) minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--klc-space-12);
+  min-block-size: var(--settings-row-block-size);
+}
+
+/*
+ * 控件槽位紧邻标签列并统一右对齐：最小宽度不让控件贴到整行最右侧，超宽内容按自身宽度撑开。
+ * 设置行内输入框通过 form-control 变量收敛为紧凑宽度；表单字段（BaseField）不进入该上下文，
+ * 继续使用 BaseInput 默认的全宽契约。
+ */
 .settings-item__control {
+  --form-control-inline-size: var(--settings-inline-input-inline-size);
+  --form-control-flex: 0 0 auto;
+  --form-control-padding-inline: var(--klc-space-8);
+
   display: flex;
-  flex: 1;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
+  inline-size: fit-content;
+  min-inline-size: min(var(--settings-control-slot-inline-size), 100%);
+  max-inline-size: 100%;
+  justify-self: start;
+}
+
+/* 无标签设置行：控件占满整行并水平居中。 */
+.settings-item__control--standalone {
+  grid-column: 1 / -1;
+  justify-content: center;
+  inline-size: 100%;
   min-inline-size: 0;
 }
 
 /* 区块字段：标题独占一行，编辑器占满下一行；内部可以再放普通设置行。 */
 .settings-section {
-  box-sizing: border-box;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
-  gap: var(--klc-space-8, 8px);
-  padding: var(--klc-space-12, 12px) var(--base-modal-content-inset);
+  gap: var(--settings-stack-gap);
 }
 
-.settings-section__label {
-  min-inline-size: 0;
-  color: var(--klc-color-ui-muted);
-  font-size: var(--klc-text-label-12-font-size, 12px);
-  line-height: var(--klc-text-copy-12-line-height, 16px);
-}
-
-/* 区块体已经消费横向 inset；内部行通过组件局部 token 归零，不改弹窗契约。 */
 .settings-section__body {
-  --settings-row-inset: 0px;
-
   min-inline-size: 0;
 }
 
 .settings-mixed {
-  margin-inline-start: var(--klc-space-4, 4px);
-  font-size: var(--klc-text-copy-12-font-size, 12px);
+  margin-inline-start: var(--klc-space-4);
+  font-size: var(--klc-text-copy-12-font-size);
   color: var(--klc-color-ui-muted);
-}
-
-.settings-item > span {
-  min-inline-size: 0;
-  line-height: var(--klc-text-copy-12-line-height, 16px);
 }

@@ -1,4 +1,5 @@
 // 应用服务：把官方会话视图转成 UI 读取结果，并转发运行与目录命令。
+import { AGENT_RUNTIME_ERROR_CODES } from '@363045841yyt/klinechart-core'
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context'
 import {
   type Conversation,
@@ -7,7 +8,7 @@ import {
   type TranscriptItem,
   type TranscriptView,
 } from '@earendil-works/pi-durable'
-import { AgentRuntimeError, toAgentRuntimeError } from '../contracts/errors.js'
+import { AgentRuntimeError } from '../contracts/errors.js'
 import {
   AGENT_UI_PROTOCOL_VERSION,
   type AgentRunMode,
@@ -214,7 +215,10 @@ export class AgentApplicationService implements AgentApplicationApi {
   ): Promise<AgentTranscriptView> {
     const open = this.open.get(sessionId)
     if (!open) {
-      throw new AgentRuntimeError('SESSION_NOT_FOUND', 'The Agent session is not open.')
+      throw new AgentRuntimeError(
+        AGENT_RUNTIME_ERROR_CODES.SESSION_NOT_FOUND,
+        'The Agent session is not open.',
+      )
     }
     open.view = await change(open.transcript, open)
     const view = toTranscriptView(open.view, open.title)
@@ -231,7 +235,10 @@ export class AgentApplicationService implements AgentApplicationApi {
   private currentView(sessionId: string): AgentTranscriptView {
     const open = this.open.get(sessionId)
     if (!open) {
-      throw new AgentRuntimeError('SESSION_NOT_FOUND', 'The Agent session is not open.')
+      throw new AgentRuntimeError(
+        AGENT_RUNTIME_ERROR_CODES.SESSION_NOT_FOUND,
+        'The Agent session is not open.',
+      )
     }
     return toTranscriptView(open.view, open.title)
   }

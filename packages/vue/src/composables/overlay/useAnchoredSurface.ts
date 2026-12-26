@@ -1,7 +1,8 @@
 /** Controlled anchored surfaces share positioning and open/close synchronization. */
 import { computed, type Ref, watch } from 'vue'
-import { useAnchoredPopover } from './useAnchoredPopover.js'
+import { OVERLAY_MAX_BLOCK_SIZE } from './overlayGeometry.js'
 import type { AnchoredPlacement, PopoverOrigin } from './types.js'
+import { useAnchoredPopover } from './useAnchoredPopover.js'
 
 export type SurfaceAnchor =
   | { readonly kind: 'element'; readonly element: HTMLElement }
@@ -30,7 +31,7 @@ export function useAnchoredSurface(
     restoreFocusTo: () => props.restoreFocusTo ?? trigger.value,
     placement: () => props.placement ?? 'auto',
     offset: () => props.offset ?? (origin.value ? 0 : 4),
-    maxHeight: 'min(420px, calc(100vh - 24px))',
+    maxHeight: OVERLAY_MAX_BLOCK_SIZE,
     onOpen,
     onClose,
   })

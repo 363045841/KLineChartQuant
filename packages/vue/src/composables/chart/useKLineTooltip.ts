@@ -5,7 +5,7 @@
  */
 import { formatTimeInTimeZone } from '@363045841yyt/klinechart-core'
 import type { ChartController, KLineData } from '@363045841yyt/klinechart-core/controllers'
-import { type ComputedRef, computed, onBeforeUnmount, type Ref, ref, watch } from 'vue'
+import { type ComputedRef, onBeforeUnmount, type Ref, ref, watch } from 'vue'
 import { readElementSize } from '../../utils/elementSize.js'
 
 /** 默认 tooltip 中性的文字颜色。 */
@@ -50,7 +50,7 @@ export interface UseKLineTooltipOptions {
   symbol: () => string
   /** adaptive 模式下允许拖拽 */
   isDraggable: () => boolean
-  /** 数据悬浮框是否启用；false 时保持隐藏 */
+  /** 数据浮层是否启用；false 时保持隐藏 */
   isEnabled: () => boolean
 }
 
@@ -347,7 +347,7 @@ export function useKLineTooltip(options: UseKLineTooltipOptions) {
     { immediate: true },
   )
 
-  // 数据悬浮框启用状态变化时立即重算显隐（如设置切到“不显示”）
+  // 数据浮层启用状态变化时立即重算显隐（如设置切到“不显示”）
   watch(isEnabled, () => refresh?.())
   watch(isCoarsePointer, () => refresh?.())
 

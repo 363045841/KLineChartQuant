@@ -74,17 +74,14 @@
           <slot />
         </div>
 
-        <div
-          v-if="slots['footer-start'] || slots['footer-end']"
-          class="base-footer"
-        >
-          <div v-if="slots['footer-start']" class="base-footer__start">
+        <ModalActions v-if="slots['footer-start'] || slots['footer-end']" class="base-footer">
+          <template v-if="slots['footer-start']" #start>
             <slot name="footer-start" />
-          </div>
-          <div v-if="slots['footer-end']" class="base-footer__end">
+          </template>
+          <template v-if="slots['footer-end']" #end>
             <slot name="footer-end" />
-          </div>
-        </div>
+          </template>
+        </ModalActions>
       </div>
 
       <!-- 模态期间 dialog 外的内容是 inert：Undo 等 toast 在对话框内渲染才可交互。 -->
@@ -115,6 +112,7 @@
     useTemplateRef,
     watch,
   } from 'vue'
+  import ModalActions from './ModalActions.vue'
 
   defineOptions({ inheritAttrs: false })
 
@@ -498,8 +496,8 @@
 
   .base-footer {
     /*
-      Footer 动作只保留文字：BaseButton 默认就是文字动作，这里只接管高度；
-      下拉触发器仍是色块反馈，所以单独把它那组变量清零。
+      Footer 动作只保留文字：BaseButton 默认就是文字动作，动作条原语接管横向对齐，
+      这里只接管高度；下拉触发器仍是色块反馈，所以单独把它那组变量清零。
     */
     --base-button-height: calc(var(--klc-density-default, 32px) - var(--klc-space-4, 4px));
     --control-button-active-background: transparent;
@@ -508,23 +506,7 @@
     --control-button-underline: '';
 
     position: relative;
-    display: flex;
-    align-items: center;
-    gap: var(--klc-space-8, 8px);
-    padding: 0 var(--klc-space-12, 12px);
     flex-shrink: 0;
-  }
-
-  .base-footer__start,
-  .base-footer__end {
-    display: flex;
-    align-items: center;
-    gap: var(--klc-space-8, 8px);
-  }
-
-  /* 只有主操作组时自动靠右；有左侧次级动作时自然两端分开。 */
-  .base-footer__end {
-    margin-inline-start: auto;
   }
 
 

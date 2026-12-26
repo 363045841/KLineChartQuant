@@ -6,12 +6,14 @@
 -->
 <template>
   <div class="form-row">
-    <label class="form-row__label" :for="forId"><slot name="label" /></label>
+    <label class="form-label" :for="forId"><slot name="label" /></label>
     <div class="form-row__control"><slot /></div>
   </div>
 </template>
 
 <script setup lang="ts">
+  import './form-label.css'
+
   defineProps<{
     /** 控件 id；可见标签与控件建立关联。 */
     forId: string
@@ -27,16 +29,12 @@
   }
 
   /* 标签吃掉剩余宽度，控件列按自身宽度贴右。 */
-  .form-row__label {
+  .form-row > .form-label {
     display: flex;
     flex: 1 1 auto;
     align-items: baseline;
     gap: var(--klc-space-6, 6px);
     min-width: 0;
-    font-size: var(--klc-text-12-font-size);
-    line-height: var(--klc-text-12-line-height);
-    font-weight: var(--klc-text-label-12-font-weight);
-    color: var(--klc-color-ui-muted);
   }
 
   .form-row__control {

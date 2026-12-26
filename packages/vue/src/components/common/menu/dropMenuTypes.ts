@@ -8,6 +8,20 @@ export type DropMenuSelection = 'radio' | 'checkbox'
 /** 弹出面板的无障碍语义：纯菜单项用 menu，含行内控件时用 dialog。 */
 export type MenuPopupSemantics = 'menu' | 'dialog'
 
+/** 顶部分组菜单行的插槽作用域：顶层行必有分组。 */
+export interface DropMenuItemSlotScope {
+  readonly group: DropMenuGroup
+  readonly item: DropMenuItem
+  readonly semantics: MenuPopupSemantics
+  readonly select: () => void
+}
+
+/** 顶部分组菜单行的尾部状态/动作插槽作用域。 */
+export interface DropMenuItemAuxSlotScope {
+  readonly group: DropMenuGroup
+  readonly item: DropMenuItem
+}
+
 interface DropMenuItemBase {
   id: string
   label: string

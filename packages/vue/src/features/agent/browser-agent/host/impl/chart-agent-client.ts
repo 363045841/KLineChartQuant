@@ -23,8 +23,6 @@ import { ChartToolHost } from './chart-tool-host.js'
 export interface ChartAgentClient extends AgentClient {
   /** 绑定当前图表的 Agent controller；未绑定图表时上下文为空。 */
   bindChartAgent(agent: ChartAgentController | null | undefined): void
-  /** 把旧版 LocalStorage 设置一次性导入宿主存储。 */
-  importLegacy(document: unknown): Promise<void>
 }
 
 /** 冻结一次运行的上下文快照；运行期间图表变化不影响已提交的计划。 */

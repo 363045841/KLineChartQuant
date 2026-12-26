@@ -1,5 +1,5 @@
 <!--
-  模态贴边搜索条：flush 变体 SearchField 加下边线，尾部默认插槽放动作按钮。
+  模态贴边搜索条：flush 变体 SearchField 加下边线，默认插槽作为搜索框框内行尾操作。
   指标选择、行情数据源、商品选择（搜索/比较/添加）与命令面板共用同一外观；
   整条不画底色，直接落在弹窗表面上，只用下边线分隔；聚焦时外观不变。
 -->
@@ -13,8 +13,9 @@
       :aria-label="ariaLabel"
       :autofocus="autofocus"
       variant="flush"
-    />
-    <slot />
+    >
+      <template #actions><slot /></template>
+    </SearchField>
   </div>
 </template>
 
@@ -54,16 +55,13 @@
   .modal-search-bar {
     display: flex;
     align-items: center;
-    gap: var(--klc-space-8, 8px);
     min-height: 42px;
-    padding-inline-end: var(--base-modal-content-inset, var(--klc-space-12, 12px));
     border-bottom: 1px solid var(--klc-color-ui-border);
   }
 
-  /* 搜索框铺满整行，尾部动作按钮保持自身宽度。 */
+  /* 搜索框铺满整行，行内操作由 SearchField 的 actions 插槽承载。 */
   .modal-search-bar__field {
     flex: 1 1 auto;
     min-width: 0;
   }
-
 </style>

@@ -1,43 +1,62 @@
 /**
- * 宿主独占的 Agent 设置文档、唯一写入口与对外投影。
+ * 宿主设置文档的唯一实现：当前版本文档校验、只读投影与原子写入。
  *
- * 文档只存在于宿主（SharedWorker）的内存与 IndexedDB：Provider 配置、模型池、
- * 工具禁用集合与 API Key 都不经过页面。外部只能通过 `AgentSettingsStore.update`
- * 提交一次完整变更，读到的永远是 projection，而不是可变文档。
+ * 文档只存在于宿主（SharedWorker）的内存与 IndexedDB/文件：提供商配置、模型、
+ * 工具禁用集合、搜索来源与凭据都不经过页面。读到的永远是本模块产出的投影，而不是可变文档。
  */
 
+import { AGENT_RUNTIME_ERROR_CODES } from '@363045841yyt/klinechart-core'
 import { AgentRuntimeError } from '../../contracts/errors.js'
 import {
   DEFAULT_PROVIDER_MAX_OUTPUT_TOKENS,
   PROVIDER_API_PROTOCOLS,
   PROVIDER_REASONING_EFFORTS,
   type ProviderApiProtocol,
+  type ProviderModelSelection,
   type ProviderModelView,
   type ProviderReasoningEffort,
   type ProviderSnapshot,
 } from '../../contracts/provider.js'
+import {
+  isWebSearchProviderUsable,
+  type WebSearchProviderSnapshot,
+  type WebSearchSelection,
+} from '../../contracts/web-search.js'
 import type { OpenAiCompatibleProviderSettings } from '../../provider-openai-compatible/types.js'
-import { PROVIDER_SETTINGS_VERSION } from '../../provider-openai-compatible/types.js'
+import {
+  findWebSearchProvider,
+  WEB_SEARCH_PROVIDERS,
+} from '../../search/web-search-providers.js'
 import type {
-  AgentSettings,
+  WebSearchCredential,
+  WebSearchRuntimeSettings,
+} from '../../search/types.js'
+import type {
+  AgentProvider,
   AgentProviderConnection,
-  AgentProviderModel,
-  AgentProviderProfile,
+  AgentSettings,
   AgentSettingsDocument,
   AgentSettingsStorage,
 } from '../settings.js'
 
-/** 当前设置文档版本；结构变化必须递增并给出迁移。 */
-const AGENT_SETTINGS_VERSION = 3
+/** 当前设置文档版本；只接受当前版本与唯一一条 v7 迁移，结构变化时递增。 */
+const AGENT_SETTINGS_VERSION = 8
 
 /** 新装用户的空文档。 */
 export function createEmptyAgentSettingsDocument(): AgentSettingsDocument {
-  return { version: AGENT_SETTINGS_VERSION, revision: 0, profiles: [], disabledTools: [] }
+  return {
+    version: AGENT_SETTINGS_VERSION,
+    revision: 0,
+    providers: [],
+    disabledTools: [],
+    webSearchSelection: { kind: 'any' },
+    webSearchProviders: [],
+  }
 }
 
 /** 解析失败统一抛出可展示错误，不尝试修补输入。 */
 function invalid(message: string): AgentRuntimeError {
-  return new AgentRuntimeError('INVALID_PAYLOAD', message)
+  return new AgentRuntimeError(AGENT_RUNTIME_ERROR_CODES.INVALID_PAYLOAD, message)
 }
 
 /** 判定值是否为普通对象。 */
@@ -87,10 +106,10 @@ export function normalizeProviderHeaders(
   return headers
 }
 
-/** 校验并规范化配置名称。 */
-export function normalizeProfileName(value: unknown): string {
-  const name = requireString(value, 'profile.name').trim()
-  if (!name) throw invalid('The Provider configuration name is required.')
+/** 校验并规范化提供商名称。 */
+export function normalizeProviderName(value: unknown): string {
+  const name = requireString(value, 'provider.name').trim()
+  if (!name) throw invalid('The Provider name is required.')
   return name
 }
 
@@ -108,7 +127,10 @@ export function normalizeProviderProtocol(value: unknown): ProviderApiProtocol {
 }
 
 /** 校验思考强度取值；undefined 表示不声明。 */
-function normalizeEffort(value: unknown, field: string): ProviderReasoningEffort | undefined {
+function normalizeEffort(
+  value: unknown,
+  field: string,
+): ProviderReasoningEffort | undefined {
   if (value === undefined) return undefined
   const effort = PROVIDER_REASONING_EFFORTS.find((candidate) => candidate === value)
   if (effort === undefined)
@@ -127,31 +149,39 @@ function normalizeEfforts(value: unknown, field: string): ProviderReasoningEffor
 
 /**
  * 校验模型记录；缺省输出上限使用具名默认值。
- * @param value 页面或旧文档提供的模型记录。
- * @returns 可持久化的模型记录。
+ *
+ * @param value 页面、目录或文档提供的模型记录
+ * @param field 错误定位前缀
+ * @returns 可持久化的模型记录
  */
-export function normalizeProviderModel(value: unknown): AgentProviderModel {
+export function normalizeProviderModel(
+  value: unknown,
+  field = 'model',
+): ProviderModelView {
   if (!isRecord(value)) throw invalid('The Provider model must be an object.')
-  const id = requireString(value.id, 'model.id')
+  const id = requireString(value.id, `${field}.id`)
   if (!id) throw invalid('The Provider model id is required.')
-  const reasoningEfforts = normalizeEfforts(value.reasoningEfforts ?? [], 'model.reasoningEfforts')
+  const reasoningEfforts = normalizeEfforts(
+    value.reasoningEfforts ?? [],
+    `${field}.reasoningEfforts`,
+  )
   const defaultReasoningEffort = normalizeEffort(
     value.defaultReasoningEffort,
-    'model.defaultReasoningEffort',
+    `${field}.defaultReasoningEffort`,
   )
   if (defaultReasoningEffort !== undefined && !reasoningEfforts.includes(defaultReasoningEffort))
     throw invalid('The default reasoning effort must be one of the declared efforts.')
   return {
     id,
-    name: requireString(value.name, 'model.name'),
+    name: requireString(value.name, `${field}.name`),
     maxOutputTokens:
       value.maxOutputTokens === undefined
         ? DEFAULT_PROVIDER_MAX_OUTPUT_TOKENS
-        : requirePositiveInteger(value.maxOutputTokens, 'model.maxOutputTokens'),
+        : requirePositiveInteger(value.maxOutputTokens, `${field}.maxOutputTokens`),
     reasoningEfforts,
     ...(value.contextWindow === undefined
       ? {}
-      : { contextWindow: requirePositiveInteger(value.contextWindow, 'model.contextWindow') }),
+      : { contextWindow: requirePositiveInteger(value.contextWindow, `${field}.contextWindow`) }),
     ...(defaultReasoningEffort === undefined ? {} : { defaultReasoningEffort }),
   }
 }
@@ -167,34 +197,94 @@ function parseConnection(value: unknown, field: string): AgentProviderConnection
   }
 }
 
-/** 解析模型池记录。 */
-function parseModels(value: unknown, field: string): AgentProviderModel[] {
-  return requireArray(value, field).map((entry) => normalizeProviderModel(entry))
+/** 解析 Provider 的模型集合；id 重复直接失败。 */
+function parseModels(value: unknown, field: string): ProviderModelView[] {
+  const entries = requireArray(value, field).map((entry, index) =>
+    normalizeProviderModel(entry, `${field}[${index}]`),
+  )
+  const ids = new Set<string>()
+  for (const entry of entries) {
+    if (ids.has(entry.id)) {
+      throw invalid(`Agent settings field "${field}" contains duplicate model id "${entry.id}".`)
+    }
+    ids.add(entry.id)
+  }
+  return entries
 }
 
-/** 解析配置条目；`id` 缺失时生成稳定标识。 */
-function parseProfile(value: unknown, index: number, createId: () => string): AgentProviderProfile {
-  const field = `profiles[${index}]`
+/** 解析停用黑名单；每个 id 必须指向已存在的模型且不重复。 */
+function parseDisabledModelIds(
+  value: unknown,
+  models: readonly ProviderModelView[],
+  field: string,
+): string[] {
+  const ids = requireArray(value, field).map((entry, index) =>
+    requireString(entry, `${field}[${index}]`),
+  )
+  const modelIds = new Set(models.map((model) => model.id))
+  const seen = new Set<string>()
+  for (const id of ids) {
+    if (!modelIds.has(id)) {
+      throw invalid(`Agent settings field "${field}" contains unknown model id "${id}".`)
+    }
+    if (seen.has(id)) {
+      throw invalid(`Agent settings field "${field}" contains duplicate model id "${id}".`)
+    }
+    seen.add(id)
+  }
+  return ids
+}
+
+/** 解析当前版本提供商条目。 */
+function parseProvider(value: unknown, index: number): AgentProvider {
+  const field = `providers[${index}]`
   if (!isRecord(value)) throw invalid(`Agent settings field "${field}" must be an object.`)
-  if (typeof value.active !== 'boolean')
-    throw invalid(`Agent settings field "${field}.active" must be a boolean.`)
-  const selectedModelId = value.selectedModelId
-  if (selectedModelId !== undefined && typeof selectedModelId !== 'string')
-    throw invalid(`Agent settings field "${field}.selectedModelId" must be a string.`)
+  const id = requireString(value.id, `${field}.id`).trim()
+  if (!id) throw invalid(`Agent settings field "${field}.id" must be non-empty.`)
+  const models = parseModels(value.models, `${field}.models`)
   return {
-    id: value.id === undefined ? createId() : requireString(value.id, `${field}.id`),
-    name: normalizeProfileName(value.name),
+    id,
+    name: normalizeProviderName(value.name),
     apiKey: requireString(value.apiKey, `${field}.apiKey`),
-    active: value.active,
     connectionRevision: requireCount(value.connectionRevision, `${field}.connectionRevision`),
-    models: parseModels(value.models, `${field}.models`),
+    models,
+    disabledModelIds: parseDisabledModelIds(
+      value.disabledModelIds,
+      models,
+      `${field}.disabledModelIds`,
+    ),
     ...(value.connection === undefined
       ? {}
       : { connection: parseConnection(value.connection, `${field}.connection`) }),
-    ...(selectedModelId === undefined ? {} : { selectedModelId }),
-    ...(value.reasoningEffort === undefined
-      ? {}
-      : { reasoningEffort: normalizeEffort(value.reasoningEffort, `${field}.reasoningEffort`) }),
+  }
+}
+
+/** 解析全局选中模型，并校验它属于某个提供商的模型集合。 */
+function parseSelectedModel(
+  value: unknown,
+  providers: readonly AgentProvider[],
+): ProviderModelSelection | undefined {
+  if (value === undefined) return undefined
+  if (!isRecord(value)) throw invalid('Agent settings field "selectedModel" must be an object.')
+  const providerId = requireString(value.providerId, 'selectedModel.providerId')
+  const modelId = requireString(value.modelId, 'selectedModel.modelId')
+  const provider = providers.find((entry) => entry.id === providerId)
+  if (!provider)
+    throw invalid('Agent settings field "selectedModel.providerId" does not match a Provider.')
+  const model = provider.models.find((entry) => entry.id === modelId)
+  if (!model)
+    throw invalid('Agent settings field "selectedModel.modelId" is not in the Provider models.')
+  if (provider.disabledModelIds.includes(modelId))
+    throw invalid('Agent settings field "selectedModel.modelId" is disabled by the Provider.')
+  const reasoningEffort = normalizeEffort(value.reasoningEffort, 'selectedModel.reasoningEffort')
+  if (reasoningEffort !== undefined && !model.reasoningEfforts.includes(reasoningEffort))
+    throw invalid(
+      'Agent settings field "selectedModel.reasoningEffort" is not supported by the model.',
+    )
+  return {
+    providerId,
+    modelId,
+    ...(reasoningEffort === undefined ? {} : { reasoningEffort }),
   }
 }
 
@@ -206,197 +296,232 @@ function parseDisabledTools(value: unknown): string[] {
   )
 }
 
-/** 解析全局 Web Search 凭据。 */
-function parseExaApiKey(value: unknown): { exaApiKey?: string } {
-  return value === undefined ? {} : { exaApiKey: requireString(value, 'exaApiKey') }
+/** 解析网络搜索凭据列表；未知 id、id 重复或字段类型错误直接失败。 */
+function parseWebSearchProviders(value: unknown): WebSearchCredential[] {
+  const entries = requireArray(value, 'webSearchProviders').map((entry, index) => {
+    const field = `webSearchProviders[${index}]`
+    if (!isRecord(entry)) throw invalid(`Agent settings field "${field}" must be an object.`)
+    const id = requireString(entry.id, `${field}.id`).trim()
+    if (!id) throw invalid(`Agent settings field "${field}.id" must be non-empty.`)
+    if (!findWebSearchProvider(id)) {
+      throw invalid(`Agent settings field "${field}.id" is not a supported web search provider.`)
+    }
+    return { id, apiKey: requireString(entry.apiKey, `${field}.apiKey`) }
+  })
+  const ids = new Set<string>()
+  for (const entry of entries) {
+    if (ids.has(entry.id)) {
+      throw invalid(
+        `Agent settings field "webSearchProviders" contains duplicate id "${entry.id}".`,
+      )
+    }
+    ids.add(entry.id)
+  }
+  return entries
 }
 
-/** 生成一个配置标识。 */
-function defaultCreateId(): string {
-  return `pf_${crypto.randomUUID()}`
+/** 复制搜索来源选择，避免页面或运行时持有文档内部引用。 */
+function cloneWebSearchSelection(selection: WebSearchSelection): WebSearchSelection {
+  return selection.kind === 'provider'
+    ? { kind: 'provider', providerId: selection.providerId }
+    : { kind: 'any' }
 }
 
-/**
- * 解析一份设置文档；形状不合法时明确报错，不尝试修复。
- *
- * v1 / v2 的模型池是跨配置的平铺列表，按 `provider` 名称分派到各配置；
- * 找不到对应配置的条目视为文档损坏，不做猜测性丢弃。
- */
-export function parseAgentSettingsDocument(
+/** 解析网络搜索来源选择；引用未知提供商或必需 Key 缺失时显式失败。 */
+function parseWebSearchSelection(
   value: unknown,
-  createId: () => string = defaultCreateId,
-): AgentSettingsDocument {
-  if (!isRecord(value)) throw invalid('Agent settings document must be an object.')
-  if (value.version === AGENT_SETTINGS_VERSION) {
-    return {
-      version: AGENT_SETTINGS_VERSION,
-      revision: requireCount(value.revision, 'revision'),
-      profiles: requireArray(value.profiles, 'profiles').map((profile, index) =>
-        parseProfile(profile, index, createId),
-      ),
-      disabledTools: parseDisabledTools(value.disabledTools),
-      ...parseExaApiKey(value.exaApiKey),
-    }
+  credentials: readonly WebSearchCredential[],
+): WebSearchSelection {
+  if (!isRecord(value)) throw invalid('Agent settings field "webSearchSelection" must be an object.')
+  if (value.kind === 'any') return { kind: 'any' }
+  if (value.kind !== 'provider') {
+    throw invalid('Agent settings field "webSearchSelection.kind" must be "any" or "provider".')
   }
-  if (value.version !== 1 && value.version !== 2)
-    throw invalid('Agent settings document has an unsupported version.')
-  return migrateLegacyDocument(value, createId)
+  const providerId = requireString(value.providerId, 'webSearchSelection.providerId').trim()
+  const descriptor = findWebSearchProvider(providerId)
+  if (!descriptor) {
+    throw invalid(
+      'Agent settings field "webSearchSelection.providerId" does not match a web search provider.',
+    )
+  }
+  const apiKeyConfigured = Boolean(
+    credentials.find((entry) => entry.id === providerId)?.apiKey.trim(),
+  )
+  if (
+    !isWebSearchProviderUsable({
+      apiKeyRequired: descriptor.apiKeyRequired,
+      apiKeyConfigured,
+    })
+  ) {
+    throw invalid(
+      `Agent settings field "webSearchSelection.providerId" requires a saved ${descriptor.name} API key.`,
+    )
+  }
+  return { kind: 'provider', providerId }
 }
 
 /**
- * 把 v1 / v2 文档迁移到当前版本。
+ * 把 v7 文档转换为当前版本结构：保留连接与凭据，旧启用列表映射为模型集合，黑名单初始为空。
  *
- * 旧文档的 `profile.settings` 是选中模型的整份副本：这里只保留模型身份，
- * 能力字段从同配置的模型池记录重建，其余副本丢弃。
+ * @param value 旧版本文档对象
+ * @returns 当前版本结构的待校验文档
  */
-function migrateLegacyDocument(
-  value: Record<string, unknown>,
-  createId: () => string,
-): AgentSettingsDocument {
-  const pool = requireArray(value.modelPool, 'modelPool').map((entry, index) => {
-    if (!isRecord(entry))
-      throw invalid(`Agent settings field "modelPool[${index}]" must be an object.`)
-    return {
-      provider: requireString(entry.provider, `modelPool[${index}].provider`),
-      model: normalizeProviderModel(entry),
-    }
+function migrateV7Document(value: Record<string, unknown>): Record<string, unknown> {
+  const providers = requireArray(value.providers, 'providers').map((entry, index) => {
+    const field = `providers[${index}]`
+    if (!isRecord(entry)) throw invalid(`Agent settings field "${field}" must be an object.`)
+    const { enabledModels, ...provider } = entry
+    return { ...provider, models: enabledModels, disabledModelIds: [] }
   })
-  const profiles = requireArray(value.profiles, 'profiles').map((profile, index) => {
-    if (!isRecord(profile))
-      throw invalid(`Agent settings field "profiles[${index}]" must be an object.`)
-    const name = normalizeProfileName(profile.name)
-    if (typeof profile.active !== 'boolean')
-      throw invalid(`Agent settings field "profiles[${index}].active" must be a boolean.`)
-    const models = pool.filter((entry) => entry.provider === name).map((entry) => entry.model)
-    const settings = isRecord(profile.settings) ? profile.settings : undefined
-    const selectedModelId =
-      settings !== undefined &&
-      typeof settings.modelId === 'string' &&
-      models.some((model) => model.id === settings.modelId)
-        ? settings.modelId
-        : undefined
-    const reasoningEffort =
-      selectedModelId === undefined
-        ? undefined
-        : normalizeEffort(settings?.reasoningEffort, `profiles[${index}].settings.reasoningEffort`)
-    return {
-      id: createId(),
-      name,
-      apiKey: requireString(profile.apiKey, `profiles[${index}].apiKey`),
-      active: profile.active,
-      connectionRevision: 1,
-      models,
-      ...(profile.connection === undefined
-        ? {}
-        : { connection: parseConnection(profile.connection, `profiles[${index}].connection`) }),
-      ...(selectedModelId === undefined ? {} : { selectedModelId }),
-      ...(reasoningEffort === undefined ? {} : { reasoningEffort }),
-    } satisfies AgentProviderProfile
-  })
-  for (const entry of pool) {
-    if (!profiles.some((profile) => profile.name === entry.provider))
-      throw invalid(`Agent settings modelPool entry "${entry.provider}" has no matching profile.`)
+  return { ...value, version: AGENT_SETTINGS_VERSION, providers }
+}
+
+/**
+ * 解析设置文档；仅支持当前版本与唯一一条 v7 升级迁移，其余版本或非法字段直接失败。
+ *
+ * @param value 持久化存储或外部输入的文档
+ * @returns 当前版本的完整设置文档
+ */
+export function parseAgentSettingsDocument(value: unknown): AgentSettingsDocument {
+  if (!isRecord(value)) throw invalid('Agent settings document must be an object.')
+  const current =
+    value.version === AGENT_SETTINGS_VERSION
+      ? value
+      : value.version === 7
+        ? migrateV7Document(value)
+        : null
+  if (current === null) {
+    throw invalid('Agent settings document has an unsupported version.')
   }
+  const providers = requireArray(current.providers, 'providers').map((entry, index) =>
+    parseProvider(entry, index),
+  )
+  const providerIds = new Set<string>()
+  for (const provider of providers) {
+    if (providerIds.has(provider.id)) {
+      throw invalid(
+        `Agent settings field "providers" contains duplicate id "${provider.id}".`,
+      )
+    }
+    providerIds.add(provider.id)
+  }
+  const selectedModel = parseSelectedModel(current.selectedModel, providers)
+  const webSearchProviders = parseWebSearchProviders(current.webSearchProviders)
   return {
     version: AGENT_SETTINGS_VERSION,
-    revision: 1,
-    profiles,
-    disabledTools: value.version === 2 ? parseDisabledTools(value.disabledTools) : [],
-    ...parseExaApiKey(value.exaApiKey),
+    revision: requireCount(current.revision, 'revision'),
+    providers,
+    ...(selectedModel === undefined ? {} : { selectedModel }),
+    disabledTools: parseDisabledTools(current.disabledTools),
+    webSearchSelection: parseWebSearchSelection(current.webSearchSelection, webSearchProviders),
+    webSearchProviders,
   }
 }
 
-/**
- * 把旧版 LocalStorage 文档转换成宿主文档。
- *
- * 旧文档没有版本字段，凭据存在配置上；导入是唯一的兼容入口，导入后页面删除旧键。
- */
-function parseLegacySettingsDocument(
-  value: unknown,
-  createId: () => string = defaultCreateId,
-): AgentSettingsDocument {
-  if (!isRecord(value)) throw invalid('Legacy Agent settings must be an object.')
-  return migrateLegacyDocument({ ...value, version: 2 }, createId)
-}
-
-/** 取当前激活的配置。 */
-export function activeProfile(document: AgentSettingsDocument): AgentProviderProfile | undefined {
-  return document.profiles.find((profile) => profile.active)
-}
-
-/** 取指定配置；不存在时明确报错，不做静默兜底。 */
-export function requireProfile(
+/** 取指定提供商；不存在时明确报错，不做静默兜底。 */
+export function requireProvider(
   document: AgentSettingsDocument,
-  profileId: string,
-): AgentProviderProfile {
-  const profile = document.profiles.find((item) => item.id === profileId)
-  if (!profile)
+  providerId: string,
+): AgentProvider {
+  const provider = document.providers.find((item) => item.id === providerId)
+  if (!provider)
     throw new AgentRuntimeError(
-      'PROVIDER_NOT_CONFIGURED',
-      'The Provider configuration was not found.',
+      AGENT_RUNTIME_ERROR_CODES.PROVIDER_NOT_CONFIGURED,
+      'The Provider was not found.',
     )
-  return profile
+  return provider
+}
+
+/** 返回当前选中模型所属 Provider；尚未选择或 Provider 已不存在时返回 undefined。 */
+export function selectedModelProvider(
+  document: AgentSettingsDocument,
+): AgentProvider | undefined {
+  const providerId = document.selectedModel?.providerId
+  return providerId === undefined
+    ? undefined
+    : document.providers.find((item) => item.id === providerId)
+}
+
+/** 取全局选中模型对应的提供商与模型；任一缺失返回 undefined。 */
+function resolveSelectedModel(
+  document: AgentSettingsDocument,
+): { provider: AgentProvider; model: ProviderModelView } | undefined {
+  const selection = document.selectedModel
+  const provider = selectedModelProvider(document)
+  const model = provider?.models.find((item) => item.id === selection?.modelId)
+  return provider && model && selection ? { provider, model } : undefined
 }
 
 /**
  * 把文档投影成运行时所需的已选模型设置。
  *
- * 选中模型必须仍在模型池中，否则视为未配置——不变量由投影保证，
- * 调用方不需要在别处维护“连接变化要清空选择”之类的清理逻辑。
+ * 选中模型必须仍属于某个提供商的模型集合，否则视为未配置——不变量由命令维护。
  */
 export function projectProviderSettings(
   document: AgentSettingsDocument,
 ): OpenAiCompatibleProviderSettings | undefined {
-  const profile = activeProfile(document)
-  const model = profile?.models.find((item) => item.id === profile.selectedModelId)
-  if (!profile?.connection || !model) return undefined
+  const selected = resolveSelectedModel(document)
+  if (!selected) return undefined
+  const { provider, model } = selected
+  if (!provider.connection) return undefined
+  const reasoningEffort = document.selectedModel?.reasoningEffort
   return {
-    version: PROVIDER_SETTINGS_VERSION,
-    ...profile.connection,
+    ...provider.connection,
     modelId: model.id,
     modelName: model.name,
     maxOutputTokens: model.maxOutputTokens,
     reasoningEfforts: [...model.reasoningEfforts],
     ...(model.contextWindow === undefined ? {} : { contextWindow: model.contextWindow }),
-    ...(profile.reasoningEffort === undefined ? {} : { reasoningEffort: profile.reasoningEffort }),
+    ...(reasoningEffort === undefined ? {} : { reasoningEffort }),
   }
 }
 
 /** 把文档投影成页面消费的只读快照。 */
 export function projectProviderSnapshot(document: AgentSettingsDocument): ProviderSnapshot {
-  const profile = activeProfile(document)
   return {
     revision: document.revision,
-    profiles: document.profiles.map((item) => ({
+    providers: document.providers.map((item) => ({
       id: item.id,
       name: item.name,
-      active: item.active,
+      connection:
+        item.connection === undefined
+          ? null
+          : { ...item.connection, headers: { ...item.connection.headers } },
+      connectionRevision: item.connectionRevision,
+      credentialPresent: Boolean(item.apiKey),
+      models: structuredClone(item.models),
+      disabledModelIds: [...item.disabledModelIds],
     })),
-    activeProfileId: profile?.id ?? null,
-    connection:
-      profile?.connection === undefined
-        ? null
-        : { ...profile.connection, headers: { ...profile.connection.headers } },
-    connectionRevision: profile?.connectionRevision ?? 0,
-    credentialPresent: Boolean(profile?.apiKey),
-    models: (profile?.models ?? []).map(toModelView),
-    selectedModelId: profile?.selectedModelId ?? null,
-    ...(profile?.reasoningEffort === undefined ? {} : { reasoningEffort: profile.reasoningEffort }),
-    exaConfigured: Boolean(document.exaApiKey?.trim()),
+    selectedModel: document.selectedModel ? { ...document.selectedModel } : null,
   }
 }
 
-/** 把持久化模型记录投影成视图；数组复制，避免页面拿到宿主引用。 */
-function toModelView(model: AgentProviderModel): ProviderModelView {
+/** 把文档投影成网络搜索提供商列表与当前选择；密钥本身永不出宿主。 */
+export function projectWebSearchProviderSnapshot(
+  document: AgentSettingsDocument,
+): WebSearchProviderSnapshot {
   return {
-    id: model.id,
-    name: model.name,
-    maxOutputTokens: model.maxOutputTokens,
-    reasoningEfforts: [...model.reasoningEfforts],
-    ...(model.contextWindow === undefined ? {} : { contextWindow: model.contextWindow }),
-    ...(model.defaultReasoningEffort === undefined
-      ? {}
-      : { defaultReasoningEffort: model.defaultReasoningEffort }),
+    providers: WEB_SEARCH_PROVIDERS.map((provider) => {
+      const credential = document.webSearchProviders.find((entry) => entry.id === provider.id)
+      return {
+        id: provider.id,
+        name: provider.name,
+        apiKeyUrl: provider.apiKeyUrl,
+        apiKeyRequired: provider.apiKeyRequired,
+        apiKeyConfigured: Boolean(credential?.apiKey.trim()),
+      }
+    }),
+    selection: cloneWebSearchSelection(document.webSearchSelection),
+  }
+}
+
+/** 把文档投影成搜索运行时读取的配置快照。 */
+export function projectWebSearchRuntimeSettings(
+  document: AgentSettingsDocument,
+): WebSearchRuntimeSettings {
+  return {
+    selection: cloneWebSearchSelection(document.webSearchSelection),
+    credentials: document.webSearchProviders.map((entry) => ({ ...entry })),
   }
 }
 
@@ -404,52 +529,39 @@ function toModelView(model: AgentProviderModel): ProviderModelView {
  * 宿主设置文档的唯一内存与持久化入口。
  *
  * 写入只允许通过 `update`：变更函数拿到的是隔离副本，提交就是一次完整文档替换，
- * 不会出现半个更新；版本号与写入版本由这里统一维护。
+ * 不会出现半个更新；版本号与写入版本由这里统一维护，落盘成功后才替换内存状态。
  */
 export class AgentSettingsStore implements AgentSettings {
   private document: AgentSettingsDocument | undefined
 
-  constructor(
-    private readonly storage: AgentSettingsStorage,
-    private readonly createId: () => string = defaultCreateId,
-  ) {}
+  constructor(private readonly storage: AgentSettingsStorage) {}
 
-  /** 读取当前文档；首次访问时从存储载入，从未写入时使用空文档。 */
+  /** 读取当前文档副本；首次访问时从存储载入，从未写入时使用空文档。 */
   async read(): Promise<AgentSettingsDocument> {
-    this.document ??= await this.load()
-    return this.document
+    return structuredClone(await this.currentDocument())
   }
 
   /**
    * 提交一次完整变更。
-   * @param change 在隔离副本上执行的变更函数；不得返回新文档。
-   * @returns 已提交的新文档。
+   *
+   * @param change 在隔离副本上执行的变更函数；不得返回新文档
+   * @returns 已提交的新文档
    */
   async update(change: (draft: AgentSettingsDocument) => void): Promise<AgentSettingsDocument> {
-    const current = await this.read()
+    const current = await this.currentDocument()
     const draft = structuredClone(current)
     change(draft)
     draft.version = AGENT_SETTINGS_VERSION
     draft.revision = current.revision + 1
-    this.document = draft
     await this.storage.write(draft)
+    this.document = draft
     return draft
   }
 
-  /** 用旧版文档替换全部设置；已有文档时拒绝，保证迁移只发生一次。 */
-  async importLegacy(raw: unknown): Promise<void> {
-    if ((await this.storage.read()) !== null)
-      throw new AgentRuntimeError(
-        'DUPLICATE_REQUEST',
-        'Agent settings were already imported into the host store.',
-      )
-    await this.commit(parseLegacySettingsDocument(raw, this.createId))
-  }
-
-  /** 直接落盘一份已解析文档；只供迁移与内部初始化使用。 */
-  private async commit(document: AgentSettingsDocument): Promise<void> {
-    this.document = document
-    await this.storage.write(document)
+  /** 取内存文档；首次访问时从存储载入，避免调用方绕过 update 修改内部状态。 */
+  private async currentDocument(): Promise<AgentSettingsDocument> {
+    this.document ??= await this.load()
+    return this.document
   }
 
   /** 载入存储内容；`null` 表示尚未写入，任何其它非法形状都明确报错。 */
@@ -457,6 +569,6 @@ export class AgentSettingsStore implements AgentSettings {
     const stored = await this.storage.read()
     return stored === null
       ? createEmptyAgentSettingsDocument()
-      : parseAgentSettingsDocument(stored, this.createId)
+      : parseAgentSettingsDocument(stored)
   }
 }

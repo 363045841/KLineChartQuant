@@ -68,7 +68,7 @@ export function resolveSettingDefault(value: SettingItem['default']): boolean | 
   return typeof value === 'function' ? value() : value
 }
 
-/** tooltipPosition 取值：none 表示不显示数据悬浮框。 */
+/** tooltipPosition 取值：none 表示不显示数据浮层。 */
 export const TOOLTIP_POSITION_NONE = 'none'
 
 /** K 线密度档位：只控制实体间距，不改变实体宽度与影线宽度。 */
@@ -210,7 +210,7 @@ export const DEFAULT_SETTINGS = [
   },
   {
     path: 'footprintTextMode',
-    label: '文字模式',
+    label: '模式',
     kind: 'select',
     group: 'footprint',
     default: FOOTPRINT_TEXT_MODES.BidAsk,
@@ -241,7 +241,7 @@ export const DEFAULT_SETTINGS = [
     label: 'K 线密度',
     kind: 'select',
     default: KLINE_DENSITY.Standard,
-    group: 'style',
+    group: 'main',
     options: [
       { value: KLINE_DENSITY.Compact, label: '紧凑' },
       { value: KLINE_DENSITY.Standard, label: '标准' },
@@ -254,14 +254,14 @@ export const DEFAULT_SETTINGS = [
     label: '交易日间隔',
     kind: 'boolean',
     default: true,
-    group: 'style',
+    group: 'main',
   },
   {
     path: 'isAsiaMarket',
     label: '亚洲市场颜色（红涨绿跌）',
     kind: 'boolean',
     default: false,
-    group: 'style',
+    group: 'main',
   },
   {
     path: 'rendererBackend',
@@ -292,7 +292,7 @@ export const DEFAULT_SETTINGS = [
     label: 'Canvas 性能分析插桩',
     kind: 'boolean',
     default: false,
-    group: 'experimental',
+    group: 'performance',
   },
   {
     path: 'marketDataCacheMaxMiB',
@@ -306,7 +306,7 @@ export const DEFAULT_SETTINGS = [
   },
   {
     path: 'tooltipPosition',
-    label: '数据悬浮框',
+    label: '数据浮层',
     kind: 'select',
     default: TOOLTIP_POSITION_NONE,
     group: 'main',

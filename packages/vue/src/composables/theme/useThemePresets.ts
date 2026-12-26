@@ -7,7 +7,7 @@ import {
 import type { ChartSettings } from '@363045841yyt/klinechart-core/config'
 import { computed } from 'vue'
 
-/** 卡片使用已生效的明暗模式 Token；设置草稿里未确认的明暗不参与预览。 */
+/** 卡片使用已生效的明暗模式 Token，不随设置快照中的偏好字段漂移。 */
 export function useThemePresets(
   getSettings: () => ChartSettings,
   update: (settings: ChartSettings) => void,
@@ -23,7 +23,6 @@ export function useThemePresets(
           '--preset-background': colors.ui.controlBackground,
           '--preset-text': colors.ui.text,
           '--preset-accent': colors.ui.accent,
-          '--preset-indicator': colors.palette.i8,
         },
       }
     }),

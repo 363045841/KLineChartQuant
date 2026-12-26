@@ -42,8 +42,8 @@ export function projectContextItems(
           kind: drawing.kind,
           row: drawing.row,
           visible: drawing.visible,
-          locked: drawing.locked,
-          zIndex: drawing.zIndex,
+          ...(drawing.locked === undefined ? {} : { locked: drawing.locked }),
+          ...(drawing.zIndex === undefined ? {} : { zIndex: drawing.zIndex }),
           anchors: drawing.anchors.map((anchor) => ({ ...anchor })),
           style: Object.fromEntries(
             Object.entries(drawing.style).filter(

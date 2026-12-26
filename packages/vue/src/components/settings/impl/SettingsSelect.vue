@@ -3,23 +3,17 @@
   <DropMenu
     :label="label"
     :groups="groups"
-    class="selection-menu"
+    trigger-variant="select"
+    :trigger-value="selectedLabel"
     :fill="fill"
+    :tooltip="false"
     @select="(_groupId, itemId) => emit('update', itemId)"
-  >
-    <template #trigger>
-      <span class="selection-menu__value">{{ selectedLabel }}</span>
-      <IconChevronDown class="selection-menu__chevron" aria-hidden="true" />
-    </template>
-  </DropMenu>
+  />
 </template>
 
 <script setup lang="ts">
-  import '@vue-src/components/common/menu/selection-menu.css'
-
   import type { SettingField, SettingOption } from '@363045841yyt/klinechart-core'
   import DropMenu, { type DropMenuGroup } from '@vue-src/components/common/menu/DropMenu.vue'
-  import { IconChevronDown } from '@vue-src/icons/index.js'
   import { computed } from 'vue'
 
   const props = withDefaults(

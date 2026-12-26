@@ -16,6 +16,7 @@ required, update the table here in the same PR.
 | Publish hygiene (exports/types/main) | `publint --strict`     | core/react/vue/ng | WARN     | publint needs `dist/` to verify file existence under `pkg.exports`.              |
 | Type-resolution (ESM)         | `@arethetypeswrong/cli` (attw)| plot-contracts/script/core/script-chart/agent-runtime/vue/react/ng | REQUIRED | —                                     |
 | UI token gates  | `pnpm lint:ui` (stylelint, bulk suppressions) | `packages/vue/src` | WARN (temporarily demoted) | The tokens-v2 adaptation of the Vue components is incomplete. `stylelint-suppressions.json` still lists the pre-reorg flat component paths (`packages/vue/src/components/<File>.vue`), which the semantic folder move invalidated, so recorded debt resurfaces as new violations on top of the ones still being added. Restore REQUIRED once the tokens are applied and the suppression baseline is re-recorded. |
+| Settings UI gates | `pnpm lint:settings`（Settings Stylelint 规则 + 架构脚本） | Settings 域组件、样式与公共表单原语 | REQUIRED | 设置域已禁止裸尺寸、`var()` fallback、旧 Token、页面局部 `<style>`、失效选择器/局部变量与 Settings 样式豁免；失败时按 `文件:行号` 输出，修复后循环复跑直到通过。 |
 | SFC style `src` ban | `scripts/check-style-src.mjs` (part of `pnpm lint`) | `packages/vue/src` | REQUIRED | None. Shared CSS must be imported from `<script setup>`; `<style src>` duplicates the stylesheet per consumer and breaks under Vitest 5's persistent transform cache (vitejs/vite-plugin-vue#877). |
 | Per-package build             | `pnpm -r build` (tsc)         | All workspaces    | WARN     | The recursive run also targets `packages/desktop-electron` (`electron-builder`) and `examples/angular-universal` (`ng build`, fails outside its own workspace), so it is not a library gate. The publishable packages are built by the test job instead. |
 | Coverage threshold            | `@vitest/coverage-v8`         | Root              | NOT WIRED| Intentionally deferred until Round 1E lands real engine code worth covering.     |
@@ -71,6 +72,8 @@ profile has a single definition. Gate the new package by adding it there.
 ### UI token gates
 
 Biome provides the repository lint, formatting and import checks through `pnpm lint`.
+`pnpm lint:settings` enforces the Settings design-system contract and must pass without suppressions: Stylelint checks raw sizes, `var()` fallbacks, legacy tokens and Settings-specific rules; `scripts/lint/check-settings-ui.mjs` checks token definition/usage consistency, dead selectors/variables, page-level scoped styles, common-form dependency direction, and that Settings files have no entries in `stylelint-suppressions.json`.
+
 `pnpm lint:ui` enforces ADR 0004 on `packages/vue/src`:
 
 - stylelint (`stylelint.config.mjs`, plugin `scripts/lint/stylelint-plugin-klc.mjs`):

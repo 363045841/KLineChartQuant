@@ -7,7 +7,7 @@
       :panel-side="panelSide"
       @create="handleCreateSession"
       @toggle-sessions="sessionDrawerOpen = !sessionDrawerOpen"
-      @settings="providerSettings.show()"
+      @settings="openProviderSettings"
       @close="handleClosePanel"
     />
 
@@ -58,7 +58,6 @@
           :running="isRunning"
           :mode="mode"
           :snapshot="providerSettings.snapshot"
-          :models="providerSettings.models"
           :locale="locale"
           @send="send"
           @stop="stop"
@@ -82,27 +81,49 @@
 
     <p class="sr-only" aria-live="polite" aria-atomic="true">{{ liveAnnouncement }}</p>
 
-    <AgentSettingsDialog
-      v-model:locale="locale"
-      v-model:collapse-reasoning="collapseReasoning"
-      :provider-settings="providerSettings"
-    />
+    <SettingsDialog
+      v-if="!sharedNavigation"
+      :target="target"
+      :groups="settingsGroups"
+      :title="text.settings"
+      :search-placeholder="text.settingsSearchPlaceholder"
+      :search-empty-label="text.noSettingsMatch"
+      @update:target="openSettings"
+    >
+      <template #default="{ page }">
+        <AboutSettings v-if="page === 'about'" />
+        <AgentSettingsPage v-else-if="activeAgentPage" :page="activeAgentPage" :settings="settings" />
+      </template>
+    </SettingsDialog>
   </section>
 </template>
 
 <script setup lang="ts">
   import './agent-icon.css'
 
-  import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
+  import AboutSettings from '@vue-src/components/settings/impl/AboutSettings.vue'
+  import SettingsDialog from '@vue-src/components/settings/impl/SettingsDialog.vue'
+  import {
+    agentSettingsGroups,
+    createSettingsGroups,
+    isAgentSettingsPageId,
+  } from '@vue-src/components/settings/impl/settingsCatalog.js'
+  import type { AgentSettingsPageId } from '@vue-src/components/settings/types.js'
+  import {
+    SETTINGS_NAVIGATION,
+    useSettingsNavigation,
+  } from '@vue-src/components/settings/impl/useSettingsNavigation.js'
+  import { computed, inject, nextTick, onUnmounted, ref, watch } from 'vue'
   import type { SidePanelSide } from '../../side-panel/types.js'
   import type { AgentClient } from '../agent-contracts.js'
   import { getAgentCopy } from '../agent-copy/index.js'
   import { useAgentWorkspace } from '../workspace/impl/use-agent-workspace.js'
+  import { AGENT_SETTINGS, useAgentSettings } from '../workspace/impl/useAgentSettings.js'
   import AgentComposer from './AgentComposer.vue'
   import AgentContextBar from './AgentContextBar.vue'
   import AgentHeader from './AgentHeader.vue'
   import AgentSessionDrawer from './AgentSessionDrawer.vue'
-  import AgentSettingsDialog from './AgentSettingsDialog.vue'
+  import AgentSettingsPage from './AgentSettingsPage.vue'
   import AgentTimeline from './AgentTimeline.vue'
   import AgentUnavailableNotice from './AgentUnavailableNotice.vue'
 
@@ -115,6 +136,16 @@
   const sessionDrawerOpen = ref(false)
   const liveAnnouncement = ref('')
   let announcementTimer: ReturnType<typeof setTimeout> | undefined
+  const sharedNavigation = inject(SETTINGS_NAVIGATION, null)
+  const { target, openSettings } = sharedNavigation ?? useSettingsNavigation()
+  const settings = inject(AGENT_SETTINGS, null) ?? useAgentSettings(() => props.client)
+  const settingsGroups = computed(() =>
+    createSettingsGroups({ agentGroups: agentSettingsGroups(getAgentCopy(settings.locale.value)) }),
+  )
+  const activeAgentPage = computed<AgentSettingsPageId | null>(() => {
+    const page = target.value?.page
+    return isAgentSettingsPageId(page) ? page : null
+  })
 
   const {
     state,
@@ -146,7 +177,7 @@
     setMode,
     setModel,
     setReasoningEffort,
-  } = useAgentWorkspace(props.client)
+  } = useAgentWorkspace(props.client, settings, openProviderSettings)
 
   const text = computed(() => getAgentCopy(locale.value))
   const available = computed(() => availability.value.status === 'ready')
@@ -184,7 +215,7 @@
 
   /** 失败提示里的「打开模型设置」直接复用同一份 Provider 设置面板。 */
   function openProviderSettings(): void {
-    void providerSettings.show()
+    openSettings({ page: 'agent-provider' })
   }
 
   // 提问卡片内联在回答里，焦点与播报按同一条待答提问推进；

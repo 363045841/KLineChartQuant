@@ -1,0 +1,75 @@
+/*
+ * 设置页实体列表模型：Agent 工具、数据源 Provider 等可用行共用同一套行高与间距。
+ * 行之间不画分隔线，也不使用独立卡片容器；共享尺寸由 settings-page.css 提供。
+ */
+@import "./settings-page.css";
+.settings-list {
+  display: grid;
+  gap: var(--settings-stack-gap);
+  min-inline-size: 0;
+}
+
+.settings-list__items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.settings-list__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--settings-stack-gap) var(--klc-space-12);
+  min-block-size: var(--settings-row-block-size);
+  min-inline-size: 0;
+}
+
+.settings-list__check {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.settings-list__identity {
+  display: flex;
+  flex: 1 1 var(--settings-list-identity-basis);
+  flex-direction: column;
+  gap: var(--klc-space-2);
+  min-inline-size: 0;
+}
+
+.settings-list__title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--klc-space-8);
+  min-inline-size: 0;
+}
+
+.settings-list__title {
+  min-inline-size: 0;
+  overflow: hidden;
+  font-weight: var(--klc-font-weight-ui);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-list__details {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--klc-space-4);
+  min-inline-size: 0;
+}
+
+.settings-list__actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--klc-space-8);
+  min-inline-size: 0;
+}

@@ -6,15 +6,12 @@
   <div class="option-picker">
     <DropMenu
       :label="title"
+      :trigger-value="selectedLabel"
       :groups="groups"
       tooltip-placement="bottom"
       semantics="dialog"
       @select="select"
     >
-      <template #trigger>
-        <span class="selection-menu__value">{{ selectedLabel }}</span>
-        <IconChevronDown class="selection-menu__chevron" aria-hidden="true" />
-      </template>
       <template #item-action="{ item }">
         <button
           type="button"
@@ -53,15 +50,13 @@
 </template>
 
 <script setup lang="ts" generic="T extends string">
-  import '@vue-src/components/common/menu/selection-menu.css'
-
   import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import DropMenu, {
     type DropMenuGroup,
     type DropMenuItem,
   } from '@vue-src/components/common/menu/DropMenu.vue'
   import type { OptionFavoritesState } from '@vue-src/composables/chart/useOptionFavorites.js'
-  import { IconChevronDown, IconStar, IconStarFilled } from '@vue-src/icons/index.js'
+  import { IconStar, IconStarFilled } from '@vue-src/icons/index.js'
   import { computed } from 'vue'
 
   const props = defineProps<{

@@ -1,47 +1,26 @@
-/** 行情管理界面的视图模型：按连接分组 Provider，并只持有连接地址草稿。 */
+/**
+ * 行情数据源数据层：把注册表、健康状态和地址表单输入投影为完整连接视图与显式动作。
+ * 视图投影在顶层完成判别、标题、状态和地址形态；页面与组件只消费结果，不做兜底。
+ */
 import type {
   MarketConnection,
   MarketDataProvider,
   MarketProviderHealth,
 } from '@363045841yyt/klinechart-core/market-data'
-import {
-  supportsLiveBars,
-  supportsTimeShare,
-} from '@363045841yyt/klinechart-core/market-data'
+import { supportsLiveBars, supportsTimeShare } from '@363045841yyt/klinechart-core/market-data'
 import { coreSignalToVueRef } from '@vue-src/utils/signalBridge.js'
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
+import type {
+  MarketConnectionAddressView,
+  MarketConnectionView,
+  MarketProviderStatus,
+  MarketProviderView,
+} from './types.js'
 import { useMarketDataContext } from './useMarketDataContext.js'
 
-/** Provider 行的健康状态文案与色调。 */
-interface MarketProviderStatus {
-  label: string
-  tone: 'online' | 'warning' | 'offline' | 'checking'
-}
-
-/** 单个 Provider 的展示模型；模板只消费该结构。 */
-interface MarketProviderView {
-  id: string
-  name: string
-  description: string
-  enabled: boolean
-  status: MarketProviderStatus
-  badges: string[]
-}
-
-/** 同一连接下的 Provider 分组；地址是连接级配置。 */
-interface MarketConnectionGroup {
-  connection: MarketConnection
-  title: string
-  shared: boolean
-  editable: boolean
-  /** 连接是否有可访问的 Connector 端点；本地模拟源没有端点，不展示网络代理设置。 */
-  networkConfigurable: boolean
-  providers: MarketProviderView[]
-}
-
-/** 去掉首尾空白与末尾斜杠，用于判断地址草稿是否已生效。 */
-function normalizeDraft(value: string): string {
-  return value.trim().replace(/\/+$/, '')
+/** 错误对象的可读消息。 */
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
 }
 
 /** 连接可达不等于 Provider 可用，因此按 Provider 展示各自状态。 */
@@ -57,7 +36,7 @@ function statusOf(entry: MarketProviderHealth | undefined): MarketProviderStatus
 function badgesOf(
   provider: MarketDataProvider,
   observation: MarketProviderHealth | undefined,
-): string[] {
+): readonly string[] {
   const view = { source: observation?.capabilities ?? provider.source.capabilities }
   const badges: string[] = []
   if (provider.catalog) badges.push('搜索')
@@ -66,139 +45,123 @@ function badgesOf(
   return badges
 }
 
-/** 按连接分组 Provider，并统一控制搜索和行情获取的启用状态。 */
+/** 由连接配置与表单输入生成地址行；只读与不可配置连接不产生输入状态。 */
+function addressOf(
+  connection: MarketConnection,
+  inputs: Readonly<Record<string, string>>,
+  errors: Readonly<Record<string, string>>,
+): MarketConnectionAddressView | null {
+  const fallback = connection.defaultBaseUrl
+  if (fallback === undefined) return null
+  const current = connection.baseUrl ?? fallback
+  if (!connection.editable) return { kind: 'readonly', value: current }
+  return {
+    kind: 'editable',
+    value: inputs[connection.id] ?? current,
+    placeholder: fallback,
+    error: errors[connection.id] ?? '',
+  }
+}
+
+/** 按连接分组 Provider，并把地址输入与动作收敛为完整视图模型。 */
 export function useMarketDataManagement() {
   const context = useMarketDataContext()
   const state = coreSignalToVueRef(context.registry.state)
   const health = coreSignalToVueRef(context.health.state)
-  const drafts = ref<Record<string, string>>({})
+  // 仅保存提交失败后仍需展示的用户输入；成功提交后立即删除，展示值回落到注册表。
+  const inputs = ref<Record<string, string>>({})
   const errors = ref<Record<string, string>>({})
-  const searchQuery = ref('')
+  const refreshing = ref(false)
+  let pendingRefresh: Promise<void> | undefined
 
-  /** 完整分组模型；搜索过滤只作用在 Provider 上，不改变连接。 */
-  const groups = computed<MarketConnectionGroup[]>(() =>
-    [...state.value.connections.values()]
-      .map((connection) => {
-        const providers = [...state.value.providers.values()].filter(
-          (provider) => (provider.source.connectionId ?? provider.source.id) === connection.id,
-        )
+  /** 完整连接视图；每个成员都已在本层完成状态与形态归一化。 */
+  const connections = computed<MarketConnectionView[]>(() => {
+    const providers = [...state.value.providers.values()]
+    return [...state.value.connections.values()].flatMap((connection): MarketConnectionView[] => {
+      const members = providers.filter(
+        (provider) => (provider.source.connectionId ?? provider.source.id) === connection.id,
+      )
+      if (members.length === 0) return []
+
+      const providerViews = members.map((provider): MarketProviderView => {
+        const policy = state.value.policies.get(provider.source.id)
         return {
-          connection,
-          title: providers.map((provider) => provider.source.displayName).join(' / '),
-          shared: providers.length > 1,
-          editable: connection.editable && connection.defaultBaseUrl !== undefined,
-          networkConfigurable:
-            (connection.baseUrl ?? connection.defaultBaseUrl) !== undefined,
-          providers: providers.map((provider) => {
-            const policy = state.value.policies.get(provider.source.id)
-            return {
-              id: provider.source.id,
-              name: provider.source.displayName,
-              description: provider.source.description ?? '',
-              enabled: policy?.enabled ?? true,
-              status: statusOf(health.value[provider.source.id]),
-              badges: badgesOf(provider, health.value[provider.source.id]),
-            }
-          }),
+          id: provider.source.id,
+          name: provider.source.displayName,
+          description: provider.source.description ?? '',
+          enabled: policy?.enabled ?? true,
+          status: statusOf(health.value[provider.source.id]),
+          badges: badgesOf(provider, health.value[provider.source.id]),
         }
       })
-      .filter((group) => group.providers.length > 0),
-  )
-
-  // 草稿是否偏离生效地址；独立于 groups，避免 watch 与自身依赖互相触发。
-  const dirtyConnections = computed<ReadonlySet<string>>(() => {
-    const ids = new Set<string>()
-    for (const { connection } of groups.value) {
-      const current = connection.baseUrl ?? connection.defaultBaseUrl ?? ''
-      if (normalizeDraft(drafts.value[connection.id] ?? '') !== normalizeDraft(current))
-        ids.add(connection.id)
-    }
-    return ids
+      const [firstView, ...restViews] = providerViews
+      if (!firstView) return []
+      const connectionProviders: readonly [MarketProviderView, ...MarketProviderView[]] = [
+        firstView,
+        ...restViews,
+      ]
+      return [
+        {
+          id: connection.id,
+          title: members.map((provider) => provider.source.displayName).join(' / '),
+          networkConfigurable: (connection.baseUrl ?? connection.defaultBaseUrl) !== undefined,
+          address: addressOf(connection, inputs.value, errors.value),
+          providers: connectionProviders,
+        },
+      ]
+    })
   })
 
-  const filteredGroups = computed<MarketConnectionGroup[]>(() => {
-    const keyword = searchQuery.value.trim().toLowerCase()
-    if (!keyword) return groups.value
-    return groups.value
-      .map((group) => ({
-        ...group,
-        providers: group.providers.filter((provider) =>
-          `${provider.name} ${provider.description}`.toLowerCase().includes(keyword),
-        ),
-      }))
-      .filter((group) => group.providers.length > 0)
-  })
-
-  // 动态注册新连接时补上草稿，已有输入保持原样。
-  watch(
-    groups,
-    (value) => {
-      drafts.value = Object.fromEntries(
-        value.map(({ connection }) => [
-          connection.id,
-          drafts.value[connection.id] ?? connection.baseUrl ?? connection.defaultBaseUrl ?? '',
-        ]),
-      )
-    },
-    { immediate: true },
-  )
-
-  /** 打开弹窗时重建草稿；未应用的输入不进入运行时。 */
-  function resetDrafts(): void {
-    drafts.value = Object.fromEntries(
-      groups.value.map(({ connection }) => [
-        connection.id,
-        connection.baseUrl ?? connection.defaultBaseUrl ?? '',
-      ]),
-    )
-    errors.value = {}
+  /** 删除已经失效的地址提交错误。 */
+  function clearAddressError(id: string): void {
+    if (errors.value[id] === undefined) return
+    const next = { ...errors.value }
+    delete next[id]
+    errors.value = next
   }
 
-  /** 地址编辑只改草稿，点“应用”才提交。 */
-  function setDraft(id: string, value: string): void {
-    drafts.value = { ...drafts.value, [id]: value }
-  }
-
-  /** 校验成功才提交；失败保留草稿并展示错误。 */
-  function apply(id: string): void {
+  /**
+   * 在输入框 change 边界直接提交地址。
+   * 成功时清除本次表单输入并刷新该连接下 Provider 健康；失败时保留输入值与错误供用户修正。
+   */
+  function commitAddress(id: string, value: string): void {
+    const connection = connections.value.find((item) => item.id === id)
+    if (!connection || connection.address?.kind !== 'editable') return
+    clearAddressError(id)
+    inputs.value = { ...inputs.value, [id]: value }
     try {
-      context.applyConnection(id, drafts.value[id])
-      errors.value = { ...errors.value, [id]: '' }
-      const names = new Set(
-        groups.value
-          .find((group) => group.connection.id === id)
-          ?.providers.map((provider) => provider.id),
-      )
+      context.applyConnection(id, value)
+      const next = { ...inputs.value }
+      delete next[id]
+      inputs.value = next
+      const names = new Set(connection.providers.map((provider) => provider.id))
       void context.health.refresh({ names, force: true })
     } catch (error) {
-      errors.value = {
-        ...errors.value,
-        [id]: error instanceof Error ? error.message : String(error),
-      }
+      errors.value = { ...errors.value, [id]: errorMessage(error) }
     }
   }
 
   /** 一次提交搜索和行情使用策略，避免关闭后仍参与搜索。 */
-  function setEnabled(id: string, enabled: boolean): void {
+  function setProviderEnabled(id: string, enabled: boolean): void {
     context.registry.setConfig(id, { enabled, searchEnabled: enabled })
   }
 
-  /** 强制重新检测全部 Provider。 */
+  /** 强制重新检测全部 Provider；同一时刻只保留一个检测请求。 */
   function refresh(): Promise<void> {
-    return context.health.refresh({ force: true })
+    if (pendingRefresh) return pendingRefresh
+    refreshing.value = true
+    pendingRefresh = context.health.refresh({ force: true }).finally(() => {
+      refreshing.value = false
+      pendingRefresh = undefined
+    })
+    return pendingRefresh
   }
 
   return {
-    groups,
-    filteredGroups,
-    dirtyConnections,
-    searchQuery,
-    drafts,
-    errors,
-    resetDrafts,
-    setDraft,
-    apply,
-    setEnabled,
+    connections,
+    refreshing,
     refresh,
+    commitAddress,
+    setProviderEnabled,
   }
 }

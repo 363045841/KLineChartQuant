@@ -52,7 +52,14 @@ describe('createFileAgentSettingsStorage', () => {
       const storage = createFileAgentSettingsStorage(join(directory, 'settings.json'))
       expect(await storage.read()).toBeNull()
 
-      const document = { version: 3, revision: 1, profiles: [], disabledTools: [] }
+      const document = {
+        version: 8,
+        revision: 1,
+        providers: [],
+        disabledTools: [],
+        webSearchSelection: { kind: 'any' },
+        webSearchProviders: [],
+      }
       await storage.write(document)
 
       expect(await storage.read()).toEqual(document)
@@ -70,8 +77,15 @@ describe('startNodeAgentHost', () => {
           kind: 'request',
           protocolVersion: AGENT_HOST_PROTOCOL_VERSION,
           id: 'create',
-          method: 'provider.profile.create',
-          params: { name: 'Gateway' },
+          method: 'provider.create',
+          params: {
+            name: 'Gateway',
+            connection: {
+              baseUrl: 'https://provider.example.test/v1',
+              headers: {},
+              protocol: 'openai-completions',
+            },
+          },
         })
       } finally {
         await first.close()
@@ -92,7 +106,8 @@ describe('startNodeAgentHost', () => {
           id: 'snapshot',
           ok: true,
           result: expect.objectContaining({
-            profiles: [expect.objectContaining({ name: 'Gateway', active: true })],
+            providers: [expect.objectContaining({ name: 'Gateway' })],
+            selectedModel: null,
           }),
         })
       } finally {

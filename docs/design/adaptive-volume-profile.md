@@ -1,17 +1,16 @@
-<!-- 自适应成交量分布：自动明细周期、按 tick 分行、活动期实时关键价位与选择器分区。 -->
+<!-- 自适应成交量分布：自动明细周期、按 tick 分行与活动期实时关键价位。 -->
 
 # 自适应成交量分布
 
-SVP（交易时段成交量分布）与 PVP（周期成交量分布）共用 `volume-profile` 脚本库。本文记录把两者的明细粒度、价格分行、活动期画法与指标选择器分区改为自适应时确定的契约。
+SVP（交易时段成交量分布）与 PVP（周期成交量分布）共用 `volume-profile` 脚本库。本文记录把两者的明细粒度、价格分行与活动期画法改为自适应时确定的契约。
 
 ## 要解决的问题
 
-改动前四件事都不自适应：
+改动前三件事都不自适应：
 
 - **明细周期写死 1 分钟**。日线图统计 8 天分布要用 1 分钟明细，一次约 1.15 万根；用户把保留期数调大，或换到周线、月线，根数继续涨，取数变慢、明细上限逼近 `DEFAULT_INTRABAR_LIMIT`（十万）。而长周期图上 1 分钟明细对分布形状几乎没有贡献。
 - **价格分行与品种精度脱节**。「行数」固定 120 行，同一行数在 0.01 与 0.1 报价单位的品种上，价格带高度差 10 倍；对标 TradingView 的「每行 tick 数」没有对应能力。
 - **活动期没有关键价位**。POC/VAH/VAL 只在阶段走完后才出现，正在形成的阶段看不到价格带收敛过程；且原实现里活动期的背景矩形按「宽度」参数绘制，与阶段实际时间跨度不符。
-- **SVP/PVP 混在内置指标区**。两者是自写脚本，需要单独分发，不应与内置指标共用同一个筛选分区。
 
 ## 决策
 
@@ -124,12 +123,6 @@ SVP（交易时段成交量分布）与 PVP（周期成交量分布）共用 `vo
 
 不按阶段百分比算，因为文字在屏幕上的宽度相对 K 线密度稳定：同一句「周线POC」在 15 分钟图要 50 多根，在日线图不到 1 根，按百分比会随阶段长短漂移。
 
-### 14. 选择器分区只有一个非默认值
-
-`IndicatorPanelSection = 'scripts'`：缺省进「指标」，声明 `'scripts'` 进「用户自定义脚本」。用户脚本无论声明什么都进自定义脚本区，两个分区互斥。
-
-不用「`source === 'script'` 就是自定义脚本」推断：内置指标里也有脚本实现的，来源标记分不出「随包分发的自写脚本」与「内置脚本指标」。
-
 ## 契约变更清单
 
 | 位置 | 变更 |
@@ -138,7 +131,6 @@ SVP（交易时段成交量分布）与 PVP（周期成交量分布）共用 `vo
 | `plot-contracts` `IndicatorBarsRequest` | 改为 `PeriodIndicatorBarsRequest \| AutoIndicatorBarsRequest` 判别联合 |
 | `plot-contracts` | 新增常量 `DEFAULT_AUTO_DETAIL_BARS`；删除单页上限常量 |
 | `plot-contracts` `IndicatorMarketContext` | 新增可选 `tickSize` |
-| `plot-contracts` / `core` `IndicatorDefinition` | 新增可选 `panelSection: 'scripts'`（共享类型 `IndicatorPanelSection`） |
 | 脚本 API | 新增 `syminfo.mintick`、`input.detailTimeframe`；`securityLowerTf` 选项新增 `calcLookbackMinutes`、`maxBars` |
 | `volume-profile` 库 `ProfileConfig` | 新增 `pocLabel`、`developingPoc/Vah/Val`、`rowTicks`、`tickSize`、`barMs`、`maxBoxes`；宽度按主图根数封顶 |
 | 设计 Token | 新增 `volumeProfile.valueAreaBand` |

@@ -7,7 +7,7 @@
     :width-storage="widthStorage"
     :side-storage="sideStorage"
     :rail-footer="railFooter"
-    @rail-footer="chartComponent?.openSettings()"
+    @rail-footer="openSettings({ page: 'main' })"
   >
     <template #chart>
       <div v-if="market.error.value" class="kline-workbench__market-error" role="alert">
@@ -15,7 +15,6 @@
         <BaseButton @click="market.retry">重试</BaseButton>
       </div>
       <KlineChart
-        ref="chart"
         v-bind="{ ...chart, ...$attrs }"
         :runtime="runtime.market"
         :restore-layout="restoreLayout"
@@ -29,8 +28,6 @@
 
     <template v-if="agent" #panel-agent="{ side, close }">
       <WorkbenchAgent
-        :controller="controller"
-        :active="agentContextActive"
         :panel-side="side"
         @close="close"
       />
@@ -53,12 +50,18 @@
       <ObjectTreePanel :controller="controller" />
     </template>
   </SidePanelShell>
+  <ApplicationSettings :controller="controller" :initial-settings="chart?.settings" :target="settingsTarget" @navigate="openSettings">
+    <template v-if="$slots['source-management']" #source-management><slot name="source-management" /></template>
+  </ApplicationSettings>
 </template>
 
 <script setup lang="ts">
   import type { ChartController } from '@363045841yyt/klinechart-core/controllers'
   import AlertPanel from '@vue-src/components/alert/AlertPanel.vue'
   import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
+  import ApplicationSettings from '@vue-src/components/settings/impl/ApplicationSettings.vue'
+  import { provideSettingsNavigation } from '@vue-src/components/settings/impl/useSettingsNavigation.js'
+  import { provideMarketDataContext } from '@vue-src/composables/market/useMarketDataContext.js'
   import {
     IconBookmark24,
     IconSettings24 as IconSettings,
@@ -66,7 +69,7 @@
     IconStack2,
     IconBell as IconTablerBell,
   } from '@vue-src/icons/index.js'
-  import { computed, defineAsyncComponent, shallowRef, useTemplateRef } from 'vue'
+  import { computed, defineAsyncComponent, shallowRef } from 'vue'
   import KlineChart from '../../components/chart/KLineChart.vue'
   import WatchlistPanel from '../../components/watchlist/WatchlistPanel.vue'
   import { provideChartCommands } from '../../composables/commands/useCommands.js'
@@ -86,6 +89,7 @@
   import SidePanelShell from '../../features/side-panel/SidePanelShell.vue'
   import type { SidePanelDefinition } from '../../features/side-panel/types.js'
   import type { KlineWorkbenchProps } from '../types.js'
+  import { provideWorkbenchAgentSettings } from './provideWorkbenchAgentSettings.js'
   import { useWorkbenchMarket } from './useWorkbenchMarket.js'
 
   defineOptions({ inheritAttrs: false })
@@ -116,8 +120,12 @@
   const initialPanel = props.agent && props.initialAgentPanelOpen ? AGENT_PANEL_ID : null
 
   const controller = shallowRef<ChartController | null>(null)
-  /** 图表设置由 KLineChart 持有，侧栏底部只负责触发。 */
-  const chartComponent = useTemplateRef<InstanceType<typeof KlineChart>>('chart')
+  const { target: settingsTarget, openSettings } = provideSettingsNavigation()
+  if (props.agent)
+    provideWorkbenchAgentSettings(
+      () => controller.value,
+      () => props.agentContextActive,
+    )
   const railFooter = { label: '设置', icon: IconSettings } as const
   // 命令表由工作台创建：图表与侧栏面板共用同一份，快捷键作用域仍绑定图表根元素。
   provideChartCommands()
@@ -129,6 +137,7 @@
   const toast = useToast()
   const runtime = useAppRuntime()
   const market = useWorkbenchMarket(props, runtime.market.market, (error) => emit('error', error))
+  provideMarketDataContext(market.context)
   const aggregationSources = useMarketDataSourceCatalog(market.context)
   const { enabledNames: enabledSourceNames, enabledNameSet: enabledSourceNameSet } =
     useAggregationSources(aggregationSources, market.context)
@@ -155,7 +164,7 @@
     }
   }
 
-  defineExpose({ getController: () => controller.value })
+  defineExpose({ getController: () => controller.value, openSettings })
 </script>
 
 <style>

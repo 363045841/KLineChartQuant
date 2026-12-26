@@ -35,7 +35,6 @@
             :key="color.token"
             :content="color.label"
             placement="top"
-            trigger-display="contents"
           >
             <button
               type="button"
@@ -54,7 +53,6 @@
               :key="color"
               :content="color"
               placement="top"
-              trigger-display="contents"
             >
               <button
                 type="button"

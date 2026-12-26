@@ -1,7 +1,7 @@
 /** 绘图文档领域服务：为用户交互与 Agent 提供统一的已确认图元 CRUD。 */
 
 import type { DrawingObjectInput } from '@363045841yyt/klinechart-plot-contracts'
-import { applyDrawingPatch, createDrawingObjectApi } from '@363045841yyt/klinechart-plot-contracts'
+import { createDrawingObjectApi } from '@363045841yyt/klinechart-plot-contracts'
 import { DRAWING_ERROR_CODES, GENERIC_ERROR_CODES, KLineChartError } from '@/errors.js'
 import { batch } from '@/foundation/reactivity/signal.js'
 import type { SettingsPatch, SettingsReading } from '@/foundation/settings/index.js'
@@ -21,6 +21,13 @@ import type {
 } from '../types.js'
 import { isAnchorStorageValid } from './anchorValidation.js'
 import { areAnchorsIdentical, isDrawingLocked, isDrawingMovementLocked } from './drawingAccess.js'
+import {
+  applyDrawingInputPatch,
+  parseDrawingParams,
+  parseDrawingText,
+  parseTimeframeVisibility,
+} from './drawingInput.js'
+import { parseDrawingLabels } from './drawingLabels.js'
 import { normalizeCurrentDrawing, normalizeImportedDrawing } from './drawingNormalization.js'
 import { belongsToDrawingSymbol, bindDrawingSymbol } from './drawingScope.js'
 import {
@@ -136,6 +143,15 @@ export class DrawingDocument {
       )
     }
     const anchors = this.resolveAnchors(input.kind, input.anchors)
+    const params = parseDrawingParams(input.kind, input.params ?? {})
+    const labels =
+      input.labels === undefined ? undefined : parseDrawingLabels(input.kind, params, input.labels)
+    const text =
+      input.text === undefined ? undefined : parseDrawingText(input.kind, undefined, input.text)
+    const timeframeVisibility =
+      input.timeframeVisibility === undefined
+        ? undefined
+        : parseTimeframeVisibility(input.kind, input.timeframeVisibility)
     return this.createAndSelect([
       normalizeCurrentDrawing({
         id: `drawing-${generateUUID()}`,
@@ -146,13 +162,11 @@ export class DrawingDocument {
         visible: input.visible ?? true,
         ...(input.locked === undefined ? {} : { locked: input.locked }),
         ...(input.zIndex === undefined ? {} : { zIndex: input.zIndex }),
-        ...(input.timeframeVisibility === undefined
-          ? {}
-          : { timeframeVisibility: input.timeframeVisibility }),
+        ...(timeframeVisibility === undefined ? {} : { timeframeVisibility }),
         anchors,
-        params: input.params ?? {},
-        labels: input.labels,
-        ...(input.text === undefined ? {} : { text: input.text }),
+        params,
+        ...(labels === undefined ? {} : { labels }),
+        ...(text === undefined ? {} : { text }),
         style: { ...input.style },
       }),
     ])[0]!
@@ -206,7 +220,7 @@ export class DrawingDocument {
     if (isDrawingMovementLocked(current, globalLocked) && patch.anchors !== undefined) return null
     const anchors =
       patch.anchors === undefined ? undefined : this.resolveAnchorsForUpdate(id, patch.anchors)
-    return this.writeDrawing(applyDrawingPatch(current, { ...patch, anchors }))
+    return this.writeDrawing(applyDrawingInputPatch(current, patch, anchors))
   }
 
   /** 无策略的原子快照写入，仅校验 id/kind/pane 匹配；参数与标签统一归一化。 */
@@ -275,7 +289,8 @@ export class DrawingDocument {
     }
     if (Object.hasOwn(patch, 'anchors')) {
       const globalLocked = this.dependencies.drawingState.readonly.globalDrawingLock.peek()
-      if (drawings.some((drawing) => isDrawingMovementLocked(drawing, globalLocked))) return Object.freeze([])
+      if (drawings.some((drawing) => isDrawingMovementLocked(drawing, globalLocked)))
+        return Object.freeze([])
     }
     return this.objects.updateMany(drawings.map((drawing) => applyDrawingSettings(drawing, patch)))
   }

@@ -1,0 +1,166 @@
+/* 关于设置页：居中的品牌信息卡片、外部入口与开源致谢。 */
+.settings-about {
+  flex: 1 1 auto;
+  align-content: center;
+  justify-items: center;
+  min-block-size: 0;
+  text-align: center;
+}
+
+.settings-about__card {
+  display: grid;
+  gap: var(--klc-space-16);
+  box-sizing: border-box;
+  inline-size: min(100%, calc(var(--klc-space-160) + var(--klc-space-160) + var(--klc-space-80)));
+  padding: var(--klc-space-24);
+  border-radius: var(--klc-radius-lg);
+  background: color-mix(in srgb, var(--klc-color-ui-input) 30%, var(--klc-color-ui-surface));
+}
+
+.settings-about__identity {
+  display: grid;
+  gap: var(--klc-space-8);
+  justify-items: center;
+}
+
+.settings-about__logo-frame {
+  display: grid;
+  place-items: center;
+  inline-size: calc(var(--klc-space-40) + var(--klc-space-24));
+  block-size: calc(var(--klc-space-40) + var(--klc-space-24));
+  border: 1px solid var(--klc-color-ui-border);
+  border-radius: var(--klc-radius-full);
+  background: color-mix(in srgb, var(--klc-color-ui-input) 35%, var(--klc-color-ui-surface));
+}
+
+.settings-about__logo {
+  display: block;
+  inline-size: calc(var(--klc-space-40) + var(--klc-space-8));
+  block-size: calc(var(--klc-space-40) + var(--klc-space-8));
+}
+
+.settings-about__name {
+  margin: 0;
+  color: var(--klc-color-ui-text);
+  font-family: var(--klc-font-family-brand);
+  font-size: var(--klc-text-20-font-size);
+  font-weight: var(--klc-font-weight-brand);
+  line-height: var(--klc-text-20-line-height);
+}
+
+.settings-about__version {
+  margin: 0;
+  color: var(--klc-color-ui-muted);
+  font-size: var(--klc-text-13-font-size);
+  line-height: var(--klc-text-13-line-height);
+}
+
+.settings-about__actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--klc-space-8);
+  inline-size: 100%;
+}
+
+.settings-about__action {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--klc-space-8);
+  min-block-size: var(--klc-density-default);
+  padding-inline: var(--klc-space-12);
+  border: 1px solid var(--klc-color-ui-border);
+  border-radius: var(--klc-radius-md);
+  background: color-mix(in srgb, var(--klc-color-ui-input) 25%, var(--klc-color-ui-surface));
+  color: var(--klc-color-ui-text);
+  font: inherit;
+  font-size: var(--klc-text-13-font-size);
+  line-height: var(--klc-text-13-line-height);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.settings-about__action:focus-visible,
+.settings-about__credit:focus-visible {
+  outline: 2px solid var(--klc-color-ui-focus);
+  outline-offset: 2px;
+}
+
+.settings-about__action-icon {
+  flex: none;
+}
+
+.settings-about__expand-icon {
+  transition: transform var(--klc-motion-dur-fast) var(--klc-motion-ease-standard);
+}
+
+.settings-about__credits-toggle[aria-expanded="true"] .settings-about__expand-icon {
+  transform: rotate(90deg);
+}
+
+.settings-about__credits-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--klc-motion-dur-base) var(--klc-motion-ease-standard);
+}
+
+.settings-about__credits-panel.is-open {
+  grid-template-rows: 1fr;
+}
+
+.settings-about__credits-list {
+  min-block-size: 0;
+  overflow: hidden;
+  text-align: center;
+}
+
+.settings-about__credits-content {
+  display: grid;
+  gap: var(--klc-space-4);
+  box-sizing: border-box;
+  justify-items: center;
+  inline-size: 100%;
+  min-inline-size: 0;
+  padding-block-start: var(--klc-space-12);
+  border-block-start: 1px solid var(--klc-color-ui-border);
+}
+
+.settings-about__credits-title {
+  padding-block-start: var(--klc-space-4);
+  color: var(--klc-color-ui-muted);
+  font-size: var(--klc-text-11-font-size);
+  line-height: var(--klc-text-12-line-height);
+}
+
+.settings-about__credit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--klc-space-4) var(--klc-space-12);
+  padding-block: var(--klc-space-4);
+  border-radius: var(--klc-radius-sm);
+  color: var(--klc-color-ui-text);
+  font-family: var(--klc-font-family-mono);
+  font-size: var(--klc-text-12-font-size);
+  line-height: var(--klc-text-12-line-height);
+  text-decoration: none;
+}
+
+.settings-about__credit-name {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.settings-about__credit-meta {
+  color: var(--klc-color-ui-muted);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-about__credits-panel,
+  .settings-about__expand-icon {
+    transition: none;
+  }
+}

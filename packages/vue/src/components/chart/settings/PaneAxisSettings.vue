@@ -9,7 +9,7 @@
     @pointerup.stop
     @click.stop
   >
-    <BaseTooltip :content="MENU_LABEL" placement="top" trigger-display="contents">
+    <BaseTooltip :content="MENU_LABEL" placement="top">
       <button
         v-bind="menu.buttonProps.value"
         type="button"

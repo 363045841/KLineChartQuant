@@ -1,105 +1,84 @@
-// Provider 设置模块的契约层：页面消费的唯一快照、命令集合与工具调试状态。
+// Provider 设置模块契约：快照、按提供商归属的目录状态与显式命令集合。
 
 import type {
   AgentErrorView,
-  AgentToolDebugResult,
-  AgentToolView,
   ProviderAdmin,
-  ProviderApiProtocol,
-  ProviderCatalogView,
-  ProviderModelView,
-  ProviderProfileView,
+  ProviderConnectionDraftInput,
+  ProviderConnectionInput,
+  ProviderModelSelection,
+  ProviderReasoningEffort,
   ProviderSnapshot,
+  ProviderView,
 } from '../../agent-contracts.js'
 
-/** 尚未提交的连接输入；页面唯一的本地可写状态。 */
-export interface ProviderDraft {
-  profileId: string
-  name: string
-  baseUrl: string
-  apiKey: string
-  headers: string
-  protocol: ProviderApiProtocol
+/** 单个提供商的远端可用模型目录状态；记录缺失表示尚未加载。 */
+export type ProviderCatalogState =
+  | { phase: 'loading'; connectionRevision: number }
+  | {
+      phase: 'ready'
+      connectionRevision: number
+      availableModelIds: readonly string[]
+    }
+  | { phase: 'error'; connectionRevision: number; error: AgentErrorView }
+
+/** Provider 各操作域错误；每个操作只清理并写入自己的错误槽。 */
+export interface ProviderSettingsErrors {
+  snapshot: AgentErrorView | null
+  provider: AgentErrorView | null
+  connection: AgentErrorView | null
+  models: AgentErrorView | null
 }
 
-/** 设置弹窗需要的工具能力；与图表/宿主工具同源。 */
-export interface AgentToolAdmin {
-  listTools(): Promise<AgentToolView[]>
-  setToolEnabled(name: string, enabled: boolean): Promise<void>
-  debugTool(name: string, input: unknown): Promise<AgentToolDebugResult>
-}
+export type ProviderErrorScope = keyof ProviderSettingsErrors
 
-/** Provider 设置弹窗的公共契约：快照、草稿、命令与工具调试。 */
+/** Provider 设置页消费的领域状态与命令；表单草稿与导航状态归页面交互层。 */
 export interface AgentProviderSettingsStore {
-  /** 设置弹窗是否可见。 */
-  open: boolean
-  /** 宿主文档的最近一次完整快照；页面渲染 Provider 的唯一事实。 */
+  /** 宿主文档的最近一次完整快照；Provider 数据的唯一事实来源。 */
   snapshot: ProviderSnapshot | null
-  /** 最近一次远端目录读取结果；连接或配置变化后自动丢弃。 */
-  catalog: ProviderCatalogView | null
-  /** 目录是否正在读取。 */
-  catalogLoading: boolean
-  /** 最近一次操作错误。 */
-  error: AgentErrorView | null
-  /** 配置命名弹窗的校验错误。 */
-  profileNameError: AgentErrorView | null
-  /** 连接表单草稿。 */
-  draft: ProviderDraft
-  /** 派生：已保存配置。 */
-  profiles: readonly ProviderProfileView[]
-  /** 派生：模型池。 */
-  models: readonly ProviderModelView[]
-  /** 派生：模型池成员 id。 */
-  poolIds: ReadonlySet<string>
-  /** 派生：连接、凭据与模型都已就绪，可以发起运行。 */
+  /** 按 providerId 归属的远端模型目录状态。 */
+  catalogStates: Readonly<Record<string, ProviderCatalogState>>
+  providerBusy: boolean
+  savingConnection: boolean
+  errors: Readonly<ProviderSettingsErrors>
+  /** 派生：全部提供商。 */
+  providers: readonly ProviderView[]
+  /** 派生：全局选中模型。 */
+  selectedModel: ProviderModelSelection | null
+  /** 派生：全局选中模型所在的提供商已具备连接与凭据。 */
   ready: boolean
-  /** 工具域：可配置的宿主与图表工具。 */
-  tools: AgentToolView[]
-  toolInputs: Record<string, string>
-  toolResults: Record<string, AgentToolDebugResult>
-  toolErrors: Record<string, string>
-  runningToolName: string | null
-  /** Web Search 凭据草稿。 */
-  exaApiKey: string
 
-  /** 绑定当前 Workspace 的 Provider 与工具 API。 */
-  bindAdmin(admin: ProviderAdmin, tools: AgentToolAdmin): void
-  /** 读取一次宿主快照；不打开弹窗、不访问远端。 */
+  /** 绑定当前 Workspace 的 Provider 管理 API。 */
+  bindAdmin(admin: ProviderAdmin): void
+  /** 读取一次完整供应商快照。 */
   load(): Promise<void>
-  /** 打开弹窗：读取快照、现拉目录并载入工具。 */
-  show(): Promise<void>
-  /** 关闭弹窗并清除内存中的凭据草稿。 */
-  close(): void
-  /** 更新协议草稿；非法值忽略。 */
-  setProtocol(value: string): void
-  /** 保存连接；成功后刷新目录。 */
-  saveConnection(): Promise<boolean>
-  /** 现拉远端模型目录。 */
-  refreshCatalog(): Promise<void>
-  /** 切换激活配置。 */
-  selectProfile(profileId: string): Promise<void>
-  /** 新建并激活配置；名称非法或重复时返回 false。 */
-  createProfile(name: string): Promise<boolean>
-  /** 重命名配置；失败返回 false。 */
-  renameProfile(profileId: string, name: string): Promise<boolean>
-  /** 删除配置及其凭据与模型池。 */
-  deleteProfile(profileId: string): Promise<boolean>
-  /** 清除配置命名的校验错误。 */
-  clearProfileNameError(): void
-  /** 把模型加入模型池。 */
-  addModel(model: ProviderModelView): Promise<void>
-  /** 从模型池移除模型。 */
-  removeModel(modelId: string): Promise<void>
-  /** 选择运行使用的模型。 */
-  selectModel(modelId: string): Promise<void>
-  /** 设置思考强度。 */
-  setReasoningEffort(effort: string | undefined): Promise<void>
-  /** 保存全局 Web Search 凭据；空值表示清除。 */
-  saveExaKey(): Promise<void>
-  /** 更新工具启用状态。 */
-  setToolEnabled(name: string, enabled: boolean): Promise<void>
-  /** 保存工具调试参数草稿。 */
-  setToolInput(name: string, input: string): void
-  /** 执行一次工具调试。 */
-  debugTool(name: string): Promise<void>
+  /** 为尚未就绪或连接版本已变化的提供商加载模型目录并同步模型集合。 */
+  loadModels(): Promise<void>
+  /** 强制刷新指定提供商的模型目录并同步模型集合。 */
+  refreshModels(providerId: string): Promise<void>
+  /** 更新模型停用黑名单；停用当前选中模型时同步清空选择。 */
+  setModelEnabled(providerId: string, modelId: string, enabled: boolean): Promise<boolean>
+  /** 原子创建提供商及其连接，返回新提供商标识。 */
+  createProvider(name: string, connection: ProviderConnectionDraftInput): Promise<string | null>
+  /** 删除提供商及其凭据与模型。 */
+  deleteProvider(providerId: string): Promise<boolean>
+  /** 同时保存提供商名称与连接。 */
+  saveConnection(input: ProviderConnectionInput): Promise<boolean>
+  /** 选择全局运行模型。 */
+  selectModel(providerId: string, modelId: string): Promise<boolean>
+  /** 更新全局选中模型的思考强度。 */
+  setReasoningEffort(effort: ProviderReasoningEffort | undefined): Promise<boolean>
+  /** 清理指定操作域的错误。 */
+  clearError(scope: ProviderErrorScope): void
+}
+
+/** 提供商连接与凭据均已就绪；与模型是否被选中无关。 */
+export function isProviderConnected(provider: ProviderView | null): boolean {
+  return Boolean(provider?.connection && provider.credentialPresent)
+}
+
+/** 远端模型目录已就绪时返回数量，未加载或失败时返回 null。 */
+export function providerAvailableModelCount(
+  state: ProviderCatalogState | undefined,
+): number | null {
+  return state?.phase === 'ready' ? state.availableModelIds.length : null
 }

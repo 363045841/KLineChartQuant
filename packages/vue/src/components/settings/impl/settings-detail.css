@@ -1,0 +1,50 @@
+/* 设置详情页返回头、标题与外部链接排版；页面流与分组标题统一由 settings-page.css 提供。 */
+.settings-detail-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--klc-space-12);
+  min-inline-size: 0;
+}
+
+.settings-detail-header__identity {
+  display: flex;
+  align-items: center;
+  gap: var(--klc-space-8);
+  min-inline-size: 0;
+}
+
+.settings-detail-header__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--klc-space-4) var(--klc-space-8);
+}
+
+.settings-detail-header__title {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--klc-color-ui-text);
+  font-size: var(--klc-text-16-font-size);
+  font-weight: var(--klc-font-weight-brand);
+  line-height: var(--klc-text-16-line-height);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 详情表单内的外部申请/文档链接：与字段标签同行展示。 */
+.settings-detail-link {
+  color: var(--klc-brand-accent-text);
+  font-size: var(--klc-text-12-font-size);
+  line-height: var(--klc-text-12-line-height);
+  text-decoration: underline;
+  text-underline-offset: var(--klc-space-2);
+  overflow-wrap: anywhere;
+}
+
+.settings-detail-link:focus-visible {
+  outline: 2px solid var(--klc-color-ui-focus);
+  outline-offset: 2px;
+}

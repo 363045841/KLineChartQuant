@@ -198,3 +198,10 @@ export const IconBolt = requireKlcIconComponent('bolt')
 export const IconSun = requireKlcIconComponent('sun')
 export const IconMoon = requireKlcIconComponent('moon')
 export const IconDeviceDesktop = requireKlcIconComponent('device-desktop')
+
+// ── 设置导航 ────────────────────────────────────────────────────────────
+export const IconDataSource = requireKlcIconComponent('data-source')
+export const IconCache = requireKlcIconComponent('cache')
+export const IconTheme = requireKlcIconComponent('theme')
+export const IconPalette = requireKlcIconComponent('palette')
+export const IconGauge = requireKlcIconComponent('gauge')

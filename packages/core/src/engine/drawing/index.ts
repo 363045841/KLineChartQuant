@@ -18,9 +18,8 @@ export type {
   PointPrimitive,
   TextPrimitive,
 } from '../../foundation/plugin/index.js'
-
-export { projectDrawingsForFrame } from './geometry/impl/frameProjection.js'
 export { resolveDrawingRenderAxis } from './geometry/impl/drawingAxis.js'
+export { projectDrawingsForFrame } from './geometry/impl/frameProjection.js'
 export { computeLinearRegression } from './geometry/impl/linearRegression.js'
 export type {
   AngleLockOptions,
@@ -184,9 +183,14 @@ export type {
   DrawingLabel,
   DrawingLabelSide,
   DrawingLabels,
+  DrawingLabelsPatch,
   DrawingLabelTarget,
   DrawingLabelTargetSpec,
   DrawingObject,
+  DrawingText,
+  DrawingTextAlign,
+  DrawingTextInput,
+  DrawingTextVerticalAlign,
   DrawingTimeframeVisibility,
   DrawingWorkspaceId,
   PersistedDrawingAnchor,

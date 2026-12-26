@@ -344,13 +344,13 @@ export interface TextStyleTokens {
   readonly fontWeight?: number
 }
 
-export type TextScaleStep = 12 | 13 | 14 | 16 | 20 | 24 | 32 | 48 | 72
+export type TextScaleStep = 11 | 12 | 13 | 14 | 16 | 20 | 24 | 32 | 48 | 72
 export type TextLabelStep = 12 | 13 | 14 | 16 | 20
 export type TextCopyStep = 12 | 13 | 14 | 16 | 20 | 24
 
 /** Type scale plus the label (single-line) and copy (multi-line) roles. */
 export interface TextTokens extends Readonly<Record<TextScaleStep, TextStyleTokens>> {
-  /** 11px is allowed only in mono / tabular contexts (axis ticks, meta). */
+  /** 11px compact text for chips, status pills and tabular meta; 11Mono owns mono/tabular usage. */
   readonly '11Mono': TextStyleTokens
   readonly label: Readonly<Record<TextLabelStep, TextStyleTokens>>
   readonly copy: Readonly<Record<TextCopyStep, TextStyleTokens>>

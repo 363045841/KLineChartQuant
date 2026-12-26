@@ -5,14 +5,14 @@
  * 传输语义（可克隆性、应答路由、传输中断），不再维护第二套进程内实现。
  */
 
+import { AGENT_RUNTIME_ERROR_CODES } from '@363045841yyt/klinechart-core'
 import { type AgentHostClient, createAgentHostClient } from '../browser/client.js'
 import type { AgentClientToolHost } from '../browser/types.js'
 import { AgentRuntimeError } from '../contracts/errors.js'
-import type { ProviderAdmin, ProviderSnapshot } from '../contracts/provider.js'
 import { AgentHost } from '../host/impl/agent-host.js'
 import { AgentSettingsStore } from '../host/impl/agent-settings.js'
-import type { AgentSettingsStorage } from '../host/settings.js'
 import type { AgentClientMessage, AgentHostMessage } from '../host/protocol.js'
+import type { AgentSettingsStorage } from '../host/settings.js'
 import type { ProviderDiagnostic, ProviderRuntime } from '../provider-openai-compatible/types.js'
 import { createMemoryRuntimeSessions } from './memory-sessions.js'
 
@@ -34,7 +34,10 @@ const emptyToolHost: AgentClientToolHost = {
   metadata: () => [],
   catalog: () => [],
   execute: async () => {
-    throw new AgentRuntimeError('TOOL_NOT_ALLOWED', 'The test client has no chart tools.')
+    throw new AgentRuntimeError(
+      AGENT_RUNTIME_ERROR_CODES.TOOL_NOT_ALLOWED,
+      'The test client has no chart tools.',
+    )
   },
 }
 
@@ -53,7 +56,7 @@ export interface HostClientOptions {
 /** 一套已连接的宿主与页面客户端。 */
 export interface HostClientPair {
   readonly host: AgentHost
-  readonly client: AgentHostClient & ProviderAdmin
+  readonly client: AgentHostClient
   /** 让消息走与生产一致的结构化克隆边界。 */
   readonly storage: AgentSettingsStorage
   /** 模拟宿主发来的消息。 */
@@ -72,7 +75,7 @@ export interface HostClientPair {
 export async function createHostClient(options: HostClientOptions = {}): Promise<HostClientPair> {
   const storage = createMemorySettingsStorage(options.initialSettings ?? null)
   const host = new AgentHost({
-    settings: new AgentSettingsStore(storage, () => `pf_test_${crypto.randomUUID()}`),
+    settings: new AgentSettingsStore(storage),
     createSessions: createMemoryRuntimeSessions,
     providerRuntime: options.providerRuntime ?? 'browser',
     ...(options.diagnostics === undefined ? {} : { diagnostics: options.diagnostics }),
@@ -121,7 +124,10 @@ export async function createHostClient(options: HostClientOptions = {}): Promise
     },
     breakTransport() {
       broken = true
-      const error = new AgentRuntimeError('ABORTED', 'The Agent transport is gone.')
+      const error = new AgentRuntimeError(
+        AGENT_RUNTIME_ERROR_CODES.ABORTED,
+        'The Agent transport is gone.',
+      )
       errorListeners.forEach((listener) => listener(error))
     },
     async dispose() {
@@ -136,15 +142,16 @@ export function providerSettingsDocument(
   overrides: { models?: readonly { id: string; name: string }[] } = {},
 ): unknown {
   return {
-    version: 3,
+    version: 8,
     revision: 1,
     disabledTools: [],
-    profiles: [
+    webSearchSelection: { kind: 'any' },
+    webSearchProviders: [],
+    providers: [
       {
         id: 'pf_main',
         name: 'Default',
         apiKey: 'test-key',
-        active: true,
         connectionRevision: 1,
         connection: {
           baseUrl: 'https://provider.example.test/v1',
@@ -157,6 +164,7 @@ export function providerSettingsDocument(
           maxOutputTokens: 8_192,
           reasoningEfforts: [],
         })),
+        disabledModelIds: [],
       },
     ],
   }

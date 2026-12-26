@@ -118,6 +118,70 @@ export type KLineChartErrorCode =
   | 'PERSISTENCE_CLOSED'
   | 'PERSISTENCE_VERSION_MISMATCH'
 
+/** Agent 运行时错误码与领域错误码共享同一注册层，对外失败视图只使用这一套码。 */
+export const AGENT_RUNTIME_ERROR_CODES = Object.freeze({
+  ABORTED: 'ABORTED',
+  DEADLINE_EXCEEDED: 'DEADLINE_EXCEEDED',
+  DUPLICATE_REQUEST: 'DUPLICATE_REQUEST',
+  INTERNAL_ERROR: 'INTERNAL_ERROR',
+  INVALID_PAYLOAD: 'INVALID_PAYLOAD',
+  INVALID_PROTOCOL: 'INVALID_PROTOCOL',
+  PAYLOAD_TOO_LARGE: 'PAYLOAD_TOO_LARGE',
+  PROVIDER_ERROR: 'PROVIDER_ERROR',
+  PROVIDER_AUTHENTICATION: 'PROVIDER_AUTHENTICATION',
+  PROVIDER_PERMISSION: 'PROVIDER_PERMISSION',
+  PROVIDER_MODEL_NOT_FOUND: 'PROVIDER_MODEL_NOT_FOUND',
+  PROVIDER_RATE_LIMITED: 'PROVIDER_RATE_LIMITED',
+  PROVIDER_UNAVAILABLE: 'PROVIDER_UNAVAILABLE',
+  PROVIDER_TIMEOUT: 'PROVIDER_TIMEOUT',
+  PROVIDER_MALFORMED_RESPONSE: 'PROVIDER_MALFORMED_RESPONSE',
+  PROVIDER_NOT_CONFIGURED: 'PROVIDER_NOT_CONFIGURED',
+  RUN_ACTIVE: 'RUN_ACTIVE',
+  RUN_INTERRUPTED: 'RUN_INTERRUPTED',
+  RUN_NOT_ACTIVE: 'RUN_NOT_ACTIVE',
+  SESSION_CORRUPT: 'SESSION_CORRUPT',
+  SESSION_LOCKED: 'SESSION_LOCKED',
+  SESSION_NOT_FOUND: 'SESSION_NOT_FOUND',
+  SESSION_SCHEMA_UNSUPPORTED: 'SESSION_SCHEMA_UNSUPPORTED',
+  TARGET_LOST: 'TARGET_LOST',
+  TARGET_MISMATCH: 'TARGET_MISMATCH',
+  TOOL_ERROR: 'TOOL_ERROR',
+  TOOL_NOT_ALLOWED: 'TOOL_NOT_ALLOWED',
+  PROVIDER_QUOTA_EXCEEDED: 'PROVIDER_QUOTA_EXCEEDED',
+} as const)
+
+export type AgentRuntimeErrorCode =
+  (typeof AGENT_RUNTIME_ERROR_CODES)[keyof typeof AGENT_RUNTIME_ERROR_CODES]
+
+const AGENT_RUNTIME_ERROR_CODE_SET: ReadonlySet<string> = new Set(
+  Object.values(AGENT_RUNTIME_ERROR_CODES),
+)
+
+/** 判定任意错误码是否属于 Agent 运行时错误码集合。 */
+export function isAgentRuntimeErrorCode(value: unknown): value is AgentRuntimeErrorCode {
+  return typeof value === 'string' && AGENT_RUNTIME_ERROR_CODE_SET.has(value)
+}
+
+/** 工具执行边界专有的失败码；与领域/运行时错误码同表管理。 */
+export const AGENT_TOOL_ERROR_CODES = Object.freeze({
+  PLAN_MODE_READ_ONLY: 'PLAN_MODE_READ_ONLY',
+} as const)
+
+export type AgentToolErrorCode =
+  (typeof AGENT_TOOL_ERROR_CODES)[keyof typeof AGENT_TOOL_ERROR_CODES]
+
+const AGENT_TOOL_ERROR_CODE_SET: ReadonlySet<string> = new Set(
+  Object.values(AGENT_TOOL_ERROR_CODES),
+)
+
+/** 判定任意错误码是否属于工具边界专有失败码。 */
+export function isAgentToolErrorCode(value: unknown): value is AgentToolErrorCode {
+  return typeof value === 'string' && AGENT_TOOL_ERROR_CODE_SET.has(value)
+}
+
+/** 工具失败视图可携带的稳定协议码：领域、运行时与工具边界错误码的并集。 */
+export type AgentErrorViewCode = KLineChartErrorCode | AgentRuntimeErrorCode | AgentToolErrorCode
+
 export interface KLineChartErrorOptions {
   /** Lower-level error this wraps (preserved as the standard `.cause`). */
   cause?: unknown
@@ -127,12 +191,7 @@ export interface KLineChartErrorOptions {
 
 /** 可序列化的错误细节值；它会原样进入 Agent 的失败信封。 */
 type ErrorDetailValue =
-  | string
-  | number
-  | boolean
-  | null
-  | ErrorDetailValue[]
-  | { [key: string]: ErrorDetailValue }
+  string | number | boolean | null | ErrorDetailValue[] | { [key: string]: ErrorDetailValue }
 
 /** 错误细节的键值集合。 */
 export type ErrorDetails = { [key: string]: ErrorDetailValue }
@@ -222,13 +281,15 @@ export const MARKET_QUERY_ERROR_CODES = Object.freeze({
 // 通用错误码具名常量：生命周期与入参类错误，供各模块统一引用，避免散落字符串字面量。
 export const GENERIC_ERROR_CODES = {
   INVALID_PARAM: 'INVALID_PARAM',
+  INVALID_ARGUMENTS: 'INVALID_ARGUMENTS',
   INVALID_STATE: 'INVALID_STATE',
   DISPOSED: 'DISPOSED',
   NOT_REGISTERED: 'NOT_REGISTERED',
 } as const satisfies Readonly<Record<GenericErrorCodeName, KLineChartErrorCode>>
 
 // GENERIC_ERROR_CODES 的键名集合，保证键与值一一对应。
-type GenericErrorCodeName = 'INVALID_PARAM' | 'INVALID_STATE' | 'DISPOSED' | 'NOT_REGISTERED'
+type GenericErrorCodeName =
+  'INVALID_PARAM' | 'INVALID_ARGUMENTS' | 'INVALID_STATE' | 'DISPOSED' | 'NOT_REGISTERED'
 
 // 对比写原语错误码，供 Agent 工具层返回可据以自纠正的失败原因。
 export const COMPARISON_ERROR_CODES = Object.freeze({
@@ -239,7 +300,6 @@ export const COMPARISON_ERROR_CODES = Object.freeze({
 
 /** Agent facade errors. Values are append-only public protocol identifiers. */
 export const CHART_AGENT_ERROR_CODES = Object.freeze({
-  INVALID_QUERY: 'INVALID_ARGUMENTS',
   OUT_OF_RANGE: 'OUT_OF_RANGE',
   NO_DATA: 'NO_DATA',
   INDICATOR_NOT_FOUND: 'INDICATOR_NOT_FOUND',

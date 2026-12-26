@@ -1,7 +1,7 @@
 <!--
   悬浮提示：本组件负责显示时机、内容与描述关系，定位交给共享的测量引擎（floating-ui）。
   触发器必须包含一个可聚焦控件：它既是提示锚点，也是 aria-describedby 的挂载点；
-  包装层只提供事件与布局通道（trigger-display / fill），不参与定位。
+  事件锚点固定为 display: contents，不参与任何布局。
   控件处于禁用态（disabled / aria-disabled）时不提示：禁用按钮本来就点不动。
 
   用法：
@@ -11,7 +11,6 @@
   <span
     ref="triggerRef"
     class="base-tooltip__trigger"
-    :class="{ 'is-contents': triggerDisplay === 'contents', 'is-fill': fill }"
     @pointerenter="onTriggerEnter"
     @pointerleave="onPointerLeave"
     @focusin="onTriggerFocus"
@@ -41,17 +40,10 @@
 </template>
 
 <script setup lang="ts">
+  import ShortcutKeys from '@vue-src/components/common/ShortcutKeys.vue'
   import { useFullscreenTeleportTarget } from '@vue-src/composables/ui/useFullscreenTeleportTarget.js'
   import { type TooltipPlacement, useTooltip } from '@vue-src/composables/ui/useTooltip.js'
-  import {
-    computed,
-    onBeforeUnmount,
-    shallowRef,
-    useSlots,
-    useTemplateRef,
-    watch,
-  } from 'vue'
-  import ShortcutKeys from '@vue-src/components/common/ShortcutKeys.vue'
+  import { computed, onBeforeUnmount, shallowRef, useSlots, useTemplateRef, watch } from 'vue'
 
   /** 触发层里可作为描述对象的控件；包装层本身不可聚焦，不能承载 aria-describedby。 */
   const CONTROL_SELECTOR = 'button, a[href], input, select, textarea, [tabindex]'
@@ -64,10 +56,6 @@
       placement?: TooltipPlacement
       /** 提示框与触发元素的间距（px） */
       offset?: number
-      /** 触发层盒模型；contents 不参与父级布局（用于 grid/flex 子项） */
-      triggerDisplay?: 'inline-flex' | 'contents'
-      /** 撑满父级：用于轴边、整格点击等需要 100% 命中区的场景。 */
-      fill?: boolean
       /** 显示延迟（ms） */
       showDelay?: number
       /** 隐藏延迟（ms） */
@@ -80,8 +68,6 @@
       content: '',
       placement: 'right',
       offset: 8,
-      triggerDisplay: 'inline-flex',
-      fill: false,
       showDelay: 300,
       hideDelay: 120,
       disabled: false,
@@ -124,8 +110,9 @@
   function syncControl(): void {
     const wrapper = triggerRef.value
     const control = wrapper?.querySelector<HTMLElement>(CONTROL_SELECTOR) ?? null
-    // 没有可聚焦控件时退回包装层，至少保证提示仍有锚点。
-    anchorEl.value = control ?? wrapper
+    // 没有可聚焦控件时退回实际子元素，保证 display: contents 包装层仍有可测量锚点。
+    const fallback = wrapper?.firstElementChild
+    anchorEl.value = control ?? (fallback instanceof HTMLElement ? fallback : wrapper)
     controlDisabled.value = control?.matches(':disabled, [aria-disabled="true"]') ?? false
     const next = hasContent.value && !props.disabled ? control : null
     if (describedControl !== next) {
@@ -134,7 +121,8 @@
     }
     if (next) {
       const ids = descriptionIds(next)
-      if (!ids.includes(tooltipId)) next.setAttribute('aria-describedby', [...ids, tooltipId].join(' '))
+      if (!ids.includes(tooltipId))
+        next.setAttribute('aria-describedby', [...ids, tooltipId].join(' '))
     }
   }
 
@@ -150,18 +138,22 @@
     describedControl = null
   }
 
-  watch([triggerRef, hasContent, () => props.disabled], ([wrapper], _, onCleanup) => {
-    syncControl()
-    if (!wrapper || typeof MutationObserver === 'undefined') return
-    const observer = new MutationObserver(syncControl)
-    observer.observe(wrapper, {
-      subtree: true,
-      childList: true,
-      attributes: true,
-      attributeFilter: ['disabled', 'aria-disabled', 'aria-describedby', 'href', 'tabindex'],
-    })
-    onCleanup(() => observer.disconnect())
-  }, { flush: 'post', immediate: true })
+  watch(
+    [triggerRef, hasContent, () => props.disabled],
+    ([wrapper], _, onCleanup) => {
+      syncControl()
+      if (!wrapper || typeof MutationObserver === 'undefined') return
+      const observer = new MutationObserver(syncControl)
+      observer.observe(wrapper, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+        attributeFilter: ['disabled', 'aria-disabled', 'aria-describedby', 'href', 'tabindex'],
+      })
+      onCleanup(() => observer.disconnect())
+    },
+    { flush: 'post', immediate: true },
+  )
 
   /** 进入事件时先同步解析锚点：锚点来自 DOM，首次交互可能早于挂载后的一致性刷新。 */
   function onTriggerEnter(): void {
@@ -178,22 +170,9 @@
 </script>
 
 <style scoped>
+  /* 只承载事件与描述关系，不生成盒模型；真实控件直接参与父级布局。 */
   .base-tooltip__trigger {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  /* 不生成盒模型，子元素直接参与父级 grid/flex 布局。 */
-  .base-tooltip__trigger.is-contents {
     display: contents;
-  }
-
-  /* 撑满父级：轴边操作、整格命中区等场景。 */
-  .base-tooltip__trigger.is-fill {
-    display: block;
-    inline-size: 100%;
-    block-size: 100%;
   }
 
   .base-tooltip {

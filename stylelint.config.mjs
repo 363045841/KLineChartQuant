@@ -27,6 +27,30 @@ export default {
         ],
       },
     },
+    {
+      files: [
+        'packages/vue/src/components/settings/**/*.{vue,css}',
+        'packages/vue/src/components/common/settings-item.css',
+        'packages/vue/src/components/common/form/BaseField.vue',
+        'packages/vue/src/components/market/**/*.{vue,css}',
+        'packages/vue/src/components/shortcut/settings/**/*.{vue,css}',
+        'packages/vue/src/components/theme/**/*.{vue,css}',
+        'packages/vue/src/components/color/impl/ColorPresetPanel.vue',
+        'packages/vue/src/features/agent/components/provider/**/*.{vue,css}',
+        'packages/vue/src/features/agent/components/web-search-provider/**/*.{vue,css}',
+        'packages/vue/src/features/agent/components/AgentSettingsPage.vue',
+        'packages/vue/src/features/agent/components/AgentToolsPage.vue',
+      ],
+      rules: {
+        'klc/settings-no-raw-size': true,
+        'klc/settings-no-var-fallback': true,
+        'klc/settings-no-legacy-token': true,
+        'no-duplicate-selectors': true,
+        'declaration-block-no-duplicate-properties': true,
+        'declaration-block-no-shorthand-property-overrides': true,
+        'declaration-block-no-redundant-longhand-properties': true,
+      },
+    },
   ],
   rules: {
     // 文本域：拖拽手柄是过时交互，用 BaseTextarea（field-sizing: content）。

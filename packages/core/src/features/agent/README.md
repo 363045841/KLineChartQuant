@@ -1,8 +1,8 @@
 # Agent 查询模块
 
 `packages/core/src/features/agent/` 为 Agent 提供图表、指标、图元、对比与行情的访问边界。工具是纯数据，
-统一由 `createChartToolCatalog` 组装；行情结果转成紧凑文本，指标读取返回类型化投影，图元与对比返回投影字段，
-不把领域对象原样交给模型。
+统一由 `createChartToolCatalog` 组装；行情结果转成紧凑文本，指标读取返回类型化投影，图元快照从领域
+`DrawingObject` 派生并替换为显示行与 RFC 3339 时间，对比返回投影字段，不把领域对象原样交给模型。
 
 指标计算与结果仓库的完整模型见
 [`docs/design/agent/indicator-series-read.md`](../../../../../docs/design/agent/indicator-series-read.md)，

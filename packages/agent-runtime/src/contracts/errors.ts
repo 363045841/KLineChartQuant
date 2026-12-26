@@ -1,34 +1,12 @@
+/** Agent 运行时错误：错误码与 core 共享同一份注册表，不在 runtime 复制码表。 */
+import {
+  AGENT_RUNTIME_ERROR_CODES,
+  type AgentRuntimeErrorCode,
+  isAgentRuntimeErrorCode,
+} from '@363045841yyt/klinechart-core'
 import type { AgentErrorView } from './ui.js'
 
-export type AgentRuntimeErrorCode =
-  | 'ABORTED'
-  | 'DEADLINE_EXCEEDED'
-  | 'DUPLICATE_REQUEST'
-  | 'INTERNAL_ERROR'
-  | 'INVALID_PAYLOAD'
-  | 'INVALID_PROTOCOL'
-  | 'PAYLOAD_TOO_LARGE'
-  | 'PROVIDER_ERROR'
-  | 'PROVIDER_AUTHENTICATION'
-  | 'PROVIDER_PERMISSION'
-  | 'PROVIDER_MODEL_NOT_FOUND'
-  | 'PROVIDER_RATE_LIMITED'
-  | 'PROVIDER_UNAVAILABLE'
-  | 'PROVIDER_TIMEOUT'
-  | 'PROVIDER_MALFORMED_RESPONSE'
-  | 'PROVIDER_NOT_CONFIGURED'
-  | 'RUN_ACTIVE'
-  | 'RUN_INTERRUPTED'
-  | 'RUN_NOT_ACTIVE'
-  | 'SESSION_CORRUPT'
-  | 'SESSION_LOCKED'
-  | 'SESSION_NOT_FOUND'
-  | 'SESSION_SCHEMA_UNSUPPORTED'
-  | 'TARGET_LOST'
-  | 'TARGET_MISMATCH'
-  | 'TOOL_ERROR'
-  | 'TOOL_INPUT_INVALID'
-  | 'TOOL_NOT_ALLOWED'
+export { AGENT_RUNTIME_ERROR_CODES, type AgentRuntimeErrorCode, isAgentRuntimeErrorCode }
 
 export class AgentRuntimeError extends Error {
   readonly code: AgentRuntimeErrorCode
@@ -74,7 +52,7 @@ export class AgentRuntimeError extends Error {
 export function toAgentRuntimeError(error: unknown): AgentRuntimeError {
   if (error instanceof AgentRuntimeError) return error
   return new AgentRuntimeError(
-    'INTERNAL_ERROR',
+    AGENT_RUNTIME_ERROR_CODES.INTERNAL_ERROR,
     'The Agent runtime could not complete the request.',
     {
       retryable: true,
@@ -85,17 +63,24 @@ export function toAgentRuntimeError(error: unknown): AgentRuntimeError {
 }
 
 /**
- * 从错误视图恢复可抛出的运行时错误，保留错误码与可重试语义。
+ * 把宿主与页面之间序列化的错误视图还原成运行时错误。
  *
- * 跨线程应答里的错误是视图结构，页面据此重建同类的错误实例。
- * @param view 序列化后的错误视图。
- * @returns 保留 code / retryable / recommendedAction 的错误实例。
+ * 非运行时协议码（例如工具领域错误）不能伪装成运行时错误码，统一回落为内部错误。
+ *
+ * @param view 可序列化的错误视图
+ * @returns 带 code / retryable / recommendedAction 的错误实例
  */
 export function agentRuntimeErrorFromView(view: AgentErrorView): AgentRuntimeError {
-  return new AgentRuntimeError(view.code as AgentRuntimeErrorCode, view.message, {
-    retryable: view.retryable,
-    ...(view.providerCode === undefined ? {} : { providerCode: view.providerCode }),
-    ...(view.raw === undefined ? {} : { raw: view.raw }),
-    ...(view.recommendedAction === undefined ? {} : { recommendedAction: view.recommendedAction }),
-  })
+  return new AgentRuntimeError(
+    isAgentRuntimeErrorCode(view.code) ? view.code : AGENT_RUNTIME_ERROR_CODES.INTERNAL_ERROR,
+    view.message,
+    {
+      retryable: view.retryable,
+      ...(view.providerCode === undefined ? {} : { providerCode: view.providerCode }),
+      ...(view.raw === undefined ? {} : { raw: view.raw }),
+      ...(view.recommendedAction === undefined
+        ? {}
+        : { recommendedAction: view.recommendedAction }),
+    },
+  )
 }

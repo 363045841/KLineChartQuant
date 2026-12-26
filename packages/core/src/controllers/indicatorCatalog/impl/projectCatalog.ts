@@ -78,7 +78,6 @@ function toIndicatorDefinition(
     description: descriptor.info,
     role: descriptor.category === 'main' ? 'main' : 'sub',
     documentIdentity: descriptor.documentIdentity,
-    panelSection: descriptor.panelSection,
     inputs: resolveInputs(descriptor),
   }
 }

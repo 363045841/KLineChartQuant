@@ -66,7 +66,6 @@
                   <BaseTooltip
                     :content="row.rule.lastError"
                     placement="top"
-                    trigger-display="contents"
                   >
                     <span class="alert-rule__error">
                       <IconTablerAlertTriangle aria-hidden="true" />

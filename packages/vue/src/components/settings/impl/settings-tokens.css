@@ -1,0 +1,26 @@
+/*
+ * 设置域共享布局 Token：设置页面与独立作用域各自持有同一组默认值，
+ * 页面不依赖特定祖先类；:where 保持零优先级，组件级覆盖无需提升选择器权重。
+ */
+:where(.settings-scope, .settings-page, .settings-list) {
+  --settings-section-gap: var(--klc-space-16);
+  --settings-stack-gap: var(--klc-space-8);
+  --settings-row-block-size: var(--klc-density-default);
+  --settings-label-inline-size: calc(var(--klc-space-80) + var(--klc-space-40));
+  --settings-control-slot-inline-size: calc(var(--klc-space-160) + var(--klc-space-40));
+  --settings-inline-input-inline-size: var(--klc-space-80);
+  --settings-list-identity-basis: var(--klc-space-160);
+  --settings-group-title-inset: 0;
+  --settings-dialog-block-size: 80dvh;
+  --settings-dialog-nav-inline-size: calc(
+    var(--klc-space-160) +
+    var(--klc-space-40) +
+    var(--klc-space-4)
+  );
+  --settings-dialog-compact-nav-min-inline-size: calc(var(--klc-space-80) + var(--klc-space-4));
+  --settings-dialog-compact-nav-max-inline-size: calc(
+    var(--klc-space-160) -
+    var(--klc-space-8) -
+    var(--klc-space-2)
+  );
+}

@@ -6,7 +6,6 @@
     </div>
     <BaseInput
       v-if="mode !== 'all'"
-      class="timeframe-field__period"
       :model-value="period"
       placeholder="例如 1D"
       aria-label="参考周期"
@@ -66,3 +65,18 @@
     emit('update', { mode: mode.value, period: value })
   }
 </script>
+
+<style scoped>
+  .timeframe-field {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: var(--klc-space-8);
+    min-inline-size: 0;
+  }
+
+  .timeframe-field__mode {
+    flex: 1 1 0;
+    min-inline-size: 0;
+  }
+</style>

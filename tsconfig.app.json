@@ -45,6 +45,9 @@
       "@363045841yyt/klinechart-agent-runtime/contracts/provider": [
         "./packages/agent-runtime/src/contracts/provider.ts"
       ],
+      "@363045841yyt/klinechart-agent-runtime/contracts/web-search": [
+        "./packages/agent-runtime/src/contracts/web-search.ts"
+      ],
       "@363045841yyt/klinechart-script-server": ["./packages/script-server/src/index.ts"]
     },
     "types": ["vite/client"]

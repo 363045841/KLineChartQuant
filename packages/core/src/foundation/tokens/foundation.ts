@@ -14,6 +14,11 @@ const shared = {
     full: '9999px',
   },
   text: {
+    11: {
+      fontSize: '11px',
+      lineHeight: '16px',
+      letterSpacing: '0',
+    },
     12: {
       fontSize: '12px',
       lineHeight: '16px',

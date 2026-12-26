@@ -45,6 +45,8 @@ const ACCENT_OVERRIDES: Readonly<Record<string, KlcAccentTone>> = {
   brain: 'violet',
   command: 'violet',
   'command-24': 'violet',
+  palette: 'violet',
+  gauge: 'cyan',
 }
 
 function inferAccent(nodes: readonly KlcIconNode[], baseStroke: number): KlcAccentTone {

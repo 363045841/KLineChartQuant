@@ -33,7 +33,6 @@
 </template>
 
 <script setup lang="ts">
-  import './drop-menu-item.css'
   import { IconChevronRight as IconTablerChevronRight } from '@vue-src/icons/index.js'
   import { computed } from 'vue'
   import DropMenuCheck from './DropMenuCheck.vue'

@@ -1,10 +1,11 @@
 /** Plan 模式的执行期 gate：工具表在会话内固定，写工具到执行时才被拒绝。 */
+import { AGENT_TOOL_ERROR_CODES } from '@363045841yyt/klinechart-core'
 import type { AgentErrorView, AgentRunMode } from '../../contracts/ui.js'
 import type { RuntimeToolDefinition } from '../../pi/types.js'
 import { toolFailureResult } from '../../tools/failure.js'
 
 /** Plan 模式拒绝写调用时返回的机器可读错误码。 */
-export const PLAN_MODE_READ_ONLY = 'PLAN_MODE_READ_ONLY'
+export const PLAN_MODE_READ_ONLY = AGENT_TOOL_ERROR_CODES.PLAN_MODE_READ_ONLY
 
 /** 写工具在 plan 模式下返回的失败信封；模型据此切回 build 再重试。 */
 function planModeFailure(): AgentErrorView {

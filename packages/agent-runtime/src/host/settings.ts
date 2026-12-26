@@ -1,9 +1,14 @@
 /**
  * Agent 设置契约：宿主文档模型与唯一写入端口。
  *
- * 实现（存储、校验、迁移）在 `impl/agent-settings`，本文件不依赖它。
+ * 实现（校验与投影）在 `impl/agent-settings`，本文件不依赖它。
  */
-import type { ProviderApiProtocol, ProviderReasoningEffort } from '../contracts/provider.js'
+import type {
+  ProviderApiProtocol,
+  ProviderModelSelection,
+  ProviderModelView,
+} from '../contracts/provider.js'
+import type { WebSearchCredential, WebSearchSelection } from '../search/types.js'
 
 /** 一个已保存的 Provider 连接。 */
 export interface AgentProviderConnection {
@@ -12,27 +17,17 @@ export interface AgentProviderConnection {
   protocol: ProviderApiProtocol
 }
 
-/** 模型池中的一条记录；元数据在加入时由宿主校验并固化。 */
-export interface AgentProviderModel {
-  id: string
-  name: string
-  contextWindow?: number
-  maxOutputTokens: number
-  reasoningEfforts: ProviderReasoningEffort[]
-  defaultReasoningEffort?: ProviderReasoningEffort
-}
-
-/** 一个已保存的 Provider 配置；模型池随配置存储，不再有跨表外键。 */
-export interface AgentProviderProfile {
+/** 一个已保存的 Provider；所有 Provider 同时可用，不存在激活标记。 */
+export interface AgentProvider {
   id: string
   name: string
   apiKey: string
-  active: boolean
   connectionRevision: number
   connection?: AgentProviderConnection
-  models: AgentProviderModel[]
-  selectedModelId?: string
-  reasoningEffort?: ProviderReasoningEffort
+  /** 已发现的全部模型；目录同步时由宿主校验并固化。 */
+  models: ProviderModelView[]
+  /** 用户显式停用的模型 id；可用模型为 models 与它的差集。 */
+  disabledModelIds: string[]
 }
 
 /** 宿主设置文档；唯一事实来源。 */
@@ -40,9 +35,14 @@ export interface AgentSettingsDocument {
   version: number
   /** 每次写入递增；跨线程快照用它丢弃过期应答。 */
   revision: number
-  profiles: AgentProviderProfile[]
+  providers: AgentProvider[]
+  /** 全局选中的模型；由 providerId + modelId 唯一标识。 */
+  selectedModel?: ProviderModelSelection
   disabledTools: string[]
-  exaApiKey?: string
+  /** 网络搜索来源选择：任意可用提供商或指定某个提供商。 */
+  webSearchSelection: WebSearchSelection
+  /** 网络搜索提供商凭据；仅存宿主文档，密钥永不出宿主。 */
+  webSearchProviders: WebSearchCredential[]
 }
 
 /** 设置文档的持久化端口；`read` 在从未写入时返回 null。 */
@@ -51,9 +51,8 @@ export interface AgentSettingsStorage {
   write(document: unknown): Promise<void>
 }
 
-/** 宿主只依赖这一个写入端口；校验、迁移与规范化留在实现里。 */
+/** 宿主只依赖这一个写入端口；校验与投影留在实现。 */
 export interface AgentSettings {
   read(): Promise<AgentSettingsDocument>
   update(change: (draft: AgentSettingsDocument) => void): Promise<AgentSettingsDocument>
-  importLegacy(raw: unknown): Promise<void>
 }

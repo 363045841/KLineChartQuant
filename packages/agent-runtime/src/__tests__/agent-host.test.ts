@@ -1,4 +1,5 @@
 // 宿主与页面客户端：会话、工具状态、提问路由、传输失败与序列化边界。
+import { AGENT_RUNTIME_ERROR_CODES } from '@363045841yyt/klinechart-core'
 import { describe, expect, it } from 'vitest'
 import { AGENT_HOST_PROTOCOL_VERSION, createAgentHostClient } from '../browser.js'
 import { AgentRuntimeError } from '../contracts/errors.js'
@@ -10,7 +11,10 @@ const noTools = {
   metadata: () => [],
   catalog: () => [],
   execute: async () => {
-    throw new AgentRuntimeError('TOOL_NOT_ALLOWED', 'The test client has no chart tools.')
+    throw new AgentRuntimeError(
+      AGENT_RUNTIME_ERROR_CODES.TOOL_NOT_ALLOWED,
+      'The test client has no chart tools.',
+    )
   },
 }
 
@@ -113,18 +117,8 @@ describe('transport wiring', () => {
     })
 
     const pending = client.createSession()
-    fail?.(new AgentRuntimeError('ABORTED', 'The Agent transport is gone.'))
+    fail?.(new AgentRuntimeError(AGENT_RUNTIME_ERROR_CODES.ABORTED, 'The Agent transport is gone.'))
     await expect(pending).rejects.toMatchObject({ code: 'ABORTED' })
-  })
-
-  it('rejects a payload that cannot cross the thread boundary', async () => {
-    const pair = await createHostClient()
-    const proxyInput = new Proxy({}, {})
-    await expect(pair.client.debugTool('web_search', proxyInput)).rejects.toMatchObject({
-      code: 'INVALID_PAYLOAD',
-      message: 'The request could not be serialized for the Agent host.',
-    })
-    await pair.dispose()
   })
 })
 

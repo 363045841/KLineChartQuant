@@ -1,6 +1,6 @@
 <template>
   <div ref="rootRef" class="compare-chip-wrap">
-    <BaseTooltip content="比较商品" placement="bottom" trigger-display="contents" :disabled="picker.showPopup">
+    <BaseTooltip content="比较商品" placement="bottom" :disabled="picker.showPopup">
     <button
       type="button"
       class="control-button compare-chip"
@@ -14,7 +14,7 @@
       </span>
       <span class="compare-chip__text">比较商品</span>
       <span v-if="comparisonLoading" class="compare-chip__spinner klc-spin" />
-      <span v-if="selected.length > 0" class="compare-chip__badge">{{ selected.length }}</span>
+      <BaseChip v-if="selected.length > 0" tone="accent">{{ selected.length }}</BaseChip>
     </button>
     </BaseTooltip>
     <SymbolSearchDialog
@@ -98,7 +98,7 @@
               </span>
             </span>
             <span class="compare-list__right">
-              <SymbolMetaBadge :symbol="item" />
+              <BaseChip v-if="formatSymbolMeta(item)" mono>{{ formatSymbolMeta(item) }}</BaseChip>
               <span v-if="isSelected(item)" class="compare-list__check" aria-hidden="true">
                 <IconCheck class="compare-list__check-icon" aria-hidden="true" />
               </span>
@@ -117,11 +117,13 @@
   import '@vue-src/components/common/list-text.css'
   import '@vue-src/components/common/control-cluster.css'
 
+  import BaseChip from '@vue-src/components/common/BaseChip.vue'
   import LoadingSpinner from '@vue-src/components/common/feedback/LoadingSpinner.vue'
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
   import SlidingHighlight from '@vue-src/components/common/SlidingHighlight.vue'
   import BaseTabs from '@vue-src/components/common/tabs/BaseTabs.vue'
   import type { AggregationSourceDefinition } from '@vue-src/composables/market/useAggregationSources.js'
+  import { formatSymbolMeta } from '@vue-src/composables/symbol/symbolSpec.js'
   import {
     type SymbolSearchFn,
     symbolIdentityKey,
@@ -132,7 +134,6 @@
   import { IconCheck, IconPlus as IconTablerPlus, IconX } from '@vue-src/icons/index.js'
   import { computed, ref } from 'vue'
   import SymbolAvatar from './logo/SymbolAvatar.vue'
-  import SymbolMetaBadge from './SymbolMetaBadge.vue'
   import SymbolSearchDialog from './SymbolSearchDialog.vue'
   import SymbolSearchEmpty from './SymbolSearchEmpty.vue'
   import type { SymbolItem } from './SymbolSelector.vue'
@@ -217,20 +218,6 @@
   .compare-chip__icon svg {
     width: 15px;
     height: 15px;
-  }
-
-  .compare-chip__badge {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 16px;
-    height: 16px;
-    padding: 0 4px;
-    border-radius: 999px;
-    background: var(--klc-color-ui-accent);
-    color: var(--klc-color-ui-on-accent);
-    font-size: 10px;
-    line-height: 1;
   }
 
   .compare-chip__spinner {

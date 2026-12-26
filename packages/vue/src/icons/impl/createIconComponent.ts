@@ -12,6 +12,7 @@ import {
   resolveKlcRootSvgAttributes,
 } from '@363045841yyt/klinechart-core/icons'
 import { type Component, defineComponent, h, type VNode } from 'vue'
+import { resolveIconSizeStyle } from './iconSize.js'
 
 function renderLeafVNode(node: KlcIconLeafNode, grid: KlcIconGrid, key: string): VNode {
   return h(node.tag, { key, ...resolveKlcLeafAttributes(node, grid) })
@@ -42,16 +43,23 @@ export function createKlcIconComponent(spec: KlcIconSpec): Component {
   return defineComponent({
     name: `KlcIcon_${spec.id.replace(/[^a-zA-Z0-9]/g, '_')}`,
     inheritAttrs: false,
+    props: {
+      /** 显式图标尺寸；未传时沿用网格默认尺寸类。 */
+      size: { type: Number, required: false },
+    },
     setup:
-      (_props, { attrs }) =>
+      (props, { attrs }) =>
       () => {
-        const extraClass = attrs.class
+        const { class: extraClass, style: extraStyle, ...restAttrs } = attrs
         const mergedClass = extraClass ? [rootAttrs.class, extraClass] : rootAttrs.class
+        const sizeStyle = resolveIconSizeStyle(props.size)
+        const style = sizeStyle && extraStyle ? [sizeStyle, extraStyle] : (sizeStyle ?? extraStyle)
         return h(
           'svg',
           {
             ...rootAttrs,
-            ...attrs,
+            ...restAttrs,
+            ...(style ? { style } : {}),
             class: mergedClass,
           },
           spec.nodes.map((node, index) => renderNodeVNode(node, spec.grid, index)),

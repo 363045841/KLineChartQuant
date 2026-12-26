@@ -19,16 +19,11 @@ import type {
 } from '../engine/chart/index.js'
 import type {
   CreateDrawingInput,
-  DrawingLabelPosition,
-  DrawingLabelTarget,
   DrawingObject,
-  DrawingStyle,
-  DrawingTimeframeVisibility,
   DrawingToolbarSnapshot,
   DrawingToolId,
   MagnetMode,
   PersistedDrawingAnchor,
-  UpdateDrawingPatch,
 } from '../engine/drawing/index.js'
 import type {
   SettingField,
@@ -162,8 +157,6 @@ export interface IndicatorDefinition {
   inputs: ReadonlyArray<IndicatorInputDef>
   /** 脚本身份：内置只读或用户可编辑；原生指标没有该字段。 */
   documentIdentity?: import('../engine/indicators/pipeline/types.js').IndicatorDocumentIdentity
-  /** 选择器分区；缺省进「指标」，`'scripts'` 进「用户自定义脚本」。 */
-  panelSection?: import('@363045841yyt/klinechart-plot-contracts').IndicatorPanelSection
 }
 
 // ---------------------------------------------------------------------------

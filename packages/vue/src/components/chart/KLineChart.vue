@@ -12,7 +12,8 @@
         :is-fullscreen="isFullscreen"
         @toggle-fullscreen="handleToggleFullscreen"
         @toggle-indicator="onToggleIndicator"
-        @footprint-settings="footprintSettingsOpen = true"
+        @footprint-settings="openSettings({ page: 'footprint' })"
+        @manage-sources="openSettings({ page: 'connections' })"
         :can-undo-drawing="canUndoDrawing"
         :can-redo-drawing="canRedoDrawing"
         @undo-drawing="controller?.undoDrawing()"
@@ -51,9 +52,6 @@
         @add-watchlist="addWatchlistItem"
         @back="onBackFromTimeShare"
       >
-        <template v-if="slots['source-management']" #source-management>
-          <slot name="source-management" />
-        </template>
         <template v-if="slots['toolbar-start']" #start>
           <slot name="toolbar-start" />
         </template>
@@ -351,7 +349,6 @@
               ></div>
             </Teleport>
             <div
-              ref="rightAxisLayerRef"
               class="right-axis-host"
               :style="{ width: axisHostWidth + 'px' }"
               @contextmenu.prevent
@@ -438,27 +435,18 @@
       @create-script="openBlankScriptEditor"
       @close="replacementPaneId = null"
     />
-    <ChartSettingsDialog
-      v-model:open="chartSettingsOpen"
-      :initial-section="chartSettingsSection"
-      :initial-settings="chartSettings"
-      :effective-theme="chartTheme"
-      :renderer-runtime="rendererRuntime"
-      :market-data-cache-stats="marketDataCacheStats"
-      @confirm="confirmChartSettings"
-      @apply-color-preset-settings="handleSettingsChange({ ...chartSettings, colorPresetSettings: $event })"
-      @clear-market-data-cache="controller?.clearMarketDataCache()"
+    <ApplicationSettings
+      v-if="!sharedSettings"
+      :controller="controller"
+      :initial-settings="settings"
+      :target="settingsTarget"
+      @navigate="openSettings"
     >
       <template v-if="slots['source-management']" #source-management>
         <slot name="source-management" />
       </template>
-    </ChartSettingsDialog>
-    <FootprintSettingsDialog
-      v-model:open="footprintSettingsOpen"
-      :initial-settings="chartSettings"
-      @confirm="handleSettingsChange({ ...chartSettings, ...$event }); footprintSettingsOpen = false"
-    />
-    <CommandPalette v-model:open="paletteOpen" @open-shortcuts="openChartSettings('shortcuts')" />
+    </ApplicationSettings>
+    <CommandPalette v-model:open="paletteOpen" @open-shortcuts="openSettings({ page: 'shortcuts' })" />
     <ScriptEditorHost
       v-if="scriptEditorOpen"
       mode="dialog"
@@ -507,7 +495,6 @@
 
 <script setup lang="ts">
   import type { SymbolSpec } from '@363045841yyt/klinechart-core'
-  import { isIntradayKLinePeriod } from '@363045841yyt/klinechart-plot-contracts'
   import {
     DEFAULT_DRAWING_TOOLBAR,
     type DrawingToolbarSnapshot,
@@ -520,17 +507,14 @@
   } from '@363045841yyt/klinechart-core/config'
   import {
     type ChartController,
-    type ChartMountOptions,
     CURSOR_DRAWING_TOOL_ID,
     createChartController,
     type DrawingControlTarget,
     type DrawingLineLabelTarget,
-    type DrawingStyle,
     type DrawingToolId,
     isTimeShareDataView,
     type LegendOptions,
     type LegendTemplateContext,
-    type RendererBackendRuntime,
     type SettingsPatch,
     TIME_SHARE_PERIOD,
   } from '@363045841yyt/klinechart-core/controllers'
@@ -540,6 +524,7 @@
     KLineAdjustment,
     KLinePeriod,
   } from '@363045841yyt/klinechart-core/market-data'
+  import { isIntradayKLinePeriod } from '@363045841yyt/klinechart-plot-contracts'
   import { BRAND_MARK_PATH, BRAND_MARK_VIEWBOX, BRAND_NAME } from '@vue-src/brandMark.js'
   import AlertLinesOverlay from '@vue-src/components/alert/AlertLinesOverlay.vue'
   import AlertRuleEditor from '@vue-src/components/alert/AlertRuleEditor.vue'
@@ -576,8 +561,6 @@
   const hasKLineTooltipSlot = ref(Boolean(slots['kline-tooltip']))
 
   import './tooltip.css'
-  import ChartSettingsDialog from '@vue-src/components/chart/settings/ChartSettingsDialog.vue'
-  import FootprintSettingsDialog from '@vue-src/components/chart/settings/FootprintSettingsDialog.vue'
   import PaneAxisControls from '@vue-src/components/chart/settings/PaneAxisControls.vue'
   import CommandPalette from '@vue-src/components/commands/CommandPalette.vue'
   import ToastViewport from '@vue-src/components/common/feedback/ToastViewport.vue'
@@ -590,6 +573,12 @@
   import ExportProgressDialog from '@vue-src/components/export/ExportProgressDialog.vue'
   import RangeSelectionExport from '@vue-src/components/export/RangeSelectionExport.vue'
   import IndicatorSelector from '@vue-src/components/indicator/IndicatorSelector.vue'
+  import ApplicationSettings from '@vue-src/components/settings/impl/ApplicationSettings.vue'
+  import {
+    SETTINGS_NAVIGATION,
+    useSettingsNavigation,
+  } from '@vue-src/components/settings/impl/useSettingsNavigation.js'
+  import type { SettingsPageId, SettingsTarget } from '@vue-src/components/settings/types.js'
   import CanvasToolbarStack from './CanvasToolbarStack.vue'
 
   const ScriptEditorHost = defineAsyncComponent(
@@ -610,10 +599,7 @@
   import { useChartState } from '@vue-src/composables/chart/useChartState.js'
   import { useChartTheme } from '@vue-src/composables/chart/useChartTheme.js'
   import { useComparisonSymbols } from '@vue-src/composables/chart/useComparisonSymbols.js'
-  import {
-    useControllerSignal,
-    useControllerSignalValue,
-  } from '@vue-src/composables/chart/useControllerSignal.js'
+  import { useControllerSignal } from '@vue-src/composables/chart/useControllerSignal.js'
   import {
     type ContextMenuSource,
     resolveContextMenuSource,
@@ -1021,7 +1007,6 @@
   const timeframeMenuGroups = shallowRef<DropMenuGroup[]>([])
   const timeframeDrawingId = shallowRef<string | null>(null)
   const canvasLayerRef = ref<HTMLDivElement | null>(null)
-  const rightAxisLayerRef = ref<HTMLDivElement | null>(null)
   const leftAxisLayerRef = ref<HTMLDivElement | null>(null)
   const chartMainRef = ref<HTMLDivElement | null>(null)
   const { isCapturing, screenshotMessage, captureScreenshot } = useChartScreenshot(
@@ -1038,19 +1023,15 @@
 
   // ── Browser fullscreen ──
   const isFullscreen = ref(false)
-  const chartSettingsOpen = ref(false)
-  const footprintSettingsOpen = ref(false)
-  const chartSettingsSection = ref<'main' | 'shortcuts'>('main')
+  const sharedSettings = inject(SETTINGS_NAVIGATION, null)
+  const { target: settingsTarget, openSettings: navigateSettings } =
+    sharedSettings ?? useSettingsNavigation()
 
-  function openChartSettings(section: 'main' | 'shortcuts'): void {
-    chartSettingsSection.value = section
-    chartSettingsOpen.value = true
+  /** 打开统一设置目标；显式公共契约类型避免声明产物泄漏内部 composable 推断类型。 */
+  function openSettings(next?: SettingsTarget<SettingsPageId> | null): void {
+    navigateSettings(next)
   }
 
-  function confirmChartSettings(settings: ChartSettings): void {
-    handleSettingsChange(settings)
-    chartSettingsOpen.value = false
-  }
   const paletteOpen = ref(false)
   function onFullscreenChange(): void {
     isFullscreen.value = !!document.fullscreenElement
@@ -1088,11 +1069,6 @@
     controller,
     (ctrl) => ctrl.chartMode,
     () => 'kline' as const,
-  )
-  const marketDataCacheStats = useControllerSignal(
-    controller,
-    (ctrl) => ctrl.marketDataCacheStats,
-    () => ({ usedBytes: 0, maxBytes: 0, entryCount: 0 }),
   )
   const kLineLevel = computed(() => {
     if (chartMode.value === 'timeshare') return 'timeshare'
@@ -1184,7 +1160,7 @@
         paletteOpen.value = !paletteOpen.value
       },
       toggleFullscreen: handleToggleFullscreen,
-      openSettings: () => openChartSettings('main'),
+      openSettings: () => openSettings({ page: 'main' }),
       screenshot: (action) => void captureScreenshot(action),
     }),
   )
@@ -1254,18 +1230,9 @@
   const legendMoveMenuAnchor = computed<MenuAnchor | null>(() =>
     legendMoveMenuOrigin.value === null ? null : { kind: 'point', ...legendMoveMenuOrigin.value },
   )
-  const rendererRuntime = useControllerSignal<RendererBackendRuntime | null>(
-    controller,
-    (ctrl) => ctrl.rendererRuntime,
-    () => null,
-  )
-
   const {
     activeIndicators,
     indicatorParams,
-    subPanes,
-    getDefaultParams,
-    isSubPaneIndicator,
     addSubPane,
     removeSubPane,
     clearAllSubPanes,
@@ -1535,9 +1502,7 @@
     rangeSelection,
     customStartDate,
     customEndDate,
-    isRangeSelectActive,
     rangeSelectionReady,
-    rangeSelectionBounds,
     rangeSelectionCount,
     rangeSelectionReturnRate,
     rangeSelectionStartLabel,
@@ -1632,7 +1597,7 @@
   const deviceEnvironment = useDeviceEnvironment()
   const isCoarsePointer = computed(() => deviceEnvironment.value.isCoarsePointer)
 
-  /** 数据悬浮框是否启用；设置为“不显示”时隐藏内置与外部 tooltip */
+  /** 数据浮层是否启用；设置为“不显示”时隐藏内置与外部 tooltip */
   const isTooltipEnabled = computed(
     () => chartSettings.value.tooltipPosition !== TOOLTIP_POSITION_NONE,
   )
@@ -1964,7 +1929,7 @@
     getZoomLevelCount: () => controller.value?.getZoomLevelCount() ?? 10,
     getController: () => controller.value,
     /** 由宿主（侧栏底部设置项）打开图表设置。 */
-    openSettings: (section: 'main' | 'shortcuts' = 'main') => openChartSettings(section),
+    openSettings,
   })
 
   // ── Lifecycle Setup ──

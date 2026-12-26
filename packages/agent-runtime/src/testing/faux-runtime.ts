@@ -1,4 +1,5 @@
 // Electron 与测试使用的确定性 Provider 支持：不访问网络，按输入返回固定工具与回答。
+import { AGENT_RUNTIME_ERROR_CODES } from '@363045841yyt/klinechart-core'
 import {
   createModels,
   fauxAssistantMessage,
@@ -19,12 +20,11 @@ export interface FauxRuntimeSupportOptions {
 
 export function createFauxRuntimeSupport(options: FauxRuntimeSupportOptions = {}): RuntimeSupport {
   const configured = options.configured ?? false
-  const modelLabel = 'KQ Faux Fast'
 
   const createPlan = (input: RunPlanInput): AgentRunPlan => {
     if (!configured) {
       throw new AgentRuntimeError(
-        'PROVIDER_NOT_CONFIGURED',
+        AGENT_RUNTIME_ERROR_CODES.PROVIDER_NOT_CONFIGURED,
         'Configure an Agent Provider before starting a run.',
       )
     }

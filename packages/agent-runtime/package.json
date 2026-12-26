@@ -37,6 +37,10 @@
       "types": "./dist/contracts/provider.d.ts",
       "import": "./dist/contracts/provider.js"
     },
+    "./contracts/web-search": {
+      "types": "./dist/contracts/web-search.d.ts",
+      "import": "./dist/contracts/web-search.js"
+    },
     "./code-interpreter": {
       "types": "./dist/tools/code-interpreter/index.d.ts",
       "import": "./dist/tools/code-interpreter/index.js"

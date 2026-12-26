@@ -55,7 +55,6 @@ async function configure(
   overrides: { protocol?: ProviderApiProtocol; headers?: Record<string, string> } = {},
 ): Promise<OpenAiCompatibleProviderSettings> {
   const value: OpenAiCompatibleProviderSettings = {
-    version: 4,
     baseUrl,
     headers: overrides.headers ?? {},
     modelId: 'frontier-fast',
@@ -456,7 +455,7 @@ describe('OpenAI-compatible runtime support', () => {
     const support = createSupport(credentials, settings)
     await credentials.write(secret)
     const catalog = await support.catalog.listModels({ baseUrl, apiKey: secret })
-    expect(catalog.models.map((model) => model.id)).toEqual(['frontier-fast'])
+    expect(catalog.map((model) => model.id)).toEqual(['frontier-fast'])
   })
 
   it('keeps additional request headers out of the catalog request', async () => {
@@ -590,7 +589,7 @@ describe('Agent host Provider wiring', () => {
           throw new TypeError('Failed to fetch')
         }),
       })
-      const error = await captureError(pair.client.refreshCatalog('pf_main'))
+      const error = await captureError(pair.client.refreshModels('pf_main'))
       expect(error).toMatchObject({ code: 'PROVIDER_UNAVAILABLE', message })
       expect(diagnostics.some((diagnostic) => diagnostic.phase === 'failure')).toBe(true)
       expect(diagnostics.at(-1)).toMatchObject({
