@@ -53,10 +53,11 @@ describe('createFileAgentSettingsStorage', () => {
       expect(await storage.read()).toBeNull()
 
       const document = {
-        version: 6,
+        version: 8,
         revision: 1,
         providers: [],
         disabledTools: [],
+        webSearchSelection: { kind: 'any' },
         webSearchProviders: [],
       }
       await storage.write(document)

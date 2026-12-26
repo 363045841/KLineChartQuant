@@ -8,10 +8,9 @@
 import type { EntryId } from '@earendil-works/pi-durable'
 import type { TSchema } from 'typebox'
 import type {
-  ProviderCatalogView,
   ProviderConnectionDraftInput,
   ProviderConnectionInput,
-  ProviderModelView,
+  ProviderModelsRefresh,
   ProviderReasoningEffort,
   ProviderSnapshot,
 } from '../contracts/provider.js'
@@ -28,11 +27,14 @@ import type {
   QuestionOptionView,
   StartRunInput,
 } from '../contracts/ui.js'
-import type { WebSearchProviderSnapshot } from '../contracts/web-search.js'
+import type {
+  WebSearchProviderSnapshot,
+  WebSearchSelection,
+} from '../contracts/web-search.js'
 import type { RuntimeToolResult, ToolEffect } from '../pi/types.js'
 
 /** 线上协议版本；消息与语义同时变化时才递增。 */
-export const AGENT_HOST_PROTOCOL_VERSION = 4 as const
+export const AGENT_HOST_PROTOCOL_VERSION = 6 as const
 
 /**
  * 图表工具的可序列化描述。
@@ -97,13 +99,12 @@ export interface AgentHostMethods {
   }
   'provider.delete': { params: { providerId: string }; result: ProviderSnapshot }
   'provider.connection.save': { params: ProviderConnectionInput; result: ProviderSnapshot }
-  'provider.catalog': { params: { providerId: string }; result: ProviderCatalogView }
-  'provider.model.add': {
-    params: { providerId: string; model: ProviderModelView }
-    result: ProviderSnapshot
+  'provider.models.refresh': {
+    params: { providerId: string }
+    result: ProviderModelsRefresh
   }
-  'provider.model.remove': {
-    params: { providerId: string; modelId: string }
+  'provider.model.setEnabled': {
+    params: { providerId: string; modelId: string; enabled: boolean }
     result: ProviderSnapshot
   }
   'provider.model.select': {
@@ -119,6 +120,10 @@ export interface AgentHostMethods {
     params: { providerId: string; apiKey: string }
     result: WebSearchProviderSnapshot
   }
+  'webSearchProvider.select': {
+    params: { selection: WebSearchSelection }
+    result: WebSearchProviderSnapshot
+  }
 
   /** 宿主侧工具（Web 搜索、提问）的状态；页面再与本地图表工具合并成完整列表。 */
   'tools.list': { params: undefined; result: AgentHostToolState }
@@ -126,9 +131,6 @@ export interface AgentHostMethods {
     params: { name: string; enabled: boolean }
     result: undefined
   }
-
-  /** 把旧版 LocalStorage 文档一次性导入宿主存储；宿主只接受一次。 */
-  'settings.importLegacy': { params: { document: unknown }; result: undefined }
 }
 
 /** 宿主侧工具状态：工具条目与被用户关闭的工具集合。 */

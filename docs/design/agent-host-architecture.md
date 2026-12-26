@@ -22,7 +22,7 @@ SharedWorker（每个 origin 一个）
   AgentHost
     ├── AgentApplicationService（运行编排）
     ├── 会话服务（IndexedDB + pi-durable）
-    ├── 设置文档（Provider 配置、模型池、工具启用、凭据）
+    ├── 设置文档（Provider 配置、模型集合、工具启用、凭据）
     └── ToolRouter（按 clientId 回路由）
 ```
 
@@ -37,7 +37,7 @@ SharedWorker（每个 origin 一个）
 | 能力 | 位置 | 理由 |
 | --- | --- | --- |
 | 会话、运行、事件 | 宿主 | 单写者资源，跨页面共享 |
-| Provider 配置、模型池、凭据、工具启用 | 宿主（IndexedDB） | 只能有一个事实来源；worker 内没有 localStorage |
+| Provider 配置、模型集合、凭据、工具启用 | 宿主（IndexedDB） | 只能有一个事实来源；worker 内没有 localStorage |
 | 图表上下文、图表工具执行 | 页面 | 依赖 Core 的 `ChartAgentController` |
 | 提问卡片渲染与作答 | 页面 | 属于界面；宿主只等待一次应答 |
 
@@ -46,11 +46,11 @@ SharedWorker（每个 origin 一个）
 ## Provider 设置：文档是唯一事实
 
 - **一个写者。** 设置文档只通过 `AgentSettingsStore.update(draft => …)` 提交一次完整变更；调用方拿到的是隔离副本，读到的永远是投影（快照或运行时设置），拿不到可变文档。
-- **一个读口径。** 页面只消费 `ProviderSnapshot`（配置、连接、模型池、选中模型、凭据存在性、思考强度），不再分别拉 status / profiles / modelPool / catalog。
-- **命令只传标识。** 写命令接收 `profileId` 与 `modelId`；模型元数据由宿主用自己校验过的记录固化，页面不传视图对象。
-- **目录不落盘、不缓存。** 打开设置、切换配置与显式刷新都会重新读取 `/models`；它是唯一触网的 Provider 命令，保存连接与启停模型都是纯本地写。
-- **模型池不因连接变化清空。** 换地址只递增 `connectionRevision`；目录里不再提供的模型保留在原位并标注已下线。
-- **运行时设置是投影。** `OpenAiCompatibleProviderSettings` 由「连接 + 选中模型 + 思考强度」现算；选中模型不在池中即视为未配置，不需要散落的清理逻辑。
+- **一个读口径。** 页面只消费 `ProviderSnapshot`（配置、连接、全部模型、停用黑名单、选中模型、凭据存在性、思考强度），不再分别拉 status / profiles / models / catalog。
+- **命令只传标识。** 写命令接收 `providerId` 与 `modelId`；模型元数据由宿主在目录同步时校验并固化，页面不传视图对象。
+- **目录刷新即同步模型。** `/models` 每次现取不缓存；`refreshModels` 把远端模型全部并入 `Provider.models`（新增并更新元数据），目录里不再提供的模型保留原位并标注已下线；可用模型由 `models` 与 `disabledModelIds` 黑名单求差集得到，新模型默认可用。
+- **连接变化不清空模型。** 换地址只递增 `connectionRevision`；新目录刷新后继续保留历史模型。
+- **运行时设置是投影。** `OpenAiCompatibleProviderSettings` 由「连接 + 选中模型 + 思考强度」现算；选中模型不在模型集合中即视为未配置，不需要散落的清理逻辑。
 
 ## 关键行为
 
@@ -58,8 +58,8 @@ SharedWorker（每个 origin 一个）
 - **会话订阅归观察租约。** 面板打开会话得到一份租约，切换会话或面板卸载时释放；同一会话的最后一个租约释放后宿主才关闭订阅。会话被删除时租约随删除一并丢弃。
 - **提问只有一次结算。** 宿主持有等待中的 `questions.ask` 请求；页面作答或取消时回应同一请求。运行中止时宿主发送 `question.dismiss`，页面撤销卡片并把该提问结算为取消。
 - **发起页消失即失败。** 页面在 `pagehide` 主动 `detach`；宿主让该页所有未完成调用以 `TARGET_LOST` 失败，运行随之以明确错误结束，不静默挂起。
-- **工具状态只存禁用集合。** `disabledTools` 为空表示全部开启；新增工具默认开启，用户关闭后加入集合。v1 的 `enabledTools` 白名单无法反推全集，升级时按全开重建。
-- **设置迁移只有一次。** 旧 LocalStorage 文档由页面读取后交给宿主导入；宿主发现已有文档就拒绝（`DUPLICATE_REQUEST`），页面随后删除旧键，之后不再读取旧存储。
+- **工具状态只存禁用集合。** `disabledTools` 为空表示全部开启；新增工具默认开启，用户关闭后加入集合。
+- **设置文档只接受当前版本与一条 v7 迁移。** 解析器校验当前版本（8）的完整结构；唯一保留的 v7 迁移会保留 Provider 连接、Key 与网络搜索配置，把旧 `enabledModels` 映射为 `models` 并初始化空黑名单；更早版本或非法文档显式报 `INVALID_PAYLOAD`。不保留 LocalStorage 导入入口。
 
 ## 包边界
 

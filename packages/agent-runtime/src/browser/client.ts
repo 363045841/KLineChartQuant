@@ -16,7 +16,6 @@ import type {
   ProviderAdmin,
   ProviderConnectionDraftInput,
   ProviderConnectionInput,
-  ProviderModelView,
   ProviderReasoningEffort,
 } from '../contracts/provider.js'
 import type {
@@ -31,7 +30,10 @@ import type {
   StartRunInput,
 } from '../contracts/ui.js'
 import { AGENT_UI_PROTOCOL_VERSION } from '../contracts/ui.js'
-import type { WebSearchProviderAdmin } from '../contracts/web-search.js'
+import type {
+  WebSearchProviderAdmin,
+  WebSearchSelection,
+} from '../contracts/web-search.js'
 import {
   AGENT_HOST_PROTOCOL_VERSION,
   type AgentClientRequest,
@@ -331,11 +333,9 @@ export function createAgentHostClient(options: AgentHostClientOptions): AgentHos
       call('provider.create', { name, connection }),
     deleteProvider: (providerId: string) => call('provider.delete', { providerId }),
     saveConnection: (input: ProviderConnectionInput) => call('provider.connection.save', input),
-    refreshCatalog: (providerId: string) => call('provider.catalog', { providerId }),
-    addModel: (providerId: string, model: ProviderModelView) =>
-      call('provider.model.add', { providerId, model }),
-    removeModel: (providerId: string, modelId: string) =>
-      call('provider.model.remove', { providerId, modelId }),
+    refreshModels: (providerId: string) => call('provider.models.refresh', { providerId }),
+    setModelEnabled: (providerId: string, modelId: string, enabled: boolean) =>
+      call('provider.model.setEnabled', { providerId, modelId, enabled }),
     selectModel: (providerId: string, modelId: string) =>
       call('provider.model.select', { providerId, modelId }),
     setReasoningEffort: (effort: ProviderReasoningEffort | undefined) =>
@@ -343,6 +343,8 @@ export function createAgentHostClient(options: AgentHostClientOptions): AgentHos
     readWebSearchProvider: () => call('webSearchProvider.snapshot', undefined),
     saveWebSearchProviderApiKey: (providerId: string, apiKey: string) =>
       call('webSearchProvider.apiKey', { providerId, apiKey }),
+    selectWebSearchProvider: (selection: WebSearchSelection) =>
+      call('webSearchProvider.select', { selection }),
 
     /** 图表工具与宿主工具合并成一份可配置清单。 */
     async listTools(): Promise<AgentToolView[]> {
@@ -370,7 +372,5 @@ export function createAgentHostClient(options: AgentHostClientOptions): AgentHos
       settleQuestion(questionId, { status: 'cancelled' })
       return Promise.resolve()
     },
-
-    importLegacy: (document: unknown) => call('settings.importLegacy', { document }),
   }
 }

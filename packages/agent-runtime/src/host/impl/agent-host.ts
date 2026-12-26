@@ -20,6 +20,7 @@ import type {
   ProviderCatalogView,
   ProviderConnectionDraftInput,
   ProviderConnectionInput,
+  ProviderModelsRefresh,
   ProviderModelView,
   ProviderReasoningEffort,
   ProviderSnapshot,
@@ -35,14 +36,18 @@ import type {
   StartRunInput,
 } from '../../contracts/ui.js'
 import { AGENT_UI_PROTOCOL_VERSION } from '../../contracts/ui.js'
-import type { WebSearchProviderSnapshot } from '../../contracts/web-search.js'
+import {
+  isWebSearchProviderUsable,
+  type WebSearchProviderSnapshot,
+  type WebSearchSelection,
+} from '../../contracts/web-search.js'
 import type { AgentRunPlan, RuntimeToolDefinition, RuntimeToolResult } from '../../pi/types.js'
 import { normalizeProviderBaseUrl } from '../../provider-openai-compatible/http.js'
 import type { OpenAiCompatibleRuntimeSupport } from '../../provider-openai-compatible/runtime.js'
 import { createOpenAiCompatibleRuntimeSupport } from '../../provider-openai-compatible/runtime.js'
-import { createExaWebSearchProvider } from '../../search/impl/exa-web-search-provider.js'
+import { WebSearchService } from '../../search/impl/web-search-service.js'
 import { createWebSearchTool, WEB_SEARCH_TOOL_METADATA } from '../../search/impl/web-search-tool.js'
-import { EXA_WEB_SEARCH_PROVIDER, WEB_SEARCH_PROVIDERS } from '../../search/web-search-providers.js'
+import { findWebSearchProvider } from '../../search/web-search-providers.js'
 import {
   ASK_USER_TOOL_METADATA,
   type AskUserExecutionContext,
@@ -75,6 +80,7 @@ import {
   projectProviderSettings,
   projectProviderSnapshot,
   projectWebSearchProviderSnapshot,
+  projectWebSearchRuntimeSettings,
   requireProvider,
 } from './agent-settings.js'
 import { withModeGate } from './mode-gate.js'
@@ -110,6 +116,7 @@ export class AgentHost {
     read(signal?: AbortSignal): Promise<string | undefined>
   }
   private readonly support: OpenAiCompatibleRuntimeSupport
+  private readonly webSearch: WebSearchService
   private readonly handlers: {
     [K in AgentHostMethodName]: (
       clientId: string,
@@ -141,6 +148,10 @@ export class AgentHost {
       runtime: options.providerRuntime,
       ...(options.diagnostics === undefined ? {} : { diagnostics: options.diagnostics }),
       tools: (input) => this.resolveTools(input),
+    })
+    this.webSearch = new WebSearchService({
+      fetch: this.fetchImplementation,
+      readSettings: async () => projectWebSearchRuntimeSettings(await this.settings.read()),
     })
     this.handlers = this.createHandlers()
   }
@@ -301,11 +312,10 @@ export class AgentHost {
         this.createProvider(params.name, params.connection),
       'provider.delete': async (_clientId, params) => this.deleteProvider(params.providerId),
       'provider.connection.save': async (_clientId, params) => this.saveProvider(params),
-      'provider.catalog': async (_clientId, params) => this.readProviderCatalog(params.providerId),
-      'provider.model.add': async (_clientId, params) =>
-        this.addProviderModel(params.providerId, params.model),
-      'provider.model.remove': async (_clientId, params) =>
-        this.removeProviderModel(params.providerId, params.modelId),
+      'provider.models.refresh': async (_clientId, params) =>
+        this.refreshProviderModels(params.providerId),
+      'provider.model.setEnabled': async (_clientId, params) =>
+        this.setProviderModelEnabled(params.providerId, params.modelId, params.enabled),
       'provider.model.select': async (_clientId, params) =>
         this.selectProviderModel(params.providerId, params.modelId),
       'provider.reasoningEffort': async (_clientId, params) =>
@@ -313,15 +323,12 @@ export class AgentHost {
       'webSearchProvider.snapshot': async () => this.webSearchProviderSnapshot(),
       'webSearchProvider.apiKey': async (_clientId, params) =>
         this.saveWebSearchProviderApiKey(params.providerId, params.apiKey),
+      'webSearchProvider.select': async (_clientId, params) =>
+        this.selectWebSearchProvider(params.selection),
 
       'tools.list': async () => this.listHostTools(),
       'tools.setEnabled': async (_clientId, params) => {
         await this.setToolEnabled(params.name, params.enabled)
-        return undefined
-      },
-
-      'settings.importLegacy': async (_clientId, params) => {
-        await this.settings.importLegacy(params.document)
         return undefined
       },
     }
@@ -401,6 +408,7 @@ export class AgentHost {
   /** 删除会话；宿主随删除一并丢弃该会话的全部租约。 */
   private async deleteSession(sessionId: string): Promise<void> {
     await (await this.runtime()).deleteSession(sessionId)
+    this.webSearch.forgetSession(sessionId)
     const leases = this.sessionLeases.get(sessionId)
     if (!leases) return
     for (const leaseId of [...leases]) {
@@ -481,7 +489,7 @@ export class AgentHost {
     return projectProviderSnapshot(await this.settings.update(change))
   }
 
-  /** 原子新建提供商并保存其连接；新提供商默认没有启用模型。 */
+  /** 原子新建提供商并保存其连接；模型集合在首次目录刷新后填满。 */
   private async createProvider(
     name: string,
     connection: ProviderConnectionDraftInput,
@@ -499,12 +507,13 @@ export class AgentHost {
         apiKey: apiKey ?? '',
         connectionRevision: 1,
         connection: { baseUrl, headers, protocol },
-        enabledModels: [],
+        models: [],
+        disabledModelIds: [],
       })
     })
   }
 
-  /** 删除提供商及其凭据与模型池；选中其模型时同步清空全局选择。 */
+  /** 删除提供商及其凭据与模型；选中其模型时同步清空全局选择。 */
   private async deleteProvider(providerId: string): Promise<ProviderSnapshot> {
     return this.updateProvider((document) => {
       requireProvider(document, providerId)
@@ -513,7 +522,7 @@ export class AgentHost {
     })
   }
 
-  /** 同时保存提供商名称与连接；连接变化时递增连接版本，启用模型保持不动。 */
+  /** 同时保存提供商名称与连接；连接变化时递增连接版本，模型保持不动。 */
   private async saveProvider(input: ProviderConnectionInput): Promise<ProviderSnapshot> {
     const name = normalizeProviderName(input.name)
     const baseUrl = normalizeProviderBaseUrl(input.baseUrl)
@@ -536,48 +545,64 @@ export class AgentHost {
     })
   }
 
-  /** 读取远端可用模型目录；不落盘、不缓存，每次调用都现取。 */
-  private async readProviderCatalog(providerId: string): Promise<ProviderCatalogView> {
-    const document = await this.settings.read()
-    const provider = requireProvider(document, providerId)
-    if (!provider.connection)
+  /** 读取远端模型目录并把全部模型同步到 Provider 模型集合；返回目录与最新快照。 */
+  private async refreshProviderModels(providerId: string): Promise<ProviderModelsRefresh> {
+    const snapshot = await this.settings.read()
+    const provider = requireProvider(snapshot, providerId)
+    if (!provider.connection) {
       throw new AgentRuntimeError(
         AGENT_RUNTIME_ERROR_CODES.PROVIDER_NOT_CONFIGURED,
-        'Save the Provider connection before reading the model catalog.',
+        'Save the Provider connection before refreshing models.',
       )
+    }
     const result = await this.support.catalog.listModels({
       baseUrl: provider.connection.baseUrl,
       ...(provider.apiKey ? { apiKey: provider.apiKey } : {}),
     })
-    return {
+    const catalog: ProviderCatalogView = {
       providerId: provider.id,
       connectionRevision: provider.connectionRevision,
       availableModels: result.models,
     }
-  }
-
-  /** 把一个模型加入该提供商的启用模型集合；元数据由宿主校验后固化。 */
-  private async addProviderModel(
-    providerId: string,
-    model: ProviderModelView,
-  ): Promise<ProviderSnapshot> {
-    const entry = normalizeProviderModel(model)
-    return this.updateProvider((document) => {
-      const provider = requireProvider(document, providerId)
-      const existing = provider.enabledModels.findIndex((item) => item.id === entry.id)
-      if (existing >= 0) provider.enabledModels[existing] = entry
-      else provider.enabledModels.push(entry)
+    const document = await this.settings.update((draft) => {
+      const current = requireProvider(draft, providerId)
+      if (!current.connection || current.connectionRevision !== provider.connectionRevision) {
+        throw new AgentRuntimeError(
+          AGENT_RUNTIME_ERROR_CODES.TARGET_MISMATCH,
+          'The Provider connection changed while refreshing models.',
+        )
+      }
+      for (const [index, model] of result.models.entries()) {
+        const entry = normalizeProviderModel(model, `availableModels[${index}]`)
+        const existing = current.models.findIndex((item) => item.id === entry.id)
+        if (existing >= 0) current.models[existing] = entry
+        else current.models.push(entry)
+      }
     })
+    return { catalog, snapshot: projectProviderSnapshot(document) }
   }
 
-  /** 从启用模型集合移除；若是全局选中模型则一并清空选择。 */
-  private async removeProviderModel(
+  /** 更新模型停用黑名单；停用当前选中模型时同步清空选择。 */
+  private async setProviderModelEnabled(
     providerId: string,
     modelId: string,
+    enabled: boolean,
   ): Promise<ProviderSnapshot> {
     return this.updateProvider((document) => {
       const provider = requireProvider(document, providerId)
-      provider.enabledModels = provider.enabledModels.filter((item) => item.id !== modelId)
+      if (!provider.models.some((item) => item.id === modelId)) {
+        throw new AgentRuntimeError(
+          AGENT_RUNTIME_ERROR_CODES.PROVIDER_MODEL_NOT_FOUND,
+          'The model was not found on this Provider.',
+        )
+      }
+      if (enabled) {
+        provider.disabledModelIds = provider.disabledModelIds.filter((id) => id !== modelId)
+        return
+      }
+      if (!provider.disabledModelIds.includes(modelId)) {
+        provider.disabledModelIds.push(modelId)
+      }
       if (
         document.selectedModel?.providerId === providerId &&
         document.selectedModel.modelId === modelId
@@ -594,11 +619,11 @@ export class AgentHost {
   ): Promise<ProviderSnapshot> {
     return this.updateProvider((document) => {
       const provider = requireProvider(document, providerId)
-      const model = provider.enabledModels.find((item) => item.id === modelId)
-      if (!model)
+      const model = provider.models.find((item) => item.id === modelId)
+      if (!model || provider.disabledModelIds.includes(modelId))
         throw new AgentRuntimeError(
           AGENT_RUNTIME_ERROR_CODES.PROVIDER_MODEL_NOT_FOUND,
-          'The model is not enabled by this Provider.',
+          'The model was not found or is disabled on this Provider.',
         )
       document.selectedModel = {
         providerId,
@@ -622,7 +647,7 @@ export class AgentHost {
           'Select a model before choosing a reasoning effort.',
         )
       const provider = requireProvider(document, selection.providerId)
-      const model = provider.enabledModels.find((item) => item.id === selection.modelId)
+      const model = provider.models.find((item) => item.id === selection.modelId)
       if (!model)
         throw new AgentRuntimeError(
           AGENT_RUNTIME_ERROR_CODES.PROVIDER_MODEL_NOT_FOUND,
@@ -655,7 +680,8 @@ export class AgentHost {
     providerId: string,
     apiKey: string,
   ): Promise<WebSearchProviderSnapshot> {
-    if (!WEB_SEARCH_PROVIDERS.some((provider) => provider.id === providerId)) {
+    const descriptor = findWebSearchProvider(providerId)
+    if (!descriptor) {
       throw new AgentRuntimeError(
         AGENT_RUNTIME_ERROR_CODES.PROVIDER_NOT_CONFIGURED,
         `The web search provider '${providerId}' was not found.`,
@@ -663,10 +689,57 @@ export class AgentHost {
     }
     const trimmed = apiKey.trim()
     const document = await this.settings.update((draft) => {
+      const selection = draft.webSearchSelection
+      if (
+        trimmed.length === 0 &&
+        descriptor.apiKeyRequired &&
+        selection.kind === 'provider' &&
+        selection.providerId === providerId
+      ) {
+        throw new AgentRuntimeError(
+          AGENT_RUNTIME_ERROR_CODES.INVALID_PAYLOAD,
+          `Select another web search provider before clearing the ${descriptor.name} API key.`,
+        )
+      }
       const remaining = draft.webSearchProviders.filter((entry) => entry.id !== providerId)
       draft.webSearchProviders = trimmed
         ? [...remaining, { id: providerId, apiKey: trimmed }]
         : remaining
+    })
+    return projectWebSearchProviderSnapshot(document)
+  }
+
+  /** 切换网络搜索来源选择；需要 Key 的提供商必须先保存 Key。 */
+  private async selectWebSearchProvider(
+    selection: WebSearchSelection,
+  ): Promise<WebSearchProviderSnapshot> {
+    const document = await this.settings.update((draft) => {
+      if (selection.kind === 'any') {
+        draft.webSearchSelection = { kind: 'any' }
+        return
+      }
+      const descriptor = findWebSearchProvider(selection.providerId)
+      if (!descriptor) {
+        throw new AgentRuntimeError(
+          AGENT_RUNTIME_ERROR_CODES.PROVIDER_NOT_CONFIGURED,
+          `The web search provider '${selection.providerId}' was not found.`,
+        )
+      }
+      const apiKey = draft.webSearchProviders
+        .find((entry) => entry.id === selection.providerId)
+        ?.apiKey.trim()
+      if (
+        !isWebSearchProviderUsable({
+          apiKeyRequired: descriptor.apiKeyRequired,
+          apiKeyConfigured: Boolean(apiKey),
+        })
+      ) {
+        throw new AgentRuntimeError(
+          AGENT_RUNTIME_ERROR_CODES.PROVIDER_NOT_CONFIGURED,
+          `Save a ${descriptor.name} API key before selecting it for web search.`,
+        )
+      }
+      draft.webSearchSelection = { kind: 'provider', providerId: selection.providerId }
     })
     return projectWebSearchProviderSnapshot(document)
   }
@@ -719,10 +792,7 @@ export class AgentHost {
       if (!isEnabled(descriptor.name)) continue
       tools.push(this.chartToolDefinition(source.clientId, descriptor))
     }
-    const exaCredential = document.webSearchProviders.find(
-      (entry) => entry.id === EXA_WEB_SEARCH_PROVIDER.id,
-    )
-    for (const tool of this.hostToolDefinitions(source.clientId, exaCredential?.apiKey.trim())) {
+    for (const tool of this.hostToolDefinitions(source.clientId)) {
       if (isEnabled(tool.name)) tools.push(tool)
     }
     return tools.map((tool) => withToolFailureBoundary(withModeGate(tool, input.mode)))
@@ -759,17 +829,9 @@ export class AgentHost {
   }
 
   /** 宿主原生工具：Web 搜索与提问。 */
-  private hostToolDefinitions(
-    clientId: string,
-    webSearchApiKey: string | undefined,
-  ): readonly RuntimeToolDefinition[] {
+  private hostToolDefinitions(clientId: string): readonly RuntimeToolDefinition[] {
     return [
-      createWebSearchTool(
-        createExaWebSearchProvider({
-          ...(webSearchApiKey ? { apiKey: webSearchApiKey } : {}),
-          fetch: this.fetchImplementation,
-        }),
-      ),
+      createWebSearchTool(this.webSearch),
       createAskUserTool({
         request: (request, context) => this.askClient(clientId, request, context),
       }),

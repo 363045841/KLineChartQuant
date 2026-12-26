@@ -10,7 +10,7 @@ import type {
 import type { ProviderAdmin } from './provider.js'
 import type { WebSearchProviderAdmin } from './web-search.js'
 
-export const AGENT_UI_PROTOCOL_VERSION = 8 as const
+export const AGENT_UI_PROTOCOL_VERSION = 10 as const
 
 /** Agent 正文中引用来源的稳定标记边界。 */
 export const AGENT_CITATION_MARKER_PREFIX = '[[cite:'
@@ -318,10 +318,7 @@ export interface AgentBridgeClient {
 export type AgentHostClientApi = Omit<
   AgentBridgeClient,
   'getContextItems' | 'subscribeContextItems'
-> & {
-  /** 把旧版 LocalStorage 设置一次性导入宿主存储。 */
-  importLegacy(document: unknown): Promise<void>
-}
+>
 
 /** 页面消费的完整 Agent 客户端：会话/运行桥 + Provider 与网络搜索管理。 */
 export interface AgentClient extends AgentBridgeClient, ProviderAdmin, WebSearchProviderAdmin {}

@@ -590,7 +590,7 @@ describe('Agent host Provider wiring', () => {
           throw new TypeError('Failed to fetch')
         }),
       })
-      const error = await captureError(pair.client.refreshCatalog('pf_main'))
+      const error = await captureError(pair.client.refreshModels('pf_main'))
       expect(error).toMatchObject({ code: 'PROVIDER_UNAVAILABLE', message })
       expect(diagnostics.some((diagnostic) => diagnostic.phase === 'failure')).toBe(true)
       expect(diagnostics.at(-1)).toMatchObject({

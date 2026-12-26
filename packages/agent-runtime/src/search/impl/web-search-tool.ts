@@ -48,7 +48,7 @@ export function createWebSearchTool(provider: WebSearchProvider): RuntimeToolDef
       try {
         const sources = await provider.search(
           { query: request.query, limit: request.limit ?? DEFAULT_WEB_SEARCH_LIMIT },
-          { signal: context.signal },
+          { signal: context.signal, sessionId: context.sessionId },
         )
         context.signal.throwIfAborted()
         const result = formatWebSearchResult(sources, context.toolCallId)

@@ -9,7 +9,6 @@ import { AGENT_RUNTIME_ERROR_CODES } from '@363045841yyt/klinechart-core'
 import { type AgentHostClient, createAgentHostClient } from '../browser/client.js'
 import type { AgentClientToolHost } from '../browser/types.js'
 import { AgentRuntimeError } from '../contracts/errors.js'
-import type { ProviderAdmin, ProviderSnapshot } from '../contracts/provider.js'
 import { AgentHost } from '../host/impl/agent-host.js'
 import { AgentSettingsStore } from '../host/impl/agent-settings.js'
 import type { AgentClientMessage, AgentHostMessage } from '../host/protocol.js'
@@ -57,7 +56,7 @@ export interface HostClientOptions {
 /** 一套已连接的宿主与页面客户端。 */
 export interface HostClientPair {
   readonly host: AgentHost
-  readonly client: AgentHostClient & ProviderAdmin
+  readonly client: AgentHostClient
   /** 让消息走与生产一致的结构化克隆边界。 */
   readonly storage: AgentSettingsStorage
   /** 模拟宿主发来的消息。 */
@@ -76,7 +75,7 @@ export interface HostClientPair {
 export async function createHostClient(options: HostClientOptions = {}): Promise<HostClientPair> {
   const storage = createMemorySettingsStorage(options.initialSettings ?? null)
   const host = new AgentHost({
-    settings: new AgentSettingsStore(storage, () => `pf_test_${crypto.randomUUID()}`),
+    settings: new AgentSettingsStore(storage),
     createSessions: createMemoryRuntimeSessions,
     providerRuntime: options.providerRuntime ?? 'browser',
     ...(options.diagnostics === undefined ? {} : { diagnostics: options.diagnostics }),
@@ -143,9 +142,10 @@ export function providerSettingsDocument(
   overrides: { models?: readonly { id: string; name: string }[] } = {},
 ): unknown {
   return {
-    version: 6,
+    version: 8,
     revision: 1,
     disabledTools: [],
+    webSearchSelection: { kind: 'any' },
     webSearchProviders: [],
     providers: [
       {
@@ -158,12 +158,13 @@ export function providerSettingsDocument(
           headers: {},
           protocol: 'openai-responses',
         },
-        enabledModels: (overrides.models ?? []).map((model) => ({
+        models: (overrides.models ?? []).map((model) => ({
           id: model.id,
           name: model.name,
           maxOutputTokens: 8_192,
           reasoningEfforts: [],
         })),
+        disabledModelIds: [],
       },
     ],
   }

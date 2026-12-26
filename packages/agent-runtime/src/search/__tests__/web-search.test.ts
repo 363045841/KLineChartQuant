@@ -1,12 +1,28 @@
-// 验证 Exa 网络搜索供应商的 MCP 传输、文本解析、错误分类与运行时工具契约。
+// 验证六个网络搜索提供商的请求契约、结果解析、错误分类与运行时工具契约。
 import { AGENT_RUNTIME_ERROR_CODES } from '@363045841yyt/klinechart-core'
 import { describe, expect, it, vi } from 'vitest'
 
 import { AgentRuntimeError } from '../../contracts/errors.js'
-import { createExaWebSearchProvider } from '../impl/exa-web-search-provider.js'
+import { DEEPSEEK_WEB_SEARCH_PROVIDER } from '../impl/deepseek-web-search-provider.js'
+import { EXA_WEB_SEARCH_PROVIDER } from '../impl/exa-web-search-provider.js'
+import { FIRECRAWL_WEB_SEARCH_PROVIDER } from '../impl/firecrawl-web-search-provider.js'
+import { PARALLEL_WEB_SEARCH_PROVIDER } from '../impl/parallel-web-search-provider.js'
+import { TAVILY_WEB_SEARCH_PROVIDER } from '../impl/tavily-web-search-provider.js'
+import { TINYFISH_WEB_SEARCH_PROVIDER } from '../impl/tinyfish-web-search-provider.js'
 import { createWebSearchTool } from '../impl/web-search-tool.js'
+import type { WebSearchProviderDescriptor, WebSearchSource } from '../types.js'
+import {
+  fireCrawlSuccess,
+  isAgentRuntimeError,
+  jsonResponse,
+  rejectionOf,
+  resultEnvelope,
+  searchContext,
+  sseResponse,
+  textEnvelope,
+} from './web-search-fixtures.js'
 
-const SEARCH_TEXT = [
+const EXA_TEXT = [
   'Title: KLineChart docs',
   'URL: https://example.com/docs',
   'Published: 2026-09-08',
@@ -24,168 +40,403 @@ const SEARCH_TEXT = [
   'Second snippet.',
 ].join('\n')
 
-/** 构造 Exa 托管 MCP 的 SSE 响应。 */
-function sseResponse(payload: unknown, status = 200): Response {
-  return new Response(`event: message\ndata: ${JSON.stringify(payload)}\n\n`, {
-    status,
-    headers: { 'Content-Type': 'text/event-stream' },
-  })
-}
-
-/** 构造 tools/call 成功信封。 */
-function toolEnvelope(text: string, isError = false): unknown {
-  return { jsonrpc: '2.0', id: 1, result: { content: [{ type: 'text', text }], isError } }
-}
-
-/** 判断错误是否带运行时错误契约。 */
-function isAgentRuntimeError(value: unknown): value is AgentRuntimeError {
-  return value instanceof AgentRuntimeError
-}
-
-/** 取一次调用的失败原因；成功则让用例自身失败。 */
-async function rejectionOf(promise: Promise<unknown>): Promise<unknown> {
-  let failure: unknown
-  let resolved = false
-  try {
-    await promise
-    resolved = true
-  } catch (error) {
-    failure = error
-  }
-  if (resolved) throw new Error('Expected the search to fail.')
-  return failure
-}
-
-const searchContext = { signal: new AbortController().signal }
-
-describe('createExaWebSearchProvider', () => {
-  it.each([
-    { name: '免费额度：不带 Key', apiKey: undefined, expectedKey: null },
-    { name: '自有额度：携带 Key', apiKey: 'exa-key', expectedKey: 'exa-key' },
-  ])('$name', async ({ apiKey, expectedKey }) => {
-    const fetch = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) =>
-      sseResponse(toolEnvelope(SEARCH_TEXT)),
-    )
-    const provider = createExaWebSearchProvider({ apiKey, fetch })
-
-    await provider.search({ query: 'KLineChart', limit: 3 }, searchContext)
-
-    expect(fetch).toHaveBeenCalledTimes(1)
-    expect(fetch).toHaveBeenCalledWith(
-      'https://mcp.exa.ai/mcp',
-      expect.objectContaining({
-        method: 'POST',
-        headers: expect.objectContaining({
-          Accept: 'application/json, text/event-stream',
-          'Content-Type': 'application/json',
-        }),
-      }),
-    )
-    const init = fetch.mock.calls[0]?.[1]
-    expect(new Headers(init?.headers).get('x-api-key')).toBe(expectedKey)
-    expect(JSON.parse(String(init?.body))).toEqual({
-      jsonrpc: '2.0',
-      id: 1,
-      method: 'tools/call',
-      params: {
-        name: 'web_search_exa',
-        arguments: { query: 'KLineChart', numResults: 3 },
-      },
-    })
-  })
-
-  it('把文本块解析成标准化来源，未知日期不写入 publishedAt', async () => {
-    const provider = createExaWebSearchProvider({
-      fetch: async () => sseResponse(toolEnvelope(SEARCH_TEXT)),
-    })
-
-    await expect(provider.search({ query: 'KLineChart' }, searchContext)).resolves.toEqual([
+const PARALLEL_RESULT = resultEnvelope({
+  structuredContent: {
+    results: [
       {
-        title: 'KLineChart docs',
-        url: 'https://example.com/docs',
-        snippet: 'Documentation content.',
-        publishedAt: '2026-09-08',
+        url: 'https://example.com/parallel',
+        title: 'Parallel result',
+        publish_date: '2026-01-02T00:00:00Z',
+        excerpts: ['First excerpt', 'Second excerpt'],
       },
-      {
-        title: 'Second result',
-        url: 'https://example.com/second',
-        snippet: 'Second snippet.',
-      },
-    ])
-  })
+    ],
+  },
+})
 
-  it.each([
-    {
-      name: 'Key 无效',
-      response: sseResponse(toolEnvelope('web_search_exa error (401): Invalid API key.', true)),
-      apiKey: 'exa-key',
-      code: 'PROVIDER_AUTHENTICATION',
-      retryable: false,
-      recommendedAction: /replace or clear it/,
-    },
-    {
-      name: '网络受限',
-      response: sseResponse(toolEnvelope('web_search_exa error (403): Forbidden.', true)),
-      apiKey: undefined,
-      code: 'PROVIDER_PERMISSION',
-      retryable: false,
-      recommendedAction: /direct IPv4 connection/,
-    },
-    {
-      name: '免费额度用尽',
-      response: sseResponse(toolEnvelope('web_search_exa error (429): Too many requests.', true)),
-      apiKey: undefined,
-      code: 'PROVIDER_RATE_LIMITED',
-      retryable: false,
-      recommendedAction: /free web search quota is used up/,
-    },
-    {
-      name: '自有额度用尽',
-      response: sseResponse(toolEnvelope('web_search_exa error (429): Too many requests.', true)),
-      apiKey: 'exa-key',
-      code: 'PROVIDER_RATE_LIMITED',
-      retryable: false,
-      recommendedAction: /saved Exa key has no remaining/,
-    },
-    {
-      name: 'JSON-RPC 限流',
-      response: sseResponse({
+const TINYFISH_RESULT = JSON.stringify({
+  results: [{ url: 'https://example.com/tiny', title: 'Tiny result', snippet: 'Tiny snippet' }],
+})
+
+/** 错误分类用例：统一覆盖 REST HTTP 状态与 MCP 工具/协议错误。 */
+interface ErrorClassificationCase {
+  readonly name: string
+  readonly descriptor: WebSearchProviderDescriptor
+  readonly response: () => Response
+  readonly code: string
+  readonly retryable: boolean
+  readonly rawContains?: string
+}
+
+/** 上游响应不可读的格式错误用例。 */
+interface MalformedResponseCase {
+  readonly name: string
+  readonly descriptor: WebSearchProviderDescriptor
+  readonly response: () => Response
+}
+
+const HTTP_ERROR_CASES = [
+  [401, 'PROVIDER_AUTHENTICATION', false],
+  [403, 'PROVIDER_PERMISSION', false],
+  [429, 'PROVIDER_RATE_LIMITED', false],
+  [402, 'PROVIDER_QUOTA_EXCEEDED', false],
+  [432, 'PROVIDER_QUOTA_EXCEEDED', false],
+  [500, 'PROVIDER_UNAVAILABLE', true],
+  [400, 'PROVIDER_ERROR', false],
+] as const
+
+const errorClassificationCases: readonly ErrorClassificationCase[] = [
+  ...HTTP_ERROR_CASES.map(([status, code, retryable]) => ({
+    name: `Tavily HTTP ${status}`,
+    descriptor: TAVILY_WEB_SEARCH_PROVIDER,
+    response: () => jsonResponse({ error: 'upstream failed' }, status),
+    code,
+    retryable,
+    rawContains: 'upstream failed',
+  })),
+  {
+    name: 'Exa Key 无效工具错误',
+    descriptor: EXA_WEB_SEARCH_PROVIDER,
+    response: () =>
+      sseResponse(textEnvelope('web_search_exa error (401): Invalid API key.', true)),
+    code: 'PROVIDER_AUTHENTICATION',
+    retryable: false,
+  },
+  {
+    name: 'Exa 工具级限流',
+    descriptor: EXA_WEB_SEARCH_PROVIDER,
+    response: () =>
+      sseResponse(textEnvelope('web_search_exa error (429): Too many requests.', true)),
+    code: 'PROVIDER_RATE_LIMITED',
+    retryable: false,
+  },
+  {
+    name: 'Exa JSON-RPC 限流',
+    descriptor: EXA_WEB_SEARCH_PROVIDER,
+    response: () =>
+      sseResponse({
         jsonrpc: '2.0',
         id: 1,
         error: { code: -32000, message: "You've hit Exa's free MCP rate limit." },
       }),
+    code: 'PROVIDER_RATE_LIMITED',
+    retryable: false,
+  },
+  {
+    name: 'Exa 工具级额度耗尽',
+    descriptor: EXA_WEB_SEARCH_PROVIDER,
+    response: () =>
+      sseResponse(textEnvelope('web_search_exa error (402): Payment required.', true)),
+    code: 'PROVIDER_QUOTA_EXCEEDED',
+    retryable: false,
+  },
+]
+
+const malformedResponseCases: readonly MalformedResponseCase[] = [
+  {
+    name: 'Exa 响应不是 JSON',
+    descriptor: EXA_WEB_SEARCH_PROVIDER,
+    response: () => new Response('event: message\ndata: not json\n\n', { status: 200 }),
+  },
+  {
+    name: 'Exa 出现结果块标记却无法解析',
+    descriptor: EXA_WEB_SEARCH_PROVIDER,
+    response: () =>
+      sseResponse(textEnvelope('Title: broken block\nHighlights:\nno url here')),
+  },
+  {
+    name: 'Firecrawl JSON 缺少 data.web',
+    descriptor: FIRECRAWL_WEB_SEARCH_PROVIDER,
+    response: () => sseResponse(textEnvelope(JSON.stringify({ success: true, data: {} }))),
+  },
+]
+
+/** 一个提供商的请求与结果归一化用例。 */
+interface ProviderOutputCase {
+  readonly name: string
+  readonly descriptor: WebSearchProviderDescriptor
+  readonly apiKey?: string
+  readonly response: () => Response
+  readonly expectedUrl: string
+  readonly expectedHeaders: Readonly<Record<string, string>>
+  readonly expectedBody: unknown
+  readonly expectedSources: readonly WebSearchSource[]
+}
+
+/** 生成请求断言：校验 URL、关键请求头与可选 JSON 请求体。 */
+function expectRequest(
+  fetch: ReturnType<typeof vi.fn>,
+  expected: {
+    url: string
+    headers?: Readonly<Record<string, string>>
+    body?: unknown
+  },
+): void {
+  const call = fetch.mock.calls[0]
+  if (!call) throw new Error('Expected fetch to be called.')
+  expect(String(call[0])).toBe(expected.url)
+  const init = call[1]
+  if (!init) throw new Error('Expected fetch init.')
+  const headers = new Headers(init.headers)
+  for (const [name, value] of Object.entries(expected.headers ?? {})) {
+    expect(headers.get(name)).toBe(value)
+  }
+  if (expected.body !== undefined) {
+    expect(JSON.parse(String(init.body))).toEqual(expected.body)
+  }
+}
+
+describe('web search provider descriptors', () => {
+  it.each([
+    [EXA_WEB_SEARCH_PROVIDER, 'exa', 'Exa', false],
+    [FIRECRAWL_WEB_SEARCH_PROVIDER, 'firecrawl', 'Firecrawl', false],
+    [PARALLEL_WEB_SEARCH_PROVIDER, 'parallel', 'Parallel', false],
+    [TAVILY_WEB_SEARCH_PROVIDER, 'tavily', 'Tavily', false],
+    [TINYFISH_WEB_SEARCH_PROVIDER, 'tinyfish', 'TinyFish', false],
+    [DEEPSEEK_WEB_SEARCH_PROVIDER, 'deepseek', 'DeepSeek', true],
+  ] as const)('$id 描述符声明正确的能力与 Key 要求', (descriptor, id, name, apiKeyRequired) => {
+    expect(descriptor).toMatchObject({ id, name, apiKeyRequired })
+    expect(descriptor.apiKeyUrl).toMatch(/^https:\/\//)
+  })
+})
+
+describe('web search providers', () => {
+  const cases: readonly ProviderOutputCase[] = [
+    {
+      name: 'Exa 免密钥 SSE 文本块',
+      descriptor: EXA_WEB_SEARCH_PROVIDER,
       apiKey: undefined,
-      code: 'PROVIDER_RATE_LIMITED',
-      retryable: false,
-      recommendedAction: /free web search quota is used up/,
+      response: () => sseResponse(textEnvelope(EXA_TEXT)),
+      expectedUrl: 'https://mcp.exa.ai/mcp',
+      expectedHeaders: {},
+      expectedBody: {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: {
+          name: 'web_search_exa',
+          arguments: { query: 'KLineChart', numResults: 3 },
+        },
+      },
+      expectedSources: [
+        {
+          title: 'KLineChart docs',
+          url: 'https://example.com/docs',
+          snippet: 'Documentation content.',
+          publishedAt: '2026-09-08',
+        },
+        {
+          title: 'Second result',
+          url: 'https://example.com/second',
+          snippet: 'Second snippet.',
+        },
+      ],
     },
     {
-      name: '上游 5xx',
-      response: sseResponse({}, 503),
+      name: 'Exa 带 Key 时放在查询参数',
+      descriptor: EXA_WEB_SEARCH_PROVIDER,
       apiKey: 'exa-key',
-      code: 'PROVIDER_UNAVAILABLE',
-      retryable: true,
-      recommendedAction: /Retry the search/,
+      response: () =>
+        sseResponse(textEnvelope('Title: Exa\nURL: https://example.com/exa\nHighlights:\nExa keyed')),
+      expectedUrl: 'https://mcp.exa.ai/mcp?exaApiKey=exa-key',
+      expectedHeaders: {},
+      expectedBody: undefined,
+      expectedSources: [
+        { title: 'Exa', url: 'https://example.com/exa', snippet: 'Exa keyed' },
+      ],
     },
-  ])('$name 映射为 $code', async ({ response, apiKey, code, retryable, recommendedAction }) => {
-    const provider = createExaWebSearchProvider({
-      apiKey,
-      fetch: async () => response,
-    })
-    const failure = await rejectionOf(provider.search({ query: 'KLineChart' }, searchContext))
+    {
+      name: 'Firecrawl 带 Key 的 MCP 调用与 JSON 文本解析',
+      descriptor: FIRECRAWL_WEB_SEARCH_PROVIDER,
+      apiKey: 'fire-key',
+      response: fireCrawlSuccess,
+      expectedUrl: 'https://mcp.firecrawl.dev/v2/mcp',
+      expectedHeaders: { Authorization: 'Bearer fire-key' },
+      expectedBody: {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name: 'firecrawl_search', arguments: { query: 'KLineChart', limit: 3 } },
+      },
+      expectedSources: [
+        { title: 'Fire result', url: 'https://example.com/fire', snippet: 'Fire snippet' },
+      ],
+    },
+    {
+      name: 'Parallel 带 Key 读取 structuredContent',
+      descriptor: PARALLEL_WEB_SEARCH_PROVIDER,
+      apiKey: 'parallel-key',
+      response: () => sseResponse(PARALLEL_RESULT),
+      expectedUrl: 'https://search.parallel.ai/mcp',
+      expectedHeaders: { Authorization: 'Bearer parallel-key' },
+      expectedBody: {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: {
+          name: 'web_search',
+          arguments: { objective: 'KLineChart', search_queries: ['KLineChart'] },
+        },
+      },
+      expectedSources: [
+        {
+          title: 'Parallel result',
+          url: 'https://example.com/parallel',
+          snippet: 'First excerpt\n\nSecond excerpt',
+          publishedAt: '2026-01-02T00:00:00Z',
+        },
+      ],
+    },
+    {
+      name: 'Tavily 免密钥使用 keyless 头',
+      descriptor: TAVILY_WEB_SEARCH_PROVIDER,
+      apiKey: undefined,
+      response: () =>
+        jsonResponse({
+          results: [
+            { title: 'Tavily result', url: 'https://example.com/tavily', content: 'Tavily snippet' },
+          ],
+        }),
+      expectedUrl: 'https://api.tavily.com/search',
+      expectedHeaders: { 'X-Tavily-Access-Mode': 'keyless' },
+      expectedBody: {
+        query: 'KLineChart',
+        search_depth: 'basic',
+        chunks_per_source: 3,
+        max_results: 3,
+      },
+      expectedSources: [
+        { title: 'Tavily result', url: 'https://example.com/tavily', snippet: 'Tavily snippet' },
+      ],
+    },
+    {
+      name: 'TinyFish 免密钥 MCP 调用',
+      descriptor: TINYFISH_WEB_SEARCH_PROVIDER,
+      apiKey: undefined,
+      response: () => sseResponse(textEnvelope(TINYFISH_RESULT)),
+      expectedUrl: 'https://agent.tinyfish.ai/mcp',
+      expectedHeaders: { 'X-TinyFish-Access-Mode': 'keyless' },
+      expectedBody: {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name: 'search', arguments: { query: 'KLineChart' } },
+      },
+      expectedSources: [
+        { title: 'Tiny result', url: 'https://example.com/tiny', snippet: 'Tiny snippet' },
+      ],
+    },
+    {
+      name: 'DeepSeek 搜索使用 Bearer Key 与 summary 摘要',
+      descriptor: DEEPSEEK_WEB_SEARCH_PROVIDER,
+      apiKey: 'ds-key',
+      response: () =>
+        jsonResponse({
+          type: 'text',
+          results: [
+            {
+              title: 'DeepSeek result',
+              url: 'https://example.com/deepseek',
+              snippet: 'Short snippet',
+              summary: 'Long summary for the model',
+              content: '',
+              date: '2026-06-01T08:00:00+08:00',
+            },
+          ],
+        }),
+      expectedUrl: 'https://api.deepseek.com/v1/tools/search',
+      expectedHeaders: { Authorization: 'Bearer ds-key' },
+      expectedBody: {
+        type: 'text',
+        query: 'KLineChart',
+        count: 3,
+        need_content: false,
+      },
+      expectedSources: [
+        {
+          title: 'DeepSeek result',
+          url: 'https://example.com/deepseek',
+          snippet: 'Long summary for the model',
+          publishedAt: '2026-06-01T08:00:00+08:00',
+        },
+      ],
+    },
+  ]
 
-    if (!isAgentRuntimeError(failure)) throw new Error('Expected an AgentRuntimeError.')
-    expect(failure.code).toBe(code)
-    expect(failure.retryable).toBe(retryable)
-    expect(failure.recommendedAction).toMatch(recommendedAction)
+  it.each(cases)('$name', async (testCase) => {
+    const fetch = vi.fn(async () => testCase.response())
+    const provider = testCase.descriptor.create({
+      fetch,
+      ...(testCase.apiKey === undefined ? {} : { apiKey: testCase.apiKey }),
+    })
+
+    await expect(provider.search({ query: 'KLineChart', limit: 3 }, searchContext)).resolves.toEqual(
+      testCase.expectedSources,
+    )
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expectRequest(fetch, {
+      url: testCase.expectedUrl,
+      ...(testCase.expectedHeaders === undefined
+        ? {}
+        : { headers: testCase.expectedHeaders }),
+      ...(testCase.expectedBody === undefined ? {} : { body: testCase.expectedBody }),
+    })
   })
 
-  it('无法解析的响应报格式错误，不伪造结果', async () => {
-    const provider = createExaWebSearchProvider({
-      fetch: async () => new Response('event: message\ndata: not json\n\n', { status: 200 }),
+  it('TinyFish 带 Key 时先 initialize 握手再带会话调用', async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(
+        sseResponse(resultEnvelope({}), 200, { 'Mcp-Session-Id': 'session-1' }),
+      )
+      .mockResolvedValueOnce(new Response('', { status: 202 }))
+      .mockResolvedValueOnce(sseResponse(textEnvelope(TINYFISH_RESULT)))
+    const provider = TINYFISH_WEB_SEARCH_PROVIDER.create({ apiKey: 'tiny-key', fetch })
+
+    await expect(provider.search({ query: 'KLineChart' }, searchContext)).resolves.toEqual([
+      { title: 'Tiny result', url: 'https://example.com/tiny', snippet: 'Tiny snippet' },
+    ])
+    expect(fetch).toHaveBeenCalledTimes(3)
+    const first = fetch.mock.calls[0]
+    const second = fetch.mock.calls[1]
+    const third = fetch.mock.calls[2]
+    if (!first || !second || !third) throw new Error('Expected three TinyFish requests.')
+    expect(new Headers(first[1]?.headers).get('X-API-Key')).toBe('tiny-key')
+    expect(JSON.parse(String(first[1]?.body))).toMatchObject({ method: 'initialize' })
+    expect(new Headers(second[1]?.headers).get('Mcp-Session-Id')).toBe('session-1')
+    expect(JSON.parse(String(second[1]?.body))).toMatchObject({
+      method: 'notifications/initialized',
+    })
+    expect(new Headers(third[1]?.headers).get('Mcp-Session-Id')).toBe('session-1')
+  })
+
+  it('DeepSeek 缺少 Key 时显式报未配置且不发请求', async () => {
+    const fetch = vi.fn(async () => jsonResponse({}))
+    const provider = DEEPSEEK_WEB_SEARCH_PROVIDER.create({ fetch })
+
+    const failure = await rejectionOf(provider.search({ query: 'KLineChart' }, searchContext))
+    if (!isAgentRuntimeError(failure)) throw new Error('Expected an AgentRuntimeError.')
+    expect(failure.code).toBe('PROVIDER_NOT_CONFIGURED')
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it.each(errorClassificationCases)('$name 映射为 $code', async (testCase) => {
+    const provider = testCase.descriptor.create({
+      fetch: async () => testCase.response(),
     })
     const failure = await rejectionOf(provider.search({ query: 'KLineChart' }, searchContext))
+    if (!isAgentRuntimeError(failure)) throw new Error('Expected an AgentRuntimeError.')
+    expect(failure.code).toBe(testCase.code)
+    expect(failure.retryable).toBe(testCase.retryable)
+    if (testCase.rawContains !== undefined) {
+      expect(failure.raw).toContain(testCase.rawContains)
+    }
+  })
 
+  it.each(malformedResponseCases)('$name 时报格式错误，不伪造结果', async (testCase) => {
+    const provider = testCase.descriptor.create({
+      fetch: async () => testCase.response(),
+    })
+    const failure = await rejectionOf(provider.search({ query: 'KLineChart' }, searchContext))
     if (!isAgentRuntimeError(failure)) throw new Error('Expected an AgentRuntimeError.')
     expect(failure).toMatchObject({
       code: 'PROVIDER_MALFORMED_RESPONSE',
@@ -193,21 +444,10 @@ describe('createExaWebSearchProvider', () => {
     })
   })
 
-  it('出现结果块标记却解析不出结果时按格式错误处理', async () => {
-    const provider = createExaWebSearchProvider({
-      fetch: async () => sseResponse(toolEnvelope('Title: broken block\nHighlights:\nno url here')),
-    })
-    const failure = await rejectionOf(provider.search({ query: 'KLineChart' }, searchContext))
-
-    if (!isAgentRuntimeError(failure)) throw new Error('Expected an AgentRuntimeError.')
-    expect(failure.code).toBe('PROVIDER_MALFORMED_RESPONSE')
-  })
-
   it('上游明确没有结果时返回空列表', async () => {
-    const provider = createExaWebSearchProvider({
-      fetch: async () => sseResponse(toolEnvelope('No results found.')),
+    const provider = EXA_WEB_SEARCH_PROVIDER.create({
+      fetch: async () => sseResponse(textEnvelope('No results found.')),
     })
-
     await expect(provider.search({ query: 'KLineChart' }, searchContext)).resolves.toEqual([])
   })
 })
@@ -231,7 +471,10 @@ describe('createWebSearchTool', () => {
 
     expect(search).toHaveBeenCalledWith(
       { query: 'example', limit: 5 },
-      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+      expect.objectContaining({
+        signal: expect.any(AbortSignal),
+        sessionId: 'session-1',
+      }),
     )
     expect(result).toMatchObject({
       summary: 'Found 1 web results.',
@@ -253,10 +496,10 @@ describe('createWebSearchTool', () => {
   it('已知错误走统一失败信封，正文与 failure 同源', async () => {
     const error = new AgentRuntimeError(
       AGENT_RUNTIME_ERROR_CODES.PROVIDER_RATE_LIMITED,
-      'The free Exa web search quota is exhausted.',
+      'The web search provider is rate limited.',
       {
         retryable: false,
-        recommendedAction: 'Tell the user to save an Exa API key in Agent settings.',
+        recommendedAction: 'Wait before retrying, or switch to another provider.',
       },
     )
     const tool = createWebSearchTool({
