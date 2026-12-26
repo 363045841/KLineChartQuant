@@ -3,7 +3,11 @@
   ready 表单由独立子组件消费完整状态，组件只按 phase 判别联合渲染状态行。
 -->
 <template>
-  <div class="source-network" role="group" :aria-label="`${connectionTitle} 网络代理`">
+  <div
+    class="source-network settings-scope"
+    role="group"
+    :aria-label="`${connectionTitle} 网络代理`"
+  >
     <ConnectorNetworkForm
       v-if="network && network.phase === 'ready'"
       :ready="network"
@@ -43,7 +47,6 @@
   import './connector-network.css'
 
   import '@vue-src/components/settings/impl/settings-list.css'
-  import '@vue-src/components/common/menu/selection-menu.css'
 
   import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import { useConnectorNetworkSettings } from '@vue-src/composables/market/useConnectorNetworkSettings.js'
@@ -98,7 +101,7 @@
   .source-network {
     display: flex;
     flex-direction: column;
-    gap: var(--settings-stack-gap, var(--klc-space-8, 8px));
+    gap: var(--settings-stack-gap);
     min-width: 0;
   }
 </style>

@@ -1,7 +1,13 @@
 <!-- 显示与配色页的配色编辑区：按明暗主题切换颜色预设，不再折叠隐藏。 -->
 <template>
   <div class="settings-page">
-    <BaseTabs v-model="editingTheme" :tabs="themes" aria-label="配色主题" />
+    <SettingsRow label="主题">
+      <BaseSegmentedControl
+        v-model="editingTheme"
+        :options="THEME_OPTIONS"
+        aria-label="配色主题"
+      />
+    </SettingsRow>
     <ColorPresetPanel
       ref="colors"
       :color-preset-settings="settings.colorPresetSettings"
@@ -18,15 +24,16 @@
   import type { ChartSettings } from '@363045841yyt/klinechart-core/config'
   import ColorPresetPanel from '@vue-src/components/color/impl/ColorPresetPanel.vue'
   import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
-  import BaseTabs from '@vue-src/components/common/tabs/BaseTabs.vue'
+  import BaseSegmentedControl from '@vue-src/components/common/form/BaseSegmentedControl.vue'
   import '@vue-src/components/settings/impl/settings-page.css'
   import { ref, useTemplateRef } from 'vue'
+  import SettingsRow from './SettingsRow.vue'
 
   const props = defineProps<{ settings: ChartSettings; theme: ColorPresetThemeName }>()
   const emit = defineEmits<{ colors: [value: ColorPresetSettings] }>()
-  const themes: readonly { id: ColorPresetThemeName; label: string }[] = [
-    { id: 'light', label: '浅色' },
-    { id: 'dark', label: '深色' },
+  const THEME_OPTIONS: readonly { value: ColorPresetThemeName; label: string }[] = [
+    { value: 'light', label: '浅色' },
+    { value: 'dark', label: '深色' },
   ]
   const editingTheme = ref<ColorPresetThemeName>(props.theme)
   const colors = useTemplateRef<InstanceType<typeof ColorPresetPanel>>('colors')

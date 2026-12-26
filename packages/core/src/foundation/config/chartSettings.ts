@@ -210,7 +210,7 @@ export const DEFAULT_SETTINGS = [
   },
   {
     path: 'footprintTextMode',
-    label: '文字模式',
+    label: '模式',
     kind: 'select',
     group: 'footprint',
     default: FOOTPRINT_TEXT_MODES.BidAsk,

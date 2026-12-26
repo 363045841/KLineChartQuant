@@ -8,10 +8,7 @@
       <span class="shortcut-settings__icon">
         <component :is="icon" v-if="icon" aria-hidden="true" />
       </span>
-      <span class="list-text">
-        <span class="settings-list__title">{{ title.zh }}</span>
-        <span class="settings-list__description">{{ title.en }}</span>
-      </span>
+      <span class="settings-list__title">{{ title.zh }}</span>
     </div>
 
     <button
@@ -44,8 +41,6 @@
 </template>
 
 <script setup lang="ts">
-  import '@vue-src/components/common/list-text.css'
-
   import type { CommandTitle } from '@363045841yyt/klinechart-core'
   import ShortcutKeys from '@vue-src/components/common/ShortcutKeys.vue'
   import { IconX as IconTablerX } from '@vue-src/icons/index.js'

@@ -16,16 +16,12 @@
         fill
         trigger-variant="field"
         :trigger-id="controlAttrs.id"
+        :trigger-value="protocolLabel"
         :label="text.apiProtocol"
         :groups="protocolGroups"
         :tooltip="false"
         @select="onProtocolSelect"
-      >
-        <template #trigger>
-          <span class="selection-menu__value">{{ protocolLabel }}</span>
-          <IconChevronDown class="selection-menu__chevron" aria-hidden="true" />
-        </template>
-      </DropMenu>
+      />
     </BaseField>
 
     <BaseField :label="text.baseUrl" v-slot="{ controlAttrs }">
@@ -92,7 +88,6 @@
 
 <script setup lang="ts">
   import '@vue-src/components/common/form/form-label.css'
-  import '@vue-src/components/common/menu/selection-menu.css'
 
   import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
@@ -104,7 +99,7 @@
     type ProviderApiProtocol,
   } from '@vue-src/features/agent/agent-contracts.js'
   import { type AgentLocale, getAgentCopy } from '@vue-src/features/agent/agent-copy/index.js'
-  import { IconChevronDown, IconX } from '@vue-src/icons/index.js'
+  import { IconX } from '@vue-src/icons/index.js'
   import { computed } from 'vue'
   import { type ProviderConnectionFormDraft, providerProtocolLabel } from './types.js'
 
@@ -140,13 +135,13 @@
 <style scoped>
   .provider-fields {
     display: grid;
-    gap: var(--settings-stack-gap, var(--klc-space-8, 8px));
+    gap: var(--settings-stack-gap);
     min-inline-size: 0;
   }
 
   .provider-fields__headers {
     display: grid;
-    gap: var(--settings-stack-gap, var(--klc-space-8, 8px));
+    gap: var(--settings-stack-gap);
     min-inline-size: 0;
   }
 

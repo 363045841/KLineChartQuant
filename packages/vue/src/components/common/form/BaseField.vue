@@ -32,7 +32,7 @@
   .base-field {
     display: flex;
     flex-direction: column;
-    gap: var(--settings-stack-gap, var(--klc-space-8, 8px));
+    gap: var(--settings-stack-gap);
     min-width: 0;
   }
 

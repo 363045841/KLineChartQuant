@@ -1,7 +1,7 @@
 <!--
   下拉菜单：触发器 + 受控面板。
   开关状态与焦点意图由自身持有，面板只按 open 渲染、把关闭意图回传；
-  触发按钮就是真实控件，不再额外包一层布局容器，class/style 等属性直接落到按钮上。
+  触发器变体与选中值外观由菜单原语统一提供，调用方不再拼接值文本与箭头。
 -->
 <template>
   <BaseTooltip
@@ -15,7 +15,16 @@
       :label="label"
       :disabled="disabled"
     >
-      <slot name="trigger" :open="open">{{ label }}</slot>
+      <template v-if="$slots.trigger">
+        <slot name="trigger" :open="open" />
+      </template>
+      <template v-else-if="triggerValue !== undefined">
+        <slot name="trigger-leading" :open="open" />
+        <span class="drop-menu__trigger-value">{{ triggerValue }}</span>
+        <slot name="trigger-trailing" :open="open" />
+        <IconChevronDown class="drop-menu__trigger-chevron" aria-hidden="true" />
+      </template>
+      <template v-else>{{ label }}</template>
     </ControlTrigger>
   </BaseTooltip>
   <MenuSurface
@@ -51,8 +60,11 @@
 </template>
 
 <script setup lang="ts">
+  import './drop-menu.css'
+
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
   import type { TooltipPlacement } from '@vue-src/composables/ui/useTooltip.js'
+  import { IconChevronDown } from '@vue-src/icons/index.js'
   import { computed, useAttrs, useTemplateRef } from 'vue'
   import ControlTrigger from './ControlTrigger.vue'
   import type { DropMenuGroup, MenuPopupSemantics } from './dropMenuTypes.js'
@@ -71,8 +83,10 @@
       semantics?: MenuPopupSemantics
       disabled?: boolean
       triggerSize?: 'sm'
-      /** 触发器外观：field 用于表单里的字段，默认是工具栏文字触发器。 */
-      triggerVariant?: 'default' | 'field'
+      /** 触发器外观：field 用于表单字段，select 用于紧凑单选，默认是工具栏按钮。 */
+      triggerVariant?: 'default' | 'field' | 'select'
+      /** 选中值展示文本；提供时由菜单统一渲染值文本与展开箭头。 */
+      triggerValue?: string
       /** 触发按钮 id；表单可见标签用它建立关联。 */
       triggerId?: string
       /** 菜单相对触发按钮的弹出方向。 */
@@ -91,6 +105,7 @@
       fill?: boolean
     }>(),
     {
+      triggerValue: undefined,
       tooltipPlacement: 'top',
       tooltip: true,
       density: 'compact',
@@ -121,6 +136,7 @@
       {
         'control-button--sm': props.triggerSize === 'sm',
         'control-button--field': props.triggerVariant === 'field',
+        'drop-menu__trigger--select': props.triggerVariant === 'select',
         'control-button--fill': props.fill,
       },
     ],

@@ -67,7 +67,7 @@ const pageGroups: Readonly<Record<ChartSettingsPage, readonly SettingsFieldGroup
     },
     {
       id: 'text',
-      label: '文字',
+      label: '显示',
       fields: ['footprintTextMode'],
     },
   ],

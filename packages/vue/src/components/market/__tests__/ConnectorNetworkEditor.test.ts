@@ -33,12 +33,25 @@ async function selectScheme(wrapper: VueWrapper, label: string): Promise<void> {
   await flushPromises()
 }
 
+const MODE_LABELS: Readonly<Record<string, string>> = {
+  direct: '直连',
+  environment: '环境变量',
+  manual: '代理服务器',
+}
+
+/** 按模式 id 找到分段控件中的对应按钮。 */
+function modeButton(wrapper: VueWrapper, mode: string) {
+  return wrapper
+    .findAll('[aria-label$="代理模式"] button')
+    .find((button) => button.text() === MODE_LABELS[mode])
+}
+
 /** 返回当前选中的代理模式；无选中项返回空串。 */
 function activeMode(wrapper: VueWrapper): string {
   const active = wrapper
-    .findAll('[data-network-mode]')
+    .findAll('[aria-label$="代理模式"] button')
     .find((button) => button.attributes('aria-pressed') === 'true')
-  return active?.attributes('data-network-mode') ?? ''
+  return Object.entries(MODE_LABELS).find(([, label]) => label === active?.text())?.[0] ?? ''
 }
 
 /** 按按钮文案查找按钮。 */
@@ -175,7 +188,7 @@ describe('ConnectorNetworkEditor', () => {
     await flushPromises()
     expect(buttonByText(wrapper, '保存')?.attributes('disabled')).toBeDefined()
 
-    await wrapper.get('[data-network-mode="manual"]').trigger('click')
+    await modeButton(wrapper, 'manual')?.trigger('click')
     await selectScheme(wrapper, 'SOCKS5')
     await wrapper.get('input[aria-label$="代理服务器"]').setValue('127.0.0.1')
     await wrapper.get('input[aria-label$="代理端口"]').setValue('7890')
@@ -269,7 +282,7 @@ describe('ConnectorNetworkEditor', () => {
     const { context, wrapper } = setup(networkClient({ read }))
     await flushPromises()
     expect(wrapper.text()).toContain('此连接器不提供代理设置')
-    expect(wrapper.find('[data-network-mode]').exists()).toBe(false)
+    expect(wrapper.find('[aria-label$="代理模式"]').exists()).toBe(false)
     wrapper.unmount()
     context.dispose()
   })
@@ -312,7 +325,7 @@ describe('ConnectorNetworkEditor', () => {
       })
       const { context, wrapper } = setup(network)
       await flushPromises()
-      if (action === 'save') await wrapper.get('[data-network-mode="environment"]').trigger('click')
+      if (action === 'save') await modeButton(wrapper, 'environment')?.trigger('click')
       await buttonByText(wrapper, action === 'save' ? '保存' : '测试连通性')?.trigger('click')
       await flushPromises()
       expect(wrapper.text()).toContain('连接器未连接')

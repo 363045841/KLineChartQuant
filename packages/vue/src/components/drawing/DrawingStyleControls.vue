@@ -7,40 +7,29 @@
   <DropMenu
     v-if="canEdit('strokeWidth')"
     label="线宽"
+    :trigger-value="`${currentWidth}px`"
     :groups="widthGroups"
     trigger-size="sm"
     @select="(_groupId, value) => onWidthChange(Number(value))"
-  >
-    <template #trigger>
-      <span class="selection-menu__value">{{ currentWidth }}px</span>
-      <IconChevronDown class="selection-menu__chevron" aria-hidden="true" />
-    </template>
-  </DropMenu>
+  />
 
   <DropMenu
     v-if="canEdit('strokeStyle')"
     label="线型"
+    :trigger-value="selectedStyleLabel"
     :groups="styleGroups"
     trigger-size="sm"
     @select="selectLineStyle"
-  >
-    <template #trigger>
-      <span class="selection-menu__value">{{ selectedStyleLabel }}</span>
-      <IconChevronDown class="selection-menu__chevron" aria-hidden="true" />
-    </template>
-  </DropMenu>
+  />
 </template>
 
 <script setup lang="ts">
-  import '@vue-src/components/common/menu/selection-menu.css'
-
   import { DEFAULT_DRAWING_STROKE_WIDTH } from '@363045841yyt/klinechart-core'
   import type { DrawingObject, DrawingStyle } from '@363045841yyt/klinechart-core/controllers'
   import { DRAWING_LINE_STYLE_OPTIONS } from '@363045841yyt/klinechart-core/engine/drawing'
   import ColorPicker from '@vue-src/components/color/impl/ColorPicker.vue'
   import DropMenu, { type DropMenuGroup } from '@vue-src/components/common/menu/DropMenu.vue'
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
-  import { IconChevronDown } from '@vue-src/icons/index.js'
   import { computed } from 'vue'
 
   const props = defineProps<{

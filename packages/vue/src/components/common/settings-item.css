@@ -1,10 +1,10 @@
-/* 设置行、字段包装与字段编辑器布局：基础文字契约由 settings-page.css 统一提供。 */
-/* 设置字段包装：只负责统一的单行设置高度与内容居中，多行区块由内容自然撑高。 */
+/* 设置行、字段与区块的唯一共享布局原语；共享 Token 由 settings-tokens.css 统一声明。 */
+@import "../settings/impl/settings-tokens.css";
 .settings-field {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: center;
-  min-block-size: var(--settings-row-block-size, var(--klc-density-default, 32px));
+  min-block-size: var(--settings-row-block-size);
   min-inline-size: 0;
 }
 
@@ -13,33 +13,38 @@
   opacity: 0.55;
 }
 
-/* 单行设置：固定标签列 + 紧跟其后的控制列，控件不再被推到行尾。 */
+/* 单行设置：固定标签列 + 右对齐共享控件槽位。 */
 .settings-item {
   box-sizing: border-box;
   display: grid;
-  grid-template-columns: var(--settings-label-width, 120px) minmax(0, 1fr);
+  grid-template-columns: var(--settings-label-inline-size) minmax(0, 1fr);
   align-items: center;
-  column-gap: var(--klc-space-12, 12px);
-  min-block-size: var(--settings-row-block-size, var(--klc-density-default, 32px));
+  column-gap: var(--klc-space-12);
+  min-block-size: var(--settings-row-block-size);
   padding-block: 0;
-  border-radius: var(--klc-radius-sm, 6px);
+  border-radius: var(--klc-radius-sm);
   font: inherit;
   color: inherit;
 }
 
+/*
+ * 控件槽位紧邻标签列并统一右对齐：最小宽度不让控件贴到整行最右侧，超宽内容按自身宽度撑开。
+ * 设置行内输入框通过 form-control 变量收敛为紧凑宽度；表单字段（BaseField）不进入该上下文，
+ * 继续使用 BaseInput 默认的全宽契约。
+ */
 .settings-item__control {
+  --form-control-inline-size: var(--settings-inline-input-inline-size);
+  --form-control-flex: 0 0 auto;
+  --form-control-padding-inline: var(--klc-space-8);
+
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-start;
-  min-inline-size: 0;
-}
-
-/* 下拉触发按钮按文本自适应宽度，并在统一槽位内贴齐右边界。 */
-.settings-item__control:has(.selection-menu) {
-  inline-size: 120px;
-  max-inline-size: 100%;
   justify-content: flex-end;
+  inline-size: fit-content;
+  min-inline-size: min(var(--settings-control-slot-inline-size), 100%);
+  max-inline-size: 100%;
+  justify-self: start;
 }
 
 /* 区块字段：标题独占一行，编辑器占满下一行；内部可以再放普通设置行。 */
@@ -48,7 +53,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
-  gap: var(--settings-stack-gap, var(--klc-space-8, 8px));
+  gap: var(--settings-stack-gap);
 }
 
 .settings-section__body {
@@ -56,110 +61,7 @@
 }
 
 .settings-mixed {
-  margin-inline-start: var(--klc-space-4, 4px);
-  font-size: var(--klc-text-copy-12-font-size, 12px);
+  margin-inline-start: var(--klc-space-4);
+  font-size: var(--klc-text-copy-12-font-size);
   color: var(--klc-color-ui-muted);
-}
-
-/* 预设动作：一排紧凑胶囊，当前命中的预设由 aria-pressed 高亮。 */
-.settings-presets {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--klc-space-4, 4px);
-  min-inline-size: 0;
-}
-
-/* 档位列表：cells 为两列紧凑网格，rows 为逐行全宽编辑。 */
-.level-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--settings-stack-gap, var(--klc-space-8, 8px));
-  min-inline-size: 0;
-}
-
-.level-list--cells {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--klc-space-4, 4px) var(--klc-space-12, 12px);
-}
-
-.level-row {
-  display: flex;
-  align-items: center;
-  gap: var(--klc-space-4, 4px);
-  min-inline-size: 0;
-}
-
-.level-list--rows .level-row {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) 90px auto;
-  gap: var(--klc-space-8, 8px);
-}
-
-.level-row__label {
-  min-inline-size: 0;
-}
-
-/* 比例格宽度由布局决定，覆盖数字控件自己的 120px 默认宽度。 */
-.level-row .level-row__ratio {
-  width: 100%;
-}
-
-.level-list--cells .level-row__ratio {
-  flex: 0 0 76px;
-  width: 76px;
-}
-
-/* 标签编辑器：目标、文本、位置三行共用设置行。 */
-.labels-field,
-.points-field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--settings-stack-gap, var(--klc-space-8, 8px));
-  min-inline-size: 0;
-}
-
-/* 周期可见性：模式下拉与参考周期并排一行。 */
-.timeframe-field {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: var(--klc-space-8, 8px);
-  min-inline-size: 0;
-}
-
-.timeframe-field__mode {
-  flex: 1;
-  min-inline-size: 120px;
-}
-
-.labels-field__text {
-  width: 100%;
-}
-
-/* 坐标：锚点序号 + 价格 + 时间；所有单元格允许缩小，避免 datetime-local 撑破弹窗。 */
-.points-row {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.2fr);
-  align-items: center;
-  gap: var(--klc-space-8, 8px);
-  min-inline-size: 0;
-}
-
-.points-row__index {
-  color: var(--klc-color-ui-muted);
-}
-
-.points-row__cell .form-control {
-  min-inline-size: 0;
-}
-
-/* 价格格跟随网格列宽，不保留数字控件的固定宽度。 */
-.points-row .settings-number {
-  width: 100%;
-}
-
-.timeframe-field__period {
-  flex: 1;
-  min-inline-size: 100px;
 }

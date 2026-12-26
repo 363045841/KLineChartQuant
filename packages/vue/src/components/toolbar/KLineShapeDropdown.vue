@@ -1,24 +1,26 @@
 <!-- K 线形态与筹码轮廓选择：触发器与菜单项均以原生 18×18 KCQ Hairline Precision 图标领航，状态与文案复用 Core 设置定义。 -->
 <template>
-  <DropMenu :label="settingLabel" :groups="groups" tooltip-placement="bottom" @select="select">
-    <template #trigger>
+  <DropMenu
+    :label="settingLabel"
+    :trigger-value="selectedLabel"
+    :groups="groups"
+    tooltip-placement="bottom"
+    @select="select"
+  >
+    <template #trigger-leading>
       <component :is="selectedIcon" class="kline-shape-glyph" aria-hidden="true" />
-      <span class="selection-menu__value">{{ selectedLabel }}</span>
-      <BaseChip v-if="volumeProfileMode && volumeProfileMode !== 'off'">
-        {{ volumeProfileMode.toUpperCase() }}
-      </BaseChip>
-      <IconChevronDown class="selection-menu__chevron" aria-hidden="true" />
+    </template>
+    <template v-if="volumeProfileMode && volumeProfileMode !== 'off'" #trigger-trailing>
+      <BaseChip>{{ volumeProfileMode.toUpperCase() }}</BaseChip>
     </template>
   </DropMenu>
 </template>
 
 <script setup lang="ts">
-  import '@vue-src/components/common/menu/selection-menu.css'
-
   import { type ChartSettings, DEFAULT_SETTINGS } from '@363045841yyt/klinechart-core/config'
   import BaseChip from '@vue-src/components/common/BaseChip.vue'
   import DropMenu, { type DropMenuGroup } from '@vue-src/components/common/menu/DropMenu.vue'
-  import { getKlcIconComponent, IconCandlestick, IconChevronDown } from '@vue-src/icons/index.js'
+  import { getKlcIconComponent, IconCandlestick } from '@vue-src/icons/index.js'
   import { computed } from 'vue'
 
   type KLineShape = NonNullable<ChartSettings['klineShape']>

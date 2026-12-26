@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'vue'
+import { OVERLAY_VIEWPORT_INSET } from './overlayGeometry.js'
 import type { AnchoredPlacement } from './types.js'
 
 type FloatingBackend = Pick<
@@ -23,8 +24,6 @@ interface FloatingPositionOptions {
   apply(style: CSSProperties): void
   onError(error: unknown): void
 }
-
-const VIEWPORT_PADDING = 8
 
 /** 显式方向落到 floating-ui 的同侧；row 对齐由 align 决定（菜单贴起点，提示居中）。 */
 const FLOATING_PLACEMENT = {
@@ -72,11 +71,11 @@ export async function startFloatingPosition(
           middleware: [
             backend.offset(options.offset),
             options.placement === 'auto' || options.flip
-              ? backend.flip({ padding: VIEWPORT_PADDING })
+              ? backend.flip({ padding: OVERLAY_VIEWPORT_INSET })
               : undefined,
-            backend.shift({ padding: VIEWPORT_PADDING }),
+            backend.shift({ padding: OVERLAY_VIEWPORT_INSET }),
             backend.size({
-              padding: VIEWPORT_PADDING,
+              padding: OVERLAY_VIEWPORT_INSET,
               apply({ availableHeight, rects }) {
                 const height = `${Math.max(0, availableHeight)}px`
                 constraints = {

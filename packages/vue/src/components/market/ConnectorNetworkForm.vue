@@ -3,58 +3,31 @@
   组件内不判断 phase，不补默认值；协议选项与说明全部由当前草稿直接派生。
 -->
 <template>
-  <BaseField
-    label="代理模式"
-    v-slot="{ controlAttrs }"
-  >
-    <div
-      v-bind="controlAttrs"
-      class="source-network__modes"
-      role="group"
+  <SettingsRow label="代理模式">
+    <BaseSegmentedControl
+      :model-value="ready.draft.mode"
+      :options="MODE_OPTIONS"
+      :disabled="ready.busy !== 'idle'"
       :aria-label="`${connectionTitle} 代理模式`"
-    >
-      <BaseButton
-        v-for="option in MODE_OPTIONS"
-        :key="option.value"
-        variant="chip"
-        :data-network-mode="option.value"
-        :aria-pressed="ready.draft.mode === option.value"
-        :disabled="ready.busy !== 'idle'"
-        @click="emit('select-mode', option.value)"
-      >
-        {{ option.label }}
-      </BaseButton>
-    </div>
-  </BaseField>
+      @update:model-value="emit('select-mode', $event)"
+    />
+  </SettingsRow>
 
   <template v-if="ready.draft.mode === 'manual'">
-    <BaseField
-      label="协议"
-      v-slot="{ controlAttrs }"
-    >
+    <SettingsRow label="协议">
       <DropMenu
-        fill
-        trigger-variant="field"
-        :trigger-id="controlAttrs.id"
+        trigger-variant="select"
+        :trigger-value="schemeLabel"
         :label="`${connectionTitle} 代理协议`"
         :groups="schemeGroups"
         :tooltip="false"
         :disabled="ready.busy !== 'idle'"
         @select="onSchemeSelect"
-      >
-        <template #trigger>
-          <span class="selection-menu__value">{{ schemeLabel }}</span>
-          <IconChevronDown class="selection-menu__chevron" aria-hidden="true" />
-        </template>
-      </DropMenu>
-    </BaseField>
+      />
+    </SettingsRow>
 
-    <BaseField
-      label="代理服务器"
-      v-slot="{ controlAttrs }"
-    >
+    <SettingsRow label="代理服务器">
       <BaseInput
-        v-bind="controlAttrs"
         :model-value="ready.draft.host"
         live
         type="text"
@@ -66,14 +39,10 @@
         :disabled="ready.busy !== 'idle'"
         @update:model-value="emit('update-host', $event)"
       />
-    </BaseField>
+    </SettingsRow>
 
-    <BaseField
-      label="端口"
-      v-slot="{ controlAttrs }"
-    >
+    <SettingsRow label="端口">
       <BaseInput
-        v-bind="controlAttrs"
         :model-value="ready.draft.port"
         live
         type="text"
@@ -84,17 +53,17 @@
         :disabled="ready.busy !== 'idle'"
         @update:model-value="emit('update-port', $event)"
       />
-    </BaseField>
+    </SettingsRow>
   </template>
 
-  <div v-else class="source-network__description">
-    <p class="source-network__description-text">{{ passiveDescription }}</p>
+  <template v-else>
+    <p class="settings-hint">{{ passiveDescription }}</p>
     <pre
       v-if="ready.draft.mode === 'environment'"
       class="source-network__example"
       aria-label="环境变量示例"
     >{{ ENV_PROXY_EXAMPLE }}</pre>
-  </div>
+  </template>
 
   <div class="settings-list__row">
     <div class="source-network__feedback" aria-live="polite">
@@ -150,17 +119,17 @@
   import type { ConnectorProxyScheme } from '@363045841yyt/klinechart-core/market-data'
   import BaseChip from '@vue-src/components/common/BaseChip.vue'
   import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
-  import BaseField from '@vue-src/components/common/form/BaseField.vue'
   import BaseInput from '@vue-src/components/common/form/BaseInput.vue'
+  import BaseSegmentedControl from '@vue-src/components/common/form/BaseSegmentedControl.vue'
   import DropMenu, { type DropMenuGroup } from '@vue-src/components/common/menu/DropMenu.vue'
   import type { DropMenuItem } from '@vue-src/components/common/menu/dropMenuTypes.js'
+  import SettingsRow from '@vue-src/components/settings/impl/SettingsRow.vue'
   import {
     CONNECTOR_NETWORK_MODES,
     type ConnectorNetworkMode,
     type ConnectorNetworkReadyState,
     networkTestStageLabel,
   } from '@vue-src/composables/market/useConnectorNetworkSettings.js'
-  import { IconChevronDown } from '@vue-src/icons/index.js'
   import { computed } from 'vue'
 
   const props = defineProps<{
@@ -237,28 +206,6 @@
 </script>
 
 <style scoped>
-  .source-network__modes {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--klc-space-4);
-    min-width: 0;
-  }
-
-  .source-network__description {
-    display: flex;
-    flex-direction: column;
-    gap: var(--settings-stack-gap, var(--klc-space-8, 8px));
-    min-width: 0;
-  }
-
-  .source-network__description-text {
-    margin: 0;
-    color: var(--klc-color-ui-muted);
-    font-size: var(--klc-text-12-font-size);
-    line-height: var(--klc-text-12-line-height);
-  }
-
   .source-network__example {
     margin: 0;
     padding: var(--klc-space-8) var(--klc-space-12);

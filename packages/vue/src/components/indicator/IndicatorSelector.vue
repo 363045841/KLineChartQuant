@@ -193,17 +193,13 @@
             <template #label>{{ TIMEFRAME_VISIBILITY_LABEL }}</template>
             <DropMenu
               :label="TIMEFRAME_VISIBILITY_LABEL"
+              :trigger-value="visibilityLabel"
               :groups="visibilityGroups"
               :tooltip="false"
               trigger-variant="field"
               :trigger-id="timeframeControlId"
               @select="(_group, item) => selectVisibility(item)"
-            >
-              <template #trigger>
-                <span class="selection-menu__value">{{ visibilityLabel }}</span>
-                <IconChevronDown class="selection-menu__chevron" aria-hidden="true" />
-              </template>
-            </DropMenu>
+            />
           </FormRow>
         </div>
       </template>
@@ -214,7 +210,6 @@
 <script setup lang="ts">
   import '@vue-src/components/common/dialog/modal-list.css'
   import '@vue-src/components/common/dialog/modal-list-item.css'
-  import '@vue-src/components/common/menu/selection-menu.css'
 
   import {
     type ChartController,
@@ -226,6 +221,7 @@
     type LegendEntry,
   } from '@363045841yyt/klinechart-core/controllers'
   import type { TimeframeVisibility } from '@363045841yyt/klinechart-plot-contracts'
+  import { AUTO_PERIOD, formatKLinePeriod } from '@363045841yyt/klinechart-plot-contracts'
   import BaseChip from '@vue-src/components/common/BaseChip.vue'
   import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
@@ -240,7 +236,6 @@
   import SlidingHighlight from '@vue-src/components/common/SlidingHighlight.vue'
   import ParamsDialog from '@vue-src/components/params/impl/ParamsDialog.vue'
   import { isKLineLevel, type KLineLevel } from '@vue-src/components/toolbar/kLineLevel.js'
-  import { AUTO_PERIOD, formatKLinePeriod } from '@363045841yyt/klinechart-plot-contracts'
   import { SCRIPT_SOURCE_STORE_KEY } from '@vue-src/composables/chart/scriptEditor/types.js'
   import {
     resolveTimeframeVisibility,
@@ -254,7 +249,6 @@
   import { useScriptRemoval } from '@vue-src/composables/indicator/useScriptRemoval.js'
   import { useSlidingHighlight } from '@vue-src/composables/ui/useSlidingHighlight.js'
   import {
-    IconChevronDown,
     IconCheck as IconTablerCheck,
     IconCode as IconTablerCode,
     IconInfoCircle as IconTablerInfoCircle,
@@ -338,9 +332,10 @@
   const visibilityLabel = computed(() => {
     const rule = visibility.value
     if (!rule || rule.mode === 'all') return '所有时间周期'
-    const period = isKLineLevel(rule.period) && rule.period !== 'timeshare' && rule.period !== '5daytimeshare'
-      ? formatKLinePeriod(rule.period)
-      : rule.period
+    const period =
+      isKLineLevel(rule.period) && rule.period !== 'timeshare' && rule.period !== '5daytimeshare'
+        ? formatKLinePeriod(rule.period)
+        : rule.period
     switch (rule.mode) {
       case 'above':
         return `${period}及以上`
@@ -373,7 +368,9 @@
       const periodInput = param.periodInput
       if (periodInput === undefined) return param
       const declared =
-        periodInput.scope === 'capability' ? supported : (param.options ?? []).map((item) => item.value)
+        periodInput.scope === 'capability'
+          ? supported
+          : (param.options ?? []).map((item) => item.value)
       const values = declared.filter((value) =>
         value === AUTO_PERIOD ? periodInput.allowAuto : allowed.has(value),
       )

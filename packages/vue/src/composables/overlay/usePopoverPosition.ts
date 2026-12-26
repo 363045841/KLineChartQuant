@@ -1,5 +1,6 @@
 import { type CSSProperties, computed, nextTick, type Ref, shallowRef, toValue, watch } from 'vue'
 import { type PointReference, startFloatingPosition } from './floatingPosition.js'
+import { OVERLAY_VIEWPORT_INSET } from './overlayGeometry.js'
 import type { PopoverOrigin, UseAnchoredPopoverOptions } from './types.js'
 
 const BASE_STYLE: CSSProperties = { position: 'fixed', inset: 'auto', margin: '0' }
@@ -26,7 +27,7 @@ function useAnchorPosition(options: UseAnchoredPopoverOptions, anchorName: strin
       marginBlock: `${toValue(options.offset) ?? 4}px`,
       maxHeight:
         placement === 'auto'
-          ? (maxHeight ?? 'calc(100vh - 16px)')
+          ? (maxHeight ?? `calc(100vh - ${OVERLAY_VIEWPORT_INSET * 2}px)`)
           : maxHeight
             ? `min(${maxHeight}, 100%)`
             : '100%',

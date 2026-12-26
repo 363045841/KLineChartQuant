@@ -5,17 +5,13 @@
       fill
       :label="label"
       :trigger-id="controlAttrs.id"
+      :trigger-value="display"
       :groups="groups"
       :keep-open-on-select="multiple"
       trigger-variant="field"
       :tooltip="false"
       @select="(_, id) => emit('select', id)"
-    >
-      <template #trigger>
-        <span class="selection-menu__value">{{ display }}</span>
-        <IconChevronDown class="selection-menu__chevron" aria-hidden="true" />
-      </template>
-    </DropMenu>
+    />
   </BaseField>
 </template>
 
@@ -23,8 +19,6 @@
   import BaseField from '@vue-src/components/common/form/BaseField.vue'
   import DropMenu, { type DropMenuGroup } from '@vue-src/components/common/menu/DropMenu.vue'
   import type { DropMenuItem } from '@vue-src/components/common/menu/dropMenuTypes.js'
-  import '@vue-src/components/common/menu/selection-menu.css'
-  import { IconChevronDown } from '@vue-src/icons/index.js'
   import { computed } from 'vue'
 
   const props = withDefaults(

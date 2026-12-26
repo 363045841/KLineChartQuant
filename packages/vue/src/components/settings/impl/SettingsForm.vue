@@ -98,3 +98,12 @@
     )
   }
 </script>
+
+<style scoped>
+  .settings-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--klc-space-4);
+    min-inline-size: 0;
+  }
+</style>

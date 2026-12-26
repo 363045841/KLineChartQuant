@@ -3,7 +3,7 @@
   快捷键变更直接写入命令注册表；冲突时提示并保留原绑定。
 -->
 <template>
-  <section class="shortcut-settings">
+  <section class="shortcut-settings settings-scope">
     <div v-if="rows.length > 0" class="settings-list">
       <ShortcutSettingsRow
         v-for="row in rows"
@@ -126,7 +126,7 @@
   .shortcut-settings {
     display: flex;
     flex-direction: column;
-    gap: var(--settings-stack-gap, var(--klc-space-8, 8px));
+    gap: var(--settings-stack-gap);
     min-width: 0;
   }
 </style>

@@ -63,3 +63,46 @@
     )
   }
 </script>
+
+<style scoped>
+  .level-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--settings-stack-gap);
+    min-inline-size: 0;
+  }
+
+  .level-list--cells {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--klc-space-4) var(--klc-space-12);
+  }
+
+  .level-row {
+    display: flex;
+    align-items: center;
+    gap: var(--klc-space-4);
+    min-inline-size: 0;
+  }
+
+  .level-list--rows .level-row {
+    display: grid;
+    grid-template-columns:
+      auto minmax(0, 1fr)
+      calc(var(--klc-space-80) + var(--klc-space-12) - var(--klc-space-2)) auto;
+    gap: var(--klc-space-8);
+  }
+
+  .level-row__label {
+    min-inline-size: 0;
+  }
+
+  .level-row .level-row__ratio {
+    width: 100%;
+  }
+
+  .level-list--cells .level-row__ratio {
+    flex: 0 0 calc(var(--klc-space-64) + var(--klc-space-12));
+    width: calc(var(--klc-space-64) + var(--klc-space-12));
+  }
+</style>

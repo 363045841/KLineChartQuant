@@ -21,58 +21,47 @@
       <template v-if="open">
         <div ref="items" class="drop-menu__items">
           <SlidingHighlight ref="highlight" class="drop-menu__highlight" />
-            <div v-if="$slots.header" class="drop-menu__header">
-              <slot name="header" />
-            </div>
-            <div
-              v-for="group in groups"
-              :key="group.id"
-              class="drop-menu__group"
-              :class="{ 'drop-menu__group--titled': group.label }"
+          <div v-if="$slots.header" class="drop-menu__header">
+            <slot name="header" />
+          </div>
+          <div
+            v-for="group in groups"
+            :key="group.id"
+            class="drop-menu__group"
+            :class="{ 'drop-menu__group--titled': group.label }"
+          >
+            <div v-if="group.label" class="drop-menu__heading">{{ group.label }}</div>
+            <DropMenuItemRow
+              v-for="item in group.items"
+              :key="item.id"
+              :item="item"
+              :group="group"
+              :show-icon="hasMainIcons"
+              :show-check="false"
+              :expanded="item.children?.length ? isSubmenuOpen(group.id, item) : undefined"
+              :semantics="semantics"
+              @activate="activateItem(group.id, item)"
+              @pointerenter="onItemPointerEnter(group.id, item, $event)"
+              @pointerleave="onItemPointerLeave"
             >
-              <div v-if="group.label" class="drop-menu__heading">{{ group.label }}</div>
-              <div
-                v-for="item in group.items"
-                :key="item.id"
-                class="drop-menu__item"
-                :data-group-id="group.id"
-                :data-item-id="item.id"
-                @pointerenter="onItemPointerEnter(group.id, item, $event)"
-                @pointerleave="onItemPointerLeave"
-              >
-                <slot
-                  name="item"
-                  :group="group"
-                  :item="item"
-                  :select="() => activateItem(group.id, item)"
-                >
-                  <DropMenuItemButton
-                    :item="item"
-                    :semantics="semantics"
-                    :show-icon="hasMainIcons"
-                    :show-check="false"
-                    :expanded="item.children?.length ? isSubmenuOpen(group.id, item) : undefined"
-                    @activate="activateItem(group.id, item)"
-                  />
-                </slot>
-                <span class="drop-menu__item-trailing">
-                  <span class="drop-menu__item-state">
-                    <DropMenuCheck :checked="item.checked" />
-                    <slot name="item-status" :group="group" :item="item" />
-                  </span>
-                  <span class="drop-menu__item-action">
-                    <slot name="item-action" :group="group" :item="item" />
-                  </span>
-                </span>
-              </div>
-              <div v-if="group.items.length === 0 && emptyText" class="drop-menu__empty">
-                {{ emptyText }}
-              </div>
+              <template v-if="$slots.item" #main="slotProps">
+                <slot name="item" v-bind="slotProps" />
+              </template>
+              <template v-if="$slots['item-status']" #status="slotProps">
+                <slot name="item-status" v-bind="slotProps" />
+              </template>
+              <template v-if="$slots['item-action']" #action="slotProps">
+                <slot name="item-action" v-bind="slotProps" />
+              </template>
+            </DropMenuItemRow>
+            <div v-if="group.items.length === 0 && emptyText" class="drop-menu__empty">
+              {{ emptyText }}
             </div>
-            <div v-if="message" class="drop-menu__message" role="alert">{{ message }}</div>
-            <div v-if="$slots.footer" class="drop-menu__footer">
-              <slot name="footer" />
-            </div>
+          </div>
+          <div v-if="message" class="drop-menu__message" role="alert">{{ message }}</div>
+          <div v-if="$slots.footer" class="drop-menu__footer">
+            <slot name="footer" />
+          </div>
         </div>
         <div
           v-if="openSubmenuItem"
@@ -89,17 +78,14 @@
           @focusout="hideSubmenuHighlight"
         >
           <SlidingHighlight ref="submenuHighlight" class="drop-menu__submenu-highlight" />
-          <div
+          <DropMenuItemRow
             v-for="child in openSubmenuItem.children"
             :key="child.id"
-            class="drop-menu__item"
-          >
-            <DropMenuItemButton
-              :item="child"
-              :show-icon="hasSubmenuIcons"
-              @activate="selectSubmenuItem(child)"
-            />
-          </div>
+            :item="child"
+            :show-icon="hasSubmenuIcons"
+            :show-trailing="false"
+            @activate="selectSubmenuItem(child)"
+          />
         </div>
       </template>
     </div>
@@ -108,6 +94,7 @@
 
 <script setup lang="ts">
   import '@vue-src/components/common/overlay/popover-surface.css'
+  import './drop-menu.css'
 
   import SlidingHighlight from '@vue-src/components/common/SlidingHighlight.vue'
   import { startFloatingPosition } from '@vue-src/composables/overlay/floatingPosition.js'
@@ -124,8 +111,7 @@
     useTemplateRef,
     watch,
   } from 'vue'
-  import DropMenuCheck from './DropMenuCheck.vue'
-  import DropMenuItemButton from './DropMenuItemButton.vue'
+  import DropMenuItemRow from './DropMenuItemRow.vue'
   import type {
     DropMenuGroup,
     DropMenuItem,
@@ -535,120 +521,3 @@
 
   defineExpose({ element: menuRef, focusFirst })
 </script>
-
-<style scoped>
-  .drop-menu__panel {
-    box-sizing: border-box;
-    width: max-content;
-    min-width: 150px;
-    max-width: calc(100vw - 16px);
-    max-height: min(420px, calc(100vh - 24px));
-    padding: 0;
-  }
-
-  .drop-menu__panel:empty {
-    min-width: 0;
-  }
-
-  /*
-   * 一个分组边界只有一条线：带标题的分组由标题两侧的线承担分隔，无标题的分组才画普通横线。
-   * 两种形态互斥，避免同一个边界被两套规则各画一次。
-   */
-  .drop-menu__group + .drop-menu__group:not(.drop-menu__group--titled) {
-    position: relative;
-  }
-
-  /* 横线内缩与菜单项文字、标题两侧的线对齐，不顶到面板圆角。 */
-  .drop-menu__group + .drop-menu__group:not(.drop-menu__group--titled)::before {
-    position: absolute;
-    top: 0;
-    right: var(--klc-space-12, 12px);
-    left: var(--klc-space-12, 12px);
-    border-top: 1px solid var(--klc-color-ui-border);
-    content: '';
-  }
-
-  /* 面板头部与分组标题同样留白；空插槽不占高度。 */
-  .drop-menu__header {
-    padding: var(--klc-space-4, 4px) var(--klc-space-8, 8px) 0;
-  }
-
-  .drop-menu__footer {
-    padding: var(--klc-space-8, 8px);
-    border-top: 1px solid var(--klc-color-ui-border);
-  }
-
-  /* 分组标题居中对齐，两侧各一条延伸到面板边缘的线；这条线就是带标题分组的分隔。 */
-  .drop-menu__heading {
-    display: flex;
-    align-items: center;
-    gap: var(--klc-space-8, 8px);
-    padding: var(--klc-space-8, 8px) var(--klc-space-12, 12px) var(--klc-space-4, 4px);
-    color: var(--klc-color-ui-muted);
-    font-size: var(--klc-text-11-font-size, 11px);
-    line-height: 16px;
-    text-align: center;
-  }
-
-  .drop-menu__heading::before,
-  .drop-menu__heading::after {
-    flex: 1;
-    height: 1px;
-    background: var(--klc-color-ui-border);
-    content: '';
-  }
-
-  .drop-menu__empty {
-    padding: var(--klc-space-8, 8px) var(--klc-space-12, 12px);
-    color: var(--klc-color-ui-muted);
-    font-size: var(--klc-text-12-font-size, 12px);
-  }
-
-  .drop-menu__message {
-    padding: var(--klc-space-8, 8px) var(--klc-space-8, 8px);
-    color: var(--klc-color-ui-danger-text);
-    font-size: var(--klc-text-12-font-size, 12px);
-  }
-
-  .drop-menu__item {
-    /* 行尾内缩的唯一所有者：由 .drop-menu__item-trailing 消费，勾、开关与动作共用同一个右边缘。 */
-    --drop-menu-trailing-inset: var(--klc-space-12, 12px);
-    display: flex;
-    align-items: center;
-    padding: 0;
-    border-radius: 0;
-  }
-
-  /* 悬停高亮块的位置、尺寸与过渡由 SlidingHighlight 统一提供。 */
-  .drop-menu__highlight,
-  .drop-menu__submenu-highlight {
-    /* 菜单项铺满整宽、上下紧邻，沿用直角高亮避免边缘露出面板圆角。 */
-    --sliding-highlight-radius: 0;
-  }
-
-  /* 动作座位只放动作：右内缩由行尾座位统一提供，按钮不再自带。 */
-  .drop-menu__item-action {
-    display: flex;
-    align-items: center;
-    flex: 0 0 auto;
-  }
-
-  /* 二级菜单与主面板共用表面，但用 fixed 坐标逃出主面板的滚动裁剪。 */
-  .drop-menu__submenu {
-    box-sizing: border-box;
-    width: max-content;
-    min-width: 160px;
-    max-width: calc(100vw - 16px);
-    padding: 0;
-    overflow-y: auto;
-    opacity: 1;
-    transition: opacity var(--klc-motion-dur-slow, 260ms) var(--klc-motion-ease-out, ease-out);
-  }
-
-  /* 首次插入时从透明开始，位置已经贴好，只做淡入。 */
-  @starting-style {
-    .drop-menu__submenu {
-      opacity: 0;
-    }
-  }
-</style>

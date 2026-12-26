@@ -1,11 +1,11 @@
 /*
- * 设置页实体列表：模型、工具与数据源 Provider 等开关行共用同一套行布局与排版。
- * 行与行之间不画分割线，也不使用独立卡片隔离；基础文字契约来自 settings-page.css。
+ * 设置页实体列表模型：Agent 工具、数据源 Provider 等可用行共用同一套行高与间距。
+ * 行之间不画分隔线，也不使用独立卡片容器；共享尺寸由 settings-page.css 提供。
  */
 @import "./settings-page.css";
 .settings-list {
   display: grid;
-  gap: var(--settings-stack-gap, var(--klc-space-8, 8px));
+  gap: var(--settings-stack-gap);
   min-inline-size: 0;
 }
 
@@ -20,8 +20,8 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--settings-stack-gap, var(--klc-space-8, 8px)) var(--klc-space-12, 12px);
-  min-block-size: var(--settings-row-block-size, var(--klc-density-default, 32px));
+  gap: var(--settings-stack-gap) var(--klc-space-12);
+  min-block-size: var(--settings-row-block-size);
   min-inline-size: 0;
 }
 
@@ -33,7 +33,7 @@
 
 .settings-list__identity {
   display: flex;
-  flex: 1 1 160px;
+  flex: 1 1 var(--settings-list-identity-basis);
   flex-direction: column;
   gap: var(--klc-space-2);
   min-inline-size: 0;
@@ -42,7 +42,7 @@
 .settings-list__title-row {
   display: flex;
   align-items: center;
-  gap: var(--klc-space-8, 8px);
+  gap: var(--klc-space-8);
   min-inline-size: 0;
 }
 
@@ -52,14 +52,6 @@
   font-weight: var(--klc-font-weight-ui);
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.settings-list__description {
-  margin: 0;
-  color: var(--klc-color-ui-muted);
-  font-size: var(--klc-text-12-font-size);
-  line-height: var(--klc-text-12-line-height);
-  overflow-wrap: anywhere;
 }
 
 .settings-list__details {

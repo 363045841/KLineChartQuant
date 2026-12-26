@@ -6,7 +6,6 @@
 </template>
 
 <script setup lang="ts">
-  import './drop-menu-item.css'
   import { IconCheck as IconTablerCheck } from '@vue-src/icons/index.js'
 
   defineProps<{

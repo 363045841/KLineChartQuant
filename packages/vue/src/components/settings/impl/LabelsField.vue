@@ -1,7 +1,7 @@
 <!-- 图元标签：目标、可用位置与上下侧全部来自形状声明的 spec。 -->
 <template>
   <div v-if="drawing" class="labels-field">
-    <SettingsRow v-if="targets.length > 1" label="目标" label-width="48px">
+    <SettingsRow v-if="targets.length > 1" label="目标">
       <SettingsSelect :value="target ?? ''" :options="targetOptions" @update="setTarget" />
     </SettingsRow>
 
@@ -15,11 +15,11 @@
       />
     </SettingsSection>
 
-    <SettingsRow label="位置" label-width="48px">
+    <SettingsRow label="位置">
       <SettingsSelect :value="position" :options="positionOptions" @update="setPosition" />
     </SettingsRow>
 
-    <SettingsRow v-if="supportsSide" label="侧" label-width="48px">
+    <SettingsRow v-if="supportsSide" label="侧">
       <SettingsSelect :value="side" :options="SIDE_OPTIONS" @update="setSide" />
     </SettingsRow>
   </div>
@@ -33,9 +33,7 @@
     DrawingLabelTarget,
     DrawingLabelTargetSpec,
   } from '@363045841yyt/klinechart-core/engine/drawing'
-  import {
-    drawingLabelSpecs,
-  } from '@363045841yyt/klinechart-core/engine/drawing'
+  import { drawingLabelSpecs } from '@363045841yyt/klinechart-core/engine/drawing'
   import BaseTextarea from '@vue-src/components/common/form/BaseTextarea.vue'
   import { computed, ref } from 'vue'
   import SettingsRow from './SettingsRow.vue'
@@ -72,7 +70,8 @@
       if (chosen && targets.value.includes(chosen)) return chosen
       return (
         targets.value.find((item) => labels.value[item]) ??
-        specs.value.find((spec) => spec.default)?.id ?? targets.value[0] ??
+        specs.value.find((spec) => spec.default)?.id ??
+        targets.value[0] ??
         null
       )
     },
@@ -81,12 +80,12 @@
     },
   })
 
-  const currentSpec = computed(() =>
-    specs.value.find((spec) => spec.id === target.value),
-  )
+  const currentSpec = computed(() => specs.value.find((spec) => spec.id === target.value))
   const positionOptions = computed(() => {
     const allowed = currentSpec.value?.positions
-    return allowed ? POSITION_OPTIONS.filter((option) => allowed.includes(option.value)) : POSITION_OPTIONS
+    return allowed
+      ? POSITION_OPTIONS.filter((option) => allowed.includes(option.value))
+      : POSITION_OPTIONS
   })
   const supportsSide = computed(() => currentSpec.value?.side === true)
   const label = computed(() => (target.value ? labels.value[target.value] : undefined))
@@ -97,10 +96,7 @@
   const targetOptions = computed(() =>
     specs.value.map((spec) => ({
       value: spec.id,
-      label:
-        typeof spec.name === 'function'
-          ? spec.name(params.value)
-          : spec.name,
+      label: typeof spec.name === 'function' ? spec.name(params.value) : spec.name,
     })),
   )
 
@@ -130,7 +126,10 @@
     setLabelField({ side: value as DrawingLabelSide })
   }
 
-  function setLabelField(patch: { position?: DrawingLabelPosition; side?: DrawingLabelSide }): void {
+  function setLabelField(patch: {
+    position?: DrawingLabelPosition
+    side?: DrawingLabelSide
+  }): void {
     const current = target.value
     if (!current || !props.drawing || !label.value) return
     const next = {
@@ -145,3 +144,18 @@
     if (chosen) target.value = chosen
   }
 </script>
+
+<style scoped>
+  .labels-field {
+    --settings-label-inline-size: var(--klc-space-48);
+
+    display: flex;
+    flex-direction: column;
+    gap: var(--settings-stack-gap);
+    min-inline-size: 0;
+  }
+
+  .labels-field__text {
+    width: 100%;
+  }
+</style>

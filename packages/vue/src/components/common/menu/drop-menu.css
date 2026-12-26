@@ -1,0 +1,320 @@
+/*
+ * DropMenu 唯一菜单样式：面板、分组、菜单项、子菜单和触发器变体都在这里维护。
+ * 尺寸优先来自设计 Token；菜单内部几何集中为 --drop-menu-* 局部 Token，调用方不再 import 菜单样式。
+ */
+.drop-menu__panel {
+  --drop-menu-item-min-block-size: calc(var(--klc-space-32) + var(--klc-space-4));
+  --drop-menu-item-compact-min-block-size: calc(var(--klc-space-24) + var(--klc-space-4));
+  --drop-menu-icon-size: calc(var(--klc-space-16) + var(--klc-space-2));
+  --drop-menu-dot-size: calc(var(--klc-space-4) + var(--klc-space-2));
+  --drop-menu-check-size: calc(var(--klc-space-12) + var(--klc-space-2));
+  --drop-menu-action-size: calc(var(--klc-space-24) + var(--klc-space-2));
+  --drop-menu-trailing-icon-size: var(--klc-space-16);
+  --drop-menu-trailing-inset: var(--klc-space-12);
+
+  box-sizing: border-box;
+  inline-size: max-content;
+  max-inline-size: calc(100dvw - 2 * var(--klc-space-8));
+  padding: 0;
+}
+
+/*
+ * 一级分组边界只有一条线，分组分隔由相邻组的顶部承担：
+ * 无标题的分组才有通用线，有标题的分组自带标题分隔。
+ */
+.drop-menu__group + .drop-menu__group:not(.drop-menu__group--titled) {
+  position: relative;
+}
+
+.drop-menu__group + .drop-menu__group:not(.drop-menu__group--titled)::before {
+  position: absolute;
+  top: 0;
+  right: var(--klc-space-12);
+  left: var(--klc-space-12);
+  border-top: 1px solid var(--klc-color-ui-border);
+  content: "";
+}
+
+.drop-menu__header {
+  padding: var(--klc-space-4) var(--klc-space-8) 0;
+}
+
+.drop-menu__footer {
+  padding: var(--klc-space-8);
+  border-top: 1px solid var(--klc-color-ui-border);
+}
+
+.drop-menu__heading {
+  display: flex;
+  align-items: center;
+  gap: var(--klc-space-8);
+  padding: var(--klc-space-8) var(--klc-space-12) var(--klc-space-4);
+  color: var(--klc-color-ui-muted);
+  font-size: var(--klc-text-11-font-size);
+  line-height: var(--klc-text-12-line-height);
+  text-align: center;
+}
+
+.drop-menu__heading::before,
+.drop-menu__heading::after {
+  flex: 1;
+  height: 1px;
+  background: var(--klc-color-ui-border);
+  content: "";
+}
+
+.drop-menu__empty {
+  padding: var(--klc-space-8) var(--klc-space-12);
+  color: var(--klc-color-ui-muted);
+  font-size: var(--klc-text-12-font-size);
+}
+
+.drop-menu__message {
+  padding: var(--klc-space-8);
+  color: var(--klc-color-ui-danger-text);
+  font-size: var(--klc-text-12-font-size);
+}
+
+.drop-menu__submenu {
+  box-sizing: border-box;
+  inline-size: max-content;
+  max-inline-size: calc(100dvw - 2 * var(--klc-space-8));
+  padding: 0;
+  overflow-y: auto;
+  opacity: 1;
+  transition: opacity var(--klc-motion-dur-slow) var(--klc-motion-ease-out);
+}
+
+@starting-style {
+  .drop-menu__submenu {
+    opacity: 0;
+  }
+}
+
+.drop-menu__item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 0;
+  border-radius: 0;
+}
+
+.drop-menu__item .drop-menu__item-main,
+.drop-menu__item .drop-menu__item-trailing {
+  position: relative;
+  z-index: 1;
+}
+
+.drop-menu__item .drop-menu__item-main {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--klc-space-8);
+  box-sizing: border-box;
+  min-inline-size: 0;
+  min-block-size: var(--drop-menu-item-min-block-size);
+  padding: var(--klc-space-8) var(--klc-space-12);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--klc-color-ui-text);
+  font: inherit;
+  font-size: var(--klc-text-12-font-size);
+  line-height: var(--klc-text-14-line-height);
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.drop-menu__panel--compact .drop-menu__item .drop-menu__item-main {
+  min-block-size: var(--drop-menu-item-compact-min-block-size);
+  padding-block: var(--klc-space-4);
+}
+
+.drop-menu__item .drop-menu__icon {
+  display: inline-flex;
+  flex: 0 0 var(--drop-menu-icon-size);
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--drop-menu-icon-size);
+  block-size: var(--drop-menu-icon-size);
+}
+
+.drop-menu__item .drop-menu__icon--dot {
+  flex-basis: var(--drop-menu-dot-size);
+  inline-size: var(--drop-menu-dot-size);
+}
+
+.drop-menu__item .drop-menu__item-main svg {
+  flex: 0 0 auto;
+  inline-size: var(--drop-menu-icon-size);
+  block-size: var(--drop-menu-icon-size);
+}
+
+.drop-menu__item .drop-menu__dot {
+  display: block;
+  inline-size: var(--drop-menu-dot-size);
+  block-size: var(--drop-menu-dot-size);
+  border-radius: var(--klc-radius-full);
+}
+
+.drop-menu__item .drop-menu__shortcut {
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+  padding-inline-start: var(--klc-space-16);
+  color: var(--klc-color-ui-text-soft);
+  font-size: var(--klc-text-12-font-size);
+  font-variant-numeric: tabular-nums;
+}
+
+.drop-menu__item .drop-menu__item-trailing {
+  display: flex;
+  flex: 0 0 auto;
+  align-self: stretch;
+  align-items: center;
+  padding-inline-end: var(--drop-menu-trailing-inset);
+}
+
+.drop-menu__item .drop-menu__item-state {
+  display: flex;
+  align-items: center;
+}
+
+.drop-menu__item .drop-menu__item-action {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+}
+
+.drop-menu__item .drop-menu__item-trailing .drop-menu__item-action {
+  display: none;
+}
+
+.drop-menu__item:hover .drop-menu__item-trailing .drop-menu__item-action:not(:empty),
+.drop-menu__item:focus-within .drop-menu__item-trailing .drop-menu__item-action:not(:empty),
+.drop-menu__item
+  .drop-menu__item-trailing
+  .drop-menu__item-action:has(button[aria-pressed="true"]) {
+  display: flex;
+}
+
+.drop-menu__item:hover
+  .drop-menu__item-trailing:has(.drop-menu__item-action:not(:empty))
+  .drop-menu__check,
+.drop-menu__item:focus-within
+  .drop-menu__item-trailing:has(.drop-menu__item-action:not(:empty))
+  .drop-menu__check {
+  display: none;
+}
+
+.drop-menu__item .drop-menu__item-state svg {
+  inline-size: var(--drop-menu-trailing-icon-size);
+  block-size: var(--drop-menu-trailing-icon-size);
+}
+
+/* 菜单高亮为整行直角覆盖，不继承全局滑动高亮的圆角。 */
+.drop-menu__highlight,
+.drop-menu__submenu-highlight {
+  --sliding-highlight-radius: 0;
+}
+
+.drop-menu__item .drop-menu__item-action button {
+  display: grid;
+  place-items: center;
+  inline-size: var(--drop-menu-action-size);
+  block-size: var(--drop-menu-action-size);
+  padding: 0;
+  border: 0;
+  border-radius: var(--klc-radius-xs);
+  background: transparent;
+  color: var(--klc-color-ui-muted);
+  cursor: pointer;
+}
+
+.drop-menu__item .drop-menu__item-action button:hover,
+.drop-menu__item .drop-menu__item-action button:focus-visible {
+  color: var(--klc-color-ui-text);
+}
+
+.drop-menu__item .drop-menu__item-action .drop-menu__action--danger:hover,
+.drop-menu__item .drop-menu__item-action .drop-menu__action--danger:focus-visible {
+  color: var(--klc-color-ui-danger-text);
+}
+
+.drop-menu__item .drop-menu__item-action button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.drop-menu__item .drop-menu__item-action button.drop-menu__action--success:disabled {
+  color: var(--klc-color-ui-success);
+  opacity: 1;
+}
+
+.drop-menu__item .drop-menu__item-action svg {
+  inline-size: var(--drop-menu-trailing-icon-size);
+  block-size: var(--drop-menu-trailing-icon-size);
+}
+
+.drop-menu__item .drop-menu__item-main:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.drop-menu__item .drop-menu__switch {
+  display: inline-flex;
+}
+
+.drop-menu__item .drop-menu__submenu-arrow {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  margin-inline-start: var(--klc-space-4);
+  color: var(--klc-color-ui-text-soft);
+}
+
+.drop-menu__item .drop-menu__check {
+  display: inline-flex;
+  flex: 0 0 var(--drop-menu-check-size);
+  align-items: center;
+  justify-content: center;
+  box-sizing: content-box;
+  inline-size: var(--drop-menu-check-size);
+  margin-inline-start: auto;
+  padding-inline-start: var(--klc-space-8);
+  color: var(--klc-color-ui-text);
+}
+
+/* 触发器：select 值 + chevron 是菜单原语的公共能力，调用方不再拼接。 */
+.drop-menu__trigger-value {
+  min-inline-size: 0;
+  overflow: hidden;
+  line-height: normal;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.drop-menu__trigger-chevron {
+  flex: 0 0 auto;
+  inline-size: calc(var(--klc-space-12) + var(--klc-space-2));
+  block-size: calc(var(--klc-space-12) + var(--klc-space-2));
+  color: var(--klc-color-ui-muted);
+  transition: transform var(--klc-motion-dur-fast) var(--klc-motion-ease-standard);
+}
+
+.drop-menu__trigger[aria-expanded="true"] .drop-menu__trigger-chevron {
+  transform: rotate(180deg);
+}
+
+/* 紧贴内容的 select 触发器：与 field 区分，用于设置行等紧凑单选入口。 */
+.control-button.drop-menu__trigger--select {
+  --control-button-height: var(--klc-space-24);
+  --control-button-inline-padding: calc(var(--klc-space-8) + var(--klc-space-2));
+  --control-button-radius: var(--klc-radius-xs);
+  --control-button-font-size: var(--klc-text-copy-12-font-size);
+  --control-button-justify: flex-end;
+  --control-button-max-width: 100%;
+  --control-button-active-background: var(--klc-color-ui-hover);
+  --control-button-focus-shadow: none;
+  --control-button-focus-background: var(--klc-color-ui-hover);
+}

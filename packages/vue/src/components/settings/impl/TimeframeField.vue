@@ -66,3 +66,22 @@
     emit('update', { mode: mode.value, period: value })
   }
 </script>
+
+<style scoped>
+  .timeframe-field {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: var(--klc-space-8);
+    min-inline-size: 0;
+  }
+
+  .timeframe-field__mode {
+    flex: 1 1 0;
+    min-inline-size: 0;
+  }
+
+  .timeframe-field__period {
+    flex: 0 0 var(--settings-inline-input-inline-size);
+  }
+</style>

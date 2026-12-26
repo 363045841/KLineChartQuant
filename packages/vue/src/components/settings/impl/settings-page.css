@@ -1,20 +1,16 @@
 /*
- * 设置域唯一布局与文字模型：页面纵向流、可选分组标题与直接呈现的设置行。
- * 横向安全区由设置内容区统一提供，设置行与分组标题不再自行叠加缩进。
+ * 设置域唯一页面布局：页面、分组与标题；共享 Token 由 settings-tokens.css 统一声明。
  */
+@import "./settings-tokens.css";
 .settings-page,
 .settings-list {
-  font-size: var(--klc-text-copy-12-font-size, 12px);
-  line-height: var(--klc-text-copy-12-line-height, 16px);
-  letter-spacing: var(--klc-text-copy-12-letter-spacing, 0);
+  font-size: var(--klc-text-copy-12-font-size);
+  line-height: var(--klc-text-copy-12-line-height);
+  letter-spacing: var(--klc-text-copy-12-letter-spacing);
   color: var(--klc-color-ui-text);
 }
 
 .settings-page {
-  --settings-section-gap: var(--klc-space-16, 16px);
-  --settings-stack-gap: var(--klc-space-8, 8px);
-  --settings-row-block-size: var(--klc-density-default, 32px);
-
   display: grid;
   gap: var(--settings-section-gap);
   min-inline-size: 0;
@@ -22,14 +18,14 @@
 
 .settings-group {
   display: grid;
-  gap: var(--settings-stack-gap, var(--klc-space-8, 8px));
+  gap: var(--settings-stack-gap);
   min-inline-size: 0;
 }
 
 .settings-group-title {
   margin: 0;
   padding-block: var(--klc-space-4) 0;
-  padding-inline: var(--settings-group-title-inset, 0px);
+  padding-inline: var(--settings-group-title-inset);
   color: var(--klc-color-ui-muted);
   font-size: var(--klc-text-11-font-size);
   font-weight: var(--klc-text-label-12-font-weight);
@@ -38,8 +34,17 @@
 
 .settings-empty {
   margin: 0;
-  padding-block: var(--klc-space-8, 8px);
+  padding-block: var(--klc-space-8);
   color: var(--klc-color-ui-muted);
-  font-size: var(--klc-text-12-font-size, 12px);
-  line-height: var(--klc-text-12-line-height, 16px);
+  font-size: var(--klc-text-12-font-size);
+  line-height: var(--klc-text-12-line-height);
+}
+
+/* 设置项附带的说明文本：灰阶弱提示，不承担列表描述行。 */
+.settings-hint {
+  margin: 0;
+  color: var(--klc-color-ui-muted);
+  font-size: var(--klc-text-12-font-size);
+  line-height: var(--klc-text-12-line-height);
+  overflow-wrap: anywhere;
 }

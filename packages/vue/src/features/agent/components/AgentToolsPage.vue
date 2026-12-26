@@ -14,7 +14,6 @@
         >
           <span class="settings-list__identity">
             <span class="settings-list__title">{{ tool.label }}</span>
-            <span v-if="tool.description" class="settings-list__description">{{ tool.description }}</span>
           </span>
         </BaseCheckbox>
       </li>

@@ -283,7 +283,7 @@ describe('MarketConnectionsSettings', () => {
     await openCard(wrapper, '源')
 
     expect(read).toHaveBeenCalledTimes(1)
-    expect(wrapper.find('[data-network-mode]').exists()).toBe(true)
+    expect(wrapper.find('[aria-label$="代理模式"]').exists()).toBe(true)
     wrapper.unmount()
     context.dispose()
   })

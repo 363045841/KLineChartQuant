@@ -1,13 +1,16 @@
 <!-- 锚点坐标：每个锚点一行，价格与时间使用共享设置行和输入控件。 -->
 <template>
-  <div v-if="anchors.length" class="points-field">
+  <div
+    v-if="anchors.length"
+    class="points-field"
+    :class="{ 'points-field--price-only': priceOnly }"
+  >
     <div v-for="(anchor, index) in anchors" :key="anchor.id" class="points-row">
       <span v-if="!priceOnly" class="points-row__index">#{{ index + 1 }}</span>
       <SettingsRow
         v-if="hasPrice(anchor)"
         class="points-row__cell"
         :label="priceOnly ? (POSITION_NAMES[index] ?? `价位 ${index + 1}`) : '价格'"
-        :label-width="priceOnly ? '48px' : '36px'"
       >
         <SettingsNumber
           :value="priceOf(anchor)"
@@ -20,7 +23,6 @@
         v-if="!priceOnly && hasTime(anchor)"
         class="points-row__cell"
         label="时间"
-        label-width="36px"
       >
         <BaseInput
           type="datetime-local"
@@ -48,7 +50,9 @@
 
   const POSITION_NAMES = ['入场价', '止损价', '目标价'] as const
   const priceOnly = computed(() => props.field?.kind === 'positionLevels')
-  const anchors = computed(() => Array.isArray(props.value) ? props.value as PersistedDrawingAnchor[] : [])
+  const anchors = computed(() =>
+    Array.isArray(props.value) ? (props.value as PersistedDrawingAnchor[]) : [],
+  )
 
   function hasPrice(anchor: PersistedDrawingAnchor): boolean {
     return anchor.type !== 'vertical'
@@ -93,3 +97,39 @@
     replace(index, { ...anchor, time })
   }
 </script>
+
+<style scoped>
+  .points-field {
+    --settings-label-inline-size: calc(var(--klc-space-32) + var(--klc-space-4));
+
+    display: flex;
+    flex-direction: column;
+    gap: var(--settings-stack-gap);
+    min-inline-size: 0;
+  }
+
+  .points-field--price-only {
+    --settings-label-inline-size: var(--klc-space-48);
+  }
+
+  .points-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.2fr);
+    align-items: center;
+    gap: var(--klc-space-8);
+    min-inline-size: 0;
+  }
+
+  .points-row__index {
+    color: var(--klc-color-ui-muted);
+  }
+
+  /* 坐标编辑器是表单型网格，价格与时间输入占满各自单元格。 */
+  .points-row__cell :deep(.settings-item__control) {
+    --form-control-inline-size: 100%;
+  }
+
+  .points-row__cell :deep(.form-control) {
+    min-inline-size: 0;
+  }
+</style>
