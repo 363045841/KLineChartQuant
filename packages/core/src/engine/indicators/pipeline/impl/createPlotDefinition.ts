@@ -57,7 +57,6 @@ export function createPlotIndicatorDefinition(
     name: internalName,
     source: definition.source,
     document: definition.document,
-    panelSection: definition.panelSection,
     displayName: definition.name,
     title: definition.title,
     info: definition.info,

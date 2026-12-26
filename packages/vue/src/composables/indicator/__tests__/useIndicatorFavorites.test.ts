@@ -1,4 +1,4 @@
-/** 选择器分区：内置脚本可声明 panelSection 归入用户自定义脚本。 */
+/** 指标选择器分区：系统内置脚本归入「指标」，用户脚本归入「用户自定义脚本」。 */
 import 'fake-indexeddb/auto'
 
 import { createDefinitionRegistry } from '@363045841yyt/klinechart-core'
@@ -14,42 +14,32 @@ import { coreSignalToVueRef } from '../../../utils/signalBridge.js'
 import { createTestScriptService } from '../../__tests__/helpers/createTestScriptService.js'
 import { INDICATOR_SELECTOR_SECTIONS, useIndicatorFavorites } from '../useIndicatorFavorites.js'
 
-/** 内置脚本源码：声明 panelSection 与不声明各一条。 */
-const SOURCES = [
-  `defineIndicator({ version: 2, name: 'PanelSectionScript', position: Position.sub, panelSection: 'scripts',
-    onBar() { plot.Line(close, 'close') } })`,
-  `defineIndicator({ version: 2, name: 'PlainBuiltinScript', position: Position.sub,
-    onBar() { plot.Line(close, 'close') } })`,
-]
+/** 系统内置脚本源码。 */
+const BUILTIN_SOURCE = `defineIndicator({ version: 2, name: 'SystemScript', position: Position.sub,
+  onBar() { plot.Line(close, 'close') } })`
 
-describe('选择器分区按 panelSection 归类内置脚本', () => {
+describe('指标选择器分区', () => {
   let service: ScriptService
   const definitions = createDefinitionRegistry()
 
   beforeEach(async () => {
-    service = await createTestScriptService([], { definitions, builtinSources: SOURCES })
+    service = await createTestScriptService([], { definitions, builtinSources: [BUILTIN_SOURCE] })
   })
 
   afterAll(() => service?.dispose())
 
-  it('声明 scripts 的内置脚本只出现在用户自定义脚本分区', () => {
+  it('内置脚本归入指标分区，不进入用户自定义脚本分区', () => {
     const scope = effectScope()
     const available = scope.run(() => coreSignalToVueRef(createIndicatorCatalog(definitions)))!
     const groups = scope.run(
       () => useIndicatorFavorites(ref<ChartController | null>(null), available),
     )!
-    const idOf = (label: string) =>
-      groups.filteredIndicators.value.find((item) => item.name === label)?.id
-    const scriptsSection = INDICATOR_SELECTOR_SECTIONS.scripts
+    const systemScriptId = available.value.find((item) => item.name === 'SystemScript')?.id
+    expect(systemScriptId).toBeDefined()
 
-    const indicatorIds = new Set(groups.filteredIndicators.value.map((item) => item.id))
-    expect(indicatorIds.has(idOf('PanelSectionScript')!)).toBe(false)
-    expect(indicatorIds.has(idOf('PlainBuiltinScript')!)).toBe(true)
-
-    groups.section.value = scriptsSection
-    const scriptIds = new Set(groups.filteredIndicators.value.map((item) => item.id))
-    expect(scriptIds.has(idOf('PanelSectionScript')!)).toBe(true)
-    expect(scriptIds.has(idOf('PlainBuiltinScript')!)).toBe(false)
+    expect(groups.filteredIndicators.value.map((item) => item.id)).toContain(systemScriptId)
+    groups.section.value = INDICATOR_SELECTOR_SECTIONS.scripts
+    expect(groups.filteredIndicators.value.map((item) => item.id)).not.toContain(systemScriptId)
     scope.stop()
   })
 })
