@@ -32,27 +32,27 @@
   .base-field {
     display: flex;
     flex-direction: column;
-    gap: var(--settings-stack-gap);
-    min-width: 0;
+    gap: var(--klc-space-8);
+    min-inline-size: 0;
   }
 
   .base-field__label-row {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--klc-space-4, 4px) var(--klc-space-8, 8px);
-    min-width: 0;
+    gap: var(--klc-space-4) var(--klc-space-8);
+    min-inline-size: 0;
   }
 
   .base-field__hint {
     color: var(--klc-color-ui-muted);
-    font-size: var(--klc-text-12-font-size, 12px);
-    line-height: var(--klc-text-12-line-height, 16px);
+    font-size: var(--klc-text-12-font-size);
+    line-height: var(--klc-text-12-line-height);
   }
 
   .base-field__error {
     color: var(--klc-color-ui-danger-text);
-    font-size: var(--klc-text-12-font-size, 12px);
-    line-height: var(--klc-text-12-line-height, 16px);
+    font-size: var(--klc-text-12-font-size);
+    line-height: var(--klc-text-12-line-height);
   }
 </style>

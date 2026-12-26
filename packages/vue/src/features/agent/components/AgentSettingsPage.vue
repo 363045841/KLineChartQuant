@@ -1,11 +1,11 @@
 <!-- Agent 子页共用加载和错误反馈，每个设置域只读取自己的状态。 -->
 <template>
   <p v-if="state.phase === 'loading'" role="status">{{ text.workspaceInitializing }}</p>
-  <div v-else-if="state.phase === 'error'" role="alert" class="agent-settings-page__error">
+  <div v-else-if="state.phase === 'error'" role="alert" class="settings-form-error">
     {{ state.message }} <BaseButton @click="load">{{ text.retry }}</BaseButton>
   </div>
   <div v-else class="settings-page">
-    <div v-if="pageError && page !== 'agent-interface'" role="alert" class="agent-settings-page__error">
+    <div v-if="pageError && page !== 'agent-interface'" role="alert" class="settings-form-error">
       {{ pageError.message }}
       <BaseButton @click="load">{{ text.retry }}</BaseButton>
     </div>
@@ -72,7 +72,3 @@
     if (option) locale.value = option.value
   }
 </script>
-
-<style scoped>
-  .agent-settings-page__error { color: var(--klc-color-ui-danger-text); overflow-wrap: anywhere; }
-</style>

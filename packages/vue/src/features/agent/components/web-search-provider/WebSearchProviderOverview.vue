@@ -1,8 +1,8 @@
 <!-- 网络搜索提供商概览：搜索与共享卡片网格。 -->
 <template>
-  <div class="web-search-provider-overview">
+  <div class="settings-page">
     <SearchField
-      class="web-search-provider-overview__search"
+      class="settings-overview__search"
       :model-value="search"
       :placeholder="text.providerSearchPlaceholder"
       :aria-label="text.providerSearchPlaceholder"
@@ -22,7 +22,7 @@
 </template>
 
 <script setup lang="ts">
-  import '@vue-src/components/settings/impl/settings-list.css'
+  import '@vue-src/components/settings/impl/settings-page.css'
 
   import BaseOverviewGrid from '@vue-src/components/common/card/BaseOverviewGrid.vue'
   import SearchField from '@vue-src/components/common/form/SearchField.vue'
@@ -43,15 +43,3 @@
   }>()
   const text = computed(() => getAgentCopy(props.locale))
 </script>
-
-<style scoped>
-  .web-search-provider-overview {
-    display: grid;
-    gap: var(--klc-space-12);
-    min-inline-size: 0;
-  }
-
-  .web-search-provider-overview__search {
-    width: 100%;
-  }
-</style>

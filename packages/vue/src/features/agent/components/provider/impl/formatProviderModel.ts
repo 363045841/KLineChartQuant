@@ -3,7 +3,7 @@ import type { ProviderModelView } from '@vue-src/features/agent/agent-contracts.
 import type { AgentCopy } from '@vue-src/features/agent/agent-copy/index.js'
 
 /** 按界面语言把 token 数格式化为紧凑数字。 */
-export function formatCompactNumber(value: number, locale: string): string {
+function formatCompactNumber(value: number, locale: string): string {
   return new Intl.NumberFormat(locale, {
     notation: 'compact',
     compactDisplay: 'short',

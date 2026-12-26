@@ -103,6 +103,5 @@
 
   .level-list--cells .level-row__ratio {
     flex: 0 0 calc(var(--klc-space-64) + var(--klc-space-12));
-    width: calc(var(--klc-space-64) + var(--klc-space-12));
   }
 </style>

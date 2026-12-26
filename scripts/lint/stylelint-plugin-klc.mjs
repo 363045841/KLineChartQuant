@@ -124,8 +124,7 @@ noRawColor.messages = colorMessages
 
 const familyRule = 'klc/no-raw-font-family'
 const familyMessages = ruleMessages(familyRule, {
-  rejected: (value) =>
-    `Font family "${value}": inherit or use a shared --klc-font-family-* role`,
+  rejected: (value) => `Font family "${value}": inherit or use a shared --klc-font-family-* role`,
 })
 
 const FONT_ROLE = /^(inherit|var\(--klc-font-(?:family|weight)-(?:ui|mono|brand|brand-cjk)\))$/
@@ -161,9 +160,134 @@ const noRawFontWeight = createPlugin(weightRule, (enabled) => (root, result) => 
     if (decl.parent?.type === 'atrule' && decl.parent.name.toLowerCase() === 'font-face') return
     const value = decl.value.trim()
     if (value === 'inherit') return
-    if (decl.prop.toLowerCase() === 'font-weight' && FONT_ROLE.test(value) && !value.includes('-family-')) return
-    report({ ruleName: weightRule, result, node: decl, message: weightMessages.rejected(decl.prop, value) })
+    if (
+      decl.prop.toLowerCase() === 'font-weight' &&
+      FONT_ROLE.test(value) &&
+      !value.includes('-family-')
+    )
+      return
+    report({
+      ruleName: weightRule,
+      result,
+      node: decl,
+      message: weightMessages.rejected(decl.prop, value),
+    })
   })
 })
 
-export default [noRawLength, noRawZIndex, noRawColor, noRawFontFamily, noRawFontWeight]
+const settingsSizeRule = 'klc/settings-no-raw-size'
+const settingsSizeMessages = ruleMessages(settingsSizeRule, {
+  rejected: (property, value) =>
+    `Raw "${value}" in "${property}": settings UI must consume design or settings tokens`,
+})
+
+/** 配置中只在设置域启用的全属性裸尺寸检查；边框/轮廓等装饰性数值不在此列。 */
+const noSettingsRawSize = createPlugin(settingsSizeRule, (enabled) => (root, result) => {
+  if (!validateOptions(result, settingsSizeRule, { actual: enabled })) return
+  root.walkDecls((decl) => {
+    const property = decl.prop.toLowerCase()
+    if (
+      !property.startsWith('--') &&
+      /^(?:border(?!-radius)|outline|box-shadow|text-shadow)/.test(property)
+    )
+      return
+    const match = [...decl.value.matchAll(/(?<![\w-])-?\d*\.?\d+px\b/g)].find(
+      (candidate) => Number.parseFloat(candidate[0]) !== 0,
+    )
+    if (!match) return
+    report({
+      ruleName: settingsSizeRule,
+      result,
+      node: decl,
+      message: settingsSizeMessages.rejected(decl.prop, match[0]),
+      word: match[0],
+    })
+  })
+})
+noSettingsRawSize.ruleName = settingsSizeRule
+noSettingsRawSize.messages = settingsSizeMessages
+
+/** 找到 var() 的顶层 fallback 分隔符，嵌套 var() 内部的逗号不算 fallback。 */
+function findVarFallback(value) {
+  let index = 0
+  while (index < value.length) {
+    const start = value.indexOf('var(', index)
+    if (start === -1) return null
+    let depth = 0
+    let end = start
+    for (; end < value.length; end += 1) {
+      const char = value[end]
+      if (char === '(') depth += 1
+      else if (char === ')') {
+        depth -= 1
+        if (depth === 0) break
+      }
+    }
+    const inner = value.slice(start + 4, end)
+    let nested = 0
+    for (let i = 0; i < inner.length; i += 1) {
+      const char = inner[i]
+      if (char === '(') nested += 1
+      else if (char === ')') nested -= 1
+      else if (char === ',' && nested === 0) return inner.slice(0, i).trim()
+    }
+    index = end + 1
+  }
+  return null
+}
+
+const varFallbackRule = 'klc/settings-no-var-fallback'
+const varFallbackMessages = ruleMessages(varFallbackRule, {
+  rejected: (name) =>
+    `Unexpected fallback in var(${name}): define the token once instead of copying a default`,
+})
+
+const noSettingsVarFallback = createPlugin(varFallbackRule, (enabled) => (root, result) => {
+  if (!validateOptions(result, varFallbackRule, { actual: enabled })) return
+  root.walkDecls((decl) => {
+    const name = findVarFallback(decl.value)
+    if (!name) return
+    report({
+      ruleName: varFallbackRule,
+      result,
+      node: decl,
+      message: varFallbackMessages.rejected(name),
+    })
+  })
+})
+noSettingsVarFallback.ruleName = varFallbackRule
+noSettingsVarFallback.messages = varFallbackMessages
+
+const legacyTokenRule = 'klc/settings-no-legacy-token'
+const legacyTokenMessages = ruleMessages(legacyTokenRule, {
+  rejected: (token) =>
+    `Legacy token "${token}": migrate to tokens-v2 (--klc-space-* / --klc-text-* / --klc-radius-*)`,
+})
+
+const noSettingsLegacyToken = createPlugin(legacyTokenRule, (enabled) => (root, result) => {
+  if (!validateOptions(result, legacyTokenRule, { actual: enabled })) return
+  root.walkDecls((decl) => {
+    const match = decl.value.match(/--klc-(?:spacing|typography)-[\w-]+/)
+    if (!match) return
+    report({
+      ruleName: legacyTokenRule,
+      result,
+      node: decl,
+      message: legacyTokenMessages.rejected(match[0]),
+      word: match[0],
+    })
+  })
+})
+noSettingsLegacyToken.ruleName = legacyTokenRule
+noSettingsLegacyToken.messages = legacyTokenMessages
+
+export default [
+  noRawLength,
+  noRawZIndex,
+  noRawColor,
+  noRawFontFamily,
+  noRawFontWeight,
+  noSettingsRawSize,
+  noSettingsVarFallback,
+  noSettingsLegacyToken,
+]

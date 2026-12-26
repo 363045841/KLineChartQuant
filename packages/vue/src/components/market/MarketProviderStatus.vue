@@ -14,7 +14,7 @@
 
 <style scoped>
   .provider-status {
-    --provider-status-dot-size: 6px;
+    --provider-status-dot-size: calc(var(--klc-space-4) + var(--klc-space-2));
 
     display: inline-flex;
     align-items: center;
@@ -27,8 +27,8 @@
 
   .provider-status__dot {
     flex: 0 0 auto;
-    width: var(--provider-status-dot-size);
-    height: var(--provider-status-dot-size);
+    inline-size: var(--provider-status-dot-size);
+    block-size: var(--provider-status-dot-size);
     border-radius: var(--klc-radius-full);
     background: currentColor;
   }

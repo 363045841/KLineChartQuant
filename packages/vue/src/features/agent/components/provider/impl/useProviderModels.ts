@@ -6,7 +6,7 @@ import type {
 } from '@vue-src/features/agent/agent-contracts.js'
 import { computed, ref } from 'vue'
 
-export interface ProviderModelListRow {
+interface ProviderModelListRow {
   model: ProviderModelView
   offline: boolean
   enabled: boolean

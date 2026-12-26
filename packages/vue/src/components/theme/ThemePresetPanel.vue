@@ -51,24 +51,24 @@
   .theme-presets__grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--klc-spacing-sm);
+    gap: var(--klc-space-8);
   }
 
   .theme-preset {
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
-    gap: var(--klc-spacing-sm);
+    gap: var(--klc-space-8);
     min-inline-size: 0;
-    padding: var(--klc-spacing-md);
+    padding: var(--klc-space-12);
     border: 0;
-    border-radius: 8px;
+    border-radius: var(--klc-radius-md);
     background: var(--preset-background);
     color: var(--preset-text);
     text-align: left;
     cursor: pointer;
     font: inherit;
-    line-height: var(--klc-typography-line-height-standard);
+    line-height: var(--klc-text-12-line-height);
   }
 
   /* 选中态只靠勾选标记区分；键盘聚焦保留无障碍焦点环。 */
@@ -78,21 +78,21 @@
   }
 
   .theme-preset strong {
-    font-size: var(--klc-typography-font-size-md);
+    font-size: var(--klc-text-12-font-size);
   }
 
   .theme-preset__sample {
     display: flex;
     align-items: center;
-    gap: var(--klc-spacing-sm);
-    block-size: var(--klc-spacing-xl);
-    font-size: var(--klc-typography-font-size-md);
+    gap: var(--klc-space-8);
+    block-size: var(--klc-space-24);
+    font-size: var(--klc-text-12-font-size);
   }
 
   .theme-preset__accent {
-    inline-size: var(--klc-spacing-xl);
-    block-size: var(--klc-spacing-lg);
-    border-radius: 4px;
+    inline-size: var(--klc-space-24);
+    block-size: var(--klc-space-16);
+    border-radius: var(--klc-radius-xs);
     background: var(--preset-accent);
   }
 
@@ -103,7 +103,7 @@
   }
 
   .theme-preset__choose svg {
-    inline-size: var(--klc-spacing-lg);
-    block-size: var(--klc-spacing-lg);
+    inline-size: var(--klc-space-16);
+    block-size: var(--klc-space-16);
   }
 </style>

@@ -119,11 +119,6 @@
       "count": 2
     }
   },
-  "packages/vue/src/components/common/settings-item.css": {
-    "klc/no-raw-length": {
-      "count": 1
-    }
-  },
   "packages/vue/src/components/common/shortcut-key.css": {
     "klc/no-raw-color": {
       "count": 1
@@ -252,11 +247,6 @@
       "count": 5
     }
   },
-  "packages/vue/src/components/theme/ThemePresetPanel.vue": {
-    "klc/no-raw-length": {
-      "count": 2
-    }
-  },
   "packages/vue/src/components/toolbar/LeftToolbar.vue": {
     "klc/no-raw-length": {
       "count": 11
@@ -275,21 +265,6 @@
   "packages/vue/src/components/color/impl/ColorPicker.vue": {
     "klc/no-raw-length": {
       "count": 20
-    }
-  },
-  "packages/vue/src/components/color/impl/ColorPresetPanel.vue": {
-    "klc/no-raw-length": {
-      "count": 7
-    }
-  },
-  "packages/vue/src/components/shortcut/settings/ShortcutSettings.vue": {
-    "klc/no-raw-length": {
-      "count": 2
-    }
-  },
-  "packages/vue/src/components/shortcut/settings/ShortcutSettingsRow.vue": {
-    "klc/no-raw-length": {
-      "count": 5
     }
   },
   "packages/vue/src/features/agent/components/AgentTimelineEmptyState.vue": {

@@ -5,7 +5,10 @@
       {{ label }}
       <span v-if="mixed" class="settings-mixed">混合</span>
     </span>
-    <div class="settings-item__control">
+    <div
+      class="settings-item__control"
+      :class="{ 'settings-item__control--standalone': !label }"
+    >
       <slot />
     </div>
   </div>
@@ -36,8 +39,8 @@
       row-gap: var(--settings-stack-gap);
     }
 
-    .settings-item__control {
-      max-inline-size: 100%;
+    .settings-item__control--standalone {
+      grid-column: auto;
     }
   }
 </style>

@@ -7,7 +7,7 @@
     <template #title>{{ connection.title }}</template>
     <template #footer>
       <span
-        class="market-connection-card__count"
+        class="settings-overview-count"
         :aria-label="`${connection.providers.length} 个数据源`"
       >
         <IconStack2 aria-hidden="true" />
@@ -26,17 +26,3 @@
   defineProps<{ connection: MarketConnectionView }>()
   const emit = defineEmits<{ open: [connectionId: string] }>()
 </script>
-
-<style scoped>
-  .market-connection-card__count {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--klc-space-4);
-  }
-
-  .market-connection-card__count svg {
-    width: 14px;
-    height: 14px;
-    opacity: 0.75;
-  }
-</style>

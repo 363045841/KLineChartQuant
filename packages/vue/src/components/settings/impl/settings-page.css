@@ -28,7 +28,7 @@
   padding-inline: var(--settings-group-title-inset);
   color: var(--klc-color-ui-muted);
   font-size: var(--klc-text-11-font-size);
-  font-weight: var(--klc-text-label-12-font-weight);
+  font-weight: var(--klc-font-weight-ui);
   line-height: var(--klc-text-12-line-height);
 }
 
@@ -47,4 +47,86 @@
   font-size: var(--klc-text-12-font-size);
   line-height: var(--klc-text-12-line-height);
   overflow-wrap: anywhere;
+}
+
+/* 全宽表单字段栈：字段内部用 stack gap，字段之间复用设置分组间距形成清晰层级。 */
+.settings-form-fields {
+  display: grid;
+  gap: var(--settings-section-gap);
+  min-inline-size: 0;
+}
+
+/* 设置总览布局：搜索区、卡片网格与空状态共享同一套页面节奏。 */
+.settings-overview__search {
+  inline-size: 100%;
+}
+
+.settings-overview-count {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--klc-space-4);
+}
+
+.settings-overview-count svg {
+  inline-size: calc(var(--klc-space-12) + var(--klc-space-2));
+  block-size: calc(var(--klc-space-12) + var(--klc-space-2));
+  opacity: 0.75;
+}
+
+/* 表单错误文案与动作行：所有设置表单共用。 */
+.settings-form-error {
+  margin: 0;
+  color: var(--klc-color-ui-danger-text);
+  font-size: var(--klc-text-12-font-size);
+  line-height: var(--klc-text-12-line-height);
+  overflow-wrap: anywhere;
+}
+
+.settings-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--klc-space-8);
+}
+
+.settings-form-actions > .settings-form-error {
+  margin-inline-end: auto;
+}
+
+.settings-action-start {
+  margin-inline-end: auto;
+}
+
+.settings-confirm-text {
+  margin: 0;
+  color: var(--klc-color-ui-muted);
+  font-size: var(--klc-text-13-font-size);
+  line-height: var(--klc-text-13-line-height);
+}
+
+.settings-danger-action {
+  --base-button-color: var(--klc-color-ui-danger-text);
+  --base-button-hover-color: var(--klc-color-ui-danger);
+}
+
+/* 只读字段值：与表单输入在视觉上保持同一层级。 */
+.settings-readonly {
+  display: flex;
+  align-items: center;
+  gap: var(--klc-space-8);
+  min-inline-size: 0;
+  margin: 0;
+}
+
+.settings-readonly__value {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  color: var(--klc-color-ui-muted);
+  font-family: var(--klc-font-family-mono);
+  font-size: var(--klc-text-13-font-size);
+  line-height: var(--klc-text-13-line-height);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

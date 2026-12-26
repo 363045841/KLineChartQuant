@@ -8,6 +8,9 @@
         aria-label="配色主题"
       />
     </SettingsRow>
+    <SettingsRow>
+      <BaseButton @click="colors?.resetCurrentThemeColors()">重置配色</BaseButton>
+    </SettingsRow>
     <ColorPresetPanel
       ref="colors"
       :color-preset-settings="settings.colorPresetSettings"
@@ -15,7 +18,6 @@
       :is-asia-market="settings.isAsiaMarket"
       @update:color-preset-settings="emit('colors', $event)"
     />
-    <BaseButton @click="colors?.resetCurrentThemeColors()">重置颜色</BaseButton>
   </div>
 </template>
 

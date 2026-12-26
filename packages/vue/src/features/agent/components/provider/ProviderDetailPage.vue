@@ -9,7 +9,7 @@
         <BaseGlyph :text="provider.name" />
         <h3 class="settings-detail-header__title">{{ provider.name }}</h3>
       </div>
-      <div class="provider-detail__actions">
+      <div class="settings-detail-header__actions">
         <BaseChip :tone="isConnected ? 'success' : 'neutral'">
           {{ isConnected ? text.connected : text.needsSetup }}
         </BaseChip>
@@ -24,7 +24,7 @@
       </div>
     </header>
 
-    <p v-if="store.errors.provider && !deleteOpen" class="provider-detail__error" role="alert">
+    <p v-if="store.errors.provider && !deleteOpen" class="settings-form-error" role="alert">
       {{ store.errors.provider.message }}
     </p>
 
@@ -38,10 +38,10 @@
         @add-header="addHeader"
         @remove-header="removeHeader"
       />
-      <div class="provider-detail__form-footer">
+      <div class="settings-form-actions">
         <p
           v-if="validationError || store.errors.connection"
-          class="provider-detail__error"
+          class="settings-form-error"
           role="alert"
         >
           {{ validationError || store.errors.connection?.message }}
@@ -79,14 +79,14 @@
       body="form"
       @update:open="setDeleteOpen"
     >
-      <p class="provider-detail__confirm-text">{{ text.deleteProviderConfirm }}</p>
-      <p v-if="store.errors.provider" class="provider-detail__error" role="alert">
+      <p class="settings-confirm-text">{{ text.deleteProviderConfirm }}</p>
+      <p v-if="store.errors.provider" class="settings-form-error" role="alert">
         {{ store.errors.provider.message }}
       </p>
       <template #footer-end>
         <BaseButton @click="closeDelete">{{ text.cancel }}</BaseButton>
         <BaseButton
-          class="provider-detail__danger"
+          class="settings-danger-action"
           :disabled="store.providerBusy"
           @click="confirmDelete"
         >
@@ -146,40 +146,3 @@
     () => emit('back'),
   )
 </script>
-
-<style scoped>
-  .provider-detail__actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--klc-space-4) var(--klc-space-8);
-  }
-
-  .provider-detail__form-footer {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: flex-end;
-    gap: var(--klc-space-8);
-  }
-
-  .provider-detail__error {
-    margin: 0;
-    margin-inline-end: auto;
-    color: var(--klc-color-ui-danger-text);
-    font-size: var(--klc-text-12-font-size);
-    overflow-wrap: anywhere;
-  }
-
-  .provider-detail__confirm-text {
-    margin: 0;
-    color: var(--klc-color-ui-muted);
-    font-size: var(--klc-text-13-font-size);
-    line-height: var(--klc-text-13-line-height);
-  }
-
-  .provider-detail__danger {
-    --base-button-color: var(--klc-color-ui-danger-text);
-    --base-button-hover-color: var(--klc-color-ui-danger);
-  }
-</style>

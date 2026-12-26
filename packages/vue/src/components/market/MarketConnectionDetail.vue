@@ -30,8 +30,8 @@
         />
       </BaseField>
       <BaseField v-else label="地址" v-slot="{ controlAttrs }">
-        <output v-bind="controlAttrs" class="connection-detail__readonly">
-          <code class="connection-detail__readonly-value">{{ address.value }}</code>
+        <output v-bind="controlAttrs" class="settings-readonly">
+          <code class="settings-readonly__value">{{ address.value }}</code>
           <BaseChip>宿主托管</BaseChip>
         </output>
       </BaseField>
@@ -88,25 +88,3 @@
     emit('commit-address', props.connection.id, value)
   }
 </script>
-
-<style scoped>
-  .connection-detail__readonly {
-    display: flex;
-    align-items: center;
-    gap: var(--klc-space-8);
-    min-width: 0;
-    margin: 0;
-  }
-
-  .connection-detail__readonly-value {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    color: var(--klc-color-ui-muted);
-    font-family: var(--klc-font-family-mono);
-    font-size: var(--klc-text-13-font-size);
-    line-height: var(--klc-text-13-line-height);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-</style>

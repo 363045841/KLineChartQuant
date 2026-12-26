@@ -81,6 +81,11 @@ jobs:
         run: pnpm lint:ui
         continue-on-error: true
 
+      # Settings UI 已完成 Token 收敛：裸尺寸、var fallback、旧 Token、
+      # 页面局部样式、死类与豁免条目都由该门禁强制拦截。
+      - name: Settings UI gates (pnpm lint:settings) [REQUIRED]
+        run: pnpm lint:settings
+
       # type-check and lint:types both resolve the workspace packages through
       # their published entrypoints (dist/*.d.ts), so every package must be
       # built first, in workspace dependency order:

@@ -8,7 +8,6 @@
     <SettingsSection>
       <BaseTextarea
         :model-value="text"
-        class="labels-field__text"
         maxlength="200"
         aria-label="图元文本"
         @update:model-value="setText"
@@ -153,9 +152,5 @@
     flex-direction: column;
     gap: var(--settings-stack-gap);
     min-inline-size: 0;
-  }
-
-  .labels-field__text {
-    width: 100%;
   }
 </style>

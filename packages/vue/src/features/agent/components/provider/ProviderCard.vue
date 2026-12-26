@@ -12,7 +12,7 @@
     <template #title>{{ provider.name }}</template>
     <template #footer>
       <span
-        class="provider-card__models"
+        class="settings-overview-count"
         :aria-label="`${text.models}: ${modelCount ?? '—'}`"
       >
         <IconStack2 aria-hidden="true" />
@@ -41,17 +41,3 @@
   const text = computed(() => getAgentCopy(props.locale))
   const connected = computed(() => isProviderConnected(props.provider))
 </script>
-
-<style scoped>
-  .provider-card__models {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--klc-space-4);
-  }
-
-  .provider-card__models svg {
-    width: 14px;
-    height: 14px;
-    opacity: 0.75;
-  }
-</style>

@@ -1,6 +1,6 @@
 <!-- 提供商连接表单字段：名称、协议、Base URL、API Key 与请求头行编辑。 -->
 <template>
-  <div class="provider-fields">
+  <div class="settings-form-fields">
     <BaseField :label="text.providerName" v-slot="{ controlAttrs }">
       <BaseInput
         v-bind="controlAttrs"
@@ -47,15 +47,15 @@
       />
     </BaseField>
 
-    <div class="provider-fields__headers">
-      <div class="provider-fields__headers-head">
+    <div class="settings-form-fields">
+      <div class="provider-headers__head">
         <span class="form-label">{{ text.additionalHeaders }}</span>
         <BaseButton size="inline" @click="emit('addHeader')">{{ text.addHeader }}</BaseButton>
       </div>
       <div
         v-for="(row, index) in draft.headers"
         :key="index"
-        class="provider-fields__header-row"
+        class="provider-header-row"
       >
         <BaseInput
           v-model="row.key"
@@ -88,6 +88,7 @@
 
 <script setup lang="ts">
   import '@vue-src/components/common/form/form-label.css'
+  import '@vue-src/components/settings/impl/settings-page.css'
 
   import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
@@ -133,26 +134,14 @@
 </script>
 
 <style scoped>
-  .provider-fields {
-    display: grid;
-    gap: var(--settings-stack-gap);
-    min-inline-size: 0;
-  }
-
-  .provider-fields__headers {
-    display: grid;
-    gap: var(--settings-stack-gap);
-    min-inline-size: 0;
-  }
-
-  .provider-fields__headers-head {
+  .provider-headers__head {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: var(--klc-space-8);
   }
 
-  .provider-fields__header-row {
+  .provider-header-row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
     align-items: center;

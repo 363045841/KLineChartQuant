@@ -27,7 +27,7 @@
         <section v-if="active === 'cache' && cache" class="settings-group">
           <h4 class="settings-group-title">用量</h4>
           <SettingsRow label="当前用量">
-            <span class="settings-cache-usage">{{ cacheUsage }}</span>
+            <span class="settings-hint">{{ cacheUsage }}</span>
             <BaseButton :disabled="cache.entryCount === 0" @click="controller?.clearMarketDataCache()">清除缓存</BaseButton>
           </SettingsRow>
         </section>
@@ -41,7 +41,7 @@
     </template>
 
     <template v-if="editor || hasEdits" #actions>
-      <BaseButton v-if="editor" class="settings-reset" :disabled="!controller" @click="resetFields">重置本页</BaseButton>
+      <BaseButton v-if="editor" class="settings-action-start" :disabled="!controller" @click="resetFields">重置本页</BaseButton>
       <BaseButton @click="emit('navigate', null)">取消</BaseButton>
       <BaseButton variant="primary" :disabled="!controller" @click="confirm">确定</BaseButton>
     </template>
@@ -111,8 +111,3 @@
     emit('navigate', null)
   }
 </script>
-
-<style scoped>
-  .settings-reset { margin-inline-end: auto; }
-  .settings-cache-usage { color: var(--klc-color-ui-muted); }
-</style>

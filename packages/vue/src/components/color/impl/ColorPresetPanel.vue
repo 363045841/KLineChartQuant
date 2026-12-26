@@ -47,7 +47,7 @@
   .color-preset-control {
     display: flex;
     align-items: center;
-    gap: var(--klc-space-8, 8px);
+    gap: var(--klc-space-8);
     min-inline-size: 0;
   }
 
@@ -55,8 +55,8 @@
     overflow: hidden;
     color: var(--klc-color-ui-muted);
     font-family: var(--klc-font-family-mono);
-    font-size: var(--klc-text-copy-12-font-size, 12px);
-    line-height: var(--klc-text-copy-12-line-height, 16px);
+    font-size: var(--klc-text-copy-12-font-size);
+    line-height: var(--klc-text-copy-12-line-height);
     text-overflow: ellipsis;
     white-space: nowrap;
   }

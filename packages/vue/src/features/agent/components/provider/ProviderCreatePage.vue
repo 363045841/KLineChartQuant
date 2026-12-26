@@ -1,11 +1,13 @@
 <!-- 新建提供商：名称与连接一起校验并原子提交。 -->
 <template>
   <div class="settings-page">
-    <header class="provider-create__header">
-      <BaseIconButton :label="text.back" @click="emit('back')">
-        <IconArrowLeft aria-hidden="true" />
-      </BaseIconButton>
-      <h3>{{ text.newProvider }}</h3>
+    <header class="settings-detail-header">
+      <div class="settings-detail-header__identity">
+        <BaseIconButton :label="text.back" @click="emit('back')">
+          <IconArrowLeft aria-hidden="true" />
+        </BaseIconButton>
+        <h3 class="settings-detail-header__title">{{ text.newProvider }}</h3>
+      </div>
     </header>
 
     <section class="settings-group">
@@ -18,10 +20,10 @@
         @add-header="addHeader"
         @remove-header="removeHeader"
       />
-      <p v-if="errorMessage" class="provider-create__error" role="alert">{{ errorMessage }}</p>
+      <p v-if="errorMessage" class="settings-form-error" role="alert">{{ errorMessage }}</p>
     </section>
 
-    <footer class="provider-create__actions">
+    <footer class="settings-form-actions">
       <BaseButton @click="emit('back')">{{ text.cancel }}</BaseButton>
       <BaseButton variant="primary" :disabled="store.providerBusy" @click="create">
         {{ store.providerBusy ? text.saving : text.save }}
@@ -62,30 +64,3 @@
     if (providerId) emit('created', providerId)
   }
 </script>
-
-<style scoped>
-  .provider-create__header {
-    display: flex;
-    align-items: center;
-    gap: var(--klc-space-8);
-  }
-
-  .provider-create__header h3 {
-    margin: 0;
-    font-size: var(--klc-text-16-font-size);
-    line-height: var(--klc-text-16-line-height);
-  }
-
-  .provider-create__error {
-    margin: 0;
-    color: var(--klc-color-ui-danger-text);
-    font-size: var(--klc-text-12-font-size);
-    overflow-wrap: anywhere;
-  }
-
-  .provider-create__actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: var(--klc-space-8);
-  }
-</style>

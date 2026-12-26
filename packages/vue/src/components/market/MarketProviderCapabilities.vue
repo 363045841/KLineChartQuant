@@ -17,6 +17,6 @@
     flex: 0 0 auto;
     flex-wrap: nowrap;
     align-items: center;
-    gap: var(--klc-space-4, 4px);
+    gap: var(--klc-space-4);
   }
 </style>

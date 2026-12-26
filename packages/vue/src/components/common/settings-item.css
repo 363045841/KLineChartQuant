@@ -15,16 +15,11 @@
 
 /* 单行设置：固定标签列 + 右对齐共享控件槽位。 */
 .settings-item {
-  box-sizing: border-box;
   display: grid;
   grid-template-columns: var(--settings-label-inline-size) minmax(0, 1fr);
   align-items: center;
   column-gap: var(--klc-space-12);
   min-block-size: var(--settings-row-block-size);
-  padding-block: 0;
-  border-radius: var(--klc-radius-sm);
-  font: inherit;
-  color: inherit;
 }
 
 /*
@@ -47,9 +42,16 @@
   justify-self: start;
 }
 
+/* 无标签设置行：控件占满整行并水平居中。 */
+.settings-item__control--standalone {
+  grid-column: 1 / -1;
+  justify-content: center;
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
 /* 区块字段：标题独占一行，编辑器占满下一行；内部可以再放普通设置行。 */
 .settings-section {
-  box-sizing: border-box;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
