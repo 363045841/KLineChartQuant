@@ -1,4 +1,4 @@
-<!-- 提供商模型区：目录搜索、刷新、模型启用开关与离线标记。 -->
+<!-- 提供商模型区：目录搜索、刷新与离线标记；所有模型均可用。 -->
 <template>
   <div class="settings-list">
     <SearchField
@@ -16,10 +16,10 @@
         </BaseIconButton>
       </template>
     </SearchField>
-    <p v-if="catalogError" class="settings-list__error" role="alert">
+    <p v-if="catalogError" class="settings-form-error" role="alert">
       {{ catalogError.message }}
     </p>
-    <p v-if="modelsError" class="settings-list__error" role="alert">
+    <p v-if="modelsError" class="settings-form-error" role="alert">
       {{ modelsError.message }}
     </p>
     <p v-if="rows.length === 0" class="settings-empty" role="status">
@@ -32,7 +32,6 @@
         :model="row.model"
         :enabled="row.enabled"
         :offline="row.offline"
-        :busy="busyKeys.has(providerModelBusyKey(provider.id, row.model.id))"
         :locale="locale"
         @toggle="emit('toggle', row.model, $event)"
       />
@@ -48,10 +47,7 @@
     ProviderView,
   } from '@vue-src/features/agent/agent-contracts.js'
   import { type AgentLocale, getAgentCopy } from '@vue-src/features/agent/agent-copy/index.js'
-  import {
-    type ProviderCatalogState,
-    providerModelBusyKey,
-  } from '@vue-src/features/agent/browser-agent/provider-settings/types.js'
+  import type { ProviderCatalogState } from '@vue-src/features/agent/browser-agent/provider-settings/types.js'
   import '@vue-src/components/settings/impl/settings-list.css'
   import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
   import SearchField from '@vue-src/components/common/form/SearchField.vue'
@@ -63,7 +59,6 @@
   const props = defineProps<{
     provider: ProviderView
     catalogState: ProviderCatalogState | null
-    busyKeys: ReadonlySet<string>
     modelsError: AgentErrorView | null
     locale: AgentLocale
   }>()
@@ -85,5 +80,3 @@
     () => catalog.value,
   )
 </script>
-
-

@@ -21,7 +21,7 @@
     </div>
 
     <BaseEmptyState v-else size="compact">暂无可配置的快捷键</BaseEmptyState>
-    <p v-if="error" class="settings-list__error" role="alert">{{ error }}</p>
+    <p v-if="error" class="settings-form-error" role="alert">{{ error }}</p>
   </section>
 </template>
 

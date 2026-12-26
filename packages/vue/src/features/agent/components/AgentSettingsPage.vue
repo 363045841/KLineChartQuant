@@ -1,9 +1,14 @@
 <!-- Agent 子页共用加载和错误反馈，每个设置域只读取自己的状态。 -->
 <template>
-  <p v-if="state.phase === 'loading'" role="status">{{ text.workspaceInitializing }}</p>
-  <div v-else-if="state.phase === 'error'" role="alert" class="settings-form-error">
-    {{ state.message }} <BaseButton @click="load">{{ text.retry }}</BaseButton>
-  </div>
+  <SettingsPageState v-if="state.phase === 'loading'" role="status">
+    {{ text.workspaceInitializing }}
+  </SettingsPageState>
+  <SettingsPageState v-else-if="state.phase === 'error'" role="alert">
+    {{ state.message }}
+    <template #actions>
+      <BaseButton @click="load">{{ text.retry }}</BaseButton>
+    </template>
+  </SettingsPageState>
   <div v-else class="settings-page">
     <div v-if="pageError && page !== 'agent-interface'" role="alert" class="settings-form-error">
       {{ pageError.message }}
@@ -37,6 +42,7 @@
   import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import BaseCheckbox from '@vue-src/components/common/form/BaseCheckbox.vue'
   import SettingsItemTarget from '@vue-src/components/settings/impl/SettingsItemTarget.vue'
+  import SettingsPageState from '@vue-src/components/settings/impl/SettingsPageState.vue'
   import SettingsRow from '@vue-src/components/settings/impl/SettingsRow.vue'
   import SettingsSelect from '@vue-src/components/settings/impl/SettingsSelect.vue'
   import {

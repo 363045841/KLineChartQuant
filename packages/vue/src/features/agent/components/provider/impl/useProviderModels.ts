@@ -1,4 +1,4 @@
-// Provider 模型列表投影：合并远端可用目录与启用模型集合，并维护本地搜索。
+// Provider 模型列表投影：合并远端目录与本机模型集合，按停用黑名单求差集并维护本地搜索。
 import type {
   ProviderCatalogView,
   ProviderModelView,
@@ -12,7 +12,7 @@ interface ProviderModelListRow {
   enabled: boolean
 }
 
-/** 把远端可用模型和启用模型投影为带启用/离线状态的筛选后行。 */
+/** 把远端目录模型和本机历史模型投影为带启用/离线状态的筛选后行。 */
 export function useProviderModels(
   provider: () => ProviderView,
   catalog: () => ProviderCatalogView | null,
@@ -23,19 +23,19 @@ export function useProviderModels(
     const remote = catalog()
     const availableModels = remote?.availableModels ?? []
     const availableIds = new Set(availableModels.map((model) => model.id))
-    const enabledIds = new Set(current.enabledModels.map((model) => model.id))
+    const disabledIds = new Set(current.disabledModelIds)
     const entries: ProviderModelListRow[] = [
       ...availableModels.map((model) => ({
         model,
         offline: false,
-        enabled: enabledIds.has(model.id),
+        enabled: !disabledIds.has(model.id),
       })),
-      ...current.enabledModels
+      ...current.models
         .filter((model) => !availableIds.has(model.id))
         .map((model) => ({
           model,
           offline: remote !== null,
-          enabled: true,
+          enabled: !disabledIds.has(model.id),
         })),
     ]
     const query = search.value.trim().toLowerCase()

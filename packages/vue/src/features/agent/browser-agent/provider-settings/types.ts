@@ -7,13 +7,12 @@ import type {
   ProviderConnectionDraftInput,
   ProviderConnectionInput,
   ProviderModelSelection,
-  ProviderModelView,
   ProviderReasoningEffort,
   ProviderSnapshot,
   ProviderView,
 } from '../../agent-contracts.js'
 
-/** 单个提供商的远端可用模型目录状态；记录缺失表示尚未加载。 */
+/** 单个提供商的远端模型目录状态；记录缺失表示尚未加载。 */
 export type ProviderCatalogState =
   | { phase: 'loading'; connectionRevision: number }
   | { phase: 'ready'; catalog: ProviderCatalogView }
@@ -33,12 +32,10 @@ export type ProviderErrorScope = keyof ProviderSettingsErrors
 export interface AgentProviderSettingsStore {
   /** 宿主文档的最近一次完整快照；Provider 数据的唯一事实来源。 */
   snapshot: ProviderSnapshot | null
-  /** 按 providerId 归属的可用模型目录状态。 */
+  /** 按 providerId 归属的远端模型目录状态。 */
   catalogStates: Readonly<Record<string, ProviderCatalogState>>
   providerBusy: boolean
   savingConnection: boolean
-  /** 正在执行增删或选择命令的模型键集合。 */
-  modelBusyKeys: ReadonlySet<string>
   errors: Readonly<ProviderSettingsErrors>
   /** 派生：全部提供商。 */
   providers: readonly ProviderView[]
@@ -51,20 +48,18 @@ export interface AgentProviderSettingsStore {
   bindAdmin(admin: ProviderAdmin): void
   /** 读取一次完整供应商快照。 */
   load(): Promise<void>
-  /** 加载所有尚未就绪的提供商可用模型目录。 */
-  loadCatalogs(): Promise<void>
-  /** 强制刷新指定提供商的可用模型目录。 */
-  refreshCatalog(providerId: string): Promise<void>
+  /** 为尚未就绪或连接版本已变化的提供商加载模型目录并同步模型集合。 */
+  loadModels(): Promise<void>
+  /** 强制刷新指定提供商的模型目录并同步模型集合。 */
+  refreshModels(providerId: string): Promise<void>
+  /** 更新模型停用黑名单；停用当前选中模型时同步清空选择。 */
+  setModelEnabled(providerId: string, modelId: string, enabled: boolean): Promise<boolean>
   /** 原子创建提供商及其连接，返回新提供商标识。 */
   createProvider(name: string, connection: ProviderConnectionDraftInput): Promise<string | null>
-  /** 删除提供商及其凭据与启用模型。 */
+  /** 删除提供商及其凭据与模型。 */
   deleteProvider(providerId: string): Promise<boolean>
   /** 同时保存提供商名称与连接。 */
   saveConnection(input: ProviderConnectionInput): Promise<boolean>
-  /** 把模型加入指定提供商的启用模型集合。 */
-  addModel(providerId: string, model: ProviderModelView): Promise<boolean>
-  /** 从指定提供商的启用模型集合移除模型。 */
-  removeModel(providerId: string, modelId: string): Promise<boolean>
   /** 选择全局运行模型。 */
   selectModel(providerId: string, modelId: string): Promise<boolean>
   /** 更新全局选中模型的思考强度。 */
@@ -78,14 +73,9 @@ export function isProviderConnected(provider: ProviderView | null): boolean {
   return Boolean(provider?.connection && provider.credentialPresent)
 }
 
-/** 可用模型目录已就绪时返回数量，未加载或失败时返回 null。 */
+/** 远端模型目录已就绪时返回数量，未加载或失败时返回 null。 */
 export function providerAvailableModelCount(
   state: ProviderCatalogState | undefined,
 ): number | null {
   return state?.phase === 'ready' ? state.catalog.availableModels.length : null
-}
-
-/** 模型命令的忙碌键，用于区分提供商与模型。 */
-export function providerModelBusyKey(providerId: string, modelId: string): string {
-  return `${providerId}:${modelId}`
 }

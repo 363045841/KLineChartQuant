@@ -1,9 +1,6 @@
 <!-- 提供商概览：搜索、添加卡片与宽松的提供商卡片网格。 -->
 <template>
-  <div
-    class="settings-page"
-    :class="{ 'settings-overview--empty': providers.length === 0 && search.trim() }"
-  >
+  <div class="settings-page">
     <SearchField
       class="settings-overview__search"
       :model-value="search"
@@ -27,14 +24,15 @@
         @open="emit('open', $event)"
       />
     </BaseOverviewGrid>
-    <p v-if="providers.length === 0 && search.trim()" class="settings-empty" role="status">
+    <SettingsPageState v-else role="status">
       {{ text.noProvidersMatch }}
-    </p>
+    </SettingsPageState>
   </div>
 </template>
 
 <script setup lang="ts">
   import '@vue-src/components/settings/impl/settings-page.css'
+  import SettingsPageState from '@vue-src/components/settings/impl/SettingsPageState.vue'
   import BaseOverviewGrid from '@vue-src/components/common/card/BaseOverviewGrid.vue'
   import SearchField from '@vue-src/components/common/form/SearchField.vue'
   import type { ProviderView } from '@vue-src/features/agent/agent-contracts.js'

@@ -14,7 +14,7 @@ import type {
   EditMessageInput,
   EntryRecord,
   JsonObject,
-  ProviderCatalogView,
+  ProviderModelsRefresh,
   ProviderSnapshot,
   RunFailureReason,
   StartRunInput,
@@ -186,16 +186,12 @@ export class FakeAgentBridge implements AgentClient {
     return unsupportedProviderCommand('saveConnection')
   }
 
-  refreshCatalog(): Promise<ProviderCatalogView> {
-    return unsupportedProviderCommand('refreshCatalog')
+  refreshModels(): Promise<ProviderModelsRefresh> {
+    return unsupportedProviderCommand('refreshModels')
   }
 
-  addModel(): Promise<ProviderSnapshot> {
-    return unsupportedProviderCommand('addModel')
-  }
-
-  removeModel(): Promise<ProviderSnapshot> {
-    return unsupportedProviderCommand('removeModel')
+  setModelEnabled(): Promise<ProviderSnapshot> {
+    return unsupportedProviderCommand('setModelEnabled')
   }
 
   selectModel(): Promise<ProviderSnapshot> {
@@ -207,11 +203,15 @@ export class FakeAgentBridge implements AgentClient {
   }
 
   async readWebSearchProvider(): Promise<WebSearchProviderSnapshot> {
-    return { providers: [] }
+    return { providers: [], selection: { kind: 'any' } }
   }
 
   async saveWebSearchProviderApiKey(): Promise<WebSearchProviderSnapshot> {
-    return { providers: [] }
+    return { providers: [], selection: { kind: 'any' } }
+  }
+
+  async selectWebSearchProvider(): Promise<WebSearchProviderSnapshot> {
+    return { providers: [], selection: { kind: 'any' } }
   }
 
   async listTools() {

@@ -1,4 +1,4 @@
-<!-- 单个模型行：名称、紧凑元信息胶囊、能力图标与启用/停用按钮。 -->
+<!-- 单个模型行：名称、紧凑元信息胶囊、能力图标、离线标记与停用/启用按钮。 -->
 <template>
   <li class="settings-list__row">
     <span class="settings-list__identity" :title="model.name">
@@ -27,7 +27,6 @@
           class="provider-model__visibility-button"
           :label="enabled ? text.disableModel : text.enableModel"
           :title="enabled ? text.disableModel : text.enableModel"
-          :disabled="busy"
           @click="emit('toggle', !enabled)"
         >
           <IconEyeOff v-if="!enabled" aria-hidden="true" />
@@ -53,7 +52,6 @@
     model: ProviderModelView
     enabled: boolean
     offline: boolean
-    busy: boolean
     locale: AgentLocale
   }>()
   const emit = defineEmits<{ toggle: [enabled: boolean] }>()

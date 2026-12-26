@@ -42,7 +42,7 @@ export function useProviderPage(store: AgentProviderSettingsStore) {
   watch(
     catalogSignature,
     () => {
-      void store.loadCatalogs()
+      void store.loadModels()
     },
     { immediate: true },
   )

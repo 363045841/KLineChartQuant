@@ -5,16 +5,27 @@
     :providers="filteredProviders"
     :search="searchQuery"
     :empty-message="emptyMessage"
+    :selection="store.selection"
+    :selection-error="store.selectionError"
+    :active-provider-id="activeProviderId"
+    :mode-value="modeValue"
+    :mode-options="modeOptions"
     :locale="locale"
     @update:search="searchQuery = $event"
     @open="openProvider"
+    @select-mode="selectMode"
+    @select="selectProvider"
   />
   <WebSearchProviderDetailPage
     v-else-if="selectedProvider"
     :provider="selectedProvider"
+    :active="selectedProvider.id === activeProviderId"
+    :can-select="modeValue === 'provider'"
+    :selection-error="store.selectionError"
     :locale="locale"
     @back="openOverview"
     @commit-api-key="(providerId, apiKey) => store.commitApiKey(providerId, apiKey)"
+    @select="selectProvider"
   />
 </template>
 
@@ -36,8 +47,13 @@
     searchQuery,
     filteredProviders,
     selectedProvider,
+    activeProviderId,
+    modeValue,
+    modeOptions,
     emptyMessage,
     openProvider,
     openOverview,
+    selectMode,
+    selectProvider,
   } = useWebSearchProviderPage(props.store, () => text.value)
 </script>

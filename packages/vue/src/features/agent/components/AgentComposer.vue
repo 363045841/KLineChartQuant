@@ -136,20 +136,24 @@
   const selectedModel = computed(() => {
     const selection = selectedModelSelection.value
     if (!selection) return null
-    return (
-      selectedProvider.value?.enabledModels.find((model) => model.id === selection.modelId) ?? null
-    )
+    return selectedProvider.value?.models.find((model) => model.id === selection.modelId) ?? null
   })
   const hasConfiguredProvider = computed(
     () => props.snapshot?.providers.some((provider) => provider.credentialPresent) ?? false,
   )
   const modelGroups = computed<DropMenuGroup[]>(() =>
     (props.snapshot?.providers ?? [])
-      .filter((provider) => provider.enabledModels.length > 0)
       .map((provider) => ({
+        provider,
+        models: provider.models.filter(
+          (model) => !provider.disabledModelIds.includes(model.id),
+        ),
+      }))
+      .filter((entry) => entry.models.length > 0)
+      .map(({ provider, models }) => ({
         id: provider.id,
         label: provider.name,
-        items: provider.enabledModels.map((model) => ({
+        items: models.map((model) => ({
           id: model.id,
           label: model.name,
           checked:

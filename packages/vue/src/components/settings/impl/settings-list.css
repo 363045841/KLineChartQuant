@@ -73,10 +73,3 @@
   gap: var(--klc-space-8);
   min-inline-size: 0;
 }
-
-.settings-list__error {
-  margin: 0;
-  color: var(--klc-color-ui-danger-text);
-  font-size: var(--klc-text-12-font-size);
-  overflow-wrap: anywhere;
-}

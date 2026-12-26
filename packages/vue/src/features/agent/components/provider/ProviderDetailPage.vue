@@ -64,7 +64,6 @@
       <ProviderModelSection
         :provider="provider"
         :catalog-state="catalogState"
-        :busy-keys="store.modelBusyKeys"
         :models-error="store.errors.models"
         :locale="locale"
         @refresh="refreshModels"

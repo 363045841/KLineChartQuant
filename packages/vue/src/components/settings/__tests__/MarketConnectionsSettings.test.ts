@@ -93,9 +93,9 @@ describe('MarketConnectionsSettings', () => {
 
     expect(wrapper.find('.connection-detail').exists()).toBe(false)
     expect(wrapper.findAll('.market-connection-card')).toHaveLength(2)
-    expect(cardByTitle(wrapper, 'GOTDX').get('.market-connection-card__count').text()).toBe('1')
+    expect(cardByTitle(wrapper, 'GOTDX').get('.settings-overview-count').text()).toBe('1')
     expect(
-      cardByTitle(wrapper, 'BaoStock / TradingView').get('.market-connection-card__count').text(),
+      cardByTitle(wrapper, 'BaoStock / TradingView').get('.settings-overview-count').text(),
     ).toBe('2')
 
     await searchInput(wrapper).setValue('bao')
@@ -145,7 +145,7 @@ describe('MarketConnectionsSettings', () => {
       const wrapper = await mountPage(context)
       await openCard(wrapper, 'GOTDX')
 
-      expect(wrapper.get('.connection-detail__title').text()).toBe('GOTDX')
+      expect(wrapper.get('.settings-detail-header__title').text()).toBe('GOTDX')
       expect(wrapper.findAll('.connection-detail .settings-list__items > li')).toHaveLength(1)
       const toggle = wrapper.get('.connection-detail input[type="checkbox"]')
       for (const nextEnabled of [!enabled, enabled]) {

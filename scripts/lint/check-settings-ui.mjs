@@ -57,6 +57,11 @@ function fail(file, message) {
   errors.push(`${path.relative(ROOT, file)}: ${message}`)
 }
 
+/** 报告一条带文件与行号的错误。 */
+function failAt(file, line, message) {
+  errors.push(`${path.relative(ROOT, file)}:${line}: ${message}`)
+}
+
 /** 递归收集指定路径下的 .vue/.css 文件。 */
 function collectFiles(target, out = []) {
   const full = path.join(ROOT, target)
@@ -305,6 +310,44 @@ const settingsRelative = new Set(
 for (const file of Object.keys(suppressions)) {
   if (settingsRelative.has(file))
     fail(path.join(ROOT, 'stylelint-suppressions.json'), `Settings 文件 ${file} 仍保留样式豁免`)
+}
+
+// 11. Settings 页面状态提示必须通过共享状态契约渲染。
+const STATE_ROLES = new Set(['status', 'alert'])
+const INLINE_STATE_CLASSES = ['settings-empty', 'settings-form-error']
+const stateContractFiles = new Set(PAGE_COMPONENTS.map((file) => path.join(ROOT, file)))
+for (const full of stateContractFiles) {
+  const source = readFileSync(full, 'utf8')
+  const { template } = splitSfc(source)
+  if (!template) continue
+  const maskedTemplate = template.replace(/<!--[\s\S]*?-->/g, (comment) =>
+    comment.replace(/[^\n]/g, ' '),
+  )
+  const tagPattern = /<([A-Za-z][\w-]*)((?:[^>"']|"[^"]*"|'[^']*')*)>/g
+  for (const match of maskedTemplate.matchAll(tagPattern)) {
+    const tag = match[1]
+    const attrs = match[2]
+    const roleMatch = attrs.match(/(?:^|\s)role\s*=\s*(?:"([^"]*)"|'([^']*)')/)
+    const role = roleMatch ? (roleMatch[1] ?? roleMatch[2]) : ''
+    const line = source.slice(0, match.index).split('\n').length
+    if (tag === 'SettingsPageState') {
+      if (!STATE_ROLES.has(role)) {
+        failAt(full, line, 'SettingsPageState 必须显式声明 role="status" 或 role="alert"')
+      }
+      continue
+    }
+    if (!STATE_ROLES.has(role)) continue
+    const hasInlineContract = INLINE_STATE_CLASSES.some((name) =>
+      new RegExp(`(?:^|[^\\w-])${name}(?:$|[^\\w-])`).test(attrs),
+    )
+    if (!hasInlineContract) {
+      failAt(
+        full,
+        line,
+        '状态提示必须使用 SettingsPageState 或共享状态类 settings-empty / settings-form-error',
+      )
+    }
+  }
 }
 
 if (errors.length > 0) {

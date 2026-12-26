@@ -1,4 +1,4 @@
-// Provider 详情交互：连接草稿提交、模型集合操作与删除确认。
+// Provider 详情交互：连接草稿提交、模型刷新/停用与删除确认。
 import type { ProviderModelView, ProviderView } from '@vue-src/features/agent/agent-contracts.js'
 import type { AgentCopy } from '@vue-src/features/agent/agent-copy/index.js'
 import {
@@ -53,16 +53,16 @@ export function useProviderDetail(
     resetFromProvider()
   }
 
-  /** 强制刷新当前提供商的可用模型目录。 */
+  /** 强制刷新当前提供商的模型目录并同步模型集合。 */
   function refreshModels(): void {
-    void store.refreshCatalog(provider().id)
+    store.clearError('models')
+    void store.refreshModels(provider().id)
   }
 
-  /** 根据模型启用按钮增删全局模型池成员。 */
+  /** 更新模型停用黑名单。 */
   function toggleModel(model: ProviderModelView, enabled: boolean): void {
     store.clearError('models')
-    if (enabled) void store.addModel(provider().id, model)
-    else void store.removeModel(provider().id, model.id)
+    void store.setModelEnabled(provider().id, model.id, enabled)
   }
 
   /** 打开删除确认弹窗。 */

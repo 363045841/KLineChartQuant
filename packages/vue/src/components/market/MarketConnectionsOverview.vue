@@ -1,9 +1,6 @@
 <!-- 数据源概览页：搜索连接卡片并提供刷新与宿主管理入口。 -->
 <template>
-  <div
-    class="settings-page market-connections-overview"
-    :class="{ 'settings-overview--empty': connections.length === 0 }"
-  >
+  <div class="settings-page market-connections-overview">
     <SearchField
       class="settings-overview__search"
       :model-value="search"
@@ -27,12 +24,13 @@
         @open="emit('open', $event)"
       />
     </BaseOverviewGrid>
-    <p v-else class="settings-empty" role="status">{{ emptyMessage }}</p>
+    <SettingsPageState v-else role="status">{{ emptyMessage }}</SettingsPageState>
   </div>
 </template>
 
 <script setup lang="ts">
   import '@vue-src/components/settings/impl/settings-page.css'
+  import SettingsPageState from '@vue-src/components/settings/impl/SettingsPageState.vue'
   import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
   import BaseOverviewGrid from '@vue-src/components/common/card/BaseOverviewGrid.vue'
   import SearchField from '@vue-src/components/common/form/SearchField.vue'

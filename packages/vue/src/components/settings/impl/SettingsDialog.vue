@@ -277,10 +277,6 @@
     --settings-group-accent: var(--klc-color-avwap-line);
   }
 
-  .settings-dialog__group[data-group='web-search'] {
-    --settings-group-accent: var(--klc-color-mtf-overlay);
-  }
-
   .settings-dialog__group[data-group='appearance'] {
     --settings-group-accent: var(--klc-color-time-share-avg-line);
   }

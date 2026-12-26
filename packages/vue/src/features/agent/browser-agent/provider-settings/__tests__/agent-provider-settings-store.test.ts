@@ -39,7 +39,7 @@ describe('AgentProviderSettingsStore', () => {
     setActivePinia(createPinia())
   })
 
-  it('loads a fresh catalog for each provider', async () => {
+  it('loads a fresh catalog for each provider and enables all returned models', async () => {
     const fetch = catalogFetch()
     const pair = await createHostClient({
       initialSettings: providerSettingsDocument(),
@@ -55,7 +55,8 @@ describe('AgentProviderSettingsStore', () => {
     expect(provider.connection?.baseUrl).toBe('https://provider.example.test/v1')
     expect(store.catalogStates[provider.id]).toBeUndefined()
 
-    await store.loadCatalogs()
+    await store.loadModels()
+    expect(store.providers[0]?.models.map((model) => model.id)).toEqual(['fast', 'slow'])
     const state = store.catalogStates[provider.id]
     expect(state?.phase).toBe('ready')
     if (state?.phase === 'ready') {
@@ -65,7 +66,7 @@ describe('AgentProviderSettingsStore', () => {
     await pair.dispose()
   })
 
-  it('adds, selects and removes pool models through commands only', async () => {
+  it('selects from the default model set and toggles the disabled blacklist', async () => {
     const pair = await createHostClient({
       initialSettings: providerSettingsDocument(),
       fetch: catalogFetch(),
@@ -73,37 +74,42 @@ describe('AgentProviderSettingsStore', () => {
     const store = useAgentProviderSettingsStore()
     store.bindAdmin(pair.client)
     await store.load()
-    await store.loadCatalogs()
+    await store.loadModels()
     const providerId = store.providers[0]?.id
     if (!providerId) throw new Error('missing provider')
 
+    expect(store.providers[0]?.models.map((model) => model.id)).toEqual(['fast', 'slow'])
     expect(store.ready).toBe(false)
-    await store.addModel(providerId, { id: 'fast', name: 'Fast', reasoningEfforts: ['low'] })
     await store.selectModel(providerId, 'fast')
-
-    expect(store.providers[0]?.enabledModels.map((model) => model.id)).toEqual(['fast'])
     expect(store.selectedModel).toEqual({ providerId, modelId: 'fast' })
     expect(store.ready).toBe(true)
 
-    await store.removeModel(providerId, 'fast')
-    expect(store.providers[0]?.enabledModels).toEqual([])
+    await store.setModelEnabled(providerId, 'slow', false)
+    expect(store.providers[0]?.disabledModelIds).toEqual(['slow'])
+    await expect(store.selectModel(providerId, 'slow')).resolves.toBe(false)
+    expect(store.errors.models?.code).toBe('PROVIDER_MODEL_NOT_FOUND')
+
+    await store.setModelEnabled(providerId, 'fast', false)
+    expect(store.providers[0]?.disabledModelIds).toEqual(['slow', 'fast'])
     expect(store.selectedModel).toBeNull()
     expect(store.ready).toBe(false)
     await pair.dispose()
   })
 
-  it('keeps enabled models when the connection changes and refreshes the catalog', async () => {
+  it('keeps models when the connection changes and refreshes the catalog', async () => {
+    const fetch = catalogFetch()
     const pair = await createHostClient({
       initialSettings: providerSettingsDocument({ models: [{ id: 'fast', name: 'Fast' }] }),
-      fetch: catalogFetch(),
+      fetch,
     })
     const store = useAgentProviderSettingsStore()
     store.bindAdmin(pair.client)
     await store.load()
-    await store.loadCatalogs()
+    await store.loadModels()
     const providerId = store.providers[0]?.id
     if (!providerId) throw new Error('missing provider')
     const before = store.providers[0]?.connectionRevision
+    expect(store.providers[0]?.models.map((model) => model.id)).toEqual(['fast', 'slow'])
 
     await expect(
       store.saveConnection({
@@ -114,12 +120,13 @@ describe('AgentProviderSettingsStore', () => {
         protocol: 'openai-completions',
       }),
     ).resolves.toBe(true)
-    await store.loadCatalogs()
+    await store.loadModels()
 
     const provider = store.providers[0]
     expect(provider?.name).toBe('Renamed')
     expect(provider?.connectionRevision).toBe((before ?? 0) + 1)
-    expect(provider?.enabledModels.map((model) => model.id)).toEqual(['fast'])
+    expect(provider?.models.map((model) => model.id)).toEqual(['fast', 'slow'])
+    expect(fetch).toHaveBeenCalledTimes(2)
     const state = store.catalogStates[providerId]
     expect(state?.phase).toBe('ready')
     if (state?.phase === 'ready') {
@@ -162,7 +169,7 @@ describe('AgentProviderSettingsStore', () => {
     const providerId = store.providers[0]?.id
     if (!providerId) throw new Error('missing provider')
 
-    await store.loadCatalogs()
+    await store.loadModels()
 
     const state = store.catalogStates[providerId]
     expect(state?.phase).toBe('error')

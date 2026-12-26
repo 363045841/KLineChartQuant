@@ -10,10 +10,8 @@ import { defineStore } from 'pinia'
 import { computed, reactive, ref, shallowRef } from 'vue'
 import type {
   ProviderAdmin,
-  ProviderCatalogView,
   ProviderConnectionDraftInput,
   ProviderConnectionInput,
-  ProviderModelView,
   ProviderReasoningEffort,
   ProviderSnapshot,
 } from '../../../agent-contracts.js'
@@ -23,7 +21,6 @@ import {
   isProviderConnected,
   type ProviderCatalogState,
   type ProviderErrorScope,
-  providerModelBusyKey,
   type ProviderSettingsErrors,
 } from '../types.js'
 
@@ -38,7 +35,6 @@ function setupAgentProviderSettingsStore() {
   const catalogStates = shallowRef<Readonly<Record<string, ProviderCatalogState>>>({})
   const providerBusy = ref(false)
   const savingConnection = ref(false)
-  const modelBusyKeys = shallowRef<ReadonlySet<string>>(new Set())
   const errors = reactive<ProviderSettingsErrors>(emptyErrors())
   const providers = computed(() => snapshot.value?.providers ?? [])
   const selectedModel = computed(() => snapshot.value?.selectedModel ?? null)
@@ -48,7 +44,7 @@ function setupAgentProviderSettingsStore() {
     const provider = providers.value.find((item) => item.id === selection.providerId)
     return Boolean(
       isProviderConnected(provider ?? null) &&
-        provider?.enabledModels.some((model) => model.id === selection.modelId),
+        provider?.models.some((model) => model.id === selection.modelId),
     )
   })
   let admin: ProviderAdmin | undefined
@@ -105,22 +101,13 @@ function setupAgentProviderSettingsStore() {
     }
   }
 
-  /** 标记/解除模型命令忙碌状态。 */
-  function setModelBusy(providerId: string, modelId: string, busy: boolean): void {
-    const key = providerModelBusyKey(providerId, modelId)
-    const next = new Set(modelBusyKeys.value)
-    if (busy) next.add(key)
-    else next.delete(key)
-    modelBusyKeys.value = next.size > 0 ? next : new Set()
-  }
-
   /** 读取一次完整快照。 */
   async function load(): Promise<void> {
     await write('snapshot', (api) => api.snapshot())
   }
 
-  /** 拉取指定提供商的远端可用模型目录，只接受当前连接版本的应答。 */
-  async function loadCatalog(providerId: string): Promise<void> {
+  /** 刷新单个提供商的模型目录，用返回快照同步全部模型并记录目录状态。 */
+  async function loadProviderModels(providerId: string): Promise<void> {
     if (!admin) return
     const provider = snapshot.value?.providers.find((item) => item.id === providerId)
     if (!provider?.connection) return
@@ -129,12 +116,12 @@ function setupAgentProviderSettingsStore() {
     catalogRequests.set(providerId, request)
     setCatalogState(providerId, { phase: 'loading', connectionRevision: revision })
     try {
-      const next = await admin.refreshCatalog(providerId)
+      const next = await admin.refreshModels(providerId)
       if (catalogRequests.get(providerId) !== request) return
       const latest = snapshot.value?.providers.find((item) => item.id === providerId)
       if (!latest || latest.connectionRevision !== revision) return
-      const catalog: ProviderCatalogView = next
-      setCatalogState(providerId, { phase: 'ready', catalog })
+      applySnapshot(next.snapshot)
+      setCatalogState(providerId, { phase: 'ready', catalog: next.catalog })
     } catch (caught) {
       if (catalogRequests.get(providerId) !== request) return
       const latest = snapshot.value?.providers.find((item) => item.id === providerId)
@@ -147,8 +134,8 @@ function setupAgentProviderSettingsStore() {
     }
   }
 
-  /** 加载所有尚未就绪的提供商目录；失败状态等待用户显式重试。 */
-  async function loadCatalogs(): Promise<void> {
+  /** 加载所有尚未就绪或连接版本已变化的提供商模型目录。 */
+  async function loadModels(): Promise<void> {
     const targets = providers.value.filter((provider) => {
       if (!provider.connection) return false
       const state = catalogStates.value[provider.id]
@@ -157,12 +144,23 @@ function setupAgentProviderSettingsStore() {
       if (state.phase === 'error') return false
       return state.catalog.connectionRevision !== provider.connectionRevision
     })
-    await Promise.all(targets.map((provider) => loadCatalog(provider.id)))
+    await Promise.all(targets.map((provider) => loadProviderModels(provider.id)))
   }
 
-  /** 强制刷新指定提供商的可用模型目录。 */
-  async function refreshCatalog(providerId: string): Promise<void> {
-    await loadCatalog(providerId)
+  /** 强制刷新指定提供商的模型目录。 */
+  async function refreshModels(providerId: string): Promise<void> {
+    await loadProviderModels(providerId)
+  }
+
+  /** 更新模型停用黑名单。 */
+  async function setModelEnabled(
+    providerId: string,
+    modelId: string,
+    enabled: boolean,
+  ): Promise<boolean> {
+    return Boolean(
+      await write('models', (api) => api.setModelEnabled(providerId, modelId, enabled)),
+    )
   }
 
   /** 原子创建提供商及其连接，返回新提供商标识。 */
@@ -181,7 +179,7 @@ function setupAgentProviderSettingsStore() {
     }
   }
 
-  /** 删除提供商及其凭据与启用模型。 */
+  /** 删除提供商及其凭据与模型。 */
   async function deleteProvider(providerId: string): Promise<boolean> {
     providerBusy.value = true
     try {
@@ -205,43 +203,18 @@ function setupAgentProviderSettingsStore() {
     }
   }
 
-  /** 执行模型命令并在集合上避免同模型并发提交。 */
-  async function runModelCommand(
-    providerId: string,
-    modelId: string,
-    operation: (api: ProviderAdmin) => Promise<ProviderSnapshot>,
-  ): Promise<boolean> {
-    if (!admin || modelBusyKeys.value.has(providerModelBusyKey(providerId, modelId))) return false
-    setModelBusy(providerId, modelId, true)
-    try {
-      return Boolean(await write('models', operation))
-    } finally {
-      setModelBusy(providerId, modelId, false)
-    }
-  }
-
-  /** 把模型加入指定提供商的启用模型集合。 */
-  function addModel(providerId: string, model: ProviderModelView): Promise<boolean> {
-    return runModelCommand(providerId, model.id, (api) => api.addModel(providerId, model))
-  }
-
-  /** 从指定提供商的启用模型集合移除模型。 */
-  function removeModel(providerId: string, modelId: string): Promise<boolean> {
-    return runModelCommand(providerId, modelId, (api) => api.removeModel(providerId, modelId))
-  }
-
   /** 选择全局运行模型。 */
-  function selectModel(providerId: string, modelId: string): Promise<boolean> {
-    return runModelCommand(providerId, modelId, (api) => api.selectModel(providerId, modelId))
+  async function selectModel(providerId: string, modelId: string): Promise<boolean> {
+    return Boolean(await write('models', (api) => api.selectModel(providerId, modelId)))
   }
 
   /** 更新全局选中模型的思考强度。 */
-  function setReasoningEffort(effort: ProviderReasoningEffort | undefined): Promise<boolean> {
+  async function setReasoningEffort(
+    effort: ProviderReasoningEffort | undefined,
+  ): Promise<boolean> {
     const selection = selectedModel.value
-    if (!selection) return Promise.resolve(false)
-    return runModelCommand(selection.providerId, selection.modelId, (api) =>
-      api.setReasoningEffort(effort),
-    )
+    if (!selection) return false
+    return Boolean(await write('models', (api) => api.setReasoningEffort(effort)))
   }
 
   return {
@@ -249,20 +222,18 @@ function setupAgentProviderSettingsStore() {
     catalogStates,
     providerBusy,
     savingConnection,
-    modelBusyKeys,
     errors,
     providers,
     selectedModel,
     ready,
     bindAdmin,
     load,
-    loadCatalogs,
-    refreshCatalog,
+    loadModels,
+    refreshModels,
+    setModelEnabled,
     createProvider,
     deleteProvider,
     saveConnection,
-    addModel,
-    removeModel,
     selectModel,
     setReasoningEffort,
     clearError,
@@ -272,4 +243,7 @@ function setupAgentProviderSettingsStore() {
 /** 管理单个 Agent Workspace 的 Provider 设置；返回契约受公共接口约束。 */
 export const useAgentProviderSettingsStore: (
   pinia?: Pinia,
-) => AgentProviderSettingsStore = defineStore('agent-provider-settings', setupAgentProviderSettingsStore)
+) => AgentProviderSettingsStore = defineStore(
+  'agent-provider-settings',
+  setupAgentProviderSettingsStore,
+)

@@ -21,26 +21,52 @@
   block-size: var(--settings-dialog-block-size);
 }
 
-/* 内容区拉满滚动视口，让总览页空状态可以占满剩余高度并居中。 */
+/* 内容区拉满滚动视口，让整页状态可以占满剩余高度并居中。 */
 .settings-dialog__content {
   display: flex;
   flex-direction: column;
   min-block-size: 100%;
 }
 
-/* 总览页空状态：搜索框固定在顶部，提示在剩余区域水平垂直居中。 */
-.settings-overview--empty {
+/* 页面包含整页状态时撑满详情区，让状态占据搜索栏等前置内容后的剩余空间。 */
+.settings-page:has(> .settings-page-state) {
+  display: flex;
   flex: 1 1 auto;
-  grid-template-rows: auto minmax(0, 1fr);
+  flex-direction: column;
   min-block-size: 0;
 }
 
-.settings-overview--empty > .settings-empty {
+/* 整页状态统一水平垂直居中：加载与空状态沿用分组标题的弱化灰色，错误态切换为危险色。 */
+.settings-page-state {
   display: grid;
-  place-items: center;
-  min-block-size: 100%;
-  padding-block: 0;
+  flex: 1 1 auto;
+  align-content: center;
+  justify-items: center;
+  gap: var(--klc-space-8);
+  min-block-size: 0;
+  margin: 0;
+  padding-block: var(--klc-space-8);
   text-align: center;
+}
+
+.settings-page-state__message {
+  margin: 0;
+  color: var(--klc-color-ui-muted);
+  font-size: var(--klc-text-12-font-size);
+  line-height: var(--klc-text-12-line-height);
+  overflow-wrap: anywhere;
+}
+
+.settings-page-state[role='alert'] .settings-page-state__message {
+  color: var(--klc-color-ui-danger-text);
+}
+
+.settings-page-state__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--klc-space-8);
 }
 
 /* 设置项通过键盘或程序化方式获得焦点时保留持久焦点环；瞬时跳转高亮不替代焦点指示。 */

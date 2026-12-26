@@ -11,11 +11,11 @@
     :style="attrs.style"
   >
     <input
-      ref="input"
       v-bind="inputAttrs"
       type="checkbox"
       v-model="model"
       :disabled="disabled"
+      :indeterminate.prop="indeterminate"
     />
     <span class="base-checkbox__box" aria-hidden="true">
       <IconMinus v-if="indeterminate" class="base-checkbox__mark" />
@@ -29,11 +29,11 @@
 
 <script setup lang="ts">
   import { IconCheck, IconMinus } from '@vue-src/icons/index.js'
-  import { computed, useAttrs, useTemplateRef, watchEffect } from 'vue'
+  import { computed, useAttrs } from 'vue'
 
   defineOptions({ inheritAttrs: false })
 
-  const props = withDefaults(
+  withDefaults(
     defineProps<{
       /** 禁用态。 */
       disabled?: boolean
@@ -45,15 +45,9 @@
 
   const model = defineModel<boolean>({ required: true })
   const attrs = useAttrs()
-  const input = useTemplateRef<HTMLInputElement>('input')
   const inputAttrs = computed(() => {
     const { class: _class, style: _style, ...rest } = attrs
     return rest
-  })
-
-  // indeterminate 只能写在 DOM 属性上，v-model 不会同步它。
-  watchEffect(() => {
-    if (input.value) input.value.indeterminate = props.indeterminate
   })
 </script>
 
