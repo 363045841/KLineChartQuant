@@ -1,14 +1,9 @@
-// Provider 设置组件层的导航视图、表单行与协议展示映射。
+// Provider 设置组件层的表单行与协议展示映射。
 import {
   PROVIDER_API_PROTOCOLS,
   type ProviderApiProtocol,
 } from '@vue-src/features/agent/agent-contracts.js'
 import type { AgentCopy } from '@vue-src/features/agent/agent-copy/index.js'
-
-export type ProviderViewState =
-  | { kind: 'overview' }
-  | { kind: 'create' }
-  | { kind: 'detail'; providerId: string }
 
 export interface ProviderHeaderRow {
   key: string

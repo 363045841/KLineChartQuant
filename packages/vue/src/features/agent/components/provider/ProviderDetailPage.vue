@@ -1,15 +1,13 @@
 <!-- 提供商详情：局部返回头、连接与名称表单、模型区和删除确认。 -->
 <template>
   <div class="provider-detail settings-page">
-    <header class="settings-detail-header">
-      <div class="settings-detail-header__identity">
-        <BaseIconButton :label="text.back" @click="emit('back')">
-          <IconArrowLeft aria-hidden="true" />
-        </BaseIconButton>
-        <BaseGlyph :text="provider.name" />
-        <h3 class="settings-detail-header__title">{{ provider.name }}</h3>
-      </div>
-      <div class="settings-detail-header__actions">
+    <SettingsDetailHeader
+      :title="provider.name"
+      :glyph-text="provider.name"
+      :back-label="text.back"
+      @back="emit('back')"
+    >
+      <template #actions>
         <BaseChip :tone="isConnected ? 'success' : 'neutral'">
           {{ isConnected ? text.connected : text.needsSetup }}
         </BaseChip>
@@ -21,8 +19,8 @@
         >
           <IconTrash aria-hidden="true" />
         </BaseIconButton>
-      </div>
-    </header>
+      </template>
+    </SettingsDetailHeader>
 
     <p v-if="store.errors.provider && !deleteOpen" class="settings-form-error" role="alert">
       {{ store.errors.provider.message }}
@@ -98,17 +96,16 @@
 
 <script setup lang="ts">
   import BaseChip from '@vue-src/components/common/BaseChip.vue'
-  import BaseGlyph from '@vue-src/components/common/BaseGlyph.vue'
   import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
   import BaseModal from '@vue-src/components/common/dialog/BaseModal.vue'
   import ModalActions from '@vue-src/components/common/dialog/ModalActions.vue'
+  import SettingsDetailHeader from '@vue-src/components/settings/impl/SettingsDetailHeader.vue'
   import type { ProviderView } from '@vue-src/features/agent/agent-contracts.js'
   import { type AgentLocale, getAgentCopy } from '@vue-src/features/agent/agent-copy/index.js'
   import type { AgentProviderSettingsStore } from '@vue-src/features/agent/browser-agent/provider-settings/types.js'
-  import '@vue-src/components/settings/impl/settings-detail.css'
   import '@vue-src/components/settings/impl/settings-page.css'
-  import { IconArrowLeft, IconTrash } from '@vue-src/icons/index.js'
+  import { IconTrash } from '@vue-src/icons/index.js'
   import { computed } from 'vue'
   import { useProviderDetail } from './impl/useProviderDetail.js'
   import ProviderConnectionFields from './ProviderConnectionFields.vue'

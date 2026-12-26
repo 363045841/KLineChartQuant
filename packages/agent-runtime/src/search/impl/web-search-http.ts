@@ -1,6 +1,7 @@
 // 本文件是网络搜索共享 HTTP 传输层：统一超时、取消、响应大小限制与失败映射。
 import { AgentRuntimeError } from '../../contracts/errors.js'
 import { createTimeoutSignal } from '../../http/timeoutSignal.js'
+import type { WebSearchSource } from '../types.js'
 import {
   isRecord,
   webSearchHttpFailure,
@@ -145,4 +146,43 @@ export function parseJsonRecord(
   }
   if (!isRecord(payload)) throw webSearchMalformed(providerName, 'the body is not a JSON object.')
   return payload
+}
+
+/**
+ * 解析 `{ results: [...] }` 结构的搜索 JSON，并校验结果项的公共字段。
+ *
+ * @param providerName 提供商展示名
+ * @param text 响应文本
+ * @param snippetField 结果项中的摘要字段名
+ * @returns 标准化搜索来源
+ */
+export function parseJsonSearchResults(
+  providerName: string,
+  text: string,
+  snippetField: 'content' | 'snippet',
+): WebSearchSource[] {
+  const payload = parseJsonRecord(providerName, text)
+  if (!Array.isArray(payload.results)) {
+    throw webSearchMalformed(providerName, 'the result has no results list.')
+  }
+  return payload.results.map((item) => {
+    const snippet = isRecord(item) ? item[snippetField] : undefined
+    if (
+      !isRecord(item) ||
+      typeof item.title !== 'string' ||
+      typeof item.url !== 'string' ||
+      item.url.length === 0 ||
+      typeof snippet !== 'string'
+    ) {
+      throw webSearchMalformed(
+        providerName,
+        `a result item is missing title, URL, or ${snippetField}.`,
+      )
+    }
+    return {
+      title: item.title.trim().length > 0 ? item.title : item.url,
+      url: item.url,
+      snippet,
+    }
+  })
 }

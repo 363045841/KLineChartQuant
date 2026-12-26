@@ -1,15 +1,12 @@
 <!-- 单个行情连接的二级详情：局部返回头、地址、网络代理区块与 Provider 列表。 -->
 <template>
   <div class="connection-detail settings-page">
-    <header class="settings-detail-header">
-      <div class="settings-detail-header__identity">
-        <BaseIconButton label="返回数据源列表" @click="emit('back')">
-          <IconArrowLeft aria-hidden="true" />
-        </BaseIconButton>
-        <BaseGlyph :text="connection.title" />
-        <h3 class="settings-detail-header__title">{{ connection.title }}</h3>
-      </div>
-    </header>
+    <SettingsDetailHeader
+      :title="connection.title"
+      :glyph-text="connection.title"
+      back-label="返回数据源列表"
+      @back="emit('back')"
+    />
 
     <section v-if="address" class="settings-group">
       <h4 class="settings-group-title">连接</h4>
@@ -61,15 +58,12 @@
 
 <script setup lang="ts">
   import BaseChip from '@vue-src/components/common/BaseChip.vue'
-  import BaseGlyph from '@vue-src/components/common/BaseGlyph.vue'
-  import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
   import BaseField from '@vue-src/components/common/form/BaseField.vue'
   import BaseInput from '@vue-src/components/common/form/BaseInput.vue'
-  import '@vue-src/components/settings/impl/settings-detail.css'
+  import SettingsDetailHeader from '@vue-src/components/settings/impl/SettingsDetailHeader.vue'
   import '@vue-src/components/settings/impl/settings-list.css'
   import '@vue-src/components/settings/impl/settings-page.css'
   import type { MarketConnectionView } from '@vue-src/composables/market/types.js'
-  import { IconArrowLeft } from '@vue-src/icons/index.js'
   import { computed } from 'vue'
   import ConnectorNetworkEditor from './ConnectorNetworkEditor.vue'
   import MarketProviderRow from './MarketProviderRow.vue'

@@ -4,15 +4,13 @@
 -->
 <template>
   <div class="settings-page">
-    <header class="settings-detail-header">
-      <div class="settings-detail-header__identity">
-        <BaseIconButton :label="text.back" @click="emit('back')">
-          <IconArrowLeft aria-hidden="true" />
-        </BaseIconButton>
-        <BaseGlyph :text="provider.name" />
-        <h3 class="settings-detail-header__title">{{ provider.name }}</h3>
-      </div>
-      <div class="settings-detail-header__actions">
+    <SettingsDetailHeader
+      :title="provider.name"
+      :glyph-text="provider.name"
+      :back-label="text.back"
+      @back="emit('back')"
+    >
+      <template #actions>
         <BaseChip v-if="active" tone="success">{{ text.webSearchInUse }}</BaseChip>
         <BaseChip v-else-if="status.needsKey" tone="warning">{{ text.webSearchNeedsKey }}</BaseChip>
         <BaseChip v-else-if="provider.apiKeyConfigured" tone="success">
@@ -26,8 +24,8 @@
         >
           {{ text.webSearchUse }}
         </BaseButton>
-      </div>
-    </header>
+      </template>
+    </SettingsDetailHeader>
 
     <p v-if="selectionError" class="settings-form-error" role="alert">
       {{ selectionError.message }}
@@ -61,16 +59,13 @@
 </template>
 
 <script setup lang="ts">
-  import '@vue-src/components/settings/impl/settings-detail.css'
   import '@vue-src/components/settings/impl/settings-page.css'
 
   import BaseChip from '@vue-src/components/common/BaseChip.vue'
-  import BaseGlyph from '@vue-src/components/common/BaseGlyph.vue'
   import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
-  import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
   import BaseField from '@vue-src/components/common/form/BaseField.vue'
   import BaseInput from '@vue-src/components/common/form/BaseInput.vue'
-  import { IconArrowLeft } from '@vue-src/icons/index.js'
+  import SettingsDetailHeader from '@vue-src/components/settings/impl/SettingsDetailHeader.vue'
   import type { AgentErrorView } from '../../agent-contracts.js'
   import { computed } from 'vue'
   import { type AgentLocale, getAgentCopy } from '../../agent-copy/index.js'
