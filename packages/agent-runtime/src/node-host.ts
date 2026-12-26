@@ -7,6 +7,7 @@
 
 import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
+import { AGENT_RUNTIME_ERROR_CODES } from '@363045841yyt/klinechart-core'
 
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context'
 
@@ -48,7 +49,7 @@ export function createFileAgentSettingsStorage(filePath: string): AgentSettingsS
       } catch (error) {
         if (isMissingFile(error)) return null
         throw new AgentRuntimeError(
-          'INTERNAL_ERROR',
+          AGENT_RUNTIME_ERROR_CODES.INTERNAL_ERROR,
           'The Agent settings file could not be read.',
           { cause: error },
         )
@@ -58,7 +59,7 @@ export function createFileAgentSettingsStorage(filePath: string): AgentSettingsS
         return parsed
       } catch (error) {
         throw new AgentRuntimeError(
-          'INTERNAL_ERROR',
+          AGENT_RUNTIME_ERROR_CODES.INTERNAL_ERROR,
           'The Agent settings file is not valid JSON.',
           { cause: error },
         )
@@ -74,7 +75,7 @@ export function createFileAgentSettingsStorage(filePath: string): AgentSettingsS
         // 原子写失败时清掉临时文件；清理本身失败不覆盖原始错误。
         await unlink(temporary).catch(() => undefined)
         throw new AgentRuntimeError(
-          'INTERNAL_ERROR',
+          AGENT_RUNTIME_ERROR_CODES.INTERNAL_ERROR,
           'The Agent settings file could not be written.',
           { cause: error },
         )

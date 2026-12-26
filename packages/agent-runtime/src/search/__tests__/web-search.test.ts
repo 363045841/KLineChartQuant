@@ -1,4 +1,5 @@
 // 验证 Exa 网络搜索供应商的 MCP 传输、文本解析、错误分类与运行时工具契约。
+import { AGENT_RUNTIME_ERROR_CODES } from '@363045841yyt/klinechart-core'
 import { describe, expect, it, vi } from 'vitest'
 
 import { AgentRuntimeError } from '../../contracts/errors.js'
@@ -62,8 +63,8 @@ describe('createExaWebSearchProvider', () => {
     { name: '免费额度：不带 Key', apiKey: undefined, expectedKey: null },
     { name: '自有额度：携带 Key', apiKey: 'exa-key', expectedKey: 'exa-key' },
   ])('$name', async ({ apiKey, expectedKey }) => {
-    const fetch = vi.fn(
-      async (_input: RequestInfo | URL, _init?: RequestInit) => sseResponse(toolEnvelope(SEARCH_TEXT)),
+    const fetch = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) =>
+      sseResponse(toolEnvelope(SEARCH_TEXT)),
     )
     const provider = createExaWebSearchProvider({ apiKey, fetch })
 
@@ -194,8 +195,7 @@ describe('createExaWebSearchProvider', () => {
 
   it('出现结果块标记却解析不出结果时按格式错误处理', async () => {
     const provider = createExaWebSearchProvider({
-      fetch: async () =>
-        sseResponse(toolEnvelope('Title: broken block\nHighlights:\nno url here')),
+      fetch: async () => sseResponse(toolEnvelope('Title: broken block\nHighlights:\nno url here')),
     })
     const failure = await rejectionOf(provider.search({ query: 'KLineChart' }, searchContext))
 
@@ -252,7 +252,7 @@ describe('createWebSearchTool', () => {
 
   it('已知错误走统一失败信封，正文与 failure 同源', async () => {
     const error = new AgentRuntimeError(
-      'PROVIDER_RATE_LIMITED',
+      AGENT_RUNTIME_ERROR_CODES.PROVIDER_RATE_LIMITED,
       'The free Exa web search quota is exhausted.',
       {
         retryable: false,
@@ -270,7 +270,7 @@ describe('createWebSearchTool', () => {
     expect(result.failure).toEqual(error.toView())
     expect(JSON.parse(result.content)).toEqual({
       success: false,
-      error: error.toView(),
+      failure: error.toView(),
       stateChanged: false,
     })
     expect(result.summary).toBe(error.message)

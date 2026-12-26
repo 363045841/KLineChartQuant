@@ -5,8 +5,8 @@
  */
 
 import { normalizeColorValue } from '@/foundation/tokens/index.js'
-import { findDrawingType, requireDrawingType } from '../../shape/registry.js'
 import { mapDrawingParamColors, mapDrawingStyleColors } from '../../shape/colorFields.js'
+import { findDrawingType, requireDrawingType } from '../../shape/registry.js'
 import { resolveDrawingStyle } from '../../shape/style.js'
 import type { DrawingType } from '../../shape/types.js'
 import type { DrawingObject } from '../../types.js'
@@ -36,7 +36,7 @@ function rewriteDrawing(drawing: DrawingObject, type: DrawingType): DrawingObjec
   }
 }
 
-/** 当前数据的归一化：严格解析参数，历史形状直接报错。 */
+/** 当前数据的归一化：使用持久化解析补齐已知字段并忽略未知字段；命令输入已在进入前严格校验。 */
 export function normalizeCurrentDrawing(drawing: DrawingObject): DrawingObject {
   return rewriteDrawing(drawing, requireDrawingType(drawing.kind))
 }

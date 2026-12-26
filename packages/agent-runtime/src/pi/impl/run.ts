@@ -1,4 +1,5 @@
 // 运行驱动：把一次运行的工具、模型与提示词写进官方 Conversation，并提交运行。
+import { AGENT_RUNTIME_ERROR_CODES } from '@363045841yyt/klinechart-core'
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context'
 import type { createModels } from '@earendil-works/pi-ai'
 import {
@@ -48,7 +49,10 @@ async function configureConversation(
 ): Promise<void> {
   const provider = plan.models.getProvider(plan.model.provider)
   if (!provider) {
-    throw new AgentRuntimeError('PROVIDER_NOT_CONFIGURED', 'The model Provider is missing.')
+    throw new AgentRuntimeError(
+      AGENT_RUNTIME_ERROR_CODES.PROVIDER_NOT_CONFIGURED,
+      'The model Provider is missing.',
+    )
   }
   // 每个会话使用独立 Provider 标识，模型目录由当前计划提供。
   const providerId = `${provider.id}:conversation:${conversation.id}`
@@ -128,10 +132,14 @@ async function submitOrReportBusy(
     return await conversation.submit(draft, BACKGROUND_CONTEXT)
   } catch (error) {
     if (error instanceof ConversationBusy) {
-      throw new AgentRuntimeError('RUN_ACTIVE', 'The Agent session is still running.', {
-        retryable: true,
-        cause: error,
-      })
+      throw new AgentRuntimeError(
+        AGENT_RUNTIME_ERROR_CODES.RUN_ACTIVE,
+        'The Agent session is still running.',
+        {
+          retryable: true,
+          cause: error,
+        },
+      )
     }
     throw error
   }

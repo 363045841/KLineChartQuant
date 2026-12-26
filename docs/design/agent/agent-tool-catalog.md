@@ -54,7 +54,7 @@
 
 ### 字段校验
 
-扁平 schema 无法表达「按 action 必填」，因此 `requireFields` 在分发前显式校验并点名缺失字段（例如 `action=add requires indicator`），让模型直接修正下一次调用；`rejectUnusedFields` 同时拒绝当前 action 不接受的字段，避免错放的参数被静默忽略。
+扁平 schema 无法表达「按 action 必填」，因此 `requireFields` 在分发前显式校验并点名缺失字段（例如 `action=add requires indicator`），让模型直接修正下一次调用；`rejectUnusedFields` 同时拒绝当前 action 不接受的字段，避免错放的参数被静默忽略。静态工具的 TypeScript 输入类型直接由各自 TypeBox schema `Static` 推导，不再手写同构 interface；领域对象与枚举仍从既有 contract 派生。所有工具执行都经过统一失败边界，错误以 `{"success":false,"failure":…,"stateChanged":false}` 返回给模型，分类与取消约定见 [Agent 工具失败边界](./agent-tool-failure.md)。
 
 ### 指标寻址与输入契约
 
@@ -70,11 +70,11 @@
 
 ### 图元寻址与时间契约
 
-- **窗格 = 显示行，图元 = 系统分配的 id**：`drawings_list` 返回 `id / kind / row / anchors / style / labels / visible / locked / zIndex / timeframeVisibility / visibleInCurrentPeriod`。`row` 来自图表布局（0 是最上面一行，主图可能在任何行），不从指标实例推导；`id` 由 `create` 返回，后续 `update` / `delete` 只做引用。
+- **窗格 = 显示行，图元 = 系统分配的 id**：`drawings_list` 返回从领域 `DrawingObject` 派生的快照字段（`id / kind / row / anchors / style / params / labels / text / extend / visible / locked / zIndex / timeframeVisibility / visibleInCurrentPeriod`）。`row` 来自图表布局（0 是最上面一行，主图可能在任何行），不从指标实例推导；`id` 由 `create` 返回，后续 `update` / `delete` 只做引用。契约见 [Agent 图元契约](./agent-drawing-contract.md)。
 - **时间只有一种写法**：RFC 3339 带偏移量，时区取图表当前时区。读到的字符串可以原样写回，模型不做换算；日线及以上允许只写 `YYYY-MM-DD`，日内周期只给日期直接报错，避免所有锚点落到当天首根 K 线。
 - **锚点按种类分轴**：锚点数量与所需坐标轴来自 `DRAWING_KIND_SPECS`，工具描述由它生成。垂直线只有 `time`，水平线只有 `price`，其余种类两者都有；该种类不用的轴出现在入参里即报错。
-- **`update` 只改属性**：style / labels / visible / locked / zIndex / timeframeVisibility；几何变化走 delete + create，避免读写两侧锚点形状不一致。
-- **失败不伪装成成功**：未知 `row`、未知 `id`、锁定图元、锚点形状错误都抛稳定错误码，并带回有效行、当前图元身份或该种类需要的锚点形状。
+- **`update` 只改属性**：style / params / labels / text / visible / locked / zIndex / timeframeVisibility；`labels` 按目标合并（省略保持、`null` 删除），`text` 按字段合并；几何变化走 delete + create，避免读写两侧锚点形状不一致。字段校验由领域边界按形状声明统一完成，工具 schema 不维护第二份规则。
+- **失败不伪装成成功**：未知 `row`、未知 `id`、锁定图元、锚点形状错误、未知参数键、非法文字或标签目标都抛稳定错误码，并带回有效行、当前图元身份、允许目标或该种类需要的锚点形状。
 - 不暴露 `clear` 与 `copy`：前者是没有范围界定的批量删除，后者能用 create 表达。
 
 ### 对比品种契约

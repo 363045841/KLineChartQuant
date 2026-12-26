@@ -6,7 +6,7 @@ P0 的三类工具直接服务交易决策：量价格/时间、规划风险收�
 
 ## 参数能力
 
-设置字段统一走 `SettingField`：`levelList`、`number`、`boolean`、`select` 等由通用设置契约声明。`DrawingDocument` 在创建、更新时用 `parse` 严格校验参数，只在导入/hydration 边界用 `migrate` 迁移历史形状，保证文档里只存在完整参数。Agent `drawings_write` 同样读写 `params`，并在同一 patch 中先解析参数、再校验标签，避免标签按旧档位被误拒。
+设置字段统一走 `SettingField`：`levelList`、`number`、`boolean`、`select` 等由通用设置契约声明。`DrawingDocument` 在创建、更新时用 `parseInput` 严格校验参数并拒绝未知键；持久化/hydration 边界使用宽容的 `parse` 归一化已知字段，并用 `migrate` 迁移历史形状。Agent `drawings_write` 直接透传同一领域 patch，不预解析参数；领域边界在同一 patch 中先解析参数、再按解析后的档位校验标签。
 
 ## 档位模型
 

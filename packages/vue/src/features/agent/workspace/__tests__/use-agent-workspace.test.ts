@@ -1,5 +1,7 @@
 // 验证工作区在运行时初始化失败时进入不可用状态，并可通过重试恢复。
+
 import { AgentRuntimeError } from '@363045841yyt/klinechart-agent-runtime'
+import { AGENT_RUNTIME_ERROR_CODES } from '@363045841yyt/klinechart-core'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
@@ -29,9 +31,13 @@ describe('useAgentWorkspace availability', () => {
   it('enters the unavailable state on a runtime failure and recovers on retry', async () => {
     const bridge = new FakeAgentBridge()
     vi.spyOn(bridge, 'listSessions').mockRejectedValueOnce(
-      new AgentRuntimeError('TARGET_LOST', 'The Agent client is not attached to the host.', {
-        retryable: true,
-      }),
+      new AgentRuntimeError(
+        AGENT_RUNTIME_ERROR_CODES.TARGET_LOST,
+        'The Agent client is not attached to the host.',
+        {
+          retryable: true,
+        },
+      ),
     )
     const { wrapper, workspace } = mountWorkspace(bridge)
 
@@ -71,7 +77,10 @@ describe('useAgentWorkspace run failure', () => {
     await flushPromises()
 
     vi.spyOn(bridge, 'openSession').mockRejectedValueOnce(
-      new AgentRuntimeError('SESSION_NOT_FOUND', 'The Agent session does not exist.'),
+      new AgentRuntimeError(
+        AGENT_RUNTIME_ERROR_CODES.SESSION_NOT_FOUND,
+        'The Agent session does not exist.',
+      ),
     )
     await workspace.selectSession('1')
     await flushPromises()

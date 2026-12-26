@@ -48,8 +48,8 @@ REST 侧没有免费档，keyless 只开在托管 MCP 上。
 | 其他 4xx | `PROVIDER_UNAVAILABLE` | false | 换个查询再试 |
 | 响应不可读 | `PROVIDER_MALFORMED_RESPONSE` | false | 如实报失败，禁止编造结果 |
 
-未知异常不在工具层吞掉，直接上抛；已知错误统一走 `toolFailureResult`，
-与图表工具共用同一个 `{"success":false,"error":…,"stateChanged":false}` 信封。
+已知错误在工具层走 `toolFailureResult`；未知异常由外层运行时失败边界统一映射为
+`INTERNAL_ERROR`。所有工具共用同一个 `{"success":false,"failure":…,"stateChanged":false}` 信封。
 
 ## 已知限制
 

@@ -1,5 +1,6 @@
 // OpenAI-compatible Provider 的模型发现与 Pi 流式运行计划适配。
 
+import { AGENT_RUNTIME_ERROR_CODES } from '@363045841yyt/klinechart-core'
 import type { FetchFunction } from '@earendil-works/pi-ai'
 import { createModels, createProvider } from '@earendil-works/pi-ai'
 import type { RuntimeSupport } from '../application/types.js'
@@ -9,8 +10,8 @@ import type { AgentRunPlan } from '../pi/types.js'
 import { emitProviderDiagnostic } from './diagnostics.js'
 import { providerFailureError } from './failure.js'
 import {
-  type ProviderHttpOptions,
   normalizeProviderBaseUrl,
+  type ProviderHttpOptions,
   redactProviderUrl,
   requestProviderJson,
   sleepWithSignal,
@@ -190,7 +191,7 @@ export function createOpenAiCompatibleRuntimeSupport(
     const value = draft?.trim() || (await options.credentials.read(signal))
     if (!value) {
       throw new AgentRuntimeError(
-        'PROVIDER_NOT_CONFIGURED',
+        AGENT_RUNTIME_ERROR_CODES.PROVIDER_NOT_CONFIGURED,
         'Configure a Provider API credential before reading the model catalog.',
         { recommendedAction: 'Open Provider settings and save an API key.' },
       )
@@ -243,7 +244,7 @@ export function createOpenAiCompatibleRuntimeSupport(
     ])
     if (!apiKey || !settings) {
       throw new AgentRuntimeError(
-        'PROVIDER_NOT_CONFIGURED',
+        AGENT_RUNTIME_ERROR_CODES.PROVIDER_NOT_CONFIGURED,
         'Configure an Agent-compatible model before starting a run.',
         { recommendedAction: 'Open Provider settings and choose a model.' },
       )

@@ -4,9 +4,11 @@ import type {
   DrawingLabel,
   DrawingLabelSide,
   DrawingLabels,
+  DrawingLabelsPatch,
   DrawingLabelTarget,
   DrawingLabelTargetSpec,
 } from '@363045841yyt/klinechart-plot-contracts'
+import { invalidDrawingParams } from '../../shape/base.js'
 import { requireDrawingType } from '../../shape/registry.js'
 import type { DrawingKind } from '../../types.js'
 
@@ -76,4 +78,83 @@ export function normalizeDrawingLabels(
     if (label) normalized[target] = label
   }
   return normalized
+}
+
+/** 标签目标错误的统一文案：没有目标的种类不再输出可被误认为键名的 none。 */
+function labelTargetError(
+  kind: DrawingKind,
+  target: string,
+  targets: readonly DrawingLabelTarget[],
+) {
+  if (targets.length === 0) {
+    return invalidDrawingParams(kind, `Drawing kind '${kind}' has no label targets.`, 'labels')
+  }
+  return invalidDrawingParams(
+    kind,
+    `Invalid label target '${target}' for '${kind}'. Allowed targets: ${targets.join(', ')}.`,
+    `labels.${target}`,
+  )
+}
+
+/** 单个标签值的严格解析；空文本视为移除，非法值直接报错。 */
+function requireDrawingLabel(
+  kind: DrawingKind,
+  target: DrawingLabelTarget,
+  raw: unknown,
+): DrawingLabel | null {
+  const label = readDrawingLabel(raw)
+  if (!label) {
+    throw invalidDrawingParams(
+      kind,
+      `Invalid label for target '${target}'. Expected { text, position, side? }.`,
+      `labels.${target}`,
+    )
+  }
+  return label.text.length === 0 ? null : label
+}
+
+/** 创建边界的完整标签校验：整份快照必须只包含当前参数允许的目标。 */
+export function parseDrawingLabels(
+  kind: DrawingKind,
+  params: Readonly<Record<string, unknown>>,
+  raw: unknown,
+): DrawingLabels {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw invalidDrawingParams(kind, 'Labels must be an object.', 'labels')
+  }
+  const targets = drawingLabelTargets(kind, params)
+  const labels: DrawingLabels = {}
+  for (const [rawTarget, value] of Object.entries(raw)) {
+    const target = targets.find((candidate) => candidate === rawTarget)
+    if (target === undefined) throw labelTargetError(kind, rawTarget, targets)
+    const label = requireDrawingLabel(kind, target, value)
+    if (label) labels[target] = label
+  }
+  return labels
+}
+
+/** 更新边界的标签合并：按目标校验，省略保持，null 删除，整笔非法时不产生部分修改。 */
+export function applyDrawingLabelsPatch(
+  kind: DrawingKind,
+  params: Readonly<Record<string, unknown>>,
+  current: DrawingLabels | undefined,
+  patch: DrawingLabelsPatch,
+): DrawingLabels {
+  if (patch === null || typeof patch !== 'object' || Array.isArray(patch)) {
+    throw invalidDrawingParams(kind, 'Labels patch must be an object.', 'labels')
+  }
+  const targets = drawingLabelTargets(kind, params)
+  const next: DrawingLabels = { ...current }
+  for (const [rawTarget, value] of Object.entries(patch)) {
+    const target = targets.find((candidate) => candidate === rawTarget)
+    if (target === undefined) throw labelTargetError(kind, rawTarget, targets)
+    if (value === null) {
+      delete next[target]
+      continue
+    }
+    const label = requireDrawingLabel(kind, target, value)
+    if (label) next[target] = label
+    else delete next[target]
+  }
+  return next
 }

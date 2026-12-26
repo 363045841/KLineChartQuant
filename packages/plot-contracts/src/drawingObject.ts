@@ -1,5 +1,5 @@
 /** 公共图形构造入口：手绘文档和脚本 API 统一补齐对象与样式。 */
-import type { DrawingObject, DrawingObjectStore, DrawingPatch, DrawingStyle } from './drawing.js'
+import type { DrawingObject, DrawingObjectStore, DrawingStyle } from './drawing.js'
 
 /** 对象构造输入；可见性、参数与周期可见性由构造层补默认值，样式仍由调用方给全。 */
 export type DrawingObjectInput = Omit<DrawingObject, 'visible' | 'params' | 'style'> & {
@@ -41,23 +41,6 @@ function snapshotDrawingObject(input: DrawingObject): DrawingObject {
       : { timeframeVisibility: { ...input.timeframeVisibility } }),
     style: { ...input.style },
     ...(input.text === undefined ? {} : { text: { ...input.text } }),
-  }
-}
-
-/** 应用声明的 patch：undefined 字段保持原值，style 按字段合并，labels 整体替换。 */
-export function applyDrawingPatch(drawing: DrawingObject, patch: DrawingPatch): DrawingObject {
-  return {
-    ...drawing,
-    ...(patch.anchors === undefined ? {} : { anchors: [...patch.anchors] }),
-    ...(patch.style === undefined ? {} : { style: { ...drawing.style, ...patch.style } }),
-    ...(patch.params === undefined ? {} : { params: patch.params }),
-    ...(patch.labels === undefined ? {} : { labels: patch.labels }),
-    ...(patch.visible === undefined ? {} : { visible: patch.visible }),
-    ...(patch.timeframeVisibility === undefined
-      ? {}
-      : { timeframeVisibility: { ...patch.timeframeVisibility } }),
-    ...(patch.locked === undefined ? {} : { locked: patch.locked }),
-    ...(patch.zIndex === undefined ? {} : { zIndex: patch.zIndex }),
   }
 }
 

@@ -1,5 +1,6 @@
 // OpenAI-compatible 协议适配边界：集中协议元数据与 Pi 模型构造。
 
+import { AGENT_RUNTIME_ERROR_CODES } from '@363045841yyt/klinechart-core'
 import type { Model, ProviderStreams, SimpleStreamOptions } from '@earendil-works/pi-ai'
 import { openAICompletionsApi } from '@earendil-works/pi-ai/api/openai-completions.lazy'
 import { openAIResponsesApi } from '@earendil-works/pi-ai/api/openai-responses.lazy'
@@ -97,7 +98,10 @@ export function getProviderApiProtocolAdapter(
 ): ProviderApiProtocolAdapter {
   const adapter = protocolAdapters[protocol]
   if (!adapter) {
-    throw new AgentRuntimeError('INVALID_PAYLOAD', 'The Provider API protocol is invalid.')
+    throw new AgentRuntimeError(
+      AGENT_RUNTIME_ERROR_CODES.INVALID_PAYLOAD,
+      'The Provider API protocol is invalid.',
+    )
   }
   return adapter
 }

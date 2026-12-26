@@ -26,16 +26,15 @@ describe('drawing history', () => {
   it('clones a selection atomically with fresh IDs and restores the whole group in one undo/redo', () => {
     const { commands, document, state } = fixture()
     const a = commands.create({
-      kind: 'parallel-channel',
+      kind: 'fib-retracement',
       paneId: 'main',
       locked: true,
       anchors: [
         { timestamp: 0, price: 10 },
         { timestamp: 500, price: 20 },
-        { timestamp: 0, price: 30 },
       ],
-      labels: { inside: { text: 'channel', position: 'center' } },
-      params: { nested: { value: 2 } },
+      labels: { 'level:0': { text: 'channel', position: 'center' } },
+      params: { levels: [{ ratio: 0, color: '#2962ff', enabled: true }] },
       style: { stroke: '#f00' },
     })
     const b = addLine(commands, 20)

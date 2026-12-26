@@ -5,6 +5,7 @@
  * 传输语义（可克隆性、应答路由、传输中断），不再维护第二套进程内实现。
  */
 
+import { AGENT_RUNTIME_ERROR_CODES } from '@363045841yyt/klinechart-core'
 import { type AgentHostClient, createAgentHostClient } from '../browser/client.js'
 import type { AgentClientToolHost } from '../browser/types.js'
 import { AgentRuntimeError } from '../contracts/errors.js'
@@ -34,7 +35,10 @@ const emptyToolHost: AgentClientToolHost = {
   metadata: () => [],
   catalog: () => [],
   execute: async () => {
-    throw new AgentRuntimeError('TOOL_NOT_ALLOWED', 'The test client has no chart tools.')
+    throw new AgentRuntimeError(
+      AGENT_RUNTIME_ERROR_CODES.TOOL_NOT_ALLOWED,
+      'The test client has no chart tools.',
+    )
   },
 }
 
@@ -121,7 +125,10 @@ export async function createHostClient(options: HostClientOptions = {}): Promise
     },
     breakTransport() {
       broken = true
-      const error = new AgentRuntimeError('ABORTED', 'The Agent transport is gone.')
+      const error = new AgentRuntimeError(
+        AGENT_RUNTIME_ERROR_CODES.ABORTED,
+        'The Agent transport is gone.',
+      )
       errorListeners.forEach((listener) => listener(error))
     },
     async dispose() {

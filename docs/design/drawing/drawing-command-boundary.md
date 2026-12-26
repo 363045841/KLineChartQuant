@@ -37,12 +37,12 @@ pointer 交互 / Controller API / Agent Tool
 
 ## Agent Tool
 
-`features/agent/tools` 以纯数据声明以下工具，并全部委托同一组图元命令：
+`features/agent/tools` 以纯数据声明以下工具，并全部委托同一组图元命令。Agent 只是领域图元模型的协议适配层，契约与校验细节见 [Agent 图元契约](../agent/agent-drawing-contract.md)：
 
-- `drawings_list`：read，返回 `{ timezone, period, drawings }`。每个图元给出 `id`、`kind`、`row`、`anchors`、`style`、`labels`、`visible`、`locked`、`zIndex`、`timeframeVisibility` 与 `visibleInCurrentPeriod`；`row` 是窗格身份，`id` 由系统分配。
+- `drawings_list`：read，返回 `{ timezone, period, drawings }`。每个图元从 `DrawingObject` 派生并补齐 `row` 与当前周期可见性，包含 `id`、`kind`、`row`、`anchors`、`style`、`params`、`labels`、`text`、`extend`、`visible`、`locked`、`zIndex`、`timeframeVisibility` 与 `visibleInCurrentPeriod`；`row` 是窗格身份，`id` 由系统分配。
 - `drawings_write`：write，按 `action` 分发：
-  - `create`：`row`、`kind`、按种类声明的锚点与样式，返回完整快照。
-  - `update`：按 `id` 修改属性（style / labels / visible / locked / zIndex / timeframeVisibility）。
+  - `create`：`row`、`kind`、按种类声明的锚点与样式，可带 `params`、`labels`、`text` 与可见性字段，返回完整快照。
+  - `update`：按 `id` 修改属性（style / params / labels / text / visible / locked / zIndex / timeframeVisibility）；`labels` 按目标合并，`text` 按字段合并。
   - `delete`：按 `id` 删除，返回被删快照。
 
 锚点时间用图表时区的 RFC 3339，日线及以上允许日期简写；写入不做槽位吸附。行号由 Core 解析成 Pane，调用方不接触 `paneId`。浏览器 Agent 的工具表在会话内固定；plan 模式在执行期按 `effect` 拒绝写工具，页面执行器不会收到调用。

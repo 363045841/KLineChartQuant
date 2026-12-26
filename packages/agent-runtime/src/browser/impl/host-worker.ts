@@ -5,6 +5,7 @@
  * 移除该页面的待办，不会影响其它页面或正在运行的任务。
  */
 
+import { AGENT_RUNTIME_ERROR_CODES } from '@363045841yyt/klinechart-core'
 import { AgentRuntimeError } from '../../contracts/errors.js'
 import { AgentHost } from '../../host/impl/agent-host.js'
 import { isAgentClientMessage } from '../../host/protocol.js'
@@ -30,7 +31,10 @@ function attachAgentHostPort(
         kind: 'response',
         id: '',
         ok: false,
-        error: new AgentRuntimeError('INVALID_PAYLOAD', 'Unsupported Agent host message.').toView(),
+        error: new AgentRuntimeError(
+          AGENT_RUNTIME_ERROR_CODES.INVALID_PAYLOAD,
+          'Unsupported Agent host message.',
+        ).toView(),
       })
       return
     }
@@ -52,7 +56,7 @@ export function startAgentHostInSharedWorker(options: AgentHostOptions): AgentHo
   scope.addEventListener('connect', (event) => {
     if (!(event instanceof MessageEvent)) {
       throw new AgentRuntimeError(
-        'INVALID_PROTOCOL',
+        AGENT_RUNTIME_ERROR_CODES.INVALID_PROTOCOL,
         'The Agent host received a non-port connect event.',
       )
     }

@@ -4,8 +4,8 @@ import { type Static, Type } from 'typebox'
 import { AgentRuntimeError } from '../../contracts/errors.js'
 import type { RuntimeToolDefinition } from '../../pi/types.js'
 import { toolFailureResult } from '../../tools/failure.js'
-import { DEFAULT_WEB_SEARCH_LIMIT } from '../types.js'
 import type { WebSearchProvider } from '../types.js'
+import { DEFAULT_WEB_SEARCH_LIMIT } from '../types.js'
 import { formatWebSearchResult } from './web-search-formatter.js'
 
 export const WEB_SEARCH_TOOL_NAME = 'web_search'
@@ -29,7 +29,7 @@ type WebSearchInput = Static<typeof WebSearchParameters>
  * 创建标准只读网络搜索工具。
  *
  * 供应商必填：免费额度与自有 Key 都由供应商内部决定，工具本身不处理配置状态。
- * 已知错误按 `AgentErrorView` 返回给模型；未知异常直接上抛，不伪装成搜索结果。
+ * 已知错误按 `AgentErrorView` 返回给模型；未知异常交给运行时失败边界统一映射。
  *
  * @param provider 已由宿主选好通道的网络搜索供应商。
  * @returns 只读、可并行的运行时工具定义。

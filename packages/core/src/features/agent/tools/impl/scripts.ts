@@ -1,5 +1,5 @@
 /** 脚本工具：静态参考查询、用户指标脚本读取与编辑；文档读写分属不同 effect。 */
-import { Type } from 'typebox'
+import { type Static, Type } from 'typebox'
 
 import { GENERIC_ERROR_CODES, KLineChartError } from '../../../../errors.js'
 import type {
@@ -7,7 +7,6 @@ import type {
   ChartAgentScriptRef,
   ChartAgentScripts,
   ScriptReferenceEntry,
-  ScriptReferenceTopic,
 } from '../../types.js'
 import { SCRIPT_REFERENCE_TOPICS } from '../../types.js'
 import type { ChartToolDefinition, ChartToolMetadata } from '../types.js'
@@ -82,16 +81,20 @@ const ScriptsWriteParameters = Type.Object(
   { additionalProperties: false },
 )
 
-interface ScriptsReadInput {
-  readonly scriptId?: string
-}
+type ScriptsReadInput = Static<typeof ScriptsReadParameters>
+type ScriptsWriteInput = Static<typeof ScriptsWriteParameters>
 
-interface ScriptsWriteInput {
-  readonly action: 'create' | 'update' | 'delete'
-  readonly scriptId?: string
-  readonly folder?: string
-  readonly source?: string
-}
+const ScriptReferenceParameters = Type.Object(
+  {
+    // 话题清单来自脚本服务契约，工具不维护第二份可选项。
+    topic: Type.Union(
+      SCRIPT_REFERENCE_TOPICS.map((topic) => Type.Literal(topic)),
+      { description: 'Reference topic id.' },
+    ),
+  },
+  { additionalProperties: false },
+)
+type ScriptReferenceInput = Static<typeof ScriptReferenceParameters>
 
 /** 各 action 接受的字段；扁平 schema 无法表达，因此分发前显式拒绝多余字段。 */
 const ALLOWED_FIELDS: Readonly<Record<ScriptsWriteInput['action'], ReadonlyArray<string>>> = {
@@ -114,19 +117,10 @@ export function createScriptReferenceQueryTool(scripts: ChartAgentScripts): Char
   return {
     ...SCRIPT_REFERENCE_QUERY_METADATA,
     description: withTopics(SCRIPT_REFERENCE_QUERY_METADATA, scripts),
-    parameters: Type.Object(
-      {
-        // 主题清单是契约常量，宿主缺内容时也不会退化成开放字符串。
-        topic: Type.Union(
-          SCRIPT_REFERENCE_TOPICS.map((topic) => Type.Literal(topic)),
-          { description: 'Reference topic id.' },
-        ),
-      },
-      { additionalProperties: false },
-    ),
-    summarizeInput: (input) => (input as { readonly topic: string }).topic,
+    parameters: ScriptReferenceParameters,
+    summarizeInput: (input) => (input as ScriptReferenceInput).topic,
     async execute(input) {
-      const args = input as { readonly topic: ScriptReferenceTopic }
+      const args = input as ScriptReferenceInput
       return textResult(scripts.readReference(args.topic), `Script reference: ${args.topic}`)
     },
   }

@@ -16,17 +16,14 @@ import type {
   LineExtend,
 } from '@363045841yyt/klinechart-plot-contracts'
 import type { Point } from '@/foundation/geometry/index.js'
-import type {
-  SettingsPreset,
-  SettingsSchema,
-  SettingField,
-} from '@/foundation/settings/index.js'
+import type { SettingField, SettingsPreset, SettingsSchema } from '@/foundation/settings/index.js'
 import type { StyleSpec } from './style.js'
 
 export type { StyleFieldSpec, StyleSpec } from './style.js'
+
 import type { KLineData } from '@/foundation/types/price.js'
-import type { DrawingLine, DrawingTextMeasure } from '../geometry/types.js'
 import type { DrawingDataFrame, DrawingDataProjection, DrawingSeriesQuery } from '../data/types.js'
+import type { DrawingLine, DrawingTextMeasure } from '../geometry/types.js'
 import type { MovingAnchor } from '../interaction/types.js'
 import type {
   DrawingHorizontalExtent,
@@ -96,11 +93,13 @@ export interface AnchorSpec {
   ): PersistedDrawingAnchor[]
 }
 
-/** 形状层内部的类型化参数 codec：默认值、严格解析与可编辑字段同源。 */
+/** 形状层内部的类型化参数 codec：默认值、持久化解析、输入解析与可编辑字段同源。 */
 export interface TypedParamsCodec<TParams extends Record<string, unknown>> {
   defaults(): Readonly<TParams>
-  /** 校验并返回完整参数；非法输入必须抛错，不做静默兜底。 */
+  /** 持久化/内部已信任数据的归一化：补齐默认值，忽略未知字段以兼容旧/新文档。 */
   parse(raw: Readonly<Record<string, unknown>>): TParams
+  /** 外部命令输入的严格解析：除字段值外还拒绝未知嵌套字段；缺省回落到 `parse`。 */
+  parseInput?(raw: Readonly<Record<string, unknown>>): TParams
   /** 导入边界使用的历史参数迁移；未声明历史形状时不存在迁移入口。 */
   migrate?(raw: Readonly<Record<string, unknown>>): TParams
   /** 参数的可编辑字段；path 已带 `params.` 前缀，由形状层统一拼装。 */
@@ -142,7 +141,12 @@ export interface DrawingProjection {
 /** 形状在选中态暴露的屏幕控件区域；命中和宿主菜单共用这一份矩形。 */
 export interface ShapeControlRegion {
   readonly id: string
-  readonly rect: { readonly x: number; readonly y: number; readonly width: number; readonly height: number }
+  readonly rect: {
+    readonly x: number
+    readonly y: number
+    readonly width: number
+    readonly height: number
+  }
 }
 
 /** 形状自定义的屏幕手柄；回归通道用它把端点放到拟合线上。 */
@@ -249,7 +253,7 @@ export interface DrawingType {
 
   /** 输入锚点、持久锚点与物化规则。 */
   anchorSpec(): AnchorSpec
-  /** 类型化参数的默认值、严格解析与可编辑声明。 */
+  /** 类型化参数的默认值、持久化/输入解析与可编辑声明。 */
   readonly params: TypedParamsCodec<Record<string, unknown>>
   /** 默认样式与可编辑能力。 */
   styleSpec(): StyleSpec
@@ -258,9 +262,7 @@ export interface DrawingType {
   /** 一键预设；缺省没有，由需要档位集合的形状覆盖。 */
   presets?(): readonly SettingsPreset[]
   /** 标签目标的显示名、位置能力与默认选择；由形状覆盖，缺省取通用规则。 */
-  labelTargetSpecs?(
-    params: Readonly<Record<string, unknown>>,
-  ): readonly DrawingLabelTargetSpec[]
+  labelTargetSpecs?(params: Readonly<Record<string, unknown>>): readonly DrawingLabelTargetSpec[]
   /** 新图元自带的文字内容（文字工具）。 */
   defaultText?(): DrawingText | undefined
   /** 水平可见范围，帧投影据此裁掉视口外图元。 */

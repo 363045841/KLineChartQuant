@@ -1,9 +1,5 @@
 /** Agent 功能模块的对外契约：查询输入输出、facade 接口与依赖接口；实现位于 impl/。 */
-import type {
-  DrawingKind,
-  DrawingTimeframeVisibility,
-  DrawingWorkspaceId,
-} from '@363045841yyt/klinechart-plot-contracts'
+import type { DrawingWorkspaceId } from '@363045841yyt/klinechart-plot-contracts'
 import type { SymbolSpec } from '@/data/symbolSpec.js'
 import type { IndicatorInputDef, IndicatorInstance } from '../../controllers/types.js'
 import type { InstrumentSearchResult } from '../../data/provider/instrumentSearch.js'
@@ -22,12 +18,12 @@ import type {
 import type { MarketDataService } from '../../data/service/index.js'
 import type { ComparisonCandidate } from '../../engine/data/comparisonCommands.js'
 import type {
+  CreateDrawingInput,
   DrawingCommands,
   DrawingDocument,
-  DrawingLabel,
-  DrawingLabels,
-  DrawingLabelTarget,
   DrawingObject,
+  DrawingStyle,
+  UpdateDrawingPatch,
 } from '../../engine/drawing/index.js'
 import type { IndicatorMetadata } from '../../engine/indicators/indicatorMetadata.js'
 import type {
@@ -77,20 +73,19 @@ export interface ChartAgentDrawingAnchor {
   readonly price?: number
 }
 
-/** Agent 可读取的已确认图元快照；身份是系统分配的 id，落点是显示行。 */
-export interface ChartAgentDrawingSnapshot {
-  readonly id: string
-  readonly kind: DrawingKind
+/**
+ * Agent 可读取的已确认图元快照。
+ *
+ * 字段从领域 DrawingObject 派生，只替换寻址与时间表示：新增图元字段自动进入视图，
+ * 不再维护第二份手写字段清单。
+ */
+export type ChartAgentDrawingSnapshot = Omit<
+  DrawingObject,
+  'paneId' | 'workspaceId' | 'symbolKey' | 'ownerId' | 'xloc' | 'anchors'
+> & {
   /** 图表显示行：0 是最上面一行；主图可能在任何行。 */
   readonly row: number
-  readonly visible: boolean
-  readonly locked: boolean
-  readonly zIndex: number | null
   readonly anchors: ReadonlyArray<ChartAgentDrawingAnchor>
-  readonly style: Readonly<Record<string, string | number | boolean | undefined>>
-  readonly params: Readonly<Record<string, unknown>>
-  readonly labels: Readonly<DrawingLabels>
-  readonly timeframeVisibility: DrawingTimeframeVisibility
 }
 
 /** 工具返回的图元视图：文档快照加上当前周期的可见性。 */
@@ -253,30 +248,19 @@ export interface ChartAgentIndicatorCommands {
   ): Promise<ChartAgentIndicatorSeriesResult>
 }
 
-/** 图元创建输入：落点用显示行，时间用 RFC 3339。 */
-export interface ChartAgentDrawingCreateInput {
+/** 图元创建输入：复用领域创建契约，只把落点换成显示行、时间换成 RFC 3339。 */
+export type ChartAgentDrawingCreateInput = Omit<
+  CreateDrawingInput,
+  'paneId' | 'anchors' | 'style'
+> & {
   readonly row: number
-  readonly kind: DrawingKind
   readonly anchors: ReadonlyArray<ChartAgentDrawingAnchor>
-  readonly style: Readonly<Record<string, string | number | boolean | undefined>>
-  readonly params?: Readonly<Record<string, unknown>>
-  readonly labels?: Readonly<DrawingLabels>
-  readonly visible?: boolean
-  readonly locked?: boolean
-  readonly zIndex?: number
-  readonly timeframeVisibility?: DrawingTimeframeVisibility
+  /** 完整 DrawingStyle；create 至少给出 stroke。 */
+  readonly style: DrawingStyle
 }
 
-/** 图元补丁：只改属性；几何变化由删除后重建表达。 */
-export interface ChartAgentDrawingPatch {
-  readonly style?: Readonly<Record<string, string | number | boolean | undefined>>
-  readonly params?: Readonly<Record<string, unknown>>
-  readonly labels?: Readonly<Partial<Record<DrawingLabelTarget, DrawingLabel | null>>>
-  readonly visible?: boolean
-  readonly locked?: boolean
-  readonly zIndex?: number
-  readonly timeframeVisibility?: DrawingTimeframeVisibility
-}
+/** 图元补丁：直接复用领域声明式更新契约；几何变化由删除后重建表达。 */
+export type ChartAgentDrawingPatch = Omit<UpdateDrawingPatch, 'anchors'>
 
 /** 图元命令面：行号解析与快照投影都在 Core 内完成。 */
 export interface ChartAgentDrawingCommands {

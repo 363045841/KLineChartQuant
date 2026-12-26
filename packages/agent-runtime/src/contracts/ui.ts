@@ -1,4 +1,6 @@
 // 宿主与 UI 的稳定契约：会话视图直接复用官方条目记录，不再维护第二套消息模型。
+
+import type { AgentErrorViewCode } from '@363045841yyt/klinechart-core'
 import type {
   ConversationRecord,
   EntryId,
@@ -45,12 +47,14 @@ export type ToolProgressView = {
 
 /** 可展示的运行时错误。 */
 export type AgentErrorView = {
-  code: string
+  code: AgentErrorViewCode
   message: string
   providerCode?: string
   raw?: string
   retryable: boolean
   recommendedAction?: string
+  /** 可序列化的领域细节（字段、允许值、索引等），原样进入模型可见的失败信封。 */
+  details?: JsonObject
 }
 
 /** 用户可管理的 Agent 工具设置项。 */

@@ -96,16 +96,30 @@ export {
 } from './engine/runtime/index.js'
 // ── Batch 1: Error taxonomy ───────────────────────────────────────────────
 export {
+  AGENT_RUNTIME_ERROR_CODES,
+  AGENT_TOOL_ERROR_CODES,
+  type AgentErrorViewCode,
+  type AgentRuntimeErrorCode,
+  type AgentToolErrorCode,
   createMarketDataError,
   createMissingSessionError,
   ERROR_CODES,
+  GENERIC_ERROR_CODES,
+  isAgentRuntimeErrorCode,
+  isAgentToolErrorCode,
   isKLineChartError,
   KLineChartError,
   type KLineChartErrorCode,
   type KLineChartErrorOptions,
   MARKET_QUERY_ERROR_CODES,
 } from './errors.js'
-export { type FormatErrorOptions, formatKLineChartError, getRecoveryHint } from './errors-help.js'
+export {
+  type FormatErrorOptions,
+  formatKLineChartError,
+  getRecoveryHint,
+  isAgentErrorViewCode,
+  isKLineChartErrorCode,
+} from './errors-help.js'
 export * from './features/agent/index.js'
 export * from './features/alerts/index.js'
 export * from './features/input/index.js'

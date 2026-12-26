@@ -132,11 +132,7 @@ function createDrawings(): ChartAgentDrawingCommands & {
     anchors: [{ price: 10 }],
     style: { stroke: '#ef5350' },
     params: {},
-    labels: {},
     visible: true,
-    locked: false,
-    zIndex: null,
-    timeframeVisibility: { mode: 'all' },
     visibleInCurrentPeriod: true,
     ...overrides,
   })
@@ -536,11 +532,7 @@ describe('chart tool catalog', () => {
           anchors: [{ price: 10 }],
           style: { stroke: '#ef5350' },
           params: {},
-          labels: {},
           visible: true,
-          locked: false,
-          zIndex: null,
-          timeframeVisibility: { mode: 'all' },
           visibleInCurrentPeriod: true,
         },
       ],
@@ -616,11 +608,6 @@ describe('chart tool catalog', () => {
       input: { action: 'update', drawingId: 'd-1', kind: 'ray' },
       pattern: /action=update does not accept kind/,
     },
-    {
-      name: '周期可见性缺参考周期',
-      input: { action: 'update', drawingId: 'd-1', timeframeVisibility: { mode: 'above' } },
-      pattern: /mode 'above' requires period/,
-    },
   ])('图元更新拒绝：$name', async ({ input, pattern }) => {
     const tool = toolOf(createChartToolCatalog(createDeps()), 'drawings_write')
     await expect(tool.execute(input, context())).rejects.toThrow(pattern)
@@ -667,27 +654,38 @@ describe('chart tool catalog', () => {
       return axes.length === 3 && axes.every((entry) => entry.time && entry.price)
     })
     expect(text).toContain(`${threeAnchorKinds.join(', ')}: 3 anchors with time and price`)
+    expect(text).toContain('Text content kinds:')
+    expect(text).toContain('label (no label targets)')
   })
 
   it.each([
     {
-      name: '只给 inside 目标',
+      name: '命名目标',
       labels: { inside: { text: '箱体', position: 'center' } },
       valid: true,
     },
     {
-      name: '只给 top 目标',
-      labels: { top: { text: '边', position: 'start' } },
+      name: '带上下侧的标签',
+      labels: { top: { text: '边', position: 'start', side: 'above' } },
       valid: true,
     },
     { name: '不给标签', labels: undefined, valid: true },
-    { name: '未知目标名', labels: { body: {} }, valid: false },
     {
-      name: '旧数字键',
+      name: '目标名交给领域校验，schema 不硬编码按种类的目标表',
+      labels: { body: { text: '外部目标', position: 'center' } },
+      valid: true,
+    },
+    {
+      name: '非法标签形状',
+      labels: { inside: {} },
+      valid: false,
+    },
+    {
+      name: '旧数字键值形状',
       labels: { line: { '1': { text: '旧标签', position: 'start' } } },
       valid: false,
     },
-  ])('图元标签使用命名目标：$name', ({ labels, valid }) => {
+  ])('图元标签契约：$name', ({ labels, valid }) => {
     const tool = toolOf(createChartToolCatalog(createDeps()), 'drawings_write')
     const input = {
       action: 'create',
@@ -701,6 +699,40 @@ describe('chart tool catalog', () => {
     }
 
     expect(Check(tool.parameters, input)).toBe(valid)
+  })
+
+  it('图元文字在创建和更新时原样交给命令面', async () => {
+    const deps = createDeps()
+    const tool = toolOf(createChartToolCatalog(deps), 'drawings_write')
+    await tool.execute(
+      {
+        action: 'create',
+        row: 0,
+        kind: 'label',
+        anchors: [{ time: '2026-11-18T09:31:00+08:00', price: 10 }],
+        style: { stroke: '#ef5350' },
+        text: { value: '压力位', align: 'right' },
+      },
+      context(),
+    )
+    expect(deps.drawings.created[0]?.text).toEqual({ value: '压力位', align: 'right' })
+
+    await tool.execute(
+      {
+        action: 'update',
+        drawingId: 'd-1',
+        text: { value: '支撑位' },
+        labels: { top: { text: '边', position: 'start' } },
+      },
+      context(),
+    )
+    expect(deps.drawings.updated[0]).toEqual([
+      'd-1',
+      {
+        text: { value: '支撑位' },
+        labels: { top: { text: '边', position: 'start' } },
+      },
+    ])
   })
 
   it('只给 inside 目标时把标签原样交给命令面', async () => {

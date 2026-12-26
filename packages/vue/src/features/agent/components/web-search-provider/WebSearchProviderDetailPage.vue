@@ -23,8 +23,18 @@
           :label="text.apiKey"
           :hint="text.webSearchApiKeyHelp"
           :error="provider.error?.message"
-          v-slot="{ controlAttrs }"
         >
+          <template #default="{ controlAttrs }">
+            <BaseInput
+              v-bind="controlAttrs"
+              :model-value="provider.apiKeyValue"
+              type="password"
+              autocomplete="new-password"
+              :placeholder="provider.apiKeyConfigured ? '••••••••' : text.webSearchApiKeyPlaceholder"
+              :disabled="provider.committing"
+              @update:model-value="emit('commit-api-key', provider.id, $event)"
+            />
+          </template>
           <template #label-action>
             <a
               class="settings-detail-link"
@@ -33,15 +43,6 @@
               rel="noopener noreferrer"
             >{{ provider.apiKeyUrl }}</a>
           </template>
-          <BaseInput
-            v-bind="controlAttrs"
-            :model-value="provider.apiKeyValue"
-            type="password"
-            autocomplete="new-password"
-            :placeholder="provider.apiKeyConfigured ? '••••••••' : text.webSearchApiKeyPlaceholder"
-            :disabled="provider.committing"
-            @update:model-value="emit('commit-api-key', provider.id, $event)"
-          />
         </BaseField>
       </div>
     </SettingsCard>
