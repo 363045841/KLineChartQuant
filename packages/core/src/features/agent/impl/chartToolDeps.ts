@@ -7,7 +7,6 @@
 
 import { projectIndicatorSeriesView } from '@/engine/indicators/projection/impl/seriesView.js'
 import type {
-  InstrumentDescriptor,
   InstrumentRef,
   ProviderTimeShareSeries,
   TimeShareDay,

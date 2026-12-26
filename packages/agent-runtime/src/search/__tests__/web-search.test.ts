@@ -450,6 +450,16 @@ describe('web search providers', () => {
     })
     await expect(provider.search({ query: 'KLineChart' }, searchContext)).resolves.toEqual([])
   })
+
+  it('响应体超过上限时拒绝而不是完整读入', async () => {
+    const provider = TAVILY_WEB_SEARCH_PROVIDER.create({
+      fetch: async () =>
+        new Response(JSON.stringify({ results: [], padding: 'x'.repeat(256 * 1024) })),
+    })
+    await expect(provider.search({ query: 'KLineChart' }, searchContext)).rejects.toMatchObject({
+      code: AGENT_RUNTIME_ERROR_CODES.PAYLOAD_TOO_LARGE,
+    })
+  })
 })
 
 describe('createWebSearchTool', () => {

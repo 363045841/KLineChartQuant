@@ -1,4 +1,6 @@
 // 本文件是网络搜索共享 HTTP 传输层：统一超时、取消、响应大小限制与失败映射。
+import { AgentRuntimeError } from '../../contracts/errors.js'
+import { createTimeoutSignal } from '../../http/timeoutSignal.js'
 import {
   isRecord,
   webSearchHttpFailure,
@@ -31,33 +33,36 @@ export interface SearchHttpResponse {
 }
 
 /**
- * 合并调用方取消信号与单次请求超时信号。
+ * 在字节上限内读取响应体文本；超限立即取消流并抛出载荷过大错误。
  *
- * @param parent 调用方提供的取消信号
- * @returns 合并信号、超时状态读取函数与资源清理函数
+ * @param response 上游响应
+ * @param providerName 提供商展示名
+ * @returns 响应体文本
  */
-function timeoutSignal(parent: AbortSignal): {
-  readonly signal: AbortSignal
-  readonly timedOut: () => boolean
-  readonly cleanup: () => void
-} {
-  const controller = new AbortController()
-  let timeout = false
-  const abortFromParent = () => controller.abort(parent.reason)
-  if (parent.aborted) abortFromParent()
-  else parent.addEventListener('abort', abortFromParent, { once: true })
-  // 使用独立控制器区分调用方取消和主动超时，避免把超时误报为取消。
-  const timer = setTimeout(() => {
-    timeout = true
-    controller.abort(new DOMException('Web search request timed out.', 'TimeoutError'))
-  }, SEARCH_TIMEOUT_MS)
-  return {
-    signal: controller.signal,
-    timedOut: () => timeout,
-    cleanup: () => {
-      clearTimeout(timer)
-      parent.removeEventListener('abort', abortFromParent)
-    },
+async function readLimitedText(response: Response, providerName: string): Promise<string> {
+  const declaredLength = Number(response.headers.get('content-length'))
+  if (Number.isFinite(declaredLength) && declaredLength > MAX_SEARCH_RESPONSE_BYTES) {
+    throw webSearchPayloadTooLarge(providerName)
+  }
+  const reader = response.body?.getReader()
+  if (!reader) return ''
+  const decoder = new TextDecoder()
+  let text = ''
+  let bytes = 0
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      bytes += value.byteLength
+      if (bytes > MAX_SEARCH_RESPONSE_BYTES) {
+        await reader.cancel()
+        throw webSearchPayloadTooLarge(providerName)
+      }
+      text += decoder.decode(value, { stream: true })
+    }
+    return text + decoder.decode()
+  } finally {
+    reader.releaseLock()
   }
 }
 
@@ -70,7 +75,11 @@ function timeoutSignal(parent: AbortSignal): {
 export async function sendSearchHttpRequest(
   request: SearchHttpRequest,
 ): Promise<SearchHttpResponse> {
-  const { signal, timedOut, cleanup } = timeoutSignal(request.signal)
+  const { signal, timedOut, cleanup } = createTimeoutSignal(
+    request.signal,
+    SEARCH_TIMEOUT_MS,
+    'Web search request timed out.',
+  )
   const headers = {
     'Content-Type': 'application/json',
     ...(request.headers ?? {}),
@@ -94,10 +103,11 @@ export async function sendSearchHttpRequest(
 
     let text: string
     try {
-      text = await response.text()
+      text = await readLimitedText(response, request.providerName)
     } catch (error) {
       request.signal.throwIfAborted()
       if (timedOut()) throw webSearchTimeout(request.providerName)
+      if (error instanceof AgentRuntimeError) throw error
       throw webSearchUnreachable(request.providerName, error)
     }
     request.signal.throwIfAborted()
@@ -109,9 +119,6 @@ export async function sendSearchHttpRequest(
         hasApiKey: request.hasApiKey,
         ...(raw.length === 0 ? {} : { raw }),
       })
-    }
-    if (new TextEncoder().encode(text).byteLength > MAX_SEARCH_RESPONSE_BYTES) {
-      throw webSearchPayloadTooLarge(request.providerName)
     }
     return { text, headers: response.headers }
   } finally {

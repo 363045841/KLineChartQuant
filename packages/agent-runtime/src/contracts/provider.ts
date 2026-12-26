@@ -18,13 +18,13 @@ export type ProviderReasoningEffort = (typeof PROVIDER_REASONING_EFFORTS)[number
 /** Provider 未声明单次输出上限时使用的具名默认值。 */
 export const DEFAULT_PROVIDER_MAX_OUTPUT_TOKENS = 16_384
 
-/** 一个 Provider 模型记录；目录同步后全部可用。 */
+/** 一个完整 Provider 模型记录；宿主归一化后同时用于持久化与页面投影。 */
 export interface ProviderModelView {
   id: string
   name: string
   contextWindow?: number
-  maxOutputTokens?: number
-  reasoningEfforts?: readonly ProviderReasoningEffort[]
+  maxOutputTokens: number
+  reasoningEfforts: readonly ProviderReasoningEffort[]
   defaultReasoningEffort?: ProviderReasoningEffort
 }
 
@@ -40,7 +40,7 @@ export interface ProviderView {
   id: string
   name: string
   connection: ProviderConnectionView | null
-  /** 连接版本；保存连接变化时递增，用于判定已取回的目录是否仍对应当前连接。 */
+  /** 连接版本；连接或有效凭据变化时递增，用于判定已取回的目录是否仍对应当前配置。 */
   connectionRevision: number
   credentialPresent: boolean
   /** 该 Provider 已同步的全部模型。 */
@@ -64,18 +64,10 @@ export interface ProviderSnapshot {
   selectedModel: ProviderModelSelection | null
 }
 
-/** 一次远端可用模型目录读取结果。 */
-export interface ProviderCatalogView {
-  providerId: string
-  /** 读取时该提供商的连接版本。 */
-  connectionRevision: number
-  availableModels: readonly ProviderModelView[]
-}
-
-/** 一次模型刷新结果：远端目录与同步全部模型后的完整快照。 */
+/** 一次模型刷新结果：最新完整快照与远端当前提供的模型 id 集合。 */
 export interface ProviderModelsRefresh {
-  readonly catalog: ProviderCatalogView
   readonly snapshot: ProviderSnapshot
+  readonly availableModelIds: readonly string[]
 }
 
 /** 新建提供商时提交的连接输入；API Key 为空表示不保存凭据。 */
@@ -104,9 +96,9 @@ export interface ProviderAdmin {
   createProvider(name: string, connection: ProviderConnectionDraftInput): Promise<ProviderSnapshot>
   /** 删除提供商及其凭据与模型；若选中其模型同步清空选择。 */
   deleteProvider(providerId: string): Promise<ProviderSnapshot>
-  /** 同时保存提供商名称与连接；连接变化时递增连接版本，模型保持不动。 */
+  /** 同时保存提供商名称与连接；连接或有效凭据变化时递增连接版本，模型保持不动。 */
   saveConnection(input: ProviderConnectionInput): Promise<ProviderSnapshot>
-  /** 读取远端模型目录，把远端模型全部同步到 Provider 模型集合，并返回目录与最新快照。 */
+  /** 读取远端模型目录，把远端模型全部同步到 Provider 模型集合，并返回可用模型 id 与最新快照。 */
   refreshModels(providerId: string): Promise<ProviderModelsRefresh>
   /** 更新模型停用黑名单；停用当前选中模型时同步清空选择。 */
   setModelEnabled(providerId: string, modelId: string, enabled: boolean): Promise<ProviderSnapshot>

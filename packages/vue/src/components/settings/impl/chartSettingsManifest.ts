@@ -8,7 +8,7 @@ import {
   type SettingKey,
 } from '@363045841yyt/klinechart-core/config'
 
-export const CHART_SETTINGS_PAGE_IDS = ['main', 'footprint', 'performance', 'cache'] as const
+const CHART_SETTINGS_PAGE_IDS = ['main', 'footprint', 'performance', 'cache'] as const
 export type ChartSettingsPage = (typeof CHART_SETTINGS_PAGE_IDS)[number]
 
 interface ChartSettingsFieldGroupDefinition {

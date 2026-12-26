@@ -133,7 +133,6 @@ function allSourceFiles() {
 
 const settingsFiles = [...new Set(SETTINGS_ROOTS.flatMap((target) => collectFiles(target)))]
 const allSources = allSourceFiles()
-const allSourceText = allSources.map(({ source }) => source).join('\n')
 const globalDynamicPrefixes = new Set()
 for (const { source } of allSources) {
   for (const prefix of dynamicClassPrefixes(source)) globalDynamicPrefixes.add(prefix)

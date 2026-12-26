@@ -3,7 +3,6 @@
 import type {
   AgentErrorView,
   ProviderAdmin,
-  ProviderCatalogView,
   ProviderConnectionDraftInput,
   ProviderConnectionInput,
   ProviderModelSelection,
@@ -12,10 +11,14 @@ import type {
   ProviderView,
 } from '../../agent-contracts.js'
 
-/** 单个提供商的远端模型目录状态；记录缺失表示尚未加载。 */
+/** 单个提供商的远端可用模型目录状态；记录缺失表示尚未加载。 */
 export type ProviderCatalogState =
   | { phase: 'loading'; connectionRevision: number }
-  | { phase: 'ready'; catalog: ProviderCatalogView }
+  | {
+      phase: 'ready'
+      connectionRevision: number
+      availableModelIds: readonly string[]
+    }
   | { phase: 'error'; connectionRevision: number; error: AgentErrorView }
 
 /** Provider 各操作域错误；每个操作只清理并写入自己的错误槽。 */
@@ -77,5 +80,5 @@ export function isProviderConnected(provider: ProviderView | null): boolean {
 export function providerAvailableModelCount(
   state: ProviderCatalogState | undefined,
 ): number | null {
-  return state?.phase === 'ready' ? state.catalog.availableModels.length : null
+  return state?.phase === 'ready' ? state.availableModelIds.length : null
 }

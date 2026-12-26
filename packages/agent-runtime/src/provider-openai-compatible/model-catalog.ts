@@ -1,5 +1,6 @@
 // OpenAI-compatible 模型目录的能力解析与展示转换。
 import {
+  DEFAULT_PROVIDER_MAX_OUTPUT_TOKENS,
   PROVIDER_REASONING_EFFORTS,
   type ProviderModelView,
   type ProviderReasoningEffort,
@@ -75,8 +76,8 @@ export function providerModelView(model: NormalizedProviderCatalogModel): Provid
     id: model.id,
     name: model.name,
     ...(model.contextWindow ? { contextWindow: model.contextWindow } : {}),
-    ...(model.maxOutputTokens ? { maxOutputTokens: model.maxOutputTokens } : {}),
-    ...(model.reasoningEfforts.length ? { reasoningEfforts: model.reasoningEfforts } : {}),
+    maxOutputTokens: model.maxOutputTokens ?? DEFAULT_PROVIDER_MAX_OUTPUT_TOKENS,
+    reasoningEfforts: model.reasoningEfforts,
     ...(model.defaultReasoningEffort
       ? { defaultReasoningEffort: model.defaultReasoningEffort }
       : {}),

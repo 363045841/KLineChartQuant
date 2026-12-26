@@ -1,9 +1,6 @@
-// Provider 模型列表投影：合并远端目录与本机模型集合，按停用黑名单求差集并维护本地搜索。
-import type {
-  ProviderCatalogView,
-  ProviderModelView,
-  ProviderView,
-} from '@vue-src/features/agent/agent-contracts.js'
+// Provider 模型列表投影：唯一模型源是本机快照，目录只用于标记远端当前提供状态。
+import type { ProviderModelView, ProviderView } from '@vue-src/features/agent/agent-contracts.js'
+import type { ProviderCatalogState } from '@vue-src/features/agent/browser-agent/provider-settings/types.js'
 import { computed, ref } from 'vue'
 
 interface ProviderModelListRow {
@@ -12,32 +9,23 @@ interface ProviderModelListRow {
   enabled: boolean
 }
 
-/** 把远端目录模型和本机历史模型投影为带启用/离线状态的筛选后行。 */
+/** 把本机模型集合投影为带启用/离线状态的筛选后行。 */
 export function useProviderModels(
   provider: () => ProviderView,
-  catalog: () => ProviderCatalogView | null,
+  catalogState: () => ProviderCatalogState | null,
 ) {
   const search = ref('')
   const rows = computed<ProviderModelListRow[]>(() => {
     const current = provider()
-    const remote = catalog()
-    const availableModels = remote?.availableModels ?? []
-    const availableIds = new Set(availableModels.map((model) => model.id))
+    const state = catalogState()
+    const availableIds =
+      state?.phase === 'ready' ? new Set(state.availableModelIds) : null
     const disabledIds = new Set(current.disabledModelIds)
-    const entries: ProviderModelListRow[] = [
-      ...availableModels.map((model) => ({
-        model,
-        offline: false,
-        enabled: !disabledIds.has(model.id),
-      })),
-      ...current.models
-        .filter((model) => !availableIds.has(model.id))
-        .map((model) => ({
-          model,
-          offline: remote !== null,
-          enabled: !disabledIds.has(model.id),
-        })),
-    ]
+    const entries = current.models.map((model) => ({
+      model,
+      offline: availableIds !== null && !availableIds.has(model.id),
+      enabled: !disabledIds.has(model.id),
+    }))
     const query = search.value.trim().toLowerCase()
     if (!query) return entries
     return entries.filter(({ model }) =>

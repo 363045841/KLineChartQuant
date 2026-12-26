@@ -19,16 +19,11 @@ import type {
 } from '../engine/chart/index.js'
 import type {
   CreateDrawingInput,
-  DrawingLabelPosition,
-  DrawingLabelTarget,
   DrawingObject,
-  DrawingStyle,
-  DrawingTimeframeVisibility,
   DrawingToolbarSnapshot,
   DrawingToolId,
   MagnetMode,
   PersistedDrawingAnchor,
-  UpdateDrawingPatch,
 } from '../engine/drawing/index.js'
 import type {
   SettingField,

@@ -105,16 +105,11 @@ export function webSearchPayloadTooLarge(providerName: string): AgentRuntimeErro
 /**
  * 上游拒绝或工具级失败且无法归类时报告提供商错误。
  *
- * @param providerName 提供商展示名
  * @param message 错误说明
  * @param raw 上游原文
  * @returns 提供商错误
  */
-export function webSearchProviderError(
-  providerName: string,
-  message: string,
-  raw?: string,
-): AgentRuntimeError {
+export function webSearchProviderError(message: string, raw?: string): AgentRuntimeError {
   return new AgentRuntimeError(AGENT_RUNTIME_ERROR_CODES.PROVIDER_ERROR, message, {
     retryable: false,
     recommendedAction: 'Retry with a different query.',
@@ -195,11 +190,7 @@ export function webSearchHttpFailure(
       { retryable: true, recommendedAction: 'Retry the search.', ...extra },
     )
   }
-  return webSearchProviderError(
-    providerName,
-    `${providerName} rejected the web search request.`,
-    raw,
-  )
+  return webSearchProviderError(`${providerName} rejected the web search request.`, raw)
 }
 
 /**
@@ -226,11 +217,7 @@ export function webSearchToolFailure(
   if (/quota|usage\s+limit|credits?\b|balance|used\s+up/i.test(text)) {
     return webSearchHttpFailure(402, { ...context, raw: text })
   }
-  return webSearchProviderError(
-    context.providerName,
-    `${context.providerName} web search failed.`,
-    text,
-  )
+  return webSearchProviderError(`${context.providerName} web search failed.`, text)
 }
 
 /**

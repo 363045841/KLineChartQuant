@@ -1,4 +1,4 @@
-<!-- 提供商模型区：目录搜索、刷新与离线标记；所有模型均可用。 -->
+<!-- 提供商模型区：模型搜索、刷新、停用开关与离线标记。 -->
 <template>
   <div class="settings-list">
     <SearchField
@@ -42,7 +42,6 @@
 <script setup lang="ts">
   import type {
     AgentErrorView,
-    ProviderCatalogView,
     ProviderModelView,
     ProviderView,
   } from '@vue-src/features/agent/agent-contracts.js'
@@ -67,9 +66,6 @@
     toggle: [model: ProviderModelView, enabled: boolean]
   }>()
   const text = computed(() => getAgentCopy(props.locale))
-  const catalog = computed<ProviderCatalogView | null>(() =>
-    props.catalogState?.phase === 'ready' ? props.catalogState.catalog : null,
-  )
   const loading = computed(() => props.catalogState?.phase === 'loading')
   const catalogError = computed(() =>
     props.catalogState?.phase === 'error' ? props.catalogState.error : null,
@@ -77,6 +73,6 @@
   const refreshDisabled = computed(() => loading.value || !props.provider.connection)
   const { search, rows } = useProviderModels(
     () => props.provider,
-    () => catalog.value,
+    () => props.catalogState,
   )
 </script>

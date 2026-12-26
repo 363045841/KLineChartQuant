@@ -1,13 +1,24 @@
 // 网络搜索提供商设置契约：提供商列表、搜索方式选择、凭据字段状态与显式提交命令。
 
-import type {
-  AgentErrorView,
-  WebSearchProviderAdmin,
-  WebSearchProviderView,
-  WebSearchSelection,
+import {
+  isWebSearchProviderUsable,
+  type AgentErrorView,
+  type WebSearchProviderAdmin,
+  type WebSearchProviderView,
+  type WebSearchSelection,
 } from '../../agent-contracts.js'
 
-export { isWebSearchProviderUsable } from '../../agent-contracts.js'
+export { isWebSearchProviderUsable }
+
+/** 判断提供商是否可被选为固定来源，以及是否处于缺少必需 Key 的状态。 */
+export function webSearchProviderStatus(
+  provider: Pick<WebSearchProviderView, 'apiKeyRequired' | 'apiKeyConfigured'>,
+): { readonly usable: boolean; readonly needsKey: boolean } {
+  return {
+    usable: isWebSearchProviderUsable(provider),
+    needsKey: provider.apiKeyRequired && !provider.apiKeyConfigured,
+  }
+}
 
 /** 单个提供商的凭据字段状态。 */
 export interface WebSearchProviderCredentialState {

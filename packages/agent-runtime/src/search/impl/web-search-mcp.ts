@@ -5,6 +5,12 @@ import {
   webSearchRpcFailure,
   webSearchToolFailure,
 } from './web-search-failure.js'
+import type {
+  WebSearchProvider,
+  WebSearchProviderDescriptor,
+  WebSearchRequest,
+  WebSearchSource,
+} from '../types.js'
 import { sendSearchHttpRequest } from './web-search-http.js'
 
 /** MCP 流式响应要求的 Accept 值。 */
@@ -21,13 +27,13 @@ interface McpRequestBase {
 }
 
 /** 一次 tools/call 请求描述。 */
-export interface McpToolCallRequest extends McpRequestBase {
+interface McpToolCallRequest extends McpRequestBase {
   readonly tool: string
   readonly arguments: Record<string, unknown>
 }
 
 /** MCP 响应的结果对象。 */
-export type McpToolResult = Record<string, unknown>
+type McpToolResult = Record<string, unknown>
 
 /**
  * 解析一条 JSON-RPC 响应；通知、请求与无效消息返回 undefined。
@@ -67,7 +73,7 @@ function parseEnvelopeMessage(
  * @param body 响应体文本
  * @returns MCP result 对象
  */
-export function readMcpResult(
+function readMcpResult(
   context: { readonly providerName: string; readonly hasApiKey: boolean },
   body: string,
 ): McpToolResult {
@@ -150,6 +156,41 @@ export async function callMcpTool(request: McpToolCallRequest): Promise<McpToolR
     throw webSearchToolFailure(errorText(result), context)
   }
   return result
+}
+
+/**
+ * 创建 Bearer Token 鉴权的 MCP 搜索提供商；无 Key 时按免密钥模式直连。
+ *
+ * @param config 提供商元数据、工具参数与结果解析
+ * @returns 描述符使用的提供商工厂
+ */
+export function createBearerMcpSearchProvider(config: {
+  readonly providerName: string
+  readonly url: string
+  readonly tool: string
+  readonly arguments: (request: WebSearchRequest) => Record<string, unknown>
+  readonly parse: (result: Record<string, unknown>) => readonly WebSearchSource[]
+}): WebSearchProviderDescriptor['create'] {
+  return (options): WebSearchProvider => {
+    const apiKey = options.apiKey?.trim() ?? ''
+    const hasApiKey = apiKey.length > 0
+    const headers = hasApiKey ? { Authorization: `Bearer ${apiKey}` } : undefined
+    return {
+      async search(request, context) {
+        const result = await callMcpTool({
+          providerName: config.providerName,
+          hasApiKey,
+          fetch: options.fetch,
+          signal: context.signal,
+          url: config.url,
+          ...(headers === undefined ? {} : { headers }),
+          tool: config.tool,
+          arguments: config.arguments(request),
+        })
+        return config.parse(result)
+      },
+    }
+  }
 }
 
 /**

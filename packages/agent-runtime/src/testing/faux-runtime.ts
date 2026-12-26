@@ -20,7 +20,6 @@ export interface FauxRuntimeSupportOptions {
 
 export function createFauxRuntimeSupport(options: FauxRuntimeSupportOptions = {}): RuntimeSupport {
   const configured = options.configured ?? false
-  const modelLabel = 'KQ Faux Fast'
 
   const createPlan = (input: RunPlanInput): AgentRunPlan => {
     if (!configured) {

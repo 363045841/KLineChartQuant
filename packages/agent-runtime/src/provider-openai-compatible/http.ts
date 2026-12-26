@@ -2,6 +2,7 @@
 
 import { AGENT_RUNTIME_ERROR_CODES } from '@363045841yyt/klinechart-core'
 import { AgentRuntimeError, toAgentRuntimeError } from '../contracts/errors.js'
+import { createTimeoutSignal } from '../http/timeoutSignal.js'
 import { emitProviderDiagnostic } from './diagnostics.js'
 import { parseProviderErrorDetails, providerFailureError } from './failure.js'
 import type { ProviderDiagnostic, ProviderRuntime } from './types.js'
@@ -144,41 +145,6 @@ export function sleepWithSignal(milliseconds: number, signal?: AbortSignal): Pro
   })
 }
 
-/**
- * 合并调用方取消信号与单次请求超时信号。
- *
- * @param parent 调用方提供的取消信号。
- * @param timeoutMs 单次请求超时毫秒数。
- * @returns 合并信号、超时状态读取函数和资源清理函数。
- */
-function requestSignal(
-  parent: AbortSignal | undefined,
-  timeoutMs: number,
-): {
-  signal: AbortSignal
-  timedOut: () => boolean
-  cleanup: () => void
-} {
-  const controller = new AbortController()
-  let timeout = false
-  const abortFromParent = () => controller.abort(parent?.reason)
-  if (parent?.aborted) abortFromParent()
-  else parent?.addEventListener('abort', abortFromParent, { once: true })
-  // 使用独立控制器区分调用方取消和模块主动超时。
-  const timer = setTimeout(() => {
-    timeout = true
-    controller.abort(new DOMException('Provider request timed out.', 'TimeoutError'))
-  }, timeoutMs)
-  return {
-    signal: controller.signal,
-    timedOut: () => timeout,
-    cleanup: () => {
-      clearTimeout(timer)
-      parent?.removeEventListener('abort', abortFromParent)
-    },
-  }
-}
-
 // 按请求边界观察到的信号状态区分超时、取消与真实传输失败。
 function classifyFetchFailure(
   cause: unknown,
@@ -216,7 +182,11 @@ export async function requestProviderJson(
     if (options.signal?.aborted) {
       throw providerFailureError({ kind: 'aborted', cause: options.signal.reason })
     }
-    const scoped = requestSignal(options.signal, timeoutMs)
+    const scoped = createTimeoutSignal(
+      options.signal,
+      timeoutMs,
+      'Provider request timed out.',
+    )
     const startedAt = options.now()
     const baseDiagnostic = {
       method,

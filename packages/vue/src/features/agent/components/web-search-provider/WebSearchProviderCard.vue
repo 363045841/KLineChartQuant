@@ -2,7 +2,7 @@
 <template>
   <BaseOverviewCard
     class="web-search-provider-card"
-    :with-actions="canSelect && usable && !active"
+    :with-actions="canSelect && status.usable && !active"
     @select="emit('open', provider.id)"
   >
     <template #leading>
@@ -10,7 +10,7 @@
     </template>
     <template #trailing>
       <BaseChip v-if="active" tone="success">{{ text.webSearchInUse }}</BaseChip>
-      <BaseChip v-else-if="needsKey" tone="warning">{{ text.webSearchNeedsKey }}</BaseChip>
+      <BaseChip v-else-if="status.needsKey" tone="warning">{{ text.webSearchNeedsKey }}</BaseChip>
     </template>
     <template #title>{{ provider.name }}</template>
     <template #footer>
@@ -18,7 +18,7 @@
     </template>
     <template #actions>
       <BaseButton
-        v-if="canSelect && usable && !active"
+        v-if="canSelect && status.usable && !active"
         size="sm"
         variant="primary"
         @click="emit('select', provider.id)"
@@ -38,7 +38,7 @@
   import { type AgentLocale, getAgentCopy } from '../../agent-copy/index.js'
   import {
     type AgentWebSearchProviderSettingsView,
-    isWebSearchProviderUsable,
+    webSearchProviderStatus,
   } from '../../browser-agent/web-search-provider-settings/types.js'
 
   const props = defineProps<{
@@ -49,10 +49,7 @@
   }>()
   const emit = defineEmits<{ open: [providerId: string]; select: [providerId: string] }>()
   const text = computed(() => getAgentCopy(props.locale))
-  const usable = computed(() => isWebSearchProviderUsable(props.provider))
-  const needsKey = computed(
-    () => props.provider.apiKeyRequired && !props.provider.apiKeyConfigured,
-  )
+  const status = computed(() => webSearchProviderStatus(props.provider))
   const footer = computed(() =>
     props.provider.apiKeyConfigured ? text.value.webSearchProviderConfigured : '',
   )

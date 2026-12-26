@@ -8,7 +8,7 @@ import {
   type TranscriptItem,
   type TranscriptView,
 } from '@earendil-works/pi-durable'
-import { AgentRuntimeError, toAgentRuntimeError } from '../contracts/errors.js'
+import { AgentRuntimeError } from '../contracts/errors.js'
 import {
   AGENT_UI_PROTOCOL_VERSION,
   type AgentRunMode,

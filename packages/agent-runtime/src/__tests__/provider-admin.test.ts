@@ -328,6 +328,18 @@ describe('ProviderAdmin commands', () => {
     expect(savedProvider.name).toBe('Renamed')
     expect(savedProvider.connectionRevision).toBe(before.connectionRevision + 1)
     expect(savedProvider.models.map((model) => model.id)).toEqual(['fast'])
+
+    const unchanged = await pair.client.saveConnection({
+      providerId: 'pf_main',
+      name: 'Renamed',
+      baseUrl: 'https://other.example.test/v1',
+      headers: {},
+      protocol: 'openai-completions',
+      apiKey: '   ',
+    })
+    expect(providerOf(unchanged, 'pf_main').connectionRevision).toBe(
+      savedProvider.connectionRevision,
+    )
     await pair.dispose()
   })
 
@@ -346,14 +358,8 @@ describe('ProviderAdmin commands', () => {
     })
 
     const first = await pair.client.refreshModels('pf_main')
-    expect(first.catalog).toMatchObject({
-      providerId: 'pf_main',
-      connectionRevision: 1,
-      availableModels: [
-        expect.objectContaining({ id: 'fast', name: 'Fast' }),
-        expect.objectContaining({ id: 'slow', name: 'Slow' }),
-      ],
-    })
+    expect(first.availableModelIds).toEqual(['fast', 'slow'])
+    expect(providerOf(first.snapshot, 'pf_main').connectionRevision).toBe(1)
     expect(providerOf(first.snapshot, 'pf_main').models.map((model) => model.id)).toEqual([
       'fast',
       'slow',
@@ -427,12 +433,8 @@ describe('ProviderAdmin commands', () => {
     await pair.client.setModelEnabled('pf_main', 'slow', false)
     catalogModels.push({ id: 'medium', name: 'Medium' })
     const second = await pair.client.refreshModels('pf_main')
-    expect(first.catalog.availableModels.map((model) => model.id)).toEqual(['fast', 'slow'])
-    expect(second.catalog.availableModels.map((model) => model.id)).toEqual([
-      'fast',
-      'medium',
-      'slow',
-    ])
+    expect(first.availableModelIds).toEqual(['fast', 'slow'])
+    expect(second.availableModelIds).toEqual(['fast', 'medium', 'slow'])
     expect(providerOf(second.snapshot, 'pf_main').models.map((model) => model.id)).toEqual([
       'fast',
       'slow',
@@ -440,7 +442,6 @@ describe('ProviderAdmin commands', () => {
     ])
     expect(providerOf(second.snapshot, 'pf_main').disabledModelIds).toEqual(['slow'])
     expect(fetch).toHaveBeenCalledTimes(2)
-    expect(first.catalog.connectionRevision).toBe(1)
     await pair.dispose()
   })
 

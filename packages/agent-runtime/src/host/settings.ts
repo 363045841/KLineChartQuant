@@ -6,7 +6,7 @@
 import type {
   ProviderApiProtocol,
   ProviderModelSelection,
-  ProviderReasoningEffort,
+  ProviderModelView,
 } from '../contracts/provider.js'
 import type { WebSearchCredential, WebSearchSelection } from '../search/types.js'
 
@@ -17,16 +17,6 @@ export interface AgentProviderConnection {
   protocol: ProviderApiProtocol
 }
 
-/** 一个 Provider 模型记录；元数据在目录同步时由宿主校验并固化。 */
-export interface AgentProviderModel {
-  id: string
-  name: string
-  contextWindow?: number
-  maxOutputTokens: number
-  reasoningEfforts: ProviderReasoningEffort[]
-  defaultReasoningEffort?: ProviderReasoningEffort
-}
-
 /** 一个已保存的 Provider；所有 Provider 同时可用，不存在激活标记。 */
 export interface AgentProvider {
   id: string
@@ -34,8 +24,8 @@ export interface AgentProvider {
   apiKey: string
   connectionRevision: number
   connection?: AgentProviderConnection
-  /** 已发现的全部模型。 */
-  models: AgentProviderModel[]
+  /** 已发现的全部模型；目录同步时由宿主校验并固化。 */
+  models: ProviderModelView[]
   /** 用户显式停用的模型 id；可用模型为 models 与它的差集。 */
   disabledModelIds: string[]
 }

@@ -60,7 +60,7 @@ describe('AgentProviderSettingsStore', () => {
     const state = store.catalogStates[provider.id]
     expect(state?.phase).toBe('ready')
     if (state?.phase === 'ready') {
-      expect(state.catalog.availableModels.map((model) => model.id)).toEqual(['fast', 'slow'])
+      expect(state.availableModelIds).toEqual(['fast', 'slow'])
     }
     expect(fetch).toHaveBeenCalledTimes(1)
     await pair.dispose()
@@ -130,7 +130,7 @@ describe('AgentProviderSettingsStore', () => {
     const state = store.catalogStates[providerId]
     expect(state?.phase).toBe('ready')
     if (state?.phase === 'ready') {
-      expect(state.catalog.connectionRevision).toBe(provider?.connectionRevision)
+      expect(state.connectionRevision).toBe(provider?.connectionRevision)
     }
     await pair.dispose()
   })

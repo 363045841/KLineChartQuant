@@ -59,7 +59,7 @@ function parseSources(text: string): WebSearchSource[] {
  * @param options API Key 与 fetch 注入
  * @returns 只负责一次搜索请求的供应商
  */
-export function createTavilyWebSearchProvider(
+function createTavilyWebSearchProvider(
   options: WebSearchProviderOptions,
 ): WebSearchProvider {
   const apiKey = options.apiKey?.trim() ?? ''

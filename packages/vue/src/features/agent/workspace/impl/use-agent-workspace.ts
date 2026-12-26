@@ -7,7 +7,6 @@ import {
   type AgentContextItem,
   type AgentRunMode,
   type AgentSessionLease,
-  type AgentTranscriptView,
   type AgentWorkspaceEvent,
   type EntryId,
   type QuestionAnswerView,

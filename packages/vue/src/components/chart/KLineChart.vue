@@ -349,7 +349,6 @@
               ></div>
             </Teleport>
             <div
-              ref="rightAxisLayerRef"
               class="right-axis-host"
               :style="{ width: axisHostWidth + 'px' }"
               @contextmenu.prevent
@@ -508,12 +507,10 @@
   } from '@363045841yyt/klinechart-core/config'
   import {
     type ChartController,
-    type ChartMountOptions,
     CURSOR_DRAWING_TOOL_ID,
     createChartController,
     type DrawingControlTarget,
     type DrawingLineLabelTarget,
-    type DrawingStyle,
     type DrawingToolId,
     isTimeShareDataView,
     type LegendOptions,
@@ -601,10 +598,7 @@
   import { useChartState } from '@vue-src/composables/chart/useChartState.js'
   import { useChartTheme } from '@vue-src/composables/chart/useChartTheme.js'
   import { useComparisonSymbols } from '@vue-src/composables/chart/useComparisonSymbols.js'
-  import {
-    useControllerSignal,
-    useControllerSignalValue,
-  } from '@vue-src/composables/chart/useControllerSignal.js'
+  import { useControllerSignal } from '@vue-src/composables/chart/useControllerSignal.js'
   import {
     type ContextMenuSource,
     resolveContextMenuSource,
@@ -1012,7 +1006,6 @@
   const timeframeMenuGroups = shallowRef<DropMenuGroup[]>([])
   const timeframeDrawingId = shallowRef<string | null>(null)
   const canvasLayerRef = ref<HTMLDivElement | null>(null)
-  const rightAxisLayerRef = ref<HTMLDivElement | null>(null)
   const leftAxisLayerRef = ref<HTMLDivElement | null>(null)
   const chartMainRef = ref<HTMLDivElement | null>(null)
   const { isCapturing, screenshotMessage, captureScreenshot } = useChartScreenshot(
@@ -1232,9 +1225,6 @@
   const {
     activeIndicators,
     indicatorParams,
-    subPanes,
-    getDefaultParams,
-    isSubPaneIndicator,
     addSubPane,
     removeSubPane,
     clearAllSubPanes,
@@ -1504,9 +1494,7 @@
     rangeSelection,
     customStartDate,
     customEndDate,
-    isRangeSelectActive,
     rangeSelectionReady,
-    rangeSelectionBounds,
     rangeSelectionCount,
     rangeSelectionReturnRate,
     rangeSelectionStartLabel,

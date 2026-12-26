@@ -41,14 +41,14 @@ export interface ConnectorNetworkReadyState {
   readonly test: ConnectorNetworkTestOutcome
 }
 
-export type ConnectorNetworkOutcome =
+type ConnectorNetworkOutcome =
   | { phase: 'unsupported' }
   | { phase: 'unreachable' }
   | { phase: 'unavailable'; message: string }
   | ConnectorNetworkReadyState
 
 /** 判断字符串是否是受支持的代理协议。 */
-export function isConnectorProxyScheme(value: string): value is ConnectorProxyScheme {
+function isConnectorProxyScheme(value: string): value is ConnectorProxyScheme {
   return CONNECTOR_PROXY_SCHEMES.some((scheme) => scheme === value)
 }
 

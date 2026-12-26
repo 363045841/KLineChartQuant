@@ -55,7 +55,6 @@ async function configure(
   overrides: { protocol?: ProviderApiProtocol; headers?: Record<string, string> } = {},
 ): Promise<OpenAiCompatibleProviderSettings> {
   const value: OpenAiCompatibleProviderSettings = {
-    version: 4,
     baseUrl,
     headers: overrides.headers ?? {},
     modelId: 'frontier-fast',
@@ -456,7 +455,7 @@ describe('OpenAI-compatible runtime support', () => {
     const support = createSupport(credentials, settings)
     await credentials.write(secret)
     const catalog = await support.catalog.listModels({ baseUrl, apiKey: secret })
-    expect(catalog.models.map((model) => model.id)).toEqual(['frontier-fast'])
+    expect(catalog.map((model) => model.id)).toEqual(['frontier-fast'])
   })
 
   it('keeps additional request headers out of the catalog request', async () => {

@@ -17,11 +17,9 @@ import {
   toAgentRuntimeError,
 } from '../../contracts/errors.js'
 import type {
-  ProviderCatalogView,
   ProviderConnectionDraftInput,
   ProviderConnectionInput,
   ProviderModelsRefresh,
-  ProviderModelView,
   ProviderReasoningEffort,
   ProviderSnapshot,
 } from '../../contracts/provider.js'
@@ -82,6 +80,7 @@ import {
   projectWebSearchProviderSnapshot,
   projectWebSearchRuntimeSettings,
   requireProvider,
+  selectedModelProvider,
 } from './agent-settings.js'
 import { withModeGate } from './mode-gate.js'
 
@@ -134,10 +133,7 @@ export class AgentHost {
     // 凭据只读；写入与清除都经连接命令落在同一份设置文档上。
     this.credentials = {
       read: async () => {
-        const document = await this.settings.read()
-        const providerId = document.selectedModel?.providerId
-        if (!providerId) return undefined
-        const apiKey = document.providers.find((item) => item.id === providerId)?.apiKey
+        const apiKey = selectedModelProvider(await this.settings.read())?.apiKey
         return apiKey || undefined
       },
     }
@@ -522,13 +518,14 @@ export class AgentHost {
     })
   }
 
-  /** 同时保存提供商名称与连接；连接变化时递增连接版本，模型保持不动。 */
+  /** 同时保存提供商名称与连接；连接或有效凭据变化时递增连接版本，模型保持不动。 */
   private async saveProvider(input: ProviderConnectionInput): Promise<ProviderSnapshot> {
     const name = normalizeProviderName(input.name)
     const baseUrl = normalizeProviderBaseUrl(input.baseUrl)
     const headers = normalizeProviderHeaders(input.headers)
     const protocol = normalizeProviderProtocol(input.protocol)
-    const apiKey = input.apiKey?.trim()
+    const trimmedKey = input.apiKey?.trim()
+    const nextApiKey = trimmedKey === undefined || trimmedKey.length === 0 ? undefined : trimmedKey
     return this.updateProvider((document) => {
       const provider = requireProvider(document, input.providerId)
       if (name !== provider.name) requireUniqueProviderName(document, name, provider.id)
@@ -538,14 +535,14 @@ export class AgentHost {
         provider.connection.baseUrl !== baseUrl ||
         provider.connection.protocol !== protocol ||
         !sameProviderHeaders(provider.connection.headers, headers)
-      const credentialChanged = apiKey !== undefined && apiKey !== provider.apiKey
+      const credentialChanged = nextApiKey !== undefined && nextApiKey !== provider.apiKey
       provider.connection = { baseUrl, headers, protocol }
       if (changed || credentialChanged) provider.connectionRevision += 1
-      if (apiKey) provider.apiKey = apiKey
+      if (nextApiKey !== undefined) provider.apiKey = nextApiKey
     })
   }
 
-  /** 读取远端模型目录并把全部模型同步到 Provider 模型集合；返回目录与最新快照。 */
+  /** 读取远端模型目录并把全部模型同步到 Provider 模型集合；返回可用模型 id 与最新快照。 */
   private async refreshProviderModels(providerId: string): Promise<ProviderModelsRefresh> {
     const snapshot = await this.settings.read()
     const provider = requireProvider(snapshot, providerId)
@@ -555,15 +552,13 @@ export class AgentHost {
         'Save the Provider connection before refreshing models.',
       )
     }
-    const result = await this.support.catalog.listModels({
+    const models = await this.support.catalog.listModels({
       baseUrl: provider.connection.baseUrl,
       ...(provider.apiKey ? { apiKey: provider.apiKey } : {}),
     })
-    const catalog: ProviderCatalogView = {
-      providerId: provider.id,
-      connectionRevision: provider.connectionRevision,
-      availableModels: result.models,
-    }
+    const entries = models.map((model, index) =>
+      normalizeProviderModel(model, `availableModels[${index}]`),
+    )
     const document = await this.settings.update((draft) => {
       const current = requireProvider(draft, providerId)
       if (!current.connection || current.connectionRevision !== provider.connectionRevision) {
@@ -572,14 +567,32 @@ export class AgentHost {
           'The Provider connection changed while refreshing models.',
         )
       }
-      for (const [index, model] of result.models.entries()) {
-        const entry = normalizeProviderModel(model, `availableModels[${index}]`)
+      for (const entry of entries) {
         const existing = current.models.findIndex((item) => item.id === entry.id)
         if (existing >= 0) current.models[existing] = entry
         else current.models.push(entry)
+        const selection = draft.selectedModel
+        if (
+          selection?.providerId === providerId &&
+          selection.modelId === entry.id &&
+          selection.reasoningEffort !== undefined &&
+          !entry.reasoningEfforts.includes(selection.reasoningEffort)
+        ) {
+          draft.selectedModel =
+            entry.defaultReasoningEffort === undefined
+              ? { providerId, modelId: entry.id }
+              : {
+                  providerId,
+                  modelId: entry.id,
+                  reasoningEffort: entry.defaultReasoningEffort,
+                }
+        }
       }
     })
-    return { catalog, snapshot: projectProviderSnapshot(document) }
+    return {
+      snapshot: projectProviderSnapshot(document),
+      availableModelIds: entries.map((entry) => entry.id),
+    }
   }
 
   /** 更新模型停用黑名单；停用当前选中模型时同步清空选择。 */

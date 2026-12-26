@@ -5,7 +5,7 @@
  */
 import { formatTimeInTimeZone } from '@363045841yyt/klinechart-core'
 import type { ChartController, KLineData } from '@363045841yyt/klinechart-core/controllers'
-import { type ComputedRef, computed, onBeforeUnmount, type Ref, ref, watch } from 'vue'
+import { type ComputedRef, onBeforeUnmount, type Ref, ref, watch } from 'vue'
 import { readElementSize } from '../../utils/elementSize.js'
 
 /** 默认 tooltip 中性的文字颜色。 */

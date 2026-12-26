@@ -76,10 +76,8 @@ function setupAgentProviderSettingsStore() {
     const nextStates: Record<string, ProviderCatalogState> = {}
     for (const [providerId, state] of Object.entries(catalogStates.value)) {
       const provider = next.providers.find((item) => item.id === providerId)
-      if (!provider) continue
-      const revision =
-        state.phase === 'ready' ? state.catalog.connectionRevision : state.connectionRevision
-      if (revision === provider.connectionRevision) nextStates[providerId] = state
+      if (!provider || state.connectionRevision !== provider.connectionRevision) continue
+      nextStates[providerId] = state
     }
     catalogStates.value = nextStates
   }
@@ -121,7 +119,11 @@ function setupAgentProviderSettingsStore() {
       const latest = snapshot.value?.providers.find((item) => item.id === providerId)
       if (!latest || latest.connectionRevision !== revision) return
       applySnapshot(next.snapshot)
-      setCatalogState(providerId, { phase: 'ready', catalog: next.catalog })
+      setCatalogState(providerId, {
+        phase: 'ready',
+        connectionRevision: revision,
+        availableModelIds: next.availableModelIds,
+      })
     } catch (caught) {
       if (catalogRequests.get(providerId) !== request) return
       const latest = snapshot.value?.providers.find((item) => item.id === providerId)
@@ -140,9 +142,8 @@ function setupAgentProviderSettingsStore() {
       if (!provider.connection) return false
       const state = catalogStates.value[provider.id]
       if (!state) return true
-      if (state.phase === 'loading') return false
-      if (state.phase === 'error') return false
-      return state.catalog.connectionRevision !== provider.connectionRevision
+      if (state.phase !== 'ready') return false
+      return state.connectionRevision !== provider.connectionRevision
     })
     await Promise.all(targets.map((provider) => loadProviderModels(provider.id)))
   }

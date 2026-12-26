@@ -52,27 +52,17 @@ export function useProviderConnectionForm(
       : ''
   })
   const protocolOptions = computed(() => providerProtocolOptions(copy()))
+  const hasDraftConnection = (): boolean =>
+    draft.baseUrl.trim() !== '' ||
+    draft.apiKey.trim() !== '' ||
+    draft.headers.some((row) => row.key.trim() !== '' || row.value !== '') ||
+    draft.protocol !== PROVIDER_API_PROTOCOLS[0]
   const dirty = computed(() => {
     const provider = source()
-    if (!provider) {
-      return (
-        draft.name.trim() !== '' ||
-        draft.baseUrl.trim() !== '' ||
-        draft.apiKey.trim() !== '' ||
-        draft.headers.some((row) => row.key.trim() !== '' || row.value !== '') ||
-        draft.protocol !== PROVIDER_API_PROTOCOLS[0]
-      )
-    }
-    const connection = provider.connection
+    if (!provider) return draft.name.trim() !== '' || hasDraftConnection()
     if (draft.name.trim() !== provider.name) return true
-    if (!connection) {
-      return (
-        draft.baseUrl.trim() !== '' ||
-        draft.apiKey.trim() !== '' ||
-        draft.headers.some((row) => row.key.trim() !== '' || row.value !== '') ||
-        draft.protocol !== PROVIDER_API_PROTOCOLS[0]
-      )
-    }
+    const connection = provider.connection
+    if (!connection) return hasDraftConnection()
     return (
       draft.apiKey.trim() !== '' ||
       draft.baseUrl.trim() !== connection.baseUrl ||

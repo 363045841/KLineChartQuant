@@ -19,7 +19,7 @@
       />
       <ShortcutSettings v-else-if="active === 'shortcuts'" />
       <AboutSettings v-else-if="active === 'about'" />
-      <div v-else class="settings-page">
+      <div v-else class="settings-page" :inert="controller ? undefined : true">
         <ChartThemeSettings
           v-if="active === 'theme'"
           :settings="settings"

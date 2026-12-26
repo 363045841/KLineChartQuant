@@ -27,7 +27,6 @@ import type {
   OpenAiCompatibleRuntimeOptions,
   ProviderDiagnostic,
   ProviderModelsInput,
-  ProviderModelsResult,
   ProviderRuntime,
 } from './types.js'
 import { OPENAI_COMPATIBLE_PROVIDER_ID, OPENAI_COMPATIBLE_PROVIDER_LABEL } from './types.js'
@@ -147,7 +146,7 @@ function createTurnContext(context: AgentRunContext | undefined, referenceTime: 
 export interface OpenAiCompatibleRuntimeSupport extends RuntimeSupport {
   /** 读取远端模型目录；不缓存，每次调用都现取。 */
   catalog: {
-    listModels(input: ProviderModelsInput): Promise<ProviderModelsResult>
+    listModels(input: ProviderModelsInput): Promise<ReturnType<typeof providerModelView>[]>
   }
 }
 
@@ -205,7 +204,7 @@ export function createOpenAiCompatibleRuntimeSupport(
    * @returns 已通过校验的模型列表及刷新时间。
    * @throws {AgentRuntimeError} HTTP 失败、凭据缺失或目录结构非法时抛出。
    */
-  async function listModels(input: ProviderModelsInput): Promise<ProviderModelsResult> {
+  async function listModels(input: ProviderModelsInput) {
     const baseUrl = normalizeProviderBaseUrl(input.baseUrl)
     const apiKey = await resolveCredential(input.apiKey)
     const value = await requestProviderJson(
@@ -224,10 +223,7 @@ export function createOpenAiCompatibleRuntimeSupport(
         cause,
       })
     }
-    return {
-      models: models.map((model) => providerModelView(model)),
-      refreshedAt: now(),
-    }
+    return models.map((model) => providerModelView(model))
   }
 
   /**
