@@ -140,29 +140,13 @@
   opacity: 0.75;
 }
 
-/* 表单错误文案与动作行：所有设置表单共用。 */
+/* 表单错误文案：所有设置表单共用。 */
 .settings-form-error {
   margin: 0;
   color: var(--klc-color-ui-danger-text);
   font-size: var(--klc-text-12-font-size);
   line-height: var(--klc-text-12-line-height);
   overflow-wrap: anywhere;
-}
-
-.settings-form-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--klc-space-8);
-}
-
-.settings-form-actions > .settings-form-error {
-  margin-inline-end: auto;
-}
-
-.settings-action-start {
-  margin-inline-end: auto;
 }
 
 .settings-confirm-text {

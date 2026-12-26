@@ -1,0 +1,32 @@
+/*
+ * 弹窗动作条唯一横向契约：动作条左右留白直接消费弹窗内容 inset；
+ * 文字动作按钮在本条内取消横向内边距，让首个/末个动作的文字边缘与正文对齐。
+ * 按钮命中区高度不受影响，动作之间的间距由动作条统一提供，消费方不再写局部偏移。
+ */
+.modal-actions {
+  --base-button-inline-padding: 0px;
+
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--klc-space-8);
+  min-inline-size: 0;
+  padding-inline: var(--base-modal-content-inset);
+}
+
+.modal-actions--flush {
+  padding-inline: 0;
+}
+
+.modal-actions__group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--klc-space-8);
+  min-inline-size: 0;
+}
+
+.modal-actions__group--end {
+  margin-inline-start: auto;
+}

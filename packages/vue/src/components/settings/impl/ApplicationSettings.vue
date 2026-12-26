@@ -52,10 +52,8 @@
       </div>
     </template>
 
-    <template v-if="editor || hasEdits" #actions>
-      <BaseButton v-if="editor" class="settings-action-start" :disabled="!controller" @click="resetFields">重置本页</BaseButton>
-      <BaseButton @click="emit('navigate', null)">取消</BaseButton>
-      <BaseButton variant="primary" :disabled="!controller" @click="confirm">确定</BaseButton>
+    <template v-if="editor" #actions-start>
+      <BaseButton :disabled="!controller" @click="resetFields">重置本页</BaseButton>
     </template>
   </SettingsDialog>
 </template>
@@ -112,10 +110,8 @@
     theme,
     cache,
     cacheUsage,
-    hasEdits,
     updateField,
     resetFields,
-    applyFields,
     applyColors,
   } = useChartSettingsPages(
     toRef(props, 'controller'),
@@ -125,10 +121,4 @@
   const groups = computed(() =>
     createSettingsGroups({ chart: settings.value, agentGroups: agentGroups.value }),
   )
-
-  /** 一次提交会话内的图表草稿，然后关闭。 */
-  function confirm(): void {
-    applyFields()
-    emit('navigate', null)
-  }
 </script>

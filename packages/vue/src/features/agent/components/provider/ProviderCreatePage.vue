@@ -23,11 +23,15 @@
       <p v-if="errorMessage" class="settings-form-error" role="alert">{{ errorMessage }}</p>
     </section>
 
-    <footer class="settings-form-actions">
-      <BaseButton @click="emit('back')">{{ text.cancel }}</BaseButton>
-      <BaseButton variant="primary" :disabled="store.providerBusy" @click="create">
-        {{ store.providerBusy ? text.saving : text.save }}
-      </BaseButton>
+    <footer>
+      <ModalActions :inset="false">
+        <template #end>
+          <BaseButton @click="emit('back')">{{ text.cancel }}</BaseButton>
+          <BaseButton variant="primary" :disabled="store.providerBusy" @click="create">
+            {{ store.providerBusy ? text.saving : text.save }}
+          </BaseButton>
+        </template>
+      </ModalActions>
     </footer>
   </div>
 </template>
@@ -35,6 +39,7 @@
 <script setup lang="ts">
   import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
+  import ModalActions from '@vue-src/components/common/dialog/ModalActions.vue'
   import { type AgentLocale, getAgentCopy } from '@vue-src/features/agent/agent-copy/index.js'
   import type { AgentProviderSettingsStore } from '@vue-src/features/agent/browser-agent/provider-settings/types.js'
   import '@vue-src/components/settings/impl/settings-detail.css'

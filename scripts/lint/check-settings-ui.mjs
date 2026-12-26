@@ -350,6 +350,25 @@ for (const full of stateContractFiles) {
   }
 }
 
+// 12. Settings 弹窗动作栏必须通过共享 ModalActions 分组，不能在设置域复制动作行横向布局。
+const settingsDialogFile = path.join(
+  ROOT,
+  'packages/vue/src/components/settings/impl/SettingsDialog.vue',
+)
+const settingsDialogSource = readFileSync(settingsDialogFile, 'utf8')
+if (!/<ModalActions\b/.test(splitSfc(settingsDialogSource).template)) {
+  fail(settingsDialogFile, '设置弹窗动作栏必须通过 ModalActions 渲染并消费弹窗 inset')
+}
+for (const full of settingsFiles) {
+  const source = readFileSync(full, 'utf8')
+  if (/settings-action-start\b/.test(source)) {
+    fail(
+      full,
+      '设置动作不能自行用 settings-action-start 拆分，请使用 ModalActions 的 start/end 槽位',
+    )
+  }
+}
+
 if (errors.length > 0) {
   process.stderr.write(`Settings UI checks failed (${errors.length}):\n`)
   for (const error of errors) process.stderr.write(`  ${error}\n`)

@@ -50,6 +50,26 @@ it('uses the native dialog, labels it, and leaves open state with the owner', as
   await vi.waitFor(() => expect(document.querySelector('dialog')).toBeNull())
 })
 
+it('renders footer action groups through the shared modal actions primitive', async () => {
+  const wrapper = mount(BaseModal, {
+    attachTo: document.body,
+    props: { open: true, title: 'Settings' },
+    slots: {
+      default: () => h('div'),
+      'footer-start': () => h('button', { id: 'reset' }, 'Reset'),
+      'footer-end': () => h('button', { id: 'confirm' }, 'Confirm'),
+    },
+  })
+  await vi.waitFor(() => expect(dialog().open).toBe(true))
+  const element = dialog()
+  const footer = element.querySelector('.base-footer')
+  expect(footer?.classList.contains('modal-actions')).toBe(true)
+  expect(footer?.querySelector('.modal-actions__group #reset')).not.toBeNull()
+  expect(footer?.querySelector('.modal-actions__group--end #confirm')).not.toBeNull()
+  await wrapper.setProps({ open: false })
+  await vi.waitFor(() => expect(document.querySelector('dialog')).toBeNull())
+})
+
 it('locks all user dismissal paths without hiding header actions', async () => {
   const wrapper = mountDialog({ dismiss: 'locked' })
   await vi.waitFor(() => expect(dialog().open).toBe(true))

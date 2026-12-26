@@ -115,7 +115,7 @@ export function isChartSettingsPage(page: string | null | undefined): page is Ch
 }
 
 /**
- * 返回图表设置页的全部字段，供草稿提交和重置使用。
+ * 返回图表设置页的全部字段，供当前页分组投影与重置使用。
  *
  * @param page 图表设置页 ID
  * @returns 该页字段清单

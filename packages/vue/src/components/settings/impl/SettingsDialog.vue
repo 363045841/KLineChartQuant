@@ -82,8 +82,12 @@
             <slot :page="active.id" />
           </div>
         </div>
-        <footer v-if="$slots.actions" class="settings-dialog__actions">
-          <slot name="actions" :page="active.id" />
+        <footer v-if="$slots['actions-start']" class="settings-dialog__footer">
+          <ModalActions>
+            <template #start>
+              <slot name="actions-start" :page="active.id" />
+            </template>
+          </ModalActions>
         </footer>
       </section>
     </div>
@@ -92,6 +96,7 @@
 
 <script setup lang="ts" generic="Page extends string">
   import BaseModal from '@vue-src/components/common/dialog/BaseModal.vue'
+  import ModalActions from '@vue-src/components/common/dialog/ModalActions.vue'
   import SearchField from '@vue-src/components/common/form/SearchField.vue'
   import { computed, ref, useId, useTemplateRef, watch, watchPostEffect } from 'vue'
   import type { SettingsGroup, SettingsTarget } from '../types.js'
@@ -352,11 +357,6 @@
     min-block-size: 0;
   }
 
-  .settings-dialog__content,
-  .settings-dialog__actions {
-    padding-inline: var(--base-modal-content-inset);
-  }
-
   .settings-dialog__scroll {
     flex: 1;
     min-block-size: 0;
@@ -369,16 +369,13 @@
   .settings-dialog__content {
     box-sizing: border-box;
     padding-block: var(--klc-space-16);
+    padding-inline: var(--base-modal-content-inset);
     container-type: inline-size;
   }
 
-  .settings-dialog__actions {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: var(--klc-space-8);
+  .settings-dialog__footer {
+    flex-shrink: 0;
     padding-block: var(--klc-space-8);
-    border-top: 1px solid var(--klc-color-ui-border);
   }
 
   @media (max-width: 640px) {

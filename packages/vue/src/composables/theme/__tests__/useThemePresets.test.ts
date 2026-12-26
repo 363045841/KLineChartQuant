@@ -15,17 +15,17 @@ describe('主题选择快照', () => {
         light: { 'ui.accent': '#654321' },
       },
     }
-    let draft = original
+    let current = original
     const picker = useThemePresets(
-      () => draft,
+      () => current,
       (next) => {
-        draft = next
+        current = next
       },
       () => (theme === 'light' ? 'light' : 'dark'),
     )
     for (const preset of THEME_PRESETS) {
       picker.selectPreset(preset)
-      expect(draft).toEqual({
+      expect(current).toEqual({
         ...original,
         colorPresetSettings: { ...original.colorPresetSettings, preset: preset.id },
       })
@@ -34,7 +34,7 @@ describe('主题选择快照', () => {
     expect(original.colorPresetSettings).not.toHaveProperty('preset')
   })
 
-  it('卡片配色使用已生效模式，不跟随未确认的 theme 草稿', () => {
+  it('卡片配色使用已生效模式，不跟随设置快照中的 theme 偏好', () => {
     const picker = useThemePresets(
       () => ({ theme: 'light' }),
       () => {},

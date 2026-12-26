@@ -38,25 +38,25 @@
         @add-header="addHeader"
         @remove-header="removeHeader"
       />
-      <div class="settings-form-actions">
-        <p
-          v-if="validationError || store.errors.connection"
-          class="settings-form-error"
-          role="alert"
-        >
-          {{ validationError || store.errors.connection?.message }}
-        </p>
-        <BaseButton :disabled="!dirty || store.savingConnection" @click="discardConnection">
-          {{ text.discardChanges }}
-        </BaseButton>
-        <BaseButton
-          variant="primary"
-          :disabled="!dirty || store.savingConnection"
-          @click="saveConnection"
-        >
-          {{ store.savingConnection ? text.saving : text.saveChanges }}
-        </BaseButton>
-      </div>
+      <ModalActions :inset="false">
+        <template v-if="validationError || store.errors.connection" #start>
+          <p class="settings-form-error" role="alert">
+            {{ validationError || store.errors.connection?.message }}
+          </p>
+        </template>
+        <template #end>
+          <BaseButton :disabled="!dirty || store.savingConnection" @click="discardConnection">
+            {{ text.discardChanges }}
+          </BaseButton>
+          <BaseButton
+            variant="primary"
+            :disabled="!dirty || store.savingConnection"
+            @click="saveConnection"
+          >
+            {{ store.savingConnection ? text.saving : text.saveChanges }}
+          </BaseButton>
+        </template>
+      </ModalActions>
     </section>
 
     <section class="settings-group">
@@ -102,6 +102,7 @@
   import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
   import BaseModal from '@vue-src/components/common/dialog/BaseModal.vue'
+  import ModalActions from '@vue-src/components/common/dialog/ModalActions.vue'
   import type { ProviderView } from '@vue-src/features/agent/agent-contracts.js'
   import { type AgentLocale, getAgentCopy } from '@vue-src/features/agent/agent-copy/index.js'
   import type { AgentProviderSettingsStore } from '@vue-src/features/agent/browser-agent/provider-settings/types.js'

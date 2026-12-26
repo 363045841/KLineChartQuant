@@ -30,7 +30,7 @@
 `SettingItem.default` 允许为 `() => boolean | string | number`。`resolveSettingDefault(value)` 在消费处求值：函数则取返回值，否则原样返回。消费点：
 
 - `normalizeSettings`：缺失 key 时 `source?.[key] ?? resolveSettingDefault(item.default)`。
-- 统一设置的图表页在重置本页时同样解析默认值，再把字段值写入草稿。
+- 统一设置的图表页在重置本页时同样解析默认值，再把字段值作为 patch 立即提交到控制器。
 
 `rendererBackend` 项的 `default` 指向 `defaultRendererBackend`：首次调用执行一次 `detectRendererTier()` 并缓存到模块级变量，保证「只探测一次」；函数惰性求值，import 时不触发探测，Node/SSR 下 import 安全。
 

@@ -1,4 +1,4 @@
-// 图表与缓存设置以同一份字段草稿暂存，确认时一次提交。
+// 图表与缓存设置直接读写控制器，页面只投影当前设置与页级重置命令。
 import {
   type ChartSettings,
   normalizeSettings,
@@ -7,7 +7,7 @@ import {
 } from '@363045841yyt/klinechart-core/config'
 import type { ChartController } from '@363045841yyt/klinechart-core/controllers'
 import { useControllerSignal } from '@vue-src/composables/chart/useControllerSignal.js'
-import { computed, type Ref, shallowRef, watch } from 'vue'
+import { computed, type Ref } from 'vue'
 import {
   getChartSettingsPageFields,
   isChartSettingsPage,
@@ -15,30 +15,42 @@ import {
 } from './chartSettingsManifest.js'
 import type { SettingsPageId } from './settingsCatalog.js'
 
-/** 当前设置来自控制器，未提交的字段只在当前设置会话存活。 */
+type ChartSettingsController = Pick<
+  ChartController,
+  'settings' | 'theme' | 'marketDataCacheStats' | 'updateSettingsFacade'
+>
+
+/**
+ * 图表设置页状态：设置值、页字段与即时提交命令。
+ *
+ * @param controller 图表控制器，为空时只读展示初始设置
+ * @param page 当前设置页
+ * @param initialSettings 无控制器时的初始设置
+ * @returns 设置视图与立即提交、重置命令
+ */
 export function useChartSettingsPages(
-  controller: Readonly<Ref<ChartController | null>>,
+  controller: Readonly<Ref<ChartSettingsController | null>>,
   page: () => SettingsPageId | null,
   initialSettings: () => ChartSettings | undefined,
 ) {
-  const live = useControllerSignal(
+  const settings = useControllerSignal<Readonly<ChartSettings>, ChartSettingsController>(
     controller,
     (chart) => chart.settings,
     () => normalizeSettings(initialSettings()),
   )
-  const theme = useControllerSignal<'light' | 'dark'>(
+  const theme = useControllerSignal<'light' | 'dark', ChartSettingsController>(
     controller,
     (chart) => chart.theme,
     () => 'dark',
   )
-  const cache = useControllerSignal(
+  const cache = useControllerSignal<
+    ReturnType<ChartController['marketDataCacheStats']['peek']> | null,
+    ChartSettingsController
+  >(
     controller,
     (chart) => chart.marketDataCacheStats,
     () => null,
   )
-  const edits = shallowRef<ChartSettings>({})
-  const settings = computed(() => ({ ...live.value, ...edits.value }))
-  const hasEdits = computed(() => Object.keys(edits.value).length > 0)
   const cacheUsage = computed(() => {
     const stats = cache.value
     return stats
@@ -55,44 +67,29 @@ export function useChartSettingsPages(
     return resolveChartSettingsFieldGroups(id, settings.value)
   })
 
-  watch(
-    () => page() !== null,
-    (open) => {
-      if (!open) edits.value = {}
-    },
-    { flush: 'sync' },
-  )
-  watch(
-    controller,
-    () => {
-      edits.value = {}
-    },
-    { flush: 'sync' },
-  )
+  /** 将设置 patch 立即提交到控制器。 */
+  function applySettings(patch: ChartSettings): void {
+    controller.value?.updateSettingsFacade(patch)
+  }
 
-  /** 记录由字段控件提供的值，其他字段继续读取当前图表。 */
+  /** 立即提交单个字段值，设置页不保留第二份状态。 */
   function updateField(path: string, value: unknown): void {
-    const next = { ...edits.value }
-    writeSetting(next, path, value)
-    edits.value = next
+    const patch: ChartSettings = {}
+    writeSetting(patch, path, value)
+    applySettings(patch)
   }
 
-  /** 将当前设置页的字段恢复为默认草稿。 */
+  /** 立即把当前设置页的全部字段恢复为默认值。 */
   function resetFields(): void {
-    const next = { ...edits.value }
+    const patch: ChartSettings = {}
     for (const field of editor.value ?? [])
-      writeSetting(next, field.path, resolveSettingDefault(field.default))
-    edits.value = next
+      writeSetting(patch, field.path, resolveSettingDefault(field.default))
+    if (Object.keys(patch).length > 0) applySettings(patch)
   }
 
-  /** 一次提交所有编辑过的字段，不覆盖即时保存的配色和未编辑的字段。 */
-  function applyFields(): void {
-    if (hasEdits.value) controller.value?.updateSettingsFacade(edits.value)
-  }
-
-  /** 配色立即应用，使用内核的局部设置事务。 */
+  /** 配色快照立即应用，走同一份控制器设置写入。 */
   function applyColors(colors: NonNullable<ChartSettings['colorPresetSettings']>): void {
-    controller.value?.updateSettingsFacade({ colorPresetSettings: colors })
+    applySettings({ colorPresetSettings: colors })
   }
 
   return {
@@ -102,10 +99,8 @@ export function useChartSettingsPages(
     theme,
     cache,
     cacheUsage,
-    hasEdits,
     updateField,
     resetFields,
-    applyFields,
     applyColors,
   }
 }

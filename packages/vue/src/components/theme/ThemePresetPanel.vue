@@ -36,7 +36,7 @@
 
   const props = defineProps<{
     settings: ChartSettings
-    /** 当前已生效的明暗模式；未确认的 settings.theme 草稿不能影响卡片配色。 */
+    /** 当前已生效的明暗模式；卡片配色始终跟随实际图表主题。 */
     effectiveTheme: 'light' | 'dark'
   }>()
   const emit = defineEmits<{ 'update:settings': [settings: ChartSettings] }>()
