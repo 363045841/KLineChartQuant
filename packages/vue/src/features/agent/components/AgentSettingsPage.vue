@@ -45,10 +45,8 @@
   import SettingsPageState from '@vue-src/components/settings/impl/SettingsPageState.vue'
   import SettingsRow from '@vue-src/components/settings/impl/SettingsRow.vue'
   import SettingsSelect from '@vue-src/components/settings/impl/SettingsSelect.vue'
-  import {
-    AGENT_INTERFACE_ITEM_IDS,
-    type AgentSettingsPageId,
-  } from '@vue-src/components/settings/impl/settingsCatalog.js'
+  import { AGENT_INTERFACE_ITEM_IDS } from '@vue-src/components/settings/impl/settingsCatalog.js'
+  import type { AgentSettingsPageId } from '@vue-src/components/settings/types.js'
   import '@vue-src/components/settings/impl/settings-page.css'
   import { computed } from 'vue'
   import { AGENT_LOCALE_OPTIONS, getAgentCopy } from '../agent-copy/index.js'

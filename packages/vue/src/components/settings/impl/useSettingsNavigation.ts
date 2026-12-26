@@ -1,7 +1,6 @@
 // 工作台与独立嵌入组件共用设置目标导航状态。
 import { type InjectionKey, provide, shallowReadonly, shallowRef } from 'vue'
-import type { SettingsTarget } from '../types.js'
-import type { SettingsPageId } from './settingsCatalog.js'
+import type { SettingsPageId, SettingsTarget } from '../types.js'
 
 export const SETTINGS_NAVIGATION: InjectionKey<ReturnType<typeof useSettingsNavigation>> =
   Symbol('settings-navigation')

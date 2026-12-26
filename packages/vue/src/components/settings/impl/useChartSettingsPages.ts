@@ -8,12 +8,12 @@ import {
 import type { ChartController } from '@363045841yyt/klinechart-core/controllers'
 import { useControllerSignal } from '@vue-src/composables/chart/useControllerSignal.js'
 import { computed, type Ref } from 'vue'
+import type { SettingsPageId } from '../types.js'
 import {
   getChartSettingsPageFields,
   isChartSettingsPage,
   resolveChartSettingsFieldGroups,
 } from './chartSettingsManifest.js'
-import type { SettingsPageId } from './settingsCatalog.js'
 
 type ChartSettingsController = Pick<
   ChartController,

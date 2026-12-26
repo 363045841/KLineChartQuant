@@ -27,6 +27,29 @@ export interface SettingsGroup<Page extends string = string> {
   readonly pages: readonly SettingsPageDescriptor<Page>[]
 }
 
+/** 图表字段设置页 ID。 */
+export type ChartSettingsPage = 'main' | 'footprint' | 'performance' | 'cache'
+
+/** Agent 设置页 ID。 */
+export type AgentSettingsPageId =
+  | 'agent-provider'
+  | 'agent-tools'
+  | 'agent-interface'
+  | 'agent-web-search-provider'
+
+/** Agent 设置分组。 */
+export type AgentSettingsGroup = SettingsGroup<AgentSettingsPageId>
+
+/** 全部设置页面 ID。 */
+export type SettingsPageId =
+  | ChartSettingsPage
+  | 'connections'
+  | 'shortcuts'
+  | 'theme'
+  | 'colors'
+  | 'about'
+  | AgentSettingsPageId
+
 /** 设置弹窗的完整目标：页面级或页面内具体设置项。 */
 export interface SettingsTarget<Page extends string = string> {
   readonly page: Page

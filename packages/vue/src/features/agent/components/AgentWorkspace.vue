@@ -104,11 +104,11 @@
   import AboutSettings from '@vue-src/components/settings/impl/AboutSettings.vue'
   import SettingsDialog from '@vue-src/components/settings/impl/SettingsDialog.vue'
   import {
-    type AgentSettingsPageId,
     agentSettingsGroups,
     createSettingsGroups,
     isAgentSettingsPageId,
   } from '@vue-src/components/settings/impl/settingsCatalog.js'
+  import type { AgentSettingsPageId } from '@vue-src/components/settings/types.js'
   import {
     SETTINGS_NAVIGATION,
     useSettingsNavigation,

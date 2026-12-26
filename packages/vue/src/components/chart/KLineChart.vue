@@ -578,6 +578,7 @@
     SETTINGS_NAVIGATION,
     useSettingsNavigation,
   } from '@vue-src/components/settings/impl/useSettingsNavigation.js'
+  import type { SettingsPageId, SettingsTarget } from '@vue-src/components/settings/types.js'
   import CanvasToolbarStack from './CanvasToolbarStack.vue'
 
   const ScriptEditorHost = defineAsyncComponent(
@@ -1023,7 +1024,14 @@
   // ── Browser fullscreen ──
   const isFullscreen = ref(false)
   const sharedSettings = inject(SETTINGS_NAVIGATION, null)
-  const { target: settingsTarget, openSettings } = sharedSettings ?? useSettingsNavigation()
+  const { target: settingsTarget, openSettings: navigateSettings } =
+    sharedSettings ?? useSettingsNavigation()
+
+  /** 打开统一设置目标；显式公共契约类型避免声明产物泄漏内部 composable 推断类型。 */
+  function openSettings(next?: SettingsTarget<SettingsPageId> | null): void {
+    navigateSettings(next)
+  }
+
   const paletteOpen = ref(false)
   function onFullscreenChange(): void {
     isFullscreen.value = !!document.fullscreenElement

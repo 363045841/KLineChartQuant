@@ -75,13 +75,12 @@
   import SettingsDialog from './SettingsDialog.vue'
   import SettingsFieldRow from './SettingsFieldRow.vue'
   import SettingsRow from './SettingsRow.vue'
+  import type { AgentSettingsPageId, SettingsPageId } from '../types.js'
   import {
-    type AgentSettingsPageId,
     agentSettingsGroups,
     CACHE_USAGE_ITEM,
     createSettingsGroups,
     isAgentSettingsPageId,
-    type SettingsPageId,
   } from './settingsCatalog.js'
   import { useChartSettingsPages } from './useChartSettingsPages.js'
 

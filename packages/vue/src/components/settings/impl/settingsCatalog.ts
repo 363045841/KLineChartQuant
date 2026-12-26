@@ -17,21 +17,15 @@ import {
   IconTheme,
   IconTool,
 } from '@vue-src/icons/index.js'
-import type { SettingsGroup, SettingsItemDescriptor } from '../types.js'
-import { type ChartSettingsPage, resolveChartSettingsFieldGroups } from './chartSettingsManifest.js'
-
-export type AgentSettingsPageId =
-  'agent-provider' | 'agent-tools' | 'agent-interface' | 'agent-web-search-provider'
-export type AgentSettingsGroup = SettingsGroup<AgentSettingsPageId>
-
-export type SettingsPageId =
-  | ChartSettingsPage
-  | 'connections'
-  | 'shortcuts'
-  | 'theme'
-  | 'colors'
-  | 'about'
-  | AgentSettingsPageId
+import type {
+  AgentSettingsGroup,
+  AgentSettingsPageId,
+  ChartSettingsPage,
+  SettingsGroup,
+  SettingsItemDescriptor,
+  SettingsPageId,
+} from '../types.js'
+import { resolveChartSettingsFieldGroups } from './chartSettingsManifest.js'
 
 /** 配色页的主题切换行；页面与搜索目录共用同一份描述。 */
 export const COLOR_THEME_ITEM = {
