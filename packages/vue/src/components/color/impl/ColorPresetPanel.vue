@@ -1,13 +1,13 @@
-<!-- 颜色预设面板：复用标准设置行，左侧标签左对齐，右侧色块触发器对齐，按主题提交完整覆盖快照。 -->
+<!-- 颜色预设面板：复用标准设置布局与 SettingsRow，左侧标签左对齐，右侧色块触发器对齐。 -->
 <template>
-  <div class="settings-form color-preset-panel">
+  <div class="settings-page">
     <section
       v-for="group in groups"
       :key="group.id"
-      class="color-preset-group"
+      class="settings-group"
       :aria-label="group.label"
     >
-      <div class="settings-form__heading">{{ group.label }}</div>
+      <h4 class="settings-group-title">{{ group.label }}</h4>
       <SettingsRow v-for="item in group.items" :key="item.key" :label="item.label">
         <div class="color-preset-control">
           <span class="color-preset-value" :title="item.value">{{ item.value }}</span>
@@ -25,8 +25,8 @@
 
 <script setup lang="ts">
   import type { ColorPresetSettings } from '@363045841yyt/klinechart-core'
+  import '@vue-src/components/settings/impl/settings-page.css'
   import SettingsRow from '@vue-src/components/settings/impl/SettingsRow.vue'
-  import '@vue-src/components/settings/impl/settings-form.css'
   import type { ColorPresetPanelProps } from '../types.js'
   import ColorPicker from './ColorPicker.vue'
   import { useColorPresetPanel } from './useColorPresetPanel.js'

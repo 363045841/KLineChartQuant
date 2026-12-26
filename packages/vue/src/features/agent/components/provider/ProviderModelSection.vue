@@ -22,7 +22,7 @@
     <p v-if="modelsError" class="settings-list__error" role="alert">
       {{ modelsError.message }}
     </p>
-    <p v-if="rows.length === 0" class="settings-list__empty" role="status">
+    <p v-if="rows.length === 0" class="settings-empty" role="status">
       {{ search.trim() ? text.noModelsMatch : text.noModels }}
     </p>
     <ul v-else class="settings-list__items">

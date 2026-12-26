@@ -1,6 +1,6 @@
 <!-- 单个行情连接的二级详情：局部返回头、地址、网络代理区块与 Provider 列表。 -->
 <template>
-  <div class="connection-detail settings-detail-page">
+  <div class="connection-detail settings-page">
     <header class="settings-detail-header">
       <div class="settings-detail-header__identity">
         <BaseIconButton label="返回数据源列表" @click="emit('back')">
@@ -11,66 +11,50 @@
       </div>
     </header>
 
-    <section v-if="address" class="settings-detail-section">
-      <h4 class="settings-detail-section__heading">连接</h4>
-      <SettingsCard>
-        <div class="settings-detail-form">
-          <BaseField
-            v-if="address.kind === 'editable'"
-            label="地址"
-            :error="address.error"
-            v-slot="{ controlAttrs }"
-          >
-            <BaseInput
-              v-bind="controlAttrs"
-              :model-value="address.value"
-              type="url"
-              autocomplete="off"
-              spellcheck="false"
-              :placeholder="address.placeholder"
-              @update:model-value="onAddressCommit"
-            />
-          </BaseField>
-          <BaseField
-            v-else
-            label="地址"
-            v-slot="{ controlAttrs }"
-          >
-            <output v-bind="controlAttrs" class="connection-detail__readonly">
-              <code class="connection-detail__readonly-value">{{ address.value }}</code>
-              <BaseChip>宿主托管</BaseChip>
-            </output>
-          </BaseField>
-        </div>
-      </SettingsCard>
+    <section v-if="address" class="settings-group">
+      <h4 class="settings-group-title">连接</h4>
+      <BaseField
+        v-if="address.kind === 'editable'"
+        label="地址"
+        :error="address.error"
+        v-slot="{ controlAttrs }"
+      >
+        <BaseInput
+          v-bind="controlAttrs"
+          :model-value="address.value"
+          type="url"
+          autocomplete="off"
+          spellcheck="false"
+          :placeholder="address.placeholder"
+          @update:model-value="onAddressCommit"
+        />
+      </BaseField>
+      <BaseField v-else label="地址" v-slot="{ controlAttrs }">
+        <output v-bind="controlAttrs" class="connection-detail__readonly">
+          <code class="connection-detail__readonly-value">{{ address.value }}</code>
+          <BaseChip>宿主托管</BaseChip>
+        </output>
+      </BaseField>
     </section>
 
-    <section v-if="connection.networkConfigurable" class="settings-detail-section">
-      <h4 class="settings-detail-section__heading">网络代理</h4>
-      <SettingsCard>
-        <div class="settings-detail-form">
-          <ConnectorNetworkEditor
-            :connection-id="connection.id"
-            :connection-title="connection.title"
-          />
-        </div>
-      </SettingsCard>
+    <section v-if="connection.networkConfigurable" class="settings-group">
+      <h4 class="settings-group-title">网络代理</h4>
+      <ConnectorNetworkEditor
+        :connection-id="connection.id"
+        :connection-title="connection.title"
+      />
     </section>
 
-    <section class="settings-detail-section">
-      <h4 class="settings-detail-section__heading">数据源</h4>
-      <SettingsCard>
-        <div class="settings-detail-form">
-          <ul class="settings-list__items">
-            <MarketProviderRow
-              v-for="provider in connection.providers"
-              :key="provider.id"
-              :provider="provider"
-              @update:enabled="emit('update-provider', provider.id, $event)"
-            />
-          </ul>
-        </div>
-      </SettingsCard>
+    <section class="settings-group">
+      <h4 class="settings-group-title">数据源</h4>
+      <ul class="settings-list__items">
+        <MarketProviderRow
+          v-for="provider in connection.providers"
+          :key="provider.id"
+          :provider="provider"
+          @update:enabled="emit('update-provider', provider.id, $event)"
+        />
+      </ul>
     </section>
   </div>
 </template>
@@ -83,7 +67,7 @@
   import BaseInput from '@vue-src/components/common/form/BaseInput.vue'
   import '@vue-src/components/settings/impl/settings-detail.css'
   import '@vue-src/components/settings/impl/settings-list.css'
-  import SettingsCard from '@vue-src/components/settings/impl/SettingsCard.vue'
+  import '@vue-src/components/settings/impl/settings-page.css'
   import type { MarketConnectionView } from '@vue-src/composables/market/types.js'
   import { IconArrowLeft } from '@vue-src/icons/index.js'
   import { computed } from 'vue'
@@ -125,5 +109,4 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-
 </style>

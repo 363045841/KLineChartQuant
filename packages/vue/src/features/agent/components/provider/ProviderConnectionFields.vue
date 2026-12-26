@@ -53,7 +53,7 @@
 
     <div class="provider-fields__headers">
       <div class="provider-fields__headers-head">
-        <span class="provider-fields__label">{{ text.additionalHeaders }}</span>
+        <span class="form-label">{{ text.additionalHeaders }}</span>
         <BaseButton size="inline" @click="emit('addHeader')">{{ text.addHeader }}</BaseButton>
       </div>
       <div
@@ -91,18 +91,19 @@
 </template>
 
 <script setup lang="ts">
+  import '@vue-src/components/common/form/form-label.css'
   import '@vue-src/components/common/menu/selection-menu.css'
 
-  import {
-    PROVIDER_API_PROTOCOLS,
-    type ProviderApiProtocol,
-  } from '@vue-src/features/agent/agent-contracts.js'
-  import { type AgentLocale, getAgentCopy } from '@vue-src/features/agent/agent-copy/index.js'
   import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
   import BaseField from '@vue-src/components/common/form/BaseField.vue'
   import BaseInput from '@vue-src/components/common/form/BaseInput.vue'
   import DropMenu, { type DropMenuGroup } from '@vue-src/components/common/menu/DropMenu.vue'
+  import {
+    PROVIDER_API_PROTOCOLS,
+    type ProviderApiProtocol,
+  } from '@vue-src/features/agent/agent-contracts.js'
+  import { type AgentLocale, getAgentCopy } from '@vue-src/features/agent/agent-copy/index.js'
   import { IconChevronDown, IconX } from '@vue-src/icons/index.js'
   import { computed } from 'vue'
   import { type ProviderConnectionFormDraft, providerProtocolLabel } from './types.js'
@@ -115,9 +116,7 @@
   }>()
   const emit = defineEmits<{ addHeader: []; removeHeader: [index: number] }>()
   const text = computed(() => getAgentCopy(props.locale))
-  const protocolLabel = computed(() =>
-    providerProtocolLabel(props.draft.protocol, text.value),
-  )
+  const protocolLabel = computed(() => providerProtocolLabel(props.draft.protocol, text.value))
   const protocolGroups = computed<readonly DropMenuGroup[]>(() => [
     {
       id: 'protocol',
@@ -141,13 +140,13 @@
 <style scoped>
   .provider-fields {
     display: grid;
-    gap: var(--klc-space-12);
+    gap: var(--settings-stack-gap, var(--klc-space-8, 8px));
     min-inline-size: 0;
   }
 
   .provider-fields__headers {
     display: grid;
-    gap: var(--klc-space-8);
+    gap: var(--settings-stack-gap, var(--klc-space-8, 8px));
     min-inline-size: 0;
   }
 
@@ -156,12 +155,6 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--klc-space-8);
-  }
-
-  .provider-fields__label {
-    color: var(--klc-color-ui-muted);
-    font-size: var(--klc-text-12-font-size);
-    line-height: var(--klc-text-12-line-height);
   }
 
   .provider-fields__header-row {

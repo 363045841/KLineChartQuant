@@ -20,7 +20,6 @@
         :key="option.value"
         :content="option.label"
         placement="top"
-        trigger-display="contents"
       >
         <button
           type="button"
@@ -56,7 +55,7 @@
       <IconTablerBookmark aria-hidden="true" />
     </DrawingTemplateMenu>
 
-    <BaseTooltip v-if="drawings.length === 1" content="图元设置" placement="top" trigger-display="contents">
+    <BaseTooltip v-if="drawings.length === 1" content="图元设置" placement="top">
       <button
         type="button"
         class="toolbar-btn toolbar-btn--settings"

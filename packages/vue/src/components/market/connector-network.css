@@ -6,7 +6,7 @@
 .source-network__state,
 .source-network__message {
   margin: 0;
-  color: var(--klc-color-ui-muted);
+  color: var(--klc-color-ui-text);
   font-size: var(--klc-text-12-font-size);
   line-height: var(--klc-text-12-line-height);
   overflow-wrap: anywhere;

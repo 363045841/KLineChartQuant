@@ -1,6 +1,6 @@
 <!-- 绘图样式控件：颜色、线宽与线型；只消费 Core 确认的可编辑字段。 -->
 <template>
-  <BaseTooltip v-if="style && canEdit('stroke')" content="颜色" placement="top" trigger-display="contents">
+  <BaseTooltip v-if="style && canEdit('stroke')" content="颜色" placement="top">
     <ColorPicker label="颜色" :model-value="style.stroke" @update:model-value="onColorChange" />
   </BaseTooltip>
 

@@ -1,6 +1,6 @@
 <!-- 新建提供商：名称与连接一起校验并原子提交。 -->
 <template>
-  <div class="provider-create">
+  <div class="settings-page">
     <header class="provider-create__header">
       <BaseIconButton :label="text.back" @click="emit('back')">
         <IconArrowLeft aria-hidden="true" />
@@ -8,19 +8,18 @@
       <h3>{{ text.newProvider }}</h3>
     </header>
 
-    <SettingsCard>
-      <div class="settings-detail-form">
-        <ProviderConnectionFields
-          :draft="draft"
-          :protocol-options="protocolOptions"
-          :saved-credential="false"
-          :locale="locale"
-          @add-header="addHeader"
-          @remove-header="removeHeader"
-        />
-        <p v-if="errorMessage" class="provider-create__error" role="alert">{{ errorMessage }}</p>
-      </div>
-    </SettingsCard>
+    <section class="settings-group">
+      <h4 class="settings-group-title">{{ text.connectionSection }}</h4>
+      <ProviderConnectionFields
+        :draft="draft"
+        :protocol-options="protocolOptions"
+        :saved-credential="false"
+        :locale="locale"
+        @add-header="addHeader"
+        @remove-header="removeHeader"
+      />
+      <p v-if="errorMessage" class="provider-create__error" role="alert">{{ errorMessage }}</p>
+    </section>
 
     <footer class="provider-create__actions">
       <BaseButton @click="emit('back')">{{ text.cancel }}</BaseButton>
@@ -37,7 +36,7 @@
   import { type AgentLocale, getAgentCopy } from '@vue-src/features/agent/agent-copy/index.js'
   import type { AgentProviderSettingsStore } from '@vue-src/features/agent/browser-agent/provider-settings/types.js'
   import '@vue-src/components/settings/impl/settings-detail.css'
-  import SettingsCard from '@vue-src/components/settings/impl/SettingsCard.vue'
+  import '@vue-src/components/settings/impl/settings-page.css'
   import { IconArrowLeft } from '@vue-src/icons/index.js'
   import { computed } from 'vue'
   import { useProviderCreate } from './impl/useProviderCreate.js'
@@ -65,12 +64,6 @@
 </script>
 
 <style scoped>
-  .provider-create {
-    display: grid;
-    gap: var(--klc-space-16);
-    min-inline-size: 0;
-  }
-
   .provider-create__header {
     display: flex;
     align-items: center;

@@ -9,7 +9,7 @@
   >
     <SlidingHighlight ref="highlight" />
     <div class="left-toolbar__group">
-      <BaseTooltip v-if="scriptsEnabled !== false" content="代码编辑器" trigger-display="contents">
+      <BaseTooltip v-if="scriptsEnabled !== false" content="代码编辑器">
         <button
           type="button"
           class="left-toolbar__button"
@@ -37,7 +37,7 @@
           'is-expanded': tool.kind === 'drawing-group' && openGroup === tool,
         }"
       >
-        <BaseTooltip :content="entryTitle(tool)" :disabled="menuOpen" trigger-display="contents">
+        <BaseTooltip :content="entryTitle(tool)" :disabled="menuOpen">
           <button
             type="button"
             class="left-toolbar__button"
@@ -55,7 +55,6 @@
           v-if="tool.kind === 'drawing-group'"
           :content="`${entryTitle(tool)}工具`"
           :disabled="menuOpen"
-          trigger-display="contents"
         >
           <button
             type="button"
@@ -77,7 +76,7 @@
 
     <div class="left-toolbar__group">
       <div class="tool-item tool-item--split" :class="{ 'is-expanded': openGroup === magnetGroup }">
-        <BaseTooltip :content="`磁吸：${magnetSelection.title}`" :disabled="menuOpen" trigger-display="contents">
+        <BaseTooltip :content="`磁吸：${magnetSelection.title}`" :disabled="menuOpen">
           <button
             type="button"
             class="left-toolbar__button"
@@ -92,7 +91,7 @@
             <component :is="magnetSelection.icon" aria-hidden="true" />
           </button>
         </BaseTooltip>
-        <BaseTooltip content="磁吸选项" :disabled="menuOpen" trigger-display="contents">
+        <BaseTooltip content="磁吸选项" :disabled="menuOpen">
           <button
             type="button"
             class="tool-item__expand"
@@ -110,7 +109,7 @@
     </div>
 
     <div class="left-toolbar__group">
-      <BaseTooltip :content="continuousDrawing ? '关闭连续绘图' : '开启连续绘图'" trigger-display="contents">
+      <BaseTooltip :content="continuousDrawing ? '关闭连续绘图' : '开启连续绘图'">
         <button
           type="button"
           class="left-toolbar__button"
@@ -130,7 +129,7 @@
     <span class="left-toolbar__divider"></span>
 
     <div class="left-toolbar__group">
-      <BaseTooltip :content="globalDrawingLocked ? '解锁全部图元' : '锁定全部图元'" trigger-display="contents">
+      <BaseTooltip :content="globalDrawingLocked ? '解锁全部图元' : '锁定全部图元'">
         <button
           type="button"
           class="left-toolbar__button"
@@ -146,7 +145,7 @@
           <IconTablerLockOpen v-else aria-hidden="true" />
         </button>
       </BaseTooltip>
-      <BaseTooltip :content="allDrawingsHidden ? '显示所有图元' : '隐藏所有图元'" trigger-display="contents">
+      <BaseTooltip :content="allDrawingsHidden ? '显示所有图元' : '隐藏所有图元'">
         <button
           type="button"
           class="left-toolbar__button"
@@ -167,7 +166,7 @@
 
     <div class="left-toolbar__group">
       <div class="tool-item tool-item--split" :class="{ 'is-expanded': openGroup === deleteGroup }">
-        <BaseTooltip :content="selectedDeleteTool.title" :disabled="menuOpen" trigger-display="contents">
+        <BaseTooltip :content="selectedDeleteTool.title" :disabled="menuOpen">
           <button
             type="button"
             class="left-toolbar__button"
@@ -181,7 +180,7 @@
             <component :is="selectedDeleteTool.icon" aria-hidden="true" />
           </button>
         </BaseTooltip>
-        <BaseTooltip content="删除选项" :disabled="menuOpen" trigger-display="contents">
+        <BaseTooltip content="删除选项" :disabled="menuOpen">
           <button
             type="button"
             class="tool-item__expand"
@@ -202,7 +201,7 @@
     <span class="left-toolbar__divider"></span>
 
     <div class="left-toolbar__group left-toolbar__group--bottom">
-      <BaseTooltip trigger-display="contents">
+      <BaseTooltip>
         <template #content>
           <span class="github-tooltip">
             <span class="github-tooltip__meta">
@@ -229,7 +228,7 @@
           <IconTablerBrandGithub aria-hidden="true" />
         </a>
       </BaseTooltip>
-      <CommandTooltip content="命令面板" command="palette.open" trigger-display="contents">
+      <CommandTooltip content="命令面板" command="palette.open">
         <button
           type="button"
           class="left-toolbar__button"

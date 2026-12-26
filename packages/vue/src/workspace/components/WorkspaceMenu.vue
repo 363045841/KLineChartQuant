@@ -1,6 +1,6 @@
 <!-- 标签栏应用图标菜单：普通按钮作为锚点，菜单与外观切换共用同一面板。 -->
 <template>
-  <BaseTooltip content="应用菜单" placement="bottom" trigger-display="contents">
+  <BaseTooltip content="应用菜单" placement="bottom">
     <button
       v-bind="dropdown.buttonProps.value"
       type="button"

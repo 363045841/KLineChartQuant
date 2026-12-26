@@ -15,7 +15,6 @@
       :key="option.value"
       :content="option.label"
       placement="bottom"
-      trigger-display="contents"
     >
     <label class="theme-mode__option">
       <input

@@ -5,6 +5,7 @@
     :groups="groups"
     class="selection-menu"
     :fill="fill"
+    :tooltip="false"
     @select="(_groupId, itemId) => emit('update', itemId)"
   >
     <template #trigger>

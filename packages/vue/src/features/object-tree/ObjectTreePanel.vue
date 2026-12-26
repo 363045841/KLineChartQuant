@@ -64,7 +64,6 @@
               <BaseTooltip
                 :content="visibilityHint(row)"
                 placement="bottom"
-                trigger-display="contents"
               >
                 <BaseIconButton
                   :label="visibilityHint(row)"
@@ -80,7 +79,6 @@
                 v-if="row.capabilities.lockable"
                 :content="lockHint(row)"
                 placement="bottom"
-                trigger-display="contents"
               >
                 <BaseIconButton
                   :label="lockHint(row)"
@@ -96,7 +94,6 @@
                 v-if="row.capabilities.removable"
                 content="删除"
                 placement="bottom"
-                trigger-display="contents"
               >
                 <BaseIconButton
                   label="删除"

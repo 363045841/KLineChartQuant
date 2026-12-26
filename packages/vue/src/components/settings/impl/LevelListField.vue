@@ -5,11 +5,10 @@
     :class="`level-list--${field.level.layout}`"
   >
     <div v-for="(level, index) in levels" :key="index" class="level-row">
-      <ToggleSwitch
+      <BaseCheckbox
         class="level-row__enabled"
-        size="compact"
         :model-value="level.enabled"
-        :label="`启用档位 ${index + 1}`"
+        :aria-label="`启用档位 ${index + 1}`"
         @update:model-value="patchLevel(index, { enabled: $event })"
       />
       <BaseInput
@@ -39,8 +38,8 @@
   import type { LevelListSettingField } from '@363045841yyt/klinechart-core'
   import type { DrawingLevel } from '@363045841yyt/klinechart-core/engine/drawing'
   import ColorPicker from '@vue-src/components/color/impl/ColorPicker.vue'
+  import BaseCheckbox from '@vue-src/components/common/form/BaseCheckbox.vue'
   import BaseInput from '@vue-src/components/common/form/BaseInput.vue'
-  import ToggleSwitch from '@vue-src/components/common/form/ToggleSwitch.vue'
   import { computed } from 'vue'
   import SettingsNumber from './SettingsNumber.vue'
 

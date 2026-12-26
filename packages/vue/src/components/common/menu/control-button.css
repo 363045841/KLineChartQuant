@@ -45,10 +45,7 @@
       --control-button-hover-background,
       var(--control-button-active-background, var(--klc-color-ui-hover))
     );
-    color: var(
-      --control-button-hover-color,
-      var(--control-button-active-color, currentColor)
-    );
+    color: var(--control-button-hover-color, var(--control-button-active-color, currentColor));
   }
 }
 
@@ -111,6 +108,11 @@
 /* 展开时加深边框，和悬停底色一起提示当前控件正在使用。 */
 .control-button.control-button--field[aria-expanded="true"] {
   border-color: var(--klc-color-ui-border-strong);
+}
+
+/* 撑满父容器：由触发器自己占满宽度，不依赖外层包装节点。 */
+.control-button.control-button--fill {
+  inline-size: 100%;
 }
 
 /*

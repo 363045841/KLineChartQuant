@@ -1,7 +1,7 @@
-<!-- 单行设置：标签左、控件右；区块字段走 SettingsSection，本组件只承载一种布局。 -->
+<!-- 单行设置：固定标签列与紧邻的控制列；区块字段走 SettingsSection，本组件只承载一种布局。 -->
 <template>
   <div class="settings-item" :style="labelWidth ? { '--settings-label-width': labelWidth } : undefined">
-    <span v-if="label" class="settings-item__label" :title="title ?? label">
+    <span v-if="label" class="form-label" :title="title ?? label">
       {{ label }}
       <span v-if="mixed" class="settings-mixed">混合</span>
     </span>
@@ -12,6 +12,7 @@
 </template>
 
 <script setup lang="ts">
+  import '@vue-src/components/common/form/form-label.css'
   import '@vue-src/components/common/settings-item.css'
 
   withDefaults(
@@ -19,7 +20,7 @@
       label?: string
       title?: string
       mixed?: boolean
-      /** 标签列宽；默认 96px。 */
+      /** 标签列宽；默认 120px。 */
       labelWidth?: string
     }>(),
     {
@@ -34,20 +35,11 @@
 <style scoped>
   @container (max-width: 280px) {
     .settings-item {
-      flex-wrap: wrap;
-      gap: var(--klc-space-4) var(--klc-space-8);
-      padding-block: var(--klc-space-8);
-    }
-
-    .settings-item__label {
-      flex: 1 1 auto;
-      min-inline-size: 0;
-      overflow-wrap: anywhere;
+      grid-template-columns: minmax(0, 1fr);
+      row-gap: var(--settings-stack-gap, var(--klc-space-8, 8px));
     }
 
     .settings-item__control {
-      flex: 1 0 auto;
-      flex-wrap: wrap;
       max-inline-size: 100%;
     }
   }

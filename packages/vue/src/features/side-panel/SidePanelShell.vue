@@ -61,7 +61,6 @@
         :key="item.id"
         :content="item.label"
         :placement="side === 'right' ? 'left' : 'right'"
-        trigger-display="contents"
       >
         <button
           type="button"
@@ -78,7 +77,6 @@
         <BaseTooltip
           :content="sideToggleLabel"
           :placement="side === 'right' ? 'left' : 'right'"
-          trigger-display="contents"
         >
           <button
             type="button"
@@ -94,7 +92,6 @@
           v-if="railFooter"
           :content="railFooter.label"
           :placement="side === 'right' ? 'left' : 'right'"
-          trigger-display="contents"
         >
           <button
             type="button"

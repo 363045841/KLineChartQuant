@@ -68,7 +68,7 @@ export function resolveSettingDefault(value: SettingItem['default']): boolean | 
   return typeof value === 'function' ? value() : value
 }
 
-/** tooltipPosition 取值：none 表示不显示数据悬浮框。 */
+/** tooltipPosition 取值：none 表示不显示数据浮层。 */
 export const TOOLTIP_POSITION_NONE = 'none'
 
 /** K 线密度档位：只控制实体间距，不改变实体宽度与影线宽度。 */
@@ -306,7 +306,7 @@ export const DEFAULT_SETTINGS = [
   },
   {
     path: 'tooltipPosition',
-    label: '数据悬浮框',
+    label: '数据浮层',
     kind: 'select',
     default: TOOLTIP_POSITION_NONE,
     group: 'main',

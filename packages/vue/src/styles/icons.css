@@ -14,6 +14,9 @@
   --klc-ic-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   --klc-ic-accent: var(--klc-color-ui-accent);
   --klc-ic-sub: var(--klc-color-mtf-overlay, var(--klc-color-ui-accent));
+  --klc-ic-up: var(--klc-color-candle-up-body);
+  --klc-ic-down: var(--klc-color-candle-down-body);
+  --klc-ic-danger: var(--klc-color-ui-danger);
 
   display: block;
   flex: 0 0 auto;
@@ -76,6 +79,15 @@
   --klc-ic-sub: var(--klc-color-time-share-avg-line, var(--klc-color-palette-i2));
 }
 
+/* 单色图标上下文：全部语义通道收敛到 currentColor，颜色交给上层容器控制。 */
+.klc-icon.klc-icon--mono {
+  --klc-ic-accent: currentColor;
+  --klc-ic-sub: currentColor;
+  --klc-ic-up: currentColor;
+  --klc-ic-down: currentColor;
+  --klc-ic-danger: currentColor;
+}
+
 /* ── 静止态刀锋清晰度：零模糊阴影、零底色灰雾、零常驻变换层 ── */
 .klc-icon :is(path, circle, rect, line, polygon, g) {
   transition:
@@ -124,7 +136,8 @@
     .is-active,
     [aria-pressed="true"],
     [aria-selected="true"],
-    [aria-checked="true"]
+    [aria-checked="true"],
+    [aria-current="page"]
   )
   .klc-icon,
 .klc-icon.is-awake {
@@ -145,27 +158,27 @@
   }
 
   & .klc-ic-s-up {
-    stroke: var(--klc-color-candle-up-body);
+    stroke: var(--klc-ic-up);
   }
 
   & .klc-ic-f-up {
-    fill: var(--klc-color-candle-up-body);
+    fill: var(--klc-ic-up);
   }
 
   & .klc-ic-s-down {
-    stroke: var(--klc-color-candle-down-body);
+    stroke: var(--klc-ic-down);
   }
 
   & .klc-ic-f-down {
-    fill: var(--klc-color-candle-down-body);
+    fill: var(--klc-ic-down);
   }
 
   & .klc-ic-s-danger {
-    stroke: var(--klc-color-ui-danger);
+    stroke: var(--klc-ic-danger);
   }
 
   & .klc-ic-f-danger {
-    fill: var(--klc-color-ui-danger);
+    fill: var(--klc-ic-danger);
   }
 
   & .klc-ic-wash {

@@ -7,20 +7,30 @@
       </MarketConnectionsSettings>
       <AgentSettingsPage v-else-if="agent && agentPage" :page="agentPage.id" :settings="agent" />
       <ShortcutSettings v-else-if="active === 'shortcuts'" />
-      <div v-else class="settings-page-stack">
+      <div v-else class="settings-page">
         <ChartThemeSettings
           v-if="active === 'theme'"
           :settings="settings"
           :theme="theme"
           @colors="applyColors"
         />
-        <SettingsCard v-if="fields.length > 0 || (active === 'cache' && cache)">
-          <SettingsFieldRow v-for="field in fields" :key="field.path" :field="field" :value="readSetting(settings, field.path)" @update="updateField(field.path, $event)" />
-          <SettingsRow v-if="active === 'cache' && cache" label="当前用量">
+        <section v-for="group in fieldGroups" :key="group.id" class="settings-group">
+          <h4 class="settings-group-title">{{ group.label }}</h4>
+          <SettingsFieldRow
+            v-for="field in group.fields"
+            :key="field.path"
+            :field="field"
+            :value="readSetting(settings, field.path)"
+            @update="updateField(field.path, $event)"
+          />
+        </section>
+        <section v-if="active === 'cache' && cache" class="settings-group">
+          <h4 class="settings-group-title">用量</h4>
+          <SettingsRow label="当前用量">
             <span class="settings-cache-usage">{{ cacheUsage }}</span>
             <BaseButton :disabled="cache.entryCount === 0" @click="controller?.clearMarketDataCache()">清除缓存</BaseButton>
           </SettingsRow>
-        </SettingsCard>
+        </section>
         <ChartColorSettings
           v-if="active === 'colors'"
           :settings="settings"
@@ -46,10 +56,10 @@
   import { getAgentCopy } from '@vue-src/features/agent/agent-copy/index.js'
   import { AGENT_SETTINGS } from '@vue-src/features/agent/workspace/impl/useAgentSettings.js'
   import { computed, defineAsyncComponent, inject, toRef } from 'vue'
+  import './settings-page.css'
   import ChartColorSettings from './ChartColorSettings.vue'
   import ChartThemeSettings from './ChartThemeSettings.vue'
   import MarketConnectionsSettings from './MarketConnectionsSettings.vue'
-  import SettingsCard from './SettingsCard.vue'
   import SettingsDialog from './SettingsDialog.vue'
   import SettingsFieldRow from './SettingsFieldRow.vue'
   import SettingsRow from './SettingsRow.vue'
@@ -80,7 +90,7 @@
   const {
     settings,
     editor,
-    fields,
+    groups: fieldGroups,
     theme,
     cache,
     cacheUsage,
@@ -103,7 +113,6 @@
 </script>
 
 <style scoped>
-  .settings-page-stack { display: grid; gap: var(--klc-space-16); min-inline-size: 0; }
   .settings-reset { margin-inline-end: auto; }
   .settings-cache-usage { color: var(--klc-color-ui-muted); }
 </style>

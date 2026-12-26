@@ -1,6 +1,6 @@
 <!-- 提供商详情：局部返回头、连接与名称表单、模型区和删除确认。 -->
 <template>
-  <div class="provider-detail settings-detail-page">
+  <div class="provider-detail settings-page">
     <header class="settings-detail-header">
       <div class="settings-detail-header__identity">
         <BaseIconButton :label="text.back" @click="emit('back')">
@@ -28,43 +28,39 @@
       {{ store.errors.provider.message }}
     </p>
 
-    <section class="settings-detail-section">
-      <h4 class="settings-detail-section__heading">{{ text.connectionSection }}</h4>
-      <SettingsCard>
-        <div class="settings-detail-form">
-          <ProviderConnectionFields
-            :draft="draft"
-            :protocol-options="protocolOptions"
-            :saved-credential="provider.credentialPresent"
-            :locale="locale"
-            @add-header="addHeader"
-            @remove-header="removeHeader"
-          />
-          <div class="provider-detail__form-footer">
-            <p
-              v-if="validationError || store.errors.connection"
-              class="provider-detail__error"
-              role="alert"
-            >
-              {{ validationError || store.errors.connection?.message }}
-            </p>
-            <BaseButton :disabled="!dirty || store.savingConnection" @click="discardConnection">
-              {{ text.discardChanges }}
-            </BaseButton>
-            <BaseButton
-              variant="primary"
-              :disabled="!dirty || store.savingConnection"
-              @click="saveConnection"
-            >
-              {{ store.savingConnection ? text.saving : text.saveChanges }}
-            </BaseButton>
-          </div>
-        </div>
-      </SettingsCard>
+    <section class="settings-group">
+      <h4 class="settings-group-title">{{ text.connectionSection }}</h4>
+      <ProviderConnectionFields
+        :draft="draft"
+        :protocol-options="protocolOptions"
+        :saved-credential="provider.credentialPresent"
+        :locale="locale"
+        @add-header="addHeader"
+        @remove-header="removeHeader"
+      />
+      <div class="provider-detail__form-footer">
+        <p
+          v-if="validationError || store.errors.connection"
+          class="provider-detail__error"
+          role="alert"
+        >
+          {{ validationError || store.errors.connection?.message }}
+        </p>
+        <BaseButton :disabled="!dirty || store.savingConnection" @click="discardConnection">
+          {{ text.discardChanges }}
+        </BaseButton>
+        <BaseButton
+          variant="primary"
+          :disabled="!dirty || store.savingConnection"
+          @click="saveConnection"
+        >
+          {{ store.savingConnection ? text.saving : text.saveChanges }}
+        </BaseButton>
+      </div>
     </section>
 
-    <section class="settings-detail-section">
-      <h4 class="settings-detail-section__heading">{{ text.models }}</h4>
+    <section class="settings-group">
+      <h4 class="settings-group-title">{{ text.models }}</h4>
       <ProviderModelSection
         :provider="provider"
         :catalog-state="catalogState"
@@ -111,7 +107,7 @@
   import { type AgentLocale, getAgentCopy } from '@vue-src/features/agent/agent-copy/index.js'
   import type { AgentProviderSettingsStore } from '@vue-src/features/agent/browser-agent/provider-settings/types.js'
   import '@vue-src/components/settings/impl/settings-detail.css'
-  import SettingsCard from '@vue-src/components/settings/impl/SettingsCard.vue'
+  import '@vue-src/components/settings/impl/settings-page.css'
   import { IconArrowLeft, IconTrash } from '@vue-src/icons/index.js'
   import { computed } from 'vue'
   import { useProviderDetail } from './impl/useProviderDetail.js'

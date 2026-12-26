@@ -23,7 +23,6 @@ export function useThemePresets(
           '--preset-background': colors.ui.controlBackground,
           '--preset-text': colors.ui.text,
           '--preset-accent': colors.ui.accent,
-          '--preset-indicator': colors.palette.i8,
         },
       }
     }),

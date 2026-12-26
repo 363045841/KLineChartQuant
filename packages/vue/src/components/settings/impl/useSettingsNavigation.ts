@@ -1,5 +1,19 @@
 // 工作台与独立嵌入组件共用页面导航契约。
 import type { AgentCopy } from '@vue-src/features/agent/agent-copy/impl/agent-copy.js'
+import {
+  IconBrain,
+  IconCache,
+  IconCandlestick,
+  IconDataSource,
+  IconFootprint,
+  IconGauge,
+  IconKeyboard,
+  IconLayoutSidebar,
+  IconPalette,
+  IconSearch,
+  IconTheme,
+  IconTool,
+} from '@vue-src/icons/index.js'
 import { type InjectionKey, provide, shallowReadonly, shallowRef } from 'vue'
 import type { SettingsGroup } from '../types.js'
 
@@ -7,8 +21,8 @@ const marketGroup = {
   id: 'market',
   label: '行情',
   pages: [
-    { id: 'connections', label: '数据源' },
-    { id: 'cache', label: '缓存' },
+    { id: 'connections', label: '数据源', icon: IconDataSource },
+    { id: 'cache', label: '缓存', icon: IconCache },
   ],
 } as const
 
@@ -16,25 +30,25 @@ const appearanceGroup = {
   id: 'appearance',
   label: '外观',
   pages: [
-    { id: 'theme', label: '主题' },
-    { id: 'colors', label: '配色' },
+    { id: 'theme', label: '主题', icon: IconTheme },
+    { id: 'colors', label: '配色', icon: IconPalette },
   ],
 } as const
 
 const chartGroup = {
   id: 'chart',
-  label: '图表设置',
+  label: '图表',
   pages: [
-    { id: 'main', label: '主图' },
-    { id: 'shortcuts', label: '快捷键' },
-    { id: 'footprint', label: '足迹图' },
+    { id: 'main', label: '主图', icon: IconCandlestick },
+    { id: 'shortcuts', label: '快捷键', icon: IconKeyboard },
+    { id: 'footprint', label: '足迹图', icon: IconFootprint },
   ],
 } as const
 
 const experimentGroup = {
   id: 'experiment',
   label: '实验',
-  pages: [{ id: 'performance', label: '性能' }],
+  pages: [{ id: 'performance', label: '性能', icon: IconGauge }],
 } as const
 
 export type AgentSettingsPageId =
@@ -46,17 +60,17 @@ export function agentSettingsGroups(text: AgentCopy): readonly AgentSettingsGrou
   return [
     {
       id: 'agent',
-      label: 'Agent',
+      label: '智能体',
       pages: [
-        { id: 'agent-provider', label: text.providerSettings },
-        { id: 'agent-tools', label: text.tools },
-        { id: 'agent-interface', label: text.interface },
+        { id: 'agent-provider', label: text.providerSettings, icon: IconBrain },
+        { id: 'agent-tools', label: text.tools, icon: IconTool },
+        { id: 'agent-interface', label: text.interface, icon: IconLayoutSidebar },
       ],
     },
     {
       id: 'web-search',
       label: text.webSearch,
-      pages: [{ id: 'agent-web-search-provider', label: text.providerSettings }],
+      pages: [{ id: 'agent-web-search-provider', label: text.providerSettings, icon: IconSearch }],
     },
   ]
 }
@@ -74,9 +88,9 @@ export const SETTINGS_NAVIGATION: InjectionKey<ReturnType<typeof useSettingsNavi
 /** 根据宿主能力选择可用分组，保留工作台的固定顺序。 */
 export function settingsGroups(chart: boolean, agentGroups?: readonly AgentSettingsGroup[]) {
   return [
-    ...(chart ? [marketGroup] : []),
+    ...(chart ? [marketGroup, chartGroup] : []),
     ...(agentGroups ?? []),
-    ...(chart ? [appearanceGroup, chartGroup, experimentGroup] : []),
+    ...(chart ? [appearanceGroup, experimentGroup] : []),
   ]
 }
 

@@ -17,7 +17,7 @@
         @open="emit('open', $event)"
       />
     </BaseOverviewGrid>
-    <p v-else class="settings-list__empty" role="status">{{ emptyMessage }}</p>
+    <p v-else class="settings-empty" role="status">{{ emptyMessage }}</p>
   </div>
 </template>
 

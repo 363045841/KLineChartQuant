@@ -10,8 +10,8 @@
   >
     <div v-if="active" class="settings-dialog__layout">
       <nav ref="navigation" class="settings-dialog__nav" :aria-label="title">
-        <div v-for="group in groups" :key="group.id" class="settings-dialog__group">
-          <h3 class="settings-dialog__group-title">{{ group.label }}</h3>
+        <div v-for="group in groups" :key="group.id" class="settings-dialog__group" :data-group="group.id">
+          <h3 class="settings-group-title">{{ group.label }}</h3>
           <button
             v-for="entry in group.pages"
             :key="entry.id"
@@ -21,7 +21,12 @@
             :aria-controls="panelId"
             @click="emit('update:page', entry.id)"
           >
-            {{ entry.label }}
+            <component
+              :is="entry.icon"
+              class="settings-dialog__link-icon klc-icon--mono"
+              aria-hidden="true"
+            />
+            <span>{{ entry.label }}</span>
           </button>
         </div>
       </nav>
@@ -44,6 +49,7 @@
   import BaseModal from '@vue-src/components/common/dialog/BaseModal.vue'
   import { computed, useId, useTemplateRef, watchPostEffect } from 'vue'
   import type { SettingsGroup } from '../types.js'
+  import './settings-page.css'
 
   const props = defineProps<{
     page: Page | null
@@ -86,6 +92,7 @@
 
   .settings-dialog__nav {
     --settings-nav-inline-inset: var(--klc-space-12);
+    --settings-group-title-inset: var(--settings-nav-inline-inset);
 
     min-height: 0;
     padding: var(--klc-space-12) var(--klc-space-8);
@@ -96,27 +103,45 @@
   }
 
   .settings-dialog__group {
+    --settings-group-accent: var(--klc-color-ui-text);
+
     display: grid;
     gap: var(--klc-space-2);
+  }
+
+  .settings-dialog__group[data-group='market'] {
+    --settings-group-accent: var(--klc-color-time-share-price-line, var(--klc-color-ui-accent));
+  }
+
+  .settings-dialog__group[data-group='agent'] {
+    --settings-group-accent: var(--klc-color-avwap-line, var(--klc-color-palette-i4));
+  }
+
+  .settings-dialog__group[data-group='web-search'] {
+    --settings-group-accent: var(--klc-color-mtf-overlay, var(--klc-color-ui-accent));
+  }
+
+  .settings-dialog__group[data-group='appearance'] {
+    --settings-group-accent: var(--klc-color-time-share-avg-line, var(--klc-color-palette-i2));
+  }
+
+  .settings-dialog__group[data-group='chart'] {
+    --settings-group-accent: var(--klc-color-palette-i3);
+  }
+
+  .settings-dialog__group[data-group='experiment'] {
+    --settings-group-accent: var(--klc-color-palette-i5);
   }
 
   .settings-dialog__group + .settings-dialog__group {
     margin-block-start: var(--klc-space-12);
   }
 
-  .settings-dialog__group-title {
-    margin: 0;
-    padding: var(--klc-space-4) var(--settings-nav-inline-inset) var(--klc-space-2);
-    color: var(--klc-color-ui-muted);
-    font-size: var(--klc-text-11-font-size);
-    font-weight: var(--klc-text-label-12-font-weight);
-    line-height: var(--klc-text-12-line-height);
-  }
-
   .settings-dialog__link {
     box-sizing: border-box;
     display: flex;
     align-items: center;
+    gap: var(--klc-space-8);
     width: 100%;
     min-height: var(--klc-density-default, 32px);
     padding: var(--klc-space-4) var(--settings-nav-inline-inset);
@@ -130,6 +155,19 @@
     text-align: start;
     overflow-wrap: anywhere;
     cursor: pointer;
+  }
+
+  .settings-dialog__link-icon {
+    color: var(--klc-color-ui-muted);
+  }
+
+  .settings-dialog__link:hover .settings-dialog__link-icon,
+  .settings-dialog__link:focus-visible .settings-dialog__link-icon {
+    color: var(--klc-color-ui-text);
+  }
+
+  .settings-dialog__link[aria-current='page'] .settings-dialog__link-icon {
+    color: var(--settings-group-accent);
   }
 
   .settings-dialog__link:hover {
@@ -167,12 +205,13 @@
     scrollbar-gutter: stable;
   }
 
-  /* 内容区独占页面横向安全区；页面内组件只负责纵向间距，卡片内边距归 SettingsCard。 */
+  /* 内容区独占页面横向安全区与容器查询；页面内组件只负责纵向流与分组。 */
   .settings-dialog__content {
     box-sizing: border-box;
     max-width: 760px;
     margin-inline: auto;
     padding-block: var(--klc-space-16);
+    container-type: inline-size;
   }
 
   .settings-dialog__actions {

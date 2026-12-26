@@ -26,10 +26,10 @@ describe('ColorPresetPanel', () => {
       colorPresetSettings: { preset: 'zen', dark: { volumeUp: '#222222' } },
     })
 
-    expect(wrapper.findAll('.settings-form__heading').map((node) => node.text())).toEqual(
+    expect(wrapper.findAll('.settings-group-title').map((node) => node.text())).toEqual(
       COLOR_PRESET_GROUPS.map((group) => group.label),
     )
-    expect(wrapper.findAll('.settings-item__label').map((node) => node.text())).toEqual(
+    expect(wrapper.findAll('.settings-item .form-label').map((node) => node.text())).toEqual(
       COLOR_PRESET_ITEMS.map((item) => item.label),
     )
     expect(wrapper.findAll('.settings-item')).toHaveLength(COLOR_PRESET_ITEMS.length)

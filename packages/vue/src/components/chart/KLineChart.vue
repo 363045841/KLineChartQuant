@@ -496,7 +496,6 @@
 
 <script setup lang="ts">
   import type { SymbolSpec } from '@363045841yyt/klinechart-core'
-  import { isIntradayKLinePeriod } from '@363045841yyt/klinechart-plot-contracts'
   import {
     DEFAULT_DRAWING_TOOLBAR,
     type DrawingToolbarSnapshot,
@@ -528,6 +527,7 @@
     KLineAdjustment,
     KLinePeriod,
   } from '@363045841yyt/klinechart-core/market-data'
+  import { isIntradayKLinePeriod } from '@363045841yyt/klinechart-plot-contracts'
   import { BRAND_MARK_PATH, BRAND_MARK_VIEWBOX, BRAND_NAME } from '@vue-src/brandMark.js'
   import AlertLinesOverlay from '@vue-src/components/alert/AlertLinesOverlay.vue'
   import AlertRuleEditor from '@vue-src/components/alert/AlertRuleEditor.vue'
@@ -564,8 +564,6 @@
   const hasKLineTooltipSlot = ref(Boolean(slots['kline-tooltip']))
 
   import './tooltip.css'
-  import ApplicationSettings from '@vue-src/components/settings/impl/ApplicationSettings.vue'
-  import { SETTINGS_NAVIGATION, useSettingsNavigation } from '@vue-src/components/settings/impl/useSettingsNavigation.js'
   import PaneAxisControls from '@vue-src/components/chart/settings/PaneAxisControls.vue'
   import CommandPalette from '@vue-src/components/commands/CommandPalette.vue'
   import ToastViewport from '@vue-src/components/common/feedback/ToastViewport.vue'
@@ -578,6 +576,11 @@
   import ExportProgressDialog from '@vue-src/components/export/ExportProgressDialog.vue'
   import RangeSelectionExport from '@vue-src/components/export/RangeSelectionExport.vue'
   import IndicatorSelector from '@vue-src/components/indicator/IndicatorSelector.vue'
+  import ApplicationSettings from '@vue-src/components/settings/impl/ApplicationSettings.vue'
+  import {
+    SETTINGS_NAVIGATION,
+    useSettingsNavigation,
+  } from '@vue-src/components/settings/impl/useSettingsNavigation.js'
   import CanvasToolbarStack from './CanvasToolbarStack.vue'
 
   const ScriptEditorHost = defineAsyncComponent(
@@ -1598,7 +1601,7 @@
   const deviceEnvironment = useDeviceEnvironment()
   const isCoarsePointer = computed(() => deviceEnvironment.value.isCoarsePointer)
 
-  /** 数据悬浮框是否启用；设置为“不显示”时隐藏内置与外部 tooltip */
+  /** 数据浮层是否启用；设置为“不显示”时隐藏内置与外部 tooltip */
   const isTooltipEnabled = computed(
     () => chartSettings.value.tooltipPosition !== TOOLTIP_POSITION_NONE,
   )

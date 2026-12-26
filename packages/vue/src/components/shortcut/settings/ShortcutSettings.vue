@@ -4,7 +4,7 @@
 -->
 <template>
   <section class="shortcut-settings">
-    <div v-if="rows.length > 0" class="shortcut-settings__list">
+    <div v-if="rows.length > 0" class="settings-list">
       <ShortcutSettingsRow
         v-for="row in rows"
         :key="row.id"
@@ -21,7 +21,7 @@
     </div>
 
     <BaseEmptyState v-else size="compact">暂无可配置的快捷键</BaseEmptyState>
-    <p v-if="error" class="shortcut-settings__error" role="alert">{{ error }}</p>
+    <p v-if="error" class="settings-list__error" role="alert">{{ error }}</p>
   </section>
 </template>
 
@@ -32,6 +32,7 @@
     primaryShortcut,
   } from '@363045841yyt/klinechart-core'
   import BaseEmptyState from '@vue-src/components/common/feedback/BaseEmptyState.vue'
+  import '@vue-src/components/settings/impl/settings-list.css'
   import { CHART_COMMAND_ICONS } from '@vue-src/composables/commands/chartCommands.js'
   import { comboFromEvent } from '@vue-src/composables/commands/keyCombo.js'
   import { injectCommands, useCommandList } from '@vue-src/composables/commands/useCommands.js'
@@ -125,20 +126,7 @@
   .shortcut-settings {
     display: flex;
     flex-direction: column;
+    gap: var(--settings-stack-gap, var(--klc-space-8, 8px));
     min-width: 0;
-  }
-
-  .shortcut-settings__error {
-    margin: 4px 0 0;
-    font-size: 12px;
-  }
-
-  .shortcut-settings__list {
-    display: flex;
-    flex-direction: column;
-  }
-
-  .shortcut-settings__error {
-    color: var(--klc-color-ui-danger, var(--klc-color-ui-text));
   }
 </style>

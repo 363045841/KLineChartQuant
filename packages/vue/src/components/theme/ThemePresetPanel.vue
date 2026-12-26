@@ -1,9 +1,7 @@
 <!-- 五种独立视觉风格，卡片和实际图表共用 Core Token。 -->
 <template>
-  <section class="theme-presets" aria-label="主题">
-    <div class="theme-presets__heading">
-      <span>主题</span>
-    </div>
+  <section class="theme-presets settings-group" aria-label="主题">
+    <h4 class="settings-group-title">主题</h4>
     <div class="theme-presets__grid">
       <button
         v-for="preset in presets"
@@ -16,7 +14,6 @@
       >
         <span class="theme-preset__sample" aria-hidden="true">
           <span class="theme-preset__accent"></span>
-          <span class="theme-preset__line"></span>
           <span class="theme-preset__choose">
             <IconTablerCheck v-if="isSelected(preset)" />
           </span>
@@ -29,6 +26,7 @@
 
 <script setup lang="ts">
   import type { ChartSettings } from '@363045841yyt/klinechart-core/config'
+  import '@vue-src/components/settings/impl/settings-page.css'
   import { useThemePresets } from '@vue-src/composables/theme/useThemePresets.js'
   import { IconCheck as IconTablerCheck } from '@vue-src/icons/index.js'
 
@@ -48,14 +46,6 @@
 <style scoped>
   .theme-presets {
     min-inline-size: 0;
-  }
-
-  .theme-presets__heading {
-    display: flex;
-    align-items: center;
-    min-block-size: 32px;
-    font-size: var(--klc-typography-font-size-md);
-    color: var(--klc-color-ui-text);
   }
 
   .theme-presets__grid {
@@ -104,12 +94,6 @@
     block-size: var(--klc-spacing-lg);
     border-radius: 4px;
     background: var(--preset-accent);
-  }
-
-  .theme-preset__line {
-    inline-size: var(--klc-spacing-xxl);
-    block-size: 2px;
-    background: var(--preset-indicator);
   }
 
   .theme-preset__choose {

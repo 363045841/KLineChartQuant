@@ -4,7 +4,7 @@
   <div v-else-if="state.phase === 'error'" role="alert" class="agent-settings-page__error">
     {{ state.message }} <BaseButton @click="load">{{ text.retry }}</BaseButton>
   </div>
-  <div v-else class="agent-settings-page">
+  <div v-else class="settings-page">
     <div v-if="pageError && page !== 'agent-interface'" role="alert" class="agent-settings-page__error">
       {{ pageError.message }}
       <BaseButton @click="load">{{ text.retry }}</BaseButton>
@@ -16,24 +16,28 @@
       :store="webSearchProvider"
       :locale="locale"
     />
-    <SettingsCard v-else>
-      <SettingsRow :label="text.language">
-        <SettingsSelect :value="locale" :label="text.language" :options="AGENT_LOCALE_OPTIONS" @update="setLocale" />
-      </SettingsRow>
-      <SettingsRow :label="text.collapseReasoning">
-        <ToggleSwitch v-model="collapseReasoning" :label="text.collapseReasoning" />
-      </SettingsRow>
-    </SettingsCard>
+    <template v-else>
+      <section class="settings-group">
+        <h4 class="settings-group-title">{{ text.languageSection }}</h4>
+        <SettingsRow :label="text.language">
+          <SettingsSelect :value="locale" :label="text.language" :options="AGENT_LOCALE_OPTIONS" @update="setLocale" />
+        </SettingsRow>
+      </section>
+      <section class="settings-group">
+        <h4 class="settings-group-title">{{ text.conversationSection }}</h4>
+        <BaseCheckbox v-model="collapseReasoning">{{ text.collapseReasoning }}</BaseCheckbox>
+      </section>
+    </template>
   </div>
 </template>
 
 <script setup lang="ts">
   import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
-  import ToggleSwitch from '@vue-src/components/common/form/ToggleSwitch.vue'
-  import SettingsCard from '@vue-src/components/settings/impl/SettingsCard.vue'
+  import BaseCheckbox from '@vue-src/components/common/form/BaseCheckbox.vue'
   import SettingsRow from '@vue-src/components/settings/impl/SettingsRow.vue'
   import SettingsSelect from '@vue-src/components/settings/impl/SettingsSelect.vue'
   import type { AgentSettingsPageId } from '@vue-src/components/settings/impl/useSettingsNavigation.js'
+  import '@vue-src/components/settings/impl/settings-page.css'
   import { computed } from 'vue'
   import { AGENT_LOCALE_OPTIONS, getAgentCopy } from '../agent-copy/index.js'
   import type { useAgentSettings } from '../workspace/impl/useAgentSettings.js'
@@ -70,6 +74,5 @@
 </script>
 
 <style scoped>
-  .agent-settings-page { display: grid; gap: var(--klc-space-12); }
   .agent-settings-page__error { color: var(--klc-color-ui-danger-text); overflow-wrap: anywhere; }
 </style>

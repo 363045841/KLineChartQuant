@@ -248,7 +248,7 @@
   .source-network__description {
     display: flex;
     flex-direction: column;
-    gap: var(--klc-space-8);
+    gap: var(--settings-stack-gap, var(--klc-space-8, 8px));
     min-width: 0;
   }
 

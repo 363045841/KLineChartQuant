@@ -1,6 +1,6 @@
 <!-- 图元模板菜单：普通按钮作为锚点，保存与应用模板共用同一面板。 -->
 <template>
-  <BaseTooltip :content="label" placement="top" trigger-display="contents" :disabled="disabled">
+  <BaseTooltip :content="label" placement="top" :disabled="disabled">
     <slot name="trigger" :button-props="menu.buttonProps.value">
       <button
         v-bind="menu.buttonProps.value"

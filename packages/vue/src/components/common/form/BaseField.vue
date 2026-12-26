@@ -2,7 +2,7 @@
 <template>
   <div class="base-field">
     <div class="base-field__label-row">
-      <label class="base-field__label" :for="id">{{ label }}</label>
+      <label class="form-label" :for="id">{{ label }}</label>
       <slot name="label-action" />
     </div>
     <slot :control-attrs="controlAttrs" />
@@ -13,6 +13,7 @@
 
 <script setup lang="ts">
   import { computed, useId } from 'vue'
+  import './form-label.css'
 
   const props = defineProps<{ label: string; hint?: string; error?: string }>()
 
@@ -31,7 +32,7 @@
   .base-field {
     display: flex;
     flex-direction: column;
-    gap: var(--klc-space-8, 8px);
+    gap: var(--settings-stack-gap, var(--klc-space-8, 8px));
     min-width: 0;
   }
 
@@ -41,12 +42,6 @@
     align-items: center;
     gap: var(--klc-space-4, 4px) var(--klc-space-8, 8px);
     min-width: 0;
-  }
-
-  .base-field__label {
-    color: var(--klc-color-ui-muted);
-    font-size: var(--klc-text-12-font-size, 12px);
-    line-height: var(--klc-text-12-line-height, 16px);
   }
 
   .base-field__hint {

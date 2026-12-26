@@ -2,7 +2,7 @@
 <template>
   <BaseField :label="label" v-slot="{ controlAttrs }">
     <DropMenu
-      class="alert-select-field"
+      fill
       :label="label"
       :trigger-id="controlAttrs.id"
       :groups="groups"
@@ -65,10 +65,3 @@
   ])
 </script>
 
-<style scoped>
-  /* 下拉触发器铺满字段宽度；高度保持内容驱动，说明文字才能留在字段盒内。 */
-  .alert-select-field {
-    width: 100%;
-    --control-button-width: 100%;
-  }
-</style>

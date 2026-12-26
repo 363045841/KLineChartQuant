@@ -3,14 +3,14 @@
   键盘录入与冲突处理由父级 ShortcutSettings 负责，本组件只负责展示与转发事件。
 -->
 <template>
-  <div class="shortcut-settings__row">
+  <div class="settings-list__row">
     <div class="shortcut-settings__label">
       <span class="shortcut-settings__icon">
         <component :is="icon" v-if="icon" aria-hidden="true" />
       </span>
-      <span class="shortcut-settings__text">
-        <span class="shortcut-settings__title">{{ title.zh }}</span>
-        <span class="shortcut-settings__description">{{ title.en }}</span>
+      <span class="list-text">
+        <span class="settings-list__title">{{ title.zh }}</span>
+        <span class="settings-list__description">{{ title.en }}</span>
       </span>
     </div>
 
@@ -77,18 +77,11 @@
 </script>
 
 <style scoped>
-  .shortcut-settings__row {
-    display: flex;
-    align-items: center;
-    gap: var(--klc-space-8, 8px);
-    min-height: 52px;
-  }
-
   .shortcut-settings__label {
     display: flex;
-    align-items: center;
     flex: 1 1 auto;
-    gap: 10px;
+    align-items: center;
+    gap: var(--klc-space-8, 8px);
     min-width: 0;
   }
 
@@ -106,28 +99,12 @@
     height: 18px;
   }
 
-  .shortcut-settings__title {
-    overflow: hidden;
-    color: var(--klc-color-ui-text);
-    font-size: 13px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .shortcut-settings__description {
-    overflow: hidden;
-    color: var(--klc-color-ui-muted);
-    font-size: 11px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
   .shortcut-settings__capture {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     flex: 0 0 140px;
-    min-height: 30px;
+    min-height: var(--klc-density-default, 32px);
     padding: 0;
     border: 0;
     background: transparent;
@@ -142,7 +119,7 @@
 
   /* 录入态是临时交互态：虚线强调边框 + 轻强调底，文字回到正文色保证可读。 */
   .shortcut-settings__capture.is-capturing {
-    padding: 5px 8px;
+    padding: var(--klc-space-4, 4px) var(--klc-space-8, 8px);
     border: 1px dashed var(--klc-color-ui-accent);
     border-radius: var(--klc-radius-sm, 6px);
     background: var(--klc-color-ui-highlight);
@@ -151,7 +128,7 @@
 
   .shortcut-settings__placeholder {
     color: var(--klc-color-ui-muted);
-    font-size: 12px;
+    font-size: var(--klc-text-12-font-size, 12px);
   }
 
   .shortcut-settings__clear {

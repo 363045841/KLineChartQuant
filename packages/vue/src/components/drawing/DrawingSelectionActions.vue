@@ -1,6 +1,6 @@
 <!-- 选中图元动作组：复制、克隆、隐藏、锁定与删除；由父级决定是否展示。 -->
 <template>
-  <CommandTooltip content="复制" command="drawing.copy" placement="top" trigger-display="contents">
+  <CommandTooltip content="复制" command="drawing.copy" placement="top">
     <button
       type="button"
       class="toolbar-btn toolbar-btn--copy"
@@ -11,7 +11,7 @@
     </button>
   </CommandTooltip>
 
-  <BaseTooltip content="克隆" placement="top" trigger-display="contents">
+  <BaseTooltip content="克隆" placement="top">
     <button
       type="button"
       class="toolbar-btn toolbar-btn--clone"
@@ -22,7 +22,7 @@
     </button>
   </BaseTooltip>
 
-  <BaseTooltip content="隐藏所选图元" placement="top" trigger-display="contents">
+  <BaseTooltip content="隐藏所选图元" placement="top">
     <button
       type="button"
       class="toolbar-btn toolbar-btn--visibility"
@@ -33,7 +33,7 @@
     </button>
   </BaseTooltip>
 
-  <BaseTooltip :content="allLocked ? '解锁' : '锁定'" placement="top" trigger-display="contents">
+  <BaseTooltip :content="allLocked ? '解锁' : '锁定'" placement="top">
     <button
       type="button"
       class="toolbar-btn toolbar-btn--lock"
@@ -47,7 +47,7 @@
   </BaseTooltip>
 
   <!-- 锁定只冻结几何拖动与删除；样式等编辑照常可用。 -->
-  <BaseTooltip content="删除" placement="top" trigger-display="contents">
+  <BaseTooltip content="删除" placement="top">
     <button
       type="button"
       class="toolbar-btn toolbar-btn--delete"

@@ -5,16 +5,16 @@ import type { Component } from 'vue'
 import LabelsField from './LabelsField.vue'
 import LevelListField from './LevelListField.vue'
 import PointsField from './PointsField.vue'
+import SettingsCheckbox from './SettingsCheckbox.vue'
 import SettingsColor from './SettingsColor.vue'
 import SettingsNumber from './SettingsNumber.vue'
 import SettingsSelect from './SettingsSelect.vue'
 import SettingsText from './SettingsText.vue'
 import SettingsTextarea from './SettingsTextarea.vue'
-import SettingsToggle from './SettingsToggle.vue'
 import TimeframeField from './TimeframeField.vue'
 
-/** 控件容器结构：inline 是标签+控件的单行，section 是标题+整行编辑器。 */
-export type SettingsControlLayout = 'inline' | 'section'
+/** 控件容器结构：inline 是标签+控件的单行，checkbox 是勾选框在左的布尔行，section 是标题+整行编辑器。 */
+export type SettingsControlLayout = 'inline' | 'checkbox' | 'section'
 
 export interface SettingsControlDefinition {
   readonly component: Component
@@ -26,7 +26,7 @@ export interface SettingsControlDefinition {
 /** 全部设置 kind 的唯一注册表；SettingsFieldRow 不再判断 kind。 */
 export const SETTINGS_CONTROLS: Readonly<Record<SettingKind, SettingsControlDefinition>> =
   Object.freeze({
-    boolean: { component: SettingsToggle, layout: 'inline' },
+    boolean: { component: SettingsCheckbox, layout: 'checkbox' },
     number: { component: SettingsNumber, layout: 'inline' },
     select: { component: SettingsSelect, layout: 'inline' },
     lineStyle: { component: SettingsSelect, layout: 'inline' },

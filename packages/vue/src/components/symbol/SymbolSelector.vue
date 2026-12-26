@@ -22,7 +22,6 @@
       v-else
       :content="error || retrying ? `${displayText} · ${errorTagText}` : displayText"
       placement="bottom"
-      trigger-display="contents"
       :disabled="picker.showPopup"
     >
     <button
@@ -103,7 +102,6 @@
               v-if="showWatchlistAction && !watchlistKeys.has(symbolIdentityKey(item))"
               content="添加自选"
               placement="left"
-              trigger-display="contents"
             >
               <BaseIconButton
                 :label="`添加自选 ${item.symbol}`"

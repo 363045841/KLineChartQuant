@@ -1,6 +1,6 @@
 <template>
   <div ref="rootRef" class="compare-chip-wrap">
-    <BaseTooltip content="比较商品" placement="bottom" trigger-display="contents" :disabled="picker.showPopup">
+    <BaseTooltip content="比较商品" placement="bottom" :disabled="picker.showPopup">
     <button
       type="button"
       class="control-button compare-chip"

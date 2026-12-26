@@ -1,5 +1,5 @@
 <template>
-  <BaseTooltip content="管理聚合源" placement="bottom" trigger-display="contents">
+  <BaseTooltip content="管理聚合源" placement="bottom">
     <button
       type="button"
       class="source-button"
