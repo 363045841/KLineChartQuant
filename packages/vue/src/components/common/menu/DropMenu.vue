@@ -67,7 +67,12 @@
   import { IconChevronDown } from '@vue-src/icons/index.js'
   import { computed, useAttrs, useTemplateRef } from 'vue'
   import ControlTrigger from './ControlTrigger.vue'
-  import type { DropMenuGroup, MenuPopupSemantics } from './dropMenuTypes.js'
+  import type {
+    DropMenuGroup,
+    DropMenuItemAuxSlotScope,
+    DropMenuItemSlotScope,
+    MenuPopupSemantics,
+  } from './dropMenuTypes.js'
   import MenuSurface from './MenuSurface.vue'
   import { useMenuButton } from './useMenuButton.js'
 
@@ -118,6 +123,17 @@
     select: [groupId: string, itemId: string, parentId?: string]
     open: []
     close: []
+  }>()
+
+  defineSlots<{
+    header?: () => unknown
+    footer?: () => unknown
+    trigger?: (scope: { readonly open: boolean }) => unknown
+    'trigger-leading'?: (scope: { readonly open: boolean }) => unknown
+    'trigger-trailing'?: (scope: { readonly open: boolean }) => unknown
+    item?: (scope: DropMenuItemSlotScope) => unknown
+    'item-status'?: (scope: DropMenuItemAuxSlotScope) => unknown
+    'item-action'?: (scope: DropMenuItemAuxSlotScope) => unknown
   }>()
 
   const attrs = useAttrs()

@@ -78,14 +78,18 @@
           @focusout="hideSubmenuHighlight"
         >
           <SlidingHighlight ref="submenuHighlight" class="drop-menu__submenu-highlight" />
-          <DropMenuItemRow
+          <div
             v-for="child in openSubmenuItem.children"
             :key="child.id"
-            :item="child"
-            :show-icon="hasSubmenuIcons"
-            :show-trailing="false"
-            @activate="selectSubmenuItem(child)"
-          />
+            class="drop-menu__item"
+            :data-item-id="child.id"
+          >
+            <DropMenuItemButton
+              :item="child"
+              :show-icon="hasSubmenuIcons"
+              @activate="selectSubmenuItem(child)"
+            />
+          </div>
         </div>
       </template>
     </div>
@@ -111,13 +115,24 @@
     useTemplateRef,
     watch,
   } from 'vue'
+  import DropMenuItemButton from './DropMenuItemButton.vue'
   import DropMenuItemRow from './DropMenuItemRow.vue'
   import type {
     DropMenuGroup,
     DropMenuItem,
+    DropMenuItemAuxSlotScope,
+    DropMenuItemSlotScope,
     MenuAnchor,
     MenuPopupSemantics,
   } from './dropMenuTypes.js'
+
+  defineSlots<{
+    header?: () => unknown
+    footer?: () => unknown
+    item?: (scope: DropMenuItemSlotScope) => unknown
+    'item-status'?: (scope: DropMenuItemAuxSlotScope) => unknown
+    'item-action'?: (scope: DropMenuItemAuxSlotScope) => unknown
+  }>()
 
   const props = defineProps<{
     /** 是否展开；面板不持有开关状态。 */

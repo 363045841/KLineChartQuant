@@ -1,6 +1,6 @@
-<!-- 菜单单行：完整拥有主按钮与尾部状态/动作的排列，菜单面板只组合行而不触碰内部布局。 -->
+<!-- 主菜单分组行：完整拥有主按钮与尾部状态/动作的排列，group 为顶层行必填契约。 -->
 <template>
-  <div class="drop-menu__item" :data-group-id="group?.id" :data-item-id="item.id">
+  <div class="drop-menu__item" :data-group-id="group.id" :data-item-id="item.id">
     <slot
       name="main"
       :item="item"
@@ -39,8 +39,8 @@
     defineProps<{
       /** 当前菜单项。 */
       item: DropMenuItem
-      /** 所属菜单分组；子菜单行没有分组。 */
-      group?: DropMenuGroup
+      /** 所属菜单分组；顶层分组行必填。 */
+      group: DropMenuGroup
       /** 是否保留左侧图标槽位。 */
       showIcon?: boolean
       /** 主按钮内是否由 DropMenuItemButton 渲染勾选标记；主菜单由尾部统一承担。 */
@@ -49,16 +49,11 @@
       expanded?: boolean
       /** 面板语义。 */
       semantics?: MenuPopupSemantics
-      /** 是否渲染尾部容器；子菜单行不需要尾部区域。 */
-      showTrailing?: boolean
     }>(),
     {
-      group: undefined,
       showIcon: false,
       showCheck: true,
-      expanded: undefined,
       semantics: 'menu',
-      showTrailing: true,
     },
   )
 
@@ -68,8 +63,7 @@
   /** 只有勾选态或尾部插槽确实存在时才保留尾部位，避免给空白行制造额外宽度。 */
   const hasTrailing = computed(
     () =>
-      props.showTrailing &&
-      (props.item.checked !== undefined || Boolean(slots.status) || Boolean(slots.action)),
+      props.item.checked !== undefined || Boolean(slots.status) || Boolean(slots.action),
   )
 
   /** 统一触发激活事件，兼容自定义主按钮插槽的 select 回调。 */
