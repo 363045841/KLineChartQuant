@@ -7,6 +7,7 @@ export type {
   MarketDataContextDeps,
   MarketProviderHealth,
   MarketRegistryState,
+  MarketSourceView,
 } from '../management/index.js'
 export { MarketDataContext } from '../management/index.js'
 export {
@@ -44,6 +45,7 @@ export type {
   StreamTransport,
   StreamTransportFactory,
   StreamTransportHandlers,
+  StreamTransports,
 } from '../stream/index.js'
 export { STREAM_ERROR_CODES } from '../stream/index.js'
 export type {
@@ -55,7 +57,7 @@ export type { SymbolSpec } from '../symbolSpec.js'
 export { isSymbolSpec } from '../symbolSpecGuard.js'
 export {
   supportedBarPeriods,
-  supportsLiveBars,
+  supportsStreamChannel,
   supportsTimeShare,
 } from './capability.js'
 export { SourceRouter, SourceRoutingError } from './impl/router.js'

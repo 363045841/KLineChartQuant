@@ -1,7 +1,6 @@
-import { sourceServes } from '@/data/provider/capability.js'
+import type { MarketSourceView } from '@/data/management/types.js'
 import { lookupInstrumentsBySymbol, searchInstruments } from '@/data/provider/instrumentSearch.js'
 import type { MarketDataProviderRegistry } from '@/data/provider/registry.js'
-import type { MarketDataProvider, SourceCapabilities } from '@/data/provider/types.js'
 import type { ChartOptions, ViewportState as EngineViewportState } from '@/engine/chart/index.js'
 import { Chart } from '@/engine/chart/index.js'
 import { loadBuiltinIndicators } from '@/engine/indicators/registerBuiltins.js'
@@ -67,40 +66,22 @@ function mapViewportState(vp: EngineViewportState | null): ChartViewport | null 
  * 工具描述、source 校验与路由都读这一份，避免出现三套不一致的答案。
  */
 function listAgentMarketSources(
-  registry: MarketDataProviderRegistry,
-  observed: (source: string) => SourceCapabilities | undefined,
+  sources: ReadonlyArray<MarketSourceView>,
   capability: ChartAgentMarketCapability,
 ): ReadonlyArray<ChartAgentMarketSource> {
-  if (capability === 'instrument') {
-    return registry.getSearchableByPriority().map(describeSource)
-  }
-  // 声明优先（Connector 的观测覆盖注册声明）；没有声明的源按已装配的取数模块判断。
-  const providers = registry.getEnabledByPriority().filter((provider) => {
-    const verdict = sourceServes(
-      { source: observed(provider.source.id) ?? provider.source.capabilities },
-      { capability },
-    )
-    return verdict === 'yes' || (verdict === 'unknown' && hasFetchModule(provider, capability))
-  })
-  return providers.map(describeSource)
+  const selected =
+    capability === 'instrument'
+      ? sources.filter((source) => source.searchable)
+      : sources.filter((source) => source.enabled && source.serves[capability])
+  return [...selected].sort((left, right) => right.priority - left.priority).map(describeSource)
 }
 
 /** 源描述只保留 Agent 可见的标识与说明。 */
-function describeSource(provider: MarketDataProvider): ChartAgentMarketSource {
+function describeSource(source: MarketSourceView): ChartAgentMarketSource {
   return {
-    id: provider.source.id,
-    ...(provider.source.description === undefined
-      ? {}
-      : { description: provider.source.description }),
+    id: source.id,
+    ...(source.description === undefined ? {} : { description: source.description }),
   }
-}
-
-/** 未声明能力的源是否装配了对应取数模块。 */
-function hasFetchModule(
-  provider: MarketDataProvider,
-  capability: Exclude<ChartAgentMarketCapability, 'instrument'>,
-): boolean {
-  return capability === 'bars' ? provider.bars !== undefined : provider.timeShare !== undefined
 }
 
 export async function createChartController(opts: ChartMountOptions): Promise<ChartController> {
@@ -332,12 +313,7 @@ export async function createChartController(opts: ChartMountOptions): Promise<Ch
     }),
     comparisons: createChartAgentComparisonCommands(chart.comparisonCommands),
     market: createChartAgentMarketQueries({
-      listSources: (capability) =>
-        listAgentMarketSources(
-          marketRegistry,
-          (source) => marketContext.health.state.peek()[source]?.capabilities,
-          capability,
-        ),
+      listSources: (capability) => listAgentMarketSources(marketContext.sources(), capability),
       lookup: (input) =>
         lookupInstrumentsBySymbol(marketRegistry, {
           symbol: input.query,

@@ -7,4 +7,5 @@ export type {
   MarketDataContextDeps,
   MarketProviderHealth,
   MarketRegistryState,
+  MarketSourceView,
 } from './types.js'

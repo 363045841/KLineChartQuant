@@ -26,27 +26,29 @@ const source: MarketDataSource = {
   bars: {
     fetch: request => api.getHistory(request),
   },
-  // 可选实时流：一次性传输，连接与重连由图表统一管理。
-  stream(request, handlers) {
-    let seq = 0
-    const socket = api.subscribeBars(request.instrumentIds, request.period, {
-      onBar: (instrumentId, bar, state) =>
-        handlers.onFrame({ type: 'bar', seq: seq++, ts: Date.now(), instrumentId, state, bar }),
-      onSnapshot: (instrumentId, bars) =>
-        handlers.onFrame({ type: 'snapshot', seq: seq++, ts: Date.now(), instrumentId, bars }),
-      onClose: message => handlers.onClose({ retryable: true, message }),
-    })
-    return {
-      open: () => handlers.onOpen(),
-      close: () => socket.close(),
-    }
+  // 可选实时通道：键就是通道，缺失即不支持；一次性传输，连接与重连由图表统一管理。
+  streams: {
+    bars(request, handlers) {
+      let seq = 0
+      const socket = api.subscribeBars(request.instrumentIds, request.period, {
+        onBar: (instrumentId, bar, state) =>
+          handlers.onFrame({ type: 'bar', seq: seq++, ts: Date.now(), instrumentId, state, bar }),
+        onSnapshot: (instrumentId, bars) =>
+          handlers.onFrame({ type: 'snapshot', seq: seq++, ts: Date.now(), instrumentId, bars }),
+        onClose: message => handlers.onClose({ retryable: true, message }),
+      })
+      return {
+        open: () => handlers.onOpen(),
+        close: () => socket.close(),
+      }
+    },
   },
 }
 
 const unregister = host.registerDataSource(source)
 ```
 
-示例中的 `api` 由应用实现。`stream` 返回一次性传输；历史数据源直接省略此方法。源级 `liveBars` 由传输实现派生，如果显式声明就必须与实现一致。单个品种可以声明 `liveBars: false`。
+示例中的 `api` 由应用实现。`streams` 的每个键就是可用通道，传输返回一次性连接；历史数据源直接省略 `streams`。实时 K 线能力只看 `streams.bars` 是否存在，不在 `capabilities` 中重复声明。
 
 ```vue
 <script setup lang="ts">
@@ -69,7 +71,7 @@ provideBrowserAppRuntime(host, true, console.error)
 | `instruments.search(query)` | 返回品种目录；query 包含关键字、数量、类别筛选和取消信号 |
 | `instruments.resolve(id, signal)` | 按稳定 ID 返回身份、交易所、资产类别、时区和能力；分时品种还需交易会话身份 |
 | `bars.fetch(request)` | 返回 `{ bars, olderData }`；时间为 UTC 毫秒，升序且唯一；`beforeTimestamp` 为排他上界，不传表示最新页 |
-| `stream(request, handlers)` | 可选实时流：一次性传输，提供 `open` / `close` 与 `onOpen` / `onFrame` / `onClose`；连接、重连与存活判断由图表统一管理 |
+| `streams.{channel}(request, handlers)` | 可选实时通道：键就是通道，一次性传输，提供 `open` / `close` 与 `onOpen` / `onFrame` / `onClose`；连接、重连与存活判断由图表统一管理 |
 | 帧协议 | V1.1：`hello / snapshot / bar / quote / status / ping / error`，统一信封 `{ type, seq, ts }`；增量帧自带 `state: 'forming' \| 'closed'` |
 | `error` 帧 | 带 `code`、`message` 与 `retryable`；永久错误由服务端用 4xx/204 表达，流内错误只表示可重试故障 |
 

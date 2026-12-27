@@ -173,7 +173,7 @@ describe('registered data source', () => {
     try {
       await harness.select('A')
       expect(harness.fixture.streams.size).toBe(0)
-      expect(harness.host.registry.get('test')?.stream).toBeUndefined()
+      expect(harness.host.registry.get('test')?.streams).toBeUndefined()
     } finally {
       harness.dispose()
     }

@@ -37,7 +37,7 @@ import type {
 import { FootprintBucketStore } from '../../footprint/impl/footprintBucketStore.js'
 import type { FootprintRange, FootprintSnapshot } from '../../footprint/types.js'
 import type { MarketDataHealth } from '../../management/impl/health.js'
-import { supportedBarPeriods } from '../../provider/capability.js'
+import { supportedBarPeriods, supportsStreamChannel } from '../../provider/capability.js'
 import type { MarketDataProviderRegistry } from '../../provider/registry.js'
 import {
   type BarAggregation,
@@ -303,11 +303,11 @@ export function createMarketDataService(options: MarketDataServiceOptions): Mark
     }
   }
 
-  /** 序列是否具备实时 K 线：源声明了 liveBars，源已启用且品种未禁用。 */
-  function supportsLiveBars(spec: SymbolSpec): boolean {
+  /** 序列是否具备实时 K 线：源已组装 bars 通道、源已启用且品种未禁用。 */
+  function canSubscribeBars(spec: SymbolSpec): boolean {
     const provider = options.registry.get(spec.instrument.source)
     return (
-      provider?.source.liveBars === true &&
+      supportsStreamChannel(provider?.streams, 'bars') &&
       options.registry.getConfig(spec.instrument.source).enabled
     )
   }
@@ -315,7 +315,7 @@ export function createMarketDataService(options: MarketDataServiceOptions): Mark
   /** 建立实时订阅；重连后先补历史，再按序重放期间收到的增量。 */
   function openStream(entry: BarsEntry, aggregation: BarAggregation): void {
     const { spec, selection, buffer } = entry
-    if (entry.disposed || entry.liveRefs === 0 || entry.subscription || !supportsLiveBars(spec))
+    if (entry.disposed || entry.liveRefs === 0 || entry.subscription || !canSubscribeBars(spec))
       return
     const { period, adjustment } = selection
     let reconciling = false
@@ -786,7 +786,7 @@ export function createMarketDataService(options: MarketDataServiceOptions): Mark
 
   const reconcileStreams = () => {
     for (const entry of bars.values()) {
-      if (supportsLiveBars(entry.spec)) {
+      if (canSubscribeBars(entry.spec)) {
         void entry.ready.then(() => openStream(entry, entry.selection.aggregation))
       } else if (entry.subscription) {
         entry.subscription.close()

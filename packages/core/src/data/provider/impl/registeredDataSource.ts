@@ -29,14 +29,7 @@ function validateBar(bar: KLineData): void {
 
 /** 构造可由宿主一次性释放的 Provider；不管理缓存、渲染或连接策略。 */
 export function createRegisteredDataSource(source: MarketDataSource) {
-  if (
-    source.capabilities.liveBars !== undefined &&
-    source.capabilities.liveBars !== (source.stream !== undefined)
-  )
-    throw new KLineChartError(
-      GENERIC_ERROR_CODES.INVALID_PARAM,
-      'liveBars capability must match the presence of a stream transport',
-    )
+  // 实时通道由传输结构声明，与宿主数据源契约保持一致；能力声明不再重复能力位。
   if (source.bars !== undefined && source.instruments === undefined)
     throw new KLineChartError(
       GENERIC_ERROR_CODES.INVALID_PARAM,
@@ -183,20 +176,19 @@ export function createRegisteredDataSource(source: MarketDataSource) {
     timeShareRange: source.timeShareRange,
     tradingCalendar: source.tradingCalendar,
     ...(optionProvider === undefined ? {} : { option: optionProvider }),
-    ...(source.stream === undefined ? {} : { stream: source.stream }),
+    ...(source.streams === undefined ? {} : { streams: source.streams }),
     source: {
       id: source.id,
       displayName: source.name,
       endpointEditable: false,
-      liveBars: source.stream !== undefined,
-      capabilities: { ...source.capabilities, liveBars: source.stream !== undefined },
+      capabilities: source.capabilities,
     },
     async probe(signal) {
       signalFor(signal)
       return {
         status: 'online',
         checkedAt: Date.now(),
-        capabilities: provider.source.capabilities,
+        observedCapabilities: provider.source.capabilities,
       }
     },
     ...(catalog === undefined ? {} : { catalog }),

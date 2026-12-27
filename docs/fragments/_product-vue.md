@@ -72,7 +72,6 @@ const instrument: DataSourceInstrument = {
   timezone: 'UTC',
   capabilities: {
     bars: { periods: [KLinePeriod.Min1, KLinePeriod.Daily], adjustments: [KLineAdjustment.None] },
-    liveBars: true,
   },
 }
 
@@ -82,7 +81,6 @@ const source: MarketDataSource = {
   capabilities: {
     instrumentTypes: [InstrumentType.Crypto],
     bars: { periods: [KLinePeriod.Min1, KLinePeriod.Daily], adjustments: [KLineAdjustment.None] },
-    liveBars: true,
   },
   instruments: {
     // Powers the symbol picker and instrument switching.
@@ -107,8 +105,11 @@ const source: MarketDataSource = {
       })
       return { bars: page.bars, olderData: page.olderData }
     },
-    // Optional live stream: a one-shot transport; the chart owns connect and reconnect.
-    stream(request, handlers): StreamTransport {
+  },
+  // Optional live channels: each key is a channel; a missing key means unsupported.
+  streams: {
+    // A one-shot transport; the chart owns connect and reconnect.
+    bars(request, handlers): StreamTransport {
       let seq = 0
       const socket = api.subscribeBars(request.instrumentIds, request.period, {
         onBar: (instrumentId, bar, state) =>
@@ -173,9 +174,9 @@ const instrument = { source: 'binance', id: 'BTCUSDT' }
 
 - `bars.fetch` returns `{ bars, olderData }`. Bars are UTC-millisecond OHLCV entries in ascending order; `beforeTimestamp` is an exclusive bound and `limit` is the requested page size.
 - `olderData` is `available`, `exhausted`, or `unknown`. Declare it explicitly — an empty array is not a substitute for “no more history”.
-- `stream(request, handlers)` is a one-shot transport: `open` / `close` plus `onOpen` / `onFrame` / `onClose`. The chart owns connect, reconnect and liveness; the source never implements retry.
+- `streams.bars(request, handlers)` is a one-shot transport: `open` / `close` plus `onOpen` / `onFrame` / `onClose`. The chart owns connect, reconnect and liveness; the source never implements retry.
 - Frames follow V1.1: `hello / snapshot / bar / quote / status / ping / error`, one envelope `{ type, seq, ts }`; delta frames carry `state: 'forming' | 'closed'` and never rely on paired arrival.
-- A source-level `liveBars` flag derives from `stream`; an individual instrument may declare `liveBars: false`.
+- Live K-line capability is determined by whether `streams.bars` exists; `capabilities` does not repeat it.
 - `instrument` and `period` are controlled props: change them to switch the series.
 - The host belongs to your app. `unregister()` removes one source and `host.dispose()` releases everything; unmounting the workbench does not dispose the host.
 - For local development without a backend, register the built-in mock instead: `host.registerDataSource(createMockDataSource())` (MOCK). The default context already contains it, so do not register it twice.

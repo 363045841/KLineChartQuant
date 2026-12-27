@@ -106,12 +106,18 @@ export type {
   HistoryRequest,
   InstrumentDescriptor,
   MarketDataSource,
+  MarketSourceView,
   SourceCapabilities,
+  StreamChannel,
   StreamEvent,
   StreamFrame,
   StreamPhase,
   StreamRegistry,
   StreamSubscription,
+  StreamTransport,
+  StreamTransportFactory,
+  StreamTransportHandlers,
+  StreamTransports,
 } from '@363045841yyt/klinechart-core/market-data'
 export {
   createMarketDataHost,

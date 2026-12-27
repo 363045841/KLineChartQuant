@@ -54,7 +54,6 @@ export function createE2eDataSource(onSubscriptionChange?: (active: number) => v
     capabilities: {
       instrumentTypes: ['crypto'],
       bars: { periods: ['D'], adjustments: ['none'] },
-      liveBars: true,
     },
     instruments: {
       async search(query) {
@@ -83,46 +82,48 @@ export function createE2eDataSource(onSubscriptionChange?: (active: number) => v
         }
       },
     },
-    stream(request, handlers) {
-      let seq = 0
-      const emitBar = (bar: KLineData): void => {
-        handlers.onFrame({
-          seq: seq++,
-          ts: Date.now(),
-          type: 'bar',
-          instrumentId: instrument.id,
-          state: 'forming',
-          bar,
-        })
-      }
-      const entry = { emitBar }
-      return {
-        open() {
-          streams.add(entry)
-          metrics.subscriptions++
-          onSubscriptionChange?.(streams.size)
-          handlers.onOpen()
+    streams: {
+      bars(request, handlers) {
+        let seq = 0
+        const emitBar = (bar: KLineData): void => {
           handlers.onFrame({
             seq: seq++,
             ts: Date.now(),
-            type: 'hello',
-            instruments: [...request.instrumentIds],
-            snapshotSize: 2,
-          })
-          handlers.onFrame({
-            seq: seq++,
-            ts: Date.now(),
-            type: 'snapshot',
+            type: 'bar',
             instrumentId: instrument.id,
-            bars: bars.slice(-2),
+            state: 'forming',
+            bar,
           })
-        },
-        close() {
-          if (!streams.delete(entry)) return
-          metrics.unsubscriptions++
-          onSubscriptionChange?.(streams.size)
-        },
-      }
+        }
+        const entry = { emitBar }
+        return {
+          open() {
+            streams.add(entry)
+            metrics.subscriptions++
+            onSubscriptionChange?.(streams.size)
+            handlers.onOpen()
+            handlers.onFrame({
+              seq: seq++,
+              ts: Date.now(),
+              type: 'hello',
+              instruments: [...request.instrumentIds],
+              snapshotSize: 2,
+            })
+            handlers.onFrame({
+              seq: seq++,
+              ts: Date.now(),
+              type: 'snapshot',
+              instrumentId: instrument.id,
+              bars: bars.slice(-2),
+            })
+          },
+          close() {
+            if (!streams.delete(entry)) return
+            metrics.unsubscriptions++
+            onSubscriptionChange?.(streams.size)
+          },
+        }
+      },
     },
   }
   return {

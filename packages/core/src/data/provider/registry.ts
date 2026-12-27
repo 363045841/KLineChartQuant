@@ -152,12 +152,12 @@ export class MarketDataProviderRegistry {
   getEnabledByCapability(query: SourceCapabilityQuery): ReadonlyArray<MarketDataProvider> {
     return this.getEnabledByPriority().filter(
       (provider) =>
-        sourceServes({ source: this.getCapabilities(provider.source.id) }, query) === 'yes',
+        sourceServes({ source: this.getDeclaredCapabilities(provider.source.id) }, query) === 'yes',
     )
   }
 
-  /** 源级能力只来自注册时的静态声明；探测结果不参与路由。 */
-  getCapabilities(source: string): SourceCapabilities | undefined {
+  /** 源级能力只来自注册时的静态声明；探测观测不参与路由。 */
+  getDeclaredCapabilities(source: string): SourceCapabilities | undefined {
     return this.getRequired(source).source.capabilities
   }
 

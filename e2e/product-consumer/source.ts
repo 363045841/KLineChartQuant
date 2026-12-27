@@ -50,7 +50,6 @@ export function createMockDataSource(onSubscriptionChange?: (active: number) => 
     timezone: 'Asia/Shanghai',
     capabilities: {
       bars: { periods: [KLinePeriod.Daily], adjustments: [KLineAdjustment.None] },
-      liveBars: true,
     },
   }
   const source: MarketDataSource = {
@@ -59,7 +58,6 @@ export function createMockDataSource(onSubscriptionChange?: (active: number) => 
     capabilities: {
       instrumentTypes: [InstrumentType.Crypto],
       bars: { periods: [KLinePeriod.Daily], adjustments: [KLineAdjustment.None] },
-      liveBars: true,
     },
     instruments: {
       async search(query) {
@@ -87,26 +85,28 @@ export function createMockDataSource(onSubscriptionChange?: (active: number) => 
         }
       },
     },
-    stream(request, handlers) {
-      const entry = {}
-      return {
-        open() {
-          streams.add(entry)
-          onSubscriptionChange?.(streams.size)
-          handlers.onOpen()
-          handlers.onFrame({
-            seq: seq++,
-            ts: Date.now(),
-            type: 'hello',
-            instruments: request.instrumentIds,
-            snapshotSize: 0,
-          })
-        },
-        close() {
-          if (!streams.delete(entry)) return
-          onSubscriptionChange?.(streams.size)
-        },
-      }
+    streams: {
+      bars(request, handlers) {
+        const entry = {}
+        return {
+          open() {
+            streams.add(entry)
+            onSubscriptionChange?.(streams.size)
+            handlers.onOpen()
+            handlers.onFrame({
+              seq: seq++,
+              ts: Date.now(),
+              type: 'hello',
+              instruments: request.instrumentIds,
+              snapshotSize: 0,
+            })
+          },
+          close() {
+            if (!streams.delete(entry)) return
+            onSubscriptionChange?.(streams.size)
+          },
+        }
+      },
     },
   }
   return { source, instrument: { source: source.id, id: instrument.id } }

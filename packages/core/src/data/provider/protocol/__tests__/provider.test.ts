@@ -213,7 +213,12 @@ describe('createMarketDataProvider', () => {
     await expect(provider.probe()).resolves.toMatchObject({
       status: 'online',
       checkedAt: 1,
-      capabilities: reported,
+      observedCapabilities: {
+        instrumentTypes: ['crypto'],
+        bars: { periods: ['1'], adjustments: ['none'] },
+        aggregations: ['original'],
+        timeShare: false,
+      },
     })
     expect(provider.source.capabilities).toBe(declared)
   })
@@ -232,7 +237,7 @@ describe('createMarketDataProvider', () => {
           }),
       }),
     )
-    await expect(provider.probe()).resolves.not.toHaveProperty('capabilities')
+    await expect(provider.probe()).resolves.not.toHaveProperty('observedCapabilities')
   })
 
   it('serves the trading calendar when the instrument declares it', async () => {

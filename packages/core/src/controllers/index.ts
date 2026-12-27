@@ -161,6 +161,7 @@ export type {
   StreamTransport,
   StreamTransportFactory,
   StreamTransportHandlers,
+  StreamTransports,
   TimeShareDataSource,
   TimeShareQuery,
   TradingDate,

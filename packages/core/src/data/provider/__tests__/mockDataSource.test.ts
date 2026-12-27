@@ -30,8 +30,9 @@ function catalogOf(provider: MarketDataProvider) {
 }
 
 function streamOf(provider: MarketDataProvider) {
-  if (!provider.stream) throw new Error('mock provider has no stream')
-  return provider.stream
+  const stream = provider.streams?.bars
+  if (!stream) throw new Error('mock provider has no bars stream')
+  return stream
 }
 
 /** 打开一条 mock 流并收集帧；调用方负责关闭。 */
