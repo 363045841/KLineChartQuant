@@ -5,7 +5,7 @@
   "description": "Android native shell hosting the full Vue workbench inside system WebView.",
   "license": "Apache-2.0",
   "scripts": {
-    "build:web": "pnpm --dir ../.. run build:demo && node scripts/sync-web.mjs",
+    "build:web": "pnpm --dir ../.. run build:product && pnpm --dir ../.. run build:demo && node scripts/sync-web.mjs",
     "sync:web": "node scripts/sync-web.mjs",
     "android:build": "node scripts/gradle.mjs assembleDebug",
     "android:build:release": "node scripts/gradle.mjs assembleRelease",
