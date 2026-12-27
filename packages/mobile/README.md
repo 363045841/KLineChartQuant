@@ -31,6 +31,8 @@ pnpm --filter @363045841yyt/klinechart-mobile android:check
 
 APK 输出路径：`android/app/build/outputs/apk/debug/app-debug.apk`。
 
+Android 的 `versionName` 直接读取主包 `packages/vue/package.json` 的 `version`，`versionCode` 由该语义化版本自动推导，不单独维护移动端版本号。
+
 ## 结构
 
 - `android/`：Gradle 工程（单 `:app` 模块）

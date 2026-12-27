@@ -4,6 +4,21 @@ plugins {
     id("org.jlleitschuh.gradle.ktlint")
 }
 
+// 版本号唯一来源是主包 packages/vue/package.json；versionCode 由语义化版本推导，不单独维护编号。
+val productVersion =
+    Regex("\"version\"\\s*:\\s*\"([^\"]+)\"")
+        .find(rootProject.file("../../vue/package.json").readText())
+        ?.groupValues
+        ?.get(1)
+        ?: error("Cannot read version from packages/vue/package.json")
+val productVersionParts =
+    productVersion.split(".").map { part ->
+        part.toIntOrNull() ?: error("Unsupported product version format: $productVersion")
+    }
+require(productVersionParts.size == 3) { "Unsupported product version format: $productVersion" }
+val productVersionCode =
+    productVersionParts[0] * 10_000 + productVersionParts[1] * 100 + productVersionParts[2]
+
 android {
     namespace = "com.nebutra.kcq"
     compileSdk = 36
@@ -13,8 +28,8 @@ android {
         // Android 9 起兼容主流在售设备，同时获得较新的系统 WebView 能力。
         minSdk = 28
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = productVersionCode
+        versionName = productVersion
     }
 
     buildTypes {
