@@ -20,6 +20,10 @@ pnpm --filter @363045841yyt/klinechart-mobile build:web
 # 构建 debug APK
 pnpm --filter @363045841yyt/klinechart-mobile android:build
 
+# 构建签名的夜间 / 正式 APK（需签名环境变量）
+pnpm --filter @363045841yyt/klinechart-mobile android:build:nightly
+pnpm --filter @363045841yyt/klinechart-mobile android:build:release
+
 # 安装到已连接真机
 pnpm --filter @363045841yyt/klinechart-mobile android:install
 
@@ -29,9 +33,14 @@ pnpm --filter @363045841yyt/klinechart-mobile android:test
 pnpm --filter @363045841yyt/klinechart-mobile android:check
 ```
 
-APK 输出路径：`android/app/build/outputs/apk/debug/app-debug.apk`。
+APK 输出路径：
+- debug：`android/app/build/outputs/apk/debug/app-debug.apk`
+- nightly：`android/app/build/outputs/apk/nightly/app-nightly.apk`
+- release：`android/app/build/outputs/apk/release/app-release.apk`
 
-Android 的 `versionName` 直接读取主包 `packages/vue/package.json` 的 `version`，`versionCode` 由该语义化版本自动推导，不单独维护移动端版本号。
+Android 的 `versionName` 默认读取主包 `packages/vue/package.json` 的 `version`，`versionCode` 由该语义化版本自动推导，不单独维护移动端版本号；夜间构建可通过 `KCQ_VERSION_NAME` 覆盖 `versionName`。Nightly 使用独立应用包名 `com.nebutra.kcq.nightly` 与名称 `KCQ Nightly`，可与正式版同时安装。
+
+CI 发布构建使用以下环境变量读取签名信息：`KCQ_KEYSTORE_FILE`、`KCQ_KEYSTORE_PASSWORD`、`KCQ_KEY_ALIAS`、`KCQ_KEY_PASSWORD`。本地构建 Release/Nightly 前也需提供同一组变量，否则输出未签名 APK。
 
 安全区由 Android 宿主独占：外壳把系统栏、刘海与键盘折算为 WebView 内容视口的 padding 并把对应 insets 清零后交给子树，Web 业务 UI 不再读取 `env(safe-area-inset-*)`。全屏由宿主通过 `SystemUiController` 切换系统栏，并经由 `ShellBridge` 的 `kcqShell` 消息桥与 Web 同步状态；设计约定见 `docs/design/mobile-safe-area.md` 与 `docs/design/mobile-host-shell.md`。
 

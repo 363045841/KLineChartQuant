@@ -19,6 +19,21 @@ require(productVersionParts.size == 3) { "Unsupported product version format: $p
 val productVersionCode =
     productVersionParts[0] * 10_000 + productVersionParts[1] * 100 + productVersionParts[2]
 
+// 夜间构建只覆盖展示版本名，versionCode 仍由产品版本推导；正式构建留空即使用产品版本。
+val buildVersionName =
+    System.getenv("KCQ_VERSION_NAME")?.trim()?.takeIf { it.isNotEmpty() } ?: productVersion
+
+// 发布签名只从环境变量读取；缺失时仍可本地构建，但 CI 的 Android 构建步骤会显式拒绝。
+val signingKeystoreFile = System.getenv("KCQ_KEYSTORE_FILE")?.trim().orEmpty()
+val signingKeystorePassword = System.getenv("KCQ_KEYSTORE_PASSWORD").orEmpty()
+val signingKeyAlias = System.getenv("KCQ_KEY_ALIAS")?.trim().orEmpty()
+val signingKeyPassword = System.getenv("KCQ_KEY_PASSWORD").orEmpty()
+val hasReleaseSigning =
+    signingKeystoreFile.isNotEmpty() &&
+        signingKeystorePassword.isNotEmpty() &&
+        signingKeyAlias.isNotEmpty() &&
+        signingKeyPassword.isNotEmpty()
+
 android {
     namespace = "com.nebutra.kcq"
     compileSdk = 36
@@ -29,7 +44,20 @@ android {
         minSdk = 28
         targetSdk = 36
         versionCode = productVersionCode
-        versionName = productVersion
+        versionName = buildVersionName
+        manifestPlaceholders["appLabel"] = "KCQ"
+    }
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(signingKeystoreFile)
+                storePassword = signingKeystorePassword
+                keyAlias = signingKeyAlias
+                keyPassword = signingKeyPassword
+                storeType = "PKCS12"
+            }
+        }
     }
 
     buildTypes {
@@ -38,6 +66,13 @@ android {
         }
         release {
             isMinifyEnabled = false
+            if (hasReleaseSigning) signingConfig = signingConfigs.getByName("release")
+        }
+        create("nightly") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".nightly"
+            manifestPlaceholders["appLabel"] = "KCQ Nightly"
+            if (hasReleaseSigning) signingConfig = signingConfigs.getByName("release")
         }
     }
 

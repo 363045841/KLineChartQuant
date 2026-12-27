@@ -8,6 +8,8 @@
     "build:web": "pnpm --dir ../.. run build:demo && node scripts/sync-web.mjs",
     "sync:web": "node scripts/sync-web.mjs",
     "android:build": "node scripts/gradle.mjs assembleDebug",
+    "android:build:release": "node scripts/gradle.mjs assembleRelease",
+    "android:build:nightly": "node scripts/gradle.mjs assembleNightly",
     "android:install": "node scripts/gradle.mjs installDebug",
     "android:lint": "node scripts/gradle.mjs ktlintCheck lintDebug",
     "android:test": "node scripts/gradle.mjs testDebugUnitTest",

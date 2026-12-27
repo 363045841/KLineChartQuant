@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { nightlyVersion, shanghaiDate } from '../desktop-nightly-version.mjs'
+import { nightlyVersion, shanghaiDate } from '../nightly-version.mjs'
 import { readProductVersion } from '../product-version.mjs'
 
 test('日期按上海时区跨零点', () => {

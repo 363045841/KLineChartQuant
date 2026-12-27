@@ -1,10 +1,10 @@
 /**
- * 夜间桌面包版本号：<产品版本>-nightly.<上海日期>.<短 sha>。
- * 产品版本来自 packages/vue/package.json；夜间版本只作为构建参数传给打包脚本，
- * 不回写任何清单。
+ * 共享夜间版本号：<产品版本>-nightly.<上海日期>.<短 sha>。
+ * 桌面与 Android 构建共用此算法；产品版本来自 packages/vue/package.json，
+ * 夜间版本只作为构建参数传给打包脚本，不回写任何清单。
  *
  * 用法：
- *   node scripts/desktop-nightly-version.mjs <sha>
+ *   node scripts/nightly-version.mjs <sha>
  */
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -34,6 +34,6 @@ export function nightlyVersion(baseVersion, sha, date) {
 const invokedPath = process.argv[1] ? path.resolve(process.argv[1]) : ''
 if (invokedPath === fileURLToPath(import.meta.url)) {
   const [sha] = process.argv.slice(2)
-  if (!sha) throw new Error('用法：node scripts/desktop-nightly-version.mjs <sha>')
+  if (!sha) throw new Error('用法：node scripts/nightly-version.mjs <sha>')
   process.stdout.write(`${nightlyVersion(readProductVersion(), sha, shanghaiDate())}\n`)
 }

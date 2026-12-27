@@ -101,17 +101,27 @@ node scripts/publish-product.mjs
 
 ## 夜间构建
 
-`nightly.yml` 每天 02:00（Asia/Shanghai，cron 用 UTC 写成 `0 18 * * *`）从默认分支最新提交打桌面安装包，
+`nightly.yml` 每天 02:00（Asia/Shanghai，cron 用 UTC 写成 `0 18 * * *`）从默认分支最新提交打桌面安装包与 Android APK，
 替换同一份滚动预发布 `nightly`（`https://github.com/363045841/KLineChartQuant/releases/tag/nightly`）：不会创建新的版本 tag，也不发布 npm。
 
-- 产物：Windows NSIS、Linux AppImage、macOS 13+ 的 x64 / arm64 DMG，未签名未公证。
-- 版本号：`<桌面包版本>-nightly.<上海日期>.<短 sha>`，只在 CI 检出副本里写入，不提交。
-- 提交没变化时跳过构建；`workflow_dispatch` 可手动指定平台，勾选 `force` 强制重跑；
-  手动只选部分平台时只产出 artifact，不替换夜间包。
-- 四个平台全部成功才替换夜间包：任一平台构建失败时，上一版夜间包保持不动。
+- 产物：Windows NSIS、Linux AppImage、macOS 13+ 的 x64 / arm64 DMG（未签名未公证），以及 `KCQ-<版本>-android.apk`（使用固定 release keystore 签名，包名 `com.nebutra.kcq.nightly`，可与正式版共存）。
+- 版本号：`<产品版本>-nightly.<上海日期>.<短 sha>`，桌面与 Android 共用同一 `nightly-version` 算法，只在 CI 检出副本里写入，不提交。
+- 提交没变化时跳过构建；`workflow_dispatch` 可手动指定平台与是否构建 Android，勾选 `force` 强制重跑；
+  手动只选部分平台或关闭 Android 时只产出 artifact，不替换夜间包。
+- 四个桌面平台加 Android 全部成功才替换夜间包：任一平台构建失败时，上一版夜间包保持不动。
 - `nightly-retry.yml` 兜底基础设施失败：只有失败 job 从未拿到 runner（steps 为空）时才自动
   `rerun --failed`，最多两次；真实构建失败不重试。
 - 每夜构建同时是打包链路的冒烟测试；workflow artifact 保留 3 天。
+
+正式 Release 的 `android-release` job 在 npm 发布与 GitHub Release 创建后构建签名正式版 APK，并上传到对应 tag 的
+GitHub Release。Android 发布构建通过 `.github/actions/build-android` 完成，需要以下仓库 Secrets：
+
+- `ANDROID_KEYSTORE_BASE64`：PKCS12 keystore 的 base64
+- `ANDROID_KEYSTORE_PASSWORD`
+- `ANDROID_KEY_ALIAS`
+- `ANDROID_KEY_PASSWORD`
+
+keystore 与密码只保存在本地安全目录和 GitHub Secrets，不提交仓库；丢失签名会导致已安装用户无法升级。
 
 ## 版本号规范
 
@@ -178,11 +188,13 @@ npm ERR! 403 Forbidden
 
 ## 相关文件
 
-- `.github/workflows/release.yml` - npm 发布 workflow（OIDC 可信发布）
-- `.github/workflows/nightly.yml` - 每夜桌面安装包（滚动 `nightly` 预发布）
+- `.github/workflows/release.yml` - npm 发布与桌面/Android 正式产物 workflow（OIDC 可信发布）
+- `.github/workflows/nightly.yml` - 每夜桌面安装包与 Android APK（滚动 `nightly` 预发布）
 - `.github/workflows/nightly-retry.yml` - 夜间构建的 runner 排队失败自动重试
 - `.github/workflows/desktop.yml` - 手动桌面安装包（产物走 artifact）
 - `.github/actions/build-desktop` - 桌面安装包的共用构建步骤
+- `.github/actions/build-android` - Android APK 的共用构建、检查与签名步骤
 - `.github/workflows/publish-github-packages.yml` - GitHub Packages 镜像发布 workflow
 - `packages/vue/package.json` - 产品清单与唯一版本真源（唯一发布包）
+- `scripts/nightly-version.mjs` - 共享夜间版本算法（桌面与 Android）
 - `scripts/product-version.mjs` - 读取产品版本的共享入口（桌面打包、夜间版本）
