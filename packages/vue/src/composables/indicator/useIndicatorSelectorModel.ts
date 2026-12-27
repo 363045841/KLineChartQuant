@@ -1,12 +1,8 @@
 /** 指标选择器目录投影：把指标定义投影成公共 Navigator 分组，不维护第二套导航模型。 */
-import type { ChartController, IndicatorDefinition } from '@363045841yyt/klinechart-core/controllers'
-import {
-  IconCode,
-  IconMathFunction,
-  IconStar,
-} from '@vue-src/icons/index.js'
-import type { Ref } from 'vue'
-import { computed } from 'vue'
+import type {
+  ChartController,
+  IndicatorDefinition,
+} from '@363045841yyt/klinechart-core/controllers'
 import type {
   NavigatorGroup,
   NavigatorItemDescriptor,
@@ -16,6 +12,8 @@ import {
   INDICATOR_SELECTOR_SECTIONS,
   type IndicatorSelectorPage,
 } from '@vue-src/components/indicator/types.js'
+import { IconCode, IconMathFunction, IconStar } from '@vue-src/icons/index.js'
+import { computed, type Ref } from 'vue'
 import { useIndicatorFavorites } from './useIndicatorFavorites.js'
 
 /** 把指标标签、长名称与说明合并成 Navigator 搜索关键词。 */
@@ -38,9 +36,9 @@ function toItem(indicator: IndicatorDefinition): NavigatorItemDescriptor {
  * @param scriptsEnabled 是否显示用户自定义脚本分组
  */
 export function useIndicatorSelectorModel(
-  controller: Ref<ChartController | null>,
-  available: Ref<readonly IndicatorDefinition[]>,
-  scriptsEnabled: Ref<boolean>,
+  controller: Readonly<Ref<ChartController | null>>,
+  available: Readonly<Ref<readonly IndicatorDefinition[]>>,
+  scriptsEnabled: Readonly<Ref<boolean>> = computed(() => true),
 ) {
   const { favoriteSet, toggleFavorite } = useIndicatorFavorites(controller)
   const groups = computed<readonly NavigatorGroup<IndicatorSelectorPage>[]>(() => {

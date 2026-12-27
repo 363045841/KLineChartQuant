@@ -88,9 +88,9 @@ export interface VolumeProfileBar {
 }
 
 /**
- * Framework-agnostic controller — mirrors `IndicatorSelectorController`'s
- * shape (signals for state, plain functions for mutations, idempotent
- * `dispose`).
+ * Framework-agnostic controller — mirrors the shape of other standalone
+ * component controllers (signals for state, plain functions for mutations,
+ * idempotent `dispose`).
  */
 export interface VolumeProfileController {
   /** Current config; re-emits when `setConfig` is called. */

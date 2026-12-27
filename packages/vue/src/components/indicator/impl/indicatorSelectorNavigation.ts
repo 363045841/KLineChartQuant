@@ -2,7 +2,7 @@
 import type { NavigationService } from '@vue-src/features/navigation/types.js'
 
 /** 当前是否存在指标选择器层。 */
-function hasIndicatorSelectorLayer(navigation: NavigationService): boolean {
+export function hasIndicatorSelectorLayer(navigation: NavigationService): boolean {
   return navigation.layers.value.some((layer) => layer.kind === 'indicatorSelector')
 }
 

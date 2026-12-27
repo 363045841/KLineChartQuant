@@ -5,7 +5,6 @@ import { createDefinitionRegistry } from '@363045841yyt/klinechart-core'
 import {
   type ChartController,
   createIndicatorCatalog,
-  createIndicatorSelectorController,
   findIndicatorDefinition,
 } from '@363045841yyt/klinechart-core/controllers'
 import type { ScriptService } from '@363045841yyt/klinechart-script-chart'
@@ -24,11 +23,6 @@ describe('Script selector catalog', () => {
     scripts = await createScriptService([], { definitions })
   })
   afterAll(() => scripts.dispose())
-
-  /** 选择器目录直接读注册表投影，测试无需再手动刷新。 */
-  function createSelector() {
-    return createIndicatorSelectorController({ catalog: createIndicatorCatalog(definitions) })
-  }
 
   it('宿主注册现有平均脚本后，目录将它列为主图用户脚本', async () => {
     const created = await scripts.create(
@@ -57,11 +51,11 @@ describe('Script selector catalog', () => {
 
   it('注册后的脚本进入专用分组，保留输入类型和默认值', async () => {
     const scope = effectScope()
-    const controller = createSelector()
+    const catalog = createIndicatorCatalog(definitions)
     const created = await scripts.create(`defineIndicator({ version: 2, name: 'SelectorScript',
       position: Position.sub,
       onBar() { const period = input.float(5); const text = input.string('close'); const enabled = input.bool(false); plot.Line(close, 'close') } })`)
-    const definition = controller.catalog.peek().find((item) => item.id === created.id)!
+    const definition = catalog.peek().find((item) => item.id === created.id)!
     expect(definition.source).toBe('script')
     expect(definition.inputs).toEqual([
       { path: 'period', label: 'period', kind: 'number', default: 5 },
@@ -77,14 +71,6 @@ describe('Script selector catalog', () => {
     const scriptsPage = pages.find((page) => page.id === 'scripts')!
     expect(indicators.items.some((item) => item.id === definition.id)).toBe(false)
     expect(scriptsPage.items.map((item) => item.id)).toContain(definition.id)
-    controller.setSearchQuery('SelectorScript')
-    expect(controller.filteredSub.peek().map((item) => item.id)).toEqual([created.id])
-    expect(controller.add(definition.id)).not.toBeNull()
-    expect(controller.active.peek()[0]?.params).toEqual({
-      period: 5,
-      text: 'close',
-      enabled: false,
-    })
     const params = findIndicatorDefinition(definitions, definition.id)!.inputs
     scope.run(() => {
       const draft = useParams({ visible: true, values: {}, params })
@@ -150,18 +136,18 @@ describe('Script selector catalog', () => {
   })
 
   it('从选择器删除用户脚本后目录同步移除，非用户脚本不提供删除入口', async () => {
-    const controller = createSelector()
+    const catalog = createIndicatorCatalog(definitions)
     const document = await scripts.create(
       `defineIndicator({ version: 2, name: 'RemovableSelectorScript', position: Position.sub, onBar() {} })`,
     )
     const removal = useScriptRemoval(scripts)
     expect(removal.canRemove(document.id)).toBe(true)
     expect(removal.canRemove('MA')).toBe(false)
-    expect(controller.catalog.peek().some((item) => item.id === document.id)).toBe(true)
+    expect(catalog.peek().some((item) => item.id === document.id)).toBe(true)
     await removal.removeScript(document.id)
     expect(removal.removalError.value).toBeNull()
     expect(removal.removing.value).toBeNull()
     expect(scripts.read(document.id)).toBeUndefined()
-    expect(controller.catalog.peek().some((item) => item.id === document.id)).toBe(false)
+    expect(catalog.peek().some((item) => item.id === document.id)).toBe(false)
   })
 })

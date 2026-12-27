@@ -4,7 +4,7 @@ import { useControllerSignal } from '@vue-src/composables/chart/useControllerSig
 import { computed, type Ref } from 'vue'
 
 /** 绑定图表收藏集合并提供唯一的收藏切换入口。 */
-export function useIndicatorFavorites(controller: Ref<ChartController | null>) {
+export function useIndicatorFavorites(controller: Readonly<Ref<ChartController | null>>) {
   const favoriteIds = useControllerSignal(
     controller,
     (api) => api.favoriteIndicatorIds,

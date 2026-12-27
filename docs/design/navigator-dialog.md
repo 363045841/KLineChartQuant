@@ -5,6 +5,18 @@
 所有需要页面切换、搜索定位或列表选择的弹窗统一使用公共 `NavigatorDialog`，不再维护
 `DialogFrame`、`SymbolSearchDialog`、`ModalSearchBar` 或 `BaseModal` tabs 插槽等并行结构。
 
+## 弹窗分类
+
+- **Navigator 弹窗**：需要目录页面、搜索定位或列表详情的弹窗统一使用 `NavigatorDialog`，
+  开合、页面切换与返回统一走 NavigationService / History，包括设置、指标选择器、
+  商品/比较商品搜索、警报脚本选择、指标模板与图元设置。
+- **原语弹窗**：单表单、确认与进度类弹窗不进入 Navigator 与 History 层，继续基于
+  `BaseModal` 原语实现，例如 `ParamsDialog`、`PriceAlertDialog`、
+  `DrawingTemplateSaveDialog`、`IndicatorTemplateNameDialog`、`LayoutNameDialog`、
+  `BatchStockDialog`、`ExportProgressDialog` 与 Provider 删除确认弹窗。
+- `BaseModal` 只作为原生 dialog 底层原语；`NavigatorDialog` 与 `ModalSheet` 复用其壳层，
+  不属于业务弹窗分类的例外。
+
 ## 组件边界
 
 - `components/common/navigation/types.ts`：`NavigatorGroup` / `NavigatorPageDescriptor` /
@@ -19,6 +31,9 @@
 - `NavigatorDetail.vue`：统一滚动详情、唯一横向/纵向内容安全间距与底部动作区；弹窗内容不得再自行添加水平 inset。
 - 各业务弹窗只声明自己的分组/页面投影和详情内容，页面图标必须一页一语义，不再维护自己的响应式断点、
   顶部 tabs 或开关状态。
+- 指标选择器的目录分组只由 `useIndicatorSelectorModel` 投影 `ChartController` 目录与收藏，
+  公开 `useIndicatorSelector` 只组合该模型、控制器动作与 History 导航，不再维护旧选择器 controller、
+  独立搜索或启用状态。
 - 图元设置等设置型弹窗所有修改即时 `applyDrawingSettings` 提交，不保留预览/确认/取消草稿事务。
 
 ## 历史层映射
