@@ -43,7 +43,7 @@ it('shows navigator and detail as separate full-screen panes on compact viewport
     expect(document.activeElement?.matches('input, textarea, select')).toBe(false)
 
     const about = Array.from(
-      dialog?.querySelectorAll<HTMLButtonElement>('.settings-navigator__link') ?? [],
+      dialog?.querySelectorAll<HTMLButtonElement>('.navigator-item') ?? [],
     ).find((button) => button.textContent?.includes('关于'))
     expect(about).toBeDefined()
     about?.click()

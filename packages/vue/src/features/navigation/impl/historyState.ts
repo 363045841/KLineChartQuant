@@ -1,5 +1,6 @@
 /** 导航历史 state 的读写与校验：只接受当前契约定义的层快照。 */
 import { isSettingsPageId } from '@vue-src/components/settings/types.js'
+import { isMobileMenuId } from '@vue-src/features/mobile-menu/types.js'
 import type { NavigationHistoryState, NavigationLayer } from '../types.js'
 
 /** history.state 中保存导航快照的命名空间键。 */
@@ -18,7 +19,14 @@ function hasOnlyKindFields(record: Record<string, unknown>, allowed: readonly st
 /** 校验无载荷层没有多余字段。 */
 function parseVoidLayer(
   record: Record<string, unknown>,
-  kind: 'agentSessions' | 'commandPalette' | 'scriptEditor' | 'batchStock',
+  kind:
+    | 'agentSessions'
+    | 'commandPalette'
+    | 'scriptEditor'
+    | 'batchStock'
+    | 'periodSheet'
+    | 'layoutSheet'
+    | 'workspaceTabs',
 ): NavigationLayer {
   if (!hasOnlyKindFields(record, [])) {
     throw new Error(`Invalid ${kind} navigation layer: unexpected fields.`)
@@ -32,6 +40,12 @@ function parseVoidLayer(
       return { kind: 'scriptEditor' }
     case 'batchStock':
       return { kind: 'batchStock' }
+    case 'periodSheet':
+      return { kind: 'periodSheet' }
+    case 'layoutSheet':
+      return { kind: 'layoutSheet' }
+    case 'workspaceTabs':
+      return { kind: 'workspaceTabs' }
   }
 }
 
@@ -76,10 +90,22 @@ function parseLayer(value: unknown): NavigationLayer {
       }
       return { kind: 'drawingSettings', drawingId: value.drawingId }
     }
+    case 'mobileMenu': {
+      if (!hasOnlyKindFields(value, ['menu']) || typeof value.menu !== 'string') {
+        throw new Error('Invalid mobileMenu navigation layer: menu must be a string.')
+      }
+      if (!isMobileMenuId(value.menu)) {
+        throw new Error(`Unknown mobile menu: ${value.menu}`)
+      }
+      return { kind: 'mobileMenu', menu: value.menu }
+    }
     case 'agentSessions':
     case 'commandPalette':
     case 'scriptEditor':
     case 'batchStock':
+    case 'periodSheet':
+    case 'layoutSheet':
+    case 'workspaceTabs':
       return parseVoidLayer(value, kind)
     default:
       throw new Error(`Unknown navigation layer kind: ${kind}`)

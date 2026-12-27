@@ -61,7 +61,7 @@
     display: grid;
     gap: var(--klc-space-2);
     inline-size: 100%;
-    padding: var(--klc-space-8) var(--settings-navigator-inline-inset);
+    padding: var(--klc-space-8) var(--navigator-item-inline-inset);
     border: 0;
     border-radius: var(--klc-radius-md);
     background: transparent;
@@ -88,8 +88,8 @@
   }
 
   .settings-navigator__result-label {
-    font-size: var(--settings-navigator-item-font-size);
-    line-height: var(--settings-navigator-item-line-height);
+    font-size: var(--navigator-item-font-size);
+    line-height: var(--navigator-item-line-height);
     overflow-wrap: anywhere;
   }
 </style>

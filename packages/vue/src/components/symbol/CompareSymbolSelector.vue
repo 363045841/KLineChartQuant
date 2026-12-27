@@ -1,5 +1,6 @@
 <template>
-  <div ref="rootRef" class="compare-chip-wrap">
+  <div ref="rootRef" class="compare-chip-wrap" :class="{ 'compare-chip-wrap--dialog-only': dialogOnly }">
+    <template v-if="!dialogOnly">
     <BaseTooltip content="比较商品" placement="bottom" :disabled="picker.showPopup">
     <button
       type="button"
@@ -17,9 +18,11 @@
       <BaseChip v-if="selected.length > 0" tone="accent">{{ selected.length }}</BaseChip>
     </button>
     </BaseTooltip>
+    </template>
     <SymbolSearchDialog
       v-model:search="picker.searchQuery"
       :show="picker.showPopup"
+      :presentation="pickerPresentation"
       dialog-label="比较商品"
       search-placeholder="搜索代码或名称…"
       search-aria-label="搜索比较商品"
@@ -148,21 +151,24 @@
       comparisonLoading?: boolean
       aggregationSources?: ReadonlyArray<AggregationSourceDefinition>
       enabledSourceNames?: ReadonlySet<string>
+      /** 仅渲染比较搜索弹层，供移动端菜单复用同一份状态与弹层。 */
+      dialogOnly?: boolean
+      pickerPresentation?: 'dialog' | 'fullscreen'
     }>(),
     {
       selected: () => [],
       selectedItems: () => [],
       aggregationSources: () => [],
       enabledSourceNames: () => new Set<string>(),
+      dialogOnly: false,
+      pickerPresentation: 'dialog',
     },
   )
-
   const emit = defineEmits<{
     (e: 'add', item: SymbolItem): void
     (e: 'remove', code: string): void
     (e: 'manageSources'): void
   }>()
-
   const rootRef = ref<HTMLElement | null>(null)
   const picker = useSymbolSourcePickerFromProps<SymbolItem>(props)
 
@@ -196,6 +202,12 @@
   function removeSymbol(item: SymbolItem) {
     emit('remove', symbolIdentityKey(item))
   }
+
+  defineExpose({
+    open: () => {
+      picker.showPopup = true
+    },
+  })
 </script>
 
 
@@ -204,6 +216,10 @@
     position: relative;
     display: inline-flex;
     flex: 0 0 auto;
+  }
+
+  .compare-chip-wrap--dialog-only {
+    display: contents;
   }
 
   .compare-chip__icon {

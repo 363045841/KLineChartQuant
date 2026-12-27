@@ -77,7 +77,7 @@
 
 <style scoped>
   .settings-navigator {
-    --settings-group-title-inset: var(--settings-navigator-inline-inset);
+    --settings-group-title-inset: var(--navigator-item-inline-inset);
 
     display: flex;
     flex-direction: column;

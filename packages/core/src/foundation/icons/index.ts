@@ -2,6 +2,7 @@
  * KCQ Hairline Precision 图标系统统一注册表与渲染入口（零框架耦合）。
  */
 import { KLC_CHART_AND_RAIL_ICON_SPECS } from './impl/chartAndRailGlyphs.js'
+import { KLC_DOCK_ICON_SPECS } from './impl/dockGlyphs.js'
 import { KLC_DRAWING_ICON_SPECS } from './impl/drawingGlyphs.js'
 import { refineKlcIconSpec } from './impl/refine.js'
 import {
@@ -51,6 +52,7 @@ export const KLC_ALL_ICON_SPECS: readonly KlcIconSpec[] = [
   ...KLC_DRAWING_ICON_SPECS,
   ...KLC_CHART_AND_RAIL_ICON_SPECS,
   ...KLC_UI_ICON_SPECS,
+  ...KLC_DOCK_ICON_SPECS,
 ].map(refineKlcIconSpec)
 
 /** 图标 ID 到规格的快速索引字典。 */

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 系统栏透明，页面通过 WindowInsets 让出安全区；背景色作为 WebView 首帧前的底色。 -->
+    <!-- 系统栏透明；宿主统一计算并消费 WindowInsets 提供安全视口，背景色作为 WebView 首帧前的底色。 -->
     <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@android:color/black</item>
         <item name="android:statusBarColor">@android:color/transparent</item>

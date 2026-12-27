@@ -47,6 +47,7 @@
       v-model:search="picker.searchQuery"
       :show="picker.showPopup"
       :manage-sources="showManageSources"
+      :presentation="pickerPresentation"
       dialog-label="选择商品"
       search-placeholder="搜索代码或名称…"
       search-aria-label="搜索商品"
@@ -174,6 +175,8 @@
       showWatchlistAction?: boolean
       /** 是否在搜索栏提供数据源管理入口。 */
       showManageSources?: boolean
+      /** 品种搜索弹窗形态，移动端工作台传 fullscreen。 */
+      pickerPresentation?: 'dialog' | 'fullscreen'
     }>(),
     {
       aggregationSources: () => [],
@@ -182,6 +185,7 @@
       showWatchlistAction: true,
       showManageSources: true,
       variant: 'chip',
+      pickerPresentation: 'dialog',
     },
   )
 

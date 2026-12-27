@@ -12,11 +12,9 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import android.view.ViewGroup
-import android.view.WindowInsets
 import android.webkit.ConsoleMessage
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
@@ -30,6 +28,8 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.core.graphics.toColorInt
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
 import com.nebutra.kcq.web.ShellUrlPolicy
@@ -72,9 +72,9 @@ class MainActivity : ComponentActivity() {
             }
         webView = createWebView()
         root.addView(webView)
-        applySafeAreaPadding()
         setContentView(root)
         registerBackNavigation()
+        applySafeAreaPadding()
 
         if (savedInstanceState == null) {
             webView.loadUrl(entryUrl)
@@ -149,26 +149,23 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-    /** 把系统栏与刘海区域让出来，WebView 只绘制在安全内容区内。 */
+    /**
+     * 宿主独占安全区：把系统栏、刘海与键盘折算为 root padding，并消费掉原始 insets。
+     *
+     * WebView 只承载安全内容视口，不再收到系统 inset，页面里的 env(safe-area-inset-*) 保持为 0。
+     */
     private fun applySafeAreaPadding() {
-        root.setOnApplyWindowInsetsListener { view, windowInsets ->
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                val bars =
-                    windowInsets.getInsets(
-                        WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout(),
-                    )
-                view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-            } else {
-                @Suppress("DEPRECATION")
-                view.setPadding(
-                    windowInsets.systemWindowInsetLeft,
-                    windowInsets.systemWindowInsetTop,
-                    windowInsets.systemWindowInsetRight,
-                    windowInsets.systemWindowInsetBottom,
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view, windowInsets ->
+            val systemBarsAndCutout =
+                windowInsets.getInsets(
+                    WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
                 )
-            }
-            windowInsets
+            val ime = windowInsets.getInsets(WindowInsetsCompat.Type.ime())
+            val padding = resolveSafeAreaPadding(systemBarsAndCutout, ime.bottom)
+            view.setPadding(padding.left, padding.top, padding.right, padding.bottom)
+            WindowInsetsCompat.CONSUMED
         }
+        ViewCompat.requestApplyInsets(root)
     }
 
     /** 只放行同源本地资源；其它链接交给系统浏览器，避免 WebView 被导航到外部页面。 */

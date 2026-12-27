@@ -6,7 +6,8 @@
   <BaseModal
     :open="show"
     :title="dialogLabel"
-    size="md"
+    :size="presentation === 'fullscreen' ? undefined : 'md'"
+    :presentation="presentation"
     @update:open="!$event && emit('close')"
   >
     <template #tabs>
@@ -42,11 +43,14 @@
       searchAriaLabel?: string
       /** 是否显示数据源管理入口 */
       manageSources?: boolean
+      /** 弹窗形态；移动端由宿主传 fullscreen，与设置弹窗保持同一全屏约定 */
+      presentation?: 'dialog' | 'fullscreen'
     }>(),
     {
       searchPlaceholder: '搜索',
       searchAriaLabel: '搜索',
       manageSources: true,
+      presentation: 'dialog',
     },
   )
 

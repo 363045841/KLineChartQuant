@@ -21,6 +21,7 @@
         'base-modal--dragging': dragging,
         'base-modal--resizing': resizing,
         'base-modal--fullscreen': presentation === 'fullscreen',
+        'base-modal--sheet': presentation === 'sheet',
       }"
       :style="[modalStyle, dragStyle]"
       :aria-labelledby="labelledBy"
@@ -139,8 +140,8 @@
       body?: 'scroll' | 'form' | 'list' | 'fixed-form'
       /** locked 禁止用户触发关闭，explicit 保留关闭按钮与 Escape。 */
       dismiss?: 'auto' | 'explicit' | 'locked'
-      /** dialog 为居中浮层，fullscreen 为铺满视口的无圆角表面。 */
-      presentation?: 'dialog' | 'fullscreen'
+      /** dialog 为居中浮层，fullscreen 为铺满视口的无圆角表面，sheet 为贴底展开的分组面板。 */
+      presentation?: 'dialog' | 'fullscreen' | 'sheet'
       /** 无标题时的可访问名称。 */
       ariaLabel?: string
       /** 关闭按钮的可访问名称。 */
@@ -211,7 +212,7 @@
   const OVERLAY_PADDING = 'var(--klc-space-24, 24px)'
 
   const modalStyle = computed(() => {
-    if (props.presentation === 'fullscreen') return {}
+    if (props.presentation === 'fullscreen' || props.presentation === 'sheet') return {}
     return {
       '--base-modal-width': resolvedWidth.value,
       minWidth: props.minWidth
@@ -561,5 +562,26 @@
     margin: 0;
     border-radius: 0;
     box-shadow: none;
+  }
+
+  /* 贴底 sheet 复用同一高度链：滚动区由自身 max-height 约束，短菜单按内容收缩、长菜单内部滚动。 */
+  .base-modal--sheet {
+    --base-modal-sheet-max-height: min(70dvh, calc(var(--klc-space-160) * 3));
+
+    inset: auto 0 0 0;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    max-height: var(--base-modal-sheet-max-height);
+    margin: 0;
+    border-radius: var(--klc-radius-lg) var(--klc-radius-lg) 0 0;
+  }
+
+  @starting-style {
+    .base-modal--sheet[open] {
+      opacity: 0;
+      scale: none;
+      translate: 0 var(--klc-space-12);
+    }
   }
 </style>

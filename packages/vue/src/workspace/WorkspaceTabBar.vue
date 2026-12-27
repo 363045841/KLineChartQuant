@@ -6,12 +6,75 @@
   <header
     ref="bar"
     class="tab-bar"
-    :class="{ 'tab-bar--mac': desktop && platform === 'darwin', 'tab-bar--web': !desktop }"
+    :class="{
+      'tab-bar--mac': desktop && platform === 'darwin',
+      'tab-bar--web': !desktop,
+      'tab-bar--mobile': mobile,
+    }"
     :style="{ '--tab-accent': accent }"
     @dragover.prevent
     @drop="onDrop"
   >
-    <div ref="inner" class="tab-bar__inner">
+    <div v-if="mobile" class="tab-bar__mobile">
+      <div class="tab-bar__application-menu">
+        <slot name="application-menu">
+          <WorkspaceMenu />
+        </slot>
+      </div>
+      <button
+        ref="menuTrigger"
+        type="button"
+        class="tab-bar__mobile-trigger"
+        :aria-expanded="tabMenuOpen"
+        aria-haspopup="dialog"
+        @click="toggleTabMenu"
+      >
+        <SymbolAvatar
+          v-if="activeTab?.instrument"
+          :symbol="activeTab.instrument"
+          size="xs"
+          class="tab-bar__icon"
+        />
+        <span class="tab-bar__mobile-title">{{ activeTabTitle }}</span>
+        <IconChevronDown class="tab-bar__mobile-chevron" :size="16" aria-hidden="true" />
+      </button>
+      <MenuSurface
+        :open="tabMenuOpen"
+        :anchor="tabMenuAnchor"
+        label="工作区标签"
+        placement="bottom"
+        semantics="dialog"
+        :focus-on-open="false"
+        :groups="mobileMenuGroups"
+        :restore-focus-to="menuTrigger"
+        @update:open="setTabMenuOpen"
+        @select="onMobileMenuSelect"
+      >
+        <template #item="{ group, item, select }">
+          <button
+            type="button"
+            class="drop-menu__item-main"
+            :aria-pressed="group.id === 'tabs' ? item.id === activeTabId : undefined"
+            :disabled="item.disabled"
+            @click="select"
+          >
+            <IconPlus v-if="group.id === 'actions'" aria-hidden="true" />
+            <span>{{ item.label }}</span>
+          </button>
+        </template>
+        <template #item-action="{ group, item }">
+          <button
+            v-if="group.id === 'tabs' && tabs.length > 1"
+            type="button"
+            :aria-label="`关闭 ${item.label}`"
+            @click.stop="emit('close', item.id)"
+          >
+            <IconX aria-hidden="true" />
+          </button>
+        </template>
+      </MenuSurface>
+    </div>
+    <div v-else ref="inner" class="tab-bar__inner">
       <svg
         v-if="outlineWidth > 0"
         class="tab-bar__outline"
@@ -140,7 +203,11 @@
 
 <script setup lang="ts">
   import SymbolAvatar from '@vue-src/components/symbol/logo/SymbolAvatar.vue'
-  import { IconPlus, IconX } from '@vue-src/icons/index.js'
+  import type { DropMenuGroup, MenuAnchor } from '@vue-src/components/common/menu/dropMenuTypes.js'
+  import MenuSurface from '@vue-src/components/common/menu/MenuSurface.vue'
+  import { useDeviceEnvironment } from '@vue-src/composables/useDeviceEnvironment.js'
+  import { useOrProvideNavigationService } from '@vue-src/features/navigation/index.js'
+  import { IconChevronDown, IconPlus, IconX } from '@vue-src/icons/index.js'
   import {
     computed,
     nextTick,
@@ -158,6 +225,7 @@
   import type { WorkspaceTab } from './types.js'
 
   const blankTabTitle = tabLabelForSpec(null)
+  const MOBILE_CREATE_ITEM_ID = '__create-tab__'
 
   const props = withDefaults(
     defineProps<{
@@ -198,6 +266,70 @@
     toggleMaximize: []
     closeWindow: []
   }>()
+
+  const deviceEnvironment = useDeviceEnvironment()
+  const mobile = computed(
+    () => !props.desktop && deviceEnvironment.value.deviceType !== 'desktop',
+  )
+  const navigation = useOrProvideNavigationService()
+  const menuTrigger = useTemplateRef<HTMLButtonElement>('menuTrigger')
+  const activeTab = computed(() => props.tabs.find((tab) => tab.id === props.activeTabId))
+  const activeTabTitle = computed(() => activeTab.value?.title ?? blankTabTitle)
+  const tabMenuOpen = computed(() =>
+    navigation.layers.value.some((layer) => layer.kind === 'workspaceTabs'),
+  )
+  const tabMenuAnchor = computed<MenuAnchor | null>(() => {
+    const trigger = menuTrigger.value
+    if (!trigger || !tabMenuOpen.value) return null
+    return { kind: 'element', element: trigger }
+  })
+  const mobileMenuGroups = computed<ReadonlyArray<DropMenuGroup>>(() => [
+    {
+      id: 'tabs',
+      label: '',
+      items: props.tabs.map((tab) => ({
+        id: tab.id,
+        label: tab.title ?? blankTabTitle,
+        checked: tab.id === props.activeTabId,
+        selection: 'radio' as const,
+      })),
+    },
+    {
+      id: 'actions',
+      label: '',
+      items: [
+        {
+          id: MOBILE_CREATE_ITEM_ID,
+          label: '新建标签页',
+          disabled: !props.canCreate,
+        },
+      ],
+    },
+  ])
+
+  /** 打开/收起移动端标签下拉；菜单状态由统一导航层承载，系统返回键可逐级关闭。 */
+  function toggleTabMenu(): void {
+    if (tabMenuOpen.value) navigation.dismiss('workspaceTabs')
+    else navigation.push({ kind: 'workspaceTabs' })
+  }
+
+  /** MenuSurface 外部点击与 Escape 关闭时同步移除导航层。 */
+  function setTabMenuOpen(open: boolean): void {
+    if (open) {
+      if (!tabMenuOpen.value) navigation.push({ kind: 'workspaceTabs' })
+      return
+    }
+    if (tabMenuOpen.value) navigation.dismiss('workspaceTabs')
+  }
+
+  /** 下拉菜单选择：标签只切换，新建动作沿用桌面标签栏同一事件。 */
+  function onMobileMenuSelect(_groupId: string, itemId: string): void {
+    if (itemId === MOBILE_CREATE_ITEM_ID) {
+      emit('create')
+      return
+    }
+    emit('activate', itemId)
+  }
 
   interface TabDragSession {
     /** 本窗口正在拖的标签；外部拖入时为 null。 */
@@ -473,6 +605,7 @@
 
   // 脱窗后标签会先被移除，dragend 可能不再派发；卸载时兜底复位。
   onBeforeUnmount(() => {
+    if (tabMenuOpen.value) navigation.dismiss('workspaceTabs')
     endDrag()
     listObserver?.disconnect()
     outlineObserver?.disconnect()
@@ -604,6 +737,65 @@
     display: flex;
     align-items: center;
     justify-content: center;
+  }
+
+  /* 移动端标签栏：应用菜单 + 当前标签下拉，平铺标签与拖拽排序由桌面形态承载。 */
+  .tab-bar.tab-bar--mobile {
+    --tab-bar-height: var(--klc-density-touch);
+
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
+    border-block-end: 1px solid var(--klc-color-ui-border);
+  }
+
+  .tab-bar__mobile {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: var(--klc-space-4);
+    block-size: 100%;
+    padding-inline: var(--klc-space-8);
+    box-sizing: border-box;
+  }
+
+  .tab-bar__mobile .tab-bar__application-menu {
+    inline-size: calc(var(--klc-space-32) + var(--klc-space-4));
+    block-size: 100%;
+  }
+
+  .tab-bar__mobile-trigger {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: var(--klc-space-8);
+    min-inline-size: 0;
+    block-size: calc(var(--klc-space-32) + var(--klc-space-4));
+    padding: 0 var(--klc-space-8);
+    border: 1px solid var(--klc-color-ui-border);
+    border-radius: var(--klc-radius-md);
+    background: var(--klc-color-ui-surface);
+    color: var(--klc-color-ui-text);
+    font-size: var(--klc-text-14-font-size);
+    line-height: var(--klc-text-14-line-height);
+    cursor: pointer;
+  }
+
+  .tab-bar__mobile-title {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: start;
+  }
+
+  .tab-bar__mobile-chevron {
+    flex: none;
+    color: var(--klc-color-ui-muted);
+  }
+
+  .tab-bar__mobile-trigger .tab-bar__icon {
+    margin-right: 0;
   }
 
   /* Web 标签栏属于页面，不预留系统标题栏区域。 */

@@ -70,6 +70,21 @@ it('can focus the modal surface container instead of the first focusable control
   wrapper.unmount()
 })
 
+it('supports bottom sheet presentation on the same list body height contract', async () => {
+  const wrapper = mount(BaseModal, {
+    attachTo: document.body,
+    props: { open: true, body: 'list', presentation: 'sheet', ariaLabel: 'Sheet menu' },
+    slots: { default: () => h('div', { class: 'sheet-content' }, 'Items') },
+  })
+  await vi.waitFor(() => expect(dialog().open).toBe(true))
+  const element = dialog()
+  expect(element.classList.contains('base-modal--sheet')).toBe(true)
+  expect(element.getAttribute('aria-label')).toBe('Sheet menu')
+  expect(element.style.width).toBe('')
+  expect(element.querySelector('.base-body--list .sheet-content')).not.toBeNull()
+  wrapper.unmount()
+})
+
 it('renders footer action groups through the shared modal actions primitive', async () => {
   const wrapper = mount(BaseModal, {
     attachTo: document.body,

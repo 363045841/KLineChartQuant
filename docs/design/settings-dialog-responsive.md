@@ -23,7 +23,7 @@ type SettingsLayer =
 `useSettingsLayout` 是唯一布局模式所有者，按视口宽度派生 `compact | wide`；纯阈值函数 `resolveSettingsLayout` 独立可测。布局结果写入弹窗根的 `data-settings-layout`，CSS 只消费该属性，不在组件内散写断点：
 
 - `wide`：居中弹窗，左 Navigator、右详情区并排，宽屏 Navigator 根屏右侧派生目录默认页；
-- `compact`：`BaseModal` 使用正式的 `presentation="fullscreen"` 契约铺满视口并提供安全区；Navigator 与详情区使用同一 grid 区域切换显示，隐藏的一侧保持挂载并用 `inert` / `aria-hidden` 隔离，返回时保留 Navigator 的搜索与滚动位置。
+- `compact`：`BaseModal` 使用正式的 `presentation="fullscreen"` 契约铺满宿主交付的安全视口，不自行处理系统安全区；Navigator 与详情区使用同一 grid 区域切换显示，隐藏的一侧保持挂载并用 `inert` / `aria-hidden` 隔离，返回时保留 Navigator 的搜索与滚动位置。
 
 页面内部的 `SettingsDetailHeader` 继续由页面自己管理二级详情返回，外壳只管理 Navigator 与设置页面的层级。
 

@@ -1,0 +1,32 @@
+/* 移动端顶部图标动作按钮：与底部工具栏同形，只用设计 Token，不另立颜色/尺寸系统。 */
+.mobile-topbar-action {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: var(--klc-space-40);
+  block-size: var(--klc-space-40);
+  padding: 0;
+  border: 0;
+  border-radius: var(--klc-radius-md);
+  background: transparent;
+  color: var(--klc-color-ui-muted);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mobile-topbar-action:hover,
+.mobile-topbar-action:focus-visible {
+  background: var(--klc-color-ui-hover);
+  color: var(--klc-color-ui-text);
+}
+
+.mobile-topbar-action[aria-expanded='true'],
+.mobile-topbar-action[aria-pressed='true'] {
+  background: var(--klc-color-ui-selected);
+  color: var(--klc-color-ui-text);
+}
+
+.mobile-topbar-action:focus-visible {
+  outline: 2px solid var(--klc-color-ui-focus);
+  outline-offset: -2px;
+}

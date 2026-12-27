@@ -87,5 +87,14 @@ describe('createNavigationService', () => {
       'unexpected fields',
     )
     expect(() => parseNavigationLayers('not-an-array')).toThrow('kcqNavigation must be an array')
+    expect(() => parseNavigationLayers([{ kind: 'mobileMenu', menu: 'unknown' }])).toThrow(
+      'Unknown mobile menu',
+    )
+  })
+
+  it('round-trips the mobile menu layer with its menu id', () => {
+    expect(parseNavigationLayers([{ kind: 'mobileMenu', menu: 'drawings' }])).toEqual([
+      { kind: 'mobileMenu', menu: 'drawings' },
+    ])
   })
 })

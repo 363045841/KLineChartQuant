@@ -25,6 +25,18 @@ export function isKLineLevel(level: string): level is KLineLevel {
 }
 
 /**
+ * 把周期值转为用户可见标签；未知值原样返回，不静默替换默认周期。
+ *
+ * @param level 周期或数据视图值
+ * @returns 展示标签
+ */
+export function formatKLineLevelLabel(level: string): string {
+  const view = VIEW_LEVELS.find((item) => item.value === level)
+  if (view) return view.label
+  return isKLinePeriod(level) ? formatKLinePeriod(level) : level
+}
+
+/**
  * 生成菜单选项全集：固定展示视图、标准别名、当前能力声明与历史收藏的并集。
  *
  * 菜单可见项仍由 supportedLevels 过滤；并入标准别名与收藏只为让不支持项的收藏 chip 保留可恢复入口。

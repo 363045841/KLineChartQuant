@@ -7,7 +7,49 @@
     @keydown.alt.enter.prevent="multiGrid.toggleMaximize()"
   >
     <div class="chart-workspace">
+      <div v-if="mobileMenuVisible" class="mobile-top-toolbar">
+        <div v-if="slots['toolbar-start']" class="mobile-top-toolbar__host">
+          <slot name="toolbar-start" />
+        </div>
+        <div class="mobile-top-toolbar__context">
+          <SymbolSelector
+            :symbol="currentSymbol"
+            :selected-item="currentSymbolItem ?? undefined"
+            :symbols="symbolPool"
+            :search="searchSymbols"
+            :loading="symbolStatus === 'loading'"
+            :error="symbolStatus === 'error'"
+            :retrying="symbolRetrying"
+            :error-message="symbolErrorMessage || undefined"
+            :aggregation-sources="aggregationSources"
+            :enabled-source-names="enabledSourceNameSet"
+            :watchlist-keys="watchlistKeys"
+            picker-presentation="fullscreen"
+            @change="onSymbolChange"
+            @add-watchlist="addWatchlistItem"
+            @manage-sources="openSettings({ page: 'connections' })"
+          />
+          <button
+            type="button"
+            class="control-button mobile-top-toolbar__period"
+            :aria-expanded="periodSheetOpen"
+            aria-haspopup="dialog"
+            @click="togglePeriodSheet"
+          >
+            <span class="mobile-top-toolbar__period-label">{{ periodLabel }}</span>
+            <IconChevronDown :size="16" aria-hidden="true" />
+          </button>
+        </div>
+        <div class="mobile-top-toolbar__spacer"></div>
+        <div v-if="slots['mobile-topbar-actions']" class="mobile-top-toolbar__actions">
+          <slot name="mobile-topbar-actions" />
+        </div>
+        <div v-if="slots['toolbar-end']" class="mobile-top-toolbar__host">
+          <slot name="toolbar-end" />
+        </div>
+      </div>
       <TopToolbar
+        v-if="!mobileMenuVisible"
         :layout-controller="controller"
         :is-fullscreen="isFullscreen"
         @toggle-fullscreen="handleToggleFullscreen"
@@ -62,6 +104,7 @@
       <div v-if="layoutSaveError" role="alert">{{ layoutSaveError }}</div>
       <div ref="chartStageRef" class="chart-stage">
         <LeftToolbar
+          v-if="!mobileMenuVisible"
           :scripts-enabled="props.scriptsEnabled"
           :scripts-ready="scriptEditorSession.ready.value"
           :effective-settings="chartSettings"
@@ -72,10 +115,10 @@
           :continuous-drawing="continuousDrawing"
           :has-drawings="drawings.length > 0"
           :has-indicators="activeIndicators.length > 0"
-          :all-drawings-hidden="drawings.length > 0 && drawings.every((drawing) => !drawing.visible)"
+          :all-drawings-hidden="allDrawingsHidden"
           :global-drawing-locked="globalDrawingLock"
           :is-range-select-mode="isRangeSelectMode"
-          :hidden-tools="isTimeShareView ? ['magnifier'] : []"
+          :hidden-tools="hiddenDrawingTools"
           @select-tool="handleSelectTool"
           @set-magnet-mode="setMagnetMode"
           @set-continuous-drawing="setContinuousDrawing"
@@ -393,10 +436,63 @@
               @crosshair-move="onSecondaryCrosshairMove"
             />
           </div>
-          <RangePresetBar :controller="controller" :supported-periods="supportedPeriods" />
+          <RangePresetBar
+            v-if="!mobileMenuVisible"
+            :controller="controller"
+            :supported-periods="supportedPeriods"
+          />
         </div>
       </div>
+      <MobileMenuDock v-if="mobileMenuVisible" @settings="openSettingsFromMobileDock" />
+      <MobileMenuSheet
+        v-if="mobileMenuVisible"
+        :menus="mobileMenus"
+        @select="handleMobileMenuSelect"
+      />
     </div>
+    <MobilePeriodSheet
+      v-if="mobileMenuVisible"
+      :open="periodSheetOpen"
+      :level="kLineLevel"
+      :supported-levels="mobileSupportedLevels"
+      :adjust="kLineAdjust"
+      :supported-adjustments="mobileSupportedAdjustments"
+      :controller="controller"
+      :supported-periods="supportedPeriods"
+      @update:open="onPeriodSheetOpenChange"
+      @select-level="onPeriodLevelSelect"
+      @select-adjust="onPeriodAdjustSelect"
+    />
+    <MobileLayoutSheet
+      v-if="mobileMenuVisible"
+      :open="layoutSheetOpen"
+      :controller="controller"
+      @update:open="onLayoutSheetOpenChange"
+    />
+    <IndicatorTemplateMenu
+      v-if="mobileMenuVisible"
+      ref="mobileTemplateRef"
+      dialog-only
+      :controller="controller"
+      @toggle-indicator="onToggleIndicator"
+    />
+    <CompareSymbolSelector
+      v-if="mobileMenuVisible"
+      ref="mobileCompareRef"
+      dialog-only
+      picker-presentation="fullscreen"
+      :symbols="symbolPool"
+      :search="searchSymbols"
+      :selected="overlaySymbols"
+      :selected-items="overlaySymbolItems"
+      :comparison-colors="comparisonColorsMap"
+      :comparison-loading="comparisonLoading"
+      :aggregation-sources="aggregationSources"
+      :enabled-source-names="enabledSourceNameSet"
+      @add="onAddOverlaySymbol"
+      @remove="onRemoveOverlaySymbol"
+      @manage-sources="openSettings({ page: 'connections' })"
+    />
     <ExportProgressDialog :progress="exportingProgress" @close="exportingProgress = null" />
     <BatchStockDialog
       :show="batchStockOpen"
@@ -518,6 +614,7 @@
     isTimeShareDataView,
     type LegendOptions,
     type LegendTemplateContext,
+    MagnetMode,
     type SettingsPatch,
     TIME_SHARE_PERIOD,
   } from '@363045841yyt/klinechart-core/controllers'
@@ -577,6 +674,9 @@
   import ExportProgressDialog from '@vue-src/components/export/ExportProgressDialog.vue'
   import RangeSelectionExport from '@vue-src/components/export/RangeSelectionExport.vue'
   import IndicatorSelector from '@vue-src/components/indicator/IndicatorSelector.vue'
+  import IndicatorTemplateMenu from '@vue-src/components/indicator/template/impl/IndicatorTemplateMenu.vue'
+  import CompareSymbolSelector from '@vue-src/components/symbol/CompareSymbolSelector.vue'
+  import SymbolSelector from '@vue-src/components/symbol/SymbolSelector.vue'
   import ApplicationSettings from '@vue-src/components/settings/impl/ApplicationSettings.vue'
   import {
     hasSettingsHost,
@@ -587,7 +687,31 @@
     type NavigationLayerKind,
     useOrProvideNavigationService,
   } from '@vue-src/features/navigation/index.js'
+  import {
+    MOBILE_MENU_ACTION,
+    type MobileMenuId,
+    type MobileMenus,
+  } from '@vue-src/features/mobile-menu/types.js'
+  import MobileMenuDock from '@vue-src/features/mobile-menu/impl/MobileMenuDock.vue'
+  import MobileMenuSheet from '@vue-src/features/mobile-menu/impl/MobileMenuSheet.vue'
+  import {
+    buildMobileMenus,
+    isMobileDrawingToolId,
+    isMobileKLineShapeValue,
+    isMobileVolumeProfileValue,
+  } from '@vue-src/features/mobile-menu/impl/buildMobileMenus.js'
+  import MobileLayoutSheet from '@vue-src/features/multi-chart/MobileLayoutSheet.vue'
+  import MobilePeriodSheet from '@vue-src/features/mobile-toolbar/impl/MobilePeriodSheet.vue'
   import type { SettingsPageId, SettingsTarget } from '@vue-src/components/settings/types.js'
+  import {
+    formatKLineLevelLabel,
+    type KLineLevel,
+  } from '@vue-src/components/toolbar/kLineLevel.js'
+  import {
+    resolveSupportedKLineAdjustments,
+    resolveSupportedKLineLevels,
+  } from '@vue-src/components/toolbar/kLineOptions.js'
+  import { IconChevronDown } from '@vue-src/icons/index.js'
   import CanvasToolbarStack from './CanvasToolbarStack.vue'
 
   const ScriptEditorHost = defineAsyncComponent(
@@ -604,7 +728,10 @@
   import { useCanvasDrawingTemplates } from '@vue-src/composables/chart/useCanvasDrawingTemplates.js'
   import { useChartContextMenu } from '@vue-src/composables/chart/useChartContextMenu.js'
   import { useChartInteractionGate } from '@vue-src/composables/chart/useChartInteractionGate.js'
-  import { useChartScreenshot } from '@vue-src/composables/chart/useChartScreenshot.js'
+  import {
+    chartScreenshotActions,
+    useChartScreenshot,
+  } from '@vue-src/composables/chart/useChartScreenshot.js'
   import { useChartState } from '@vue-src/composables/chart/useChartState.js'
   import { useChartTheme } from '@vue-src/composables/chart/useChartTheme.js'
   import { useComparisonSymbols } from '@vue-src/composables/chart/useComparisonSymbols.js'
@@ -768,6 +895,7 @@
     'source-management'(): unknown
     'toolbar-start'(): unknown
     'toolbar-end'(): unknown
+    'mobile-topbar-actions'(): unknown
     legend(props: LegendSlotProps): unknown
     'kline-tooltip'(props: KlineTooltipSlotProps): unknown
   }>()
@@ -1029,6 +1157,8 @@
   const tooltipLayerRef = ref<HTMLDivElement | null>(null)
   const tooltipContentRef = ref<HTMLDivElement | null>(null)
   const indicatorSelectorRef = ref<InstanceType<typeof IndicatorSelector> | null>(null)
+  const mobileTemplateRef = ref<InstanceType<typeof IndicatorTemplateMenu> | null>(null)
+  const mobileCompareRef = ref<InstanceType<typeof CompareSymbolSelector> | null>(null)
 
   // ── Browser fullscreen ──
   const isFullscreen = ref(false)
@@ -1670,6 +1800,222 @@
   )
   const deviceEnvironment = useDeviceEnvironment()
   const isCoarsePointer = computed(() => deviceEnvironment.value.isCoarsePointer)
+  const mobileMenuVisible = computed(() => deviceEnvironment.value.deviceType !== 'desktop')
+  const hiddenDrawingTools = computed<readonly string[]>(() =>
+    isTimeShareView.value ? ['magnifier'] : [],
+  )
+  const allDrawingsHidden = computed(
+    () => drawings.value.length > 0 && drawings.value.every((drawing) => !drawing.visible),
+  )
+  const periodSheetOpen = computed(() => hasLayer('periodSheet'))
+  const layoutSheetOpen = computed(() => hasLayer('layoutSheet'))
+  const mobileSupportedLevels = computed(() =>
+    resolveSupportedKLineLevels(currentSymbolItem.value),
+  )
+  const mobileSupportedAdjustments = computed(() =>
+    resolveSupportedKLineAdjustments(currentSymbolItem.value),
+  )
+  const periodLabel = computed(() => formatKLineLevelLabel(kLineLevel.value))
+
+  const mobileMenus = computed<MobileMenus>(() =>
+    buildMobileMenus({
+      scriptsEnabled: props.scriptsEnabled,
+      scriptsAvailable: scriptsAvailable.value,
+      timeShare: isTimeShareView.value,
+      activeIndicatorCount: activeIndicators.value.length,
+      drawingToolId: drawingToolId.value,
+      rangeSelectMode: isRangeSelectMode.value,
+      magnetMode: magnetMode.value,
+      continuousDrawing: continuousDrawing.value,
+      drawingCount: drawings.value.length,
+      globalDrawingLock: globalDrawingLock.value,
+      allDrawingsHidden: allDrawingsHidden.value,
+      canUndo: canUndoDrawing.value,
+      canRedo: canRedoDrawing.value,
+      capturing: isCapturing.value,
+      fullscreen: isFullscreen.value,
+      comparisonCount: overlaySymbolItems.value.length,
+      hiddenDrawingTools: hiddenDrawingTools.value,
+      kLineShape: kLineShape.value,
+      volumeProfileMode: volumeProfileMode.value,
+      kLineShapeDisabled: kLineShapeDisabled.value,
+    }),
+  )
+
+  /** 收起移动菜单层；不存在时显式忽略重复关闭。 */
+  function closeMobileMenu(): void {
+    if (hasLayer('mobileMenu')) navigation.dismiss('mobileMenu')
+  }
+
+  /** 打开/收起移动端周期面板；只在统一导航层栈中维护开关。 */
+  function togglePeriodSheet(): void {
+    if (periodSheetOpen.value) {
+      navigation.dismiss('periodSheet')
+      return
+    }
+    navigation.push({ kind: 'periodSheet' })
+  }
+
+  /** 关闭移动端周期面板。 */
+  function closePeriodSheet(): void {
+    if (hasLayer('periodSheet')) navigation.dismiss('periodSheet')
+  }
+
+  /** 周期面板开关回调；外部点击/返回关闭时同步移除导航层。 */
+  function onPeriodSheetOpenChange(open: boolean): void {
+    if (!open) closePeriodSheet()
+  }
+
+  /** 周期选项变更；面板自身随后发出关闭事件。 */
+  function onPeriodLevelSelect(level: KLineLevel): void {
+    onKLineLevelChange(level)
+  }
+
+  /** 复权选项变更；面板自身随后发出关闭事件。 */
+  function onPeriodAdjustSelect(adjust: KLineAdjustment): void {
+    onKLineAdjustChange(adjust)
+  }
+
+  /** 关闭移动端同屏布局面板。 */
+  function closeLayoutSheet(): void {
+    if (hasLayer('layoutSheet')) navigation.dismiss('layoutSheet')
+  }
+
+  /** 布局面板开关回调；外部点击/返回关闭时同步移除导航层。 */
+  function onLayoutSheetOpenChange(open: boolean): void {
+    if (!open) closeLayoutSheet()
+  }
+
+  /** 从底部设置入口进入设置；菜单已打开时原位替换，避免返回时重新露出菜单。 */
+  function openSettingsFromMobileDock(): void {
+    if (hasLayer('mobileMenu')) {
+      navigation.replace({ kind: 'settings' })
+      return
+    }
+    openSettings()
+  }
+
+  /**
+   * 移动端底部菜单动作分发。
+   *
+   * 直接操作的图表动作先收起菜单再执行；会打开新导航层的动作原位替换菜单层，
+   * 避免 Android 返回键把用户带回已经选完的菜单。
+   */
+  function handleMobileMenuSelect(menu: MobileMenuId, itemId: string): void {
+    if (menu === 'indicators') {
+      if (itemId === MOBILE_MENU_ACTION.INDICATOR_SELECT) {
+        closeMobileMenu()
+        indicatorSelectorRef.value?.openMenu()
+        return
+      }
+      if (itemId === MOBILE_MENU_ACTION.INDICATOR_TEMPLATE) {
+        closeMobileMenu()
+        mobileTemplateRef.value?.open()
+        return
+      }
+      if (itemId === MOBILE_MENU_ACTION.SCRIPT_EDITOR) {
+        if (hasLayer('mobileMenu')) navigation.replace({ kind: 'scriptEditor' })
+        openBlankScriptEditor()
+        return
+      }
+      if (itemId === MOBILE_MENU_ACTION.INDICATOR_CLEAR) {
+        closeMobileMenu()
+        clearAllIndicators()
+      }
+      return
+    }
+
+    if (menu === 'drawings') {
+      if (itemId.startsWith(MOBILE_MENU_ACTION.DRAWING_TOOL_PREFIX)) {
+        const toolId = itemId.slice(MOBILE_MENU_ACTION.DRAWING_TOOL_PREFIX.length)
+        closeMobileMenu()
+        if (isMobileDrawingToolId(toolId)) handleSelectTool(toolId)
+        return
+      }
+      if (itemId.startsWith(MOBILE_MENU_ACTION.MAGNET_PREFIX)) {
+        const mode = itemId.slice(MOBILE_MENU_ACTION.MAGNET_PREFIX.length)
+        closeMobileMenu()
+        if (mode === MagnetMode.Strong || mode === MagnetMode.Weak || mode === MagnetMode.Off) {
+          setMagnetMode(mode)
+        }
+        return
+      }
+      closeMobileMenu()
+      if (itemId === MOBILE_MENU_ACTION.CONTINUOUS) {
+        setContinuousDrawing(!continuousDrawing.value)
+        return
+      }
+      if (itemId === MOBILE_MENU_ACTION.GLOBAL_LOCK) {
+        onSetGlobalDrawingLock(!globalDrawingLock.value)
+        return
+      }
+      if (itemId === MOBILE_MENU_ACTION.ALL_VISIBILITY) {
+        onSetAllDrawingsVisible(allDrawingsHidden.value)
+        return
+      }
+      if (itemId === MOBILE_MENU_ACTION.CLEAR_DRAWINGS) controller.value?.clearDrawings()
+      return
+    }
+
+    if (itemId === MOBILE_MENU_ACTION.COMPARE) {
+      closeMobileMenu()
+      mobileCompareRef.value?.open()
+      return
+    }
+    if (itemId === MOBILE_MENU_ACTION.LAYOUT) {
+      if (hasLayer('mobileMenu')) navigation.replace({ kind: 'layoutSheet' })
+      else navigation.push({ kind: 'layoutSheet' })
+      return
+    }
+    if (itemId.startsWith(MOBILE_MENU_ACTION.SHAPE_PREFIX)) {
+      const shape = itemId.slice(MOBILE_MENU_ACTION.SHAPE_PREFIX.length)
+      closeMobileMenu()
+      if (isMobileKLineShapeValue(shape)) onKLineShapeChange(shape)
+      return
+    }
+    if (itemId.startsWith(MOBILE_MENU_ACTION.PROFILE_PREFIX)) {
+      const mode = itemId.slice(MOBILE_MENU_ACTION.PROFILE_PREFIX.length)
+      closeMobileMenu()
+      if (isMobileVolumeProfileValue(mode)) onVolumeProfileModeChange(mode)
+      return
+    }
+    if (itemId === MOBILE_MENU_ACTION.FOOTPRINT) {
+      if (hasLayer('mobileMenu')) {
+        navigation.replace({ kind: 'settings' })
+        navigation.push({ kind: 'settings', target: { page: 'footprint' } })
+      } else {
+        openSettings({ page: 'footprint' })
+      }
+      return
+    }
+    if (itemId === MOBILE_MENU_ACTION.COMMAND_PALETTE) {
+      if (hasLayer('mobileMenu')) navigation.replace({ kind: 'commandPalette' })
+      else toggleCommandPalette()
+      return
+    }
+    closeMobileMenu()
+    if (itemId === MOBILE_MENU_ACTION.UNDO) {
+      controller.value?.undoDrawing()
+      return
+    }
+    if (itemId === MOBILE_MENU_ACTION.REDO) {
+      controller.value?.redoDrawing()
+      return
+    }
+    if (itemId === MOBILE_MENU_ACTION.SCREENSHOT_DOWNLOAD) {
+      void captureScreenshot(chartScreenshotActions.download)
+      return
+    }
+    if (itemId === MOBILE_MENU_ACTION.SCREENSHOT_COPY) {
+      void captureScreenshot(chartScreenshotActions.copy)
+      return
+    }
+    if (itemId === MOBILE_MENU_ACTION.FULLSCREEN) handleToggleFullscreen()
+  }
+
+  watch(mobileMenuVisible, (visible) => {
+    if (!visible) closeMobileMenu()
+  })
 
   /** 数据浮层是否启用；设置为“不显示”时隐藏内置与外部 tooltip */
   const isTooltipEnabled = computed(
@@ -2239,6 +2585,7 @@
 
   .chart-workspace {
     --chart-frame-radius: 8px;
+    position: relative;
     min-width: 0;
     flex: 1 1 auto;
     display: flex;
@@ -2248,6 +2595,62 @@
     /* 图表内部存在高 z-index 的叠加层，隔离为独立层叠上下文，
        避免它们越过自选股面板滑出动画（后者靠 DOM 顺序天然在上层）。 */
     isolation: isolate;
+  }
+
+  .mobile-top-toolbar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--klc-space-8);
+    box-sizing: border-box;
+    min-block-size: var(--klc-density-touch);
+    padding: var(--klc-space-4) var(--klc-space-8);
+    background: var(--klc-color-ui-surround-background);
+  }
+
+  .mobile-top-toolbar__host,
+  .mobile-top-toolbar__actions {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--klc-space-4);
+  }
+
+  .mobile-top-toolbar__context {
+    display: flex;
+    flex: 0 1 auto;
+    align-items: center;
+    gap: var(--klc-space-4);
+    min-inline-size: 0;
+  }
+
+  .mobile-top-toolbar__context :deep(.symbol-selector) {
+    min-inline-size: 0;
+  }
+
+  .mobile-top-toolbar__context :deep(.symbol-chip) {
+    max-inline-size: 38vw;
+  }
+
+  .mobile-top-toolbar__context :deep(.symbol-chip__code) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .mobile-top-toolbar__period {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: var(--klc-space-4);
+  }
+
+  .mobile-top-toolbar__period-label {
+    white-space: nowrap;
+  }
+
+  .mobile-top-toolbar__spacer {
+    flex: 1 1 auto;
   }
 
   .chart-stage {

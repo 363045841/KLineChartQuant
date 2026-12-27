@@ -7,6 +7,7 @@
     :width-storage="widthStorage"
     :side-storage="sideStorage"
     :rail-footer="railFooter"
+    :rail-hidden="mobileChrome"
     @rail-footer="openSettings()"
   >
     <template #chart>
@@ -23,7 +24,20 @@
         :scripts-enabled="scripts"
         @controller-ready="onControllerReady"
         @theme-change="emit('theme-change', $event)"
-      />
+      >
+        <template #mobile-topbar-actions>
+          <button
+            v-if="agentPanel"
+            type="button"
+            class="mobile-topbar-action"
+            :aria-label="agentPanel.label"
+            @click="togglePanel(agentPanel.id)"
+          >
+            <component :is="agentPanel.icon" :size="24" aria-hidden="true" />
+          </button>
+          <MobilePanelMenu :panels="menuPanels" />
+        </template>
+      </KlineChart>
     </template>
 
     <template v-if="agent" #panel-agent="{ side, close }">
@@ -56,6 +70,8 @@
 </template>
 
 <script setup lang="ts">
+  import '@vue-src/features/mobile-toolbar/impl/mobileTopbarAction.css'
+
   import type { ChartController } from '@363045841yyt/klinechart-core/controllers'
   import AlertPanel from '@vue-src/components/alert/AlertPanel.vue'
   import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
@@ -81,6 +97,7 @@
   import { useAggregationSources } from '../../composables/market/useAggregationSources.js'
   import { useMarketDataSourceCatalog } from '../../composables/market/useMarketDataSourceCatalog.js'
   import { useAppRuntime } from '../../composables/runtime/useAppRuntime.js'
+  import { useDeviceEnvironment } from '../../composables/useDeviceEnvironment.js'
   import { switchChartSymbol } from '../../composables/symbol/chartSymbolSwitch.js'
   import { createInstrumentSearch } from '../../composables/symbol/createInstrumentSearch.js'
   import type { SearchableSymbol } from '../../composables/symbol/useSymbolSearch.js'
@@ -91,9 +108,11 @@
     createSidePanelSideStorage,
     createSidePanelWidthStorage,
   } from '../../features/side-panel/impl/side-panel-storage.js'
+  import { toggleSidePanel } from '../../features/side-panel/impl/sidePanelNavigation.js'
   import SidePanelShell from '../../features/side-panel/SidePanelShell.vue'
   import type { SidePanelDefinition } from '../../features/side-panel/types.js'
   import type { KlineWorkbenchProps } from '../types.js'
+  import MobilePanelMenu from './MobilePanelMenu.vue'
   import { provideWorkbenchAgentSettings } from './provideWorkbenchAgentSettings.js'
   import { useWorkbenchMarket } from './useWorkbenchMarket.js'
 
@@ -123,6 +142,11 @@
     { id: OBJECT_TREE_PANEL_ID, label: '对象树', icon: IconStack2 },
   ])
   const initialPanel = props.agent && props.initialAgentPanelOpen ? AGENT_PANEL_ID : null
+  /** 顶部独立 Agent 入口与聚合菜单其余面板分组，避免 Agent 在菜单里重复出现。 */
+  const agentPanel = computed(() => panels.value.find((panel) => panel.id === AGENT_PANEL_ID))
+  const menuPanels = computed(() =>
+    panels.value.filter((panel) => panel.id !== AGENT_PANEL_ID),
+  )
 
   const controller = shallowRef<ChartController | null>(null)
   const navigation = provideNavigationService()
@@ -137,7 +161,17 @@
       () => controller.value,
       () => props.agentContextActive,
     )
-  const railFooter = { label: '设置', icon: IconSettings } as const
+  const deviceEnvironment = useDeviceEnvironment()
+  const mobileChrome = computed(() => deviceEnvironment.value.deviceType !== 'desktop')
+  /** 移动端设置入口统一由底部工具栏承载，右侧栏只保留桌面入口，避免重复按钮。 */
+  const railFooter = computed(() =>
+    mobileChrome.value ? undefined : ({ label: '设置', icon: IconSettings } as const),
+  )
+
+  /** 顶部 Agent 按钮与面板聚合菜单共用侧栏同一份导航层切换逻辑。 */
+  function togglePanel(panelId: string): void {
+    toggleSidePanel(navigation, panelId)
+  }
   // 命令表由工作台创建：图表与侧栏面板共用同一份，快捷键作用域仍绑定图表根元素。
   provideChartCommands()
   const WorkbenchAgent = defineAsyncComponent(() => import('./WorkbenchAgent.vue'))

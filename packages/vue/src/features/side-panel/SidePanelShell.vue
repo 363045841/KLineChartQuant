@@ -7,6 +7,7 @@
       'side-panel-shell--open': activePanel !== null,
       'side-panel-shell--left': side === 'left',
       'side-panel-shell--compact': compact,
+      'side-panel-shell--rail-hidden': railHidden,
       'side-panel-shell--resizing': resizing,
       'side-panel-shell--resize-ready': resizeReady,
     }"
@@ -48,6 +49,7 @@
     </aside>
 
     <nav
+      v-if="!railHidden"
       class="side-panel-shell__rail"
       aria-label="侧边菜单"
       @pointerover="onRailPointerOver"
@@ -116,6 +118,10 @@
   } from '@vue-src/icons/index.js'
   import type { Component } from 'vue'
   import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+  import {
+    activeSidePanelId,
+    toggleSidePanel,
+  } from './impl/sidePanelNavigation.js'
   import { useOrProvideNavigationService } from '@vue-src/features/navigation/index.js'
   import { useSlidingHighlight } from '../../composables/ui/useSlidingHighlight.js'
   import type {
@@ -145,8 +151,16 @@
       sideStorage?: SidePanelSideStorage
       /** 侧栏底部的独立动作（不参与面板互斥），例如“设置”。 */
       railFooter?: { readonly label: string; readonly icon: Component }
+      /** 移动端由顶部菜单驱动面板时隐藏常驻侧栏，让面板覆盖图表。 */
+      railHidden?: boolean
     }>(),
-    { initialPanel: null, widthStorage: undefined, sideStorage: undefined, railFooter: undefined },
+    {
+      initialPanel: null,
+      widthStorage: undefined,
+      sideStorage: undefined,
+      railFooter: undefined,
+      railHidden: false,
+    },
   )
 
   const emit = defineEmits<{ (e: 'railFooter'): void }>()
@@ -156,14 +170,9 @@
   const railHighlight = ref<InstanceType<typeof SlidingHighlight> | null>(null)
   const navigation = useOrProvideNavigationService()
   /** 当前面板由导航层栈中的 panel 层派生，避免组件持有第二份开合状态。 */
-  const activePanel = computed<string | null>(() => {
-    const layers = navigation.layers.value
-    for (let index = layers.length - 1; index >= 0; index -= 1) {
-      const layer = layers[index]
-      if (layer?.kind === 'panel') return layer.panelId
-    }
-    return null
-  })
+  const activePanel = computed<string | null>(() =>
+    activeSidePanelId(navigation.layers.value),
+  )
   // 面板内容首次展开才挂载；之后只切换可见性，草稿与滚动位置不丢。
   const mountedPanels = shallowRef<ReadonlyArray<SidePanelDefinition>>([])
   const side = ref<SidePanelSide>('right')
@@ -189,13 +198,7 @@
 
   /** 在打开的菜单项与收起之间切换；同一项再次点击即收起面板。 */
   function togglePanel(id: string): void {
-    if (activePanel.value === id) {
-      closePanel()
-      return
-    }
-    const top = navigation.layers.value.at(-1)
-    if (top?.kind === 'panel') navigation.replace({ kind: 'panel', panelId: id })
-    else navigation.push({ kind: 'panel', panelId: id })
+    toggleSidePanel(navigation, id)
   }
 
   /** 关闭面板；导航服务会同时移除此层之上的浮层，保留内容挂载状态。 */
@@ -563,5 +566,48 @@
     right: auto;
     left: var(--side-panel-rail-width);
     box-shadow: 12px 0 32px var(--klc-color-agent-panel-shadow);
+  }
+
+  /* 移动端顶部菜单替代常驻侧栏：隐藏轨道，面板覆盖图表可用区域。 */
+  .side-panel-shell--rail-hidden {
+    --side-panel-rail-width: 0px;
+
+    grid-template-columns: minmax(0, 1fr) var(--side-panel-track);
+  }
+
+  .side-panel-shell--rail-hidden.side-panel-shell--left {
+    grid-template-columns: var(--side-panel-track) minmax(0, 1fr);
+  }
+
+  .side-panel-shell--rail-hidden .side-panel-shell__chart {
+    grid-column: 1;
+  }
+
+  .side-panel-shell--rail-hidden.side-panel-shell--left .side-panel-shell__chart {
+    grid-column: 2;
+  }
+
+  .side-panel-shell--rail-hidden.side-panel-shell--left .side-panel-shell__panel {
+    grid-column: 1;
+  }
+
+  .side-panel-shell--rail-hidden .side-panel-shell__rail {
+    display: none;
+  }
+
+  .side-panel-shell--rail-hidden.side-panel-shell--compact .side-panel-shell__backdrop,
+  .side-panel-shell--rail-hidden.side-panel-shell--compact.side-panel-shell--left
+    .side-panel-shell__backdrop {
+    inset: 0;
+  }
+
+  .side-panel-shell--rail-hidden.side-panel-shell--compact .side-panel-shell__panel,
+  .side-panel-shell--rail-hidden.side-panel-shell--compact.side-panel-shell--left
+    .side-panel-shell__panel {
+    right: 0;
+    left: 0;
+    width: 100%;
+    min-width: 0;
+    box-shadow: none;
   }
 </style>

@@ -199,6 +199,12 @@ export const IconSun = requireKlcIconComponent('sun')
 export const IconMoon = requireKlcIconComponent('moon')
 export const IconDeviceDesktop = requireKlcIconComponent('device-desktop')
 
+// ── 底部菜单：无文字图标栏 ──────────────────────────────────────────────
+export const IconDockIndicators = requireKlcIconComponent('dock-indicators')
+export const IconDockDrawings = requireKlcIconComponent('dock-drawings')
+export const IconDockMore = requireKlcIconComponent('dock-more')
+export const IconDockSettings = requireKlcIconComponent('dock-settings')
+
 // ── 设置导航 ────────────────────────────────────────────────────────────
 export const IconDataSource = requireKlcIconComponent('data-source')
 export const IconCache = requireKlcIconComponent('cache')

@@ -1,6 +1,7 @@
 <!-- 指标模板菜单：工具栏独立入口，弹层分「指标」与「模板」两个页签。 -->
 <template>
-  <div class="indicator-template">
+  <div class="indicator-template" :class="{ 'indicator-template--dialog-only': dialogOnly }">
+    <template v-if="!dialogOnly">
     <ControlTrigger label="指标" @click="emit('toggleIndicator')">
       <IconTablerMathFunction class="indicator-template__icon" aria-hidden="true" />
       <span>指标</span>
@@ -19,6 +20,7 @@
         <IconBookmark aria-hidden="true" />
       </button>
     </BaseTooltip>
+    </template>
 
     <BaseModal body="list"
       :open="open"
@@ -241,6 +243,8 @@
 
   const props = defineProps<{
     controller?: IndicatorTemplatesController | null
+    /** 仅渲染模板弹层，供移动端顶部菜单等外部入口复用同一份弹层与状态。 */
+    dialogOnly?: boolean
   }>()
   const emit = defineEmits<{ toggleIndicator: [] }>()
 
@@ -299,14 +303,19 @@
   watch(recentTemplates, () => hideIndicatorHighlight())
   watch(visibleTemplates, () => hideTemplateHighlight())
 
+  /** 打开弹层并刷新当前模板与指标。 */
+  function openMenu(): void {
+    open.value = true
+    void refresh()
+  }
+
   /** 打开或关闭弹层；打开时读取真实归档。 */
   function toggle(): void {
     if (open.value) {
       close()
       return
     }
-    open.value = true
-    void refresh()
+    openMenu()
   }
 
   /** 关闭弹层，复位页签与搜索词，并把焦点还给触发按钮。 */
@@ -368,7 +377,7 @@
     closeRename()
   })
 
-  defineExpose({ toggle, close })
+  defineExpose({ toggle, close, open: openMenu })
 </script>
 
 
@@ -377,6 +386,10 @@
     display: flex;
     align-items: center;
     gap: var(--klc-space-4, 4px);
+  }
+
+  .indicator-template--dialog-only {
+    display: contents;
   }
 
   .indicator-template__icon {

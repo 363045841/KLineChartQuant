@@ -5,6 +5,7 @@
  */
 import type { InjectionKey, Ref } from 'vue'
 import type { SettingsPageId, SettingsTarget } from '@vue-src/components/settings/types.js'
+import type { MobileMenuId } from '@vue-src/features/mobile-menu/types.js'
 
 /** 可返回界面层的种类与完整载荷映射；新增层只扩展这里。 */
 export interface NavigationLayerMap {
@@ -18,6 +19,14 @@ export interface NavigationLayerMap {
   commandPalette: void
   /** 脚本编辑器弹窗。 */
   scriptEditor: void
+  /** 移动端周期面板。 */
+  periodSheet: void
+  /** 移动端同屏布局面板。 */
+  layoutSheet: void
+  /** 移动端工作区标签下拉菜单。 */
+  workspaceTabs: void
+  /** 移动端底部菜单展开面板；menu 标识当前展示的分组菜单。 */
+  mobileMenu: { readonly menu: MobileMenuId }
   /** 批量股票设置弹窗。 */
   batchStock: void
   /** 单个图元设置弹窗。 */

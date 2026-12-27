@@ -33,10 +33,13 @@ APK 输出路径：`android/app/build/outputs/apk/debug/app-debug.apk`。
 
 Android 的 `versionName` 直接读取主包 `packages/vue/package.json` 的 `version`，`versionCode` 由该语义化版本自动推导，不单独维护移动端版本号。
 
+安全区由 Android 宿主独占：外壳把系统栏、刘海与键盘折算为 WebView 内容视口的 padding 并消费原始 insets，Web 业务 UI 不再读取 `env(safe-area-inset-*)`。设计约定见 `docs/design/mobile-safe-area.md`。
+
 ## 结构
 
 - `android/`：Gradle 工程（单 `:app` 模块）
 - `android/app/src/main/java/com/nebutra/kcq/MainActivity.kt`：WebView 宿主入口
+- `android/app/src/main/java/com/nebutra/kcq/SafeAreaPolicy.kt`：系统栏、刘海与键盘的安全区策略
 - `android/app/src/main/java/com/nebutra/kcq/web/ShellUrlPolicy.kt`：本地来源与外部链接判定
 - `android/app/src/main/assets/web/`：同步生成的 Vue 产物（不提交）
 - `scripts/sync-web.mjs`：同步 `packages/vue/preview/dist`

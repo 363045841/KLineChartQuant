@@ -6,10 +6,10 @@
   --search-field-border-color: transparent;
   --search-field-focus-border-color: transparent;
   --settings-navigator-gutter: var(--klc-space-8);
-  --settings-navigator-inline-inset: var(--klc-space-12);
-  --settings-navigator-link-block-size: var(--klc-density-default);
-  --settings-navigator-item-font-size: var(--klc-text-12-font-size);
-  --settings-navigator-item-line-height: var(--klc-text-12-line-height);
+  --navigator-item-inline-inset: var(--klc-space-12);
+  --navigator-item-block-size: var(--klc-density-default);
+  --navigator-item-font-size: var(--klc-text-12-font-size);
+  --navigator-item-line-height: var(--klc-text-12-line-height);
   --settings-detail-footer-padding-block-end: var(--klc-space-8);
   /* 宽屏保留有限控件槽位，避免设置控件贴到过宽页面的最右侧。 */
   --settings-control-slot-inline-size: calc(var(--klc-space-160) + var(--klc-space-40));
@@ -23,9 +23,9 @@
   --base-modal-content-inset: var(--klc-space-12);
   --search-field-height: calc(var(--klc-space-40) + var(--klc-space-4));
   --settings-navigator-gutter: var(--klc-space-12);
-  --settings-navigator-link-block-size: calc(var(--klc-space-40) + var(--klc-space-4));
-  --settings-navigator-item-font-size: var(--klc-text-14-font-size);
-  --settings-navigator-item-line-height: var(--klc-text-14-line-height);
+  --navigator-item-block-size: calc(var(--klc-space-40) + var(--klc-space-4));
+  --navigator-item-font-size: var(--klc-text-14-font-size);
+  --navigator-item-line-height: var(--klc-text-14-line-height);
   --settings-detail-footer-padding-block-end: var(--klc-space-12);
   /* compact 下控件槽位占满剩余列，控件右侧对齐内容安全区。 */
   --settings-control-slot-inline-size: 100%;
@@ -111,15 +111,10 @@
   pointer-events: none;
 }
 
-.settings-dialog[data-settings-layout="compact"] .settings-dialog__root {
-  padding-block: env(safe-area-inset-top, 0px) env(safe-area-inset-bottom, 0px);
-}
-
 .settings-dialog[data-settings-layout="compact"] .settings-dialog__header {
   --settings-dialog-header-action-size: calc(var(--klc-space-40) + var(--klc-space-4));
 
-  padding: var(--klc-space-4) max(var(--klc-space-8), env(safe-area-inset-right, 0px))
-    var(--klc-space-4) max(var(--klc-space-8), env(safe-area-inset-left, 0px));
+  padding: var(--klc-space-4) var(--klc-space-8);
   min-block-size: calc(var(--klc-space-40) + var(--klc-space-4));
 }
 
