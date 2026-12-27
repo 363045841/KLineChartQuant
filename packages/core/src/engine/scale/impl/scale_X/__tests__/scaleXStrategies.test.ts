@@ -247,4 +247,41 @@ describe('最新端定位', () => {
       Math.max(0, fiveDaySnapshot.contentWidth - fiveDaySnapshot.viewportWidth),
     )
   })
+
+  it('最新端离屏时才标记可回到最新，固定分时始终不可回到最新', () => {
+    const strategy = SCALE_X_STRATEGIES[ChartDataViewId.KLine]
+    const base = input({ view: ChartDataViewId.KLine, width: 600, data: bars(200), dataLength: 200 })
+    const atStart = strategy.project(base)
+    expect(strategy.canScrollToLatest(atStart)).toBe(true)
+    const latest = strategy.latest(atStart)!
+    expect(strategy.canScrollToLatest(strategy.project({ ...base, scroll: latest }))).toBe(false)
+
+    const single = SCALE_X_STRATEGIES[ChartDataViewId.TimeShare]
+    const singleSnapshot = single.project(
+      input({
+        view: ChartDataViewId.TimeShare,
+        data: timeSharePoints(10),
+        dataLength: 10,
+        marketSession: ASHARE_MARKET_SESSION,
+      }),
+    )
+    expect(single.canScrollToLatest(singleSnapshot)).toBe(false)
+
+    const fiveDay = SCALE_X_STRATEGIES[ChartDataViewId.FiveDayTimeShare]
+    const fiveDayBase = input({
+      view: ChartDataViewId.FiveDayTimeShare,
+      data: timeSharePoints(2),
+      dataLength: 2,
+      marketSession: ASHARE_MARKET_SESSION,
+      timeShareRange: fiveDayRange(),
+      sessionSlotWidth: 2,
+    })
+    const fiveDayOffscreen = fiveDay.project(fiveDayBase)
+    expect(fiveDayOffscreen.contentWidth).toBeGreaterThan(fiveDayOffscreen.viewportWidth)
+    expect(fiveDay.canScrollToLatest(fiveDayOffscreen)).toBe(true)
+    const fiveDayLatest = fiveDay.latest(fiveDayOffscreen)!
+    expect(
+      fiveDay.canScrollToLatest(fiveDay.project({ ...fiveDayBase, scroll: fiveDayLatest })),
+    ).toBe(false)
+  })
 })

@@ -38,8 +38,8 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 26px;
-    height: 26px;
+    width: var(--chart-command-button-size, 26px);
+    height: var(--chart-command-button-size, 26px);
     padding: 0;
     border: 0;
     border-radius: var(--klc-radius-xs);

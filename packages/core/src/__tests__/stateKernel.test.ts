@@ -182,5 +182,11 @@ describe('viewportState', () => {
     const latest = viewport.readonly.latestScroll.peek()
     expect(latest).not.toBeNull()
     expect(viewport.readonly.visibleRange()?.end).toBeGreaterThanOrEqual(200)
+    expect(viewport.readonly.canScrollToLatest()).toBe(false)
+
+    viewport.commands.setSlots(0, 20)
+    expect(viewport.readonly.canScrollToLatest()).toBe(true)
+    viewport.commands.followLatest(20)
+    expect(viewport.readonly.canScrollToLatest()).toBe(false)
   })
 })

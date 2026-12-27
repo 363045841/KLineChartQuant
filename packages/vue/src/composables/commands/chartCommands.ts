@@ -10,6 +10,7 @@ import {
   IconCamera as IconTablerCamera,
   IconChevronLeft as IconTablerChevronLeft,
   IconChevronRight as IconTablerChevronRight,
+  IconChevronsRight as IconTablerChevronsRight,
   IconClipboard as IconTablerClipboard,
   IconCommand as IconTablerCommand,
   IconCopy as IconTablerCopy,
@@ -37,6 +38,7 @@ export const CHART_COMMAND_ICONS: Readonly<Record<string, Component>> = {
   'view.zoomOut': IconTablerMinus,
   'view.moveLeft': IconTablerChevronLeft,
   'view.moveRight': IconTablerChevronRight,
+  'view.scrollToLatest': IconTablerChevronsRight,
   'view.reset': IconTablerRefresh,
   'view.fullscreen': IconTablerMaximize,
 }
@@ -47,6 +49,8 @@ export type ChartCommandController = Pick<
   | 'zoomIn'
   | 'zoomOut'
   | 'scrollByBars'
+  | 'canScrollToLatest'
+  | 'scrollToRight'
   | 'resetChart'
   | 'canUndoDrawing'
   | 'undoDrawing'
@@ -148,6 +152,14 @@ export function createChartCommands(host: ChartCommandHost): CommandDef[] {
       shortcut: 'ArrowRight',
       when: () => controller() !== null,
       run: () => controller()?.scrollByBars(1),
+    },
+    {
+      id: 'view.scrollToLatest',
+      group: 'view',
+      title: { zh: '回到最新', en: 'Scroll to latest' },
+      keywords: ['latest', 'realtime', '回到最新', '最新'],
+      when: () => controller()?.canScrollToLatest.peek() === true,
+      run: () => controller()?.scrollToRight(),
     },
     {
       id: 'view.reset',

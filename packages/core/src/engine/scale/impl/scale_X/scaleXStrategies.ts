@@ -233,6 +233,22 @@ function latestSessions(view: ScaleXSnapshot): number {
   return Math.max(0, view.contentWidth - view.viewportWidth)
 }
 
+/** 最新 K 线右缘越过视口右侧时，才需要“回到最新”入口。 */
+function canScrollToLatestBars(view: ScaleXSnapshot): boolean {
+  const lastBarEnd = view.seriesWidth + view.kGap
+  return lastBarEnd - view.scroll > view.viewportWidth
+}
+
+/** 分时最新端离开视口右侧时才需要回到最新；固定视图永远不需要。 */
+function canScrollToLatestSessions(view: ScaleXSnapshot): boolean {
+  return view.contentWidth - view.scroll > view.viewportWidth
+}
+
+/** 固定单日分时没有可滚动的最新端。 */
+function canScrollToLatestFixed(): boolean {
+  return false
+}
+
 const bars: ScaleXStrategy = {
   requiresMarketSession: KLINE_DEFINITION.requiresMarketSession,
   capabilities: KLINE_DEFINITION.capabilities,
@@ -240,6 +256,7 @@ const bars: ScaleXStrategy = {
   zoomInput: zoomBars,
   navigate: navigateBars,
   latest: latestBars,
+  canScrollToLatest: canScrollToLatestBars,
 }
 const single: ScaleXStrategy = {
   requiresMarketSession: TIMESHARE_DEFINITION.requiresMarketSession,
@@ -248,6 +265,7 @@ const single: ScaleXStrategy = {
   zoomInput: (input) => input,
   navigate: navigateFixed,
   latest: () => null,
+  canScrollToLatest: canScrollToLatestFixed,
 }
 const multiple: ScaleXStrategy = {
   requiresMarketSession: FIVE_DAY_DEFINITION.requiresMarketSession,
@@ -256,6 +274,7 @@ const multiple: ScaleXStrategy = {
   zoomInput: zoomSessions,
   navigate: navigateSessions,
   latest: latestSessions,
+  canScrollToLatest: canScrollToLatestSessions,
 }
 
 /** 唯一的视图策略选择点，新增视图必须完整实现同一契约。 */

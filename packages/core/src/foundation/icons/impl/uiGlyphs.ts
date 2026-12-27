@@ -44,6 +44,10 @@ export const KLC_UI_ICON_SPECS: readonly KlcIconSpec[] = [
   ui('navigation', 'chevron-right', '下一项', [
     p('M6.8 4.5L11.3 9L6.8 13.5', { strokeTone: 'cyan', join: 'round', fx: 'arrow-r' }),
   ]),
+  ui('navigation', 'chevrons-right', '回到最新', [
+    p('M4.4 4.5L8.9 9L4.4 13.5', { strokeTone: 'cyan', join: 'round', fx: 'arrow-r' }),
+    p('M9.1 4.5L13.6 9L9.1 13.5', { strokeTone: 'cyan', join: 'round', fx: 'arrow-r' }),
+  ]),
   ui('navigation', 'arrow-left', '向左移动', [
     g('arrow-l', [
       l(14.5, 9, 3.8, 9, { strokeTone: 'blue' }),

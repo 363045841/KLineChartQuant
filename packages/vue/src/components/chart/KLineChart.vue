@@ -149,18 +149,31 @@
                 'is-grid-focused':
                   multiGrid.paneCount.value > 1 && multiGrid.activeCellId.value === 'cell-0',
               }"
-              :style="[{ '--chart-plot-bottom': `${timeAxisHeight}px` }, primaryGridStyle]"
+              :style="[
+                {
+                  '--chart-plot-bottom': `${timeAxisHeight}px`,
+                  '--chart-plot-right': `${axisHostWidth}px`,
+                },
+                primaryGridStyle,
+              ]"
               @pointerdown="multiGrid.focusCell('cell-0')"
               @pointerleave="multiGrid.broadcastCrosshair('cell-0', null)"
             >
             <ChartNavigation
-              v-if="hasPrimarySymbol"
+              v-if="hasPrimarySymbol && !mobileMenuVisible"
               :controller="controller"
               :busy="chartInteractionBusy"
               :style="{
                 bottom: 'var(--chart-plot-bottom)',
                 '--chart-nav-offset-x': `${navOffsetX}px`,
               }"
+            />
+            <ChartScrollToLatest
+              v-if="hasPrimarySymbol"
+              :controller="controller"
+              :host="chartMainRef"
+              :busy="chartInteractionBusy"
+              :pointer-reveal="!mobileMenuVisible"
             />
             <MenuSurface
               v-bind="chartMenu.bindings.value"
@@ -649,6 +662,7 @@
     watch,
   } from 'vue'
   import ChartNavigation from './ChartNavigation.vue'
+  import ChartScrollToLatest from './ChartScrollToLatest.vue'
   import RangePresetBar from './RangePresetBar.vue'
   import SecondaryChartPane from './SecondaryChartPane.vue'
 

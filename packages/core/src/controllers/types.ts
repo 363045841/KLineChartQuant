@@ -430,6 +430,8 @@ export interface ChartController
   readonly agent: ChartAgentController
   // ---- Signals ----
   readonly viewport: ReadonlySignal<ChartViewport | null>
+  /** 最新 K 线已离开可见区域，可回到最新。 */
+  readonly canScrollToLatest: ReadonlySignal<boolean>
   /** 绘制完成后发布的帧几何；覆盖物必须使用它的投影，不能拼接实时状态。 */
   readonly frameGeometry: ReadonlySignal<
     import('../engine/frame/types.js').ChartFrameGeometry | null

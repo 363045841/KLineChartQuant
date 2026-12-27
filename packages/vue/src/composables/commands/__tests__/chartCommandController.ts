@@ -12,6 +12,8 @@ export function createChartCommandController() {
     zoomIn: vi.fn(),
     zoomOut: vi.fn(),
     scrollByBars: vi.fn(),
+    canScrollToLatest: createSignal(false),
+    scrollToRight: vi.fn(),
     resetChart: vi.fn(),
     canUndoDrawing: createSignal(false),
     undoDrawing: vi.fn(),

@@ -190,6 +190,7 @@ export async function createChartController(opts: ChartMountOptions): Promise<Ch
   }
 
   const viewport = computed(() => mapViewportState(chart.viewport()))
+  const canScrollToLatest: ReadonlySignal<boolean> = chart.canScrollToLatest
   const indicators = computed(() => chart.indicators.instances())
   const subPanes = computed(() => chart.indicators.subPanes())
   const themeSignal: ReadonlySignal<'light' | 'dark'> = chart.theme.effective
@@ -427,6 +428,7 @@ export async function createChartController(opts: ChartMountOptions): Promise<Ch
       if (!isDisposed()) chart.setFavoriteIndicator(indicatorId, favorite)
     },
     viewport,
+    canScrollToLatest,
     rightAxisEffectiveWidth: chart.rightAxisEffectiveWidth,
     leftAxisEffectiveWidth: chart.leftAxisEffectiveWidth,
     data: chart.data,
