@@ -17,6 +17,7 @@
     "packages/script/src/quickjs/runtime/ta.ts",
     "packages/script/src/quickjs/runtime/pivot.ts",
     "packages/script/src/quickjs/runtime/plotKind.ts",
+    "packages/script/src/quickjs/runtime/state.ts",
     "packages/script/src/quickjs/runtime/time.ts",
     "bench/src/main.ts",
     "bench/src/primitives.ts",
