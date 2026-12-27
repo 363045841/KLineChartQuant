@@ -364,14 +364,11 @@ export function createLegendDomRenderer(
     if (data.actions.length) addActions(document, row, execute)
   }
 
-  /** 写入行几何与加载态；maxWidth 预留按钮区宽度。 */
+  /** 写入行几何与加载态；文本宽度只取决于面板可用宽度，操作浮层不参与排版。 */
   function syncGeometry(row: MountedRow, data: LegendRow): void {
-    const actionWidth = data.actions.length
-      ? data.actions.length * ACTION_BUTTON_STEP_PX + ACTION_FRAME_PADDING_PX
-      : 0
     applyStyle(row.element.style, 'left', `${data.x}px`)
     applyStyle(row.element.style, 'top', `${data.y}px`)
-    applyStyle(row.element.style, 'maxWidth', `${Math.max(0, data.maxWidth - actionWidth)}px`)
+    applyStyle(row.element.style, 'maxWidth', `${Math.max(0, data.maxWidth)}px`)
     applyStyle(row.element.style, 'minHeight', `${data.height}px`)
     const loading = data.loading === true
     if (row.spinner.hidden === loading) row.spinner.hidden = !loading
