@@ -31,7 +31,7 @@ export function hasSettingsHost(): boolean {
 }
 
 /** 读取层栈中最上方的设置层。 */
-export function settingsLayerOf(layers: readonly NavigationLayer[]): SettingsLayer | undefined {
+function settingsLayerOf(layers: readonly NavigationLayer[]): SettingsLayer | undefined {
   return navigatorLayerOf(layers, 'settings')
 }
 

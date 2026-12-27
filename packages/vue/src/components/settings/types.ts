@@ -2,12 +2,12 @@
 import type { NavigatorGroup } from '@vue-src/components/common/navigation/types.js'
 
 /** 图表字段页面的稳定 ID。 */
-export const CHART_SETTINGS_PAGE_IDS = ['main', 'footprint', 'performance', 'cache'] as const
+const CHART_SETTINGS_PAGE_IDS = ['main', 'footprint', 'performance', 'cache'] as const
 
 export type ChartSettingsPage = (typeof CHART_SETTINGS_PAGE_IDS)[number]
 
 /** Agent 设置页面 ID。 */
-export const AGENT_SETTINGS_PAGE_IDS = [
+const AGENT_SETTINGS_PAGE_IDS = [
   'agent-provider',
   'agent-session',
   'agent-tools',
@@ -21,7 +21,7 @@ export type AgentSettingsPageId = (typeof AGENT_SETTINGS_PAGE_IDS)[number]
 export type AgentSettingsGroup = NavigatorGroup<AgentSettingsPageId>
 
 /** 全部设置页面 ID。 */
-export const SETTINGS_PAGE_IDS = [
+const SETTINGS_PAGE_IDS = [
   ...CHART_SETTINGS_PAGE_IDS,
   'connections',
   'shortcuts',

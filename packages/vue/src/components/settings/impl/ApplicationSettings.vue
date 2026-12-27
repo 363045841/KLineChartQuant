@@ -77,6 +77,8 @@
   import { useSettingsLayer } from '../navigation/impl/settingsNavigation.js'
   import type { NavigatorPageDescriptor } from '@vue-src/components/common/navigation/types.js'
   import type { AgentSettingsPageId, SettingsPageId } from '../types.js'
+  import './settings-dialog.css'
+  import './settings-jump.css'
   import './settings-page.css'
   import AboutSettings from './AboutSettings.vue'
   import ChartColorSettings from './ChartColorSettings.vue'
@@ -92,6 +94,7 @@
     isAgentSettingsPageId,
   } from './settingsCatalog.js'
   import { useChartSettingsPages } from './useChartSettingsPages.js'
+  import { useSettingsJump } from './useSettingsJump.js'
 
   /** 宽屏 Navigator 根屏展示的默认设置页。 */
   const DEFAULT_PAGE: SettingsPageId = 'main'
@@ -106,6 +109,9 @@
     initialSettings?: ChartSettings
   }>()
   const { layer, isOpen, target, select, back, close } = useSettingsLayer()
+  useSettingsJump({
+    target: () => target.value,
+  })
   const agent = inject(AGENT_SETTINGS, null)
   const activePage = computed<SettingsPageId | null>(() => {
     const current = layer.value
