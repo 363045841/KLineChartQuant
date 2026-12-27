@@ -72,8 +72,7 @@
                   >
                     <template #trigger="{ props: triggerProps }">
                       <BaseIconButton
-                        size="xs"
-                        class="item-info-btn"
+                        class="indicator-row__action"
                         :label="`查看指标说明：${indicator.name}`"
                         v-bind="triggerProps"
                       >
@@ -179,7 +178,6 @@
 </template>
 
 <script setup lang="ts">
-  import '@vue-src/components/common/dialog/modal-list.css'
   import '@vue-src/components/common/dialog/modal-list-item.css'
   import '@vue-src/components/settings/impl/settings-list.css'
 
@@ -200,16 +198,16 @@
   import ModalListEmptyState from '@vue-src/components/common/dialog/ModalListEmptyState.vue'
   import FormRow from '@vue-src/components/common/form/FormRow.vue'
   import DropMenu from '@vue-src/components/common/menu/DropMenu.vue'
-  import NavigatorDialog from '@vue-src/components/common/navigation/NavigatorDialog.vue'
-  import type {
-    NavigatorPageDescriptor,
-    NavigatorTarget,
-  } from '@vue-src/components/common/navigation/types.js'
   import {
     hasNavigatorLayer,
     navigatorLayerTarget,
     pushNavigatorLayer,
   } from '@vue-src/components/common/navigation/impl/navigatorLayer.js'
+  import NavigatorDialog from '@vue-src/components/common/navigation/NavigatorDialog.vue'
+  import type {
+    NavigatorPageDescriptor,
+    NavigatorTarget,
+  } from '@vue-src/components/common/navigation/types.js'
   import BasePopover from '@vue-src/components/common/overlay/BasePopover.vue'
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
   import ParamsDialog from '@vue-src/components/params/impl/ParamsDialog.vue'
@@ -222,7 +220,6 @@
   } from '@vue-src/composables/chart/useTimeframeVisibilityMenu.js'
   import { useIndicatorSelectorModel } from '@vue-src/composables/indicator/useIndicatorSelectorModel.js'
   import { useScriptRemoval } from '@vue-src/composables/indicator/useScriptRemoval.js'
-  import { closeIndicatorSelector } from './impl/indicatorSelectorNavigation.js'
   import { useNavigationService } from '@vue-src/features/navigation/index.js'
   import {
     IconCheck as IconTablerCheck,
@@ -235,6 +232,7 @@
   } from '@vue-src/icons/index.js'
   import { coreSignalToVueRef } from '@vue-src/utils/signalBridge.js'
   import { computed, inject, nextTick, ref, shallowRef, useId, useTemplateRef, watch } from 'vue'
+  import { closeIndicatorSelector } from './impl/indicatorSelectorNavigation.js'
   import { INDICATOR_SELECTOR_SECTIONS } from './types.js'
 
   const props = defineProps<{
@@ -279,7 +277,9 @@
     inject(SCRIPT_SOURCE_STORE_KEY, undefined),
   )
 
-  const selectorOpen = computed(() => hasNavigatorLayer(navigation.layers.value, 'indicatorSelector'))
+  const selectorOpen = computed(() =>
+    hasNavigatorLayer(navigation.layers.value, 'indicatorSelector'),
+  )
   const selectorTarget = computed(() =>
     navigatorLayerTarget(navigation.layers.value, 'indicatorSelector'),
   )
@@ -583,16 +583,18 @@
     gap: var(--klc-space-4);
   }
 
+  /* 指标行始终单行：名称收缩省略，类型与操作胶囊沿用共享原语尺寸。 */
   .indicator-row {
+    flex-wrap: nowrap;
     align-items: center;
     justify-content: flex-start;
-    gap: var(--klc-space-8) var(--klc-space-12);
+    gap: var(--klc-space-8);
     padding-block: var(--klc-space-4);
   }
 
   .indicator-row__main {
     display: flex;
-    flex: 1 1 var(--settings-list-identity-basis, var(--klc-space-160));
+    flex: 1 1 auto;
     min-inline-size: 0;
     padding: var(--klc-space-4) 0;
     border: 0;
@@ -603,19 +605,33 @@
     cursor: pointer;
   }
 
-  .indicator-row__main:focus-visible {
-    border-radius: var(--klc-radius-sm);
-    outline: 2px solid var(--klc-color-ui-focus);
-    outline-offset: 2px;
+  /* Title 优先完整显示；空间不足时先收缩并省略 name，Title 放不下才自身省略。 */
+  .indicator-row .settings-list__title {
+    flex: 0 1 auto;
+    min-inline-size: 0;
   }
 
   .indicator-row__name {
     display: block;
+    flex: 1 1 0;
+    min-inline-size: 0;
     overflow: hidden;
     color: var(--klc-color-ui-muted);
     font-size: var(--klc-text-11-font-size);
     line-height: var(--klc-text-12-line-height);
     text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .indicator-row .settings-list__actions {
+    flex-wrap: nowrap;
+  }
+
+  .indicator-row__role {
+    display: inline-flex;
+    align-items: center;
+    align-self: stretch;
+    padding-block: 0;
     white-space: nowrap;
   }
 
@@ -631,21 +647,8 @@
     overflow: visible;
   }
 
-  .indicator-row__role {
-    display: inline-flex;
-    align-items: center;
-    block-size: calc(var(--indicator-row-button-size) + 2 * var(--klc-space-2));
-    padding-block: 0;
-    white-space: nowrap;
-  }
-
-  .indicator-row .settings-list__actions {
-    --indicator-row-button-size: var(--klc-space-24);
-  }
-
   .indicator-row__action,
   .indicator-row__favorite {
-    --base-icon-button-size: var(--indicator-row-button-size);
     --base-icon-button-icon-size: var(--klc-space-16);
   }
 
@@ -662,30 +665,10 @@
     color: var(--klc-color-ui-text);
   }
 
-  .indicator-row__actions .base-icon-button:focus-visible,
-  .indicator-row__main:focus-visible {
+  .indicator-row__main:focus-visible,
+  .indicator-row__actions .base-icon-button:focus-visible {
+    border-radius: var(--klc-radius-sm);
     outline: 2px solid var(--klc-color-ui-focus);
     outline-offset: -2px;
-  }
-
-  .navigator-dialog[data-dialog-layout='compact'] .indicator-row__main {
-    flex-basis: 100%;
-  }
-
-  .navigator-dialog[data-dialog-layout='compact'] .indicator-row {
-    gap: var(--klc-space-4) var(--klc-space-8);
-    padding-block: var(--klc-space-8);
-  }
-
-  .navigator-dialog[data-dialog-layout='compact'] .indicator-row .settings-list__actions {
-    --indicator-row-button-size: calc(var(--klc-space-40) + var(--klc-space-4));
-  }
-
-  .navigator-dialog[data-dialog-layout='compact'] .indicator-row__actions .base-icon-button,
-  .navigator-dialog[data-dialog-layout='compact'] .indicator-row__check {
-    --base-icon-button-size: var(--indicator-row-button-size);
-    --base-icon-button-icon-size: var(--klc-space-16);
-    inline-size: var(--indicator-row-button-size);
-    block-size: var(--indicator-row-button-size);
   }
 </style>
