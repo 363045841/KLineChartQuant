@@ -18,7 +18,7 @@ import { createNodeRuntimeSessions } from '@363045841yyt/klinechart-agent-runtim
 
 Use `./browser` from page code: it exports the host client, transport contract and
 wire protocol, and never loads host or storage code. Use `./browser-host` only
-inside the SharedWorker that runs the host. Import `./node` only from a Node or
+inside the SharedWorker or DedicatedWorker that runs the host. Import `./node` only from a Node or
 Electron Main process because it loads `node:sqlite`. The `./testing` entry
 supplies the official Pi faux-provider composition and never contacts a network
 service.

@@ -1,7 +1,7 @@
 /**
  * Agent 宿主：一个 origin 唯一的会话、Provider 与运行编排所有者。
  *
- * 宿主运行在 SharedWorker 中，只通过协议与页面交互：
+ * 宿主运行在 Worker 中（浏览器多标签用 SharedWorker，单页面宿主用 DedicatedWorker），只通过协议与页面交互：
  * - 会话、模型、Provider 配置直接落在宿主的 IndexedDB；
  * - 图表工具与用户提问经 `tools.execute` / `questions.ask` 路由回发起页；
  * - 事件统一广播给已接入页面，页面只做展示与转发。

@@ -117,7 +117,7 @@ flowchart TB
     end
 
     subgraph threads["Threads / Workers"]
-        AgentW["Agent SharedWorker<br/>agent-host.worker · one per origin"]
+        AgentW["Agent Worker<br/>agent-host.worker · SharedWorker / DedicatedWorker"]
         CalcW["Script calculation Worker pool<br/>Web Worker / worker_threads · QuickJS"]
         CompW["Compiler Worker<br/>compiler.worker"]
     end
@@ -182,12 +182,11 @@ flowchart TB
   and option data (`option-data`: chain / metrics / IV history, no K-lines).
 - **Plugin subsystem** — PluginHost / HookSystem / EventBus / RendererPluginManager;
   indicators and drawing tools plug in as Scene Layers.
-- **Workers** — the Agent lives in a browser-only `SharedWorker` (one per origin; settings and
-  sessions in IndexedDB). Script indicators run in a script Worker pool (Web Worker in the browser,
+- **Workers** — the Agent lives in a browser Worker: a `SharedWorker` when available (one per origin), falling back to a page-owned `DedicatedWorker` in hosts such as mobile WebView (settings and sessions in IndexedDB). Script indicators run in a script Worker pool (Web Worker in the browser,
   `worker_threads` in Node) with a separate compiler Worker. **Alerts have no dedicated worker**:
   `AlertService` consumes the shared `CalculationHub`; script-defined alerts execute on the script
   Worker pool through that hub.
-- **Agent Native** — the panel talks to the SharedWorker host over a MessagePort and invokes the
+- **Agent Native** — the panel talks to the Agent host worker over a MessagePort (or equivalent worker channel) and invokes the
   core's tool catalog through the same domain primitives the UI uses; no state bridge.
 
 </details>

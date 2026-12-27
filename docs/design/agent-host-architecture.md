@@ -12,7 +12,7 @@ Agent 运行时（Pi 会话、Provider 配置与凭据、模型调用、提问�
 
 ## 结论
 
-运行时的所有者不是页面，而是 **origin**。结构上只有一个宿主：
+运行时的所有者不是单个图表组件，而是宿主：浏览器多标签场景由 **origin** 级的 SharedWorker 持有；没有 SharedWorker 的单页面宿主（移动端 WebView）回退为页面级 DedicatedWorker。两种模式结构上只有一个宿主：
 
 ```text
 页面（可多个窗口、每个窗口多个图表标签）
@@ -28,7 +28,7 @@ SharedWorker（每个 origin 一个）
 
 三条不变量：
 
-1. **一个 origin 一个宿主。** 由 SharedWorker 的实例语义保证，不再使用 Web Lock；没有 SharedWorker 的环境直接报错，不提供页面内降级。
+1. **一个写入来源。** 浏览器多标签由 SharedWorker 的实例语义保证每个 origin 只有一个宿主；没有 SharedWorker 的单页面宿主（移动端 WebView）回退到该页面唯一的 DedicatedWorker，同一套宿主实现与协议，不需要额外互斥锁。
 2. **一个 document 一个客户端。** 由文档级单例保证；多个图表标签共用同一份连接。
 3. **业务模型全部复用 Pi 与既有契约。** 协议只新增信封（方法名、请求 id、协议版本），不重新描述会话、运行或工具。
 
@@ -66,7 +66,7 @@ SharedWorker（每个 origin 一个）
 | 入口 | 内容 | 使用者 |
 | --- | --- | --- |
 | `@…/klinechart-agent-runtime/browser` | 宿主客户端、协议、错误 | 页面 |
-| `@…/klinechart-agent-runtime/browser-host` | 宿主、设置存储、会话存储 | SharedWorker |
+| `@…/klinechart-agent-runtime/browser-host` | 宿主、设置存储、会话存储 | SharedWorker / DedicatedWorker |
 
 页面入口不导出任何宿主实现，构建产物验证过页面 chunk 中不含 `kq-agent-durable-v2` 与会话存储代码。
 

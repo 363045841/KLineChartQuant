@@ -1,8 +1,8 @@
 /**
  * 浏览器宿主的会话存储装配。
  *
- * 单写者由 SharedWorker 结构保证：一个 origin 只有一份宿主，因此这里不再需要
- * 任何跨标签页互斥锁，关闭页面也不会释放别人正在用的存储。
+ * 浏览器多标签由 SharedWorker 单例保证每个 origin 一份宿主；没有 SharedWorker 的
+ * 单页面宿主（移动端 WebView）由该页面唯一的 DedicatedWorker 保证单写者，因此这里不引入额外互斥锁。
  */
 
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context'

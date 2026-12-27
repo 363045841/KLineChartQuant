@@ -30,7 +30,7 @@ flowchart LR
 
 1.0.x 曾用 `JsonlStorage + IndexedDbFileSystem` 把 JSONL 文件写进 IndexedDB，该库（`kq-agent-durable-v1`）的 schema 与官方 Storage 不兼容；升级到 1.5.2 时浏览器库名切到 `kq-agent-durable-v2`，旧库原样保留但不再读取，浏览器端历史会话不做自动迁移。
 
-浏览器宿主运行在 SharedWorker 里，一个 origin 只有一份：会话、Provider 配置与凭据都留在宿主，页面只经协议与宿主交互。单写者由这个结构保证，不使用 Web Locks，也不存在「第二个页面冲突」。
+浏览器多标签宿主运行在 SharedWorker 里，一个 origin 只有一份；没有 SharedWorker 的单页面宿主（移动端 WebView）回退到该页面唯一的 DedicatedWorker：会话、Provider 配置与凭据都留在宿主，页面只经协议与宿主交互。单写者由 SharedWorker 单例或单页面唯一 Worker 保证，不使用 Web Locks，也不存在「第二个页面冲突」。
 
 ```ts
 import { startBrowserAgentHost } from '@363045841yyt/klinechart-agent-runtime/browser-host'

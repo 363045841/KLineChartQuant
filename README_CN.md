@@ -111,7 +111,7 @@ flowchart TB
     end
 
     subgraph threads["线程 / Workers"]
-        AgentW["Agent SharedWorker<br/>agent-host.worker · 每 origin 单例"]
+        AgentW["Agent Worker<br/>agent-host.worker · SharedWorker / DedicatedWorker"]
         CalcW["脚本计算 Worker 池<br/>Web Worker / worker_threads · QuickJS"]
         CompW["编译 Worker<br/>compiler.worker"]
     end
@@ -165,8 +165,8 @@ flowchart TB
 - **渲染** — 仅浏览器：图元一次提交，WebGPU / WebGL2 / Canvas2D 三后端渲染，自动降级（WebGPU → WebGL → Canvas2D）。
 - **数据层** — 统一 `MarketDataService` + 增量缓冲 + 拉取调度；多数据源聚合（gotdx / BaoStock / TradingView / MT5 / THS / mock）、Binance 现货 K 线 / 逐笔成交，以及期权数据（`option-data`：原始链 / 分析聚合位 / 历史波动率，不提供 K 线）。
 - **插件子系统** — PluginHost / HookSystem / EventBus / RendererPluginManager；指标、标记、画图以 Scene Layer 形式接入。
-- **Workers** — Agent 住在浏览器独有的 `SharedWorker`（每 origin 单例，设置与会话存于 IndexedDB）。脚本指标在脚本 Worker 池执行（浏览器为 Web Worker、Node 为 `worker_threads`），编译另有一条 Worker。**警报没有独立 Worker**：`AlertService` 消费共享的 `CalculationHub`；脚本警报经该中枢落到脚本 Worker 池执行。
-- **Agent 原生** — 面板通过 MessagePort 与 SharedWorker 宿主通信，经与 UI 相同的领域原语调用核心工具目录，无状态桥接。
+- **Workers** — Agent 住在浏览器 Worker 中：有 SharedWorker 时用每 origin 单例的 `SharedWorker`，没有时（如移动端 WebView）回退到当前页面专属的 `DedicatedWorker`（设置与会话存于 IndexedDB）。脚本指标在脚本 Worker 池执行（浏览器为 Web Worker、Node 为 `worker_threads`），编译另有一条 Worker。**警报没有独立 Worker**：`AlertService` 消费共享的 `CalculationHub`；脚本警报经该中枢落到脚本 Worker 池执行。
+- **Agent 原生** — 面板通过 MessagePort（或等价 Worker 通道）与 Agent 宿主 Worker 通信，经与 UI 相同的领域原语调用核心工具目录，无状态桥接。
 
 </details>
 
