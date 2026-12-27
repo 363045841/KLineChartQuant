@@ -13,14 +13,9 @@
       :aria-label="label"
       @keydown="onMenuKeydown"
       @focusout="onMenuFocusOut"
-      @focusin="onMenuFocusIn"
-      @pointerover="onMenuPointerOver"
-      @pointerleave="hideHighlight"
-      @scroll.passive="closeSubmenu"
     >
       <template v-if="open">
-        <div ref="items" class="drop-menu__items">
-          <SlidingHighlight ref="highlight" class="drop-menu__highlight" />
+        <div ref="items" class="drop-menu__items popover-scroll-body" @scroll.passive="closeSubmenu">
           <div v-if="$slots.header" class="drop-menu__header">
             <slot name="header" />
           </div>
@@ -73,11 +68,7 @@
           @keydown="onSubmenuKeydown"
           @pointerenter="cancelSubmenuClose"
           @pointerleave="onSubmenuPointerLeave"
-          @pointerover="onSubmenuPointerOver"
-          @focusin="onSubmenuFocusIn"
-          @focusout="hideSubmenuHighlight"
         >
-          <SlidingHighlight ref="submenuHighlight" class="drop-menu__submenu-highlight" />
           <div
             v-for="child in openSubmenuItem.children"
             :key="child.id"
@@ -100,12 +91,10 @@
   import '@vue-src/components/common/overlay/popover-surface.css'
   import './drop-menu.css'
 
-  import SlidingHighlight from '@vue-src/components/common/SlidingHighlight.vue'
   import { startFloatingPosition } from '@vue-src/composables/overlay/floatingPosition.js'
   import { useAnchoredSurface } from '@vue-src/composables/overlay/useAnchoredSurface.js'
   import { useRovingFocus } from '@vue-src/composables/overlay/useRovingFocus.js'
   import { useFullscreenTeleportTarget } from '@vue-src/composables/ui/useFullscreenTeleportTarget.js'
-  import { useSlidingHighlight } from '@vue-src/composables/ui/useSlidingHighlight.js'
   import {
     type CSSProperties,
     computed,
@@ -212,8 +201,6 @@
     popover.hide({ restoreFocus })
   }
 
-  // 整个面板共用一块悬停高亮：移动时只改位置和高度，形成滑动过渡而不是淡入淡出。
-  const highlight = useTemplateRef<InstanceType<typeof SlidingHighlight>>('highlight')
   const SUBMENU_HOVER_DELAY = 120
   const SUBMENU_CLOSE_DELAY = 160
   let submenuTimer: ReturnType<typeof setTimeout> | undefined
@@ -381,37 +368,16 @@
     target?.focus()
   }
 
-  // 面板级委托：指针与焦点在菜单项之间滑动；二级菜单和空白处收起高亮。
-  const {
-    onPointerOver: onMenuPointerOver,
-    onFocusIn: onMenuFocusIn,
-    hide: hideHighlight,
-  } = useSlidingHighlight(highlight, (target) =>
-    submenuRef.value?.contains(target) ? null : target.closest<HTMLElement>('.drop-menu__item'),
-  )
-
-  // 二级菜单是独立的 fixed 面板，与主面板不在同一坐标空间，用自己的一块高亮。
-  const submenuHighlight = useTemplateRef<InstanceType<typeof SlidingHighlight>>('submenuHighlight')
-  const {
-    onPointerOver: onSubmenuPointerOver,
-    onFocusIn: onSubmenuFocusIn,
-    hide: hideSubmenuHighlight,
-  } = useSlidingHighlight(submenuHighlight, (target) =>
-    target.closest<HTMLElement>('.drop-menu__item'),
-  )
-
-  /** 指针离开二级菜单：收起自己的高亮，并沿用既有的容错时间安排关闭。 */
+  /** 指针离开二级菜单：沿用既有的容错时间安排关闭。 */
   function onSubmenuPointerLeave(): void {
-    hideSubmenuHighlight()
     scheduleSubmenuClose()
   }
 
-  // 关闭后清空高亮与子菜单，重新打开不会残留上一项的位置。
+  // 关闭后丢弃子菜单，重新打开不残留上一次的开合状态。
   watch(
     () => props.open,
     (next) => {
       if (next) return
-      hideHighlight()
       closeSubmenu()
     },
   )

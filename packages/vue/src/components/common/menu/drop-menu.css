@@ -80,6 +80,7 @@
   inline-size: max-content;
   max-inline-size: calc(100dvw - 2 * var(--klc-space-8));
   padding: 0;
+  overflow-x: hidden;
   overflow-y: auto;
   opacity: 1;
   transition: opacity var(--klc-motion-dur-slow) var(--klc-motion-ease-out);
@@ -97,6 +98,12 @@
   align-items: center;
   padding: 0;
   border-radius: 0;
+}
+
+/* 悬停/焦点底色由行自身承担：宽度交给 CSS 布局，不再依赖脚本测量的像素尺寸。 */
+.drop-menu__item:hover,
+.drop-menu__item:focus-within {
+  background: var(--klc-color-ui-hover);
 }
 
 .drop-menu__item .drop-menu__item-main,
@@ -210,12 +217,6 @@
 .drop-menu__item .drop-menu__item-state svg {
   inline-size: var(--drop-menu-trailing-icon-size);
   block-size: var(--drop-menu-trailing-icon-size);
-}
-
-/* 菜单高亮为整行直角覆盖，不继承全局滑动高亮的圆角。 */
-.drop-menu__highlight,
-.drop-menu__submenu-highlight {
-  --sliding-highlight-radius: 0;
 }
 
 .drop-menu__item .drop-menu__item-action button {

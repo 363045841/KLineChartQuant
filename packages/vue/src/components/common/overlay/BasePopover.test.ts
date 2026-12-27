@@ -54,6 +54,9 @@ describe('BasePopover 非受控契约', () => {
     trigger.click()
     await flush()
     expect(bodyText()).toBe('内容')
+    expect(
+      panel()?.querySelector('.base-popover__body')?.classList.contains('popover-scroll-body'),
+    ).toBe(true)
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
     await flush()

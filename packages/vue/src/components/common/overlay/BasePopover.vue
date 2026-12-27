@@ -33,7 +33,9 @@
       @mouseenter="onPanelEnter"
       @mouseleave="onPanelLeave"
     >
-      <slot v-if="isOpen" :close="close" />
+      <div v-if="isOpen" class="base-popover__body popover-scroll-body">
+        <slot :close="close" />
+      </div>
     </div>
   </Teleport>
 </template>

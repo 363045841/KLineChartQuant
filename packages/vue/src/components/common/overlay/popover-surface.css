@@ -8,7 +8,19 @@
   box-shadow: var(--klc-elevation-2), var(--klc-elevation-hairline);
 }
 
-/* 长选项列表在面板内部滚动，不撑破浮层高度。 */
+/*
+ * 可滚浮层职责分离：popover 根元素只负责定位与尺寸约束，不自己滚动。
+ * Chromium 对 top layer 的 [popover] 根元素滚动条不应用全局 ::-webkit-scrollbar 样式，
+ * 因此滚动必须交给内部的 .popover-scroll-body，让它复用全局原生滚动条外观。
+ */
 .popover-surface--scroll {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.popover-scroll-body {
+  min-height: 0;
+  overflow-x: hidden;
   overflow-y: auto;
 }

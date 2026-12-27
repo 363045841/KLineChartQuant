@@ -10,14 +10,19 @@
       v-bind="surface.panelBindings.value"
       @keydown.escape.stop.prevent="surface.hide({ restoreFocus: true })"
     >
-      <slot v-if="open" />
+      <div v-if="open" class="anchored-dialog__body popover-scroll-body">
+        <slot />
+      </div>
     </div>
   </Teleport>
 </template>
 
 <script setup lang="ts">
   import './popover-surface.css'
-  import { type SurfaceAnchor, useAnchoredSurface } from '@vue-src/composables/overlay/useAnchoredSurface.js'
+  import {
+    type SurfaceAnchor,
+    useAnchoredSurface,
+  } from '@vue-src/composables/overlay/useAnchoredSurface.js'
   import { useFullscreenTeleportTarget } from '@vue-src/composables/ui/useFullscreenTeleportTarget.js'
   import { useTemplateRef } from 'vue'
 
@@ -30,10 +35,15 @@
   const emit = defineEmits<{ open: []; 'update:open': [open: boolean] }>()
   const target = useFullscreenTeleportTarget()
   const element = useTemplateRef<HTMLElement>('element')
-  const surface = useAnchoredSurface(props, element, () => {
-    if (element.value && !element.value.contains(document.activeElement)) element.value.focus()
-    emit('open')
-  }, () => emit('update:open', false))
+  const surface = useAnchoredSurface(
+    props,
+    element,
+    () => {
+      if (element.value && !element.value.contains(document.activeElement)) element.value.focus()
+      emit('open')
+    },
+    () => emit('update:open', false),
+  )
 
   defineExpose({ element })
 </script>
