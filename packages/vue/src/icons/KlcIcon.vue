@@ -5,7 +5,7 @@
 
 <script setup lang="ts">
   import { computed } from 'vue'
-  import { getKlcIconComponent } from './index.js'
+  import { getKlcIconComponent } from './impl/registry.js'
 
   defineOptions({ inheritAttrs: false })
 
