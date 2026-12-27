@@ -7,6 +7,8 @@ UI 渲染的唯一数据源是 Pi 的官方会话记录：
 - `Conversation.watch()` 推送 `ConversationView`，客户端用官方 `ConversationTranscript` 累积成 `TranscriptView`（`items` 含更早/缺失占位）。
 - 会话内容直接来自官方条目流，UI 按官方顺序渲染。
 - 工具调用、工具结果、思考与正文的位置由官方 `AssistantMessage.content` 块顺序决定；一条 `toolCall` 的工具卡就渲染在该块位置。
+- 运行模式由会话扩展的 Pi `PromptSection`（key `mode`）随每次运行渲染；模式切换只追加最小 `pi.system` section 更新，工具表与系统提示词不随模式变化。
+- 易变上下文由扩展的 Pi `GenerationHooks.beforeRequest` 在每次请求前临时注入，不写入会话历史；`ask_user` 使用 Pi 原生 `Tool Park` 挂起等待，答复经 `Harness.signal()` 投递并唤醒工具。
 
 ## 数据形状
 
@@ -27,8 +29,8 @@ Workspace 事件只有五类：`session.changed`、`session.closed`、`sessions.
 | --- | --- |
 | `KqSessionDoc`（标题、最近活动时间） | Pi 不维护会话目录元数据；文档 fork 语义 `current` 让分支继承标题 |
 | `AgentSessionService.startRun/cancel/retry/edit` | 把用户动作映射到官方 `submit`、`abort`、`fork` |
-| 运行计划工厂（模型、工具、系统提示词） | 宿主必须提供图表工具、Provider 凭据与上下文注入 |
-| 挂起提问表 | `ask_user` 需要宿主 Promise 结算，属于交互而非状态 |
+| 运行计划工厂（模型、工具、系统提示词、运行模式） | 宿主必须提供图表工具、Provider 凭据、上下文注入与当前模式 section |
+| 提问路由与卡片生命周期 | `ask_user` 的等待由 Pi 原生 park 承担，宿主只把提问路由到发起页并在取消时撤销卡片 |
 
 ## 删除的层
 
@@ -57,7 +59,7 @@ Workspace 事件只有五类：`session.changed`、`session.closed`、`sessions.
 - 跳过已删除会话、旧分支（`fork:` lane）和没有元数据的会话；
 - 幂等：已有新文档时跳过写入。
 
-数据库名保持 `kq-agent-durable-v2`，不搬库、不改存储格式。旧条目（`pi.user` / `pi.assistant` / `pi.tool-result`）与旧工具 details 形状不变，回填后可直接渲染；`kq.*` 自定义 entry 由渲染层忽略。
+数据库名保持 `kq-agent-durable-v2`，不搬库；存储格式由官方 Pi 在原地迁移（1.12.0 的 SQLite schema v3 与 `pi.live` v4）。旧条目（`pi.user` / `pi.assistant` / `pi.tool-result`）与旧工具 details 形状不变，回填后可直接渲染；`kq.*` 自定义 entry 由渲染层忽略。
 
 ## 代价
 

@@ -106,9 +106,9 @@
   },
   "dependencies": {
     "@codemirror/lint": "^6.9.8",
-    "@earendil-works/chord": "^1.5.2",
-    "@earendil-works/pi-ai": "^1.5.2",
-    "@earendil-works/pi-durable": "^1.5.2",
-    "typebox": "1.4.10"
+    "@earendil-works/chord": "^1.12.0",
+    "@earendil-works/pi-ai": "^1.12.0",
+    "@earendil-works/pi-durable": "^1.12.0",
+    "@earendil-works/pi-schema": "^1.12.0"
   }
 }

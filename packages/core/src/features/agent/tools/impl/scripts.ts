@@ -1,5 +1,5 @@
 /** 脚本工具：静态参考查询、用户指标脚本读取与编辑；文档读写分属不同 effect。 */
-import { type Static, Type } from 'typebox'
+import { obj, opt, oneOf, type Static, str } from '@earendil-works/pi-schema'
 
 import { GENERIC_ERROR_CODES, KLineChartError } from '../../../../errors.js'
 import type {
@@ -42,58 +42,46 @@ export const SCRIPTS_WRITE_METADATA: ChartToolMetadata = {
   effect: 'write',
 }
 
-const ScriptsReadParameters = Type.Object(
-  {
-    scriptId: Type.Optional(
-      Type.String({
-        minLength: 1,
-        description:
-          'Script id from scripts_read. Omit to list every user indicator script and the writable folders.',
-      }),
-    ),
-  },
-  { additionalProperties: false },
-)
+const ScriptsReadParameters = obj({
+  scriptId: opt(
+    str({
+      minLength: 1,
+      description:
+        'Script id from scripts_read. Omit to list every user indicator script and the writable folders.',
+    }),
+  ),
+})
 
-const ScriptsWriteParameters = Type.Object(
-  {
-    action: Type.Union([Type.Literal('create'), Type.Literal('update'), Type.Literal('delete')]),
-    scriptId: Type.Optional(
-      Type.String({
-        minLength: 1,
-        description: 'update and delete: id returned by scripts_read.',
-      }),
-    ),
-    folder: Type.Optional(
-      Type.String({
-        description:
-          'create only: folder path from scripts_read. Omit to place the script at the indicator root.',
-      }),
-    ),
-    source: Type.Optional(
-      Type.String({
-        minLength: 1,
-        description:
-          'create and update: the COMPLETE script source, including defineIndicator and the indicator API version.',
-      }),
-    ),
-  },
-  { additionalProperties: false },
-)
+const ScriptsWriteParameters = obj({
+  action: oneOf(['create', 'update', 'delete']),
+  scriptId: opt(
+    str({
+      minLength: 1,
+      description: 'update and delete: id returned by scripts_read.',
+    }),
+  ),
+  folder: opt(
+    str({
+      description:
+        'create only: folder path from scripts_read. Omit to place the script at the indicator root.',
+    }),
+  ),
+  source: opt(
+    str({
+      minLength: 1,
+      description:
+        'create and update: the COMPLETE script source, including defineIndicator and the indicator API version.',
+    }),
+  ),
+})
 
 type ScriptsReadInput = Static<typeof ScriptsReadParameters>
 type ScriptsWriteInput = Static<typeof ScriptsWriteParameters>
 
-const ScriptReferenceParameters = Type.Object(
-  {
-    // 话题清单来自脚本服务契约，工具不维护第二份可选项。
-    topic: Type.Union(
-      SCRIPT_REFERENCE_TOPICS.map((topic) => Type.Literal(topic)),
-      { description: 'Reference topic id.' },
-    ),
-  },
-  { additionalProperties: false },
-)
+const ScriptReferenceParameters = obj({
+  // 话题清单来自脚本服务契约，工具不维护第二份可选项。
+  topic: oneOf(SCRIPT_REFERENCE_TOPICS, { description: 'Reference topic id.' }),
+})
 type ScriptReferenceInput = Static<typeof ScriptReferenceParameters>
 
 /** 各 action 接受的字段；扁平 schema 无法表达，因此分发前显式拒绝多余字段。 */

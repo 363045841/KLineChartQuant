@@ -6,7 +6,7 @@
  */
 
 import type { EntryId } from '@earendil-works/pi-durable'
-import type { TSchema } from 'typebox'
+import type { Schema } from '@earendil-works/pi-schema'
 import type {
   ProviderConnectionDraftInput,
   ProviderConnectionInput,
@@ -47,7 +47,7 @@ export interface ChartToolDescriptor {
   readonly label: string
   readonly description: string
   readonly effect: ToolEffect
-  readonly parameters: TSchema
+  readonly parameters: Schema
 }
 
 /** 一次运行所用的页面能力快照：图表工具描述随运行一起过线。 */

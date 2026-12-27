@@ -12,7 +12,24 @@ import {
   TEXT_VERTICAL_ALIGN_VALUES,
   TIMEFRAME_MODE_VALUES,
 } from '@363045841yyt/klinechart-plot-contracts'
-import { type Static, Type } from 'typebox'
+import {
+  arr,
+  bool,
+  int,
+  lit,
+  map,
+  nullable,
+  num,
+  obj,
+  oneOf,
+  type Optional,
+  opt,
+  type Schema,
+  type Static,
+  str,
+  union,
+  unknown,
+} from '@earendil-works/pi-schema'
 
 import {
   AGENT_DRAWING_KINDS,
@@ -29,8 +46,8 @@ import type { ChartAgentDrawingCommands } from '../../types.js'
 import type { ChartToolDefinition, ChartToolMetadata } from '../types.js'
 import { jsonResult, rejectUnusedFields, requireFields } from './helpers.js'
 
-const DrawingKind = Type.Enum([...AGENT_DRAWING_KINDS])
-const DrawingColor = Type.Enum(AGENT_DRAWING_COLOR_VALUES)
+const DrawingKind = oneOf(AGENT_DRAWING_KINDS)
+const DrawingColor = oneOf(AGENT_DRAWING_COLOR_VALUES)
 
 /** 契约里的锚点上限由形状注册表派生，新增多锚点工具不需要再改这里。 */
 const MAX_DRAWING_ANCHORS = Math.max(
@@ -40,130 +57,108 @@ const MAX_DRAWING_ANCHORS = Math.max(
 /** RFC 3339 带偏移量；日线及以上允许只给交易日。 */
 const ANCHOR_TIME_PATTERN = '^\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2}(:\\d{2})?(Z|[+-]\\d{2}:\\d{2}))?$'
 
-const DrawingAnchor = Type.Object(
-  {
-    time: Type.Optional(
-      Type.String({
-        pattern: ANCHOR_TIME_PATTERN,
-        description:
-          'RFC 3339 with an offset in the chart timezone, exactly as drawings_list returns it. Daily and higher periods also accept a bare date.',
-      }),
-    ),
-    price: Type.Optional(Type.Number({ description: 'Price coordinate of this anchor.' })),
-  },
-  { additionalProperties: false },
-)
-
-/** 由样式目录生成 Agent 可写字段；不再手写第二份范围与枚举。 */
-const DrawingStyleFields = Type.Object(
-  Object.fromEntries([
-    ...allStyleFields().map((field) => {
-      const schema =
-        field.kind === 'color'
-          ? DrawingColor
-          : field.kind === 'number'
-            ? Type.Number({ minimum: field.min, maximum: field.max })
-            : field.kind === 'boolean'
-              ? Type.Boolean()
-              : Type.Union(field.options.map((option) => Type.Literal(option.value)))
-      return [field.path, schema]
+const DrawingAnchor = obj({
+  time: opt(
+    str({
+      pattern: ANCHOR_TIME_PATTERN,
+      description:
+        'RFC 3339 with an offset in the chart timezone, exactly as drawings_list returns it. Daily and higher periods also accept a bare date.',
     }),
-    /** 脚本专用点半径；不是设置面板字段。 */
-    ['pointRadius', Type.Number({ exclusiveMinimum: 0 })],
-  ]),
-  { additionalProperties: false },
-)
+  ),
+  price: opt(num({ description: 'Price coordinate of this anchor.' })),
+})
 
-const DrawingStyleSchema = Type.Partial(DrawingStyleFields)
-const DrawingParams = Type.Record(Type.String(), Type.Unknown(), {
+/** 由样式目录生成 Agent 可写的可选字段；不再手写第二份范围与枚举。 */
+const DrawingStyleProperties: Record<string, Optional> = Object.fromEntries([
+  ...allStyleFields().map((field): [string, Optional] => {
+    const schema: Schema =
+      field.kind === 'color'
+        ? DrawingColor
+        : field.kind === 'number'
+          ? num({ minimum: field.min, maximum: field.max })
+          : field.kind === 'boolean'
+            ? bool()
+            : oneOf(field.options.map((option) => option.value))
+    return [field.path, opt(schema)]
+  }),
+  /** 脚本专用点半径；不是设置面板字段。 */
+  ['pointRadius', opt(num({ exclusiveMinimum: 0 }))] satisfies [string, Optional],
+])
+
+const DrawingStyleSchema = obj(DrawingStyleProperties)
+const DrawingParams = map(unknown(), {
   description:
     'Kind-specific parameters; keys and values are validated against the shape declaration and unknown keys are rejected. drawings_list returns the current parameters.',
 })
 
-const DrawingLabel = Type.Object(
-  {
-    text: Type.String({ description: '标签文本。使用字面量 \\n 作为唯一换行控制码。' }),
-    position: Type.Union(LABEL_POSITION_VALUES.map((value) => Type.Literal(value))),
-    side: Type.Optional(Type.Union(LABEL_SIDE_VALUES.map((value) => Type.Literal(value)))),
-  },
-  { additionalProperties: false },
-)
+const DrawingLabel = obj({
+  text: str({ description: '标签文本。使用字面量 \\n 作为唯一换行控制码。' }),
+  position: oneOf(LABEL_POSITION_VALUES),
+  side: opt(oneOf(LABEL_SIDE_VALUES)),
+})
 
-const DrawingLabels = Type.Record(Type.String(), Type.Union([DrawingLabel, Type.Null()]), {
+const DrawingLabels = map(nullable(DrawingLabel), {
   description:
     'Labels keyed by drawing target. Targets are validated against the drawing kind and its current params on write. On update, omitted targets keep their labels and null removes a label.',
 })
 
-const DrawingText = Type.Object(
-  {
-    value: Type.String({ description: '文字内容。使用字面量 \\n 作为唯一换行控制码。' }),
-    align: Type.Optional(Type.Union(TEXT_ALIGN_VALUES.map((value) => Type.Literal(value)))),
-    verticalAlign: Type.Optional(
-      Type.Union(TEXT_VERTICAL_ALIGN_VALUES.map((value) => Type.Literal(value))),
-    ),
-    offsetY: Type.Optional(
-      Type.Number({ description: '垂直像素偏移；正数向上。省略时沿用当前值或种类默认值。' }),
-    ),
-  },
-  { additionalProperties: false },
-)
-
-const TimeframeVisibility = Type.Union([
-  Type.Object({ mode: Type.Literal('all') }, { additionalProperties: false }),
-  Type.Object(
-    {
-      mode: Type.Union(
-        TIMEFRAME_MODE_VALUES.filter((value) => value !== 'all').map((value) =>
-          Type.Literal(value),
-        ),
-      ),
-      period: Type.String({
-        minLength: 1,
-        description: 'Reference period for a non-all rule, for example "D".',
-      }),
-    },
-    { additionalProperties: false },
+const DrawingText = obj({
+  value: str({ description: '文字内容。使用字面量 \\n 作为唯一换行控制码。' }),
+  align: opt(oneOf(TEXT_ALIGN_VALUES)),
+  verticalAlign: opt(oneOf(TEXT_VERTICAL_ALIGN_VALUES)),
+  offsetY: opt(
+    num({ description: '垂直像素偏移；正数向上。省略时沿用当前值或种类默认值。' }),
   ),
+})
+
+/** 周期可见性：全周期无参考周期，其余模式必须带参考周期。 */
+const NonAllTimeframeModes = TIMEFRAME_MODE_VALUES.filter((value) => value !== 'all')
+const TimeframeVisibility = union([
+  obj({ mode: lit('all') }),
+  obj({
+    mode: oneOf(NonAllTimeframeModes),
+    period: str({
+      minLength: 1,
+      description: 'Reference period for a non-all rule, for example "D".',
+    }),
+  }),
 ])
 
-const DrawingsWriteParameters = Type.Object(
-  {
-    action: Type.Union([Type.Literal('create'), Type.Literal('update'), Type.Literal('delete')]),
-    row: Type.Optional(
-      Type.Integer({
-        minimum: 0,
-        description:
-          'create only: display row from drawings_list, where 0 is the top row. The main chart can be at any row.',
-      }),
-    ),
-    kind: Type.Optional(DrawingKind),
-    anchors: Type.Optional(
-      Type.Array(DrawingAnchor, {
-        minItems: 1,
-        maxItems: MAX_DRAWING_ANCHORS,
-        description:
-          'create only: the defining points, exactly as many as the kind declares. Each point carries the axes that kind uses.',
-      }),
-    ),
-    style: Type.Optional(DrawingStyleSchema),
-    params: Type.Optional(DrawingParams),
-    labels: Type.Optional(DrawingLabels),
-    text: Type.Optional(DrawingText),
-    visible: Type.Optional(Type.Boolean()),
-    locked: Type.Optional(Type.Boolean()),
-    zIndex: Type.Optional(Type.Number({ description: '同一行内的绘制层级，越大越靠上。' })),
-    timeframeVisibility: Type.Optional(TimeframeVisibility),
-    drawingId: Type.Optional(
-      Type.String({
-        minLength: 1,
-        description: 'update and delete: id returned by drawings_list.',
-      }),
-    ),
-  },
-  { additionalProperties: false },
-)
+const DrawingsWriteParameters = obj({
+  action: oneOf(['create', 'update', 'delete']),
+  row: opt(
+    int({
+      minimum: 0,
+      description:
+        'create only: display row from drawings_list, where 0 is the top row. The main chart can be at any row.',
+    }),
+  ),
+  kind: opt(DrawingKind),
+  anchors: opt(
+    arr(DrawingAnchor, {
+      minItems: 1,
+      maxItems: MAX_DRAWING_ANCHORS,
+      description:
+        'create only: the defining points, exactly as many as the kind declares. Each point carries the axes that kind uses.',
+    }),
+  ),
+  style: opt(DrawingStyleSchema),
+  params: opt(DrawingParams),
+  labels: opt(DrawingLabels),
+  text: opt(DrawingText),
+  visible: opt(bool()),
+  locked: opt(bool()),
+  zIndex: opt(num({ description: '同一行内的绘制层级，越大越靠上。' })),
+  timeframeVisibility: opt(TimeframeVisibility),
+  drawingId: opt(
+    str({
+      minLength: 1,
+      description: 'update and delete: id returned by drawings_list.',
+    }),
+  ),
+})
 
-/** 输入类型由 TypeBox schema 推导；样式字段动态由目录生成，TS 侧复用领域 DrawingStyle。 */
+/** 输入类型由工具参数 schema 推导；样式字段动态由目录生成，TS 侧复用领域 DrawingStyle。 */
 type DrawingsWriteInput = Omit<Static<typeof DrawingsWriteParameters>, 'style'> & {
   readonly style?: Partial<DrawingStyle>
 }
@@ -255,7 +250,7 @@ export const DRAWINGS_WRITE_METADATA: ChartToolMetadata = {
 export function createDrawingsListTool(drawings: ChartAgentDrawingCommands): ChartToolDefinition {
   return {
     ...DRAWINGS_LIST_METADATA,
-    parameters: Type.Object({}, { additionalProperties: false }),
+    parameters: obj({}),
     async execute() {
       const list = drawings.list()
       return jsonResult(list, `Returned ${list.drawings.length} drawings.`)

@@ -120,8 +120,9 @@ function formatReferenceTime(timestamp: number): string {
 /**
  * 构造会话内稳定的系统提示词。
  *
- * 时间、图表选择等每轮变化的内容一律不进入这里；它们由 {@link createTurnContext}
- * 拼进本轮用户消息，保证 tools + system 前缀跨 run 逐字节一致。
+ * 时间、图表选择、运行模式等每轮变化的内容一律不进入这里：时间与图表上下文由
+ * {@link createTurnContext} 拼进本轮用户消息，运行模式由 Pi 原生 PromptSection 追加，
+ * 保证 tools + system 前缀跨 run 逐字节一致。
  */
 function createSystemPrompt(hasTools: boolean, hasWebSearch: boolean): string {
   const base = 'You are the KLineChartQuant financial analysis Agent.'
@@ -131,7 +132,7 @@ function createSystemPrompt(hasTools: boolean, hasWebSearch: boolean): string {
   const citationInstruction = hasWebSearch
     ? ' When using web_search evidence, cite each supporting claim immediately after the claim. Copy a citation marker exactly from the citationExamples returned by web_search.'
     : ''
-  return `${base} When the user message includes chart context, it is authoritative UI context: do not use tools to rediscover the current symbol or selected time range; use tools only for chart evidence that is not in the user message. When it includes selected-kline-bars, that is the complete OHLCV data for the selected range; analyze it directly and do not call market_bars_query for that range.${citationInstruction} Plan and Build modes exist. In Plan mode state-changing tools are rejected; investigate, then propose the exact change and let the user switch to Build mode. In Build mode apply changes deliberately, and never claim a change you did not make. When a tool result reports { "status": "ambiguous" }, never guess: call ask_user with one option per returned candidate, wait for the user to choose, then retry the original tool with the chosen candidate's routing fields.`
+  return `${base} When the user message includes chart context, it is authoritative UI context: do not use tools to rediscover the current symbol or selected time range; use tools only for chart evidence that is not in the user message. When it includes selected-kline-bars, that is the complete OHLCV data for the selected range; analyze it directly and do not call market_bars_query for that range.${citationInstruction} When a tool result reports { "status": "ambiguous" }, never guess: call ask_user with one option per returned candidate, wait for the user to choose, then retry the original tool with the chosen candidate's routing fields.`
 }
 
 /** 渲染本轮用户消息前的易变上下文；只追加在历史之后，不改系统提示词。 */
@@ -279,6 +280,7 @@ export function createOpenAiCompatibleRuntimeSupport(
       models,
       model,
       tools,
+      mode: run.mode,
       reasoningEffort: settings.reasoningEffort,
       streamOptions: adapter.streamOptions({
         fetch: streamFetch,

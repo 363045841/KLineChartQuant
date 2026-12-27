@@ -156,6 +156,6 @@
   },
   "dependencies": {
     "@363045841yyt/klinechart-plot-contracts": "workspace:*",
-    "typebox": "1.4.10"
+    "@earendil-works/pi-schema": "^1.12.0"
   }
 }

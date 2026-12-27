@@ -1,7 +1,9 @@
 // 运行时测试夹具：官方内存存储 + 确定性 faux Provider，暴露会话服务与事件流。
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context'
+import { contentText } from '@earendil-works/pi-ai'
 import { type EntryRecord, MemoryStorage } from '@earendil-works/pi-durable'
 import { AgentApplicationService } from '../application/agent-application-service.js'
+import type { RuntimeSupport } from '../application/types.js'
 import type { AgentTranscriptView } from '../contracts/ui.js'
 import type { DurableExecution } from '../pi/impl/run.js'
 import { openDurableExecution } from '../sessions/durable-execution.js'
@@ -15,12 +17,12 @@ export interface TestRuntime {
   close(): Promise<void>
 }
 
-/** 创建一套基于官方内存存储的完整运行时。 */
+/** 创建一套基于官方内存存储的完整运行时；可替换运行支持以观察模型请求。 */
 export async function createTestRuntime(
-  options: { configured?: boolean } = {},
+  options: { configured?: boolean; support?: RuntimeSupport } = {},
 ): Promise<TestRuntime> {
   const execution = await openDurableExecution(new MemoryStorage())
-  const support = createFauxRuntimeSupport(options)
+  const support = options.support ?? createFauxRuntimeSupport(options)
   const sessions = new AgentSessionService({ execution })
   const app = new AgentApplicationService({
     sessions,
@@ -46,13 +48,9 @@ export function entryItems(view: AgentTranscriptView): EntryRecord[] {
 export function entryText(entry: EntryRecord): string {
   return (entry.model ?? [])
     .flatMap((message) =>
-      message.role === 'assistant'
-        ? message.content.flatMap((block) => (block.type === 'text' ? [block.text] : []))
-        : message.role === 'user'
-          ? typeof message.content === 'string'
-            ? [message.content]
-            : message.content.flatMap((block) => (block.type === 'text' ? [block.text] : []))
-          : [],
+      message.role === 'assistant' || message.role === 'user'
+        ? [contentText(message.content)]
+        : [],
     )
     .join('')
 }

@@ -847,40 +847,39 @@ export class AgentHost {
       createWebSearchTool(this.webSearch),
       createAskUserTool({
         request: (request, context) => this.askClient(clientId, request, context),
+        dismiss: (questionId) => this.dismissQuestion(clientId, questionId),
       }),
     ]
   }
 
-  /** 把提问送回发起页并等待答复；运行中止时撤销页面上的提问。 */
+  /** 把提问送回发起页并等待答复；失败时同步撤销页面上的提问。 */
   private async askClient(
     clientId: string,
     request: AskUserRequest,
     context: AskUserExecutionContext,
   ): Promise<AskUserOutcome> {
-    const questionId = this.createId()
     try {
-      return await this.callClient(
-        clientId,
-        'questions.ask',
-        {
-          questionId,
-          sessionId: context.sessionId,
-          toolCallId: context.toolCallId,
-          prompt: request.prompt,
-          options: request.options,
-          multiSelect: request.multiSelect,
-        },
-        context.signal,
-      )
-    } catch (error) {
-      this.clients.get(clientId)?.({
-        kind: 'question.dismiss',
-        protocolVersion: AGENT_HOST_PROTOCOL_VERSION,
-        questionId,
+      return await this.callClient(clientId, 'questions.ask', {
+        questionId: context.questionId,
+        sessionId: context.sessionId,
+        toolCallId: context.toolCallId,
+        prompt: request.prompt,
+        options: request.options,
+        multiSelect: request.multiSelect,
       })
-      if (context.signal.aborted) return { status: 'cancelled' }
+    } catch (error) {
+      this.dismissQuestion(clientId, context.questionId)
       throw error
     }
+  }
+
+  /** 撤销页面上的一张待答提问卡片；页面收到后以 cancelled 结算原 RPC。 */
+  private dismissQuestion(clientId: string, questionId: string): void {
+    this.clients.get(clientId)?.({
+      kind: 'question.dismiss',
+      protocolVersion: AGENT_HOST_PROTOCOL_VERSION,
+      questionId,
+    })
   }
 
   /**

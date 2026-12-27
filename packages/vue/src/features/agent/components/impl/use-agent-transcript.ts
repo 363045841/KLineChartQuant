@@ -1,4 +1,5 @@
 // 时间线索引：把官方条目流中散落的工具结果、引用与前一条用户输入整理成只读映射。
+import { contentText } from '@earendil-works/pi-ai'
 import {
   type EntryId,
   type EntryRecord,
@@ -85,9 +86,7 @@ export function userEntryText(entry: EntryRecord): string {
   if (isRecord(data) && typeof data.prompt === 'string') return data.prompt
   const message = entry.model?.[0]
   if (message?.role !== 'user') return ''
-  return typeof message.content === 'string'
-    ? message.content
-    : message.content.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('')
+  return contentText(message.content)
 }
 
 /** 判断条目是否为可渲染的助手回答。 */
@@ -110,5 +109,5 @@ function isAnswerEntry(entry: EntryRecord): boolean {
 export function answerText(entry: EntryRecord): string {
   const message = entry.model?.[0]
   if (message?.role !== 'assistant') return ''
-  return message.content.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('')
+  return contentText(message.content)
 }

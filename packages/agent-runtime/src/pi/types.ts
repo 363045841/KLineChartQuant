@@ -5,10 +5,17 @@ import type {
   Models,
   ModelsSimpleStreamOptions,
 } from '@earendil-works/pi-ai'
-import type { TSchema } from 'typebox'
+import type {
+  SignalResult,
+  SignalState,
+  SignalToken,
+  ToolPark,
+} from '@earendil-works/pi-durable'
+import type { Schema } from '@earendil-works/pi-schema'
 import type { ProviderReasoningEffort } from '../contracts/provider.js'
 import type {
   AgentErrorView,
+  AgentRunMode,
   EvidenceView,
   SourceCitation,
   ToolProgressView,
@@ -36,18 +43,35 @@ export interface RuntimeToolResult {
   failure?: AgentErrorView
 }
 
+/** 一次工具调用的稳定定位字段；执行与取消共用。 */
+export interface RuntimeToolInvocation {
+  sessionId: string
+  runId: string
+  toolCallId: string
+}
+
+/** 工具执行上下文：调用定位、取消、进度与 Pi 原生信号收发。 */
+export interface RuntimeToolContext extends RuntimeToolInvocation {
+  signal: AbortSignal
+  progress(update: ToolProgressView): void
+  /** 读取本任务上已投递的信号；park 唤醒后据此取回结果。 */
+  readSignal<T>(token: SignalToken<T>, key: string): Promise<SignalState<T> | undefined>
+  /** 向本任务投递信号；可在 execute 返回 park 之后异步调用。 */
+  deliverSignal<T>(token: SignalToken<T>, key: string, value: T): Promise<SignalResult>
+}
+
 /**
  * 将宿主图表能力暴露给 Pi Agent 的工具定义。
- * @typeParam TParameters TypeBox 描述的工具参数 Schema 类型。
+ * @typeParam TParameters Pi Schema 描述的工具参数 Schema 类型。
  */
-export interface RuntimeToolDefinition<TParameters extends TSchema = TSchema> {
+export interface RuntimeToolDefinition<TParameters extends Schema = Schema> {
   /** Provider 调用工具时使用的稳定名称。 */
   name: string
   /** UI 展示的工具名称。 */
   label: string
   /** 供模型理解用途和约束的工具说明。 */
   description: string
-  /** 用于 Pi 参数验证的 TypeBox Schema。 */
+  /** 用于 Pi 参数验证的 Pi Schema（JSON Schema 对象）。 */
   parameters: TParameters
   /** 工具是否产生副作用；运行模式据此过滤。 */
   effect: ToolEffect
@@ -60,19 +84,12 @@ export interface RuntimeToolDefinition<TParameters extends TSchema = TSchema> {
   /**
    * 执行工具。
    * @param input 已通过 Schema 校验的工具输入。
-   * @param context 当前会话、运行、调用、取消和进度上下文。
-   * @returns 标准化的工具执行结果。
+   * @param context 当前调用定位、取消信号、进度与信号收发上下文。
+   * @returns 标准化的工具结果，或交给 Pi 挂起的原生 park。
    */
-  execute(
-    input: unknown,
-    context: {
-      sessionId: string
-      runId: string
-      toolCallId: string
-      signal: AbortSignal
-      progress(update: ToolProgressView): void
-    },
-  ): Promise<RuntimeToolResult>
+  execute(input: unknown, context: RuntimeToolContext): Promise<RuntimeToolResult | ToolPark>
+  /** 取消一个已挂起的调用并清理其外部工作；未 park 的工具可省略。 */
+  cancel?(input: unknown, context: RuntimeToolInvocation): Promise<void>
 }
 
 /** 一次 Agent 运行交给驱动的最小计划：模型、工具、提示词与流参数。 */
@@ -83,9 +100,11 @@ export interface AgentRunPlan {
   readonly model: Model<Api>
   /** 本次运行允许调用的工具列表；会话内稳定，不随 plan/build 切换。 */
   readonly tools: readonly RuntimeToolDefinition[]
-  /** 会话内稳定的系统提示词；不得包含时间、图表选择等每轮变化的内容。 */
+  /** 本次运行冻结的权限模式；同一份值驱动执行期 gate 与模型可见的 mode section。 */
+  readonly mode: AgentRunMode
+  /** 会话内稳定的系统提示词；不得包含时间、图表选择或运行模式等每轮变化的内容。 */
   readonly systemPrompt?: string
-  /** 本轮注入到用户消息前的易变上下文；不进入系统提示词，避免破坏前缀缓存。 */
+  /** 本轮易变上下文；由生成 hook 临时注入请求，不进入会话历史或系统提示词。 */
   readonly turnContext?: string
   /** 当前请求使用的模型思考强度。 */
   readonly reasoningEffort?: ProviderReasoningEffort

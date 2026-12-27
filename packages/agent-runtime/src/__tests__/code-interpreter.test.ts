@@ -8,6 +8,8 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
+import { createToolContext, expectToolResult } from '../testing/tool-context.js'
+
 import {
   CODE_INTERPRETER_TOOL_NAME,
   CodeInterpreterService,
@@ -200,15 +202,11 @@ describePython('CodeInterpreterService over a real Python subprocess (AC2)', () 
   it('drives the tool end to end and reports progress', async () => {
     const tool = createCodeInterpreterTool(createService())
     const labels: string[] = []
-    const outcome = await tool.execute(
-      { code: 'print("hello from tool")', timeoutMs: 20_000 },
-      {
-        sessionId: 's-1',
-        runId: 'r-1',
-        toolCallId: 'c-1',
-        signal: new AbortController().signal,
-        progress: (update) => labels.push(update.label),
-      },
+    const outcome = expectToolResult(
+      await tool.execute(
+        { code: 'print("hello from tool")', timeoutMs: 20_000 },
+        createToolContext({ progress: (update) => labels.push(update.label) }),
+      ),
     )
     const result = JSON.parse(outcome.content) as ExecutionResult
     expect(result.status).toBe('succeeded')
@@ -736,24 +734,20 @@ describePython('code_interpreter agent integration: CSV in, stdout + PNG out (AC
     const tool = createCodeInterpreterTool(createService())
 
     const labels: string[] = []
-    const outcome = await tool.execute(
-      {
-        code: SANDBOX_CODE,
-        files: [
-          {
-            name: 'prices.csv',
-            content: 'date,close\n2026-09-01,10\n2026-09-02,20\n2026-09-03,30\n',
-          },
-        ],
-        timeoutMs: 30_000,
-      },
-      {
-        sessionId: 's-1',
-        runId: 'r-1',
-        toolCallId: 'c-1',
-        signal: new AbortController().signal,
-        progress: (update) => labels.push(update.label),
-      },
+    const outcome = expectToolResult(
+      await tool.execute(
+        {
+          code: SANDBOX_CODE,
+          files: [
+            {
+              name: 'prices.csv',
+              content: 'date,close\n2026-09-01,10\n2026-09-02,20\n2026-09-03,30\n',
+            },
+          ],
+          timeoutMs: 30_000,
+        },
+        createToolContext({ progress: (update) => labels.push(update.label) }),
+      ),
     )
     const result = JSON.parse(outcome.content) as ExecutionResult
 

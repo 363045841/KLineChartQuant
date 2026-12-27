@@ -1,6 +1,6 @@
-# Pi 1.5.2 会话持久化
+# Pi 1.12.0 会话持久化
 
-会话层直接使用 `@earendil-works/pi-durable` 1.5.2 的 Session、Conversation、文档与原子事务，移除旧 SessionRepo、Branch 和浏览器 Map 会话实现。
+会话层直接使用 `@earendil-works/pi-durable` 1.12.0 的 Session、Conversation、文档与原子事务，移除旧 SessionRepo、Branch 和浏览器 Map 会话实现。
 
 浏览器与 Node 的运行通过 `Harness.open()` 装配：工具安装到官方 Registry，模型由 Pi Models 提供，输入交给 `Conversation.submit()`，生成及工具调度、失败重试和任务状态由 Harness 管理，取消调用 `Conversation.abort()`。OpenAI SSE 只由 Pi 官方 Provider 解析，应用不重复处理 `delta`、`done` 或 `[DONE]`。
 
@@ -54,4 +54,4 @@ await runtime.close()
 底层 Session 由宿主创建并关闭；RuntimeSessionService 不拥有该资源。测试通过官方 MemoryStorage 注入独立会话，Node 侧用临时 SQLite 文件验证关闭后重开仍能恢复目录与标题。
 ## 数据边界
 
-仅接受当前会话 schema；旧版和未来版本均明确报错，不提供读取时迁移或旧格式导入。`pi.live` 升到官方版本 3、SQLite 升到官方 schema v2，一旦被 1.5.2 写过就不允许回退到 1.0.x。旧浏览器 JSONL 库（`kq-agent-durable-v1`）与新库（`kq-agent-durable-v2`）并存但不互通，浏览器历史会话不做自动迁移。旧 SessionRepo SQLite 格式与官方 durable 格式不同，Node 宿主需要使用新的数据库文件。会话删除采用持久化删除标记，历史不再显示或参与运行；不会物理清除底层不可变历史。
+仅接受当前会话 schema；旧版和未来版本均明确报错，不提供读取时迁移或旧格式导入。Pi 1.12.0 的 `pi.live` 为官方版本 4、官方 SQLite 存储走官方 schema v3 迁移；1.5.2 写入的浏览器 `kq-agent-durable-v2` 库与 Node SQLite 数据由官方存储迁移继续打开，但升级到 1.12.0 后不允许回退到旧版 Pi。旧浏览器 JSONL 库（`kq-agent-durable-v1`）与新库（`kq-agent-durable-v2`）并存但不互通，浏览器历史会话不做自动迁移。旧 SessionRepo SQLite 格式与官方 durable 格式不同，Node 宿主需要使用新的数据库文件。会话删除采用持久化删除标记，历史不再显示或参与运行；不会物理清除底层不可变历史。

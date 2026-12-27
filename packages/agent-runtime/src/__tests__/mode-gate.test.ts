@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { PLAN_MODE_READ_ONLY, withModeGate } from '../host/impl/mode-gate.js'
 import type { RuntimeToolDefinition, RuntimeToolResult } from '../pi/types.js'
+import { createToolContext, expectToolResult } from '../testing/tool-context.js'
 
 /** 构造一只最小工具；effect 决定 gate 是否命中。 */
 function tool(
@@ -19,14 +20,7 @@ function tool(
   }
 }
 
-/** 工具执行上下文；gate 只读取 signal。 */
-const context = () => ({
-  sessionId: 'session',
-  runId: 'run',
-  toolCallId: 'call',
-  signal: new AbortController().signal,
-  progress: () => undefined,
-})
+
 
 describe('withModeGate', () => {
   it('build 模式与 read 工具保持原定义', async () => {
@@ -38,8 +32,8 @@ describe('withModeGate', () => {
 
     expect(withModeGate(write, 'build')).toBe(write)
     expect(withModeGate(read, 'plan')).toBe(read)
-    await withModeGate(write, 'build').execute({}, context())
-    await withModeGate(read, 'plan').execute({}, context())
+    await withModeGate(write, 'build').execute({}, createToolContext())
+    await withModeGate(read, 'plan').execute({}, createToolContext())
     expect(execute).toHaveBeenCalledTimes(2)
   })
 
@@ -49,7 +43,7 @@ describe('withModeGate', () => {
     )
     const gated = withModeGate(tool('write', execute), 'plan')
 
-    const result = await gated.execute({}, context())
+    const result = expectToolResult(await gated.execute({}, createToolContext()))
 
     expect(execute).not.toHaveBeenCalled()
     expect(gated.effect).toBe('write')
@@ -67,6 +61,8 @@ describe('withModeGate', () => {
       'plan',
     )
 
-    await expect(gated.execute({}, { ...context(), signal: controller.signal })).rejects.toThrow()
+    await expect(
+      gated.execute({}, createToolContext({ signal: controller.signal })),
+    ).rejects.toThrow()
   })
 })

@@ -35,7 +35,7 @@ description: Use when performing a code review or auditing a branch/PR/diff for 
 ## 4. 契约二次定义 / 依赖选型
 
 - 手写校验或 schema 是否把某个类型的字段又列了一遍；优先「类型由 schema 派生」或「持久化用守卫、类型单独定义」，一处为准。
-- 依赖选型是否与仓库约定一致：例如 typebox 只用于外部不可信输入（Agent 工具），自有持久化应沿用既有手写 codec 约定。
+- 依赖选型是否与仓库约定一致：例如 `@earendil-works/pi-schema` 只用于外部不可信输入（Agent 工具），自有持久化应沿用既有手写 codec 约定。
 
 ## 5. 无意义守卫 / fallback 残余
 

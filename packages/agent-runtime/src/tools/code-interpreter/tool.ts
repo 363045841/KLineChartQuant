@@ -1,5 +1,5 @@
 // 本文件把代码解释器包装成标准工具定义；执行逻辑留在 CodeInterpreterTool。
-import { type Static, Type } from 'typebox'
+import { arr, int, obj, oneOf, opt, type Static, str } from '@earendil-works/pi-schema'
 import type { RuntimeToolDefinition } from '../../pi/types.js'
 import type { CodeInterpreter, ExecutionRequest, ExecutionResult, InputFile } from './contract.js'
 import { MAX_TIMEOUT_MS } from './contract.js'
@@ -9,30 +9,24 @@ export const CODE_INTERPRETER_TOOL_NAME = 'code_interpreter'
 /** 轮询间隔：本地子进程与云沙箱都以秒级收敛，无需更密。 */
 const POLL_INTERVAL_MS = 100
 
-export const CodeInterpreterToolParameters = Type.Object(
-  {
-    code: Type.String({
-      minLength: 1,
-      description:
-        'Python source to execute. Only the standard library plus numpy and pandas are available.',
-    }),
-    files: Type.Optional(
-      Type.Array(
-        Type.Object(
-          {
-            name: Type.String({ minLength: 1, maxLength: 255 }),
-            content: Type.String(),
-            encoding: Type.Optional(Type.Union([Type.Literal('utf8'), Type.Literal('base64')])),
-          },
-          { additionalProperties: false },
-        ),
-        { maxItems: 16 },
-      ),
+export const CodeInterpreterToolParameters = obj({
+  code: str({
+    minLength: 1,
+    description:
+      'Python source to execute. Only the standard library plus numpy and pandas are available.',
+  }),
+  files: opt(
+    arr(
+      obj({
+        name: str({ minLength: 1, maxLength: 255 }),
+        content: str(),
+        encoding: opt(oneOf(['utf8', 'base64'])),
+      }),
+      { maxItems: 16 },
     ),
-    timeoutMs: Type.Optional(Type.Integer({ minimum: 1, maximum: MAX_TIMEOUT_MS })),
-  },
-  { additionalProperties: false },
-)
+  ),
+  timeoutMs: opt(int({ minimum: 1, maximum: MAX_TIMEOUT_MS })),
+})
 
 export type CodeInterpreterToolInput = Static<typeof CodeInterpreterToolParameters>
 

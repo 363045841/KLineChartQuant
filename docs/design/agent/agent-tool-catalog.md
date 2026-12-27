@@ -44,8 +44,8 @@
 1. **身份只出不进**：`add` 只接收指标名称、参数与落点，实例与容器身份由状态分配；内部实例 ID 与 `paneId` 都不出现在工具入参里。
 2. **落点是语义不是容器**：窗格身份就是显示行 `row`，`paneId` 与指标实例 ID 都不出现在任何工具契约里。
 3. **工具表不随模式变化**：`resolveTools` 只应用用户启用的工具；plan/build 共用同一份清单。同一会话内工具名与顺序固定，避免切模式改变请求前缀。
-4. **模式只 gate 执行**：plan 模式下写工具仍在清单里，宿主在 `withModeGate` 中返回 `PLAN_MODE_READ_ONLY`，页面执行器收不到这次调用。模型看得到工具，也知道调用会被拒。
-5. **系统提示词会话内稳定**：时间、图表选择等易变内容不进入 system prompt，而是作为本轮用户消息前的 `turnContext` 注入；tools + system 前缀跨 run 保持一致。
+4. **模式只 gate 执行并显式告知模型**：plan 模式下写工具仍在清单里，宿主在 `withModeGate` 中返回 `PLAN_MODE_READ_ONLY`，页面执行器收不到这次调用；模型通过会话扩展的 `mode` section 直接看到当前模式（`<mode>...</mode>`），模式切换由 Pi 追加最小 `pi.system` 更新，不靠失败信封反推状态。
+5. **系统提示词会话内稳定**：时间、图表选择等易变内容由 Pi 的 `beforeRequest` hook 在每次模型请求前临时注入，不进入 system prompt 也不写入历史；运行模式走 Pi `PromptSection` 增量更新；tools + `<instructions>` 前缀跨 run 保持一致。
 6. **呈现方式由工具声明**：需要非默认视图的工具写 `presentation: 'question'`，宿主按这个字段渲染提问卡片；缺省是普通折叠行。视图不认识任何工具名，新增同类工具不需要改渲染层。声明随 `details` 落到运行中槽位与最终结果，刷新后仍能还原。
 
 ### 执行策略
@@ -54,7 +54,7 @@
 
 ### 字段校验
 
-扁平 schema 无法表达「按 action 必填」，因此 `requireFields` 在分发前显式校验并点名缺失字段（例如 `action=add requires indicator`），让模型直接修正下一次调用；`rejectUnusedFields` 同时拒绝当前 action 不接受的字段，避免错放的参数被静默忽略。静态工具的 TypeScript 输入类型直接由各自 TypeBox schema `Static` 推导，不再手写同构 interface；领域对象与枚举仍从既有 contract 派生。所有工具执行都经过统一失败边界，错误以 `{"success":false,"failure":…,"stateChanged":false}` 返回给模型，分类与取消约定见 [Agent 工具失败边界](./agent-tool-failure.md)。
+扁平 schema 无法表达「按 action 必填」，因此 `requireFields` 在分发前显式校验并点名缺失字段（例如 `action=add requires indicator`），让模型直接修正下一次调用；`rejectUnusedFields` 同时拒绝当前 action 不接受的字段，避免错放的参数被静默忽略。静态工具的 TypeScript 输入类型直接由各自 Pi Schema `Static` 推导，不再手写同构 interface；领域对象与枚举仍从既有 contract 派生。所有工具执行都经过统一失败边界，错误以 `{"success":false,"failure":…,"stateChanged":false}` 返回给模型，分类与取消约定见 [Agent 工具失败边界](./agent-tool-failure.md)。
 
 ### 指标寻址与输入契约
 

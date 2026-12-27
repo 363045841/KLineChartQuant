@@ -44,6 +44,15 @@ function runFailureReason(view: AgentTranscriptView): string | undefined {
   return typeof failure.reason === 'string' ? failure.reason : undefined
 }
 
+/** 读取会话历史里所有 `pi.system` 条目的 sections 补丁。 */
+function systemSectionPatches(view: AgentTranscriptView): Array<Record<string, string | null>> {
+  return entryItems(view).flatMap((entry) =>
+    (entry.model ?? []).flatMap((message) =>
+      message.role === 'system' && message.sections !== undefined ? [message.sections] : [],
+    ),
+  )
+}
+
 describe('AgentSessionService', () => {
   it('keeps title and activity time in the official session document', async () => {
     const created = await runtime.sessions.create('Alpha')
@@ -97,13 +106,34 @@ describe('AgentSessionService', () => {
     expect(result ? JSON.stringify(result.model) : '').toContain(PLAN_MODE_READ_ONLY)
   })
 
-  it('reads the visible prompt instead of the injected context', async () => {
-    const { view } = await runOnce('keep the raw prompt')
-    const userEntry = entryItems(view)[0]
-    expect(userEntry).toBeDefined()
-    await expect(runtime.sessions.readUserPrompt(userEntry!.id)).resolves.toBe(
-      'keep the raw prompt',
+  it('writes the current mode as a tagged prompt section and updates only that section on switch', async () => {
+    const session = await runtime.app.createSession()
+    await runtime.app.startRun({ sessionId: session.id, prompt: 'plan the change', mode: 'plan' })
+    const planView = await waitForSession(runtime.app, session.id, (candidate) =>
+      entryItems(candidate).some(
+        (entry) => entry.kind === 'pi.assistant' && entryText(entry).length > 0,
+      ),
     )
+    const planPatches = systemSectionPatches(planView)
+    expect(planPatches).toHaveLength(1)
+    expect(planPatches[0]?.mode).toContain('<mode>')
+    expect(planPatches[0]?.mode).toContain('Current mode: plan (read-only)')
+    expect(planPatches[0]?.instructions).not.toContain('Current mode:')
+
+    await runtime.app.startRun({ sessionId: session.id, prompt: 'apply the change', mode: 'build' })
+    const buildView = await waitForSession(
+      runtime.app,
+      session.id,
+      (candidate) =>
+        entryItems(candidate).filter(
+          (entry) => entry.kind === 'pi.assistant' && entryText(entry).length > 0,
+        ).length >= 2,
+    )
+    const patches = systemSectionPatches(buildView)
+    expect(patches).toHaveLength(2)
+    expect(patches[1]?.mode).toContain('<mode>')
+    expect(patches[1]?.mode).toContain('Current mode: build')
+    expect(Object.keys(patches[1] ?? {})).toEqual(['mode'])
   })
 
   it('forks before the edited input and retires the source session', async () => {

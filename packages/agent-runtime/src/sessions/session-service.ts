@@ -1,7 +1,7 @@
 // 会话服务：Pi 官方会话之上的薄封装，只维护会话标题与运行、分支入口。
 import { AGENT_RUNTIME_ERROR_CODES } from '@363045841yyt/klinechart-core'
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context'
-import type { UserMessage } from '@earendil-works/pi-ai'
+import { contentText, type UserMessage } from '@earendil-works/pi-ai'
 import type {
   Conversation,
   ConversationId,
@@ -63,16 +63,7 @@ function parseSessionId(sessionId: string): ConversationId {
   return value as ConversationId
 }
 
-/**
- * 提取用户消息正文。
- * @param message 官方用户消息。
- * @returns 纯文本正文。
- */
-function userText(message: UserMessage): string {
-  return typeof message.content === 'string'
-    ? message.content
-    : message.content.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('')
-}
+
 
 /** 判断未知值是否为普通对象。 */
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -87,7 +78,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  */
 function entryPrompt(entry: EntryRecord, message: UserMessage): string {
   if (isRecord(entry.data) && typeof entry.data.prompt === 'string') return entry.data.prompt
-  return userText(message)
+  return contentText(message.content)
 }
 
 export class AgentSessionService {

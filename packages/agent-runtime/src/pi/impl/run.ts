@@ -6,7 +6,9 @@ import {
   type Conversation,
   ConversationBusy,
   defineExtension,
+  GenerationTask,
   type Harness,
+  hook,
   type Registry,
   type Submission,
   type SubmissionDraft,
@@ -14,6 +16,8 @@ import {
 import { AgentRuntimeError } from '../../contracts/errors.js'
 import { KQ_USER_ENTRY_KIND } from '../../contracts/ui.js'
 import type { AgentRunPlan, RuntimeToolDefinition } from '../types.js'
+import { createModeSection } from './mode-section.js'
+import { injectTurnContext } from './turn-context.js'
 
 /** 官方运行时句柄：Harness、模型集合与工具 Registry 由宿主打开一次。 */
 export interface DurableExecution {
@@ -35,7 +39,7 @@ export interface AgentRunInput {
 /** 继续运行的宿主输入：官方 continue 不携带用户正文。 */
 export type AgentContinueInput = Omit<AgentRunInput, 'prompt'>
 /**
- * 按运行计划配置会话：注册工具扩展、写入模型与系统提示词。
+ * 按运行计划配置会话：注册会话扩展（工具与运行模式 section）、写入模型与系统提示词。
  * @param execution 官方运行时句柄。
  * @param conversation 目标会话。
  * @param plan 本次运行计划。
@@ -66,43 +70,70 @@ async function configureConversation(
       provider.streamSimple(plan.model, streamContext, { ...options, ...plan.streamOptions }),
   })
   const extension = defineExtension({
-    name: `kq.tools.${conversation.id}`,
-    tools: plan.tools.map((definition: RuntimeToolDefinition) => ({
-      name: definition.name,
-      description: definition.description,
-      parameters: definition.parameters,
-      executionMode: definition.executionMode,
-      // 中断后的工具不自动重放，避免改动图表状态被重复执行。
-      replay: 'unsafe' as const,
-      execute: async (args, api, context) => {
-        const presentation = {
-          label: definition.label,
-          ...(definition.presentation === undefined
-            ? {}
-            : { presentation: definition.presentation }),
-          inputSummary: definition.summarizeInput?.(args) ?? '',
-        }
-        await api.details(presentation, context)
-        const result = await definition.execute(args, {
-          sessionId: run.sessionId,
-          runId: run.runId,
-          toolCallId: api.callId,
-          signal: context.abortSignal ?? new AbortController().signal,
-          progress: (progress) => api.output(progress.label),
-        })
-        return {
-          output: [{ type: 'text' as const, text: result.content }],
-          details: {
-            ...presentation,
-            summary: result.summary,
-            ...(result.evidence === undefined ? {} : { evidence: result.evidence }),
-            ...(result.citations === undefined ? {} : { citations: [...result.citations] }),
-            ...(result.failure === undefined ? {} : { failure: result.failure }),
-          },
-          isError: result.failure !== undefined,
-        }
-      },
-    })),
+    name: `kq.agent.${conversation.id}`,
+    sections: [createModeSection(plan.mode)],
+    hooks: [
+      hook(GenerationTask, {
+        beforeRequest(request) {
+          const messages = injectTurnContext(request.messages, plan.turnContext)
+          return messages === undefined ? undefined : { messages }
+        },
+      }),
+    ],
+    tools: plan.tools.map((definition: RuntimeToolDefinition) => {
+      const cancel = definition.cancel
+      return {
+        name: definition.name,
+        description: definition.description,
+        parameters: definition.parameters,
+        executionMode: definition.executionMode,
+        // 中断后的工具不自动重放，避免改动图表状态被重复执行。
+        replay: 'unsafe' as const,
+        execute: async (args, api, context) => {
+          const presentation = {
+            label: definition.label,
+            ...(definition.presentation === undefined
+              ? {}
+              : { presentation: definition.presentation }),
+            inputSummary: definition.summarizeInput?.(args) ?? '',
+          }
+          await api.details(presentation, context)
+          const result = await definition.execute(args, {
+            sessionId: run.sessionId,
+            runId: run.runId,
+            toolCallId: api.callId,
+            signal: context.abortSignal ?? new AbortController().signal,
+            progress: (progress) => api.output(progress.label),
+            readSignal: (token, key) => api.readSignal(token, key, context),
+            deliverSignal: (token, key, value) =>
+              execution.harness.signal(api.taskId, token, key, value, BACKGROUND_CONTEXT),
+          })
+          if ('kind' in result) return result
+          return {
+            output: [{ type: 'text' as const, text: result.content }],
+            details: {
+              ...presentation,
+              summary: result.summary,
+              ...(result.evidence === undefined ? {} : { evidence: result.evidence }),
+              ...(result.citations === undefined ? {} : { citations: [...result.citations] }),
+              ...(result.failure === undefined ? {} : { failure: result.failure }),
+            },
+            isError: result.failure !== undefined,
+          }
+        },
+        ...(cancel === undefined
+          ? {}
+          : {
+              cancel: async (args: unknown, api: { callId: string }) => {
+                await cancel(args, {
+                  sessionId: run.sessionId,
+                  runId: run.runId,
+                  toolCallId: api.callId,
+                })
+              },
+            }),
+      }
+    }),
   })
   execution.registry.install(extension)
   await conversation.configure(
@@ -163,12 +194,10 @@ export async function submitAgentRun(
   await configureConversation(execution, conversation, plan, input)
   return submitOrReportBusy(conversation, {
     type: 'input',
-    // 易变上下文只追加在本轮用户消息里，系统提示词保持会话内稳定。
-    content:
-      plan.turnContext === undefined ? input.prompt : `${plan.turnContext}\n\n${input.prompt}`,
+    // 易变上下文由扩展的 beforeRequest hook 注入本次请求，会话历史只保留用户原文。
+    content: input.prompt,
     requestId: input.runId,
     whenBusy: 'reject',
-    // 模型看到完整输入，界面与重试只使用 data.prompt 里的原文。
     entry: { kind: KQ_USER_ENTRY_KIND, data: { prompt: input.prompt } },
   })
 }
