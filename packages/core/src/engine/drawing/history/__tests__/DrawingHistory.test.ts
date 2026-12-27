@@ -75,55 +75,20 @@ describe('drawing history', () => {
     expect(state.readonly.selectedDrawingIds.peek()).toEqual(copies.map((drawing) => drawing.id))
   })
 
-  it('previews settings without history, then commits them as one undo step', () => {
+  it('commits each settings patch as its own undo step', () => {
     const { commands, document } = fixture()
     const line = addLine(commands)
     const before = document.listDrawings()
-    commands.beginSettingsPreview()
-    expect(commands.isSettingsPreviewing()).toBe(true)
-    expect(commands.history.undo()).toBe(false)
-    expect(() =>
-      commands.create({
-        kind: 'horizontal-line',
-        paneId: 'main',
-        anchors: [{ price: 20 }],
-        style: { stroke: '#2962ff' },
-      }),
-    ).toThrow()
-    commands.previewSettings([line.id], { 'style.stroke': '#f00' })
-    commands.previewSettings([line.id], { 'style.strokeWidth': 3 })
+    commands.applySettings([line.id], { 'style.stroke': '#f00' })
+    commands.applySettings([line.id], { 'style.strokeWidth': 3 })
     expect(document.listDrawings()[0]?.style).toMatchObject({
       stroke: '#ff0000',
       strokeWidth: 3,
     })
-    expect(commands.history.undo()).toBe(false)
-    commands.commitSettingsPreview()
-    expect(commands.isSettingsPreviewing()).toBe(false)
+    expect(commands.history.undo()).toBe(true)
+    expect(document.listDrawings()[0]?.style.strokeWidth).not.toBe(3)
     expect(commands.history.undo()).toBe(true)
     expect(document.listDrawings()).toEqual(before)
-  })
-
-  it('cancels settings preview by restoring the opening snapshot without history', () => {
-    const { commands, document } = fixture()
-    const line = addLine(commands)
-    const before = document.listDrawings()
-    commands.beginSettingsPreview()
-    commands.previewSettings([line.id], { 'style.stroke': '#f00' })
-    commands.cancelSettingsPreview()
-    expect(commands.isSettingsPreviewing()).toBe(false)
-    expect(document.listDrawings()).toEqual(before)
-    expect(commands.history.undo()).toBe(true)
-    expect(document.listDrawings()).toEqual([])
-  })
-
-  it('rejects a second preview and mutations during preview', () => {
-    const { commands } = fixture()
-    const line = addLine(commands)
-    commands.beginSettingsPreview()
-    expect(() => commands.beginSettingsPreview()).toThrow()
-    expect(() => commands.applySettings([line.id], { visible: false })).toThrow()
-    expect(() => commands.commitDrag(line.id, line.anchors)).toThrow()
-    commands.cancelSettingsPreview()
   })
 
   it('rejects the entire clone when a source or placement is invalid', () => {

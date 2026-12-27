@@ -45,6 +45,7 @@ function connect(event: MessageEvent<DetachedEditorConnection>): void {
           return () =>
             h(ScriptEditorHost, {
               mode: 'window',
+              page: 'editor',
               ...state.snapshot.value,
               'onUpdate:source': state.updateSource,
               'onUpdate:trusted': state.updateTrusted,

@@ -1,4 +1,5 @@
 /**
+/**
  * 图元设置字段构造器：把样式、标签、坐标与可见性统一成通用 SettingField。
  *
  * 形状类只声明样式能力与参数 codec；样式字段直接映射 `StyleFieldSpec`，
@@ -51,7 +52,7 @@ export function styleSettings(spec: StyleSpec): readonly SettingField[] {
 export function labelsField(): SettingField {
   return {
     path: 'labels',
-    label: '文本',
+    label: '',
     kind: 'labels',
     tab: DRAWING_SETTING_TAB.text,
     /** 模板保存文字样式，不保存用户输入的文字内容。 */

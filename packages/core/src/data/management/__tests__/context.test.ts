@@ -31,15 +31,17 @@ function registerStreamSource(context: MarketDataContext) {
   context.registry.register({
     source: { id: 'one', displayName: 'one', defaultBaseUrl: 'http://localhost:8000' },
     probe: async () => ({ status: 'online', checkedAt: 1 }),
-    stream: (_request, created) => {
-      const transport = Object.assign(created, { closed: 0 })
-      transports.push(transport)
-      return {
-        open() {},
-        close() {
-          transport.closed += 1
-        },
-      }
+    streams: {
+      quotes: (_request, created) => {
+        const transport = Object.assign(created, { closed: 0 })
+        transports.push(transport)
+        return {
+          open() {},
+          close() {
+            transport.closed += 1
+          },
+        }
+      },
     },
   })
   return transports
@@ -162,10 +164,49 @@ describe('MarketDataContext', () => {
     const context = new MarketDataContext()
     try {
       context.registry.register(
-        provider('one', async () => ({ status: 'online', checkedAt: 1, capabilities })),
+        provider('one', async () => ({
+          status: 'online',
+          checkedAt: 1,
+          observedCapabilities: capabilities,
+        })),
       )
       await context.health.refresh()
-      expect(context.health.state.peek().one?.capabilities).toEqual(capabilities)
+      expect(context.health.state.peek().one?.observedCapabilities).toEqual(capabilities)
+    } finally {
+      context.dispose()
+    }
+  })
+
+  it('derives source views once from declared, observed and structural facts', async () => {
+    const context = new MarketDataContext()
+    try {
+      context.registry.register({
+        source: { id: 'one', displayName: 'One', connectionId: 'shared' },
+        probe: async () => ({
+          status: 'online',
+          checkedAt: 1,
+          observedCapabilities: { instrumentTypes: ['stock'], timeShare: true },
+        }),
+        catalog: { search: vi.fn().mockResolvedValue([]) },
+        streams: { bars: () => ({ open() {}, close() {} }) },
+      })
+      const before = context.sources.peek()
+      expect(before).toHaveLength(1)
+      expect(before[0]).toMatchObject({
+        id: 'one',
+        status: 'checking',
+        catalog: true,
+        searchable: true,
+        streams: ['bars'],
+      })
+      expect(before[0]?.capabilities).toBeUndefined()
+      await context.health.refresh()
+      expect(context.sources.peek()[0]).toMatchObject({
+        id: 'one',
+        status: 'online',
+        streams: ['bars'],
+        capabilities: { instrumentTypes: ['stock'], timeShare: true },
+      })
     } finally {
       context.dispose()
     }

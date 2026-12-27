@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import { createChartAxisLayout } from '@/engine/axisLayout/impl/chartAxisLayout.js'
 import { createPaneState } from '../paneState'
 
 /** 布局独立于指标目录与轴配置。 */
 function createState() {
-  return createPaneState()
+  return createPaneState(24)
 }
 
 describe('paneState', () => {
@@ -62,5 +63,38 @@ describe('paneState', () => {
 
     m.actions.setActiveWorkspace('timeshare')
     expect(m.readonly.paneSpecs.peek()).toEqual([{ id: 'main', ratio: 1 }])
+  })
+
+  it('commits pane geometry and axis layout atomically and skips equal snapshots', () => {
+    const m = createState()
+    let notifications = 0
+    m.readonly.paneGeometry.subscribe(() => {
+      notifications += 1
+    })
+    m.readonly.axisLayout.subscribe(() => {
+      notifications += 1
+    })
+    const geometry = [
+      {
+        id: 'main',
+        top: 0,
+        height: 400,
+        leftAxisWidth: 40,
+        rightAxisWidth: 80,
+        axisColumns: [{ axisId: 'axis:main:price', side: 'right' as const, left: 0, width: 80 }],
+      },
+    ]
+    const layout = createChartAxisLayout(geometry, 24, 40, 80)
+
+    m.actions.setGeometry(geometry, layout)
+    expect(notifications).toBe(2)
+    expect(m.readonly.axisLayout.peek()).toEqual(layout)
+
+    // 内容相同的新对象不得广播，避免每帧重复渲染轴控件。
+    m.actions.setGeometry(
+      geometry.map((pane) => ({ ...pane, axisColumns: pane.axisColumns.map((column) => ({ ...column })) })),
+      createChartAxisLayout(geometry, 24, 40, 80),
+    )
+    expect(notifications).toBe(2)
   })
 })

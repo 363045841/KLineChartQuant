@@ -6,7 +6,7 @@ import {
   sourceServes,
   supportedBarPeriods,
   supportsBars,
-  supportsLiveBars,
+  supportsStreamChannel,
   supportsTimeShare,
   supportsTradingCalendar,
   type CapabilityView,
@@ -23,7 +23,6 @@ const source: SourceCapabilities = {
   aggregations: ['original'],
   timeShare: true,
   timeShareRange: { maxTradingDays: 5 },
-  liveBars: true,
   option: { surfaces: ['chain', 'metrics'], underlyings: ['BTC'] },
 }
 
@@ -152,11 +151,13 @@ describe('展示类判定', () => {
     ).toBe(false)
   })
 
-  it('实时与分时来自源级声明', () => {
-    expect(supportsLiveBars(view())).toBe(true)
+  it('分时来自源级能力，实时通道按传输映射判定', () => {
     expect(supportsTimeShare(view())).toBe(true)
-    expect(supportsLiveBars({})).toBe(false)
     expect(supportsTimeShare({ source: { instrumentTypes: ['stock'] } })).toBe(false)
+    const factory = () => ({ open() {}, close() {} })
+    expect(supportsStreamChannel({ bars: factory }, 'bars')).toBe(true)
+    expect(supportsStreamChannel({ bars: factory }, 'quotes')).toBe(false)
+    expect(supportsStreamChannel(undefined, 'bars')).toBe(false)
   })
 })
 

@@ -337,6 +337,11 @@ export function createViewportState(deps: ViewportSignalDeps) {
         if (!snapshot) return null
         return SCALE_X_STRATEGIES[deps.dataView$()].latest(snapshot)
       }),
+      /** 最新端离开可见区域，可执行回到最新。 */
+      canScrollToLatest: computed(() => {
+        const snapshot = viewSnapshot()
+        return snapshot !== null && SCALE_X_STRATEGIES[deps.dataView$()].canScrollToLatest(snapshot)
+      }),
       rawVisibleRange: computed<VisibleRange | null>(() => viewSnapshot()?.slotRange ?? null),
       visibleRange: computed<VisibleRange | null>(() => viewSnapshot()?.range ?? null),
       preciseDpr: computed(() => readonly.measurement()?.preciseDpr ?? null),

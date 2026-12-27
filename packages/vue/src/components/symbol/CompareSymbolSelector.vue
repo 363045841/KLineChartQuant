@@ -1,5 +1,6 @@
 <template>
-  <div ref="rootRef" class="compare-chip-wrap">
+  <div ref="rootRef" class="compare-chip-wrap" :class="{ 'compare-chip-wrap--dialog-only': dialogOnly }">
+    <template v-if="!dialogOnly">
     <BaseTooltip content="比较商品" placement="bottom" :disabled="picker.showPopup">
     <button
       type="button"
@@ -17,24 +18,30 @@
       <BaseChip v-if="selected.length > 0" tone="accent">{{ selected.length }}</BaseChip>
     </button>
     </BaseTooltip>
-    <SymbolSearchDialog
-      v-model:search="picker.searchQuery"
-      :show="picker.showPopup"
-      dialog-label="比较商品"
+    </template>
+    <NavigatorDialog
+      class="symbol-search-dialog"
+      :open="picker.showPopup"
+      :groups="picker.navigatorGroups"
+      :target="picker.navigatorTarget"
+      default-page="all"
+      title="搜索"
+      back-label="返回"
+      close-label="关闭"
       search-placeholder="搜索代码或名称…"
-      search-aria-label="搜索比较商品"
+      search-empty-label="未找到匹配的商品"
+      :search-query="picker.searchQuery"
+      @update:search-query="picker.searchQuery = $event"
+      @select="handleNavigatorSelect"
+      @back="picker.back"
       @close="picker.closePopup"
-      @manage-sources="emit('manageSources')"
     >
-      <template v-if="picker.sourceTabs.length > 0" #tabs>
-        <BaseTabs
-          v-model="picker.activeSourceTab"
-          :tabs="picker.sourceTabs"
-          aria-label="聚合源"
-        />
-      </template>
-      <template #body>
-        <div v-if="selected.length > 0" class="compare-selected">
+      <template #detail>
+        <div class="symbol-search-detail__toolbar">
+          <span class="symbol-search-detail__title">选择商品</span>
+          <AggregationSourceButton @click="openSourcesFromDialog" />
+        </div>
+<div v-if="selected.length > 0" class="compare-selected">
           <div class="compare-selected__header">
             <span class="compare-selected__title">已添加商品</span>
           </div>
@@ -85,7 +92,7 @@
             v-for="item in comparisonSymbols"
             :key="symbolIdentityKey(item)"
             type="button"
-            class="compare-list__item modal-list-row"
+            class="compare-list__item"
             role="option"
             :aria-selected="isSelected(item)"
             @click="toggleSymbol(item)"
@@ -106,22 +113,22 @@
           </button>
         </div>
       </template>
-    </SymbolSearchDialog>
+    </NavigatorDialog>
   </div>
 </template>
 
 <script setup lang="ts">
   import '@vue-src/components/common/menu/control-button.css'
-  import '@vue-src/components/common/dialog/modal-list.css'
   import './symbol-list.css'
   import '@vue-src/components/common/list-text.css'
   import '@vue-src/components/common/control-cluster.css'
 
   import BaseChip from '@vue-src/components/common/BaseChip.vue'
+  import NavigatorDialog from '@vue-src/components/common/navigation/NavigatorDialog.vue'
+  import type { NavigatorTarget } from '@vue-src/components/common/navigation/types.js'
   import LoadingSpinner from '@vue-src/components/common/feedback/LoadingSpinner.vue'
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
   import SlidingHighlight from '@vue-src/components/common/SlidingHighlight.vue'
-  import BaseTabs from '@vue-src/components/common/tabs/BaseTabs.vue'
   import type { AggregationSourceDefinition } from '@vue-src/composables/market/useAggregationSources.js'
   import { formatSymbolMeta } from '@vue-src/composables/symbol/symbolSpec.js'
   import {
@@ -133,8 +140,8 @@
   import { useSlidingHighlight } from '@vue-src/composables/ui/useSlidingHighlight.js'
   import { IconCheck, IconPlus as IconTablerPlus, IconX } from '@vue-src/icons/index.js'
   import { computed, ref } from 'vue'
+  import AggregationSourceButton from './AggregationSourceButton.vue'
   import SymbolAvatar from './logo/SymbolAvatar.vue'
-  import SymbolSearchDialog from './SymbolSearchDialog.vue'
   import SymbolSearchEmpty from './SymbolSearchEmpty.vue'
   import type { SymbolItem } from './SymbolSelector.vue'
 
@@ -148,23 +155,24 @@
       comparisonLoading?: boolean
       aggregationSources?: ReadonlyArray<AggregationSourceDefinition>
       enabledSourceNames?: ReadonlySet<string>
+      /** 仅渲染比较搜索弹层，供移动端菜单复用同一份状态与弹层。 */
+      dialogOnly?: boolean
     }>(),
     {
       selected: () => [],
       selectedItems: () => [],
       aggregationSources: () => [],
       enabledSourceNames: () => new Set<string>(),
+      dialogOnly: false,
     },
   )
-
   const emit = defineEmits<{
     (e: 'add', item: SymbolItem): void
     (e: 'remove', code: string): void
     (e: 'manageSources'): void
   }>()
-
   const rootRef = ref<HTMLElement | null>(null)
-  const picker = useSymbolSourcePickerFromProps<SymbolItem>(props)
+  const picker = useSymbolSourcePickerFromProps<SymbolItem>(props, 'compare')
 
   const highlight = ref<InstanceType<typeof SlidingHighlight> | null>(null)
   const { onPointerOver, onFocusIn, hide } = useSlidingHighlight(highlight, (target) =>
@@ -196,6 +204,21 @@
   function removeSymbol(item: SymbolItem) {
     emit('remove', symbolIdentityKey(item))
   }
+
+  /** Navigator 搜索命中商品时直接切换比较状态，页面点击则进入对应来源列表。 */
+  function handleNavigatorSelect(target: NavigatorTarget): void {
+    picker.handleNavigatorSelect(target, toggleSymbol)
+  }
+
+  /** 退出搜索后把焦点与操作交给行情设置。 */
+  function openSourcesFromDialog(): void {
+    picker.closePopup()
+    emit('manageSources')
+  }
+
+  defineExpose({
+    open: () => picker.openPopup(),
+  })
 </script>
 
 
@@ -204,6 +227,10 @@
     position: relative;
     display: inline-flex;
     flex: 0 0 auto;
+  }
+
+  .compare-chip-wrap--dialog-only {
+    display: contents;
   }
 
   .compare-chip__icon {
@@ -233,7 +260,7 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
-    padding: 12px var(--base-modal-content-inset);
+    padding-block: 12px;
     border-bottom: 1px solid var(--klc-color-ui-border);
   }
 
@@ -361,9 +388,4 @@
     height: 16px;
   }
 
-  @media (max-width: 768px), (max-height: 640px) {
-    .compare-list {
-      max-height: 320px;
-    }
-  }
 </style>

@@ -53,6 +53,8 @@ describe('Script 编辑器的 Client Hints 门控', () => {
     language.initialize.mockResolvedValue([])
     const wrapper = mount(ScriptEditorWorkspace, {
       props: {
+        layout: 'wide',
+        page: 'editor',
         ...createEditorTabState(),
         source: 'const value = 1',
         identity: 'user',

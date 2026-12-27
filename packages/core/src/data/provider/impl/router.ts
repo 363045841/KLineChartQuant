@@ -207,7 +207,7 @@ export class SourceRouter {
     const capable = this.registry.getEnabledByCapability(query)
     if (capable.length > 0) return capable
     return enabled.filter(
-      (provider) => this.registry.getCapabilities(provider.source.id) === undefined,
+      (provider) => this.registry.getDeclaredCapabilities(provider.source.id) === undefined,
     )
   }
 

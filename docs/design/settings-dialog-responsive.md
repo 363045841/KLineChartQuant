@@ -1,45 +1,48 @@
-# 设置弹窗响应式导航
+# 公共 Navigator 弹窗与设置响应式导航
 
 ## 目标
 
-设置弹窗只有一套组件树、一份路由状态和一套视觉 Token：宽屏显示 Navigator 与详情双栏，compact 视口显示两个全屏单栏页面。移动端不复制页面、不增加 `isMobile` 分支，也不为不同形态维护第二份导航状态。
+所有需要分栏导航或搜索定位的弹窗共用唯一 `NavigatorDialog`：设置、指标选择器、商品与比较商品搜索、警报脚本、指标模板、图元设置都投影为 Navigator 分组/页面/条目。宽屏显示 Navigator 与详情双栏，compact 视口显示两个全屏页面；不再维护另一套弹窗壳、顶部 tabs 区域或局部响应式状态。
 
 ## 路由与所有权
 
-`components/settings/navigation/types.ts` 定义唯一路由：
+`features/navigation` 的统一 `NavigationService` 是唯一导航与 History 所有者。每种弹窗使用自己的导航层，但共用同一 `NavigatorTarget` 契约：
 
 ```ts
-type SettingsRoute =
-  | { kind: 'closed' }
-  | { kind: 'navigator' }
-  | { kind: 'detail'; target: SettingsTarget<SettingsPageId> }
+type NavigatorTarget<Page extends string = string> = {
+  readonly page: Page
+  readonly item?: string
+}
 ```
 
-`settingsRoute.ts` 只包含纯状态转换，Vue 适配层只在 `useSettingsNavigation` 中持有一个 `shallowRef`。`openRoot` 打开 Navigator，`openDetail` 打开页面或设置项目标，`back` 从详情回到 Navigator、从 Navigator 回到关闭态，`close` 直接关闭。
+- `settings` / `indicatorSelector`：root 层表示 Navigator 根屏，`target` 表示详情页并可选条目；
+- `symbolSearch`：`owner` 隔离选择器实例，`mode` 区分主品种与比较商品，`target` 是来源页面；
+- `alertScriptSelector` / `indicatorTemplate` / `drawingSettings`：同样以可选 `target` 表示当前 Navigator 页面；
+- `scriptsNavigation.ts`、`symbol/useSymbolSourcePicker.ts` 与各弹窗只负责读取层栈并调用 `push` / `pop` / `dismiss`，不直接操作浏览器 `history`。
 
-设置宿主在组件树顶部 provide 导航控制器；`SettingsDialog`、`ApplicationSettings`、`AgentWorkspace` 通过 injection 读写同一份状态，不再通过 `target` prop / `update:target` 事件转发。公共 `openSettings` 的契约仍由 `openSettingsTarget` 映射：省略参数打开根屏，传 `null` 关闭，传目标直接打开详情。
+`NavigatorDialog` 是受控组件：父级传入 `open`、`target` 与 `groups`，通过 `@select` / `@back` / `@close` 更新 History 层。点击目录或搜索结果压入目标层，返回箭头与系统返回走 `pop()`，关闭按钮与遮罩走 `dismiss()`。
 
-## 布局模式
+## 统一结构与交互
 
-`useSettingsLayout` 是唯一布局模式所有者，按视口宽度派生 `compact | wide`；纯阈值函数 `resolveSettingsLayout` 独立可测。布局结果写入弹窗根的 `data-settings-layout`，CSS 只消费该属性，不在组件内散写断点：
+- `NavigatorDialog`：唯一公共弹窗骨架，负责 `BaseModal`、统一 header、compact 全屏、双栏/两屏切换、焦点交接与详情底部动作插槽。
+- `NavigatorPanel`：固定搜索框、目录或搜索结果，以及 `OverlayScrollArea`；支持外部受控搜索词（商品远程搜索复用同一查询）。
+- `NavigatorGroups` / `NavigatorResults`：渲染公共 `NavigatorGroup` 契约与公共搜索模型。
+- `NavigatorDetail`：独立滚动详情、内容安全区、底部 `ModalActions` 与焦点入口。
+- 布局模式仍由 `features/layout` 唯一提供：宽屏居中双栏，compact 使用 `BaseModal presentation="fullscreen"`，隐藏的一侧保持挂载并用 `inert` / `aria-hidden` 隔离。布局结果写入 `data-dialog-layout`，组件内不散写断点。
+- `BaseModal` 只保留原生 dialog 原语与 header/body/footer，不再提供 tabs 插槽；弹窗内部不再使用 Tab 组件表示页面切换。
 
-- `wide`：居中弹窗，左 Navigator、右详情区并排，宽屏 Navigator 根屏右侧派生目录默认页；
-- `compact`：`BaseModal` 使用正式的 `presentation="fullscreen"` 契约铺满视口并提供安全区；Navigator 与详情区使用同一 grid 区域切换显示，隐藏的一侧保持挂载并用 `inert` / `aria-hidden` 隔离，返回时保留 Navigator 的搜索与滚动位置。
+## 焦点策略
 
-页面内部的 `SettingsDetailHeader` 继续由页面自己管理二级详情返回，外壳只管理 Navigator 与设置页面的层级。
+设置域与公共 Navigator 禁止把搜索框或表单控件作为打开/跳转的自动焦点目标，避免移动端弹出虚拟键盘：
 
-## 组件边界
-
-- `SettingsDialog`：弹窗壳、唯一顶部栏、路由解析与焦点交接，并在根节点以 CSS 变量下发宽屏 / compact 布局参数；
-- `SettingsNavigator`：固定搜索、目录与搜索结果，搜索逻辑在 `useSettingsSearch`，只消费壳下发的导航变量；
-- `SettingsDetail`：独立滚动详情、内容安全区、容器查询、底部 `ModalActions` 与焦点入口，`.settings-detail__content` 是详情内容盒唯一所有者；
-- 设置行控件槽位由壳根节点下发 `--settings-control-slot-inline-size`：宽屏保持有限槽位留出右侧间距，compact 占满剩余列让控件右对齐内容安全区；
-- `useSettingsJump`：沿用设置项目标登记、等待异步页面与一次性高亮；
-- Navigator 与详情滚动均使用 `OverlayScrollArea`，原生滚动条隐藏且滑块只在滚动或拖动时显示，不使用 `scrollbar-gutter: stable`。
+- `NavigatorDialog` 使用 `initial-focus="container"` 把初始焦点落在表面容器；
+- compact 屏幕切换只聚焦详情容器或当前 Navigator 页面链接，不回退到搜索框；
+- 设置定位 `useSettingsJump` 只滚动与高亮，不调用 `focus()`；
+- 商品搜索的搜索词由用户主动输入，打开弹窗不自动聚焦。
 
 ## 验证
 
-- `settingsRoute` 纯逻辑表驱动覆盖 detail → navigator → closed 返回链；
-- `resolveSettingsLayout` 覆盖 compact / wide 阈值；
-- 设置弹窗集成测试覆盖 compact 下单屏切换、返回 Navigator 与关闭；
-- 命令面板入口测试覆盖深链打开与共享导航关闭语义。
+- 统一 `NavigationService` 覆盖 push / replace / pop / dismiss、非法快照校验与新弹窗层 round-trip；
+- `resolveLayoutMode` 覆盖 compact / wide 阈值；
+- 设置弹窗集成测试覆盖 compact 单屏切换、返回 Navigator 与关闭；
+- 各重写弹窗测试覆盖 Navigator 页面渲染、搜索结果选择、History 关闭与行为回归。

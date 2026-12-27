@@ -38,7 +38,7 @@
 
 [![nightly](https://img.shields.io/badge/Nightly-每夜构建-black?style=flat&logo=github)](https://github.com/363045841/KLineChartQuant/releases/tag/nightly)
 
-桌面安装包（Windows NSIS、Linux AppImage、macOS 13+ 的 x64 / arm64）每晚会从最新的 `main` 重新构建，发布为滚动预发布。安装包未签名、未公证，只用于测试，不要用于生产环境。
+桌面安装包（Windows NSIS、Linux AppImage、macOS 13+ 的 x64 / arm64）与 Android APK 每晚会从最新的 `main` 重新构建，发布为滚动预发布。桌面安装包未签名、未公证；Android APK 使用固定签名且包名独立，均可与正式版共存。只用于测试，不要用于生产环境。
 
 [最新每夜构建](https://github.com/363045841/KLineChartQuant/releases/tag/nightly) · [构建工作流](https://github.com/363045841/KLineChartQuant/actions/workflows/nightly.yml)
 
@@ -111,7 +111,7 @@ flowchart TB
     end
 
     subgraph threads["线程 / Workers"]
-        AgentW["Agent SharedWorker<br/>agent-host.worker · 每 origin 单例"]
+        AgentW["Agent Worker<br/>agent-host.worker · SharedWorker / DedicatedWorker"]
         CalcW["脚本计算 Worker 池<br/>Web Worker / worker_threads · QuickJS"]
         CompW["编译 Worker<br/>compiler.worker"]
     end
@@ -165,8 +165,8 @@ flowchart TB
 - **渲染** — 仅浏览器：图元一次提交，WebGPU / WebGL2 / Canvas2D 三后端渲染，自动降级（WebGPU → WebGL → Canvas2D）。
 - **数据层** — 统一 `MarketDataService` + 增量缓冲 + 拉取调度；多数据源聚合（gotdx / BaoStock / TradingView / MT5 / THS / mock）、Binance 现货 K 线 / 逐笔成交，以及期权数据（`option-data`：原始链 / 分析聚合位 / 历史波动率，不提供 K 线）。
 - **插件子系统** — PluginHost / HookSystem / EventBus / RendererPluginManager；指标、标记、画图以 Scene Layer 形式接入。
-- **Workers** — Agent 住在浏览器独有的 `SharedWorker`（每 origin 单例，设置与会话存于 IndexedDB）。脚本指标在脚本 Worker 池执行（浏览器为 Web Worker、Node 为 `worker_threads`），编译另有一条 Worker。**警报没有独立 Worker**：`AlertService` 消费共享的 `CalculationHub`；脚本警报经该中枢落到脚本 Worker 池执行。
-- **Agent 原生** — 面板通过 MessagePort 与 SharedWorker 宿主通信，经与 UI 相同的领域原语调用核心工具目录，无状态桥接。
+- **Workers** — Agent 住在浏览器 Worker 中：有 SharedWorker 时用每 origin 单例的 `SharedWorker`，没有时（如移动端 WebView）回退到当前页面专属的 `DedicatedWorker`（设置与会话存于 IndexedDB）。脚本指标在脚本 Worker 池执行（浏览器为 Web Worker、Node 为 `worker_threads`），编译另有一条 Worker。**警报没有独立 Worker**：`AlertService` 消费共享的 `CalculationHub`；脚本警报经该中枢落到脚本 Worker 池执行。
+- **Agent 原生** — 面板通过 MessagePort（或等价 Worker 通道）与 Agent 宿主 Worker 通信，经与 UI 相同的领域原语调用核心工具目录，无状态桥接。
 
 </details>
 
@@ -493,7 +493,6 @@ const instrument: DataSourceInstrument = {
   timezone: 'UTC',
   capabilities: {
     bars: { periods: [KLinePeriod.Min1, KLinePeriod.Daily], adjustments: [KLineAdjustment.None] },
-    liveBars: true,
   },
 }
 
@@ -503,7 +502,6 @@ const source: MarketDataSource = {
   capabilities: {
     instrumentTypes: [InstrumentType.Crypto],
     bars: { periods: [KLinePeriod.Min1, KLinePeriod.Daily], adjustments: [KLineAdjustment.None] },
-    liveBars: true,
   },
   instruments: {
     // 支撑品种搜索与切换。
@@ -528,8 +526,11 @@ const source: MarketDataSource = {
       })
       return { bars: page.bars, olderData: page.olderData }
     },
-    // 可选实时流：返回一次性传输，连接与重连由图表统一管理。
-    stream(request, handlers): StreamTransport {
+  },
+  // 可选实时通道：键就是通道，缺失即不支持。
+  streams: {
+    // 一次性 bars 通道传输，连接与重连由图表统一管理。
+    bars(request, handlers): StreamTransport {
       let seq = 0
       const socket = api.subscribeBars(request.instrumentIds, request.period, {
         onBar: (instrumentId, bar, state) =>
@@ -594,9 +595,9 @@ const instrument = { source: 'binance', id: 'BTCUSDT' }
 
 - `bars.fetch` 返回 `{ bars, olderData }`。K 线为 UTC 毫秒 OHLCV，按时间升序；`beforeTimestamp` 为排他上界，`limit` 为请求页大小。
 - `olderData` 只能是 `available`、`exhausted` 或 `unknown`，必须显式声明；不能用空数组表示“没有更多历史”。
-- `stream(request, handlers)` 提供一次性传输：`open` / `close` 与 `onOpen` / `onFrame` / `onClose`；连接、重连与存活判断由图表统一管理，数据源不实现重连。
+- `streams.bars(request, handlers)` 提供一次性 bars 通道传输：`open` / `close` 与 `onOpen` / `onFrame` / `onClose`；连接、重连与存活判断由图表统一管理，数据源不实现重连。
 - 帧协议固定为 V1.1：`hello / snapshot / bar / quote / status / ping / error`，统一信封 `{ type, seq, ts }`；增量帧自带 `state: 'forming' | 'closed'`，不再依赖成对到达。
-- 源级 `liveBars` 由 `stream` 实现派生；单个品种可以声明 `liveBars: false`。
+- 实时 K 线能力由 `streams.bars` 是否存在决定，`capabilities` 不再重复声明实时能力。
 - `instrument` 与 `period` 是受控属性，修改即切换序列。
 - 宿主生命周期归应用所有：`unregister()` 注销单个来源，`host.dispose()` 释放全部资源；卸载工作台不会销毁宿主。
 - 本地开发没有后端时，注册内置 mock：`host.registerDataSource(createMockDataSource())`（MOCK）。默认宿主已内置该来源，不要重复注册。

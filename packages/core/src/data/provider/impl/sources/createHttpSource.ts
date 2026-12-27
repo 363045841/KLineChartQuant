@@ -5,7 +5,7 @@
  * 行情宿主不再替数据源选择连接实现。
  */
 import { createSseTransport } from '@/data/stream/impl/sseTransport.js'
-import type { EventStreamFactory } from '@/data/stream/types.js'
+import type { EventStreamFactory, StreamTransports } from '@/data/stream/types.js'
 import type { MarketDataProviderOptions } from '../../protocol/index.js'
 import { createHttpMarketDataTransport, createMarketDataProvider } from '../../protocol/index.js'
 import type { MarketDataProviderRegistry } from '../../registry.js'
@@ -28,7 +28,7 @@ export interface HttpSourceOptions {
  * @param source - 数据源注册信息
  * @param registry - 宿主实例的注册表，用于读取生效地址
  * @param options - 宿主 fetch、事件流与能力配置
- * @returns 装配好的 Provider；实时 K 线由源声明的 liveBars 决定是否启用
+ * @returns 装配好的 Provider；实时通道由源注册声明的 `streams` 决定
  */
 export function createHttpSource(
   source: DataSourceRegistration,
@@ -41,11 +41,16 @@ export function createHttpSource(
     fetchImpl: options.fetchImpl,
     sourceLabel: source.id,
   })
+  const { streams: declaredChannels, ...descriptor } = source
   const provider = createMarketDataProvider({
-    source: { ...source },
+    source: descriptor,
     transport,
     ...(options.resolveVolumeUnit ? { resolveVolumeUnit: options.resolveVolumeUnit } : {}),
   })
-  // SSE 传输始终挂载，报价等通道复用同一连接入口；K 线流是否启用由源声明的 liveBars 决定。
-  return { ...provider, stream: createSseTransport(options.openEventStream, baseUrl) }
+  if (declaredChannels === undefined || declaredChannels.length === 0) return provider
+  // 同一份 SSE 工厂按注册声明的通道挂载，键就是通道能力。
+  const sse = createSseTransport(options.openEventStream, baseUrl)
+  const streams: StreamTransports = {}
+  for (const channel of declaredChannels) streams[channel] = sse
+  return { ...provider, streams }
 }

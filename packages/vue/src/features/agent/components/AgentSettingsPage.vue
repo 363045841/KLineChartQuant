@@ -15,6 +15,11 @@
       <BaseButton @click="load">{{ text.retry }}</BaseButton>
     </div>
     <AgentProviderPage v-if="page === 'agent-provider'" :store="provider" :locale="locale" />
+    <AgentSessionSettingsPage
+      v-else-if="page === 'agent-session'"
+      :store="provider"
+      :locale="locale"
+    />
     <AgentToolsPage v-else-if="page === 'agent-tools'" :store="tools" :locale="locale" />
     <AgentWebSearchProviderPage
       v-else-if="page === 'agent-web-search-provider'"
@@ -51,6 +56,7 @@
   import { computed } from 'vue'
   import { AGENT_LOCALE_OPTIONS, getAgentCopy } from '../agent-copy/index.js'
   import type { useAgentSettings } from '../workspace/impl/useAgentSettings.js'
+  import AgentSessionSettingsPage from './agent-session-settings/AgentSessionSettingsPage.vue'
   import AgentToolsPage from './AgentToolsPage.vue'
   import AgentProviderPage from './provider/AgentProviderPage.vue'
   import { useAgentSettingsPage } from './useAgentSettingsPage.js'
@@ -65,6 +71,7 @@
   const pageError = computed(() => {
     switch (props.page) {
       case 'agent-provider':
+      case 'agent-session':
         return provider.errors.snapshot
       case 'agent-tools':
         return tools.error

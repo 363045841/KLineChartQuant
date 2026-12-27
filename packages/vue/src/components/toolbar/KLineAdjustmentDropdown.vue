@@ -14,16 +14,10 @@
 <script setup lang="ts">
   import { KLineAdjustment } from '@363045841yyt/klinechart-core/market-data'
   import { useKLineAdjustmentFavorites } from '@vue-src/composables/chart/useKLineAdjustmentFavorites.js'
+  import { ADJUSTMENT_OPTIONS } from './kLineOptions.js'
   import KLineOptionPicker from './KLineOptionPicker.vue'
 
   export type { KLineAdjustment }
-
-  const ADJUSTMENT_OPTIONS: ReadonlyArray<{ label: string; value: KLineAdjustment }> = [
-    { label: '前复权', value: KLineAdjustment.Qfq },
-    { label: '后复权', value: KLineAdjustment.Hfq },
-    { label: '仅拆股', value: KLineAdjustment.Splits },
-    { label: '不复权', value: KLineAdjustment.None },
-  ]
 
   defineProps<{
     modelValue?: string

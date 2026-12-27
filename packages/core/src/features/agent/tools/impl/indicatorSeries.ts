@@ -1,5 +1,5 @@
 /** 指标序列读取工具：读图上实例或按输入计算一次，返回列、行与绘图对象。 */
-import { type Static, Type } from 'typebox'
+import { bool, int, map, num, obj, opt, type Static, str, union } from '@earendil-works/pi-schema'
 import type { ChartAgentIndicatorCommands, ChartAgentIndicatorSeriesResult } from '../../types.js'
 import { INDICATOR_SERIES_DEFAULT_LIMIT, INDICATOR_SERIES_MAX_LIMIT } from '../../types.js'
 import type { ChartToolDefinition, ChartToolMetadata } from '../types.js'
@@ -16,46 +16,41 @@ export const INDICATOR_SERIES_QUERY_METADATA: ChartToolMetadata = {
   effect: 'read',
 }
 
-const IndicatorInputValue = Type.Union([Type.Number(), Type.String(), Type.Boolean()])
+const IndicatorInputValue = union([num(), str(), bool()])
 
-const IndicatorSeriesParameters = Type.Object(
-  {
-    indicator: Type.String({
-      minLength: 1,
-      description: 'Indicator name or id as returned by indicators_list.',
+const IndicatorSeriesParameters = obj({
+  indicator: str({
+    minLength: 1,
+    description: 'Indicator name or id as returned by indicators_list.',
+  }),
+  row: opt(
+    int({
+      minimum: 0,
+      description: 'Display row; required when the name appears twice.',
     }),
-    row: Type.Optional(
-      Type.Integer({
-        minimum: 0,
-        description: 'Display row; required when the name appears twice.',
-      }),
-    ),
-    order: Type.Optional(
-      Type.Integer({ minimum: 1, description: 'Position inside the row; required to split ties.' }),
-    ),
-    inputs: Type.Optional(
-      Type.Record(Type.String(), IndicatorInputValue, {
-        description:
-          'Complete or partial inputs keyed by input name. Omitted keys use the definition defaults.',
-      }),
-    ),
-    from: Type.Optional(
-      Type.String({
-        description:
-          'Window start, inclusive. "YYYY-MM-DD" for daily and above; RFC 3339 with offset for intraday.',
-      }),
-    ),
-    to: Type.Optional(Type.String({ description: 'Window end, inclusive. Same format as from.' })),
-    limit: Type.Optional(
-      Type.Integer({
-        minimum: 1,
-        maximum: INDICATOR_SERIES_MAX_LIMIT,
-        description: `Maximum rows and objects to return. Defaults to ${INDICATOR_SERIES_DEFAULT_LIMIT}.`,
-      }),
-    ),
-  },
-  { additionalProperties: false },
-)
+  ),
+  order: opt(int({ minimum: 1, description: 'Position inside the row; required to split ties.' })),
+  inputs: opt(
+    map(IndicatorInputValue, {
+      description:
+        'Complete or partial inputs keyed by input name. Omitted keys use the definition defaults.',
+    }),
+  ),
+  from: opt(
+    str({
+      description:
+        'Window start, inclusive. "YYYY-MM-DD" for daily and above; RFC 3339 with offset for intraday.',
+    }),
+  ),
+  to: opt(str({ description: 'Window end, inclusive. Same format as from.' })),
+  limit: opt(
+    int({
+      minimum: 1,
+      maximum: INDICATOR_SERIES_MAX_LIMIT,
+      description: `Maximum rows and objects to return. Defaults to ${INDICATOR_SERIES_DEFAULT_LIMIT}.`,
+    }),
+  ),
+})
 type IndicatorSeriesQueryInput = Static<typeof IndicatorSeriesParameters>
 
 /** 摘要描述本次返回，不重复输入。 */

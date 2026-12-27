@@ -9,6 +9,7 @@ import { FIRECRAWL_WEB_SEARCH_PROVIDER } from '../impl/firecrawl-web-search-prov
 import { PARALLEL_WEB_SEARCH_PROVIDER } from '../impl/parallel-web-search-provider.js'
 import { TAVILY_WEB_SEARCH_PROVIDER } from '../impl/tavily-web-search-provider.js'
 import { TINYFISH_WEB_SEARCH_PROVIDER } from '../impl/tinyfish-web-search-provider.js'
+import { createToolContext, expectToolResult } from '../../testing/tool-context.js'
 import { createWebSearchTool } from '../impl/web-search-tool.js'
 import type { WebSearchProviderDescriptor, WebSearchSource } from '../types.js'
 import {
@@ -463,13 +464,11 @@ describe('web search providers', () => {
 })
 
 describe('createWebSearchTool', () => {
-  const toolContext = {
+  const toolContext = createToolContext({
     sessionId: 'session-1',
     runId: 'run-1',
     toolCallId: 'tool-1',
-    signal: new AbortController().signal,
-    progress: () => undefined,
-  }
+  })
 
   it('把来源编号并返回引用标记', async () => {
     const search = vi.fn(async () => [
@@ -477,7 +476,7 @@ describe('createWebSearchTool', () => {
     ])
     const tool = createWebSearchTool({ search })
 
-    const result = await tool.execute({ query: 'example' }, toolContext)
+    const result = expectToolResult(await tool.execute({ query: 'example' }, toolContext))
 
     expect(search).toHaveBeenCalledWith(
       { query: 'example', limit: 5 },
@@ -518,7 +517,7 @@ describe('createWebSearchTool', () => {
       },
     })
 
-    const result = await tool.execute({ query: 'example' }, toolContext)
+    const result = expectToolResult(await tool.execute({ query: 'example' }, toolContext))
 
     expect(result.failure).toEqual(error.toView())
     expect(JSON.parse(result.content)).toEqual({

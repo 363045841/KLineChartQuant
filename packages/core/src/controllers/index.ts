@@ -2,6 +2,7 @@
 // -- Controller types (framework-agnostic) --
 
 export { isSymbolSpec } from '@/data/symbolSpecGuard.js'
+export { createEmptyChartAxisLayout } from '../engine/axisLayout/index.js'
 export type {
   IndicatorTemplateApi,
   IndicatorTemplateApplyResult,
@@ -59,12 +60,13 @@ export type {
   RendererBackendStatus,
 } from '../rendering/render/rendererHost.js'
 export { createChartController } from './chart/index.js'
-export type { ActiveIndicator, IndicatorSelectorController } from './indicatorSelector/index.js'
-export { createIndicatorSelectorController } from './indicatorSelector/index.js'
 export type { ChartRendererAccess } from './renderers/index.js'
 export { getChartRenderers } from './renderers/index.js'
 export type { ChartFrameCaptureContext } from './screenshot/types.js'
 export type {
+  ChartAxisBand,
+  ChartAxisBandKind,
+  ChartAxisLayout,
   ChartController,
   ChartControllerFactory,
   ChartIndicatorConfig,
@@ -149,9 +151,9 @@ export type {
   StreamErrorCode,
   StreamEvent,
   StreamFrame,
-  StreamRegistry,
   StreamPhase,
   StreamQuote,
+  StreamRegistry,
   StreamRequest,
   StreamStatus,
   StreamSubscription,
@@ -159,6 +161,7 @@ export type {
   StreamTransport,
   StreamTransportFactory,
   StreamTransportHandlers,
+  StreamTransports,
   TimeShareDataSource,
   TimeShareQuery,
   TradingDate,

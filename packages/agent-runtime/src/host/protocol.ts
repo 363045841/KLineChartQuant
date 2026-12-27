@@ -6,13 +6,14 @@
  */
 
 import type { EntryId } from '@earendil-works/pi-durable'
-import type { TSchema } from 'typebox'
+import type { Schema } from '@earendil-works/pi-schema'
 import type {
   ProviderConnectionDraftInput,
   ProviderConnectionInput,
   ProviderModelsRefresh,
   ProviderReasoningEffort,
   ProviderSnapshot,
+  TitleModelSelection,
 } from '../contracts/provider.js'
 import type {
   AgentErrorView,
@@ -34,7 +35,7 @@ import type {
 import type { RuntimeToolResult, ToolEffect } from '../pi/types.js'
 
 /** 线上协议版本；消息与语义同时变化时才递增。 */
-export const AGENT_HOST_PROTOCOL_VERSION = 6 as const
+export const AGENT_HOST_PROTOCOL_VERSION = 7 as const
 
 /**
  * 图表工具的可序列化描述。
@@ -47,7 +48,7 @@ export interface ChartToolDescriptor {
   readonly label: string
   readonly description: string
   readonly effect: ToolEffect
-  readonly parameters: TSchema
+  readonly parameters: Schema
 }
 
 /** 一次运行所用的页面能力快照：图表工具描述随运行一起过线。 */
@@ -113,6 +114,10 @@ export interface AgentHostMethods {
   }
   'provider.reasoningEffort': {
     params: { effort: ProviderReasoningEffort | undefined }
+    result: ProviderSnapshot
+  }
+  'provider.titleModel.select': {
+    params: { selection: TitleModelSelection }
     result: ProviderSnapshot
   }
   'webSearchProvider.snapshot': { params: undefined; result: WebSearchProviderSnapshot }

@@ -61,4 +61,6 @@ export interface ScaleXStrategy {
   navigate: (snapshot: ScaleXSnapshot, requested: number) => number
   /** 最新端位置；没有“最新端”语义的固定视图返回 null。 */
   latest: (snapshot: ScaleXSnapshot) => number | null
+  /** 最新端是否已离开可见区域，需要提供回到最新入口。 */
+  canScrollToLatest: (snapshot: ScaleXSnapshot) => boolean
 }

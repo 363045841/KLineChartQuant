@@ -1,6 +1,8 @@
-/** 品种选择器：chip 与 field 共用同一选择会话，只是触发器外观不同。 */
+/** 商品选择器：chip 与 field 共享同一选择会话，弹层走 NavigatorDialog 与历史层。 */
 import type { InstrumentDescriptor } from '@363045841yyt/klinechart-core/market-data'
 import { createMarketDataHost } from '@363045841yyt/klinechart-core/market-data'
+import NavigatorDialog from '@vue-src/components/common/navigation/NavigatorDialog.vue'
+import type { NavigatorGroup } from '@vue-src/components/common/navigation/types.js'
 import SymbolSelector from '@vue-src/components/symbol/SymbolSelector.vue'
 import { MARKET_DATA_CONTEXT_KEY } from '@vue-src/composables/market/useMarketDataContext.js'
 import { mount } from '@vue/test-utils'
@@ -19,22 +21,16 @@ const BTC: InstrumentDescriptor = {
   },
 }
 
-/** 弹层不是本用例的主体；悬浮提示用标记层确认只在 chip 下存在。 */
+/** 计算属性不是测试目标，只替掉 tooltip 的 DOM 包装。 */
 const BaseTooltipStub = {
   inheritAttrs: false,
   template: '<span class="tooltip-stub"><slot /></span>',
 }
-const SymbolSearchDialogStub = {
-  name: 'SymbolSearchDialog',
-  props: [
-    'show',
-    'search',
-    'dialogLabel',
-    'searchPlaceholder',
-    'searchAriaLabel',
-    'manageSources',
-  ],
-  emits: ['close', 'update:search', 'manageSources'],
+
+/** 只观察传给 NavigatorDialog 的 open/groups/target，不渲染 Teleport。 */
+const NavigatorDialogStub = {
+  name: 'NavigatorDialog',
+  props: ['open', 'groups', 'target', 'defaultPage', 'title'],
   template: '<div />',
 }
 
@@ -59,7 +55,7 @@ function mountSelector(
     },
     global: {
       provide: { [MARKET_DATA_CONTEXT_KEY]: market },
-      stubs: { BaseTooltip: BaseTooltipStub, SymbolSearchDialog: SymbolSearchDialogStub },
+      stubs: { BaseTooltip: BaseTooltipStub, NavigatorDialog: NavigatorDialogStub },
     },
   })
 }
@@ -90,10 +86,14 @@ it('shows the field placeholder when there is no symbol', () => {
   expect(field.classes()).toContain('is-empty')
 })
 
-it('opens the picker from the field and keeps loading feedback', async () => {
+it('opens the picker through history and projects sources into Navigator groups', async () => {
   const wrapper = mountSelector({ variant: 'field', loading: true })
   expect(wrapper.find('.symbol-selector__spinner').exists()).toBe(true)
 
   await wrapper.get('.selection-field').trigger('click')
-  expect(wrapper.getComponent({ name: 'SymbolSearchDialog' }).props('show')).toBe(true)
+  const dialog = wrapper.getComponent(NavigatorDialog)
+  expect(dialog.props('open')).toBe(true)
+  expect(dialog.props('title')).toBe('搜索')
+  const groups = dialog.props('groups') as readonly NavigatorGroup[]
+  expect(groups[0]?.pages.map((page) => page.id)).toContain('all')
 })

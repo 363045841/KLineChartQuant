@@ -1,9 +1,16 @@
 <!-- 脚本编辑器工作区：左侧操作栏、文件目录与标签编辑区，弹窗和独立窗口共用。 -->
 <template>
-  <div class="script-workspace" @keydown="onWorkspaceKeydown">
+  <div
+    ref="workspaceRef"
+    class="script-workspace"
+    tabindex="-1"
+    :data-script-layout="layout"
+    :data-script-page="page"
+    @keydown="onWorkspaceKeydown"
+  >
     <aside class="script-workspace__activity" aria-label="编辑器操作">
       <div class="script-workspace__activity-actions">
-        <button type="button" class="script-workspace__icon-button" :class="{ 'is-active': explorerOpen }" :title="explorerOpen ? '收起文件目录' : '展开文件目录'" :aria-label="explorerOpen ? '收起文件目录' : '展开文件目录'" :aria-expanded="explorerOpen" @click="explorerOpen = !explorerOpen; emit('refresh-documents')">
+        <button v-if="layout === 'wide'" type="button" class="script-workspace__icon-button" :class="{ 'is-active': explorerOpen }" :title="explorerOpen ? '收起文件目录' : '展开文件目录'" :aria-label="explorerOpen ? '收起文件目录' : '展开文件目录'" :aria-expanded="explorerOpen" @click="explorerOpen = !explorerOpen; emit('refresh-documents')">
           <IconTablerLayoutSidebar aria-hidden="true" />
         </button>
         <BaseTooltip content="搜索代码（Ctrl+F / ⌘F）" placement="right">
@@ -63,12 +70,16 @@
         :saving="saving"
         :executing="executing"
         :tree-error="treeError"
-        :open="explorerOpen"
+        :open="fileTreeOpen"
         @select-tab="emit('select-tab', $event)"
         @open-script="emit('open-script', $event)"
         @tree-action="emit('tree-action', $event)"
       />
-      <div class="script-workspace__main">
+      <div
+        class="script-workspace__main"
+        :inert="editorHidden ? true : undefined"
+        :aria-hidden="editorHidden ? 'true' : undefined"
+      >
         <ScriptTabsBar
           :id-prefix="workspaceId"
           :tabs="tabs"
@@ -92,7 +103,7 @@
         </ScriptTabsBar>
         <div v-show="activeTabId" :id="`${workspaceId}-code`" ref="editorHost" class="script-editor" role="tabpanel" :aria-labelledby="activeTabId ? `${workspaceId}-${activeTabId}` : undefined" aria-label="脚本代码" />
         <div v-if="!activeTabId" class="script-workspace__empty">从左侧打开文件，或用目录行右侧的 + 新建指标和库</div>
-        <ScriptEditorPanels v-show="activeTabId" :logs="logs" :problems="problems" :editor-host="editorHost" :running="executing === 'run'" :document-error="documentError" @clear="emit('clear-output')" @reveal-problem="revealProblem" />
+        <ScriptEditorPanels v-show="activeTabId" :logs="logs" :problems="problems" :editor-host="editorHost" :running="executing === 'run'" :document-error="documentError" :compact="layout === 'compact'" @clear="emit('clear-output')" @reveal-problem="revealProblem" />
       </div>
     </div>
     <ScriptContextMenu :model="scriptMenu" :theme="theme" />
@@ -106,11 +117,13 @@
   import type {
     ScriptEditorDocument,
     ScriptEditorFolder,
+    ScriptEditorPage,
     ScriptEditorProblem,
     ScriptEditorTab,
     ScriptIdentity,
     ScriptTreeAction,
   } from '@vue-src/composables/chart/scriptEditor/types.js'
+  import type { LayoutMode } from '@vue-src/features/layout/index.js'
   import { useCodeMirror } from '@vue-src/composables/chart/useCodeMirror.js'
   import {
     IconCheck as IconTablerCheck,
@@ -122,7 +135,7 @@
     IconShield as IconTablerShield,
     IconWindowMaximize as IconTablerWindowMaximize,
   } from '@vue-src/icons/index.js'
-  import { computed, ref, useId, useTemplateRef } from 'vue'
+  import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
   import ScriptContextMenu from './ScriptContextMenu.vue'
   import ScriptEditorPanels from './ScriptEditorPanels.vue'
   import ScriptFileTree from './ScriptFileTree.vue'
@@ -157,6 +170,10 @@
       theme: 'light' | 'dark'
       /** 独立窗口中显示「返回标签页」入口。 */
       returnable?: boolean
+      /** 共享视口布局模式；compact 在文件列表与编辑页之间单页切换。 */
+      layout: LayoutMode
+      /** 当前页面阶段；compact 文件列表隐藏编辑区，编辑页隐藏文件树。 */
+      page: ScriptEditorPage
     }>(),
     {
       kind: 'indicator',
@@ -192,10 +209,26 @@
     return: []
   }>()
 
+  const workspaceRef = useTemplateRef<HTMLElement>('workspaceRef')
   const editorHost = useTemplateRef<HTMLElement>('editorHost')
   const workspaceId = useId()
   /** 目录展开是布局状态，与文件树内部搜索状态分开。 */
   const explorerOpen = ref(true)
+  /** compact 下文件树只在文件列表页展开，编辑页由共享页面阶段收起。 */
+  const fileTreeOpen = computed(() =>
+    props.layout === 'wide' ? explorerOpen.value : props.page === 'files',
+  )
+  /** compact 文件列表页隐藏编辑区但保持挂载，避免销毁 CodeMirror 会话。 */
+  const editorHidden = computed(() => props.layout === 'compact' && props.page === 'files')
+  watch(
+    () => [props.layout, props.page] as const,
+    (next, previous) => {
+      if (!previous || next[0] !== 'compact') return
+      if (next[1] === previous[1]) return
+      // 切换到新页面后把焦点从 inert 区域移交给页面容器，不聚焦输入框触发键盘。
+      void nextTick(() => workspaceRef.value?.focus({ preventScroll: true }))
+    },
+  )
   const source = computed({
     get: () => props.source,
     set: (value) => emit('update:source', value),
@@ -241,6 +274,9 @@
     max-height: none;
     overflow: hidden;
     background: var(--klc-color-ui-surround-background);
+  }
+  .script-workspace:focus {
+    outline: none;
   }
   .script-workspace__body { display: flex; flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
   .script-workspace__main { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; }
@@ -349,5 +385,201 @@
     background: var(--klc-color-ui-background);
     border-radius: var(--klc-radius-md, 8px) 0 0 var(--klc-radius-md, 8px);
     overflow: hidden;
+  }
+
+  /* ── compact 单页布局 ── 由共享 LayoutMode 驱动，集中归属工作区，不另建全局样式层。 */
+  .script-workspace[data-script-layout='compact'] {
+    flex-direction: column;
+  }
+
+  /* 文件列表页不显示活动栏；编辑页把活动栏折为顶部横向工具栏。 */
+  .script-workspace[data-script-layout='compact'][data-script-page='files'] .script-workspace__activity {
+    display: none;
+  }
+
+  .script-workspace[data-script-layout='compact'] .script-workspace__activity {
+    flex: none;
+    flex-direction: row;
+    align-items: center;
+    width: auto;
+    min-height: var(--klc-density-touch);
+    gap: var(--klc-space-4);
+    padding: 0 var(--klc-space-4);
+    border-bottom: 1px solid var(--klc-color-ui-border);
+    overflow: visible;
+  }
+
+  .script-workspace[data-script-layout='compact'] .script-workspace__activity-actions,
+  .script-workspace[data-script-layout='compact'] .script-workspace__activity-bottom {
+    flex-direction: row;
+    gap: var(--klc-space-4);
+  }
+
+  .script-workspace[data-script-layout='compact'] .script-workspace__activity-bottom {
+    margin-top: 0;
+    margin-inline-start: auto;
+  }
+
+  .script-workspace[data-script-layout='compact'] .script-workspace__icon-button {
+    width: var(--klc-density-touch);
+    height: var(--klc-density-touch);
+  }
+
+  /* 两页共用同一套组件树；单页模式下用 grid 叠放并按页面阶段 inert 隐藏。 */
+  .script-workspace[data-script-layout='compact'] .script-workspace__body {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .script-workspace[data-script-layout='compact'] .script-workspace__body > * {
+    grid-area: 1 / 1;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .script-workspace[data-script-layout='compact'] :deep(.script-files) {
+    width: 100%;
+  }
+
+  .script-workspace[data-script-layout='compact'] :deep(.script-files.is-collapsed) {
+    width: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .script-workspace[data-script-layout='compact'] .script-workspace__main {
+    width: 100%;
+    height: 100%;
+  }
+
+  .script-workspace[data-script-layout='compact'][data-script-page='files'] .script-workspace__main {
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /* 文件列表触控行与新建入口。 */
+  .script-workspace[data-script-layout='compact'] :deep(.script-files__dir),
+  .script-workspace[data-script-layout='compact'] :deep(.script-files__file) {
+    min-height: var(--klc-density-touch);
+    gap: var(--klc-space-8);
+    padding-block: var(--klc-space-4);
+    font-size: var(--klc-text-label-13-font-size, 13px);
+  }
+
+  .script-workspace[data-script-layout='compact'] :deep(.script-files__folder-add) {
+    width: var(--klc-density-touch);
+    height: var(--klc-density-touch);
+  }
+
+  .script-workspace[data-script-layout='compact'] :deep(.script-files__folder-add svg) {
+    width: 18px;
+    height: 18px;
+  }
+
+  /* 标签栏：去掉左偏移，关闭按钮在触屏上常驻并扩大点击区。 */
+  .script-workspace[data-script-layout='compact'] :deep(.script-tabs) {
+    min-height: var(--klc-density-touch);
+    margin-left: 0;
+  }
+
+  .script-workspace[data-script-layout='compact'] :deep(.script-tabs__item) {
+    --script-tab-gutter: 44px;
+
+    max-width: 60vw;
+  }
+
+  .script-workspace[data-script-layout='compact'] :deep(.script-tabs__select),
+  .script-workspace[data-script-layout='compact'] :deep(.script-tabs__close) {
+    min-height: var(--klc-density-touch);
+    font-size: var(--klc-text-label-13-font-size, 13px);
+  }
+
+  .script-workspace[data-script-layout='compact'] :deep(.script-tabs__close) {
+    width: var(--script-tab-gutter);
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .script-workspace[data-script-layout='compact']
+    :deep(.script-quick-actions .script-workspace__icon-button) {
+    width: var(--klc-density-touch);
+    height: var(--klc-density-touch);
+  }
+
+  .script-workspace[data-script-layout='compact'] :deep(.script-tabs__confirmation) {
+    right: var(--klc-space-4);
+    max-width: calc(100% - 2 * var(--klc-space-4));
+  }
+
+  /* 编辑区去掉圆角，铺满剩余空间。 */
+  .script-workspace[data-script-layout='compact'] .script-editor {
+    border-radius: 0;
+  }
+
+  /* 输出面板：触控工具栏、加大拖动命中区，并把日志行压缩为时间隐藏的两列布局。 */
+  .script-workspace[data-script-layout='compact'] :deep(.script-output__toolbar) {
+    min-height: var(--klc-density-touch);
+    padding: 0 var(--klc-space-12);
+  }
+
+  .script-workspace[data-script-layout='compact'] :deep(.script-output__resize-handle) {
+    inset: calc(-1 * var(--klc-space-6, 6px)) 0 auto;
+    height: var(--klc-space-12, 12px);
+  }
+
+  .script-workspace[data-script-layout='compact'] :deep(.script-output__content) {
+    padding: var(--klc-space-8) var(--klc-space-12);
+  }
+
+  .script-workspace[data-script-layout='compact'] :deep(.script-output__entry) {
+    grid-template-columns: 5ch 5ch minmax(0, 1fr);
+  }
+
+  .script-workspace[data-script-layout='compact'] :deep(.script-output__entry time) {
+    display: none;
+  }
+
+  /* CodeMirror：保留语法高亮，收起折叠槽位并扩大触控搜索面板。 */
+  .script-workspace[data-script-layout='compact'] .script-editor :deep(.cm-foldGutter) {
+    display: none;
+  }
+
+  .script-workspace[data-script-layout='compact']
+    .script-editor
+    :deep(.cm-lineNumbers .cm-gutterElement) {
+    min-width: 32px;
+    padding: 0 var(--klc-space-4) 0 var(--klc-space-8);
+  }
+
+  .script-workspace[data-script-layout='compact'] .script-editor :deep(.cm-line) {
+    padding: 0 var(--klc-space-12) 0 var(--klc-space-8);
+  }
+
+  .script-workspace[data-script-layout='compact'] .script-editor :deep(.cm-content) {
+    padding: var(--klc-space-12) 0;
+  }
+
+  .script-workspace[data-script-layout='compact'] .script-editor :deep(.cm-panel.cm-search) {
+    padding: var(--klc-space-8) 40px var(--klc-space-8) var(--klc-space-8);
+  }
+
+  .script-workspace[data-script-layout='compact']
+    .script-editor
+    :deep(.cm-panel.cm-search .cm-textfield),
+  .script-workspace[data-script-layout='compact']
+    .script-editor
+    :deep(.cm-panel.cm-search .cm-button) {
+    min-height: var(--klc-density-touch);
+  }
+
+  .script-workspace[data-script-layout='compact']
+    .script-editor
+    :deep(.cm-panel.cm-search .cm-textfield) {
+    width: 100%;
   }
 </style>

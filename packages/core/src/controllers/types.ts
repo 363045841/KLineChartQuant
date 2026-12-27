@@ -43,6 +43,7 @@ export type {
 import type { CoverageResult } from '../data/buffer/types.js'
 import type { IndicatorTemplateApi } from '../engine/indicatorTemplate/types.js'
 import type { LayoutApi } from '../engine/layout/types.js'
+import type { ChartAxisBandKind, ChartAxisLayout } from '../engine/axisLayout/types.js'
 import type {
   IndicatorPlacement,
   InstanceMoveTarget,
@@ -113,6 +114,7 @@ export type {
 // long-term; the legacy types re-export from here once migration completes)
 // ---------------------------------------------------------------------------
 
+export type { ChartAxisBand, ChartAxisBandKind, ChartAxisLayout } from '../engine/axisLayout/types.js'
 export type { InstanceMoveTarget, PaneGeometry, PaneSpec }
 
 // ---------------------------------------------------------------------------
@@ -221,19 +223,6 @@ export interface DrawingDocumentPort {
     ids: ReadonlyArray<string>,
     patch: SettingsPatch,
   ): ReadonlyArray<DrawingObject>
-  /** 开始图元设置预览；预览期间实时写文档但不记历史。 */
-  beginDrawingSettingsPreview(): void
-  /** 预览期间实时应用设置 patch。 */
-  previewDrawingSettings(
-    ids: ReadonlyArray<string>,
-    patch: SettingsPatch,
-  ): ReadonlyArray<DrawingObject>
-  /** 提交预览：全部改动合并为一步历史。 */
-  commitDrawingSettingsPreview(): void
-  /** 取消预览：恢复打开前快照。 */
-  cancelDrawingSettingsPreview(): void
-  /** 当前是否处于图元设置预览事务。 */
-  isDrawingSettingsPreviewing(): boolean
   /** 移除一个已确认图元。 */
   removeDrawing(drawingId: string): boolean
   /** 原子移除一批图元。 */
@@ -441,6 +430,8 @@ export interface ChartController
   readonly agent: ChartAgentController
   // ---- Signals ----
   readonly viewport: ReadonlySignal<ChartViewport | null>
+  /** 最新 K 线已离开可见区域，可回到最新。 */
+  readonly canScrollToLatest: ReadonlySignal<boolean>
   /** 绘制完成后发布的帧几何；覆盖物必须使用它的投影，不能拼接实时状态。 */
   readonly frameGeometry: ReadonlySignal<
     import('../engine/frame/types.js').ChartFrameGeometry | null
@@ -504,6 +495,8 @@ export interface ChartController
   readonly paneLayout: ReadonlySignal<ReadonlyArray<PaneSpec>>
   /** Core 已提交的可见 Pane 像素布局，不进入用户配置。 */
   readonly paneGeometry: ReadonlySignal<ReadonlyArray<PaneGeometry>>
+  /** Core 已提交的完整轴布局快照：左右轴带、corner 带、轴宿主宽度与时间轴高度。 */
+  readonly axisLayout: ReadonlySignal<ChartAxisLayout>
   /** 当前工作区的完整轴配置；轴身份 → 完整配置。 */
   readonly axisConfigs: ReadonlySignal<import('../engine/pane/axisTypes.js').AxisConfigMap>
   /** 主价格序列所在 Pane；宿主覆盖层按它决定投影目标。 */
@@ -650,14 +643,6 @@ export interface ChartController
     ids: ReadonlyArray<string>,
     patch: SettingsPatch,
   ): ReadonlyArray<DrawingObject>
-  beginDrawingSettingsPreview(): void
-  previewDrawingSettings(
-    ids: ReadonlyArray<string>,
-    patch: SettingsPatch,
-  ): ReadonlyArray<DrawingObject>
-  commitDrawingSettingsPreview(): void
-  cancelDrawingSettingsPreview(): void
-  isDrawingSettingsPreviewing(): boolean
   removeDrawing(drawingId: string): boolean
   removeBatch(ids: ReadonlyArray<string>): boolean
   /** 外部权威文档同步：替换并重设撤回历史基线。 */

@@ -1,70 +1,69 @@
-<!--
-  新建警报弹窗：选择警报脚本与作用品种，独立于警报面板。
-  - 脚本入口打开独立选择弹窗，目录由选择器自己读取，本组件只持有选中的定义；
-  - 品种默认当前图表品种，可搜索切换；
-  - 标题 13px，字段与提示 12–13px，全部走 token，不使用 deep。
--->
+<!-- 新增警报弹窗：统一 NavigatorDialog 外壳、脚本历史层与品种搜索历史层。 -->
 <template>
-  <BaseModal
-    body="list"
+  <NavigatorDialog
+    class="alert-draft-dialog"
     :open="open"
-    size="sm"
-    @update:open="!$event && emit('update:open', false)"
+    :groups="groups"
+    :target="addPageTarget"
+    default-page="add"
+    title="添加警报"
+    back-label=""
+    close-label="关闭"
+    search-placeholder="搜索"
+    search-empty-label="未找到匹配项"
+    @close="close"
   >
-    <template #title>
-      <span class="alert-draft__dialog-title">添加警报</span>
+    <template #detail>
+      <p v-if="error" class="alert-draft__error" role="alert">
+        <IconTablerAlertTriangle aria-hidden="true" />
+        <span>{{ error }}</span>
+      </p>
+
+      <OverlayScrollArea class="alert-draft__scroll">
+        <div class="alert-draft">
+          <div class="alert-draft__section" role="group" :aria-labelledby="scriptLabelId">
+            <h3 :id="scriptLabelId" class="alert-draft__section-title">警报脚本</h3>
+
+            <SelectionField
+              :value="selectedScript?.label ?? ''"
+              placeholder="选择脚本"
+              aria-haspopup="dialog"
+              :aria-expanded="scriptPickerOpen"
+              @click="openScriptPicker"
+            />
+          </div>
+
+          <div class="alert-draft__section" role="group" :aria-labelledby="symbolLabelId">
+            <h3 :id="symbolLabelId" class="alert-draft__section-title">触发品种</h3>
+
+            <SymbolSelector
+              variant="field"
+              :symbol="instrument?.symbol ?? ''"
+              :selected-item="instrument ?? undefined"
+              :symbols="instruments"
+              :search="searchSymbols"
+              :aggregation-sources="aggregationSources"
+              :enabled-source-names="enabledSourceNames"
+              :show-watchlist-action="false"
+              :show-manage-sources="false"
+              @change="selectInstrument"
+            />
+          </div>
+        </div>
+      </OverlayScrollArea>
+
+      <AlertScriptSelector
+        :definition-id="selectedScript?.id ?? null"
+        :definitions="definitions"
+        @select="selectScript"
+      />
     </template>
-
-    <p v-if="error" class="alert-draft__error" role="alert">
-      <IconTablerAlertTriangle aria-hidden="true" />
-      <span>{{ error }}</span>
-    </p>
-
-    <ModalScrollArea>
-      <div class="alert-draft">
-        <div class="alert-draft__section" role="group" :aria-labelledby="scriptLabelId">
-          <h3 :id="scriptLabelId" class="alert-draft__section-title">警报脚本</h3>
-
-          <SelectionField
-            :value="selectedScript?.label ?? ''"
-            placeholder="选择脚本"
-            aria-haspopup="dialog"
-            :aria-expanded="scriptPickerOpen"
-            @click="scriptPickerOpen = true"
-          />
-        </div>
-
-        <div class="alert-draft__section" role="group" :aria-labelledby="symbolLabelId">
-          <h3 :id="symbolLabelId" class="alert-draft__section-title">作用品种</h3>
-
-          <SymbolSelector
-            variant="field"
-            :symbol="instrument?.symbol ?? ''"
-            :selected-item="instrument ?? undefined"
-            :symbols="instruments"
-            :search="searchSymbols"
-            :aggregation-sources="aggregationSources"
-            :enabled-source-names="enabledSourceNames"
-            :show-watchlist-action="false"
-            :show-manage-sources="false"
-            @change="selectInstrument"
-          />
-        </div>
-      </div>
-    </ModalScrollArea>
-
-    <AlertScriptSelector
-      v-model:open="scriptPickerOpen"
-      :definition-id="selectedScript?.id ?? null"
-      :definitions="definitions"
-      @select="selectScript"
-    />
 
     <template #footer-end>
       <BaseButton @click="close">取消</BaseButton>
       <BaseButton variant="primary" :disabled="!canAdd" @click="submit">添加</BaseButton>
     </template>
-  </BaseModal>
+  </NavigatorDialog>
 </template>
 
 <script setup lang="ts">
@@ -72,30 +71,37 @@
   import type { AlertService, DefinitionRegistry } from '@363045841yyt/klinechart-core/controllers'
   import AlertScriptSelector from '@vue-src/components/alert/AlertScriptSelector.vue'
   import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
-  import BaseModal from '@vue-src/components/common/dialog/BaseModal.vue'
-  import ModalScrollArea from '@vue-src/components/common/dialog/ModalScrollArea.vue'
+  import NavigatorDialog from '@vue-src/components/common/navigation/NavigatorDialog.vue'
+  import type { NavigatorGroup, NavigatorTarget } from '@vue-src/components/common/navigation/types.js'
   import SelectionField from '@vue-src/components/common/form/SelectionField.vue'
+  import OverlayScrollArea from '@vue-src/components/common/scroll/OverlayScrollArea.vue'
   import type { SymbolItem } from '@vue-src/components/symbol/SymbolSelector.vue'
   import SymbolSelector from '@vue-src/components/symbol/SymbolSelector.vue'
   import { useAlertDraft } from '@vue-src/composables/alerts/useAlertDraft.js'
   import type { AggregationSourceDefinition } from '@vue-src/composables/market/useAggregationSources.js'
   import type { SymbolSearchFn } from '@vue-src/composables/symbol/useSymbolSearch.js'
+  import { useOrProvideNavigationService } from '@vue-src/features/navigation/index.js'
   import { IconAlertTriangle as IconTablerAlertTriangle } from '@vue-src/icons/index.js'
-  import { ref, useId, watch } from 'vue'
+  import { computed, useId, watch } from 'vue'
+  import {
+    closeAlertScriptSelectorLayer,
+    hasAlertScriptSelectorLayer,
+    openAlertScriptSelectorLayer,
+  } from './impl/alertScriptSelectorNavigation.js'
 
   const props = defineProps<{
     open: boolean
     alerts: AlertService | null
-    /** 当前运行时定义注册表；脚本选择器只读它。 */
+    /** 新增时从注册表读取可选警报脚本目录。 */
     definitions: DefinitionRegistry
-    /** 当前图表品种快照；新建默认使用它的品种、周期与复权。 */
+    /** 当前图表品种快照：新建默认使用它，允许切换。 */
     currentSpec: SymbolSpec | null
-    /** 品种选择器的本地候选列表；搜索仍走 searchSymbols。 */
+    /** 品种选择器共享的可搜索品种集合。 */
     instruments: readonly SymbolItem[]
     searchSymbols: SymbolSearchFn<SymbolItem>
-    /** 已注册数据源，供品种选择器展示源页签。 */
+    /** 警报聚合源定义，供品种选择器展示来源分组。 */
     aggregationSources: ReadonlyArray<AggregationSourceDefinition>
-    /** 已启用的搜索源名称。 */
+    /** 已启用的数据源名称。 */
     enabledSourceNames: ReadonlySet<string>
   }>()
   const emit = defineEmits<{ 'update:open': [open: boolean] }>()
@@ -114,21 +120,46 @@
     currentSpec: () => props.currentSpec,
   })
 
-  const scriptPickerOpen = ref(false)
-  // 字段组的可访问名称：视觉标签与控件通过 id 关联，读屏进入分组时能听到字段用途。
+  const groups: readonly NavigatorGroup[] = [
+    {
+      id: 'alert',
+      label: '警报',
+      pages: [
+        {
+          id: 'add',
+          label: '添加警报',
+          icon: IconTablerAlertTriangle,
+          keywords: ['警报'],
+          items: [],
+        },
+      ],
+    },
+  ]
+  const addPageTarget: NavigatorTarget = { page: 'add' }
+  const navigation = useOrProvideNavigationService()
+  const scriptPickerOpen = computed(() => hasAlertScriptSelectorLayer(navigation.layers.value))
+  // 表单标签与脚本字段共享同一份可访问标签。
   const scriptLabelId = useId()
   const symbolLabelId = useId()
 
   watch(
     () => props.open,
     (open) => {
-      // 任一方向都先收起脚本选择器；打开时再重置草稿。
-      scriptPickerOpen.value = false
-      if (open) reset()
+      if (open) {
+        reset()
+        return
+      }
+      closeAlertScriptSelectorLayer(navigation)
     },
   )
 
+  /** 打开脚本选择历史层。 */
+  function openScriptPicker(): void {
+    openAlertScriptSelectorLayer(navigation)
+  }
+
   function close(): void {
+    closeAlertScriptSelectorLayer(navigation)
     emit('update:open', false)
   }
 
@@ -138,16 +169,11 @@
 </script>
 
 <style scoped>
-  .alert-draft__dialog-title {
-    font-size: var(--klc-text-label-12-font-size, 12px);
-    line-height: var(--klc-text-label-12-line-height, 16px);
-  }
-
   .alert-draft__error {
     display: flex;
     align-items: flex-start;
     gap: var(--klc-space-8);
-    margin: var(--klc-space-8) var(--base-modal-content-inset) 0;
+    margin: 0 0 var(--klc-space-8);
     padding: var(--klc-space-8) var(--klc-space-12);
     border-radius: var(--klc-radius-sm);
     background: var(--klc-color-ui-danger-background);
@@ -161,11 +187,16 @@
     margin-top: 0.15em;
   }
 
+  .alert-draft__scroll {
+    flex: 1;
+    min-block-size: 0;
+  }
+
   .alert-draft {
     display: flex;
     flex-direction: column;
     gap: var(--klc-space-16);
-    padding: var(--klc-space-8) var(--base-modal-content-inset) var(--klc-space-12);
+    padding-block: var(--klc-space-8);
   }
 
   .alert-draft__section {
@@ -178,7 +209,6 @@
     margin: 0;
     font-size: var(--klc-text-12-font-size);
     line-height: var(--klc-text-12-line-height);
-    font-weight: var(--klc-text-label-12-font-weight);
     color: var(--klc-color-ui-muted);
   }
 </style>

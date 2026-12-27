@@ -908,6 +908,11 @@ export class Chart {
     return this.kernel.viewport.readonly.viewportState
   }
 
+  /** 最新 K 线是否已离开可见区域。 */
+  get canScrollToLatest(): ReadonlySignal<boolean> {
+    return this.kernel.viewport.readonly.canScrollToLatest
+  }
+
   /** 与 Canvas 和原生滚动一起提交的帧几何，供宿主覆盖物订阅。 */
   get frameGeometry(): ChartRenderer['frameGeometry'] {
     return this.renderer.frameGeometry
@@ -938,6 +943,7 @@ export class Chart {
       lastBarPeriod: this.kernel.mode.readonly.lastBarPeriod,
       footprintSupported: this.kernel.footprint.readonly.supported,
       paneGeometry: this.kernel.pane.readonly.paneGeometry,
+      axisLayout: this.kernel.pane.readonly.axisLayout,
       pricePaneId: this.kernel.systemObjects.readonly.pricePaneId,
       hoveredAxisId: this.kernel.interaction.readonly.hoveredAxisId,
     }

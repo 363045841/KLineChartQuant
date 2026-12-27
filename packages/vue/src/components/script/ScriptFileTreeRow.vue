@@ -36,7 +36,7 @@
     @click="emit('activate')"
     @contextmenu="emit('menu', $event)"
   >
-    <span class="script-files__filename">{{ row.name }}.ts</span><ScriptDirtyIndicator v-if="row.dirty" /><IconTablerLock v-else-if="row.readonly" aria-label="只读" />
+    <span class="script-files__filename">{{ row.name }}.ts</span><ScriptDirtyIndicator v-if="row.dirty" /><IconTablerLock v-else-if="row.readonly" class="script-files__lock klc-icon--mono" aria-label="只读" />
   </button>
 </template>
 
@@ -82,6 +82,8 @@
   /* 当前文件是常驻选中态，与瞬时悬停分开取色。 */
   .script-files__file.is-active { background: var(--klc-color-ui-selected); }
   .script-files__filename { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* 只读是中性元信息，强制使用单色图标与弱化文字色，不带金色强调语义。 */
+  .script-files__lock { color: var(--klc-color-ui-muted); }
   /* 每类目录右侧直接新建，替代数量展示；入口常驻，不依赖悬浮。 */
   .script-files__folder-add { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 20px; height: 20px; padding: 0; border: 0; border-radius: var(--klc-radius-sm, 4px); background: transparent; color: var(--klc-color-ui-muted); cursor: pointer; }
   .script-files__folder-add:hover { background: var(--klc-color-ui-hover); color: var(--klc-color-ui-text); }

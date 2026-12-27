@@ -7,6 +7,7 @@
       'side-panel-shell--open': activePanel !== null,
       'side-panel-shell--left': side === 'left',
       'side-panel-shell--compact': compact,
+      'side-panel-shell--rail-hidden': railHidden,
       'side-panel-shell--resizing': resizing,
       'side-panel-shell--resize-ready': resizeReady,
     }"
@@ -48,6 +49,7 @@
     </aside>
 
     <nav
+      v-if="!railHidden"
       class="side-panel-shell__rail"
       aria-label="侧边菜单"
       @pointerover="onRailPointerOver"
@@ -116,6 +118,11 @@
   } from '@vue-src/icons/index.js'
   import type { Component } from 'vue'
   import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+  import {
+    activeSidePanelId,
+    toggleSidePanel,
+  } from './impl/sidePanelNavigation.js'
+  import { useOrProvideNavigationService } from '@vue-src/features/navigation/index.js'
   import { useSlidingHighlight } from '../../composables/ui/useSlidingHighlight.js'
   import type {
     SidePanelDefinition,
@@ -144,8 +151,16 @@
       sideStorage?: SidePanelSideStorage
       /** 侧栏底部的独立动作（不参与面板互斥），例如“设置”。 */
       railFooter?: { readonly label: string; readonly icon: Component }
+      /** 移动端由顶部菜单驱动面板时隐藏常驻侧栏，让面板覆盖图表。 */
+      railHidden?: boolean
     }>(),
-    { initialPanel: null, widthStorage: undefined, sideStorage: undefined, railFooter: undefined },
+    {
+      initialPanel: null,
+      widthStorage: undefined,
+      sideStorage: undefined,
+      railFooter: undefined,
+      railHidden: false,
+    },
   )
 
   const emit = defineEmits<{ (e: 'railFooter'): void }>()
@@ -153,15 +168,13 @@
   const shell = ref<HTMLElement | null>(null)
   const panel = ref<HTMLElement | null>(null)
   const railHighlight = ref<InstanceType<typeof SlidingHighlight> | null>(null)
-  const activePanel = ref<string | null>(
-    props.initialPanel && props.panels.some((item) => item.id === props.initialPanel)
-      ? props.initialPanel
-      : null,
+  const navigation = useOrProvideNavigationService()
+  /** 当前面板由导航层栈中的 panel 层派生，避免组件持有第二份开合状态。 */
+  const activePanel = computed<string | null>(() =>
+    activeSidePanelId(navigation.layers.value),
   )
   // 面板内容首次展开才挂载；之后只切换可见性，草稿与滚动位置不丢。
-  const mountedPanels = shallowRef<ReadonlyArray<SidePanelDefinition>>(
-    props.panels.filter((item) => item.id === activePanel.value),
-  )
+  const mountedPanels = shallowRef<ReadonlyArray<SidePanelDefinition>>([])
   const side = ref<SidePanelSide>('right')
   const sideToggleLabel = computed(() => (side.value === 'right' ? '切换到左侧' : '切换到右侧'))
   const width = ref(DEFAULT_PANEL_WIDTH)
@@ -185,14 +198,12 @@
 
   /** 在打开的菜单项与收起之间切换；同一项再次点击即收起面板。 */
   function togglePanel(id: string): void {
-    activePanel.value = activePanel.value === id ? null : id
-    if (!activePanel.value) return
-    if (!mountedPanels.value.some((item) => item.id === id)) {
-      mountedPanels.value = [
-        ...mountedPanels.value,
-        ...props.panels.filter((item) => item.id === id),
-      ]
-    }
+    toggleSidePanel(navigation, id)
+  }
+
+  /** 关闭面板；导航服务会同时移除此层之上的浮层，保留内容挂载状态。 */
+  function closePanel(): void {
+    if (activePanel.value !== null) navigation.dismiss('panel')
   }
 
   const {
@@ -203,10 +214,25 @@
     target.closest<HTMLElement>('.side-panel-shell__rail-button'),
   )
 
-  /** 关闭面板，保留面板内容挂载状态。 */
-  function closePanel(): void {
-    activePanel.value = null
-  }
+  // 首次展开时挂载面板内容；层栈恢复或初始面板都从同一份 activePanel 派生。
+  watch(
+    activePanel,
+    (id) => {
+      if (!id || mountedPanels.value.some((item) => item.id === id)) return
+      const next = props.panels.find((item) => item.id === id)
+      if (next) mountedPanels.value = [...mountedPanels.value, next]
+    },
+    { immediate: true },
+  )
+
+  onMounted(() => {
+    const initial = props.initialPanel
+    if (!initial || !props.panels.some((item) => item.id === initial)) return
+    const top = navigation.layers.value.at(-1)
+    if (activePanel.value === null && top === undefined) {
+      navigation.push({ kind: 'panel', panelId: initial })
+    }
+  })
 
   /** 在左右停靠侧之间切换并保存偏好，存储失败不阻断布局交互。 */
   function toggleSide(): void {
@@ -311,7 +337,7 @@
     () => props.panels,
     (panels) => {
       if (activePanel.value && !panels.some((item) => item.id === activePanel.value)) {
-        activePanel.value = null
+        navigation.dismiss('panel')
       }
       mountedPanels.value = mountedPanels.value.filter((item) =>
         panels.some((panelItem) => panelItem.id === item.id),
@@ -540,5 +566,48 @@
     right: auto;
     left: var(--side-panel-rail-width);
     box-shadow: 12px 0 32px var(--klc-color-agent-panel-shadow);
+  }
+
+  /* 移动端顶部菜单替代常驻侧栏：隐藏轨道，面板覆盖图表可用区域。 */
+  .side-panel-shell--rail-hidden {
+    --side-panel-rail-width: 0px;
+
+    grid-template-columns: minmax(0, 1fr) var(--side-panel-track);
+  }
+
+  .side-panel-shell--rail-hidden.side-panel-shell--left {
+    grid-template-columns: var(--side-panel-track) minmax(0, 1fr);
+  }
+
+  .side-panel-shell--rail-hidden .side-panel-shell__chart {
+    grid-column: 1;
+  }
+
+  .side-panel-shell--rail-hidden.side-panel-shell--left .side-panel-shell__chart {
+    grid-column: 2;
+  }
+
+  .side-panel-shell--rail-hidden.side-panel-shell--left .side-panel-shell__panel {
+    grid-column: 1;
+  }
+
+  .side-panel-shell--rail-hidden .side-panel-shell__rail {
+    display: none;
+  }
+
+  .side-panel-shell--rail-hidden.side-panel-shell--compact .side-panel-shell__backdrop,
+  .side-panel-shell--rail-hidden.side-panel-shell--compact.side-panel-shell--left
+    .side-panel-shell__backdrop {
+    inset: 0;
+  }
+
+  .side-panel-shell--rail-hidden.side-panel-shell--compact .side-panel-shell__panel,
+  .side-panel-shell--rail-hidden.side-panel-shell--compact.side-panel-shell--left
+    .side-panel-shell__panel {
+    right: 0;
+    left: 0;
+    width: 100%;
+    min-width: 0;
+    box-shadow: none;
   }
 </style>

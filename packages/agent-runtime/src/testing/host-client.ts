@@ -142,8 +142,9 @@ export function providerSettingsDocument(
   overrides: { models?: readonly { id: string; name: string }[] } = {},
 ): unknown {
   return {
-    version: 8,
+    version: 9,
     revision: 1,
+    titleModel: { kind: 'session' },
     disabledTools: [],
     webSearchSelection: { kind: 'any' },
     webSearchProviders: [],

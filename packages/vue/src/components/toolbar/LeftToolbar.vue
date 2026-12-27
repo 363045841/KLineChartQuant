@@ -76,12 +76,12 @@
 
     <div class="left-toolbar__group">
       <div class="tool-item tool-item--split" :class="{ 'is-expanded': openGroup === magnetGroup }">
-        <BaseTooltip :content="`磁吸：${magnetSelection.title}`" :disabled="menuOpen">
+        <BaseTooltip :content="`磁吸：${magnetSelection.label}`" :disabled="menuOpen">
           <button
             type="button"
             class="left-toolbar__button"
             :class="{ active: magnetMode !== MagnetMode.Off }"
-            :aria-label="`磁吸：${magnetSelection.title}`"
+            :aria-label="`磁吸：${magnetSelection.label}`"
             :aria-pressed="magnetMode !== MagnetMode.Off"
             @click="toggleMagnet"
             @pointerdown.stop
@@ -279,6 +279,7 @@
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
   import SlidingHighlight from '@vue-src/components/common/SlidingHighlight.vue'
   import { DRAWING_TOOL_ICONS } from '@vue-src/components/toolbar/icons/drawingToolIcons.js'
+  import { MAGNET_OPTION_LIST, MAGNET_OPTIONS, type MagnetOption } from './magnetOptions.js'
   import { useSlidingHighlight } from '@vue-src/composables/ui/useSlidingHighlight.js'
   import { setCanvasProfilerEnabled } from '@vue-src/debug/canvasProfiler.js'
   import {
@@ -292,9 +293,6 @@
     IconEyeOff24 as IconTablerEyeOff,
     IconLock as IconTablerLock,
     IconLockOpen as IconTablerLockOpen,
-    IconMagnet as IconTablerMagnet,
-    IconMagnetFilled as IconTablerMagnetFilled,
-    IconMagnetOff as IconTablerMagnetOff,
     IconMarquee2 as IconTablerMarquee2,
     IconMathFunction24 as IconTablerMathFunction,
     IconPencil as IconTablerPencil,
@@ -316,11 +314,11 @@
   /** 删除组的两条命令。 */
   type DeleteCommand = 'drawings' | 'indicators'
 
-  /** 磁吸组：子项 id 就是 MagnetMode；组 id 由 kind 唯一确定。 */
+  /** 磁吸组：直接复用共享档位定义，子项 id 即 Core MagnetMode。 */
   interface MagnetGroupEntry {
     readonly kind: 'magnet-group'
     readonly title: string
-    readonly options: readonly ToolbarOption<MagnetMode>[]
+    readonly options: readonly MagnetOption[]
   }
 
   /** 删除组：子项是命令而不是绘图工具。 */
@@ -431,19 +429,10 @@
     options: Object.values(DELETE_OPTIONS),
   }
 
-  const MAGNET_OPTIONS = {
-    [MagnetMode.Strong]: {
-      id: MagnetMode.Strong,
-      title: '强磁铁',
-      icon: IconTablerMagnetFilled,
-    },
-    [MagnetMode.Weak]: { id: MagnetMode.Weak, title: '弱磁铁', icon: IconTablerMagnet },
-    [MagnetMode.Off]: { id: MagnetMode.Off, title: '关闭磁吸', icon: IconTablerMagnetOff },
-  } satisfies Record<MagnetMode, ToolbarOption<MagnetMode>>
   const magnetGroup: MagnetGroupEntry = {
     kind: 'magnet-group',
     title: '磁吸',
-    options: Object.values(MAGNET_OPTIONS),
+    options: MAGNET_OPTION_LIST,
   }
 
   const selectedDeleteCommand = ref<DeleteCommand>('drawings')
@@ -603,7 +592,7 @@
           items: entry.options.map(
             (option): DropMenuItem => ({
               id: option.id,
-              label: option.title,
+              label: option.label,
               icon: option.icon,
               selection: 'radio',
               checked: option.id === props.magnetMode,

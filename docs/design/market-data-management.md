@@ -11,8 +11,10 @@ flowchart TD
   Context --> Registry[权威快照：Provider / Connection / Policy]
   Context --> Health[实例级 Provider 健康检查]
   Registry --> Data[图表缓存、实时流、Agent]
-  Registry --> Vue[Vue 只读投影]
-  Health --> Vue
+  Registry --> Sources[唯一源目录视图]
+  Health --> Sources
+  Sources --> Vue[Vue 只读投影]
+  Sources --> Agent[Agent 源列表]
   Vue --> Draft[地址编辑草稿]
   Draft -->|应用| Context
 ```
@@ -39,23 +41,26 @@ Connection 以明确的 `connectionId` 关联 Provider。BaoStock 与 TradingVie
 
 ## 取数与探测的边界
 
-- **能力是声明，不是发现**：源级能力由 Connector 的 `probe` 响应或注册声明提供，
-  品种级能力随 `InstrumentDescriptor` 返回；`provider/capability.ts` 是唯一解释层，
-  其他模块不再直接解析 `capabilities` 字段。
+- **能力是声明，不是发现**：源级能力只由 Provider 注册声明（`DataSourceDescriptor.capabilities`）
+  提供，用于路由与请求前筛选；品种级能力随 `InstrumentDescriptor` 返回；
+  `provider/capability.ts` 是唯一解释层，其他模块不再直接解析 `capabilities` 字段。
 - **声明可以是 `unknown`**：判定是三态 `yes / no / unknown`，路由决定用它（显式→试、
   auto→回退），UI 用它（显示“未声明”），不再用 `undefined` 或 `false` 混着表示。
 - **显式源直达**：请求已经指明 source 时只有一个候选，不探测、不按源级能力过滤、
   不跨源回退；能力不足由这次请求返回的可纠正错误说明。
 - **auto 不阻塞**：候选从已声明能力中按优先级选取；没有源声明能力时才退回未声明
   能力的源，全程同步，不等待任何探测。
-- **探测只服务诊断**：`MarketDataHealth.refresh()` 由管理界面显式调用，按
-  Provider + 连接版本单飞、带超时、失败记为 `offline` 事实；Connector 在响应里
-  声明的能力只存进观测（`MarketProviderHealth.capabilities`），供徽标与 Agent
-  源列表使用，不写回路由状态。
-- **实时流是注册声明**：内置 HTTP 源在 `dataSourceRegistry` 用 `liveBars` 声明是否
-  提供实时 K 线，装配时写入 Provider 描述，运行时只看这个声明；探测结果不再决定
-  实时流。SSE 传输始终挂载，报价等其它通道沿用同一连接入口，品种级
-  `liveBars: false` 仍优先禁用单个品种。
+- **探测只是观测**：`MarketDataHealth.refresh()` 由管理界面显式调用，按
+  Provider + 连接版本单飞、带超时、失败记为 `offline` 事实；Connector 响应里的
+  能力只写入 `MarketProviderHealth.observedCapabilities`，不写回声明，也不参与
+  路由与实时订阅。
+- **唯一源目录视图**：`MarketDataContext.sources` 一次性把注册表、健康观测与
+  Provider 结构派生为 `MarketSourceView`；展示用能力按“观测优先、声明兜底”解析，
+  Vue 设置页与 Agent 源列表都只读这一份结果，消费层不再自行拼接 fallback。
+- **实时通道是结构事实**：`MarketDataProvider.streams` 的键就是支持的通道
+  （`bars` / `quotes`），缺失即不支持；内置 HTTP 源在 `dataSourceRegistry` 用
+  `streams` 声明一次，`createHttpSource` 按声明挂载传输。运行时订阅、UI“实时”
+  徽标与 Agent 判定都读同一份结构，不依赖探测结果，也没有独立的实时能力布尔位。
 - **单页上限取更严的一侧**：源级与品种级 `maxBarsPerRequest` 都生效；交易日历只认
   品种级 `tradingCalendar` 声明。
 - **重试只覆盖取数**：只跳过确定性拒绝（不支持的能力、没有该品种），其余失败按

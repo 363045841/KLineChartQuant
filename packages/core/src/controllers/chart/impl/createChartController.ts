@@ -1,7 +1,6 @@
-import { sourceServes } from '@/data/provider/capability.js'
+import type { MarketSourceView } from '@/data/management/types.js'
 import { lookupInstrumentsBySymbol, searchInstruments } from '@/data/provider/instrumentSearch.js'
 import type { MarketDataProviderRegistry } from '@/data/provider/registry.js'
-import type { MarketDataProvider, SourceCapabilities } from '@/data/provider/types.js'
 import type { ChartOptions, ViewportState as EngineViewportState } from '@/engine/chart/index.js'
 import { Chart } from '@/engine/chart/index.js'
 import { loadBuiltinIndicators } from '@/engine/indicators/registerBuiltins.js'
@@ -67,40 +66,22 @@ function mapViewportState(vp: EngineViewportState | null): ChartViewport | null 
  * 工具描述、source 校验与路由都读这一份，避免出现三套不一致的答案。
  */
 function listAgentMarketSources(
-  registry: MarketDataProviderRegistry,
-  observed: (source: string) => SourceCapabilities | undefined,
+  sources: ReadonlyArray<MarketSourceView>,
   capability: ChartAgentMarketCapability,
 ): ReadonlyArray<ChartAgentMarketSource> {
-  if (capability === 'instrument') {
-    return registry.getSearchableByPriority().map(describeSource)
-  }
-  // 声明优先（Connector 的观测覆盖注册声明）；没有声明的源按已装配的取数模块判断。
-  const providers = registry.getEnabledByPriority().filter((provider) => {
-    const verdict = sourceServes(
-      { source: observed(provider.source.id) ?? provider.source.capabilities },
-      { capability },
-    )
-    return verdict === 'yes' || (verdict === 'unknown' && hasFetchModule(provider, capability))
-  })
-  return providers.map(describeSource)
+  const selected =
+    capability === 'instrument'
+      ? sources.filter((source) => source.searchable)
+      : sources.filter((source) => source.enabled && source.serves[capability])
+  return [...selected].sort((left, right) => right.priority - left.priority).map(describeSource)
 }
 
 /** 源描述只保留 Agent 可见的标识与说明。 */
-function describeSource(provider: MarketDataProvider): ChartAgentMarketSource {
+function describeSource(source: MarketSourceView): ChartAgentMarketSource {
   return {
-    id: provider.source.id,
-    ...(provider.source.description === undefined
-      ? {}
-      : { description: provider.source.description }),
+    id: source.id,
+    ...(source.description === undefined ? {} : { description: source.description }),
   }
-}
-
-/** 未声明能力的源是否装配了对应取数模块。 */
-function hasFetchModule(
-  provider: MarketDataProvider,
-  capability: Exclude<ChartAgentMarketCapability, 'instrument'>,
-): boolean {
-  return capability === 'bars' ? provider.bars !== undefined : provider.timeShare !== undefined
 }
 
 export async function createChartController(opts: ChartMountOptions): Promise<ChartController> {
@@ -190,6 +171,7 @@ export async function createChartController(opts: ChartMountOptions): Promise<Ch
   }
 
   const viewport = computed(() => mapViewportState(chart.viewport()))
+  const canScrollToLatest: ReadonlySignal<boolean> = chart.canScrollToLatest
   const indicators = computed(() => chart.indicators.instances())
   const subPanes = computed(() => chart.indicators.subPanes())
   const themeSignal: ReadonlySignal<'light' | 'dark'> = chart.theme.effective
@@ -204,7 +186,7 @@ export async function createChartController(opts: ChartMountOptions): Promise<Ch
   const isDisposed = () => disposed
   const dataMethods = createDataMethods(chart, isDisposed)
   let scheduleSettingsAutoSave = () => {}
-  const drawingMethods = createDrawingMethods(chart, isDisposed, () => scheduleSettingsAutoSave())
+  const drawingMethods = createDrawingMethods(chart, isDisposed)
   const chartMethods = createChartMethods(chart, runtime.definitions, isDisposed)
   let mountSymbol = opts.symbols?.[0]
   const layoutManager = new LayoutManager(
@@ -215,7 +197,6 @@ export async function createChartController(opts: ChartMountOptions): Promise<Ch
       // 布局只提交状态；指标定义异步加载，行情与视口由图表层自行补齐。
       applyLayout: (document) => {
         if (isDisposed()) throw new Error('图表已销毁')
-        drawingMethods.cancelDrawingSettingsPreview()
         const initialSymbol = mountSymbol
         mountSymbol = undefined
         void chart.applyLayout(
@@ -279,11 +260,7 @@ export async function createChartController(opts: ChartMountOptions): Promise<Ch
       chart.layoutInputs.drawingToolbar,
       chart.comparisonSpecs,
     ].map((signal) => signal.subscribe(() => layoutManager.scheduleAutoSave())),
-    // 设置预览会逐次写图元；事务结束才允许自动保存，避免中间态落盘。
-    chart.layoutInputs.drawings.subscribe(() => {
-      if (drawingMethods.isDrawingSettingsPreviewing()) return
-      layoutManager.scheduleAutoSave()
-    }),
+    chart.layoutInputs.drawings.subscribe(() => layoutManager.scheduleAutoSave()),
     // 价格轴与视口在手势内逐帧变化：静止后先记录当前视口，再比较布局。
     ...[chart.layoutInputs.axes, chart.navigation].map((signal) =>
       signal.subscribe(() => layoutManager.scheduleCoalescedAutoSave()),
@@ -336,12 +313,7 @@ export async function createChartController(opts: ChartMountOptions): Promise<Ch
     }),
     comparisons: createChartAgentComparisonCommands(chart.comparisonCommands),
     market: createChartAgentMarketQueries({
-      listSources: (capability) =>
-        listAgentMarketSources(
-          marketRegistry,
-          (source) => marketContext.health.state.peek()[source]?.capabilities,
-          capability,
-        ),
+      listSources: (capability) => listAgentMarketSources(marketContext.sources(), capability),
       lookup: (input) =>
         lookupInstrumentsBySymbol(marketRegistry, {
           symbol: input.query,
@@ -432,6 +404,7 @@ export async function createChartController(opts: ChartMountOptions): Promise<Ch
       if (!isDisposed()) chart.setFavoriteIndicator(indicatorId, favorite)
     },
     viewport,
+    canScrollToLatest,
     rightAxisEffectiveWidth: chart.rightAxisEffectiveWidth,
     leftAxisEffectiveWidth: chart.leftAxisEffectiveWidth,
     data: chart.data,
@@ -464,6 +437,7 @@ export async function createChartController(opts: ChartMountOptions): Promise<Ch
     paneRatios,
     paneLayout,
     paneGeometry: chart.uiState.paneGeometry,
+    axisLayout: chart.uiState.axisLayout,
     interactionState,
     selectedRange: chart.selectedRange,
     rangeSelection: chart.rangeSelection,

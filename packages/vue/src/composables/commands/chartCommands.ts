@@ -10,6 +10,7 @@ import {
   IconCamera as IconTablerCamera,
   IconChevronLeft as IconTablerChevronLeft,
   IconChevronRight as IconTablerChevronRight,
+  IconChevronsRight as IconTablerChevronsRight,
   IconClipboard as IconTablerClipboard,
   IconCommand as IconTablerCommand,
   IconCopy as IconTablerCopy,
@@ -37,6 +38,7 @@ export const CHART_COMMAND_ICONS: Readonly<Record<string, Component>> = {
   'view.zoomOut': IconTablerMinus,
   'view.moveLeft': IconTablerChevronLeft,
   'view.moveRight': IconTablerChevronRight,
+  'view.scrollToLatest': IconTablerChevronsRight,
   'view.reset': IconTablerRefresh,
   'view.fullscreen': IconTablerMaximize,
 }
@@ -47,6 +49,8 @@ export type ChartCommandController = Pick<
   | 'zoomIn'
   | 'zoomOut'
   | 'scrollByBars'
+  | 'canScrollToLatest'
+  | 'scrollToRight'
   | 'resetChart'
   | 'canUndoDrawing'
   | 'undoDrawing'
@@ -65,8 +69,10 @@ export interface ChartCommandHost {
   readonly controller: () => ChartCommandController | null
   /** 打开/关闭命令面板（⌘K 命令的动作）。 */
   openPalette(): void
-  /** 切换图表容器的全屏状态。 */
+  /** 切换宿主提供的全屏状态。 */
   toggleFullscreen(): void
+  /** 当前宿主是否支持全屏切换，用于禁用不可用入口。 */
+  fullscreenSupported(): boolean
   /** 打开图表设置对话框。 */
   openSettings(): void
   /** 按截图动作导出图表图片（下载或复制到剪贴板）。 */
@@ -148,6 +154,14 @@ export function createChartCommands(host: ChartCommandHost): CommandDef[] {
       run: () => controller()?.scrollByBars(1),
     },
     {
+      id: 'view.scrollToLatest',
+      group: 'view',
+      title: { zh: '回到最新', en: 'Scroll to latest' },
+      keywords: ['latest', 'realtime', '回到最新', '最新'],
+      when: () => controller()?.canScrollToLatest.peek() === true,
+      run: () => controller()?.scrollToRight(),
+    },
+    {
       id: 'view.reset',
       group: 'view',
       title: { zh: '重置图表', en: 'Reset chart' },
@@ -162,6 +176,7 @@ export function createChartCommands(host: ChartCommandHost): CommandDef[] {
       title: { zh: '全屏', en: 'Fullscreen' },
       keywords: ['fullscreen', '全屏'],
       shortcut: 'Shift+F',
+      when: () => host.fullscreenSupported(),
       run: host.toggleFullscreen,
     },
     {

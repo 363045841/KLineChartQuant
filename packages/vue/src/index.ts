@@ -15,15 +15,28 @@ import type {
   IndicatorInstance,
   InteractionSnapshot,
   KLineData,
-  ReadonlySignal,
 } from '@363045841yyt/klinechart-core'
-import {
-  createChartController,
-  createIndicatorSelectorController,
-} from '@363045841yyt/klinechart-core'
+import { createChartController } from '@363045841yyt/klinechart-core'
+import type { NavigatorGroup } from '@vue-src/components/common/navigation/types.js'
 import { KlineChart } from '@vue-src/components/index.js'
+import {
+  closeIndicatorSelector,
+  hasIndicatorSelectorLayer,
+  openIndicatorSelector,
+} from '@vue-src/components/indicator/impl/indicatorSelectorNavigation.js'
+import type { IndicatorSelectorPage } from '@vue-src/components/indicator/types.js'
+import { useIndicatorSelectorModel } from '@vue-src/composables/indicator/useIndicatorSelectorModel.js'
 import { installScrollbarAutoHide } from '@vue-src/composables/ui/scrollbarAutoHide.js'
-import { type ComputedRef, onBeforeUnmount, onScopeDispose, type Ref, shallowRef, watch } from 'vue'
+import { useOrProvideNavigationService } from '@vue-src/features/navigation/index.js'
+import {
+  type ComputedRef,
+  computed,
+  onBeforeUnmount,
+  onScopeDispose,
+  type Ref,
+  shallowRef,
+  watch,
+} from 'vue'
 import KlineWorkbench from './workbench/KlineWorkbench.vue'
 import './styles/theme-scheme.css'
 import './styles/fonts.css'
@@ -93,12 +106,18 @@ export type {
   HistoryRequest,
   InstrumentDescriptor,
   MarketDataSource,
+  MarketSourceView,
   SourceCapabilities,
+  StreamChannel,
   StreamEvent,
   StreamFrame,
   StreamPhase,
   StreamRegistry,
   StreamSubscription,
+  StreamTransport,
+  StreamTransportFactory,
+  StreamTransportHandlers,
+  StreamTransports,
 } from '@363045841yyt/klinechart-core/market-data'
 export {
   createMarketDataHost,
@@ -345,36 +364,29 @@ export function useViewport(controller: ChartController): ComputedRef<ChartViewp
 // ---------------------------------------------------------------------------
 
 /**
- * Bridge the indicator selector signals into Vue refs.
- *
- * Creates an internal IndicatorSelectorController for menu/search/filter UI
- * state (catalog from `controller.catalog`), and delegates add/remove to the
- * ChartController engine methods.
+ * 组合公开指标选择器状态：目录分组来自共享模型，启用与收藏读写 ChartController，
+ * 菜单开合走 Navigator History 层；不持有第二份过滤、搜索或启用状态。
  */
 export function useIndicatorSelector(controller: ChartController): {
-  catalog: ReadonlySignal<ReadonlyArray<IndicatorDefinition>>
-  filteredMain: ComputedRef<ReadonlyArray<IndicatorDefinition>>
-  filteredSub: ComputedRef<ReadonlyArray<IndicatorDefinition>>
+  catalog: ComputedRef<ReadonlyArray<IndicatorDefinition>>
+  groups: ComputedRef<readonly NavigatorGroup<IndicatorSelectorPage>[]>
+  favoriteSet: ComputedRef<ReadonlySet<string>>
+  toggleFavorite: (indicatorId: string) => void
   menuOpen: ComputedRef<boolean>
-  searchQuery: ComputedRef<string>
   add: (definitionId: string) => Promise<string | null>
   remove: (instanceId: string) => boolean
   openMenu: () => void
   closeMenu: () => void
   toggleMenu: () => void
-  setSearchQuery: (q: string) => void
   isActive: (definitionId: string) => boolean
 } {
-  const selector = createIndicatorSelectorController({
-    catalog: controller.catalog,
-  })
-
-  onScopeDispose(() => selector.dispose())
-
-  const filteredMain = coreSignalToVueRef(selector.filteredMain)
-  const filteredSub = coreSignalToVueRef(selector.filteredSub)
-  const menuOpen = coreSignalToVueRef(selector.menuOpen)
-  const searchQuery = coreSignalToVueRef(selector.searchQuery)
+  const navigation = useOrProvideNavigationService()
+  const catalog = coreSignalToVueRef(controller.catalog)
+  const { groups, favoriteSet, toggleFavorite } = useIndicatorSelectorModel(
+    computed(() => controller),
+    catalog,
+  )
+  const menuOpen = computed(() => hasIndicatorSelectorLayer(navigation))
 
   /** 先按需加载指标实现，再添加到对应位置。 */
   async function add(definitionId: string): Promise<string | null> {
@@ -384,26 +396,28 @@ export function useIndicatorSelector(controller: ChartController): {
     return controller.addIndicator(definitionId)
   }
 
+  /** 删除指定指标实例；状态由 ChartController 唯一维护。 */
   function remove(instanceId: string): boolean {
     return controller.removeIndicator(instanceId)
   }
 
+  /** 当前是否已启用该定义对应的指标实例。 */
   function isActive(definitionId: string): boolean {
     return controller.indicators.peek().some((i) => i.definitionId === definitionId)
   }
 
   return {
-    catalog: controller.catalog,
-    filteredMain,
-    filteredSub,
+    catalog,
+    groups,
+    favoriteSet,
+    toggleFavorite,
     menuOpen,
-    searchQuery,
     add,
     remove,
-    openMenu: () => selector.openMenu(),
-    closeMenu: () => selector.closeMenu(),
-    toggleMenu: () => selector.toggleMenu(),
-    setSearchQuery: (q: string) => selector.setSearchQuery(q),
+    openMenu: () => openIndicatorSelector(navigation),
+    closeMenu: () => closeIndicatorSelector(navigation),
+    toggleMenu: () =>
+      menuOpen.value ? closeIndicatorSelector(navigation) : openIndicatorSelector(navigation),
     isActive,
   }
 }

@@ -29,6 +29,7 @@ function registryFor(controller: ReturnType<typeof createChartCommandController>
       controller: () => controller,
       openPalette: vi.fn(),
       toggleFullscreen: vi.fn(),
+      fullscreenSupported: () => true,
       openSettings: vi.fn(),
       screenshot: vi.fn(),
     }),
@@ -120,16 +121,22 @@ describe('createChartCommands', () => {
     const zoomIn = vi.spyOn(controller, 'zoomIn')
     const zoomOut = vi.spyOn(controller, 'zoomOut')
     const scrollByBars = vi.spyOn(controller, 'scrollByBars')
+    const scrollToRight = vi.spyOn(controller, 'scrollToRight')
     const resetChart = vi.spyOn(controller, 'resetChart')
+    expect(registry.isAvailable('view.scrollToLatest')).toBe(false)
+    controller.canScrollToLatest.set(true)
+    expect(registry.isAvailable('view.scrollToLatest')).toBe(true)
     await registry.execute('view.zoomIn')
     await registry.execute('view.zoomOut')
     await registry.execute('view.moveLeft')
     await registry.execute('view.moveRight')
+    await registry.execute('view.scrollToLatest')
     await registry.execute('view.reset')
     expect(zoomIn).toHaveBeenCalledOnce()
     expect(zoomOut).toHaveBeenCalledOnce()
     expect(scrollByBars).toHaveBeenNthCalledWith(1, -1)
     expect(scrollByBars).toHaveBeenNthCalledWith(2, 1)
+    expect(scrollToRight).toHaveBeenCalledOnce()
     expect(resetChart).toHaveBeenCalledOnce()
   })
 
@@ -142,6 +149,7 @@ describe('createChartCommands', () => {
         controller: () => controller,
         openPalette: vi.fn(),
         toggleFullscreen,
+        fullscreenSupported: () => true,
         openSettings: vi.fn(),
         screenshot: vi.fn(),
       }),

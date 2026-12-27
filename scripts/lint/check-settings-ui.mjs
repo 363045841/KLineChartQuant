@@ -349,42 +349,60 @@ for (const full of stateContractFiles) {
   }
 }
 
-// 12. Settings 弹窗动作栏必须通过共享 ModalActions 分组，不能在设置域复制动作行横向布局。
+// 12. Settings 弹窗使用公共 NavigatorDialog 与 NavigatorDetail 动作栏，不在设置域复制壳或动作行布局。
 const settingsDialogFile = path.join(
   ROOT,
-  'packages/vue/src/components/settings/impl/SettingsDetail.vue',
+  'packages/vue/src/components/settings/impl/ApplicationSettings.vue',
 )
 const settingsDialogSource = readFileSync(settingsDialogFile, 'utf8')
-if (!/<ModalActions\b/.test(splitSfc(settingsDialogSource).template)) {
-  fail(settingsDialogFile, '设置弹窗动作栏必须通过 ModalActions 渲染并消费弹窗 inset')
+if (!/<NavigatorDialog\b/.test(splitSfc(settingsDialogSource).template)) {
+  fail(settingsDialogFile, '设置弹窗必须通过公共 NavigatorDialog 壳渲染')
+}
+if (!/import\s+['"]\.\/settings-dialog\.css['"]/.test(settingsDialogSource)) {
+  fail(settingsDialogFile, '设置弹窗必须导入 settings-dialog.css')
+}
+if (!/import\s+['"]\.\/settings-jump\.css['"]/.test(settingsDialogSource)) {
+  fail(settingsDialogFile, '设置弹窗必须导入 settings-jump.css')
+}
+if (!/\buseSettingsJump\s*\(/.test(settingsDialogSource)) {
+  fail(settingsDialogFile, '设置弹窗必须接入 useSettingsJump')
 }
 for (const full of settingsFiles) {
   const source = readFileSync(full, 'utf8')
   if (/settings-action-start\b/.test(source)) {
     fail(
       full,
-      '设置动作不能自行用 settings-action-start 拆分，请使用 ModalActions 的 start/end 槽位',
+      '设置动作不能自行用 settings-action-start 拆分，请使用 NavigatorDetail 的 footer 槽位',
     )
   }
 }
 
-// 13. 设置壳样式只拥有 shell 自身布局；响应式通过根节点变量下发，不得跨组件选择内部类。
+const navigatorDetailFile = path.join(
+  ROOT,
+  'packages/vue/src/components/common/navigation/NavigatorDetail.vue',
+)
+const navigatorDetailSource = readFileSync(navigatorDetailFile, 'utf8')
+if (!/<ModalActions\b/.test(splitSfc(navigatorDetailSource).template)) {
+  fail(navigatorDetailFile, 'NavigatorDetail 动作栏必须通过 ModalActions 渲染并消费弹窗 inset')
+}
+
+// 13. 设置壳样式只拥有设置域自身视觉；公共 Navigator 详情内容盒统一消费 inset 并声明容器查询。
 const settingsShellCssFile = path.join(
   ROOT,
   'packages/vue/src/components/settings/impl/settings-dialog.css',
 )
 const settingsShellCss = readFileSync(settingsShellCssFile, 'utf8')
-if (/\.settings-(?:navigator|detail)__/.test(settingsShellCss)) {
+if (/\.(?:settings-(?:navigator|detail)|navigator-(?:dialog|detail|panel))__/.test(settingsShellCss)) {
   fail(
     settingsShellCssFile,
     '设置壳样式不得跨组件选择 Navigator/Detail 内部类，请通过根节点 CSS 变量传递布局',
   )
 }
 if (
-  !/padding-inline:\s*var\(--base-modal-content-inset\)/.test(settingsDialogSource) ||
-  !/container-type:\s*inline-size/.test(settingsDialogSource)
+  !/padding-inline:\s*var\(--base-modal-content-inset\)/.test(navigatorDetailSource) ||
+  !/container-type:\s*inline-size/.test(navigatorDetailSource)
 ) {
-  fail(settingsDialogFile, '设置详情内容盒必须统一消费 --base-modal-content-inset 并声明容器查询')
+  fail(navigatorDetailFile, 'Navigator 详情内容盒必须统一消费 --base-modal-content-inset 并声明容器查询')
 }
 
 if (errors.length > 0) {

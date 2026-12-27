@@ -1,8 +1,7 @@
 /**
  * Anchored VWAP controller — framework-agnostic, signal-based, multi-anchor.
  *
- * Mirrors the dispose-guard pattern from
- * `createIndicatorSelectorController` and `createVolumeProfileController` so
+ * Mirrors the dispose-guard pattern from `createVolumeProfileController` so
  * React/Vue/Angular adapters bridge identically. The controller is pure
  * data — no DOM, no rendering, no canvas.
  *

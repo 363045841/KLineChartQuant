@@ -4,7 +4,7 @@
  * 身份由系统分配并从 list / create 返回，update 与 remove 只用 identity 寻址；
  * 品种寻址字段与 instruments_query 的输出列同构，source 省略时由 Core 自行解析。
  */
-import { type Static, Type } from 'typebox'
+import { bool, obj, oneOf, opt, type Static, str } from '@earendil-works/pi-schema'
 
 import type { ChartAgentComparisonCommands } from '../../types.js'
 import type { ChartToolDefinition, ChartToolMetadata } from '../types.js'
@@ -15,36 +15,33 @@ import {
   InstrumentTypeParameter,
 } from './instrumentParameters.js'
 
-const ComparisonsWriteParameters = Type.Object(
-  {
-    action: Type.Union([Type.Literal('create'), Type.Literal('update'), Type.Literal('remove')], {
-      description: 'create adds a comparison; update changes its visibility; remove deletes it.',
+const ComparisonsWriteParameters = obj({
+  action: oneOf(['create', 'update', 'remove'], {
+    description: 'create adds a comparison; update changes its visibility; remove deletes it.',
+  }),
+  symbol: opt(
+    str({
+      minLength: 1,
+      description: 'create only: exact symbol from instruments_query, for example "600519".',
     }),
-    symbol: Type.Optional(
-      Type.String({
-        minLength: 1,
-        description: 'create only: exact symbol from instruments_query, for example "600519".',
-      }),
-    ),
-    exchange: InstrumentExchangeParameter,
-    source: InstrumentSourceParameter,
-    instrumentType: InstrumentTypeParameter,
-    identity: Type.Optional(
-      Type.String({
-        minLength: 1,
-        description: 'update/remove only: identity from comparisons_list or a previous create.',
-      }),
-    ),
-    visible: Type.Optional(
-      Type.Boolean({
-        description: 'update only: true shows the line, false hides it without removing it.',
-      }),
-    ),
-  },
-  { additionalProperties: false },
-)
+  ),
+  exchange: InstrumentExchangeParameter,
+  source: InstrumentSourceParameter,
+  instrumentType: InstrumentTypeParameter,
+  identity: opt(
+    str({
+      minLength: 1,
+      description: 'update/remove only: identity from comparisons_list or a previous create.',
+    }),
+  ),
+  visible: opt(
+    bool({
+      description: 'update only: true shows the line, false hides it without removing it.',
+    }),
+  ),
+})
 
-/** 输入类型由 TypeBox schema 推导，避免字段与类型定义两份漂移。 */
+/** 输入类型由工具参数 schema 推导，避免字段与类型定义两份漂移。 */
 type ComparisonsWriteInput = Static<typeof ComparisonsWriteParameters>
 
 export const COMPARISONS_LIST_METADATA: ChartToolMetadata = {
@@ -73,7 +70,7 @@ export function createComparisonsListTool(
 ): ChartToolDefinition {
   return {
     ...COMPARISONS_LIST_METADATA,
-    parameters: Type.Object({}, { additionalProperties: false }),
+    parameters: obj({}),
     async execute() {
       const items = comparisons.list()
       return jsonResult({ comparisons: items }, `Returned ${items.length} comparisons.`)

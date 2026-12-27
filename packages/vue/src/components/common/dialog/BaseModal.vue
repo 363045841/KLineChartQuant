@@ -21,6 +21,7 @@
         'base-modal--dragging': dragging,
         'base-modal--resizing': resizing,
         'base-modal--fullscreen': presentation === 'fullscreen',
+        'base-modal--sheet': presentation === 'sheet',
       }"
       :style="[modalStyle, dragStyle]"
       :aria-labelledby="labelledBy"
@@ -31,7 +32,12 @@
       @close="onNativeClose"
       @keydown.tab="trapTab"
     >
-      <div class="base-modal__surface">
+      <div
+        ref="focusContainer"
+        class="base-modal__surface"
+        :tabindex="initialFocus === 'container' ? -1 : undefined"
+        :autofocus="initialFocus === 'container' ? true : undefined"
+      >
         <div
           v-if="slots.header || slots.title || title"
           ref="dragHeader"
@@ -42,6 +48,9 @@
           @pointercancel="stopDrag"
           @lostpointercapture="stopDrag"
         >
+          <div v-if="$slots['header-start']" class="base-header-start">
+            <slot name="header-start" />
+          </div>
           <div class="base-header-left">
             <slot name="header">
               <h2 :id="titleId" class="base-title"><slot name="title">{{ title }}</slot></h2>
@@ -62,10 +71,6 @@
 
         <div v-if="slots.subheader" class="base-subheader">
           <slot name="subheader" />
-        </div>
-
-        <div v-if="slots.tabs" class="base-modal__tabs">
-          <slot name="tabs" />
         </div>
 
         <div
@@ -134,12 +139,18 @@
       body?: 'scroll' | 'form' | 'list' | 'fixed-form'
       /** locked 禁止用户触发关闭，explicit 保留关闭按钮与 Escape。 */
       dismiss?: 'auto' | 'explicit' | 'locked'
-      /** dialog 为居中浮层，fullscreen 为铺满视口的无圆角表面。 */
-      presentation?: 'dialog' | 'fullscreen'
+      /** dialog 为居中浮层，fullscreen 为铺满视口的无圆角表面，sheet 为贴底展开的分组面板。 */
+      presentation?: 'dialog' | 'fullscreen' | 'sheet'
       /** 无标题时的可访问名称。 */
       ariaLabel?: string
       /** 关闭按钮的可访问名称。 */
       closeLabel?: string
+      /**
+       * 打开时的初始焦点策略。
+       * auto 沿用浏览器原生 dialog 的默认聚焦；container 显式聚焦弹窗表面容器，
+       * 避免原生聚焦把搜索框或输入控件作为初始目标（移动端会弹出虚拟键盘）。
+       */
+      initialFocus?: 'auto' | 'container'
     }>(),
     {
       title: '',
@@ -151,6 +162,7 @@
       presentation: 'dialog',
       ariaLabel: '',
       closeLabel: '关闭',
+      initialFocus: 'auto',
     },
   )
 
@@ -166,6 +178,7 @@
 
   const teleportTarget = useFullscreenTeleportTarget()
   const dialog = useTemplateRef<HTMLDialogElement>('dialog')
+  const focusContainer = useTemplateRef<HTMLElement>('focusContainer')
   const { resizing } = useModalResize(dialog)
   const dragHeader = useTemplateRef<HTMLElement>('dragHeader')
   const { dragging, dragStyle, startDrag, drag, stopDrag } = useModalDrag(
@@ -198,7 +211,7 @@
   const OVERLAY_PADDING = 'var(--klc-space-24, 24px)'
 
   const modalStyle = computed(() => {
-    if (props.presentation === 'fullscreen') return {}
+    if (props.presentation === 'fullscreen' || props.presentation === 'sheet') return {}
     return {
       '--base-modal-width': resolvedWidth.value,
       minWidth: props.minWidth
@@ -216,7 +229,10 @@
     rendered.value = true
     await nextTick()
     const element = dialog.value
-    if (element && !element.open && props.open) element.showModal()
+    if (element && !element.open && props.open) {
+      element.showModal()
+      if (props.initialFocus === 'container') focusContainer.value?.focus({ preventScroll: true })
+    }
   }
 
   /** 关闭原生 dialog；内容在退场过渡结束后卸载。 */
@@ -274,7 +290,10 @@
     const first = tabbables[0]
     const last = tabbables[tabbables.length - 1]
     const active = document.activeElement
-    if (event.shiftKey && (active === first || active === element)) {
+    if (
+      event.shiftKey &&
+      (active === first || active === element || active === focusContainer.value)
+    ) {
       event.preventDefault()
       last?.focus()
     } else if (!event.shiftKey && active === last) {
@@ -364,6 +383,11 @@
     border-radius: inherit;
   }
 
+  /* container 初始焦点落点是中性的弹窗表面，不为其绘制控件焦点环。 */
+  .base-modal__surface:focus {
+    outline: none;
+  }
+
   /* 退场：close() 后保持渲染直到过渡结束（display/overlay allow-discrete）。 */
   .base-modal:not([open]) {
     display: none;
@@ -419,9 +443,19 @@
     gap: var(--klc-space-12, 12px);
   }
 
+  .base-header-start {
+    display: flex;
+    grid-column: 1;
+    grid-row: 1;
+    align-items: center;
+    justify-self: start;
+    min-width: 0;
+  }
+
   .base-header-left {
     display: flex;
     grid-column: 2;
+    grid-row: 1;
     align-items: center;
     justify-content: center;
     gap: var(--klc-space-8, 8px);
@@ -445,6 +479,7 @@
     --base-modal-header-action-size: var(--klc-space-24, 24px);
     display: flex;
     grid-column: 3;
+    grid-row: 1;
     justify-self: end;
     align-items: center;
     gap: 0;
@@ -460,12 +495,6 @@
   .base-subheader {
     flex-shrink: 0;
     padding: var(--base-modal-content-inset);
-  }
-
-  .base-modal__tabs {
-    --base-tabs-inset: var(--base-modal-content-inset);
-    --search-field-inset: var(--base-modal-content-inset);
-    flex-shrink: 0;
   }
 
   .base-body {
@@ -537,5 +566,26 @@
     margin: 0;
     border-radius: 0;
     box-shadow: none;
+  }
+
+  /* 贴底 sheet 复用同一高度链：滚动区由自身 max-height 约束，短菜单按内容收缩、长菜单内部滚动。 */
+  .base-modal--sheet {
+    --base-modal-sheet-max-height: min(70dvh, calc(var(--klc-space-160) * 3));
+
+    inset: auto 0 0 0;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    max-height: var(--base-modal-sheet-max-height);
+    margin: 0;
+    border-radius: var(--klc-radius-lg) var(--klc-radius-lg) 0 0;
+  }
+
+  @starting-style {
+    .base-modal--sheet[open] {
+      opacity: 0;
+      scale: none;
+      translate: 0 var(--klc-space-12);
+    }
   }
 </style>

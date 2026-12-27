@@ -60,7 +60,6 @@ export interface ScriptEditorSession {
   /** 脚本服务是否已就绪；宿主异步初始化期间编辑器与运行都不可用。 */
   readonly ready: Readonly<Ref<boolean>>
   createCopy(): Promise<void>
-  readonly open: Ref<boolean>
   readonly definitionId: Readonly<Ref<string | null>>
   readonly source: Ref<string>
   readonly trusted: Ref<boolean>
@@ -104,7 +103,6 @@ export function useScriptEditor(
   )
   /** 服务就绪是编辑器、目录与运行入口可用的前提。 */
   const ready = computed(() => unref(sourceStore) !== undefined)
-  const open = ref(false)
   const saving = ref(false)
   const treeError = ref<string | null>(null)
   const executing = ref<'run' | 'add-to-chart' | null>(null)
@@ -217,7 +215,6 @@ export function useScriptEditor(
     })
     drafts.value = [...drafts.value, draft]
     activeTabId.value = draft.id
-    open.value = true
   }
 
   /** 已提交文档转成编辑草稿；缺失文档保留只读身份与可见错误。 */
@@ -267,7 +264,6 @@ export function useScriptEditor(
       drafts.value = [...drafts.value, draft]
       activeTabId.value = draft.id
     }
-    open.value = true
   }
 
   /** 新建走 create，已提交文档带修订号 update。 */
@@ -414,9 +410,7 @@ export function useScriptEditor(
         uniqueName,
         dropDocument: dropTabs,
         openDocument(id) {
-          const wasOpen = open.value
           openDocument(id)
-          open.value = wasOpen
         },
       })
       refreshDocuments()
@@ -440,7 +434,6 @@ export function useScriptEditor(
     identity,
     saving,
     ready,
-    open,
     definitionId,
     source,
     trusted,
@@ -483,7 +476,6 @@ export function useScriptEditor(
     applyTreeAction,
     close() {
       if (saving.value) return
-      open.value = false
       activeTabId.value = null
     },
     async createCopy() {
@@ -493,9 +485,7 @@ export function useScriptEditor(
         const title = uniqueName(`${draft.name} 副本`)
         const copy = await createCopySource(draft.source, title)
         if (current.value?.id !== draft.id) return
-        const wasOpen = open.value
         addDraft(draft.kind, title, copy, draft.folder)
-        open.value = wasOpen
       } catch (failure) {
         update(draft.id, { error: errorText(failure) })
       }

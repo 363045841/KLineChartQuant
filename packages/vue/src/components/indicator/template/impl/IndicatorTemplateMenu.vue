@@ -1,80 +1,79 @@
-<!-- 指标模板菜单：工具栏独立入口，弹层分「指标」与「模板」两个页签。 -->
+<!-- 指标模板菜单：统一 Navigator 弹窗，内容使用公共设置列表与页面间距契约。 -->
 <template>
-  <div class="indicator-template">
-    <ControlTrigger label="指标" @click="emit('toggleIndicator')">
-      <IconTablerMathFunction class="indicator-template__icon" aria-hidden="true" />
-      <span>指标</span>
-    </ControlTrigger>
-    <BaseTooltip content="指标模板" placement="bottom" :disabled="open">
-      <button
-        ref="trigger"
-        type="button"
-        class="control-button indicator-template__entry"
-        aria-label="指标模板"
-        aria-haspopup="dialog"
-        :aria-expanded="open"
-        :disabled="!controller"
-        @click="toggle"
-      >
-        <IconBookmark aria-hidden="true" />
-      </button>
-    </BaseTooltip>
+  <div class="indicator-template" :class="{ 'indicator-template--dialog-only': dialogOnly }">
+    <template v-if="!dialogOnly">
+      <ControlTrigger label="指标" @click="emit('toggleIndicator')">
+        <IconTablerMathFunction class="indicator-template__icon" aria-hidden="true" />
+        <span>指标</span>
+      </ControlTrigger>
+      <BaseTooltip content="指标模板" placement="bottom" :disabled="open">
+        <button
+          ref="trigger"
+          type="button"
+          class="control-button indicator-template__entry"
+          aria-label="指标模板"
+          aria-haspopup="dialog"
+          :aria-expanded="open"
+          :disabled="!controller"
+          @click="toggle"
+        >
+          <IconBookmark aria-hidden="true" />
+        </button>
+      </BaseTooltip>
+    </template>
 
-    <BaseModal body="list"
+    <NavigatorDialog
+      class="indicator-template-dialog"
       :open="open"
+      :groups="groups"
+      :target="target"
+      default-page="indicators"
       title="指标模板"
-      size="lg"
-      @update:open="!$event && close()"
+      back-label="返回"
+      close-label="关闭"
+      search-placeholder="搜索指标模板..."
+      search-empty-label="未找到匹配的模板"
+      @select="selectTarget"
+      @back="back"
+      @close="close"
     >
-      <template #tabs>
-        <BaseTabs v-model="tab" :tabs="TEMPLATE_TABS" :panel-id="panelId" aria-label="指标模板页签" />
-        <ModalSearchBar
-          v-if="tab === INDICATOR_TEMPLATE_TABS.templates"
-          v-model="searchQuery"
-          :autofocus="false"
-          placeholder="搜索模板名称..."
-          aria-label="搜索模板"
-        />
-      </template>
+      <template #detail="{ page }">
+        <div class="settings-list">
+          <p v-if="error" class="settings-form-error" role="alert">{{ error }}</p>
+          <p v-if="message" class="settings-hint" role="status">{{ message }}</p>
 
-      <div v-bind="panelAttrs" class="indicator-template__content">
-        <div v-if="error" class="indicator-template__error modal-list-item" role="alert">{{ error }}</div>
-        <div v-if="message" class="indicator-template__message modal-list-item" role="status">{{ message }}</div>
+          <template v-if="page.id === INDICATOR_TEMPLATE_PAGES.indicators">
+            <section class="settings-group">
+              <div class="settings-list__items indicator-template__actions">
+                <button
+                  type="button"
+                  class="indicator-template__row settings-list__row"
+                  @click="openSaveDialog"
+                >
+                  <IconTablerDeviceFloppy aria-hidden="true" />
+                  <span>保存指标模板</span>
+                </button>
+                <button
+                  type="button"
+                  class="indicator-template__row settings-list__row"
+                  @click="openTemplatesPage"
+                >
+                  <IconTablerFolderOpen aria-hidden="true" />
+                  <span>打开模板</span>
+                </button>
+              </div>
+            </section>
 
-        <!-- 页签一：保存与打开入口、最近使用的模板。 -->
-        <template v-if="tab === INDICATOR_TEMPLATE_TABS.indicators">
-          <ModalScrollArea>
-            <div
-              class="indicator-template__list"
-              @pointerover="onIndicatorPointerOver"
-              @pointerleave="hideIndicatorHighlight"
-              @focusin="onIndicatorFocusIn"
-              @focusout="hideIndicatorHighlight"
-            >
-              <SlidingHighlight ref="indicatorHighlight" class="indicator-template__highlight" />
-              <button
-                type="button"
-                class="indicator-template__row modal-list-row"
-                @click="openSaveDialog"
+            <section class="settings-group">
+              <h3 class="settings-group-title">最近</h3>
+              <div
+                v-if="recentTemplates.length > 0"
+                class="settings-list__items indicator-template__items"
               >
-                <IconTablerDeviceFloppy aria-hidden="true" />
-                <span>保存指标模板</span>
-              </button>
-              <button
-                type="button"
-                class="indicator-template__row modal-list-row"
-                @click="setTab(INDICATOR_TEMPLATE_TABS.templates)"
-              >
-                <IconTablerFolderOpen aria-hidden="true" />
-                <span>打开模板</span>
-              </button>
-
-              <div class="indicator-template__group-title modal-list-item">最近</div>
-              <template v-if="recentTemplates.length > 0">
                 <div
                   v-for="template in recentTemplates"
                   :key="template.id"
-                  class="indicator-template__item modal-list-row"
+                  class="indicator-template__item settings-list__row"
                 >
                   <button
                     type="button"
@@ -82,7 +81,7 @@
                     :disabled="busy || !!template.unavailableReason"
                     @click="applyTemplate(template.id)"
                   >
-                    <span class="indicator-template__item-name">{{ template.name }}</span>
+                    <span class="settings-list__title">{{ template.name }}</span>
                     <span class="indicator-template__item-chips">
                       <BaseChip
                         v-for="(label, index) in template.labels"
@@ -98,40 +97,35 @@
                       </span>
                     </span>
                   </button>
-                  <BaseTooltip content="删除" placement="bottom">
-                    <BaseIconButton
-                      class="indicator-template__item-action"
-                      :label="`删除 ${template.name}`"
-                      :disabled="busy"
-                      @click="removeTemplate(template.id)"
-                    >
-                      <IconTablerTrash aria-hidden="true" />
-                    </BaseIconButton>
-                  </BaseTooltip>
+                  <span class="settings-list__actions">
+                    <BaseTooltip content="删除" placement="bottom">
+                      <BaseIconButton
+                        class="indicator-template__item-action"
+                        :label="`删除 ${template.name}`"
+                        :disabled="busy"
+                        @click="removeTemplate(template.id)"
+                      >
+                        <IconTablerTrash aria-hidden="true" />
+                      </BaseIconButton>
+                    </BaseTooltip>
+                  </span>
                 </div>
-              </template>
-              <BaseEmptyState v-else size="compact" class="modal-list-item">
+              </div>
+              <BaseEmptyState v-else size="compact">
                 暂无最近使用的模板
               </BaseEmptyState>
-            </div>
-          </ModalScrollArea>
-        </template>
+            </section>
+          </template>
 
-        <!-- 页签二：搜索与完整模板列表。 -->
-        <template v-else>
-          <ModalScrollArea>
+          <template v-else>
             <div
-              class="indicator-template__list"
-              @pointerover="onTemplatePointerOver"
-              @pointerleave="hideTemplateHighlight"
-              @focusin="onTemplateFocusIn"
-              @focusout="hideTemplateHighlight"
+              v-if="templates.length > 0"
+              class="settings-list__items indicator-template__items"
             >
-              <SlidingHighlight ref="templateHighlight" class="indicator-template__highlight" />
               <div
-                v-for="template in visibleTemplates"
+                v-for="template in templates"
                 :key="template.id"
-                class="indicator-template__item modal-list-row"
+                class="indicator-template__item settings-list__row"
               >
                 <button
                   type="button"
@@ -139,7 +133,7 @@
                   :disabled="busy || !!template.unavailableReason"
                   @click="applyTemplate(template.id)"
                 >
-                  <span class="indicator-template__item-name">{{ template.name }}</span>
+                  <span class="settings-list__title">{{ template.name }}</span>
                   <span class="indicator-template__item-chips">
                     <BaseChip
                       v-for="(label, index) in template.labels"
@@ -152,35 +146,35 @@
                     </span>
                   </span>
                 </button>
-                <BaseTooltip content="重命名" placement="bottom">
-                  <BaseIconButton
-                    class="indicator-template__item-action"
-                    :label="`重命名 ${template.name}`"
-                    :disabled="busy || !!template.unavailableReason"
-                    @click="startRename(template)"
-                  >
-                    <IconTablerPencil aria-hidden="true" />
-                  </BaseIconButton>
-                </BaseTooltip>
-                <BaseTooltip content="删除" placement="bottom">
-                  <BaseIconButton
-                    class="indicator-template__item-action"
-                    :label="`删除 ${template.name}`"
-                    :disabled="busy"
-                    @click="removeTemplate(template.id)"
-                  >
-                    <IconTablerTrash aria-hidden="true" />
-                  </BaseIconButton>
-                </BaseTooltip>
+                <span class="settings-list__actions">
+                  <BaseTooltip content="重命名" placement="bottom">
+                    <BaseIconButton
+                      class="indicator-template__item-action"
+                      :label="`重命名 ${template.name}`"
+                      :disabled="busy || !!template.unavailableReason"
+                      @click="startRename(template)"
+                    >
+                      <IconTablerPencil aria-hidden="true" />
+                    </BaseIconButton>
+                  </BaseTooltip>
+                  <BaseTooltip content="删除" placement="bottom">
+                    <BaseIconButton
+                      class="indicator-template__item-action"
+                      :label="`删除 ${template.name}`"
+                      :disabled="busy"
+                      @click="removeTemplate(template.id)"
+                    >
+                      <IconTablerTrash aria-hidden="true" />
+                    </BaseIconButton>
+                  </BaseTooltip>
+                </span>
               </div>
-              <BaseEmptyState v-if="visibleTemplates.length === 0" size="compact" class="modal-list-item">
-                {{ searchQuery.trim() ? '未找到匹配的模板' : '暂无模板' }}
-              </BaseEmptyState>
             </div>
-          </ModalScrollArea>
-        </template>
-      </div>
-    </BaseModal>
+            <BaseEmptyState v-else size="compact">暂无模板</BaseEmptyState>
+          </template>
+        </div>
+      </template>
+    </NavigatorDialog>
 
     <IndicatorTemplateNameDialog
       :show="saving"
@@ -206,28 +200,23 @@
 </template>
 
 <script setup lang="ts">
-  import { useTabPanel } from '@vue-src/components/common/tabs/useTabPanel.js'
   import '@vue-src/components/common/menu/control-button.css'
-  import '@vue-src/components/common/dialog/modal-list.css'
+  import '@vue-src/components/settings/impl/settings-list.css'
 
   import type { IndicatorTemplateSummary } from '@363045841yyt/klinechart-core/controllers'
   import BaseChip from '@vue-src/components/common/BaseChip.vue'
   import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
-  import BaseModal from '@vue-src/components/common/dialog/BaseModal.vue'
-  import ModalScrollArea from '@vue-src/components/common/dialog/ModalScrollArea.vue'
-  import ModalSearchBar from '@vue-src/components/common/dialog/ModalSearchBar.vue'
   import BaseEmptyState from '@vue-src/components/common/feedback/BaseEmptyState.vue'
   import ControlTrigger from '@vue-src/components/common/menu/ControlTrigger.vue'
+  import NavigatorDialog from '@vue-src/components/common/navigation/NavigatorDialog.vue'
+  import type { NavigatorGroup, NavigatorTarget } from '@vue-src/components/common/navigation/types.js'
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
-  import SlidingHighlight from '@vue-src/components/common/SlidingHighlight.vue'
-  import BaseTabs from '@vue-src/components/common/tabs/BaseTabs.vue'
   import {
-    INDICATOR_TEMPLATE_TABS,
+    INDICATOR_TEMPLATE_PAGES,
     type IndicatorTemplatesController,
-    type IndicatorTemplateTab,
     useIndicatorTemplates,
   } from '@vue-src/composables/indicator/useIndicatorTemplates.js'
-  import { useSlidingHighlight } from '@vue-src/composables/ui/useSlidingHighlight.js'
+  import { useOrProvideNavigationService } from '@vue-src/features/navigation/index.js'
   import {
     IconBookmark,
     IconDeviceFloppy as IconTablerDeviceFloppy,
@@ -236,30 +225,24 @@
     IconPencil as IconTablerPencil,
     IconTrash as IconTablerTrash,
   } from '@vue-src/icons/index.js'
-  import { computed, onBeforeUnmount, ref, watch } from 'vue'
+  import { computed, onBeforeUnmount, ref, useId, watch } from 'vue'
   import IndicatorTemplateNameDialog from './IndicatorTemplateNameDialog.vue'
 
   const props = defineProps<{
     controller?: IndicatorTemplatesController | null
+    /** 仅渲染模板弹层，供移动端顶部菜单等外部入口复用同一份弹层与状态。 */
+    dialogOnly?: boolean
   }>()
   const emit = defineEmits<{ toggleIndicator: [] }>()
 
-  /** 弹层页签顺序；统一交给 BaseTabs 渲染。 */
-  const TEMPLATE_TABS: ReadonlyArray<{ id: IndicatorTemplateTab; label: string }> = [
-    { id: INDICATOR_TEMPLATE_TABS.indicators, label: '指标' },
-    { id: INDICATOR_TEMPLATE_TABS.templates, label: '模板' },
-  ]
-
   const controller = computed(() => props.controller ?? null)
   const {
-    tab,
-    searchQuery,
     busy,
     error,
     message,
     saving,
     currentIndicators,
-    visibleTemplates,
+    templates,
     recentTemplates,
     refresh,
     save,
@@ -268,36 +251,62 @@
     rename,
     openSave,
     closeSave,
-    setTab,
   } = useIndicatorTemplates(controller)
-  const { panelId, panelAttrs } = useTabPanel(() => tab.value)
 
-  const open = ref(false)
+  const navigation = useOrProvideNavigationService()
+  const owner = useId()
+  const layer = computed(() => {
+    for (let index = navigation.layers.value.length - 1; index >= 0; index -= 1) {
+      const current = navigation.layers.value[index]
+      if (current?.kind === 'indicatorTemplate' && current.owner === owner) return current
+    }
+    return undefined
+  })
+  /** 当前组件是否拥有打开的指标模板层。 */
+  const open = computed(() => layer.value !== undefined)
+  const target = computed<NavigatorTarget | null>(() => layer.value?.target ?? null)
+  const groups = computed<readonly NavigatorGroup[]>(() => [
+    {
+      id: 'indicator-template',
+      label: '指标模板',
+      pages: [
+        {
+          id: INDICATOR_TEMPLATE_PAGES.indicators,
+          label: '指标',
+          icon: IconTablerMathFunction,
+          keywords: ['指标', '当前指标'],
+          items: currentIndicators.value.map((item) => ({
+            id: item.id,
+            label: item.label,
+            keywords: [item.label],
+          })),
+        },
+        {
+          id: INDICATOR_TEMPLATE_PAGES.templates,
+          label: '模板',
+          icon: IconBookmark,
+          keywords: ['模板', 'indicator template'],
+          items: templates.value.map((template) => ({
+            id: template.id,
+            label: template.name,
+            keywords: template.labels,
+          })),
+        },
+      ],
+    },
+  ])
   const trigger = ref<HTMLButtonElement | null>(null)
   /** 重命名目标；null 表示对话框关闭。 */
   const renaming = ref<IndicatorTemplateSummary | null>(null)
 
-  // 两个页签各自一块高亮；页签互斥挂载，互不影响。
-  const indicatorHighlight = ref<InstanceType<typeof SlidingHighlight> | null>(null)
-  const templateHighlight = ref<InstanceType<typeof SlidingHighlight> | null>(null)
-  const {
-    onPointerOver: onIndicatorPointerOver,
-    onFocusIn: onIndicatorFocusIn,
-    hide: hideIndicatorHighlight,
-  } = useSlidingHighlight(indicatorHighlight, (target) =>
-    target.closest<HTMLElement>('.indicator-template__row, .indicator-template__item'),
-  )
-  const {
-    onPointerOver: onTemplatePointerOver,
-    onFocusIn: onTemplateFocusIn,
-    hide: hideTemplateHighlight,
-  } = useSlidingHighlight(templateHighlight, (target) =>
-    target.closest<HTMLElement>('.indicator-template__item'),
-  )
-
-  // 删除或另存会让当前行消失，指针没移动时高亮块会停在旧位置，这里主动收起。
-  watch(recentTemplates, () => hideIndicatorHighlight())
-  watch(visibleTemplates, () => hideTemplateHighlight())
+  /** 打开指标模板层并刷新当前指标与模板。 */
+  function openMenu(): void {
+    if (open.value) return
+    const next = { kind: 'indicatorTemplate', owner } as const
+    if (navigation.layers.value.at(-1)?.kind === 'mobileMenu') navigation.replace(next)
+    else navigation.push(next)
+    void refresh()
+  }
 
   /** 打开或关闭弹层；打开时读取真实归档。 */
   function toggle(): void {
@@ -305,24 +314,35 @@
       close()
       return
     }
-    open.value = true
-    void refresh()
+    openMenu()
   }
 
-  /** 关闭弹层，复位页签与搜索词，并把焦点还给触发按钮。 */
+  /** 关闭指标模板层并回到触发按钮。 */
   function close(): void {
-    open.value = false
-    closeSave()
-    closeRename()
-    setTab(INDICATOR_TEMPLATE_TABS.indicators)
-    searchQuery.value = ''
+    if (!open.value) return
+    navigation.dismiss('indicatorTemplate')
     trigger.value?.focus()
   }
 
-  /** 打开保存对话框；先收起主弹层，避免两层模态叠加。 */
+  /** 返回上一层 Navigator 页面。 */
+  function back(): void {
+    if (target.value) navigation.pop()
+  }
+
+  /** 压入 Navigator 目标页面/条目。 */
+  function selectTarget(next: NavigatorTarget): void {
+    if (open.value) navigation.push({ kind: 'indicatorTemplate', owner, target: next })
+  }
+
+  /** 从指标页跳到模板页。 */
+  function openTemplatesPage(): void {
+    selectTarget({ page: INDICATOR_TEMPLATE_PAGES.templates })
+  }
+
+  /** 打开保存对话框并用保存模态替换模板层。 */
   function openSaveDialog(): void {
-    open.value = false
     openSave()
+    if (open.value) navigation.dismiss('indicatorTemplate')
   }
 
   /** 提交保存；成功后关闭对话框并刷新列表。 */
@@ -358,19 +378,25 @@
 
   /** 提交改名；成功后关闭对话框。 */
   async function submitRename(name: string): Promise<void> {
-    const target = renaming.value
-    if (!target) return
-    if (await rename(target.id, name)) closeRename()
+    const current = renaming.value
+    if (!current) return
+    if (await rename(current.id, name)) closeRename()
   }
+
+  // 历史返回或关闭层时清理弹窗内模态状态；保存模态已接管时不清理保存对话框。
+  watch(open, (value, previous) => {
+    if (value || !previous) return
+    if (!saving.value) closeSave()
+    closeRename()
+  })
 
   onBeforeUnmount(() => {
     closeSave()
     closeRename()
   })
 
-  defineExpose({ toggle, close })
+  defineExpose({ toggle, close, open: openMenu })
 </script>
-
 
 <style scoped>
   .indicator-template {
@@ -379,12 +405,15 @@
     gap: var(--klc-space-4, 4px);
   }
 
+  .indicator-template--dialog-only {
+    display: contents;
+  }
+
   .indicator-template__icon {
     width: 16px;
     height: 16px;
   }
 
-  /* 模板入口只保留图标，外观与自选股等工具栏图标按钮一致。 */
   .indicator-template__entry {
     width: 30px;
     min-width: 30px;
@@ -405,53 +434,34 @@
     height: 18px;
   }
 
-  .indicator-template__content {
-    display: flex;
-    flex-direction: column;
-    /* 内容区自身提供高度，避免没有最近记录时弹窗塌成两行。 */
-    height: min(320px, calc(75dvh - 88px));
-    min-height: 0;
-  }
-
-  .indicator-template__error,
-  .indicator-template__message {
-    margin: 0;
-    padding-block: var(--klc-space-8, 8px);
-    font-size: var(--klc-text-12-font-size, 12px);
-  }
-
-  .indicator-template__error {
-    color: var(--klc-color-danger, #e04a4a);
-  }
-
-  .indicator-template__message {
-    color: var(--klc-color-ui-text-secondary);
-  }
-
-  /* 横向留白由 .modal-list-row 统一提供，行只负责纵向节奏与自身排版。 */
-  .indicator-template__list {
-    /* 滑动高亮的定位上下文；列表在滚动内容内，块随行一起滚动。 */
-    position: relative;
-  }
-
-  /* 通栏行上下紧邻，高亮块保持直角贴边。 */
-  .indicator-template__highlight {
-    --sliding-highlight-radius: 0;
+  .indicator-template__actions {
+    display: grid;
+    gap: var(--settings-stack-gap);
   }
 
   .indicator-template__row {
-    /* 文字压在滑动高亮块之上；悬停底色由块统一提供。 */
-    position: relative;
-    z-index: 1;
-    gap: var(--klc-space-8, 8px);
+    justify-content: flex-start;
+    gap: var(--klc-space-8);
     width: 100%;
-    padding-block: var(--klc-space-8, 8px);
+    padding-block: var(--klc-space-4);
     border: 0;
+    border-radius: var(--klc-radius-sm);
     background: none;
     color: var(--klc-color-ui-text);
-    font-size: var(--klc-text-12-font-size, 12px);
+    font: inherit;
+    font-size: var(--klc-text-12-font-size);
     text-align: left;
     cursor: pointer;
+  }
+
+  .indicator-template__row:hover:not(:disabled),
+  .indicator-template__row:focus-visible {
+    background: var(--klc-color-ui-hover);
+  }
+
+  .indicator-template__row:focus-visible {
+    outline: 2px solid var(--klc-color-ui-focus);
+    outline-offset: -2px;
   }
 
   .indicator-template__row svg {
@@ -459,56 +469,51 @@
     height: 16px;
   }
 
-  .indicator-template__group-title {
-    padding-block: var(--klc-space-8, 8px);
-    font-size: var(--klc-text-12-font-size, 12px);
-    color: var(--klc-color-ui-text-secondary);
+  .indicator-template__items {
+    display: grid;
+    gap: var(--klc-space-4);
   }
 
   .indicator-template__item {
     position: relative;
-    z-index: 1;
-    gap: var(--klc-space-4, 4px);
+    gap: var(--klc-space-4);
   }
 
   .indicator-template__item-main {
     display: flex;
-    flex: 1;
+    flex: 1 1 auto;
     min-width: 0;
     flex-flow: row nowrap;
     align-items: center;
-    gap: var(--klc-space-8, 8px);
-    padding: var(--klc-space-8, 8px) 0;
+    gap: var(--klc-space-8);
+    padding: var(--klc-space-4) 0;
     border: 0;
     background: none;
     color: var(--klc-color-ui-text);
+    font: inherit;
     text-align: left;
     cursor: pointer;
   }
 
-  .indicator-template__item-name {
-    flex: 0 1 auto;
-    min-width: 0;
-    overflow: hidden;
-    font-size: var(--klc-text-12-font-size, 12px);
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  .indicator-template__item-main:focus-visible {
+    border-radius: var(--klc-radius-sm);
+    outline: 2px solid var(--klc-color-ui-focus);
+    outline-offset: 2px;
   }
 
   .indicator-template__item-chips {
     display: flex;
     flex: 1 1 auto;
     flex-wrap: wrap;
-    gap: var(--klc-space-4, 4px);
+    gap: var(--klc-space-4);
     min-width: 0;
   }
 
   .indicator-template__item-empty {
     color: var(--klc-color-ui-muted);
-    font-size: var(--klc-text-12-font-size, 12px);
+    font-size: var(--klc-text-12-font-size);
   }
 
-  /* 行内操作默认隐藏，悬停或聚焦时露出；按钮外观由 BaseIconButton 提供。 */
   .indicator-template__item-action {
     opacity: 0;
   }
@@ -517,5 +522,4 @@
   .indicator-template__item-action:focus-visible {
     opacity: 1;
   }
-
 </style>

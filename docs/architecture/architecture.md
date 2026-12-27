@@ -86,12 +86,12 @@ flowchart TB
 
 | 消费者 | 组合根 | 装配内容 |
 |---|---|---|
-| Web 浏览器 | `packages/vue/src/composables/runtime/useAppRuntime.ts` 的 `provideBrowserAppRuntime` | `MarketRuntime`（含 `MarketDataService` / `CalculationHub` / `DefinitionRegistry` / `MarketSessionRegistry`）、`AlertService`（浏览器存储）、`ScriptService`（Web Worker 池）、`ChartController` → `Chart` → 渲染管线；Agent 客户端经 MessagePort 连到 SharedWorker 宿主 |
+| Web 浏览器 | `packages/vue/src/composables/runtime/useAppRuntime.ts` 的 `provideBrowserAppRuntime` | `MarketRuntime`（含 `MarketDataService` / `CalculationHub` / `DefinitionRegistry` / `MarketSessionRegistry`）、`AlertService`（浏览器存储）、`ScriptService`（Web Worker 池）、`ChartController` → `Chart` → 渲染管线；Agent 客户端经 MessagePort 连到 SharedWorker（多标签共享）或 DedicatedWorker（无 SharedWorker 的单页面回退）宿主 |
 | Node 无头 | `apps/server/src/compose/root.ts` 的 `composeRoot` | Provider 注册表、`MarketRuntime`、`AlertService`（SQLite）、`ScriptService`（`worker_threads` 池）、`IndicatorSeriesReader`；只暴露只读 HTTP 接口，不创建图表、渲染器或 Agent |
 
 线程 / Worker 归属：
 
-- **Agent Worker**：浏览器独有的 `agent-host.worker.ts`（SharedWorker，每 origin 单例，设置与会话存于 IndexedDB）；页面侧 `shared-worker-transport.ts` 以 MessagePort 接入。Node 无头宿主不含 Agent。
+- **Agent Worker**：浏览器独有的 `agent-host.worker.ts`（优先 SharedWorker，每 origin 单例；没有 SharedWorker 时回退 DedicatedWorker，每页面一个，设置与会话存于 IndexedDB）；页面侧 `worker-transport.ts` 以 MessagePort 接入。Node 无头宿主不含 Agent。
 - **指标计算 Worker**：`ScriptService` 持有的脚本 Worker 池——浏览器为 Web Worker（`script.worker.ts`），Node 为 `worker_threads`（`scriptWorker.node.ts`）；另有独立的编译 Worker（`compiler.worker.ts` / `compilerWorker.node.ts`）。脚本指标与脚本警报在此执行；内置指标在 `CalculationHub` 内直接计算。
 - **警报**：没有独立 Worker。`createAlertRuntime` 让 `AlertService` 消费共享的 `CalculationHub`，脚本警报的计算经该中枢落到脚本 Worker 池；存储由宿主注入（浏览器 IndexedDB、Node SQLite）。
 

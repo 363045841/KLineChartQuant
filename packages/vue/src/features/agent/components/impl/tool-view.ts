@@ -1,6 +1,12 @@
 // 工具结果展示字段：从官方 details 读取宿主写入的展示元数据，不做结构转换。
 import { isAgentErrorViewCode } from '@363045841yyt/klinechart-core'
-import type { AgentErrorView, EvidenceView, JsonValue } from '../../agent-contracts.js'
+import { contentText } from '@earendil-works/pi-ai'
+import type {
+  AgentErrorView,
+  EvidenceView,
+  JsonValue,
+  ToolResultMessage,
+} from '../../agent-contracts.js'
 
 /** 工具展示元数据，与工具扩展写入 details 的形状一致。 */
 interface ToolDetailsView {
@@ -73,10 +79,8 @@ export function readToolPresentation(details: JsonValue | undefined): ToolDetail
 }
 
 /** 拼接工具结果正文中的文本块。 */
-export function readResultText(content: readonly { type: string; text?: string }[]): string {
-  return content
-    .flatMap((block) => (block.type === 'text' && block.text ? [block.text] : []))
-    .join('')
+export function readResultText(content: ToolResultMessage['content']): string {
+  return contentText(content)
 }
 
 /** 从工具结果 details 中读取可引用的来源。 */

@@ -1,0 +1,147 @@
+# Android 构建公共步骤：Nightly 与正式 Release 共用环境、校验、签名和 APK 打包。
+name: Build Android APK
+description: Build a signed Android APK for the selected channel
+
+inputs:
+  channel:
+    description: 'Build channel: nightly or release'
+    required: true
+  version:
+    description: Version name override; empty uses packages/vue/package.json
+    required: false
+    default: ''
+  keystore-base64:
+    description: Base64 encoded Android release keystore
+    required: true
+  keystore-password:
+    description: Android keystore password
+    required: true
+  key-alias:
+    description: Android signing key alias
+    required: true
+  key-password:
+    description: Android signing key password
+    required: true
+
+outputs:
+  apkPath:
+    description: Path to the versioned APK artifact
+    value: ${{ steps.package.outputs.apkPath }}
+
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v6
+      with:
+        version: 12.4.1
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 26.13.0
+        cache: pnpm
+    - uses: actions/setup-java@v5
+      with:
+        distribution: temurin
+        java-version: '17'
+    - name: Install Android SDK packages
+      shell: bash
+      run: |
+        set -euo pipefail
+        sdk_root="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+        if [ -z "$sdk_root" ] || [ ! -d "$sdk_root" ]; then
+          echo "Android SDK root not found" >&2
+          exit 1
+        fi
+        sdkmanager="$(command -v sdkmanager || true)"
+        if [ -z "$sdkmanager" ]; then
+          sdkmanager="$(find "$sdk_root/cmdline-tools" -type f -name sdkmanager 2>/dev/null | sort | tail -n 1)"
+        fi
+        if [ -z "$sdkmanager" ]; then
+          echo "sdkmanager not found under $sdk_root" >&2
+          exit 1
+        fi
+        yes | "$sdkmanager" --licenses >/dev/null || true
+        "$sdkmanager" "platforms;android-36" "build-tools;36.1.0" "platform-tools"
+    - name: Cache Gradle
+      uses: actions/cache@v6
+      with:
+        path: |
+          ~/.gradle/caches
+          ~/.gradle/wrapper
+        key: ${{ runner.os }}-gradle-${{ hashFiles('packages/mobile/android/gradle/wrapper/gradle-wrapper.properties', 'packages/mobile/android/**/*.gradle.kts', 'pnpm-lock.yaml') }}
+        restore-keys: |
+          ${{ runner.os }}-gradle-
+    - name: Install dependencies
+      shell: bash
+      run: pnpm install --frozen-lockfile
+    - name: Build Vue workbench assets
+      shell: bash
+      run: pnpm --filter @363045841yyt/klinechart-mobile build:web
+    - name: Run Android checks
+      shell: bash
+      run: pnpm --filter @363045841yyt/klinechart-mobile android:check
+    - name: Decode signing keystore
+      shell: bash
+      env:
+        KEYSTORE_BASE64: ${{ inputs.keystore-base64 }}
+      run: |
+        set -euo pipefail
+        if [ -z "$KEYSTORE_BASE64" ]; then
+          echo "Missing ANDROID_KEYSTORE_BASE64 secret" >&2
+          exit 1
+        fi
+        keystore="$RUNNER_TEMP/kcq-release.p12"
+        printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$keystore"
+        chmod 600 "$keystore"
+        echo "KCQ_KEYSTORE_FILE=$keystore" >> "$GITHUB_ENV"
+    - name: Build Android APK
+      id: build
+      shell: bash
+      env:
+        KCQ_KEYSTORE_PASSWORD: ${{ inputs.keystore-password }}
+        KCQ_KEY_ALIAS: ${{ inputs.key-alias }}
+        KCQ_KEY_PASSWORD: ${{ inputs.key-password }}
+        KCQ_VERSION_NAME: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        if [ -z "$KCQ_KEYSTORE_PASSWORD" ] || [ -z "$KCQ_KEY_ALIAS" ] || [ -z "$KCQ_KEY_PASSWORD" ]; then
+          echo "Missing Android signing secrets" >&2
+          exit 1
+        fi
+        case "${{ inputs.channel }}" in
+          nightly) task=assembleNightly ;;
+          release) task=assembleRelease ;;
+          *)
+            echo "Unknown Android channel: ${{ inputs.channel }}" >&2
+            exit 1
+            ;;
+        esac
+        node packages/mobile/scripts/gradle.mjs "$task"
+    - name: Package Android APK
+      id: package
+      shell: bash
+      run: |
+        set -euo pipefail
+        version="${{ inputs.version }}"
+        if [ -z "$version" ]; then
+          version="$(node -p "require('./packages/vue/package.json').version")"
+        fi
+        case "${{ inputs.channel }}" in
+          nightly) source="packages/mobile/android/app/build/outputs/apk/nightly/app-nightly.apk" ;;
+          release) source="packages/mobile/android/app/build/outputs/apk/release/app-release.apk" ;;
+        esac
+        if [ ! -s "$source" ]; then
+          echo "APK not found: $source" >&2
+          exit 1
+        fi
+        output="packages/mobile/android/app/build/outputs/apk/KCQ-${version}-android.apk"
+        cp "$source" "$output"
+        apksigner="$ANDROID_HOME/build-tools/36.1.0/apksigner"
+        if [ -x "$apksigner" ]; then
+          "$apksigner" verify --verbose "$output"
+        fi
+        test -s "$output"
+        echo "apkPath=$output" >> "$GITHUB_OUTPUT"
+    - name: Remove signing keystore
+      if: always()
+      shell: bash
+      run: rm -f "${RUNNER_TEMP:-/tmp}/kcq-release.p12"

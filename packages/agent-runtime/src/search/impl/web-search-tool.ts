@@ -1,5 +1,5 @@
 // 本文件将网络搜索供应商适配为 Pi Agent 可调用的只读工具。
-import { type Static, Type } from 'typebox'
+import { int, obj, opt, type Static, str } from '@earendil-works/pi-schema'
 
 import { AgentRuntimeError } from '../../contracts/errors.js'
 import type { RuntimeToolDefinition } from '../../pi/types.js'
@@ -18,9 +18,9 @@ export const WEB_SEARCH_TOOL_METADATA = {
 
 const WEB_SEARCH_MAX_LIMIT = 10
 
-const WebSearchParameters = Type.Object({
-  query: Type.String({ minLength: 1, maxLength: 500 }),
-  limit: Type.Optional(Type.Integer({ minimum: 1, maximum: WEB_SEARCH_MAX_LIMIT })),
+const WebSearchParameters = obj({
+  query: str({ minLength: 1, maxLength: 500 }),
+  limit: opt(int({ minimum: 1, maximum: WEB_SEARCH_MAX_LIMIT })),
 })
 
 type WebSearchInput = Static<typeof WebSearchParameters>

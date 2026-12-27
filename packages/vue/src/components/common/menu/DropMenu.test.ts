@@ -39,6 +39,17 @@ function key(target: Element, value: string): void {
   )
 }
 
+it('scrolls through an inner body and leaves hover styling to CSS', async () => {
+  const { trigger } = mountMenu()
+  trigger.click()
+  await vi.waitFor(() => expect(document.querySelector('.drop-menu__panel')).not.toBeNull())
+  const panel = document.querySelector('.drop-menu__panel')
+  const body = panel?.querySelector<HTMLElement>('.drop-menu__items')
+  expect(body?.classList.contains('popover-scroll-body')).toBe(true)
+  expect(panel?.querySelector('.drop-menu__highlight')).toBeNull()
+  expect(panel?.querySelector('.sliding-highlight')).toBeNull()
+})
+
 it('opens compact by default and moves keyboard focus to the selected item', async () => {
   const { wrapper, trigger } = mountMenu()
   trigger.click()

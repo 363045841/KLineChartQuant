@@ -12,30 +12,24 @@ import {
   type KlcIconSpec,
   requireKlcIconSpec,
 } from '@363045841yyt/klinechart-core/icons'
-import type { Component } from 'vue'
 import { createKlcIconComponent } from './impl/createIconComponent.js'
+import {
+  getKlcIconComponent,
+  KLC_ICONS,
+  requireKlcIconComponent,
+} from './impl/registry.js'
 import KlcIcon from './KlcIcon.vue'
 
 export type { KlcIconCategory, KlcIconGrid, KlcIconSpec }
-export { createKlcIconComponent, getKlcIconSpec, KLC_ALL_ICON_SPECS, KlcIcon, requireKlcIconSpec }
-
-/** 全量图标 ID -> Vue 组件映射表。 */
-export const KLC_ICONS: Readonly<Record<string, Component>> = Object.freeze(
-  Object.fromEntries(KLC_ALL_ICON_SPECS.map((spec) => [spec.id, createKlcIconComponent(spec)])),
-)
-
-/** 按图标 ID 安全读取 Vue 组件。 */
-export function getKlcIconComponent(id: string): Component | undefined {
-  return KLC_ICONS[id]
-}
-
-/** 按图标 ID 读取必填 Vue 组件；缺失时立刻报错。 */
-export function requireKlcIconComponent(id: string): Component {
-  const comp = KLC_ICONS[id]
-  if (!comp) {
-    throw new Error(`[klc-vue-icons] 未注册的图标组件 ID: "${id}"`)
-  }
-  return comp
+export {
+  createKlcIconComponent,
+  getKlcIconComponent,
+  getKlcIconSpec,
+  KLC_ALL_ICON_SPECS,
+  KLC_ICONS,
+  KlcIcon,
+  requireKlcIconComponent,
+  requireKlcIconSpec,
 }
 
 // ── 导航与窗格拓扑 ──────────────────────────────────────────────────────
@@ -44,6 +38,7 @@ export const IconChevronDown = requireKlcIconComponent('chevron-down')
 export const IconChevronUp = requireKlcIconComponent('chevron-up')
 export const IconChevronLeft = requireKlcIconComponent('chevron-left')
 export const IconChevronRight = requireKlcIconComponent('chevron-right')
+export const IconChevronsRight = requireKlcIconComponent('chevrons-right')
 export const IconArrowLeft = requireKlcIconComponent('arrow-left')
 export const IconArrowRight = requireKlcIconComponent('arrow-right')
 export const IconArrowUp = requireKlcIconComponent('arrow-up')
@@ -198,6 +193,12 @@ export const IconBolt = requireKlcIconComponent('bolt')
 export const IconSun = requireKlcIconComponent('sun')
 export const IconMoon = requireKlcIconComponent('moon')
 export const IconDeviceDesktop = requireKlcIconComponent('device-desktop')
+
+// ── 底部菜单：无文字图标栏 ──────────────────────────────────────────────
+export const IconDockIndicators = requireKlcIconComponent('dock-indicators')
+export const IconDockDrawings = requireKlcIconComponent('dock-drawings')
+export const IconDockMore = requireKlcIconComponent('dock-more')
+export const IconDockSettings = requireKlcIconComponent('dock-settings')
 
 // ── 设置导航 ────────────────────────────────────────────────────────────
 export const IconDataSource = requireKlcIconComponent('data-source')

@@ -44,10 +44,19 @@ function runFailureReason(view: AgentTranscriptView): string | undefined {
   return typeof failure.reason === 'string' ? failure.reason : undefined
 }
 
+/** 读取会话历史里所有 `pi.system` 条目的 sections 补丁。 */
+function systemSectionPatches(view: AgentTranscriptView): Array<Record<string, string | null>> {
+  return entryItems(view).flatMap((entry) =>
+    (entry.model ?? []).flatMap((message) =>
+      message.role === 'system' && message.sections !== undefined ? [message.sections] : [],
+    ),
+  )
+}
+
 describe('AgentSessionService', () => {
   it('keeps title and activity time in the official session document', async () => {
-    const created = await runtime.sessions.create('Alpha')
-    expect(created.title).toBe('Alpha')
+    const created = await runtime.sessions.create()
+    expect(created.title).toBe('New session')
     expect((await runtime.sessions.list()).map((item) => item.id)).toEqual([created.id])
 
     await runtime.sessions.rename(created.id, 'Beta')
@@ -57,6 +66,30 @@ describe('AgentSessionService', () => {
 
     await runtime.sessions.delete(created.id)
     expect(await runtime.sessions.list()).toEqual([])
+  })
+
+  it('materializes a derived auto title on first prompt and only replaces it while still auto', async () => {
+    const { session } = await runOnce('分析 BTC 趋势\n第二行不应进入标题')
+    const derived = (await runtime.sessions.list()).find((item) => item.id === session.id)
+    expect(derived?.title).toBe('分析 BTC 趋势')
+
+    await expect(
+      runtime.sessions.applyGeneratedTitle(session.id, '分析 BTC 趋势', 'Bitcoin trend'),
+    ).resolves.toBe(true)
+    expect((await runtime.sessions.list())[0]?.title).toBe('Bitcoin trend')
+
+    await runtime.sessions.rename(session.id, 'Manual title')
+    await expect(
+      runtime.sessions.applyGeneratedTitle(session.id, 'Bitcoin trend', 'Late title'),
+    ).resolves.toBe(false)
+    expect((await runtime.sessions.list())[0]?.title).toBe('Manual title')
+  })
+
+  it('does not schedule auto titles for a manually named session', async () => {
+    const created = await runtime.app.createSession()
+    await runtime.sessions.rename(created.id, 'Chosen title')
+    await runtime.app.startRun({ sessionId: created.id, prompt: 'summarize trend', mode: 'plan' })
+    expect((await runtime.sessions.list())[0]?.title).toBe('Chosen title')
   })
 
   it('stores the user prompt as the official first entry and keeps model order', async () => {
@@ -97,13 +130,34 @@ describe('AgentSessionService', () => {
     expect(result ? JSON.stringify(result.model) : '').toContain(PLAN_MODE_READ_ONLY)
   })
 
-  it('reads the visible prompt instead of the injected context', async () => {
-    const { view } = await runOnce('keep the raw prompt')
-    const userEntry = entryItems(view)[0]
-    expect(userEntry).toBeDefined()
-    await expect(runtime.sessions.readUserPrompt(userEntry!.id)).resolves.toBe(
-      'keep the raw prompt',
+  it('writes the current mode as a tagged prompt section and updates only that section on switch', async () => {
+    const session = await runtime.app.createSession()
+    await runtime.app.startRun({ sessionId: session.id, prompt: 'plan the change', mode: 'plan' })
+    const planView = await waitForSession(runtime.app, session.id, (candidate) =>
+      entryItems(candidate).some(
+        (entry) => entry.kind === 'pi.assistant' && entryText(entry).length > 0,
+      ),
     )
+    const planPatches = systemSectionPatches(planView)
+    expect(planPatches).toHaveLength(1)
+    expect(planPatches[0]?.mode).toContain('<mode>')
+    expect(planPatches[0]?.mode).toContain('Current mode: plan (read-only)')
+    expect(planPatches[0]?.instructions).not.toContain('Current mode:')
+
+    await runtime.app.startRun({ sessionId: session.id, prompt: 'apply the change', mode: 'build' })
+    const buildView = await waitForSession(
+      runtime.app,
+      session.id,
+      (candidate) =>
+        entryItems(candidate).filter(
+          (entry) => entry.kind === 'pi.assistant' && entryText(entry).length > 0,
+        ).length >= 2,
+    )
+    const patches = systemSectionPatches(buildView)
+    expect(patches).toHaveLength(2)
+    expect(patches[1]?.mode).toContain('<mode>')
+    expect(patches[1]?.mode).toContain('Current mode: build')
+    expect(Object.keys(patches[1] ?? {})).toEqual(['mode'])
   })
 
   it('forks before the edited input and retires the source session', async () => {
@@ -120,7 +174,7 @@ describe('AgentSessionService', () => {
 
     const sessions = await runtime.app.listSessions()
     expect(sessions.map((item) => item.id)).toEqual([started.sessionId])
-    expect(sessions[0]?.title).toBe(session.title)
+    expect(sessions[0]?.title).toBe('retry this request')
 
     await waitForSession(runtime.app, started.sessionId, (candidate) =>
       entryItems(candidate).some(

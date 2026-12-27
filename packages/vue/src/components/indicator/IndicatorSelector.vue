@@ -1,180 +1,150 @@
-<!-- 指标选择弹窗：贴边搜索与 Compact 条目列表，类型通过胶囊标注。 -->
+<!-- 指标选择弹窗：公共 NavigatorDialog 承载目录与详情，右侧列表复用设置列表模型。 -->
 <template>
   <div class="indicator-selector">
-    <BaseModal body="list"
-      :open="menuOpen"
-      :title="modalTitle"
-      size="lg"
-      @update:open="!$event && closeMenu()"
+    <NavigatorDialog
+      class="indicator-selector-dialog"
+      :open="selectorOpen"
+      :target="selectorTarget"
+      :groups="groups"
+      default-page="indicators"
+      @select="selectPage"
+      @back="backPage"
+      title="指标"
+      back-label="返回"
+      close-label="关闭"
+      search-placeholder="搜索指标名称..."
+      search-empty-label="未找到匹配的指标"
+      @close="closeMenu"
     >
-      <template #tabs>
-        <ModalSearchBar
-          :model-value="searchQuery"
-          placeholder="搜索指标名称..."
-          aria-label="搜索指标"
-          @update:model-value="controller.setSearchQuery"
-        >
-          <BaseButton v-if="scriptsEnabled !== false && section === INDICATOR_SELECTOR_SECTIONS.scripts" @click="createScript">
-            新建脚本
-          </BaseButton>
-        </ModalSearchBar>
-      </template>
-
-      <div class="selector-content">
-        <nav
-          class="selector-nav"
-          aria-label="指标分类"
-          @pointerover="onNavPointerOver"
-          @pointerleave="hideNavHighlight"
-          @focusin="onNavFocusIn"
-          @focusout="hideNavHighlight"
-        >
-          <SlidingHighlight ref="navHighlight" class="selector-nav__highlight" />
-          <button
-            type="button"
-            class="selector-nav-item"
-            :class="{ selected: section === INDICATOR_SELECTOR_SECTIONS.favorites }"
-            :aria-current="section === INDICATOR_SELECTOR_SECTIONS.favorites ? 'page' : undefined"
-            @click="section = INDICATOR_SELECTOR_SECTIONS.favorites"
-          >
-            <IconTablerStar aria-hidden="true" />收藏
-          </button>
-          <button
-            type="button"
-            class="selector-nav-item"
-            :class="{ selected: section === INDICATOR_SELECTOR_SECTIONS.indicators }"
-            :aria-current="section === INDICATOR_SELECTOR_SECTIONS.indicators ? 'page' : undefined"
-            @click="section = INDICATOR_SELECTOR_SECTIONS.indicators"
-          >
-            <IconTablerMathFunction aria-hidden="true" />指标
-          </button>
-          <button
-            type="button"
-            class="selector-nav-item"
-            :class="{ selected: section === INDICATOR_SELECTOR_SECTIONS.scripts }"
-            v-if="scriptsEnabled !== false"
-            :aria-current="section === INDICATOR_SELECTOR_SECTIONS.scripts ? 'page' : undefined"
-            @click="section = INDICATOR_SELECTOR_SECTIONS.scripts"
-          >
-            <IconTablerMathFunction aria-hidden="true" />用户自定义脚本
-          </button>
-        </nav>
-        <p v-if="removalError" class="selector-error modal-list-item" role="alert">{{ removalError }}</p>
-        <ModalScrollArea>
-          <div
-            class="modal-list"
+      <template #detail="{ page }">
+        <div ref="listRoot" class="indicator-list" :data-indicator-page="page.id">
+          <header class="indicator-list__header">
+            <h3 class="indicator-list__title">{{ page.label }}</h3>
+            <BaseButton
+              v-if="scriptsEnabled !== false && page.id === INDICATOR_SELECTOR_SECTIONS.scripts"
+              @click="createScript"
+            >
+              新建脚本
+            </BaseButton>
+          </header>
+          <p v-if="removalError" class="indicator-list__error" role="alert">
+            {{ removalError }}
+          </p>
+          <ul
+            v-if="pageItems(page).length > 0"
+            class="settings-list__items indicator-list__items"
             role="list"
-            aria-label="指标列表"
-            @pointerover="onListPointerOver"
-            @pointerleave="hideListHighlight"
-            @focusin="onListFocusIn"
-            @focusout="hideListHighlight"
+            :aria-label="`${page.label}列表`"
           >
-            <SlidingHighlight ref="listHighlight" class="modal-list__highlight" />
-            <div
-              v-for="indicator in filteredIndicators"
+            <li
+              v-for="indicator in pageItems(page)"
               :key="indicator.id"
-              class="modal-list-entry modal-list-row"
-              role="listitem"
+              class="settings-list__row indicator-row"
+              :data-indicator-id="indicator.id"
             >
               <button
                 type="button"
-                class="item-select"
+                class="indicator-row__main"
                 :aria-pressed="isActive(indicator.id)"
                 @click="toggleIndicator(indicator.id)"
               >
-                <div class="item-header">
-                  <span class="item-label">
-                    <!-- 文本单独一层：省略号只裁文本。 -->
-                    <span class="item-label__text">
-                      {{ indicator.label }}
-                      <span v-if="indicator.name && indicator.name !== indicator.label" class="item-name">
-                        {{ indicator.name }}
-                      </span>
+                <span class="settings-list__identity">
+                  <span class="settings-list__title-row">
+                    <span class="settings-list__title">{{ indicator.label }}</span>
+                    <span
+                      v-if="indicator.name && indicator.name !== indicator.label"
+                      class="indicator-row__name"
+                    >
+                      {{ indicator.name }}
                     </span>
                   </span>
-                  <span class="item-tags">
-                    <BaseChip>{{ indicator.role === INDICATOR_ROLE.MAIN ? '主图' : '副图' }}</BaseChip>
-                  </span>
-                </div>
+                </span>
               </button>
-              <!-- 说明入口是整行的兄弟节点，不能嵌在选择按钮里。 -->
-              <BasePopover
-                v-if="indicator.description"
-                :label="`${indicator.name} 指标说明`"
-                role="note"
-                placement="auto"
-                trigger="hover"
-              >
-                <template #trigger="{ props: triggerProps }">
-                  <BaseIconButton
-                    size="xs"
-                    class="item-info-btn"
-                    :label="`查看指标说明：${indicator.name}`"
-                    v-bind="triggerProps"
+              <span class="settings-list__actions">
+                <BaseChip class="indicator-row__role">{{ roleLabel(indicator) }}</BaseChip>
+                <BaseChip class="indicator-row__actions">
+                  <BasePopover
+                    v-if="indicator.description"
+                    :label="`${indicator.name} 指标说明`"
+                    role="note"
+                    placement="auto"
+                    trigger="click"
                   >
-                    <IconTablerInfoCircle aria-hidden="true" />
+                    <template #trigger="{ props: triggerProps }">
+                      <BaseIconButton
+                        class="indicator-row__action"
+                        :label="`查看指标说明：${indicator.name}`"
+                        v-bind="triggerProps"
+                      >
+                        <IconTablerInfoCircle aria-hidden="true" />
+                      </BaseIconButton>
+                    </template>
+                    <p class="modal-list-description__title">{{ indicator.name }}</p>
+                    <p class="modal-list-description">{{ indicator.description }}</p>
+                  </BasePopover>
+                  <BaseTooltip
+                    v-if="scriptsEnabled !== false"
+                    content="编辑脚本"
+                    placement="top"
+                  >
+                    <BaseIconButton
+                      class="indicator-row__action"
+                      :label="`编辑脚本：${indicator.name}`"
+                      :disabled="indicator.source !== 'script'"
+                      @click="editScript(indicator.id)"
+                    >
+                      <IconTablerCode aria-hidden="true" />
+                    </BaseIconButton>
+                  </BaseTooltip>
+                  <BaseTooltip
+                    v-if="indicator.source === 'script' && canRemove(indicator.id)"
+                    content="删除脚本"
+                    placement="top"
+                  >
+                    <BaseIconButton
+                      class="indicator-row__action"
+                      tone="danger"
+                      :label="`删除脚本：${indicator.name}`"
+                      :disabled="removing !== null"
+                      @click="removeScript(indicator.id)"
+                    >
+                      <IconTablerTrash aria-hidden="true" />
+                    </BaseIconButton>
+                  </BaseTooltip>
+                  <BaseTooltip content="编辑参数" placement="top">
+                    <BaseIconButton
+                      class="indicator-row__action"
+                      :label="`编辑参数：${indicator.name}`"
+                      :disabled="!indicator.inputs?.length"
+                      @click="showParams(indicator.id)"
+                    >
+                      <IconTablerSettings aria-hidden="true" />
+                    </BaseIconButton>
+                  </BaseTooltip>
+                  <BaseIconButton
+                    class="indicator-row__action indicator-row__favorite"
+                    :label="`${favoriteSet.has(indicator.id) ? '取消收藏' : '收藏'}：${indicator.label}`"
+                    :aria-pressed="favoriteSet.has(indicator.id)"
+                    :disabled="!chartController"
+                    @click="toggleFavorite(indicator.id)"
+                  >
+                    <IconTablerStarFilled
+                      v-if="favoriteSet.has(indicator.id)"
+                      aria-hidden="true"
+                    />
+                    <IconTablerStar v-else aria-hidden="true" />
                   </BaseIconButton>
-                </template>
-                <p class="modal-list-description__title">{{ indicator.name }}</p>
-                <p class="modal-list-description">{{ indicator.description }}</p>
-              </BasePopover>
-              <!-- 自定义脚本与图例的编辑脚本共用同一入口，打开代码编辑器。 -->
-              <BaseTooltip v-if="scriptsEnabled !== false" content="编辑脚本" placement="top">
-                <BaseIconButton
-                  class="item-action-btn"
-                  :label="`编辑脚本：${indicator.name}`"
-                  :disabled="indicator.source !== 'script'"
-                  @click="editScript(indicator.id)"
-                >
-                  <IconTablerCode aria-hidden="true" />
-                </BaseIconButton>
-              </BaseTooltip>
-              <BaseTooltip v-if="indicator.source === 'script' && canRemove(indicator.id)" content="删除脚本" placement="top">
-                <BaseIconButton
-                  class="item-action-btn"
-                  tone="danger"
-                  :label="`删除脚本：${indicator.name}`"
-                  :disabled="removing !== null"
-                  @click="removeScript(indicator.id)"
-                >
-                  <IconTablerTrash aria-hidden="true" />
-                </BaseIconButton>
-              </BaseTooltip>
-              <BaseTooltip content="编辑参数" placement="top">
-                <BaseIconButton
-                  class="item-action-btn"
-                  :label="`编辑参数：${indicator.name}`"
-                  :disabled="!indicator.inputs?.length"
-                  @click="showParams(indicator.id)"
-                >
-                  <IconTablerSettings aria-hidden="true" />
-                </BaseIconButton>
-              </BaseTooltip>
-              <BaseIconButton
-                class="item-favorite-btn"
-                :label="`${favoriteSet.has(indicator.id) ? '取消收藏' : '收藏'}：${indicator.label}`"
-                :aria-pressed="favoriteSet.has(indicator.id)"
-                :disabled="!chartController"
-                @click="toggleFavorite(indicator.id)"
-              >
-                <IconTablerStarFilled v-if="favoriteSet.has(indicator.id)" aria-hidden="true" />
-                <IconTablerStar v-else aria-hidden="true" />
-              </BaseIconButton>
-              <span v-if="isActive(indicator.id)" class="item-check" aria-hidden="true">
-                <IconTablerCheck />
+                </BaseChip>
+                <span v-if="isActive(indicator.id)" class="indicator-row__check" aria-hidden="true">
+                  <IconTablerCheck />
+                </span>
               </span>
-            </div>
-          </div>
-
-          <ModalListEmptyState
-            v-if="filteredIndicators.length === 0"
-            :title="emptyTitle"
-            :search-empty="isSearchEmpty"
-          />
-        </ModalScrollArea>
-      </div>
-    </BaseModal>
+            </li>
+          </ul>
+          <ModalListEmptyState v-else :title="emptyTitle(page)" :search-empty="false" />
+        </div>
+      </template>
+    </NavigatorDialog>
 
     <ParamsDialog
       v-if="currentIndicator"
@@ -208,15 +178,15 @@
 </template>
 
 <script setup lang="ts">
-  import '@vue-src/components/common/dialog/modal-list.css'
   import '@vue-src/components/common/dialog/modal-list-item.css'
+  import '@vue-src/components/settings/impl/settings-list.css'
 
   import {
     type ChartController,
     createIndicatorCatalog,
-    createIndicatorSelectorController,
     findIndicatorDefinition as findFromRegistry,
     INDICATOR_ROLE,
+    type IndicatorDefinition,
     type IndicatorRole,
     type LegendEntry,
   } from '@363045841yyt/klinechart-core/controllers'
@@ -225,41 +195,45 @@
   import BaseChip from '@vue-src/components/common/BaseChip.vue'
   import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
-  import BaseModal from '@vue-src/components/common/dialog/BaseModal.vue'
   import ModalListEmptyState from '@vue-src/components/common/dialog/ModalListEmptyState.vue'
-  import ModalScrollArea from '@vue-src/components/common/dialog/ModalScrollArea.vue'
-  import ModalSearchBar from '@vue-src/components/common/dialog/ModalSearchBar.vue'
   import FormRow from '@vue-src/components/common/form/FormRow.vue'
   import DropMenu from '@vue-src/components/common/menu/DropMenu.vue'
+  import {
+    hasNavigatorLayer,
+    navigatorLayerTarget,
+    pushNavigatorLayer,
+  } from '@vue-src/components/common/navigation/impl/navigatorLayer.js'
+  import NavigatorDialog from '@vue-src/components/common/navigation/NavigatorDialog.vue'
+  import type {
+    NavigatorPageDescriptor,
+    NavigatorTarget,
+  } from '@vue-src/components/common/navigation/types.js'
   import BasePopover from '@vue-src/components/common/overlay/BasePopover.vue'
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
-  import SlidingHighlight from '@vue-src/components/common/SlidingHighlight.vue'
   import ParamsDialog from '@vue-src/components/params/impl/ParamsDialog.vue'
-  import { isKLineLevel, type KLineLevel } from '@vue-src/components/toolbar/kLineLevel.js'
+  import { isKLineLevel } from '@vue-src/components/toolbar/kLineLevel.js'
   import { SCRIPT_SOURCE_STORE_KEY } from '@vue-src/composables/chart/scriptEditor/types.js'
   import {
     resolveTimeframeVisibility,
     TIMEFRAME_VISIBILITY_LABEL,
     timeframeVisibilityItems,
   } from '@vue-src/composables/chart/useTimeframeVisibilityMenu.js'
-  import {
-    INDICATOR_SELECTOR_SECTIONS,
-    useIndicatorFavorites,
-  } from '@vue-src/composables/indicator/useIndicatorFavorites.js'
+  import { useIndicatorSelectorModel } from '@vue-src/composables/indicator/useIndicatorSelectorModel.js'
   import { useScriptRemoval } from '@vue-src/composables/indicator/useScriptRemoval.js'
-  import { useSlidingHighlight } from '@vue-src/composables/ui/useSlidingHighlight.js'
+  import { useNavigationService } from '@vue-src/features/navigation/index.js'
   import {
     IconCheck as IconTablerCheck,
     IconCode as IconTablerCode,
     IconInfoCircle as IconTablerInfoCircle,
-    IconMathFunction as IconTablerMathFunction,
     IconSettings as IconTablerSettings,
     IconStar as IconTablerStar,
     IconStarFilled as IconTablerStarFilled,
     IconTrash as IconTablerTrash,
   } from '@vue-src/icons/index.js'
   import { coreSignalToVueRef } from '@vue-src/utils/signalBridge.js'
-  import { computed, inject, ref, shallowRef, useId, watch } from 'vue'
+  import { computed, inject, nextTick, ref, shallowRef, useId, useTemplateRef, watch } from 'vue'
+  import { closeIndicatorSelector } from './impl/indicatorSelectorNavigation.js'
+  import { INDICATOR_SELECTOR_SECTIONS } from './types.js'
 
   const props = defineProps<{
     /** 共享运行时定义注册表；目录由它投影。 */
@@ -283,20 +257,55 @@
     close: []
   }>()
 
-  // 目录是 Core 注册表投影，选择器打开即已是最新，不再复制列表。
-  const catalog = createIndicatorCatalog(props.definitions)
-  const controller = createIndicatorSelectorController({ catalog })
-  const findIndicatorDefinition = (id: string) => findFromRegistry(props.definitions, id)
+  const navigation = useNavigationService()
+  const listRoot = useTemplateRef<HTMLElement>('listRoot')
+  const catalog = coreSignalToVueRef(createIndicatorCatalog(props.definitions))
+  const availableIndicators = computed<readonly IndicatorDefinition[]>(() => {
+    const indicators = props.replacePaneId
+      ? catalog.value.filter((indicator) => indicator.role === props.replaceRole)
+      : catalog.value
+    return props.scriptsEnabled === false
+      ? indicators.filter((indicator) => indicator.source !== 'script')
+      : indicators
+  })
+  const { groups, favoriteSet, toggleFavorite } = useIndicatorSelectorModel(
+    computed(() => props.chartController ?? null),
+    availableIndicators,
+    computed(() => props.scriptsEnabled !== false),
+  )
   const { removing, removalError, canRemove, removeScript } = useScriptRemoval(
     inject(SCRIPT_SOURCE_STORE_KEY, undefined),
   )
 
-  const menuOpen = coreSignalToVueRef(controller.menuOpen)
-  const searchQuery = coreSignalToVueRef(controller.searchQuery)
-  const filteredMain = coreSignalToVueRef(controller.filteredMain)
-  const filteredSub = coreSignalToVueRef(controller.filteredSub)
+  const selectorOpen = computed(() =>
+    hasNavigatorLayer(navigation.layers.value, 'indicatorSelector'),
+  )
+  const selectorTarget = computed(() =>
+    navigatorLayerTarget(navigation.layers.value, 'indicatorSelector'),
+  )
+  /** 导航目标压入指标选择器历史层。 */
+  function selectPage(target: NavigatorTarget): void {
+    pushNavigatorLayer(navigation, 'indicatorSelector', target)
+  }
+  /** 从列表页返回 Navigator。 */
+  function backPage(): void {
+    navigation.pop()
+  }
 
-  type IndicatorDefinitionView = NonNullable<ReturnType<typeof findIndicatorDefinition>>
+  // 从搜索结果进入列表时滚动到目标指标，保持当前焦点在详情区。
+  watch(
+    () => selectorTarget.value?.item ?? null,
+    async (item) => {
+      if (!item) return
+      await nextTick()
+      listRoot.value
+        ?.querySelector<HTMLElement>(`[data-indicator-id="${CSS.escape(item)}"]`)
+        ?.scrollIntoView?.({ block: 'center' })
+    },
+    { flush: 'post' },
+  )
+
+  type IndicatorDefinitionView = NonNullable<ReturnType<typeof findFromRegistry>>
 
   /** 参数弹窗的一次会话：目录项参数与图例实例设置走不同分支。 */
   type ParamsSession =
@@ -392,98 +401,45 @@
       }
     })
   })
-  /** 更换指标时只展示目标位置，其余情况合并为 Compact 列表。 */
-  const availableIndicators = computed(() => {
-    const indicators = props.replacePaneId
-      ? props.replaceRole === 'main'
-        ? filteredMain.value
-        : filteredSub.value
-      : [...filteredMain.value, ...filteredSub.value]
-    return props.scriptsEnabled === false
-      ? indicators.filter((item) => item.source !== 'script')
-      : indicators
-  })
-  const { section, favoriteSet, filteredIndicators, toggleFavorite } = useIndicatorFavorites(
-    computed(() => props.chartController ?? null),
-    availableIndicators,
-  )
 
-  // 侧栏与列表各自一块高亮：两者是并列的两个容器，坐标空间互不相干。
-  const navHighlight = ref<InstanceType<typeof SlidingHighlight> | null>(null)
-  const listHighlight = ref<InstanceType<typeof SlidingHighlight> | null>(null)
-  const {
-    onPointerOver: onNavPointerOver,
-    onFocusIn: onNavFocusIn,
-    hide: hideNavHighlight,
-  } = useSlidingHighlight(navHighlight, (target) =>
-    target.closest<HTMLElement>('.selector-nav-item'),
-  )
-  const {
-    onPointerOver: onListPointerOver,
-    onFocusIn: onListFocusIn,
-    hide: hideListHighlight,
-  } = useSlidingHighlight(listHighlight, (target) =>
-    target.closest<HTMLElement>('.modal-list-entry'),
-  )
+  /** 按条目 ID 回查注册表定义，列表与搜索共用同一目录来源。 */
+  function pageItems(page: NavigatorPageDescriptor): IndicatorDefinitionView[] {
+    return page.items.flatMap((item) => {
+      const definition = findFromRegistry(props.definitions, item.id)
+      return definition ? [definition] : []
+    })
+  }
 
-  // 收藏、分区或搜索让当前行消失时指针不会移动，高亮块会停在旧位置，这里主动收起。
-  watch(filteredIndicators, () => hideListHighlight())
+  /** 分组空态文案由稳定页面 ID 决定，不与搜索命中态混用。 */
+  function emptyTitle(page: NavigatorPageDescriptor): string {
+    if (page.id === INDICATOR_SELECTOR_SECTIONS.favorites) return '暂无收藏指标'
+    if (page.id === INDICATOR_SELECTOR_SECTIONS.scripts) return '暂无用户自定义脚本'
+    return '暂无可用指标'
+  }
 
-  /** 空态文案：收藏/脚本分区在无搜索词时各有专用文案。 */
-  const emptyTitle = computed(() => {
-    if (section.value === INDICATOR_SELECTOR_SECTIONS.favorites && !searchQuery.value.trim())
-      return '暂无收藏指标'
-    if (section.value === INDICATOR_SELECTOR_SECTIONS.scripts && !searchQuery.value.trim())
-      return '暂无用户自定义脚本'
-    return '未找到匹配的指标'
-  })
-  const isSearchEmpty = computed(
-    () =>
-      !(
-        (section.value === INDICATOR_SELECTOR_SECTIONS.favorites ||
-          section.value === INDICATOR_SELECTOR_SECTIONS.scripts) &&
-        !searchQuery.value.trim()
-      ),
-  )
-
-  const modalTitle = computed(() => (props.replacePaneId ? '更换指标' : '添加指标'))
+  function roleLabel(indicator: IndicatorDefinitionView): string {
+    return indicator.role === INDICATOR_ROLE.MAIN ? '主图' : '副图'
+  }
 
   function isActive(indicatorId: string): boolean {
     return props.activeIndicators?.includes(indicatorId) ?? false
   }
 
-  function addIndicator(indicatorId: string) {
-    if (isActive(indicatorId)) return
-    const indicator = findIndicatorDefinition(indicatorId)
-    if (!indicator) return
-    emit('toggle', indicatorId, true)
-  }
-
-  function removeIndicator(indicatorId: string) {
-    emit('toggle', indicatorId, false)
-  }
-
-  /** 切换指标启用状态。 */
+  /** 切换指标启用状态；替换模式只发射替换事件并关闭选择器。 */
   function toggleIndicator(indicatorId: string) {
     if (props.replacePaneId) {
-      const indicator = findIndicatorDefinition(indicatorId)
+      const indicator = findFromRegistry(props.definitions, indicatorId)
       if (!indicator || indicator.role !== props.replaceRole) return
-      // 替换源本身不允许再次选中；主图和副图同一规则，避免出现重复指标。
       if (isActive(indicatorId)) return
       emit('replace', props.replacePaneId, indicatorId)
       closeMenu()
       return
     }
-    if (isActive(indicatorId)) {
-      removeIndicator(indicatorId)
-    } else {
-      addIndicator(indicatorId)
-    }
+    emit('toggle', indicatorId, !isActive(indicatorId))
   }
 
   function showParams(indicatorId: string) {
-    const indicator = findIndicatorDefinition(indicatorId)
-    // 没有可设置项时不打开空弹窗；入口按钮保持可见并置灰。
+    const indicator = findFromRegistry(props.definitions, indicatorId)
     if (!indicator?.inputs?.length) return
     paramsSession.value = { kind: 'catalog', definitionId: indicatorId, indicator }
     paramsVisible.value = true
@@ -493,7 +449,7 @@
     const chart = props.chartController
     const entry = chart?.legend.get(instanceId)
     if (!chart || entry?.kind !== 'indicator') return
-    const indicator = findIndicatorDefinition(entry.definitionId)
+    const indicator = findFromRegistry(props.definitions, entry.definitionId)
     if (!indicator || (period === null && !indicator.inputs?.length)) return
     paramsSession.value = { kind: 'instance', indicator, chart, entry, period }
     paramsVisible.value = true
@@ -514,16 +470,15 @@
 
   /** 打开当前脚本文档，官方身份由编辑器提供只读展示。 */
   function editScript(indicatorId: string) {
-    const indicator = findIndicatorDefinition(indicatorId)
-    // 原生指标没有脚本可编辑；入口按钮保持可见并置灰。
+    const indicator = findFromRegistry(props.definitions, indicatorId)
     if (indicator?.source !== 'script') return
     closeMenu()
     emit('editCode', indicatorId)
   }
 
-  /** 关闭选择器，并通知父组件清除一次性的 Pane 替换目标。 */
+  /** 关闭选择器并通知宿主清除一次性的 Pane 替换目标。 */
   function closeMenu() {
-    controller.closeMenu()
+    closeIndicatorSelector(navigation)
     emit('close')
   }
 
@@ -533,7 +488,6 @@
 
     const defaultInputs: Record<string, number | string | boolean> = {}
     for (const p of indicator.inputs) {
-      // 选项参数缺少默认值时回退到首个选项，避免非数值默认写入枚举参数。
       defaultInputs[p.path] = p.default ?? p.options?.[0]?.value ?? p.min ?? 1
     }
 
@@ -544,7 +498,6 @@
         : (props.indicatorParams?.[indicator.id] ?? {})
     const result: Record<string, number | string | boolean> = { ...defaultInputs }
 
-    // 数字与选项参数都可回填；其他类型暂由定义默认值表达。
     for (const [key, value] of Object.entries(userParams)) {
       if (typeof value === 'number' || typeof value === 'string' || typeof value === 'boolean') {
         result[key] = value
@@ -579,108 +532,143 @@
   }
 
   defineExpose({
-    openMenu: () => controller.openMenu(),
-    closeMenu,
-    toggleMenu: () => controller.toggleMenu(),
     openParams: showParams,
     openInstanceSettings: showInstanceSettings,
   })
 </script>
 
-<style scoped>
-  .indicator-timeframe-visibility {
-    margin-inline: var(--base-modal-content-inset);
-    padding-block: var(--klc-space-8);
-  }
+<style>
   .indicator-selector {
     display: none;
   }
 
-  .selector-content {
-    display: flex;
-    height: min(420px, calc(75dvh - 82px));
-    min-height: 0;
+  .indicator-timeframe-visibility {
+    margin-inline: var(--base-modal-content-inset);
+    padding-block: var(--klc-space-8);
   }
 
-  .selector-nav {
-    /* 滑动高亮的定位上下文；块与导航项处在同一容器内。 */
-    position: relative;
+  .indicator-list {
     display: flex;
-    flex: 0 0 140px;
+    flex: 1;
     flex-direction: column;
-    border-right: 1px solid var(--klc-color-ui-border);
+    gap: var(--klc-space-8);
+    min-inline-size: 0;
   }
 
-  /* 导航项通栏紧邻，高亮块保持直角贴边。 */
-  .selector-nav__highlight,
-  .modal-list__highlight {
-    --sliding-highlight-radius: 0;
-  }
-
-  .selector-nav-item {
-    /* 文字压在滑动高亮块之上。 */
-    position: relative;
-    z-index: 1;
+  .indicator-list__header {
     display: flex;
     align-items: center;
-    gap: var(--klc-space-8, 8px);
-    min-width: 0;
-    min-height: 36px;
-    /* 侧栏只有 140px，导航行用比列表更小的横向留白，图标和文字才不被挤压。 */
-    padding-inline: var(--klc-space-12, 12px);
+    justify-content: space-between;
+    gap: var(--klc-space-8);
+    min-block-size: calc(var(--klc-space-32) + var(--klc-space-4));
+  }
+
+  .indicator-list__title {
+    margin: 0;
+    color: var(--klc-color-ui-text);
+    font-size: var(--klc-text-16-font-size);
+    font-weight: var(--klc-font-weight-brand);
+    line-height: var(--klc-text-16-line-height);
+  }
+
+  .indicator-list__error {
+    margin: 0;
+    color: var(--klc-color-ui-danger-text);
+    font-size: var(--klc-text-12-font-size);
+    line-height: var(--klc-text-12-line-height);
+  }
+
+  .indicator-list__items {
+    display: grid;
+    gap: var(--klc-space-4);
+  }
+
+  /* 指标行始终单行：名称收缩省略，类型与操作胶囊沿用共享原语尺寸。 */
+  .indicator-row {
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: var(--klc-space-8);
+    padding-block: var(--klc-space-4);
+  }
+
+  .indicator-row__main {
+    display: flex;
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    padding: var(--klc-space-4) 0;
     border: 0;
     background: transparent;
-    color: var(--klc-color-ui-muted);
+    color: inherit;
     font: inherit;
-    font-size: var(--klc-text-label-12-font-size, 12px);
-    text-align: left;
+    text-align: start;
     cursor: pointer;
   }
 
-  /* 悬停只提亮文字，底色交给滑动高亮块，避免两层底色叠加。 */
-  .selector-nav-item:hover,
-  .selector-nav-item:focus-visible {
+  /* Title 优先完整显示；空间不足时先收缩并省略 name，Title 放不下才自身省略。 */
+  .indicator-row .settings-list__title {
+    flex: 0 1 auto;
+    min-inline-size: 0;
+  }
+
+  .indicator-row__name {
+    display: block;
+    flex: 1 1 0;
+    min-inline-size: 0;
+    overflow: hidden;
+    color: var(--klc-color-ui-muted);
+    font-size: var(--klc-text-11-font-size);
+    line-height: var(--klc-text-12-line-height);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .indicator-row .settings-list__actions {
+    flex-wrap: nowrap;
+  }
+
+  .indicator-row__role {
+    display: inline-flex;
+    align-items: center;
+    align-self: stretch;
+    padding-block: 0;
+    white-space: nowrap;
+  }
+
+  .indicator-row__actions {
+    gap: var(--klc-space-2);
+    padding: var(--klc-space-2);
+  }
+
+  .indicator-row__actions .base-chip__label {
+    display: flex;
+    align-items: center;
+    gap: var(--klc-space-2);
+    overflow: visible;
+  }
+
+  .indicator-row__action,
+  .indicator-row__favorite {
+    --base-icon-button-icon-size: var(--klc-space-16);
+  }
+
+  .indicator-row__favorite[aria-pressed='true'] {
     color: var(--klc-color-ui-text);
   }
 
-  /* 选中态是常驻底色，与瞬时悬停分开取色。 */
-  .selector-nav-item.selected {
-    background: var(--klc-color-ui-selected);
+  .indicator-row__check {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: var(--klc-space-24);
+    block-size: var(--klc-space-24);
     color: var(--klc-color-ui-text);
   }
 
-  .selector-nav-item svg {
-    width: 16px;
-    height: 16px;
-    flex: 0 0 auto;
-  }
-
-  .selector-error {
-    margin: 0;
-    padding-block: var(--klc-space-8, 8px);
-    font-size: var(--klc-text-12-font-size, 12px);
-    color: var(--klc-color-danger, #e04a4a);
-  }
-
-  .item-favorite-btn[aria-pressed='true'] {
-    color: var(--klc-color-ui-text);
-  }
-
-  .item-favorite-btn:focus-visible,
-  .selector-nav-item:focus-visible {
-    outline: 2px solid var(--klc-color-ui-text);
+  .indicator-row__main:focus-visible,
+  .indicator-row__actions .base-icon-button:focus-visible {
+    border-radius: var(--klc-radius-sm);
+    outline: 2px solid var(--klc-color-ui-focus);
     outline-offset: -2px;
   }
-
-  @media (max-width: 480px) {
-    .selector-nav {
-      flex-basis: 76px;
-    }
-
-    .selector-nav-item {
-      gap: var(--klc-space-4, 4px);
-      padding: 0 var(--klc-space-8, 8px);
-    }
-  }
-
 </style>

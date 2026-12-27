@@ -4,7 +4,7 @@
  * 目录是纯数据：断言工具名、读写分组、必填字段校验与领域调用，不需要图表实例。
  */
 
-import { Check } from 'typebox/value'
+import { compile } from '@earendil-works/pi-schema'
 import { describe, expect, it, vi } from 'vitest'
 import {
   AGENT_DRAWING_KINDS,
@@ -698,7 +698,7 @@ describe('chart tool catalog', () => {
       ...(labels === undefined ? {} : { labels }),
     }
 
-    expect(Check(tool.parameters, input)).toBe(valid)
+    expect(compile(tool.parameters).check(input)).toBe(valid)
   })
 
   it('图元文字在创建和更新时原样交给命令面', async () => {
@@ -810,7 +810,7 @@ describe('chart tool catalog', () => {
     for (const candidate of candidates) {
       expect(candidate).not.toHaveProperty('id')
       const { name: _name, ...routing } = candidate
-      expect(Check(tool.parameters, { action: 'create', ...routing })).toBe(true)
+      expect(compile(tool.parameters).check({ action: 'create', ...routing })).toBe(true)
     }
   })
 

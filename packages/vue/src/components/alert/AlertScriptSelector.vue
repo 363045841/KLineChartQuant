@@ -1,72 +1,63 @@
-<!--
-  警报脚本选择弹窗：列表直接订阅 Core 的 alertCatalog，宿主不传目录。
-  - 只负责选择：点击整行发出 select 并请求关闭，不创建规则；
-  - 行结构与指标选择弹窗同构，复用弹窗列表的共享排版；
-  - 字号统一 12px，标题走 title 插槽。
--->
+<!-- 警报脚本选择弹窗：公共 NavigatorDialog 承载历史层、脚本搜索与列表。 -->
 <template>
-  <BaseModal body="list" :open="open" size="md" @update:open="!$event && emit('update:open', false)">
-    <template #title>
-      <span class="alert-script-selector__title">选择警报脚本</span>
-    </template>
-
-    <template #tabs>
-      <ModalSearchBar
-        v-model="searchQuery"
-        placeholder="搜索警报脚本..."
-        aria-label="搜索警报脚本"
-      />
-    </template>
-
-    <div class="alert-script-selector__content">
-      <ModalScrollArea>
-        <div
-          class="modal-list"
-          role="list"
-          aria-label="警报脚本列表"
-          @pointerover="onPointerOver"
-          @pointerleave="hideHighlight"
-          @focusin="onFocusIn"
-          @focusout="hideHighlight"
+  <NavigatorDialog
+    class="alert-script-selector"
+    :open="isOpen"
+    :groups="groups"
+    :target="target"
+    default-page="scripts"
+    title="选择警报脚本"
+    back-label="返回"
+    close-label="关闭"
+    search-placeholder="搜索警报脚本..."
+    search-empty-label="未找到匹配的警报脚本"
+    @select="selectTarget"
+    @back="back"
+    @close="close"
+  >
+    <template #detail>
+      <ul
+        v-if="scripts.length > 0"
+        class="settings-list__items alert-script-selector__list"
+        role="list"
+        aria-label="警报脚本列表"
+      >
+        <li
+          v-for="script in scripts"
+          :key="script.id"
+          class="settings-list__row alert-script-row"
         >
-          <SlidingHighlight ref="listHighlight" class="alert-script-selector__highlight" />
-          <div
-            v-for="script in filteredScripts"
-            :key="script.id"
-            class="modal-list-entry modal-list-row"
-            role="listitem"
+          <button
+            type="button"
+            class="alert-script-row__main"
+            :aria-current="script.id === definitionId ? 'true' : undefined"
+            @click="chooseScript(script)"
           >
-            <button
-              type="button"
-              class="item-select"
-              :aria-current="script.id === definitionId ? 'true' : undefined"
-              @click="chooseScript(script)"
-            >
-              <div class="item-header">
-                <span class="item-label">
-                  <!-- 文本单独一层：省略号只裁文本。 -->
-                  <span class="item-label__text">
-                    {{ script.label }}
-                    <span v-if="script.name && script.name !== script.label" class="item-name">
-                      {{ script.name }}
-                    </span>
-                  </span>
+            <span class="settings-list__identity">
+              <span class="settings-list__title-row">
+                <span class="settings-list__title">{{ script.label }}</span>
+                <span
+                  v-if="script.name && script.name !== script.label"
+                  class="alert-script-row__name"
+                >
+                  {{ script.name }}
                 </span>
-              </div>
-            </button>
-            <!-- 说明入口是整行的兄弟节点，不能嵌在选择按钮里。 -->
+              </span>
+            </span>
+          </button>
+          <span class="settings-list__actions">
             <BasePopover
               v-if="script.description"
-              :label="`${script.name} 警报说明`"
+              :label="`${script.name} 指标说明`"
               role="note"
               placement="auto"
-              trigger="hover"
+              trigger="click"
             >
               <template #trigger="{ props: triggerProps }">
                 <BaseIconButton
                   size="xs"
                   class="item-info-btn"
-                  :label="`查看警报说明：${script.name}`"
+                  :label="`查看指标说明：${script.name}`"
                   v-bind="triggerProps"
                 >
                   <IconTablerInfoCircle aria-hidden="true" />
@@ -75,118 +66,180 @@
               <p class="modal-list-description__title">{{ script.name }}</p>
               <p class="modal-list-description">{{ script.description }}</p>
             </BasePopover>
-            <span v-if="script.id === definitionId" class="item-check" aria-hidden="true">
+            <span
+              v-if="script.id === definitionId"
+              class="alert-script-row__check"
+              aria-hidden="true"
+            >
               <IconTablerCheck />
             </span>
-          </div>
-        </div>
-
-        <ModalListEmptyState
-          v-if="filteredScripts.length === 0"
-          :title="emptyTitle"
-          :search-empty="isSearchEmpty"
-        />
-      </ModalScrollArea>
-    </div>
-  </BaseModal>
+          </span>
+        </li>
+      </ul>
+      <ModalListEmptyState
+        v-else
+        title="没有可用的警报脚本"
+        :search-empty="false"
+      />
+    </template>
+  </NavigatorDialog>
 </template>
 
 <script setup lang="ts">
-  import '@vue-src/components/common/dialog/modal-list.css'
   import '@vue-src/components/common/dialog/modal-list-item.css'
+  import '@vue-src/components/settings/impl/settings-list.css'
 
   import { createAlertCatalog } from '@363045841yyt/klinechart-core/controllers'
   import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
-  import BaseModal from '@vue-src/components/common/dialog/BaseModal.vue'
   import ModalListEmptyState from '@vue-src/components/common/dialog/ModalListEmptyState.vue'
-  import ModalScrollArea from '@vue-src/components/common/dialog/ModalScrollArea.vue'
-  import ModalSearchBar from '@vue-src/components/common/dialog/ModalSearchBar.vue'
+  import NavigatorDialog from '@vue-src/components/common/navigation/NavigatorDialog.vue'
+  import type { NavigatorGroup, NavigatorTarget } from '@vue-src/components/common/navigation/types.js'
   import BasePopover from '@vue-src/components/common/overlay/BasePopover.vue'
-  import SlidingHighlight from '@vue-src/components/common/SlidingHighlight.vue'
   import type { AlertScriptSelection } from '@vue-src/composables/alerts/useAlertDraft.js'
-  import { useSlidingHighlight } from '@vue-src/composables/ui/useSlidingHighlight.js'
+  import { useNavigationService } from '@vue-src/features/navigation/index.js'
   import {
     IconCheck as IconTablerCheck,
+    IconCode as IconCodePage,
     IconInfoCircle as IconTablerInfoCircle,
   } from '@vue-src/icons/index.js'
   import { coreSignalToVueRef } from '@vue-src/utils/signalBridge.js'
-  import { computed, ref, watch } from 'vue'
+  import { computed } from 'vue'
+  import {
+    closeAlertScriptSelectorLayer,
+    hasAlertScriptSelectorLayer,
+  } from './impl/alertScriptSelectorNavigation.js'
 
   const props = defineProps<{
-    open: boolean
-    /** 当前选中的脚本身份；只用于列表打勾，不参与筛选。 */
+    /** 当前选中的脚本定义；只用于列表勾选。 */
     definitionId: string | null
-    /** 运行时定义注册表；目录由它投影。 */
+    /** 打开时读取注册表目录，不另存副本。 */
     definitions: import('@363045841yyt/klinechart-core').DefinitionRegistry
   }>()
 
-  const emit = defineEmits<{
-    'update:open': [open: boolean]
-    select: [script: AlertScriptSelection]
-  }>()
+  const emit = defineEmits<{ select: [script: AlertScriptSelection] }>()
 
-  // 目录是 Core 注册表投影，选择器自己订阅；宿主只拿到用户选中的那一项。
+  const navigation = useNavigationService()
   const scripts = coreSignalToVueRef(createAlertCatalog(props.definitions))
-  const searchQuery = ref('')
 
-  const isSearchEmpty = computed(() => searchQuery.value.trim().length > 0)
-  const filteredScripts = computed(() => {
-    const needle = searchQuery.value.trim().toLowerCase()
-    if (needle.length === 0) return scripts.value
-    return scripts.value.filter(
-      (script) =>
-        script.label.toLowerCase().includes(needle) || script.name.toLowerCase().includes(needle),
-    )
+  const layer = computed(() => {
+    for (let index = navigation.layers.value.length - 1; index >= 0; index -= 1) {
+      const current = navigation.layers.value[index]
+      if (current?.kind === 'alertScriptSelector') return current
+    }
+    return undefined
   })
-  const emptyTitle = computed(() =>
-    isSearchEmpty.value ? '未找到匹配的警报脚本' : '没有可用的警报脚本',
-  )
-
-  const listHighlight = ref<InstanceType<typeof SlidingHighlight> | null>(null)
-  const {
-    onPointerOver,
-    onFocusIn,
-    hide: hideHighlight,
-  } = useSlidingHighlight(listHighlight, (target) =>
-    target.closest<HTMLElement>('.modal-list-entry'),
-  )
-
-  // 搜索让当前行消失时指针不会移动，高亮块会停在旧位置，这里主动收起。
-  watch(filteredScripts, () => hideHighlight())
-
-  // 每次打开回到完整列表，避免上次搜索词把当前选中项藏起来。
-  watch(
-    () => props.open,
-    (open) => {
-      if (open) searchQuery.value = ''
+  const isOpen = computed(() => hasAlertScriptSelectorLayer(navigation.layers.value))
+  const target = computed<NavigatorTarget | null>(() => {
+    const current = layer.value
+    return current && 'target' in current && current.target ? current.target : null
+  })
+  const groups = computed<readonly NavigatorGroup[]>(() => [
+    {
+      id: 'alert-scripts',
+      label: '警报脚本',
+      pages: [
+        {
+          id: 'scripts',
+          label: '全部脚本',
+          icon: IconCodePage,
+          keywords: ['警报脚本', '脚本'],
+          items: scripts.value.map((script) => ({
+            id: script.id,
+            label: script.label,
+            keywords: [script.name, script.description].filter(
+              (value): value is string => typeof value === 'string' && value.length > 0,
+            ),
+          })),
+        },
+      ],
     },
-  )
+  ])
+
+  /** 关闭脚本选择弹层及其所有历史目标层。 */
+  function close(): void {
+    closeAlertScriptSelectorLayer(navigation)
+  }
+
+  /** 返回上一层 Navigator 页面。 */
+  function back(): void {
+    if (target.value) navigation.pop()
+  }
 
   /**
-   * 选择一条脚本：只把草稿实际消费的身份与展示名交给宿主，并请求关闭弹窗。
+   * 选中脚本后只投递草稿需要的 id 与 label，并通过 History 关闭弹窗。
    *
-   * @param script 目录项；只投影草稿消费的 id 与 label
+   * @param script 目录项
    */
   function chooseScript(script: AlertScriptSelection): void {
     emit('select', { id: script.id, label: script.label })
-    emit('update:open', false)
+    close()
+  }
+
+  /** Navigator 选择结果：命中条目直接选中脚本，否则压入目标页面。 */
+  function selectTarget(next: NavigatorTarget): void {
+    if (next.item) {
+      const script = scripts.value.find((entry) => entry.id === next.item)
+      if (script) {
+        chooseScript(script)
+        return
+      }
+    }
+    if (isOpen.value) navigation.push({ kind: 'alertScriptSelector', target: next })
   }
 </script>
 
-<style scoped>
-  .alert-script-selector__title {
-    font-size: var(--klc-text-12-font-size);
-    line-height: var(--klc-text-12-line-height);
+<style>
+  .alert-script-selector__list {
+    display: grid;
+    gap: var(--klc-space-4);
   }
 
-  /* 列表固定高度：弹窗尺寸不随目录条数跳动；82px 是标题栏与搜索栏的合计高度。 */
-  .alert-script-selector__content {
+  .alert-script-row {
+    align-items: center;
+    justify-content: flex-start;
+    gap: var(--klc-space-8);
+    padding-block: var(--klc-space-4);
+  }
+
+  .alert-script-row__main {
     display: flex;
-    height: min(420px, calc(75dvh - 82px));
-    min-height: 0;
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    padding: var(--klc-space-4) 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
   }
 
-  .alert-script-selector__highlight {
-    --sliding-highlight-radius: 0;
+  .alert-script-row__main:focus-visible {
+    border-radius: var(--klc-radius-sm);
+    outline: 2px solid var(--klc-color-ui-focus);
+    outline-offset: 2px;
+  }
+
+  .alert-script-row__name {
+    overflow: hidden;
+    color: var(--klc-color-ui-muted);
+    font-size: var(--klc-text-11-font-size);
+    line-height: var(--klc-text-12-line-height);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .alert-script-row__check {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: var(--klc-space-24);
+    block-size: var(--klc-space-24);
+    color: var(--klc-color-ui-text);
+  }
+
+  .alert-script-selector[data-dialog-layout='compact'] .alert-script-row__main,
+  .alert-script-selector[data-dialog-layout='compact'] .alert-script-row__check {
+    min-block-size: var(--klc-density-touch, 44px);
   }
 </style>

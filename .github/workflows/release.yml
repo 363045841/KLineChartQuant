@@ -267,3 +267,32 @@ jobs:
             Windows) pattern="*-Setup-*.exe" ;;
           esac
           gh release upload "${{ github.ref_name }}" $pattern --clobber
+
+  android-release:
+    needs: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - id: android
+        uses: ./.github/actions/build-android
+        with:
+          channel: release
+          version: ''
+          keystore-base64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          keystore-password: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          key-alias: ${{ secrets.ANDROID_KEY_ALIAS }}
+          key-password: ${{ secrets.ANDROID_KEY_PASSWORD }}
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: android-release
+          path: ${{ steps.android.outputs.apkPath }}
+          if-no-files-found: error
+
+      - name: Upload Android APK to release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: gh release upload "${{ github.ref_name }}" "${{ steps.android.outputs.apkPath }}" --clobber

@@ -1,5 +1,5 @@
 /** Agent 工具契约：工具定义是纯数据，name / description / schema / effect 一起构成对外承诺。 */
-import type { TSchema } from 'typebox'
+import type { Schema } from '@earendil-works/pi-schema'
 
 import type { ChartToolEffect, ChartToolExecutionContext } from '../../../foundation/agent/index.js'
 
@@ -18,7 +18,7 @@ export interface ChartToolMetadata {
 }
 
 /** 一只可执行工具：契约与实现同处一份声明。 */
-export interface ChartToolDefinition<TParameters extends TSchema = TSchema>
+export interface ChartToolDefinition<TParameters extends Schema = Schema>
   extends ChartToolMetadata {
   readonly parameters: TParameters
   readonly summarizeInput?: (input: unknown) => string

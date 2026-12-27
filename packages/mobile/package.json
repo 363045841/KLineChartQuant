@@ -1,35 +1,18 @@
 {
   "name": "@363045841yyt/klinechart-mobile",
-  "version": "0.0.0",
+  "version": "0.11.1",
   "private": true,
-  "description": "Expo spike: KCQ chart in an Expo DOM component (ADR 0010).",
+  "description": "Android native shell hosting the full Vue workbench inside system WebView.",
   "license": "Apache-2.0",
-  "main": "index.ts",
   "scripts": {
-    "start": "expo start",
-    "ios": "expo start --ios",
-    "android": "expo start --android",
-    "web": "expo start --web",
-    "export:check": "EXPO_NO_BUNDLE_SPLITTING=1 expo export --platform ios --platform android --output-dir dist-export",
-    "typecheck": "tsc --noEmit"
-  },
-  "dependencies": {
-    "@363045841yyt/klinechart-core": "workspace:*",
-    "@363045841yyt/klinechart-react": "workspace:*",
-    "@expo/metro-runtime": "~57.0.16",
-    "expo": "~57.0.27",
-    "expo-status-bar": "~57.0.1",
-    "expo-system-ui": "~57.0.4",
-    "react": "19.3.1",
-    "react-dom": "19.3.1",
-    "react-native": "0.86.3",
-    "react-native-web": "~0.21.0"
-  },
-  "devDependencies": {
-    "@babel/core": "^7.29.7",
-    "@babel/plugin-transform-object-rest-spread": "^7.28.6",
-    "@types/react": "~19.3.4",
-    "babel-preset-expo": "~57.0.14",
-    "typescript": "~6.0.3"
+    "build:web": "pnpm --dir ../.. run build:product && pnpm --dir ../.. run build:demo && node scripts/sync-web.mjs",
+    "sync:web": "node scripts/sync-web.mjs",
+    "android:build": "node scripts/gradle.mjs assembleDebug",
+    "android:build:release": "node scripts/gradle.mjs assembleRelease",
+    "android:build:nightly": "node scripts/gradle.mjs assembleNightly",
+    "android:install": "node scripts/gradle.mjs installDebug",
+    "android:lint": "node scripts/gradle.mjs ktlintCheck lintDebug",
+    "android:test": "node scripts/gradle.mjs testDebugUnitTest",
+    "android:check": "node scripts/gradle.mjs check"
   }
 }

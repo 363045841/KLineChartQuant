@@ -1,5 +1,7 @@
 import { GENERIC_ERROR_CODES, KLineChartError } from '../../errors.js'
+import { createChartAxisLayout } from '../axisLayout/impl/chartAxisLayout.js'
 import type { ChartPaneLayout } from '../pane/index.js'
+import type { PaneGeometry } from '../pane/types.js'
 import type { PaneStateModule } from '../state/paneState.js'
 import type { RuntimeProjectionSnapshot } from './types.js'
 
@@ -8,6 +10,9 @@ export class PaneProjection {
   constructor(
     private readonly layout: ChartPaneLayout,
     private readonly state: PaneStateModule,
+    private readonly getBottomAxisHeight: () => number,
+    private readonly getLeftWidth: () => number,
+    private readonly getRightWidth: () => number,
   ) {}
 
   configureAxes(snapshot: RuntimeProjectionSnapshot): void {
@@ -27,8 +32,9 @@ export class PaneProjection {
   }
 
   publish(): void {
-    this.state.actions.setPaneGeometry(
-      this.layout.getPaneRenderers().flatMap((renderer) => {
+    const geometry: ReadonlyArray<PaneGeometry> = this.layout
+      .getPaneRenderers()
+      .flatMap((renderer) => {
         const pane = renderer.getPane()
         if (pane.height <= 0) return []
         return [
@@ -41,7 +47,13 @@ export class PaneProjection {
             axisColumns: pane.axisColumns.map((column) => ({ ...column })),
           },
         ]
-      }),
+      })
+    const axisLayout = createChartAxisLayout(
+      geometry,
+      this.getBottomAxisHeight(),
+      this.getLeftWidth(),
+      this.getRightWidth(),
     )
+    this.state.actions.setGeometry(geometry, axisLayout)
   }
 }

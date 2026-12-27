@@ -1,13 +1,12 @@
 /**
- * 行情数据源数据层：把注册表、健康状态和地址表单输入投影为完整连接视图与显式动作。
- * 视图投影在顶层完成判别、标题、状态和地址形态；页面与组件只消费结果，不做兜底。
+ * 行情数据源数据层：订阅 Core 唯一源视图与注册表连接配置，映射为页面展示模型与显式动作。
+ * 胶囊能力来自源视图，不在 Vue 层读取探测或拼接兜底。
  */
 import type {
   MarketConnection,
-  MarketDataProvider,
-  MarketProviderHealth,
+  MarketSourceView,
 } from '@363045841yyt/klinechart-core/market-data'
-import { supportsLiveBars, supportsTimeShare } from '@363045841yyt/klinechart-core/market-data'
+import { supportsTimeShare } from '@363045841yyt/klinechart-core/market-data'
 import { coreSignalToVueRef } from '@vue-src/utils/signalBridge.js'
 import { computed, ref } from 'vue'
 import type {
@@ -24,24 +23,20 @@ function errorMessage(error: unknown): string {
 }
 
 /** 连接可达不等于 Provider 可用，因此按 Provider 展示各自状态。 */
-function statusOf(entry: MarketProviderHealth | undefined): MarketProviderStatus {
-  if (!entry || entry.status === 'checking') return { label: '检测中', tone: 'checking' }
-  if (entry.status === 'degraded') return { label: '部分可用', tone: 'warning' }
-  if (entry.status === 'offline') return { label: '离线', tone: 'offline' }
-  const label = entry.latencyMs === undefined ? '在线' : `在线 · ${entry.latencyMs}ms`
+function statusOf(source: MarketSourceView): MarketProviderStatus {
+  if (source.status === 'checking') return { label: '检测中', tone: 'checking' }
+  if (source.status === 'degraded') return { label: '部分可用', tone: 'warning' }
+  if (source.status === 'offline') return { label: '离线', tone: 'offline' }
+  const label = source.latencyMs === undefined ? '在线' : `在线 · ${source.latencyMs}ms`
   return { label, tone: 'online' }
 }
 
-/** 只标注影响选择的差异；声明取 Connector 的观测，其次取注册声明。 */
-function badgesOf(
-  provider: MarketDataProvider,
-  observation: MarketProviderHealth | undefined,
-): readonly string[] {
-  const view = { source: observation?.capabilities ?? provider.source.capabilities }
+/** 只标注影响选择的差异；实时来自 Provider 通道结构，其余能力取源视图。 */
+function badgesOf(source: MarketSourceView): readonly string[] {
   const badges: string[] = []
-  if (provider.catalog) badges.push('搜索')
-  if (supportsLiveBars(view)) badges.push('实时')
-  if (supportsTimeShare(view)) badges.push('分时')
+  if (source.catalog) badges.push('搜索')
+  if (source.streams.includes('bars')) badges.push('实时')
+  if (supportsTimeShare({ source: source.capabilities })) badges.push('分时')
   return badges
 }
 
@@ -63,11 +58,11 @@ function addressOf(
   }
 }
 
-/** 按连接分组 Provider，并把地址输入与动作收敛为完整视图模型。 */
+/** 按连接分组源视图，并把地址输入与动作收敛为完整视图模型。 */
 export function useMarketDataManagement() {
   const context = useMarketDataContext()
   const state = coreSignalToVueRef(context.registry.state)
-  const health = coreSignalToVueRef(context.health.state)
+  const sources = coreSignalToVueRef(context.sources)
   // 仅保存提交失败后仍需展示的用户输入；成功提交后立即删除，展示值回落到注册表。
   const inputs = ref<Record<string, string>>({})
   const errors = ref<Record<string, string>>({})
@@ -76,24 +71,18 @@ export function useMarketDataManagement() {
 
   /** 完整连接视图；每个成员都已在本层完成状态与形态归一化。 */
   const connections = computed<MarketConnectionView[]>(() => {
-    const providers = [...state.value.providers.values()]
     return [...state.value.connections.values()].flatMap((connection): MarketConnectionView[] => {
-      const members = providers.filter(
-        (provider) => (provider.source.connectionId ?? provider.source.id) === connection.id,
-      )
+      const members = sources.value.filter((source) => source.connectionId === connection.id)
       if (members.length === 0) return []
 
-      const providerViews = members.map((provider): MarketProviderView => {
-        const policy = state.value.policies.get(provider.source.id)
-        return {
-          id: provider.source.id,
-          name: provider.source.displayName,
-          description: provider.source.description ?? '',
-          enabled: policy?.enabled ?? true,
-          status: statusOf(health.value[provider.source.id]),
-          badges: badgesOf(provider, health.value[provider.source.id]),
-        }
-      })
+      const providerViews = members.map((source): MarketProviderView => ({
+        id: source.id,
+        name: source.displayName,
+        description: source.description ?? '',
+        enabled: source.enabled,
+        status: statusOf(source),
+        badges: badgesOf(source),
+      }))
       const [firstView, ...restViews] = providerViews
       if (!firstView) return []
       const connectionProviders: readonly [MarketProviderView, ...MarketProviderView[]] = [
@@ -103,7 +92,7 @@ export function useMarketDataManagement() {
       return [
         {
           id: connection.id,
-          title: members.map((provider) => provider.source.displayName).join(' / '),
+          title: members.map((source) => source.displayName).join(' / '),
           networkConfigurable: (connection.baseUrl ?? connection.defaultBaseUrl) !== undefined,
           address: addressOf(connection, inputs.value, errors.value),
           providers: connectionProviders,

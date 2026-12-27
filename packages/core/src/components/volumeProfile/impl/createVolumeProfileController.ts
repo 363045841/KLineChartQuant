@@ -1,7 +1,7 @@
 /**
  * Volume Profile controller — framework-agnostic, signal-based.
  *
- * Mirrors the dispose-guard pattern from `createIndicatorSelectorController`
+ * Mirrors the dispose-guard pattern used by standalone component controllers
  * so React/Vue/Angular adapters bridge identically. The controller is pure
  * data — no DOM, no rendering, no canvas. This standalone component controller
  * does not register a chart indicator. Chart VP is defined by the Script package.

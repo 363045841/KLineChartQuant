@@ -18,6 +18,7 @@
 | `view.zoomOut` | `Mod+↓` | 缩小一级 |
 | `view.moveLeft` | `←` | 左移一根 K 线 |
 | `view.moveRight` | `→` | 右移一根 K 线 |
+| `view.scrollToLatest` | — | 最新端离屏时回到最新 |
 | `view.reset` | `Alt+R` | 重置视图 |
 | `view.fullscreen` | `Shift+F` | 切换全屏 |
 
@@ -35,7 +36,7 @@
 
 ## 宿主能力边界
 
-全屏是图表容器的 UI 状态，不进入 Core controller。`ChartCommandHost` 增加 `toggleFullscreen`，由 `KLineChart.vue` 注入既有 `handleToggleFullscreen`（受控与非受控模式统一走该入口）。controller 上已有动作的命令不需要扩展 host。
+全屏是宿主外壳能力，不进入 Core controller。`ChartCommandHost` 提供 `toggleFullscreen` 与 `fullscreenSupported`，由 `KLineChart.vue` 委托给统一注入的 `HostShell`：浏览器使用 Fullscreen API，Android WebView 通过 Kotlin 消息桥切换系统栏；全屏状态由宿主事件回流，组件不直接操作 `document`。controller 上已有动作的命令不需要扩展 host。
 
 ## tooltip 展示
 
@@ -43,9 +44,11 @@
 
 ## 绘图区导航按钮
 
-`ChartNavigation` 按命令 id 在绘图区底部中央的浮层里生成按钮：桌面为 `view.zoomOut`、`view.zoomIn`、`view.moveLeft`、`view.moveRight`、`view.reset`，移动端与平板只保留 `view.reset`（缩放与平移由手势承担，多按钮会挤占本就狭窄的绘图区）；左侧工具栏不再重复放放大 / 缩小入口。
+`ChartNavigation` 只在桌面端挂载，按命令 id 在绘图区底部中央的浮层里生成按钮：`view.zoomOut`、`view.zoomIn`、`view.moveLeft`、`view.moveRight`、`view.reset`；移动端与平板不渲染该浮层，缩放与平移由手势承担，左侧工具栏不再重复放放大 / 缩小入口。
 
-浮层在无主品种时不渲染；水平锚点取可见绘图区中心，由宿主按左右轴宽度差传入 `--chart-nav-offset-x`。桌面命中区覆盖按钮与周围留白，指针进入附近即淡入，不用精确停在按钮上；点击 `view.reset` 后只有重置按钮淡出（保留占位，其余按钮不位移），直到用户在浮层之外再次操作图表（指针、触摸或键盘）才淡入恢复。触摸设备没有悬停，按钮常驻且只有按钮本身参与命中，绘图区手势照常穿透。图表交互门 busy（拖拽、绘图工具激活、区间选择）期间浮层整体退出命中与焦点，手势结束后恢复。
+浮层在无主品种时不渲染；水平锚点取可见绘图区中心，由宿主按左右轴宽度差传入 `--chart-nav-offset-x`。桌面命中区覆盖按钮与周围留白，指针进入附近即淡入，不用精确停在按钮上；点击 `view.reset` 后只有重置按钮淡出（保留占位，其余按钮不位移），直到用户再次缩放或拖拽改变视图才恢复。图表交互门 busy（拖拽、绘图工具激活、区间选择）期间浮层整体退出命中与焦点，手势结束后恢复。
+
+回到最新由 `ChartScrollToLatest` 在绘图区右下角提供，使用命令 `view.scrollToLatest`。显隐只消费 Core 的 `canScrollToLatest`：最新 K 线离开可见区域才显示；桌面端还要求指针进入按钮附近的接近区，指针离开即隐藏；移动端没有悬停光标，只按 Core 状态显示与隐藏。按钮默认半透明，hover / 键盘焦点时不透明；点击调用 `scrollToRight`，回到最新端后按钮随 Core 状态自动消失。
 
 ## 标点键与 IME
 

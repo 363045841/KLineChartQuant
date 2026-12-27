@@ -1,6 +1,12 @@
 /** Pane 配置独立于指标执行环境；尺寸比例只存于 paneSpecs，像素布局不写回配置。 */
 import { batch, computed, createSubState } from '../../foundation/reactivity/signal.js'
 import { ChartWorkspaceId } from '../../foundation/types/chartView.js'
+import {
+  chartAxisLayoutEqual,
+  createEmptyChartAxisLayout,
+  freezeChartAxisLayout,
+} from '../axisLayout/impl/chartAxisLayout.js'
+import type { ChartAxisLayout } from '../axisLayout/types.js'
 import type { LayoutWorkspaces } from '../layout/index.js'
 import { paneSpecsEqual } from '../pane/impl/paneConfiguration.js'
 import type { PaneGeometry, PaneSpec } from '../pane/types.js'
@@ -48,11 +54,34 @@ function axisColumnsEqual(
   )
 }
 
+/** 比较已提交 Pane 几何快照，避免未变化的布局广播到 UI。 */
+function paneGeometryEqual(
+  previous: ReadonlyArray<PaneGeometry>,
+  next: ReadonlyArray<PaneGeometry>,
+): boolean {
+  return (
+    previous.length === next.length &&
+    previous.every((pane, index) => {
+      const target = next[index]!
+      return (
+        pane.id === target.id &&
+        pane.top === target.top &&
+        pane.height === target.height &&
+        pane.leftAxisWidth === target.leftAxisWidth &&
+        pane.rightAxisWidth === target.rightAxisWidth &&
+        axisColumnsEqual(pane.axisColumns, target.axisColumns)
+      )
+    })
+  )
+}
+
 /** 配置由恢复和用户命令写入；指标是否加载不参与 pane 的存在性、顺序或高度。 */
-export function createPaneState() {
+export function createPaneState(initialTimeAxisHeight: number) {
+  const initialAxisLayout = createEmptyChartAxisLayout(initialTimeAxisHeight)
   const { signals, readonly: stored } = createSubState({
     activeWorkspace: ChartWorkspaceId.KLine as ChartWorkspaceId,
     paneGeometry: Object.freeze([]) as ReadonlyArray<PaneGeometry>,
+    axisLayout: initialAxisLayout,
     workspaces: Object.freeze({
       kline: initialWorkspace(),
       timeshare: initialWorkspace(),
@@ -87,36 +116,36 @@ export function createPaneState() {
   return {
     readonly,
     actions: {
-      /** 协调者唯一发布入口：几何与列身份一次提交，数值不变时不广播。 */
-      setPaneGeometry(geometry: ReadonlyArray<PaneGeometry>): void {
-        const previous = stored.paneGeometry.peek()
-        if (
-          previous.length === geometry.length &&
-          previous.every((pane, index) => {
-            const next = geometry[index]!
-            return (
-              pane.id === next.id &&
-              pane.top === next.top &&
-              pane.height === next.height &&
-              pane.leftAxisWidth === next.leftAxisWidth &&
-              pane.rightAxisWidth === next.rightAxisWidth &&
-              axisColumnsEqual(pane.axisColumns, next.axisColumns)
-            )
-          })
-        )
-          return
-        signals.paneGeometry.set(
-          Object.freeze(
-            geometry.map((pane) =>
-              Object.freeze({
-                ...pane,
-                axisColumns: Object.freeze(
-                  pane.axisColumns.map((column) => Object.freeze({ ...column })),
+      /**
+       * 协调者唯一发布入口：Pane 几何与完整轴布局在同一次 batch 中原子提交。
+       *
+       * @param geometry 已提交的可见 Pane 几何
+       * @param axisLayout 与渲染器同源的完整轴布局快照
+       */
+      setGeometry(
+        geometry: ReadonlyArray<PaneGeometry>,
+        axisLayout: ChartAxisLayout,
+      ): void {
+        const geometryChanged = !paneGeometryEqual(stored.paneGeometry.peek(), geometry)
+        const layoutChanged = !chartAxisLayoutEqual(stored.axisLayout.peek(), axisLayout)
+        if (!geometryChanged && !layoutChanged) return
+        batch(() => {
+          if (geometryChanged) {
+            signals.paneGeometry.set(
+              Object.freeze(
+                geometry.map((pane) =>
+                  Object.freeze({
+                    ...pane,
+                    axisColumns: Object.freeze(
+                      pane.axisColumns.map((column) => Object.freeze({ ...column })),
+                    ),
+                  }),
                 ),
-              }),
-            ),
-          ),
-        )
+              ),
+            )
+          }
+          if (layoutChanged) signals.axisLayout.set(freezeChartAxisLayout(axisLayout))
+        })
       },
       /** 切换指标工作区，同时保留仍被全局对象占用的容器身份。 */
       setActiveWorkspace(
@@ -172,6 +201,7 @@ export function createPaneState() {
     dispose(): void {
       batch(() => {
         signals.paneGeometry.set(Object.freeze([]))
+        signals.axisLayout.set(initialAxisLayout)
         signals.activeWorkspace.set(ChartWorkspaceId.KLine)
         signals.workspaces.set(
           Object.freeze({ kline: initialWorkspace(), timeshare: initialWorkspace() }),

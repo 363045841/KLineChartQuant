@@ -2,14 +2,57 @@
   <div
     ref="chartWrapperRef"
     class="chart-wrapper"
+    :class="{ 'chart-wrapper--flush': mobileMenuVisible }"
     :data-theme="chartTheme"
     :style="[themeCssVars, { colorScheme: chartTheme }]"
     @keydown.alt.enter.prevent="multiGrid.toggleMaximize()"
   >
     <div class="chart-workspace">
+      <div v-if="mobileMenuVisible" class="mobile-top-toolbar">
+        <div v-if="slots['toolbar-start']" class="mobile-top-toolbar__host">
+          <slot name="toolbar-start" />
+        </div>
+        <div class="mobile-top-toolbar__context">
+          <SymbolSelector
+            :symbol="currentSymbol"
+            :selected-item="currentSymbolItem ?? undefined"
+            :symbols="symbolPool"
+            :search="searchSymbols"
+            :loading="symbolStatus === 'loading'"
+            :error="symbolStatus === 'error'"
+            :retrying="symbolRetrying"
+            :error-message="symbolErrorMessage || undefined"
+            :aggregation-sources="aggregationSources"
+            :enabled-source-names="enabledSourceNameSet"
+            :watchlist-keys="watchlistKeys"
+            @change="onSymbolChange"
+            @add-watchlist="addWatchlistItem"
+            @manage-sources="openSettings({ page: 'connections' })"
+          />
+          <button
+            type="button"
+            class="control-button mobile-top-toolbar__period"
+            :aria-expanded="periodSheetOpen"
+            aria-haspopup="dialog"
+            @click="togglePeriodSheet"
+          >
+            <span class="mobile-top-toolbar__period-label">{{ periodLabel }}</span>
+            <IconChevronDown :size="16" aria-hidden="true" />
+          </button>
+        </div>
+        <div class="mobile-top-toolbar__spacer"></div>
+        <div v-if="slots['mobile-topbar-actions']" class="mobile-top-toolbar__actions">
+          <slot name="mobile-topbar-actions" />
+        </div>
+        <div v-if="slots['toolbar-end']" class="mobile-top-toolbar__host">
+          <slot name="toolbar-end" />
+        </div>
+      </div>
       <TopToolbar
+        v-if="!mobileMenuVisible"
         :layout-controller="controller"
         :is-fullscreen="isFullscreen"
+        :fullscreen-supported="fullscreenSupported"
         @toggle-fullscreen="handleToggleFullscreen"
         @toggle-indicator="onToggleIndicator"
         @footprint-settings="openSettings({ page: 'footprint' })"
@@ -62,6 +105,7 @@
       <div v-if="layoutSaveError" role="alert">{{ layoutSaveError }}</div>
       <div ref="chartStageRef" class="chart-stage">
         <LeftToolbar
+          v-if="!mobileMenuVisible"
           :scripts-enabled="props.scriptsEnabled"
           :scripts-ready="scriptEditorSession.ready.value"
           :effective-settings="chartSettings"
@@ -72,10 +116,10 @@
           :continuous-drawing="continuousDrawing"
           :has-drawings="drawings.length > 0"
           :has-indicators="activeIndicators.length > 0"
-          :all-drawings-hidden="drawings.length > 0 && drawings.every((drawing) => !drawing.visible)"
+          :all-drawings-hidden="allDrawingsHidden"
           :global-drawing-locked="globalDrawingLock"
           :is-range-select-mode="isRangeSelectMode"
-          :hidden-tools="isTimeShareView ? ['magnifier'] : []"
+          :hidden-tools="hiddenDrawingTools"
           @select-tool="handleSelectTool"
           @set-magnet-mode="setMagnetMode"
           @set-continuous-drawing="setContinuousDrawing"
@@ -84,7 +128,7 @@
           @clear-indicators="clearAllIndicators"
           @set-global-drawing-lock="onSetGlobalDrawingLock"
           @set-all-drawings-visible="onSetAllDrawingsVisible"
-          @open-command-palette="paletteOpen = true"
+          @open-command-palette="toggleCommandPalette"
         />
         <div class="chart-right">
           <div
@@ -105,18 +149,31 @@
                 'is-grid-focused':
                   multiGrid.paneCount.value > 1 && multiGrid.activeCellId.value === 'cell-0',
               }"
-              :style="[{ '--chart-plot-bottom': `${props.bottomAxisHeight}px` }, primaryGridStyle]"
+              :style="[
+                {
+                  '--chart-plot-bottom': `${timeAxisHeight}px`,
+                  '--chart-plot-right': `${axisHostWidth}px`,
+                },
+                primaryGridStyle,
+              ]"
               @pointerdown="multiGrid.focusCell('cell-0')"
               @pointerleave="multiGrid.broadcastCrosshair('cell-0', null)"
             >
             <ChartNavigation
-              v-if="hasPrimarySymbol"
+              v-if="hasPrimarySymbol && !mobileMenuVisible"
               :controller="controller"
               :busy="chartInteractionBusy"
               :style="{
                 bottom: 'var(--chart-plot-bottom)',
                 '--chart-nav-offset-x': `${navOffsetX}px`,
               }"
+            />
+            <ChartScrollToLatest
+              v-if="hasPrimarySymbol"
+              :controller="controller"
+              :host="chartMainRef"
+              :busy="chartInteractionBusy"
+              :pointer-reveal="!mobileMenuVisible"
             />
             <MenuSurface
               v-bind="chartMenu.bindings.value"
@@ -175,10 +232,8 @@
                 v-for="band in leftAxisBands"
                 :key="band.key"
                 :controller="controller"
-                :top="band.top"
-                :height="band.height"
-                :width="leftAxisHostWidth"
-                :columns="band.columns"
+                :band="band"
+                :host-width="leftAxisHostWidth"
                 :hovered-axis-id="hoveredAxisId"
               />
             </div>
@@ -214,7 +269,7 @@
                   <canvas
                     ref="xAxisCanvasRef"
                     class="x-axis-canvas"
-                    :style="{ width: '100%', height: `${props.bottomAxisHeight}px` }"
+                    :style="{ width: '100%', height: `${timeAxisHeight}px` }"
                   ></canvas>
 
                   <div
@@ -236,7 +291,7 @@
                       :return-rate="rangeSelectionReturnRate"
                       @export="exportRangeToCsv"
                       @clear="clearRangeSelection"
-                      @batch-setting="showBatchStockDialog = true"
+                      @batch-setting="openBatchStock"
                     />
                     <DrawingStyleToolbar
                       v-if="selectedDrawings.length > 0 || isEditingLineLabel"
@@ -357,10 +412,8 @@
                 v-for="band in rightAxisBands"
                 :key="band.key"
                 :controller="controller"
-                :top="band.top"
-                :height="band.height"
-                :width="axisHostWidth"
-                :columns="band.columns"
+                :band="band"
+                :host-width="axisHostWidth"
                 :hovered-axis-id="hoveredAxisId"
               />
             </div>
@@ -393,24 +446,73 @@
               @crosshair-move="onSecondaryCrosshairMove"
             />
           </div>
-          <RangePresetBar :controller="controller" :supported-periods="supportedPeriods" />
+          <RangePresetBar
+            v-if="!mobileMenuVisible"
+            :controller="controller"
+            :supported-periods="supportedPeriods"
+          />
         </div>
       </div>
+      <MobileMenuDock v-if="mobileMenuVisible" @settings="openSettingsFromMobileDock" />
+      <MobileMenuSheet
+        v-if="mobileMenuVisible"
+        :menus="mobileMenus"
+        @select="handleMobileMenuSelect"
+      />
     </div>
+    <MobilePeriodSheet
+      v-if="mobileMenuVisible"
+      :open="periodSheetOpen"
+      :level="kLineLevel"
+      :supported-levels="mobileSupportedLevels"
+      :adjust="kLineAdjust"
+      :supported-adjustments="mobileSupportedAdjustments"
+      :controller="controller"
+      :supported-periods="supportedPeriods"
+      @update:open="onPeriodSheetOpenChange"
+      @select-level="onPeriodLevelSelect"
+      @select-adjust="onPeriodAdjustSelect"
+    />
+    <MobileLayoutSheet
+      v-if="mobileMenuVisible"
+      :open="layoutSheetOpen"
+      :controller="controller"
+      @update:open="onLayoutSheetOpenChange"
+    />
+    <IndicatorTemplateMenu
+      v-if="mobileMenuVisible"
+      ref="mobileTemplateRef"
+      dialog-only
+      :controller="controller"
+      @toggle-indicator="onToggleIndicator"
+    />
+    <CompareSymbolSelector
+      v-if="mobileMenuVisible"
+      ref="mobileCompareRef"
+      dialog-only
+      :symbols="symbolPool"
+      :search="searchSymbols"
+      :selected="overlaySymbols"
+      :selected-items="overlaySymbolItems"
+      :comparison-colors="comparisonColorsMap"
+      :comparison-loading="comparisonLoading"
+      :aggregation-sources="aggregationSources"
+      :enabled-source-names="enabledSourceNameSet"
+      @add="onAddOverlaySymbol"
+      @remove="onRemoveOverlaySymbol"
+      @manage-sources="openSettings({ page: 'connections' })"
+    />
     <ExportProgressDialog :progress="exportingProgress" @close="exportingProgress = null" />
     <BatchStockDialog
-      :show="showBatchStockDialog"
-      @close="showBatchStockDialog = false"
+      :show="batchStockOpen"
+      @close="closeBatchStock"
       @apply="onBatchApply"
     />
     <DrawingSettingsDialog
       v-if="editingDrawing"
-      :show="showDrawingSettingsDialog"
       :drawings="editingDrawing ? [editingDrawing] : []"
       :reading="editingDrawingSettings"
-      @preview="onPreviewEditingDrawingSettings"
-      @confirm="onConfirmEditingDrawingSettings"
-      @cancel="onCancelEditingDrawingSettings"
+      @apply="onApplyEditingDrawingSettings"
     />
     <DrawingTemplateSaveDialog
       :show="showCanvasTemplateSave"
@@ -444,23 +546,30 @@
         <slot name="source-management" />
       </template>
     </ApplicationSettings>
-    <CommandPalette v-model:open="paletteOpen" @open-shortcuts="openSettings({ page: 'shortcuts' })" />
+    <CommandPalette
+      :open="commandPaletteOpen"
+      @update:open="setCommandPaletteOpen"
+      @open-shortcuts="openShortcutSettingsFromPalette"
+    />
     <ScriptEditorHost
       v-if="scriptEditorOpen"
       mode="dialog"
+      :open="scriptEditorOpen"
+      :page="scriptEditorPage"
       :tabs="scriptEditorSession.tabs.value"
       :active-tab-id="scriptEditorSession.activeTabId.value"
-      @select-tab="scriptEditorSession.selectTab($event)"
+      @select-tab="onScriptEditorSelectTab"
       @close-tab="scriptEditorSession.closeTab($event)"
       @move-tab="scriptEditorSession.moveTab"
       :kind="scriptEditorSession.kind.value"
       :documents="scriptEditorSession.documents.value"
       :folders="scriptEditorSession.folders.value"
       :libraries="scriptEditorSession.libraries.value"
-      @tree-action="scriptEditorSession.applyTreeAction"
-      @open-script="scriptEditorSession.openFor($event)"
+      @tree-action="onScriptEditorTreeAction"
+      @open-script="openScriptEditor"
       @refresh-documents="scriptEditorSession.refreshDocuments()"
-      v-model:open="scriptEditorOpen"
+      @update:open="onScriptEditorOpenChange"
+      @back="onScriptEditorBack"
       v-model:source="scriptEditorSource"
       v-model:trusted="scriptEditorTrusted"
       :error="scriptEditorError"
@@ -508,12 +617,14 @@
     type ChartController,
     CURSOR_DRAWING_TOOL_ID,
     createChartController,
+    createEmptyChartAxisLayout,
     type DrawingControlTarget,
     type DrawingLineLabelTarget,
     type DrawingToolId,
     isTimeShareDataView,
     type LegendOptions,
     type LegendTemplateContext,
+    MagnetMode,
     type SettingsPatch,
     TIME_SHARE_PERIOD,
   } from '@363045841yyt/klinechart-core/controllers'
@@ -551,6 +662,7 @@
     watch,
   } from 'vue'
   import ChartNavigation from './ChartNavigation.vue'
+  import ChartScrollToLatest from './ChartScrollToLatest.vue'
   import RangePresetBar from './RangePresetBar.vue'
   import SecondaryChartPane from './SecondaryChartPane.vue'
 
@@ -573,13 +685,50 @@
   import ExportProgressDialog from '@vue-src/components/export/ExportProgressDialog.vue'
   import RangeSelectionExport from '@vue-src/components/export/RangeSelectionExport.vue'
   import IndicatorSelector from '@vue-src/components/indicator/IndicatorSelector.vue'
+  import {
+    closeIndicatorSelector,
+    openIndicatorSelector,
+  } from '@vue-src/components/indicator/impl/indicatorSelectorNavigation.js'
+  import IndicatorTemplateMenu from '@vue-src/components/indicator/template/impl/IndicatorTemplateMenu.vue'
+  import CompareSymbolSelector from '@vue-src/components/symbol/CompareSymbolSelector.vue'
+  import SymbolSelector from '@vue-src/components/symbol/SymbolSelector.vue'
   import ApplicationSettings from '@vue-src/components/settings/impl/ApplicationSettings.vue'
   import {
-    openSettingsTarget,
-    provideSettingsNavigation,
-    SETTINGS_NAVIGATION,
-  } from '@vue-src/components/settings/navigation/impl/useSettingsNavigation.js'
-  import type { SettingsPageId, SettingsTarget } from '@vue-src/components/settings/types.js'
+    hasSettingsHost,
+    openSettings as openSettingsInNavigation,
+    provideSettingsHost,
+  } from '@vue-src/components/settings/navigation/impl/settingsNavigation.js'
+  import {
+    type NavigationLayerKind,
+    useOrProvideNavigationService,
+  } from '@vue-src/features/navigation/index.js'
+  import { useOrProvideHostShell } from '@vue-src/features/host-shell/index.js'
+  import {
+    MOBILE_MENU_ACTION,
+    type MobileMenuId,
+    type MobileMenus,
+  } from '@vue-src/features/mobile-menu/types.js'
+  import MobileMenuDock from '@vue-src/features/mobile-menu/impl/MobileMenuDock.vue'
+  import MobileMenuSheet from '@vue-src/features/mobile-menu/impl/MobileMenuSheet.vue'
+  import {
+    buildMobileMenus,
+    isMobileDrawingToolId,
+    isMobileKLineShapeValue,
+    isMobileVolumeProfileValue,
+  } from '@vue-src/features/mobile-menu/impl/buildMobileMenus.js'
+  import MobileLayoutSheet from '@vue-src/features/multi-chart/MobileLayoutSheet.vue'
+  import MobilePeriodSheet from '@vue-src/features/mobile-toolbar/impl/MobilePeriodSheet.vue'
+  import type { NavigatorTarget } from '@vue-src/components/common/navigation/types.js'
+  import type { SettingsPageId } from '@vue-src/components/settings/types.js'
+  import {
+    formatKLineLevelLabel,
+    type KLineLevel,
+  } from '@vue-src/components/toolbar/kLineLevel.js'
+  import {
+    resolveSupportedKLineAdjustments,
+    resolveSupportedKLineLevels,
+  } from '@vue-src/components/toolbar/kLineOptions.js'
+  import { IconChevronDown } from '@vue-src/icons/index.js'
   import CanvasToolbarStack from './CanvasToolbarStack.vue'
 
   const ScriptEditorHost = defineAsyncComponent(
@@ -591,12 +740,25 @@
   import TopToolbar, { type SymbolItem } from '@vue-src/components/toolbar/TopToolbar.vue'
   import { RANGE_SELECT_UI_TOOL_ID } from '@vue-src/components/toolbar/toolbarToolIds.js'
   import type { ToolbarToolId } from '@vue-src/components/toolbar/useDrawingToolbar.js'
-  import { createPaneAxisBands } from '@vue-src/composables/chart/paneAxisBands.js'
-  import { SCRIPT_SOURCE_STORE_KEY } from '@vue-src/composables/chart/scriptEditor/types.js'
+  import {
+    backToScriptFiles,
+    dismissScriptEditor,
+    openScriptEditor as openScriptEditorInNavigation,
+    scriptEditorLayerOf,
+    scriptEditorPageOf,
+  } from '@vue-src/composables/chart/scriptEditor/impl/scriptEditorNavigation.js'
+  import {
+    SCRIPT_SOURCE_STORE_KEY,
+    type ScriptEditorPage,
+    type ScriptTreeAction,
+  } from '@vue-src/composables/chart/scriptEditor/types.js'
   import { useCanvasDrawingTemplates } from '@vue-src/composables/chart/useCanvasDrawingTemplates.js'
   import { useChartContextMenu } from '@vue-src/composables/chart/useChartContextMenu.js'
   import { useChartInteractionGate } from '@vue-src/composables/chart/useChartInteractionGate.js'
-  import { useChartScreenshot } from '@vue-src/composables/chart/useChartScreenshot.js'
+  import {
+    chartScreenshotActions,
+    useChartScreenshot,
+  } from '@vue-src/composables/chart/useChartScreenshot.js'
   import { useChartState } from '@vue-src/composables/chart/useChartState.js'
   import { useChartTheme } from '@vue-src/composables/chart/useChartTheme.js'
   import { useComparisonSymbols } from '@vue-src/composables/chart/useComparisonSymbols.js'
@@ -639,6 +801,7 @@
   } from '@vue-src/composables/symbol/symbolSpec.js'
   import { symbolIdentityKey } from '@vue-src/composables/symbol/useSymbolSearch.js'
   import { useWatchlist } from '@vue-src/composables/watchlist/useWatchlist.js'
+  import { useOrProvideLayoutMode } from '@vue-src/features/layout/index.js'
   import {
     createMultiChartGridState,
     MULTI_CHART_GRID_KEY,
@@ -760,6 +923,7 @@
     'source-management'(): unknown
     'toolbar-start'(): unknown
     'toolbar-end'(): unknown
+    'mobile-topbar-actions'(): unknown
     legend(props: LegendSlotProps): unknown
     'kline-tooltip'(props: KlineTooltipSlotProps): unknown
   }>()
@@ -1021,39 +1185,60 @@
   const tooltipLayerRef = ref<HTMLDivElement | null>(null)
   const tooltipContentRef = ref<HTMLDivElement | null>(null)
   const indicatorSelectorRef = ref<InstanceType<typeof IndicatorSelector> | null>(null)
+  const mobileTemplateRef = ref<InstanceType<typeof IndicatorTemplateMenu> | null>(null)
+  const mobileCompareRef = ref<InstanceType<typeof CompareSymbolSelector> | null>(null)
 
-  // ── Browser fullscreen ──
-  const isFullscreen = ref(false)
-  const sharedSettings = inject(SETTINGS_NAVIGATION, null)
-  const hasSharedSettings = sharedSettings !== null
-  const settingsNavigation = sharedSettings ?? provideSettingsNavigation()
+  // ── Host shell capability ──
+  // 浏览器与 Android 宿主适配器共享同一份全屏状态契约，组件不直接操作宿主 API。
+  const hostShell = useOrProvideHostShell()
+  const isFullscreen = hostShell.fullscreen
+  const fullscreenSupported = hostShell.fullscreenSupported
+  const navigation = useOrProvideNavigationService()
+  // 独立挂载的图表为子树提供共享布局模式；工作台根已提供时直接复用。
+  useOrProvideLayoutMode()
+  const hasSharedSettings = hasSettingsHost()
+  if (!hasSharedSettings) provideSettingsHost()
 
-  /** 打开统一设置目标；显式公共契约类型避免声明产物泄漏内部 composable 推断类型。 */
-  function openSettings(next?: SettingsTarget<SettingsPageId> | null): void {
-    openSettingsTarget(settingsNavigation, next)
+  /** 打开统一设置目标；无共享设置宿主时由当前图表提供设置壳。 */
+  function openSettings(next?: NavigatorTarget<SettingsPageId> | null): void {
+    openSettingsInNavigation(navigation, next)
   }
 
-  const paletteOpen = ref(false)
-  function onFullscreenChange(): void {
-    isFullscreen.value = !!document.fullscreenElement
+  /** 当前层栈中是否存在指定种类的界面层。 */
+  function hasLayer(kind: NavigationLayerKind): boolean {
+    return navigation.layers.value.some((layer) => layer.kind === kind)
   }
 
-  function handleToggleFullscreen() {
-    // 整个页面进入浏览器全屏，保留标签栏、工具栏与侧边面板。
-    if (typeof document !== 'undefined') {
-      const el = document.documentElement
-      if (!document.fullscreenElement) {
-        if (el && typeof el.requestFullscreen === 'function') {
-          el.requestFullscreen().catch(() => {
-            /* 用户拒绝或浏览器不支持，忽略 */
-          })
-        }
-      } else if (typeof document.exitFullscreen === 'function') {
-        document.exitFullscreen().catch(() => {
-          /* 忽略 */
-        })
-      }
-    }
+  /** 命令面板当前开关从导航层栈派生。 */
+  const commandPaletteOpen = computed(() => hasLayer('commandPalette'))
+
+  /** 由命令面板事件同步命令面板层，非法状态显式忽略重复切换。 */
+  function setCommandPaletteOpen(open: boolean): void {
+    if (open === commandPaletteOpen.value) return
+    if (open) navigation.push({ kind: 'commandPalette' })
+    else if (hasLayer('commandPalette')) navigation.dismiss('commandPalette')
+  }
+
+  /** 切换命令面板；只通过统一导航动作打开或关闭。 */
+  function toggleCommandPalette(): void {
+    setCommandPaletteOpen(!commandPaletteOpen.value)
+  }
+
+  /** 切换指标选择器；关闭时清空整个指标层。 */
+  function toggleIndicatorSelector(): void {
+    if (hasLayer('indicatorSelector')) closeIndicatorSelector(navigation)
+    else openIndicatorSelector(navigation)
+  }
+
+  /** 从命令面板跳转快捷键设置：原位替换命令面板层后再压入详情页。 */
+  function openShortcutSettingsFromPalette(): void {
+    if (hasLayer('commandPalette')) navigation.replace({ kind: 'settings' })
+    else if (!hasLayer('settings')) navigation.push({ kind: 'settings' })
+    navigation.push({ kind: 'settings', target: { page: 'shortcuts' } })
+  }
+  /** 切换宿主持有的全屏状态；浏览器走 Fullscreen API，Android 走宿主消息桥。 */
+  function handleToggleFullscreen(): void {
+    hostShell.toggleFullscreen()
   }
 
   // ── Controller & Composable Wiring ──
@@ -1135,10 +1320,28 @@
     handleSettingsChange({ ...liveSettings.value, volumeProfileMode: mode })
   }
 
-  const showBatchStockDialog = ref(false)
+  /** 批量股票弹窗开关从导航层栈派生。 */
+  const batchStockOpen = computed(() => hasLayer('batchStock'))
 
-  const showDrawingSettingsDialog = ref(false)
-  const editingDrawingId = ref<string | null>(null)
+  /** 打开批量股票弹窗。 */
+  function openBatchStock(): void {
+    if (!batchStockOpen.value) navigation.push({ kind: 'batchStock' })
+  }
+
+  /** 关闭批量股票弹窗。 */
+  function closeBatchStock(): void {
+    if (batchStockOpen.value) navigation.dismiss('batchStock')
+  }
+
+  /** 图元设置弹窗层；editingDrawingId 是它的唯一活动目标。 */
+  const drawingSettingsLayer = computed(() => {
+    for (let index = navigation.layers.value.length - 1; index >= 0; index -= 1) {
+      const layer = navigation.layers.value[index]
+      if (layer?.kind === 'drawingSettings') return layer
+    }
+    return undefined
+  })
+  const editingDrawingId = computed(() => drawingSettingsLayer.value?.drawingId ?? null)
   const batchSymbols = ref<string[]>([])
 
   const drawingToolId = useControllerSignal<DrawingToolId>(
@@ -1170,10 +1373,9 @@
   useRegisterCommands(commands, () =>
     createChartCommands({
       controller: () => controller.value,
-      openPalette: () => {
-        paletteOpen.value = !paletteOpen.value
-      },
+      openPalette: toggleCommandPalette,
       toggleFullscreen: handleToggleFullscreen,
+      fullscreenSupported: () => fullscreenSupported.value,
       openSettings: () => openSettings({ page: 'main' }),
       screenshot: (action) => void captureScreenshot(action),
     }),
@@ -1261,12 +1463,19 @@
     (ctrl) => ctrl.paneGeometry,
     () => [],
   )
-  /** Pane 带子只覆盖绘图区；右侧最后一条轴列单独生成时间轴角落带子。 */
-  const paneAxisBands = computed(() =>
-    createPaneAxisBands(paneAxisItems.value, props.bottomAxisHeight),
+  /** 轴带、轴宿主宽度与时间轴高度统一消费 Core 的完整轴布局快照。 */
+  const axisLayout = useControllerSignal(
+    controller,
+    (ctrl) => ctrl.axisLayout,
+    () => createEmptyChartAxisLayout(props.bottomAxisHeight),
   )
-  const leftAxisBands = computed(() => paneAxisBands.value.filter((band) => band.side === 'left'))
-  const rightAxisBands = computed(() => paneAxisBands.value.filter((band) => band.side === 'right'))
+  const leftAxisBands = computed(() => axisLayout.value.bands.filter((band) => band.side === 'left'))
+  const rightAxisBands = computed(() =>
+    axisLayout.value.bands.filter((band) => band.side === 'right'),
+  )
+  const axisHostWidth = computed(() => axisLayout.value.rightWidth)
+  const leftAxisHostWidth = computed(() => axisLayout.value.leftWidth)
+  const timeAxisHeight = computed(() => axisLayout.value.timeAxisHeight)
 
   /** 轴带悬停由 Core 统一发布；快捷按钮只显示指针所在的那一条轴列。 */
   const hoveredAxisId = useControllerSignal(
@@ -1276,6 +1485,12 @@
   )
 
   const scriptSourceStore = inject(SCRIPT_SOURCE_STORE_KEY, undefined)
+  /** 脚本编辑器是否打开及当前页面阶段完全由统一导航层栈派生。 */
+  const scriptEditorLayer = computed(() => scriptEditorLayerOf(navigation.layers.value))
+  const scriptEditorOpen = computed(() => scriptEditorLayer.value !== undefined)
+  const scriptEditorPage = computed<ScriptEditorPage>(() =>
+    scriptEditorPageOf(navigation.layers.value),
+  )
   const scriptEditorSession = useScriptEditor(scriptSourceStore, controller)
   /**
    * 脚本服务由宿主异步初始化，就绪前不暴露编辑器与脚本目录。
@@ -1283,7 +1498,6 @@
    */
   const scriptsAvailable = computed(() => props.scriptsEnabled && scriptEditorSession.ready.value)
   const {
-    open: scriptEditorOpen,
     source: scriptEditorSource,
     trusted: scriptEditorTrusted,
     error: scriptEditorError,
@@ -1295,16 +1509,73 @@
     identity: scriptEditorIdentity,
     saving: scriptEditorSaving,
     createCopy: createScriptCopy,
-    openFor: openScriptEditor,
-    openBlank: openBlankScriptEditor,
     save: saveScriptEditor,
   } = scriptEditorSession
 
   const { supported: scriptEditorWindowSupported, open: detachScriptEditorWindow } =
-    useScriptEditorWindow(scriptEditorSession, chartWrapperRef, chartTheme)
+    useScriptEditorWindow(scriptEditorSession, chartWrapperRef, chartTheme, navigation)
 
   const scriptEditorTitle = computed(() =>
     scriptEditorSession.name.value ? `编辑脚本 · ${scriptEditorSession.name.value}` : '新建脚本',
+  )
+
+  /** 打开文档并进入编辑详情页；compact 可通过返回回到文件列表。 */
+  function openScriptEditor(definitionId: string): void {
+    if (scriptEditorSaving.value) return
+    scriptEditorSession.openFor(definitionId)
+    openScriptEditorInNavigation(navigation, { page: 'editor' })
+  }
+
+  /** 选中标签后进入编辑详情页；compact 文件列表中的已打开草稿也走同一入口。 */
+  function onScriptEditorSelectTab(id: string): void {
+    if (scriptEditorSaving.value) return
+    scriptEditorSession.selectTab(id)
+    if (scriptEditorPage.value === 'files') {
+      openScriptEditorInNavigation(navigation, { page: 'editor' })
+    }
+  }
+
+  /** 新建草稿并进入编辑详情页。 */
+  function openBlankScriptEditor(
+    kind?: 'indicator' | 'alert' | 'library',
+    folder?: string,
+  ): void {
+    if (scriptEditorSaving.value) return
+    scriptEditorSession.openBlank(kind, folder)
+    openScriptEditorInNavigation(navigation, { page: 'editor' })
+  }
+
+  /** 编辑器弹窗关闭请求统一落到导航 dismiss，覆盖整组编辑器层。 */
+  function onScriptEditorOpenChange(open: boolean): void {
+    if (open) {
+      openScriptEditorInNavigation(navigation)
+      return
+    }
+    dismissScriptEditor(navigation)
+  }
+
+  /** compact 编辑页返回文件列表；没有详情层时忽略。 */
+  function onScriptEditorBack(): void {
+    backToScriptFiles(navigation)
+  }
+
+  /** 文件树操作中会激活文档的动作同步进入编辑详情页。 */
+  function onScriptEditorTreeAction(action: ScriptTreeAction): void {
+    const opensEditor = action.type === 'create-file' || action.type === 'copy-file'
+    if (opensEditor && (scriptEditorSaving.value || scriptEditorSession.executing.value !== null)) {
+      return
+    }
+    void scriptEditorSession.applyTreeAction(action)
+    if (opensEditor) openScriptEditorInNavigation(navigation, { page: 'editor' })
+  }
+
+  // 关闭最后一个文档标签后不在 compact 编辑页留下空白页面。
+  watch(
+    () => scriptEditorSession.activeTabId.value,
+    (tabId) => {
+      if (tabId !== null) return
+      if (scriptEditorLayerOf(navigation.layers.value)?.target) navigation.pop()
+    },
   )
 
   /** 把编辑器搬进独立窗口；打开失败时提示用户，不静默丢弃。 */
@@ -1322,7 +1593,7 @@
     replacementRole,
     replaceLegend,
   } = useLegendUi(controller, canvasLayerRef, {
-    openSelector: () => indicatorSelectorRef.value?.openMenu(),
+    openSelector: () => openIndicatorSelector(navigation),
     openIndicatorSettings: (instanceId) =>
       indicatorSelectorRef.value?.openInstanceSettings(instanceId, visibilityPeriod.value),
     openScriptEditor: (definitionId) => openScriptEditor(definitionId),
@@ -1411,39 +1682,24 @@
     controller.value?.applyDrawingSettings(ids, patch)
   }
 
-  /** 设置弹窗的每次编辑先实时写 Core，取消时由 History 恢复快照。 */
-  function onPreviewEditingDrawingSettings(patch: SettingsPatch) {
+  /** 图元设置每次编辑立即提交为一步历史，不再维护草稿事务。 */
+  function onApplyEditingDrawingSettings(patch: SettingsPatch) {
     const drawing = editingDrawing.value
     if (!drawing) return
-    controller.value?.previewDrawingSettings([drawing.id], patch)
+    controller.value?.applyDrawingSettings([drawing.id], patch)
   }
-  /** 关闭弹窗并清空编辑目标，弹窗关闭后不再持有图元或订阅设置来源。 */
-  function closeDrawingSettings(): void {
-    showDrawingSettingsDialog.value = false
-    editingDrawingId.value = null
-  }
-  function onConfirmEditingDrawingSettings() {
-    controller.value?.commitDrawingSettingsPreview()
-    closeDrawingSettings()
-  }
-  function onCancelEditingDrawingSettings() {
-    controller.value?.cancelDrawingSettingsPreview()
-    closeDrawingSettings()
-  }
+
   function openDrawingSettings(drawingId: string) {
-    const ctrl = controller.value
-    if (!ctrl || !drawings.value.some((drawing) => drawing.id === drawingId)) return
-    if (ctrl.isDrawingSettingsPreviewing()) ctrl.cancelDrawingSettingsPreview()
-    ctrl.beginDrawingSettingsPreview()
-    editingDrawingId.value = drawingId
-    showDrawingSettingsDialog.value = true
+    if (!controller.value || !drawings.value.some((drawing) => drawing.id === drawingId)) return
+    if (drawingSettingsLayer.value) {
+      navigation.replace({ kind: 'drawingSettings', drawingId })
+    } else {
+      navigation.push({ kind: 'drawingSettings', drawingId })
+    }
   }
 
   watch(editingDrawing, (drawing) => {
-    if (drawing === null && showDrawingSettingsDialog.value) {
-      controller.value?.cancelDrawingSettingsPreview()
-      closeDrawingSettings()
-    }
+    if (drawing === null && drawingSettingsLayer.value) navigation.dismiss('drawingSettings')
   })
   const lineLabelTarget = shallowRef<DrawingLineLabelTarget | null>(null)
   const lineLabelInput = ref<HTMLInputElement | null>(null)
@@ -1610,6 +1866,222 @@
   )
   const deviceEnvironment = useDeviceEnvironment()
   const isCoarsePointer = computed(() => deviceEnvironment.value.isCoarsePointer)
+  const mobileMenuVisible = computed(() => deviceEnvironment.value.deviceType !== 'desktop')
+  const hiddenDrawingTools = computed<readonly string[]>(() =>
+    isTimeShareView.value ? ['magnifier'] : [],
+  )
+  const allDrawingsHidden = computed(
+    () => drawings.value.length > 0 && drawings.value.every((drawing) => !drawing.visible),
+  )
+  const periodSheetOpen = computed(() => hasLayer('periodSheet'))
+  const layoutSheetOpen = computed(() => hasLayer('layoutSheet'))
+  const mobileSupportedLevels = computed(() =>
+    resolveSupportedKLineLevels(currentSymbolItem.value),
+  )
+  const mobileSupportedAdjustments = computed(() =>
+    resolveSupportedKLineAdjustments(currentSymbolItem.value),
+  )
+  const periodLabel = computed(() => formatKLineLevelLabel(kLineLevel.value))
+
+  const mobileMenus = computed<MobileMenus>(() =>
+    buildMobileMenus({
+      scriptsEnabled: props.scriptsEnabled,
+      scriptsAvailable: scriptsAvailable.value,
+      timeShare: isTimeShareView.value,
+      activeIndicatorCount: activeIndicators.value.length,
+      drawingToolId: drawingToolId.value,
+      rangeSelectMode: isRangeSelectMode.value,
+      magnetMode: magnetMode.value,
+      continuousDrawing: continuousDrawing.value,
+      drawingCount: drawings.value.length,
+      globalDrawingLock: globalDrawingLock.value,
+      allDrawingsHidden: allDrawingsHidden.value,
+      canUndo: canUndoDrawing.value,
+      canRedo: canRedoDrawing.value,
+      capturing: isCapturing.value,
+      fullscreen: isFullscreen.value,
+      fullscreenSupported: fullscreenSupported.value,
+      comparisonCount: overlaySymbolItems.value.length,
+      hiddenDrawingTools: hiddenDrawingTools.value,
+      kLineShape: kLineShape.value,
+      volumeProfileMode: volumeProfileMode.value,
+      kLineShapeDisabled: kLineShapeDisabled.value,
+    }),
+  )
+
+  /** 收起移动菜单层；不存在时显式忽略重复关闭。 */
+  function closeMobileMenu(): void {
+    if (hasLayer('mobileMenu')) navigation.dismiss('mobileMenu')
+  }
+
+  /** 打开/收起移动端周期面板；只在统一导航层栈中维护开关。 */
+  function togglePeriodSheet(): void {
+    if (periodSheetOpen.value) {
+      navigation.dismiss('periodSheet')
+      return
+    }
+    navigation.push({ kind: 'periodSheet' })
+  }
+
+  /** 关闭移动端周期面板。 */
+  function closePeriodSheet(): void {
+    if (hasLayer('periodSheet')) navigation.dismiss('periodSheet')
+  }
+
+  /** 周期面板开关回调；外部点击/返回关闭时同步移除导航层。 */
+  function onPeriodSheetOpenChange(open: boolean): void {
+    if (!open) closePeriodSheet()
+  }
+
+  /** 周期选项变更；面板自身随后发出关闭事件。 */
+  function onPeriodLevelSelect(level: KLineLevel): void {
+    onKLineLevelChange(level)
+  }
+
+  /** 复权选项变更；面板自身随后发出关闭事件。 */
+  function onPeriodAdjustSelect(adjust: KLineAdjustment): void {
+    onKLineAdjustChange(adjust)
+  }
+
+  /** 关闭移动端同屏布局面板。 */
+  function closeLayoutSheet(): void {
+    if (hasLayer('layoutSheet')) navigation.dismiss('layoutSheet')
+  }
+
+  /** 布局面板开关回调；外部点击/返回关闭时同步移除导航层。 */
+  function onLayoutSheetOpenChange(open: boolean): void {
+    if (!open) closeLayoutSheet()
+  }
+
+  /** 从底部设置入口进入设置；菜单已打开时原位替换，避免返回时重新露出菜单。 */
+  function openSettingsFromMobileDock(): void {
+    if (hasLayer('mobileMenu')) {
+      navigation.replace({ kind: 'settings' })
+      return
+    }
+    openSettings()
+  }
+
+  /**
+   * 移动端底部菜单动作分发。
+   *
+   * 直接操作的图表动作先收起菜单再执行；会打开新导航层的动作原位替换菜单层，
+   * 避免 Android 返回键把用户带回已经选完的菜单。
+   */
+  function handleMobileMenuSelect(menu: MobileMenuId, itemId: string): void {
+    if (menu === 'indicators') {
+      if (itemId === MOBILE_MENU_ACTION.INDICATOR_SELECT) {
+        if (hasLayer('mobileMenu')) navigation.replace({ kind: 'indicatorSelector' })
+        else openIndicatorSelector(navigation)
+        return
+      }
+      if (itemId === MOBILE_MENU_ACTION.INDICATOR_TEMPLATE) {
+        mobileTemplateRef.value?.open()
+        return
+      }
+      if (itemId === MOBILE_MENU_ACTION.SCRIPT_EDITOR) {
+        scriptEditorSession.refreshDocuments()
+        if (hasLayer('mobileMenu')) navigation.replace({ kind: 'scriptEditor' })
+        else openScriptEditorInNavigation(navigation)
+        return
+      }
+      if (itemId === MOBILE_MENU_ACTION.INDICATOR_CLEAR) {
+        closeMobileMenu()
+        clearAllIndicators()
+      }
+      return
+    }
+
+    if (menu === 'drawings') {
+      if (itemId.startsWith(MOBILE_MENU_ACTION.DRAWING_TOOL_PREFIX)) {
+        const toolId = itemId.slice(MOBILE_MENU_ACTION.DRAWING_TOOL_PREFIX.length)
+        closeMobileMenu()
+        if (isMobileDrawingToolId(toolId)) handleSelectTool(toolId)
+        return
+      }
+      if (itemId.startsWith(MOBILE_MENU_ACTION.MAGNET_PREFIX)) {
+        const mode = itemId.slice(MOBILE_MENU_ACTION.MAGNET_PREFIX.length)
+        closeMobileMenu()
+        if (mode === MagnetMode.Strong || mode === MagnetMode.Weak || mode === MagnetMode.Off) {
+          setMagnetMode(mode)
+        }
+        return
+      }
+      closeMobileMenu()
+      if (itemId === MOBILE_MENU_ACTION.CONTINUOUS) {
+        setContinuousDrawing(!continuousDrawing.value)
+        return
+      }
+      if (itemId === MOBILE_MENU_ACTION.GLOBAL_LOCK) {
+        onSetGlobalDrawingLock(!globalDrawingLock.value)
+        return
+      }
+      if (itemId === MOBILE_MENU_ACTION.ALL_VISIBILITY) {
+        onSetAllDrawingsVisible(allDrawingsHidden.value)
+        return
+      }
+      if (itemId === MOBILE_MENU_ACTION.CLEAR_DRAWINGS) controller.value?.clearDrawings()
+      return
+    }
+
+    if (itemId === MOBILE_MENU_ACTION.COMPARE) {
+      mobileCompareRef.value?.open()
+      return
+    }
+    if (itemId === MOBILE_MENU_ACTION.LAYOUT) {
+      if (hasLayer('mobileMenu')) navigation.replace({ kind: 'layoutSheet' })
+      else navigation.push({ kind: 'layoutSheet' })
+      return
+    }
+    if (itemId.startsWith(MOBILE_MENU_ACTION.SHAPE_PREFIX)) {
+      const shape = itemId.slice(MOBILE_MENU_ACTION.SHAPE_PREFIX.length)
+      closeMobileMenu()
+      if (isMobileKLineShapeValue(shape)) onKLineShapeChange(shape)
+      return
+    }
+    if (itemId.startsWith(MOBILE_MENU_ACTION.PROFILE_PREFIX)) {
+      const mode = itemId.slice(MOBILE_MENU_ACTION.PROFILE_PREFIX.length)
+      closeMobileMenu()
+      if (isMobileVolumeProfileValue(mode)) onVolumeProfileModeChange(mode)
+      return
+    }
+    if (itemId === MOBILE_MENU_ACTION.FOOTPRINT) {
+      if (hasLayer('mobileMenu')) {
+        navigation.replace({ kind: 'settings' })
+        navigation.push({ kind: 'settings', target: { page: 'footprint' } })
+      } else {
+        openSettings({ page: 'footprint' })
+      }
+      return
+    }
+    if (itemId === MOBILE_MENU_ACTION.COMMAND_PALETTE) {
+      if (hasLayer('mobileMenu')) navigation.replace({ kind: 'commandPalette' })
+      else toggleCommandPalette()
+      return
+    }
+    closeMobileMenu()
+    if (itemId === MOBILE_MENU_ACTION.UNDO) {
+      controller.value?.undoDrawing()
+      return
+    }
+    if (itemId === MOBILE_MENU_ACTION.REDO) {
+      controller.value?.redoDrawing()
+      return
+    }
+    if (itemId === MOBILE_MENU_ACTION.SCREENSHOT_DOWNLOAD) {
+      void captureScreenshot(chartScreenshotActions.download)
+      return
+    }
+    if (itemId === MOBILE_MENU_ACTION.SCREENSHOT_COPY) {
+      void captureScreenshot(chartScreenshotActions.copy)
+      return
+    }
+    if (itemId === MOBILE_MENU_ACTION.FULLSCREEN) handleToggleFullscreen()
+  }
+
+  watch(mobileMenuVisible, (visible) => {
+    if (!visible) closeMobileMenu()
+  })
 
   /** 数据浮层是否启用；设置为“不显示”时隐藏内置与外部 tooltip */
   const isTooltipEnabled = computed(
@@ -1671,7 +2143,7 @@
 
   // ── Pointer Event Handlers ──
   function onToggleIndicator() {
-    indicatorSelectorRef.value?.toggleMenu()
+    toggleIndicatorSelector()
   }
 
   function onBatchApply(codes: string[]) {
@@ -1900,19 +2372,6 @@
   }
 
   // ── Width / Zoom / Expose ──
-  const effectiveRightAxisWidth = useControllerSignal(
-    controller,
-    (ctrl) => ctrl.rightAxisEffectiveWidth,
-    () => 0,
-  )
-  const axisHostWidth = computed(() => effectiveRightAxisWidth.value)
-  const effectiveLeftAxisWidth = useControllerSignal(
-    controller,
-    (ctrl) => ctrl.leftAxisEffectiveWidth,
-    () => 0,
-  )
-  const leftAxisHostWidth = computed(() => effectiveLeftAxisWidth.value)
-
   /**
    * 导航浮层相对 .chart-main 的水平偏移。
    * 浮层挂在含轴的图表外框上，外框中点比可见绘图区中点偏出两轴宽度差的一半，
@@ -2040,12 +2499,6 @@
   onMounted(async () => {
     void restoreWatchlist()
 
-    // 挂载时读取当前状态，切换标签与 Esc 退出后按钮仍与浏览器一致。
-    if (typeof document !== 'undefined') {
-      onFullscreenChange()
-      document.addEventListener('fullscreenchange', onFullscreenChange)
-    }
-
     const container = containerRef.value
     const chartMain = chartMainRef.value
     if (!container || !chartMain) return
@@ -2101,9 +2554,6 @@
 
   // ── onUnmounted & Watchers ──
   onUnmounted(() => {
-    if (typeof document !== 'undefined') {
-      document.removeEventListener('fullscreenchange', onFullscreenChange)
-    }
     disposeChartInput?.()
     disposeChartInput = null
     cleanupChartCallbacks?.()
@@ -2111,7 +2561,6 @@
     applyLegendRenderMode(controller.value, false)
     const ctrl = controller.value
     if (ctrl) {
-      if (ctrl.isDrawingSettingsPreviewing()) ctrl.cancelDrawingSettingsPreview()
       controller.value = null
       ctrl.dispose()
     }
@@ -2165,6 +2614,18 @@
     --chart-text: var(--klc-color-ui-text);
     --chart-text-secondary: var(--klc-color-ui-muted);
 
+    /* 表面框架契约：桌面为内嵌卡片，移动端只覆盖这些变量切换为满屏，不复制布局树。 */
+    --chart-frame-radius: var(--klc-radius-md);
+    --chart-frame-border-width: 1px;
+    --chart-frame-inline-end: calc(var(--klc-space-4, 4px) + var(--klc-space-2, 2px));
+    --chart-stage-background: var(--klc-color-ui-surround-background);
+    --chart-grid-gap: var(--klc-space-4, 4px);
+    --chart-grid-background: transparent;
+    --chart-pane-radius: var(--klc-radius-sm);
+    --chart-pane-border-width: 1px;
+    --chart-pane-focus-inset: 0px;
+    --chart-main-focus-inset: 0px;
+
     display: flex;
     align-items: stretch;
     width: var(--kmap-width);
@@ -2177,8 +2638,21 @@
     gap: 0;
   }
 
+  .chart-wrapper--flush {
+    --chart-frame-radius: var(--klc-radius-0);
+    --chart-frame-border-width: 0px;
+    --chart-frame-inline-end: 0px;
+    --chart-stage-background: var(--chart-bg);
+    --chart-grid-gap: 1px;
+    --chart-grid-background: var(--chart-border);
+    --chart-pane-radius: var(--klc-radius-0);
+    --chart-pane-border-width: 0px;
+    --chart-pane-focus-inset: 1px;
+    --chart-main-focus-inset: 1px;
+  }
+
   .chart-workspace {
-    --chart-frame-radius: 8px;
+    position: relative;
     min-width: 0;
     flex: 1 1 auto;
     display: flex;
@@ -2190,6 +2664,63 @@
     isolation: isolate;
   }
 
+  .mobile-top-toolbar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--klc-space-8);
+    box-sizing: border-box;
+    min-block-size: var(--klc-density-touch);
+    padding: var(--klc-space-4) var(--klc-space-8);
+    border-block-end: 1px solid var(--klc-color-ui-border);
+    background: var(--klc-color-ui-surround-background);
+  }
+
+  .mobile-top-toolbar__host,
+  .mobile-top-toolbar__actions {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--klc-space-4);
+  }
+
+  .mobile-top-toolbar__context {
+    display: flex;
+    flex: 0 1 auto;
+    align-items: center;
+    gap: var(--klc-space-4);
+    min-inline-size: 0;
+  }
+
+  .mobile-top-toolbar__context :deep(.symbol-selector) {
+    min-inline-size: 0;
+  }
+
+  .mobile-top-toolbar__context :deep(.symbol-chip) {
+    max-inline-size: 38vw;
+  }
+
+  .mobile-top-toolbar__context :deep(.symbol-chip__code) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .mobile-top-toolbar__period {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: var(--klc-space-4);
+  }
+
+  .mobile-top-toolbar__period-label {
+    white-space: nowrap;
+  }
+
+  .mobile-top-toolbar__spacer {
+    flex: 1 1 auto;
+  }
+
   .chart-stage {
     flex: 1;
     min-height: 255px;
@@ -2197,7 +2728,7 @@
     align-items: stretch;
     gap: 0;
     /* 绘图区圆角外侧露出的必须是 chrome 底色，否则页面白底会在角上形成一个尖角白块。 */
-    background: var(--klc-color-ui-surround-background);
+    background: var(--chart-stage-background);
   }
 
   .chart-right {
@@ -2205,7 +2736,7 @@
     min-width: 0;
     min-height: 0;
     box-sizing: border-box;
-    padding-inline-end: calc(var(--klc-space-4, 4px) + var(--klc-space-2, 2px));
+    padding-inline-end: var(--chart-frame-inline-end);
     display: flex;
     flex-direction: column;
     gap: 0;
@@ -2215,8 +2746,8 @@
     flex: 1 1 auto;
     min-width: 0;
     min-height: 0;
-    /* 绘图区是独立卡片：四角都随外壳圆角，底部按钮行在卡片之外。 */
-    border: 1px solid var(--chart-border);
+    /* 绘图区框架由表面 Token 控制：桌面为圆角卡片，移动端满屏无框。 */
+    border: var(--chart-frame-border-width) solid var(--chart-border);
     border-radius: var(--chart-frame-radius);
     /* 圆角处裁掉画布与轴的直角，避免外框出现白边。 */
     overflow: hidden;
@@ -2489,11 +3020,13 @@
 
   .chart-grid-stage.is-multi {
     display: grid;
-    gap: var(--klc-space-4, 4px);
+    gap: var(--chart-grid-gap);
+    background: var(--chart-grid-background);
   }
 
   .chart-main.is-grid-focused {
-    border: 1px solid var(--klc-color-ui-accent);
+    border-color: var(--chart-border-active);
+    box-shadow: inset 0 0 0 var(--chart-main-focus-inset) var(--chart-border-active);
     box-sizing: border-box;
   }
 

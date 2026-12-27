@@ -15,7 +15,7 @@ import type {
 } from '@363045841yyt/klinechart-plot-contracts'
 import type { KLineData, TimeShareData } from '../../foundation/types/bar.js'
 import type { MarketSessionConfig } from '../../foundation/utils/sessionTimeLabels.js'
-import type { StreamTransportFactory } from '../stream/types.js'
+import type { StreamTransports } from '../stream/types.js'
 import type { FootprintCapability, FootprintDataSource } from '../footprint/types.js'
 
 /**
@@ -193,15 +193,13 @@ export interface InstrumentCapabilities {
   timeShareRange?: TimeShareRangeCapability
 }
 
-/** 数据源级能力声明，用于在请求前筛选流转候选源。 */
+/** 源级能力声明：路由、请求前筛选与宿主数据源实现共用这一份事实。 */
 export interface SourceCapabilities {
   footprint?: FootprintCapability
   instrumentTypes: ReadonlyArray<InstrumentType>
   bars?: BarCapability
   /** 源实际支持的 K 线聚合口径；缺省表示只支持 original。 */
   aggregations?: ReadonlyArray<BarAggregation>
-  /** 是否支持实时 K 线流。 */
-  liveBars?: boolean
   timeShare?: boolean
   timeShareRange?: TimeShareRangeCapability
   /** 期权数据能力；缺失表示该源不提供期权。 */
@@ -247,26 +245,19 @@ export interface DataSourceDescriptor {
   marketModels?: ReadonlyArray<MarketModel>
   /** 后端或本地 Provider 声明的源级能力。 */
   capabilities?: SourceCapabilities
-  /**
-   * 该源是否启用实时 K 线流。
-   *
-   * 由注册声明（HTTP 源）或 stream 实现（宿主注册源）派生，探测结果不参与；
-   * 缺失视为不提供。报价等其它通道不读这个字段。
-   */
-  liveBars?: boolean
 }
 
 /** 数据源探测状态。 */
 export type MarketDataSourceStatus = 'online' | 'offline' | 'degraded'
 
-/** 数据源探测结果；`capabilities` 是 Connector 的声明，只做展示与源列表。 */
+/** 数据源探测结果；`observedCapabilities` 是 Connector 上报的观测，只做展示与源列表。 */
 export interface SourceProbeResult {
   status: MarketDataSourceStatus
   checkedAt: number
   latencyMs?: number
   message?: string
-  /** Connector 上报的源级能力声明；不写回路由状态，取数也不依赖它。 */
-  capabilities?: SourceCapabilities
+  /** Connector 上报的源级能力观测；不写回声明，取数与路由都不依赖它。 */
+  observedCapabilities?: SourceCapabilities
   /** Connector 上报的市场模型；运行时注册进会话表。 */
   marketModels?: ReadonlyArray<MarketModel>
 }
@@ -424,8 +415,8 @@ export interface MarketDataProvider {
   readonly catalog?: InstrumentCatalog
   readonly bars?: BarDataSource
   readonly tradingCalendar?: TradingCalendarDataSource
-  /** 宿主自带的实时连接；HTTP Provider 不提供，由 `data/stream` 的 SSE 传输兜底。 */
-  readonly stream?: StreamTransportFactory
+  /** 宿主自带的实时通道；HTTP Provider 由 `createHttpSource` 装配。 */
+  readonly streams?: StreamTransports
   readonly timeShare?: TimeShareDataSource
   readonly timeShareRange?: TimeShareRangeDataSource
   readonly option?: OptionDataSource
@@ -472,8 +463,8 @@ export interface MarketDataSource
     search(query: InstrumentSearchQuery): Promise<ReadonlyArray<DataSourceInstrument>>
     resolve(id: string, signal: AbortSignal): Promise<DataSourceInstrument>
   }
-  /** 实时流由宿主提供同形状传输；缺失表示该来源没有实时能力。 */
-  readonly stream?: StreamTransportFactory
+  /** 实时通道由宿主按通道提供同形状传输；缺失的通道即不支持。 */
+  readonly streams?: StreamTransports
   /** K 线能力；纯期权源可以不提供。 */
   bars?: {
     fetch(request: HistoryRequest): Promise<HistoryPage>

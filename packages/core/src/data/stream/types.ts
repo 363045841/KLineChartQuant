@@ -117,6 +117,9 @@ export type StreamTransportFactory = (
   handlers: StreamTransportHandlers,
 ) => StreamTransport
 
+/** 源提供的实时通道映射；键就是通道，缺失即不支持，不再另设能力布尔位。 */
+export type StreamTransports = Partial<Record<StreamChannel, StreamTransportFactory>>
+
 /**
  * 宿主提供的文本事件流回调。
  *

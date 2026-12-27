@@ -4,6 +4,7 @@ import type {
   MarketDataSourceConfig,
   SourceCapabilities,
 } from '../provider/types.js'
+import type { StreamChannel } from '../stream/types.js'
 import type { ConnectorNetworkClient } from '../connector/types.js'
 
 /** 行情宿主可注入的外部能力；Connector 网络控制面由组合根装配。 */
@@ -49,8 +50,8 @@ export interface MarketProviderHealth {
   readonly connectionVersion: number
   readonly latencyMs?: number
   readonly message?: string
-  /** 最近一次探测得到的 Connector 能力声明；只做展示与源列表，不参与路由。 */
-  readonly capabilities?: SourceCapabilities
+  /** 最近一次探测得到的 Connector 能力观测；只做展示与源列表，不参与路由。 */
+  readonly observedCapabilities?: SourceCapabilities
   /** 最近一次探测得到的市场模型；运行时注册进会话表。 */
   readonly marketModels?: ReadonlyArray<import('../provider/types.js').MarketModel>
 }
@@ -58,4 +59,30 @@ export interface MarketProviderHealth {
 export interface MarketHealthOptions {
   readonly names?: ReadonlySet<string>
   readonly force?: boolean
+}
+
+/** Core 唯一的源目录视图；UI、Agent 与设置页共同消费这一份派生结果。 */
+export interface MarketSourceView {
+  readonly id: string
+  readonly displayName: string
+  readonly description?: string
+  /** 共用一个 Connector 的连接 ID。 */
+  readonly connectionId: string
+  readonly enabled: boolean
+  readonly priority: number
+  /** 是否存在品种目录。 */
+  readonly catalog: boolean
+  /** 是否参与品种搜索（目录存在且搜索策略启用）。 */
+  readonly searchable: boolean
+  readonly status: 'checking' | 'online' | 'offline' | 'degraded'
+  readonly latencyMs?: number
+  /** 展示用能力：探测观测优先、注册声明兜底，消费者不再自行拼接。 */
+  readonly capabilities?: SourceCapabilities
+  /** 已装配的实时通道；来自 Provider 结构，探测结果不参与。 */
+  readonly streams: ReadonlyArray<StreamChannel>
+  /** Agent 按取数能力筛选源时的判定；声明缺失时按已装配模块兜底。 */
+  readonly serves: {
+    readonly bars: boolean
+    readonly timeShare: boolean
+  }
 }

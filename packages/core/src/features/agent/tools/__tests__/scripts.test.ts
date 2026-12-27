@@ -3,7 +3,7 @@
  *
  * 领域行为由端口替身记录；这里只断言 schema、字段校验和工具对端口的调用形状。
  */
-import { Check } from 'typebox/value'
+import { compile } from '@earendil-works/pi-schema'
 import { describe, expect, it } from 'vitest'
 
 import type { ChartAgentScripts } from '../../types.js'
@@ -38,17 +38,15 @@ describe('script_reference_query', () => {
     const tool = createScriptReferenceQueryTool(createScripts())
     expect(tool.name).toBe('script_reference_query')
     expect(tool.effect).toBe('read')
-    const parameters = tool.parameters as {
-      properties: { topic: { anyOf: ReadonlyArray<{ const: string }> } }
-    }
-    expect(parameters.properties.topic.anyOf.map((item) => item.const)).toEqual([
-      ...SCRIPT_REFERENCE_TOPICS,
-    ])
+    expect(tool.parameters).toMatchObject({
+      properties: { topic: { enum: [...SCRIPT_REFERENCE_TOPICS] } },
+    })
+    const check = compile(tool.parameters).check
     for (const topic of SCRIPT_REFERENCE_TOPICS) {
-      expect(Check(tool.parameters, { topic })).toBe(true)
+      expect(check({ topic })).toBe(true)
     }
-    expect(Check(tool.parameters, { topic: 'missing' })).toBe(false)
-    expect(Check(tool.parameters, { topic: 'guide', extra: true })).toBe(false)
+    expect(check({ topic: 'missing' })).toBe(false)
+    expect(check({ topic: 'guide', extra: true })).toBe(false)
     expect(tool.description).toContain('guide (写作指南)')
     expect(tool.summarizeInput?.({ topic: 'guide' })).toBe('guide')
   })

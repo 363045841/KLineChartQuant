@@ -129,6 +129,7 @@
           class="control-button history-button"
           :aria-label="isFullscreen ? '退出全屏' : '全屏显示'"
           :aria-pressed="!!isFullscreen"
+          :disabled="!fullscreenSupported"
           @click="emit('toggleFullscreen')"
         >
           <IconTablerMinimize v-if="isFullscreen" class="history-button__icon" aria-hidden="true" />
@@ -168,7 +169,7 @@
   import { FOOTPRINT_SHAPE } from '@363045841yyt/klinechart-core'
   import type { ChartSettings } from '@363045841yyt/klinechart-core/config'
   import type { ChartController } from '@363045841yyt/klinechart-core/controllers'
-  import { supportedBarPeriods } from '@363045841yyt/klinechart-core/market-data'
+  import { KLineAdjustment } from '@363045841yyt/klinechart-core/market-data'
   import CommandTooltip from '@vue-src/components/commands/CommandTooltip.vue'
   import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
   import type { DropMenuGroup } from '@vue-src/components/common/menu/DropMenu.vue'
@@ -199,10 +200,14 @@
     IconSettings as IconTablerSettings,
   } from '@vue-src/icons/index.js'
   import { computed, ref } from 'vue'
-  import KLineAdjustmentDropdown, { type KLineAdjustment } from './KLineAdjustmentDropdown.vue'
+  import KLineAdjustmentDropdown from './KLineAdjustmentDropdown.vue'
   import KLineLevelDropdown from './KLineLevelDropdown.vue'
   import KLineShapeDropdown from './KLineShapeDropdown.vue'
   import { type KLineLevel } from './kLineLevel'
+  import {
+    resolveSupportedKLineAdjustments,
+    resolveSupportedKLineLevels,
+  } from './kLineOptions'
 
   export type { SymbolItem }
 
@@ -211,7 +216,7 @@
   const screenshotMenuGroups: ReadonlyArray<DropMenuGroup> = [
     {
       id: chartScreenshotLabels.capture,
-      label: chartScreenshotLabels.capture,
+      label: '导出',
       items: [
         {
           id: chartScreenshotActions.download,
@@ -309,6 +314,7 @@
       canUndoDrawing?: boolean
       canRedoDrawing?: boolean
       isFullscreen?: boolean
+      fullscreenSupported: boolean
       screenshotMessage?: string | null
       aggregationSources?: ReadonlyArray<AggregationSourceDefinition>
       enabledSourceNames?: ReadonlySet<string>
@@ -350,22 +356,13 @@
   const screenshotMenu = useMenuButton()
 
   /** 当前品种可展示的周期；undefined 表示尚未迁移能力模型。 */
-  const supportedKLineLevels = computed<ReadonlyArray<KLineLevel> | undefined>(() => {
-    const capabilities = props.symbolItem?.capabilities
-    if (!capabilities) return undefined
-    const periods = supportedBarPeriods({ instrument: capabilities }, undefined)
-    return [
-      ...(capabilities.timeShare ? (['timeshare'] as const) : []),
-      ...((capabilities.timeShareRange?.maxTradingDays ?? 0) >= 5
-        ? (['5daytimeshare'] as const)
-        : []),
-      ...periods,
-    ]
-  })
+  const supportedKLineLevels = computed<ReadonlyArray<KLineLevel> | undefined>(() =>
+    resolveSupportedKLineLevels(props.symbolItem),
+  )
 
   /** 当前品种可展示的复权方式；undefined 表示尚未迁移能力模型。 */
-  const supportedAdjustments = computed<ReadonlyArray<KLineAdjustment> | undefined>(
-    () => props.symbolItem?.capabilities?.bars?.adjustments,
+  const supportedAdjustments = computed<ReadonlyArray<KLineAdjustment> | undefined>(() =>
+    resolveSupportedKLineAdjustments(props.symbolItem),
   )
 
   // Symbol pool comes exclusively from props — driven by the controller's symbolCatalog.

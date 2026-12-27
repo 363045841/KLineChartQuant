@@ -1,5 +1,5 @@
 /** 指标实例工具：按名称与位置定位，内部实例 ID 不进入工具契约。 */
-import { type Static, Type } from 'typebox'
+import { int, map, obj, oneOf, opt, type Static, str, unknown } from '@earendil-works/pi-schema'
 
 import { ToolInputValidationError } from '../../../../foundation/agent/index.js'
 import {
@@ -15,68 +15,57 @@ import type {
 import type { ChartToolDefinition, ChartToolMetadata } from '../types.js'
 import { jsonResult, rejectUnusedFields, requireFields } from './helpers.js'
 
-const IndicatorInputs = Type.Record(Type.String(), Type.Unknown(), {
+const IndicatorInputs = map(unknown(), {
   description:
     'Input object declared by the indicator. add accepts a subset; update replaces the complete set.',
 })
 
-const IndicatorTarget = Type.Object(
-  {
-    indicator: Type.String({
-      minLength: 1,
-      description: 'Indicator name or id from indicators_list, for example MACD.',
+const IndicatorTarget = obj({
+  indicator: str({
+    minLength: 1,
+    description: 'Indicator name or id from indicators_list, for example MACD.',
+  }),
+  row: opt(
+    int({
+      minimum: 0,
+      description:
+        'Chart display row from indicators_list: 0 is the top row. The main chart can be at any row. Omit when only one instance matches.',
     }),
-    row: Type.Optional(
-      Type.Integer({
-        minimum: 0,
-        description:
-          'Chart display row from indicators_list: 0 is the top row. The main chart can be at any row. Omit when only one instance matches.',
-      }),
-    ),
-    order: Type.Optional(
-      Type.Integer({
-        minimum: 1,
-        description: '1-based position within the row. Omit when only one instance matches.',
-      }),
-    ),
-  },
-  { additionalProperties: false },
-)
+  ),
+  order: opt(
+    int({
+      minimum: 1,
+      description: '1-based position within the row. Omit when only one instance matches.',
+    }),
+  ),
+})
 
-const IndicatorsWriteParameters = Type.Object(
-  {
-    action: Type.Union([
-      Type.Literal('add'),
-      Type.Literal('update'),
-      Type.Literal('move'),
-      Type.Literal('remove'),
-    ]),
-    indicator: Type.Optional(
-      Type.String({
-        minLength: 1,
-        description: 'add only: exact indicator name or id, for example MACD.',
-      }),
-    ),
-    inputs: Type.Optional(IndicatorInputs),
-    placement: Type.Optional(
-      Type.Union([Type.Literal('main'), Type.Literal('sub')], {
-        description:
-          'add only: main overlays the price chart; sub gives the indicator its own pane.',
-      }),
-    ),
-    target: Type.Optional(IndicatorTarget),
-    targetRow: Type.Optional(
-      Type.Integer({
-        minimum: 0,
-        description:
-          'move only: destination display row, where 0 is the top row. The main chart can be at any row.',
-      }),
-    ),
-  },
-  { additionalProperties: false },
-)
+const IndicatorsWriteParameters = obj({
+  action: oneOf(['add', 'update', 'move', 'remove']),
+  indicator: opt(
+    str({
+      minLength: 1,
+      description: 'add only: exact indicator name or id, for example MACD.',
+    }),
+  ),
+  inputs: opt(IndicatorInputs),
+  placement: opt(
+    oneOf(['main', 'sub'], {
+      description:
+        'add only: main overlays the price chart; sub gives the indicator its own pane.',
+    }),
+  ),
+  target: opt(IndicatorTarget),
+  targetRow: opt(
+    int({
+      minimum: 0,
+      description:
+        'move only: destination display row, where 0 is the top row. The main chart can be at any row.',
+    }),
+  ),
+})
 
-/** 输入类型直接由 TypeBox schema 推导，避免接口与 schema 两份定义漂移。 */
+/** 输入类型直接由工具参数 schema 推导，避免接口与 schema 两份定义漂移。 */
 type IndicatorsWriteInput = Static<typeof IndicatorsWriteParameters>
 
 /** 各 action 接受的字段；扁平 schema 无法表达，因此分发前显式拒绝多余字段。 */
@@ -114,7 +103,7 @@ export function createIndicatorsListTool(
 ): ChartToolDefinition {
   return {
     ...INDICATORS_LIST_METADATA,
-    parameters: Type.Object({}, { additionalProperties: false }),
+    parameters: obj({}),
     async execute() {
       const items = indicators.list()
       return jsonResult({ indicators: items }, `Returned ${items.length} indicators.`)

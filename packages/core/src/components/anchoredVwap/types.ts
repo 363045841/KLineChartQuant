@@ -17,8 +17,8 @@
  * This module owns the **data model + math only**. Rendering belongs to the
  * `@klinechart-quant/core` Renderer/Scene layer (or a Vue/React adapter).
  *
- * The dispose-guard pattern follows
- * `createIndicatorSelectorController.ts`.
+ * The dispose-guard pattern follows standalone component controller
+ * conventions.
  */
 
 import type { ReadonlySignal } from '../../foundation/reactivity/index.js'
@@ -102,8 +102,8 @@ export interface ActiveAnchor {
 
 /**
  * Framework-agnostic controller — mirrors the shape of
- * `VolumeProfileController` and `IndicatorSelectorController` (signals for
- * state, plain functions for mutations, idempotent `dispose`).
+ * `VolumeProfileController` (signals for state, plain functions for
+ * mutations, idempotent `dispose`).
  *
  * Why this design:
  *  - Multi-anchor: every anchor tracks its own running sums so

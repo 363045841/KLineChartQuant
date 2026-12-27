@@ -13,8 +13,12 @@ export function useScriptEditorPanels(
   editorHost: () => HTMLElement | null,
   running: () => boolean,
   documentError: () => string | null,
+  compact: () => boolean,
 ) {
-  const expanded = ref(true)
+  /** compact 默认折叠空输出面板，为编辑区留出空间；有日志或错误时仍直接展开。 */
+  const expanded = ref(
+    !compact() || logs().length > 0 || documentError() !== null,
+  )
   const activePanel = ref<'output' | 'problems'>('output')
   const scrollPositions = { output: 0, problems: 0 }
   const height = ref(160)

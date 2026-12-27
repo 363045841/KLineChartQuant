@@ -179,14 +179,14 @@ describe('V1 provider 契约', () => {
     expect(registry.get(id)).toBe(provider)
   })
 
-  // 实时 K 线是注册声明，不从探测结果推导；历史源不声明。
+  // 实时通道由 Provider 结构声明，不从探测观测推导；历史源没有 bars 通道。
   it.each([
-    { id: DataSource.gotdx, liveBars: true },
-    { id: DataSource.binance, liveBars: true },
-    { id: DataSource.mt5, liveBars: true },
-    { id: DataSource.ths, liveBars: undefined },
-  ])('$id 的实时 K 线声明来自注册表', ({ id, liveBars }) => {
-    expect(registry.getRequired(id).source.liveBars).toBe(liveBars)
+    { id: DataSource.gotdx, streams: ['bars', 'quotes'] },
+    { id: DataSource.binance, streams: ['bars', 'quotes'] },
+    { id: DataSource.mt5, streams: ['bars', 'quotes'] },
+    { id: DataSource.ths, streams: ['quotes'] },
+  ])('$id 的实时通道来自注册声明', ({ id, streams }) => {
+    expect(Object.keys(registry.getRequired(id).streams ?? {})).toEqual(streams)
   })
 
   it.each(sources)('$id 通过 V1 probe 端点探测', async ({ id, provider, baseUrl }) => {

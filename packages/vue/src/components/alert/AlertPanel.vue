@@ -177,7 +177,7 @@
     controller: ChartController | null
     /** 品种远程搜索；工作台注入，保证任意品种可添加。 */
     searchSymbols: SymbolSearchFn<SymbolItem>
-    /** 已注册数据源，传给品种选择器展示源页签。 */
+    /** 已注册数据源，传给品种选择器展示 Navigator 来源页面。 */
     aggregationSources: ReadonlyArray<AggregationSourceDefinition>
     /** 已启用的搜索源名称。 */
     enabledSourceNames: ReadonlySet<string>

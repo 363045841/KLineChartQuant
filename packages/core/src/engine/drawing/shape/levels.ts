@@ -202,7 +202,6 @@ export function createLevelListCodec<TLevel extends DrawingLevel>(
     label: '档位',
     kind: 'levelList',
     tab: DRAWING_SETTING_TAB.params,
-    group: '档位',
     level: levelEditor(options),
   }
 

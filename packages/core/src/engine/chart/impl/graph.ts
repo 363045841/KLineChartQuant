@@ -456,7 +456,13 @@ export function createChartServices(input: ChartGraphInput) {
       host.scheduleDraw()
     },
   })
-  const paneProjection = new PaneProjection(layoutManager, kernel.pane)
+  const paneProjection = new PaneProjection(
+    layoutManager,
+    kernel.pane,
+    () => kernel.options.readonly.options.peek().bottomAxisHeight,
+    () => axisColumns.left.peek(),
+    () => axisColumns.right.peek(),
+  )
   const runtimeProjection: RuntimeProjectionCoordinator = new RuntimeProjectionCoordinator({
     synchronizeAxes: () => {
       const declarations = collectAxes()

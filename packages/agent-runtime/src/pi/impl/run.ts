@@ -6,14 +6,19 @@ import {
   type Conversation,
   ConversationBusy,
   defineExtension,
+  GenerationTask,
   type Harness,
+  hook,
   type Registry,
   type Submission,
   type SubmissionDraft,
+  type Tx,
 } from '@earendil-works/pi-durable'
 import { AgentRuntimeError } from '../../contracts/errors.js'
 import { KQ_USER_ENTRY_KIND } from '../../contracts/ui.js'
 import type { AgentRunPlan, RuntimeToolDefinition } from '../types.js'
+import { createModeSection } from './mode-section.js'
+import { injectTurnContext } from './turn-context.js'
 
 /** 官方运行时句柄：Harness、模型集合与工具 Registry 由宿主打开一次。 */
 export interface DurableExecution {
@@ -35,7 +40,7 @@ export interface AgentRunInput {
 /** 继续运行的宿主输入：官方 continue 不携带用户正文。 */
 export type AgentContinueInput = Omit<AgentRunInput, 'prompt'>
 /**
- * 按运行计划配置会话：注册工具扩展、写入模型与系统提示词。
+ * 按运行计划配置会话：注册会话扩展（工具与运行模式 section）、写入模型与系统提示词。
  * @param execution 官方运行时句柄。
  * @param conversation 目标会话。
  * @param plan 本次运行计划。
@@ -66,43 +71,70 @@ async function configureConversation(
       provider.streamSimple(plan.model, streamContext, { ...options, ...plan.streamOptions }),
   })
   const extension = defineExtension({
-    name: `kq.tools.${conversation.id}`,
-    tools: plan.tools.map((definition: RuntimeToolDefinition) => ({
-      name: definition.name,
-      description: definition.description,
-      parameters: definition.parameters,
-      executionMode: definition.executionMode,
-      // 中断后的工具不自动重放，避免改动图表状态被重复执行。
-      replay: 'unsafe' as const,
-      execute: async (args, api, context) => {
-        const presentation = {
-          label: definition.label,
-          ...(definition.presentation === undefined
-            ? {}
-            : { presentation: definition.presentation }),
-          inputSummary: definition.summarizeInput?.(args) ?? '',
-        }
-        await api.details(presentation, context)
-        const result = await definition.execute(args, {
-          sessionId: run.sessionId,
-          runId: run.runId,
-          toolCallId: api.callId,
-          signal: context.abortSignal ?? new AbortController().signal,
-          progress: (progress) => api.output(progress.label),
-        })
-        return {
-          output: [{ type: 'text' as const, text: result.content }],
-          details: {
-            ...presentation,
-            summary: result.summary,
-            ...(result.evidence === undefined ? {} : { evidence: result.evidence }),
-            ...(result.citations === undefined ? {} : { citations: [...result.citations] }),
-            ...(result.failure === undefined ? {} : { failure: result.failure }),
-          },
-          isError: result.failure !== undefined,
-        }
-      },
-    })),
+    name: `kq.agent.${conversation.id}`,
+    sections: [createModeSection(plan.mode)],
+    hooks: [
+      hook(GenerationTask, {
+        beforeRequest(request) {
+          const messages = injectTurnContext(request.messages, plan.turnContext)
+          return messages === undefined ? undefined : { messages }
+        },
+      }),
+    ],
+    tools: plan.tools.map((definition: RuntimeToolDefinition) => {
+      const cancel = definition.cancel
+      return {
+        name: definition.name,
+        description: definition.description,
+        parameters: definition.parameters,
+        executionMode: definition.executionMode,
+        // 中断后的工具不自动重放，避免改动图表状态被重复执行。
+        replay: 'unsafe' as const,
+        execute: async (args, api, context) => {
+          const presentation = {
+            label: definition.label,
+            ...(definition.presentation === undefined
+              ? {}
+              : { presentation: definition.presentation }),
+            inputSummary: definition.summarizeInput?.(args) ?? '',
+          }
+          await api.details(presentation, context)
+          const result = await definition.execute(args, {
+            sessionId: run.sessionId,
+            runId: run.runId,
+            toolCallId: api.callId,
+            signal: context.abortSignal ?? new AbortController().signal,
+            progress: (progress) => api.output(progress.label),
+            readSignal: (token, key) => api.readSignal(token, key, context),
+            deliverSignal: (token, key, value) =>
+              execution.harness.signal(api.taskId, token, key, value, BACKGROUND_CONTEXT),
+          })
+          if ('kind' in result) return result
+          return {
+            output: [{ type: 'text' as const, text: result.content }],
+            details: {
+              ...presentation,
+              summary: result.summary,
+              ...(result.evidence === undefined ? {} : { evidence: result.evidence }),
+              ...(result.citations === undefined ? {} : { citations: [...result.citations] }),
+              ...(result.failure === undefined ? {} : { failure: result.failure }),
+            },
+            isError: result.failure !== undefined,
+          }
+        },
+        ...(cancel === undefined
+          ? {}
+          : {
+              cancel: async (args: unknown, api: { callId: string }) => {
+                await cancel(args, {
+                  sessionId: run.sessionId,
+                  runId: run.runId,
+                  toolCallId: api.callId,
+                })
+              },
+            }),
+      }
+    }),
   })
   execution.registry.install(extension)
   await conversation.configure(
@@ -118,6 +150,21 @@ async function configureConversation(
   )
 }
 
+/** 把「会话忙」翻译成运行时错误，其余错误原样抛出。 */
+function reportAgentBusy(error: unknown): never {
+  if (error instanceof ConversationBusy) {
+    throw new AgentRuntimeError(
+      AGENT_RUNTIME_ERROR_CODES.RUN_ACTIVE,
+      'The Agent session is still running.',
+      {
+        retryable: true,
+        cause: error,
+      },
+    )
+  }
+  throw error
+}
+
 /**
  * 提交官方 submission，并把「会话忙」翻译成运行时错误。
  * @param conversation 目标会话。
@@ -131,27 +178,19 @@ async function submitOrReportBusy(
   try {
     return await conversation.submit(draft, BACKGROUND_CONTEXT)
   } catch (error) {
-    if (error instanceof ConversationBusy) {
-      throw new AgentRuntimeError(
-        AGENT_RUNTIME_ERROR_CODES.RUN_ACTIVE,
-        'The Agent session is still running.',
-        {
-          retryable: true,
-          cause: error,
-        },
-      )
-    }
-    throw error
+    return reportAgentBusy(error)
   }
 }
 
 /**
  * 安装扩展、写入模型与提示词，然后提交用户输入。
+ * `beforeAdmit` 与入队在同一个事务提交中落盘，失败时标题等状态一并回滚。
  * 提交失败（会话忙、模型缺失）直接抛出；运行结果由官方 `pi.live` 与条目记录表达。
  * @param execution 官方运行时句柄。
  * @param conversation 目标会话。
  * @param plan 本次运行计划。
  * @param input 运行标识、会话标识与用户输入。
+ * @param beforeAdmit 可选事务内写入，在官方入队前执行。
  * @returns 官方提交句柄，调用方可用它等待运行结算。
  */
 export async function submitAgentRun(
@@ -159,18 +198,32 @@ export async function submitAgentRun(
   conversation: Conversation,
   plan: AgentRunPlan,
   input: AgentRunInput,
+  beforeAdmit?: (tx: Tx) => Promise<void>,
 ): Promise<Submission> {
   await configureConversation(execution, conversation, plan, input)
-  return submitOrReportBusy(conversation, {
-    type: 'input',
-    // 易变上下文只追加在本轮用户消息里，系统提示词保持会话内稳定。
-    content:
-      plan.turnContext === undefined ? input.prompt : `${plan.turnContext}\n\n${input.prompt}`,
-    requestId: input.runId,
-    whenBusy: 'reject',
-    // 模型看到完整输入，界面与重试只使用 data.prompt 里的原文。
-    entry: { kind: KQ_USER_ENTRY_KIND, data: { prompt: input.prompt } },
-  })
+  try {
+    const submissionId = await execution.harness.commit(async (tx) => {
+      await beforeAdmit?.(tx)
+      return conversation.admit(tx, {
+        type: 'input',
+        // 易变上下文由扩展的 beforeRequest hook 注入本次请求，会话历史只保留用户原文。
+        content: input.prompt,
+        requestId: input.runId,
+        whenBusy: 'reject',
+        entry: { kind: KQ_USER_ENTRY_KIND, data: { prompt: input.prompt } },
+      })
+    }, BACKGROUND_CONTEXT)
+    const submission = await execution.harness.submission(submissionId, BACKGROUND_CONTEXT)
+    if (!submission) {
+      throw new AgentRuntimeError(
+        AGENT_RUNTIME_ERROR_CODES.INTERNAL_ERROR,
+        'The Agent submission could not be read after admission.',
+      )
+    }
+    return submission
+  } catch (error) {
+    return reportAgentBusy(error)
+  }
 }
 
 /**

@@ -35,6 +35,7 @@ const EMPTY_PROVIDER_SNAPSHOT: ProviderSnapshot = {
   revision: 0,
   providers: [],
   selectedModel: null,
+  titleModel: { kind: 'session' },
 }
 
 /** Provider 写命令不在夹具范围内：显式失败，提示改用真实宿主测试。 */
@@ -200,6 +201,10 @@ export class FakeAgentBridge implements AgentClient {
 
   setReasoningEffort(): Promise<ProviderSnapshot> {
     return unsupportedProviderCommand('setReasoningEffort')
+  }
+
+  selectTitleModel(): Promise<ProviderSnapshot> {
+    return unsupportedProviderCommand('selectTitleModel')
   }
 
   async readWebSearchProvider(): Promise<WebSearchProviderSnapshot> {

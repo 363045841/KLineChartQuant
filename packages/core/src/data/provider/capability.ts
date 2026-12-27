@@ -14,6 +14,7 @@ import type {
   SourceCapabilityQuery,
 } from './types.js'
 import { BAR_AGGREGATIONS, isFilterableInstrumentType } from './types.js'
+import type { StreamChannel, StreamTransports } from '../stream/types.js'
 
 /** 声明判定的三态结果；`unknown` 表示没有声明，而不是“不支持”。 */
 export type CapabilityVerdict = 'yes' | 'no' | 'unknown'
@@ -141,9 +142,12 @@ export function supportsTradingCalendar(view: CapabilityView): boolean {
   return view.instrument?.tradingCalendar === true
 }
 
-/** 源级实时能力：用于展示与源列表，不参与取数判定。 */
-export function supportsLiveBars(view: CapabilityView): boolean {
-  return view.source?.liveBars === true
+/** 源是否提供指定实时通道：由已装配的传输映射直接决定。 */
+export function supportsStreamChannel(
+  streams: StreamTransports | undefined,
+  channel: StreamChannel,
+): boolean {
+  return streams?.[channel] !== undefined
 }
 
 /** 源级分时能力：用于展示与源列表，不参与取数判定。 */

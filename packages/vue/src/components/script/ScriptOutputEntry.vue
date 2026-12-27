@@ -26,5 +26,4 @@
   .script-output__entry[data-level='error'] .script-output__message, .script-output__entry[data-level='error'] .script-output__level { color: var(--klc-color-performance-negative); }
   .script-output__entry[data-level='warn'] .script-output__level { color: var(--klc-brand-accent-text); }
   .script-output__message { white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
-  @media (max-width: 480px) { .script-output__entry { grid-template-columns: 5ch 5ch minmax(0, 1fr); } .script-output__entry time { display: none; } }
 </style>

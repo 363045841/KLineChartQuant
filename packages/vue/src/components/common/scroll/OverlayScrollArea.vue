@@ -53,13 +53,17 @@
 <style scoped>
   .overlay-scroll-area {
     position: relative;
+    display: flex;
+    flex-direction: column;
     min-width: 0;
     min-height: 0;
     overflow: hidden;
   }
 
+  /* 视口填满被约束的滚动区：父级有确定高度或只给出 max-height 时都能正确收缩滚动。 */
   .overlay-scroll-area__viewport {
-    height: 100%;
+    flex: 1 1 auto;
+    min-height: 0;
     overflow-y: auto;
     scrollbar-width: none;
     scrollbar-gutter: auto;

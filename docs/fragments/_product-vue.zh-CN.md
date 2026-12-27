@@ -72,7 +72,6 @@ const instrument: DataSourceInstrument = {
   timezone: 'UTC',
   capabilities: {
     bars: { periods: [KLinePeriod.Min1, KLinePeriod.Daily], adjustments: [KLineAdjustment.None] },
-    liveBars: true,
   },
 }
 
@@ -82,7 +81,6 @@ const source: MarketDataSource = {
   capabilities: {
     instrumentTypes: [InstrumentType.Crypto],
     bars: { periods: [KLinePeriod.Min1, KLinePeriod.Daily], adjustments: [KLineAdjustment.None] },
-    liveBars: true,
   },
   instruments: {
     // 支撑品种搜索与切换。
@@ -107,8 +105,11 @@ const source: MarketDataSource = {
       })
       return { bars: page.bars, olderData: page.olderData }
     },
-    // 可选实时流：返回一次性传输，连接与重连由图表统一管理。
-    stream(request, handlers): StreamTransport {
+  },
+  // 可选实时通道：键就是通道，缺失即不支持。
+  streams: {
+    // 一次性 bars 通道传输，连接与重连由图表统一管理。
+    bars(request, handlers): StreamTransport {
       let seq = 0
       const socket = api.subscribeBars(request.instrumentIds, request.period, {
         onBar: (instrumentId, bar, state) =>
@@ -173,9 +174,9 @@ const instrument = { source: 'binance', id: 'BTCUSDT' }
 
 - `bars.fetch` 返回 `{ bars, olderData }`。K 线为 UTC 毫秒 OHLCV，按时间升序；`beforeTimestamp` 为排他上界，`limit` 为请求页大小。
 - `olderData` 只能是 `available`、`exhausted` 或 `unknown`，必须显式声明；不能用空数组表示“没有更多历史”。
-- `stream(request, handlers)` 提供一次性传输：`open` / `close` 与 `onOpen` / `onFrame` / `onClose`；连接、重连与存活判断由图表统一管理，数据源不实现重连。
+- `streams.bars(request, handlers)` 提供一次性 bars 通道传输：`open` / `close` 与 `onOpen` / `onFrame` / `onClose`；连接、重连与存活判断由图表统一管理，数据源不实现重连。
 - 帧协议固定为 V1.1：`hello / snapshot / bar / quote / status / ping / error`，统一信封 `{ type, seq, ts }`；增量帧自带 `state: 'forming' | 'closed'`，不再依赖成对到达。
-- 源级 `liveBars` 由 `stream` 实现派生；单个品种可以声明 `liveBars: false`。
+- 实时 K 线能力由 `streams.bars` 是否存在决定，`capabilities` 不再重复声明实时能力。
 - `instrument` 与 `period` 是受控属性，修改即切换序列。
 - 宿主生命周期归应用所有：`unregister()` 注销单个来源，`host.dispose()` 释放全部资源；卸载工作台不会销毁宿主。
 - 本地开发没有后端时，注册内置 mock：`host.registerDataSource(createMockDataSource())`（MOCK）。默认宿主已内置该来源，不要重复注册。

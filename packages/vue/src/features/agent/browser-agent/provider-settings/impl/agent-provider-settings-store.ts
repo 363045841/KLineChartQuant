@@ -14,6 +14,7 @@ import type {
   ProviderConnectionInput,
   ProviderReasoningEffort,
   ProviderSnapshot,
+  TitleModelSelection,
 } from '../../../agent-contracts.js'
 import { toAgentErrorView } from '../../../agent-error-view.js'
 import {
@@ -26,7 +27,7 @@ import {
 
 /** 创建 Provider 设置的初始错误槽：每个操作域独立。 */
 function emptyErrors(): ProviderSettingsErrors {
-  return { snapshot: null, provider: null, connection: null, models: null }
+  return { snapshot: null, provider: null, connection: null, models: null, titleModel: null }
 }
 
 /** 管理单个 Agent Workspace 的 Provider 快照、目录与命令状态。 */
@@ -38,6 +39,9 @@ function setupAgentProviderSettingsStore() {
   const errors = reactive<ProviderSettingsErrors>(emptyErrors())
   const providers = computed(() => snapshot.value?.providers ?? [])
   const selectedModel = computed(() => snapshot.value?.selectedModel ?? null)
+  const titleModel = computed<TitleModelSelection | null>(
+    () => snapshot.value?.titleModel ?? null,
+  )
   const ready = computed(() => {
     const selection = selectedModel.value
     if (!selection) return false
@@ -218,6 +222,11 @@ function setupAgentProviderSettingsStore() {
     return Boolean(await write('models', (api) => api.setReasoningEffort(effort)))
   }
 
+  /** 更新会话标题总结模型选择。 */
+  async function selectTitleModel(selection: TitleModelSelection): Promise<boolean> {
+    return Boolean(await write('titleModel', (api) => api.selectTitleModel(selection)))
+  }
+
   return {
     snapshot,
     catalogStates,
@@ -226,6 +235,7 @@ function setupAgentProviderSettingsStore() {
     errors,
     providers,
     selectedModel,
+    titleModel,
     ready,
     bindAdmin,
     load,
@@ -237,6 +247,7 @@ function setupAgentProviderSettingsStore() {
     saveConnection,
     selectModel,
     setReasoningEffort,
+    selectTitleModel,
     clearError,
   }
 }

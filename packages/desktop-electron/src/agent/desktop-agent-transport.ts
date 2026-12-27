@@ -1,7 +1,7 @@
 /**
- * 桌面端 Agent 传输：页面消息经 preload 桥送进主进程宿主，替代网页版的 SharedWorker。
+ * 桌面端 Agent 传输：页面消息经 preload 桥送进主进程宿主，替代网页版的 Worker 传输。
  *
- * 与 `shared-worker-transport.ts` 实现同一个端口契约：传输只负责搬运消息，
+ * 与 `worker-transport.ts` 实现同一个端口契约：传输只负责搬运消息，
  * 语义、重试与状态都在宿主或客户端。
  */
 import {

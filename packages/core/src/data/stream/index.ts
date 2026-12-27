@@ -23,5 +23,6 @@ export type {
   StreamTransport,
   StreamTransportFactory,
   StreamTransportHandlers,
+  StreamTransports,
 } from './types.js'
 export { STREAM_ERROR_CODES } from './types.js'

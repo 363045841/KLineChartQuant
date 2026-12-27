@@ -38,7 +38,7 @@ A lightweight financial K-line charting library focused on quantitative trading 
 
 [![nightly](https://img.shields.io/badge/Nightly-desktop-black?style=flat&logo=github)](https://github.com/363045841/KLineChartQuant/releases/tag/nightly)
 
-Desktop installers — Windows (NSIS), Linux (AppImage), macOS 13+ (x64 / arm64) — are rebuilt every night from the latest `main` and published as a rolling pre-release. They are unsigned and not notarized: use them for testing, not production.
+Desktop installers — Windows (NSIS), Linux (AppImage), macOS 13+ (x64 / arm64) — and an Android APK are rebuilt every night from the latest `main` and published as a rolling pre-release. Desktop installers are unsigned and not notarized; the Android APK is signed and uses a separate package ID so it can coexist with the stable app. Use them for testing, not production.
 
 [Latest nightly](https://github.com/363045841/KLineChartQuant/releases/tag/nightly) · [Build workflow](https://github.com/363045841/KLineChartQuant/actions/workflows/nightly.yml)
 
@@ -117,7 +117,7 @@ flowchart TB
     end
 
     subgraph threads["Threads / Workers"]
-        AgentW["Agent SharedWorker<br/>agent-host.worker · one per origin"]
+        AgentW["Agent Worker<br/>agent-host.worker · SharedWorker / DedicatedWorker"]
         CalcW["Script calculation Worker pool<br/>Web Worker / worker_threads · QuickJS"]
         CompW["Compiler Worker<br/>compiler.worker"]
     end
@@ -182,12 +182,11 @@ flowchart TB
   and option data (`option-data`: chain / metrics / IV history, no K-lines).
 - **Plugin subsystem** — PluginHost / HookSystem / EventBus / RendererPluginManager;
   indicators and drawing tools plug in as Scene Layers.
-- **Workers** — the Agent lives in a browser-only `SharedWorker` (one per origin; settings and
-  sessions in IndexedDB). Script indicators run in a script Worker pool (Web Worker in the browser,
+- **Workers** — the Agent lives in a browser Worker: a `SharedWorker` when available (one per origin), falling back to a page-owned `DedicatedWorker` in hosts such as mobile WebView (settings and sessions in IndexedDB). Script indicators run in a script Worker pool (Web Worker in the browser,
   `worker_threads` in Node) with a separate compiler Worker. **Alerts have no dedicated worker**:
   `AlertService` consumes the shared `CalculationHub`; script-defined alerts execute on the script
   Worker pool through that hub.
-- **Agent Native** — the panel talks to the SharedWorker host over a MessagePort and invokes the
+- **Agent Native** — the panel talks to the Agent host worker over a MessagePort (or equivalent worker channel) and invokes the
   core's tool catalog through the same domain primitives the UI uses; no state bridge.
 
 </details>
@@ -515,7 +514,6 @@ const instrument: DataSourceInstrument = {
   timezone: 'UTC',
   capabilities: {
     bars: { periods: [KLinePeriod.Min1, KLinePeriod.Daily], adjustments: [KLineAdjustment.None] },
-    liveBars: true,
   },
 }
 
@@ -525,7 +523,6 @@ const source: MarketDataSource = {
   capabilities: {
     instrumentTypes: [InstrumentType.Crypto],
     bars: { periods: [KLinePeriod.Min1, KLinePeriod.Daily], adjustments: [KLineAdjustment.None] },
-    liveBars: true,
   },
   instruments: {
     // Powers the symbol picker and instrument switching.
@@ -550,8 +547,11 @@ const source: MarketDataSource = {
       })
       return { bars: page.bars, olderData: page.olderData }
     },
-    // Optional live stream: a one-shot transport; the chart owns connect and reconnect.
-    stream(request, handlers): StreamTransport {
+  },
+  // Optional live channels: each key is a channel; a missing key means unsupported.
+  streams: {
+    // A one-shot transport; the chart owns connect and reconnect.
+    bars(request, handlers): StreamTransport {
       let seq = 0
       const socket = api.subscribeBars(request.instrumentIds, request.period, {
         onBar: (instrumentId, bar, state) =>
@@ -616,9 +616,9 @@ const instrument = { source: 'binance', id: 'BTCUSDT' }
 
 - `bars.fetch` returns `{ bars, olderData }`. Bars are UTC-millisecond OHLCV entries in ascending order; `beforeTimestamp` is an exclusive bound and `limit` is the requested page size.
 - `olderData` is `available`, `exhausted`, or `unknown`. Declare it explicitly — an empty array is not a substitute for “no more history”.
-- `stream(request, handlers)` is a one-shot transport: `open` / `close` plus `onOpen` / `onFrame` / `onClose`. The chart owns connect, reconnect and liveness; the source never implements retry.
+- `streams.bars(request, handlers)` is a one-shot transport: `open` / `close` plus `onOpen` / `onFrame` / `onClose`. The chart owns connect, reconnect and liveness; the source never implements retry.
 - Frames follow V1.1: `hello / snapshot / bar / quote / status / ping / error`, one envelope `{ type, seq, ts }`; delta frames carry `state: 'forming' | 'closed'` and never rely on paired arrival.
-- A source-level `liveBars` flag derives from `stream`; an individual instrument may declare `liveBars: false`.
+- Live K-line capability is determined by whether `streams.bars` exists; `capabilities` does not repeat it.
 - `instrument` and `period` are controlled props: change them to switch the series.
 - The host belongs to your app. `unregister()` removes one source and `host.dispose()` releases everything; unmounting the workbench does not dispose the host.
 - For local development without a backend, register the built-in mock instead: `host.registerDataSource(createMockDataSource())` (MOCK). The default context already contains it, so do not register it twice.

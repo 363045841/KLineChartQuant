@@ -6,6 +6,7 @@ import { createModels, createProvider } from '@earendil-works/pi-ai'
 import type { RuntimeSupport } from '../application/types.js'
 import { AgentRuntimeError, toAgentRuntimeError } from '../contracts/errors.js'
 import type { AgentRunContext } from '../contracts/ui.js'
+import { assistantMessageText } from '../pi/impl/message-text.js'
 import type { AgentRunPlan } from '../pi/types.js'
 import { emitProviderDiagnostic } from './diagnostics.js'
 import { providerFailureError } from './failure.js'
@@ -25,6 +26,7 @@ import { getProviderApiProtocolAdapter } from './protocol.js'
 import type {
   OpenAiCompatibleProviderSettings,
   OpenAiCompatibleRuntimeOptions,
+  OpenAiCompatibleTextCompletionInput,
   ProviderDiagnostic,
   ProviderModelsInput,
   ProviderRuntime,
@@ -120,8 +122,9 @@ function formatReferenceTime(timestamp: number): string {
 /**
  * 构造会话内稳定的系统提示词。
  *
- * 时间、图表选择等每轮变化的内容一律不进入这里；它们由 {@link createTurnContext}
- * 拼进本轮用户消息，保证 tools + system 前缀跨 run 逐字节一致。
+ * 时间、图表选择、运行模式等每轮变化的内容一律不进入这里：时间与图表上下文由
+ * {@link createTurnContext} 拼进本轮用户消息，运行模式由 Pi 原生 PromptSection 追加，
+ * 保证 tools + system 前缀跨 run 逐字节一致。
  */
 function createSystemPrompt(hasTools: boolean, hasWebSearch: boolean): string {
   const base = 'You are the KLineChartQuant financial analysis Agent.'
@@ -131,7 +134,7 @@ function createSystemPrompt(hasTools: boolean, hasWebSearch: boolean): string {
   const citationInstruction = hasWebSearch
     ? ' When using web_search evidence, cite each supporting claim immediately after the claim. Copy a citation marker exactly from the citationExamples returned by web_search.'
     : ''
-  return `${base} When the user message includes chart context, it is authoritative UI context: do not use tools to rediscover the current symbol or selected time range; use tools only for chart evidence that is not in the user message. When it includes selected-kline-bars, that is the complete OHLCV data for the selected range; analyze it directly and do not call market_bars_query for that range.${citationInstruction} Plan and Build modes exist. In Plan mode state-changing tools are rejected; investigate, then propose the exact change and let the user switch to Build mode. In Build mode apply changes deliberately, and never claim a change you did not make. When a tool result reports { "status": "ambiguous" }, never guess: call ask_user with one option per returned candidate, wait for the user to choose, then retry the original tool with the chosen candidate's routing fields.`
+  return `${base} When the user message includes chart context, it is authoritative UI context: do not use tools to rediscover the current symbol or selected time range; use tools only for chart evidence that is not in the user message. When it includes selected-kline-bars, that is the complete OHLCV data for the selected range; analyze it directly and do not call market_bars_query for that range.${citationInstruction} When a tool result reports { "status": "ambiguous" }, never guess: call ask_user with one option per returned candidate, wait for the user to choose, then retry the original tool with the chosen candidate's routing fields.`
 }
 
 /** 渲染本轮用户消息前的易变上下文；只追加在历史之后，不改系统提示词。 */
@@ -142,12 +145,18 @@ function createTurnContext(context: AgentRunContext | undefined, referenceTime: 
   return lines.join('\n')
 }
 
-/** OpenAI-compatible 运行时支持：运行计划与远端模型目录。 */
+/** OpenAI-compatible 运行时支持：运行计划、远端模型目录与单次文本补全。 */
 export interface OpenAiCompatibleRuntimeSupport extends RuntimeSupport {
   /** 读取远端模型目录；不缓存，每次调用都现取。 */
   catalog: {
     listModels(input: ProviderModelsInput): Promise<ReturnType<typeof providerModelView>[]>
   }
+  /**
+   * 使用显式模型设置与凭据执行一次非会话文本补全。
+   * @param input 目标模型、凭据与提示词。
+   * @returns 正常结束时的文本内容；模型返回错误或中止时返回 undefined。
+   */
+  completeText(input: OpenAiCompatibleTextCompletionInput): Promise<string | undefined>
 }
 
 /** 创建 OpenAI-compatible Provider 的运行时支持对象。 */
@@ -227,24 +236,12 @@ export function createOpenAiCompatibleRuntimeSupport(
   }
 
   /**
-   * 基于已选模型设置构造 Pi 的单次流式运行计划。
-   * @param run 本次运行的会话、提示词、权限与界面上下文。
-   * @returns 含模型、工具、流参数与系统提示词的运行计划。
+   * 用显式模型设置构造一次 Pi 运行时（模型、模型集合与流参数）。
+   * @param settings Provider 连接与模型设置。
+   * @param apiKey Provider API Key。
+   * @returns 可直接调用 `completeSimple` 的模型运行时。
    */
-  async function createPlan(
-    run: Parameters<RuntimeSupport['createPlan']>[0],
-  ): Promise<AgentRunPlan> {
-    const [apiKey, settings] = await Promise.all([
-      options.credentials.read(),
-      options.settings.read(),
-    ])
-    if (!apiKey || !settings) {
-      throw new AgentRuntimeError(
-        AGENT_RUNTIME_ERROR_CODES.PROVIDER_NOT_CONFIGURED,
-        'Configure an Agent-compatible model before starting a run.',
-        { recommendedAction: 'Open Provider settings and choose a model.' },
-      )
-    }
+  function createModelRuntime(settings: OpenAiCompatibleProviderSettings, apiKey: string) {
     const selected = toCatalogModel(settings)
     const adapter = getProviderApiProtocolAdapter(settings.protocol)
     const model = adapter.createModel(settings.baseUrl, selected)
@@ -273,19 +270,71 @@ export function createOpenAiCompatibleRuntimeSupport(
       now,
       ...(options.diagnostics === undefined ? {} : { diagnostics: options.diagnostics }),
     })
-    // 工具表由会话配置与设置文档决定，与运行模式无关；模式只在执行期 gate 写工具。
-    const tools = (await options.tools?.(run)) ?? []
     return {
       models,
       model,
-      tools,
-      reasoningEffort: settings.reasoningEffort,
       streamOptions: adapter.streamOptions({
         fetch: streamFetch,
         timeoutMs,
         maxRetries,
         maxRetryDelayMs,
       }),
+    }
+  }
+
+  /**
+   * 使用显式模型设置执行一次非会话文本补全。
+   * @param input 目标模型、凭据与提示词。
+   * @returns 正常结束时的文本内容；模型返回错误或中止时返回 undefined。
+   */
+  async function completeText(
+    input: OpenAiCompatibleTextCompletionInput,
+  ): Promise<string | undefined> {
+    const runtime = createModelRuntime(input.settings, input.apiKey)
+    const message = await runtime.models.completeSimple(
+      runtime.model,
+      {
+        systemPrompt: input.systemPrompt,
+        messages: [{ role: 'user', content: input.prompt, timestamp: now() }],
+      },
+      {
+        ...runtime.streamOptions,
+        ...(input.temperature === undefined ? {} : { temperature: input.temperature }),
+        ...(input.maxTokens === undefined ? {} : { maxTokens: input.maxTokens }),
+      },
+    )
+    return assistantMessageText(message)
+  }
+
+  /**
+   * 基于已选模型设置构造 Pi 的单次流式运行计划。
+   * @param run 本次运行的会话、提示词、权限与界面上下文。
+   * @returns 含模型、工具、流参数与系统提示词的运行计划。
+   */
+  async function createPlan(
+    run: Parameters<RuntimeSupport['createPlan']>[0],
+  ): Promise<AgentRunPlan> {
+    const [apiKey, settings] = await Promise.all([
+      options.credentials.read(),
+      options.settings.read(),
+    ])
+    if (!apiKey || !settings) {
+      throw new AgentRuntimeError(
+        AGENT_RUNTIME_ERROR_CODES.PROVIDER_NOT_CONFIGURED,
+        'Configure an Agent-compatible model before starting a run.',
+        { recommendedAction: 'Open Provider settings and choose a model.' },
+      )
+    }
+    const { models, model, streamOptions } = createModelRuntime(settings, apiKey)
+    // 工具表由会话配置与设置文档决定，与运行模式无关；模式只在执行期 gate 写工具。
+    const tools = (await options.tools?.(run)) ?? []
+    return {
+      models,
+      model,
+      tools,
+      mode: run.mode,
+      reasoningEffort: settings.reasoningEffort,
+      streamOptions,
       systemPrompt: createSystemPrompt(
         tools.length > 0,
         tools.some((tool) => tool.name === 'web_search'),
@@ -296,6 +345,13 @@ export function createOpenAiCompatibleRuntimeSupport(
 
   return {
     catalog: { listModels },
+    completeText: async (input) => {
+      try {
+        return await completeText(input)
+      } catch (error) {
+        throw toAgentRuntimeError(error)
+      }
+    },
     createPlan: async (context) => {
       try {
         return await createPlan(context)

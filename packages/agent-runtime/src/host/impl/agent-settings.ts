@@ -1,7 +1,7 @@
 /**
  * 宿主设置文档的唯一实现：当前版本文档校验、只读投影与原子写入。
  *
- * 文档只存在于宿主（SharedWorker）的内存与 IndexedDB/文件：提供商配置、模型、
+ * 文档只存在于宿主（Worker）的内存与 IndexedDB/文件：提供商配置、模型、
  * 工具禁用集合、搜索来源与凭据都不经过页面。读到的永远是本模块产出的投影，而不是可变文档。
  */
 
@@ -16,6 +16,7 @@ import {
   type ProviderModelView,
   type ProviderReasoningEffort,
   type ProviderSnapshot,
+  type TitleModelSelection,
 } from '../../contracts/provider.js'
 import {
   isWebSearchProviderUsable,
@@ -39,8 +40,8 @@ import type {
   AgentSettingsStorage,
 } from '../settings.js'
 
-/** 当前设置文档版本；只接受当前版本与唯一一条 v7 迁移，结构变化时递增。 */
-const AGENT_SETTINGS_VERSION = 8
+/** 当前设置文档版本；只接受当前版本与 v7 → v8 → v9 迁移链，结构变化时递增。 */
+const AGENT_SETTINGS_VERSION = 9
 
 /** 新装用户的空文档。 */
 export function createEmptyAgentSettingsDocument(): AgentSettingsDocument {
@@ -48,6 +49,7 @@ export function createEmptyAgentSettingsDocument(): AgentSettingsDocument {
     version: AGENT_SETTINGS_VERSION,
     revision: 0,
     providers: [],
+    titleModel: { kind: 'session' },
     disabledTools: [],
     webSearchSelection: { kind: 'any' },
     webSearchProviders: [],
@@ -288,6 +290,36 @@ function parseSelectedModel(
   }
 }
 
+/**
+ * 校验标题总结模型选择；固定模型必须引用模型池中未停用的池内模型。
+ * @param value 待校验的选择。
+ * @param providers 当前全部 Provider。
+ * @param field 错误定位前缀。
+ * @returns 规范化的选择。
+ */
+export function normalizeTitleModelSelection(
+  value: unknown,
+  providers: readonly AgentProvider[],
+  field = 'titleModel',
+): TitleModelSelection {
+  if (!isRecord(value)) throw invalid(`Agent settings field "${field}" must be an object.`)
+  if (value.kind === 'session') return { kind: 'session' }
+  if (value.kind !== 'fixed') {
+    throw invalid(`Agent settings field "${field}.kind" must be "session" or "fixed".`)
+  }
+  const providerId = requireString(value.providerId, `${field}.providerId`)
+  const modelId = requireString(value.modelId, `${field}.modelId`)
+  const provider = providers.find((entry) => entry.id === providerId)
+  if (!provider)
+    throw invalid(`Agent settings field "${field}.providerId" does not match a Provider.`)
+  const model = provider.models.find((entry) => entry.id === modelId)
+  if (!model)
+    throw invalid(`Agent settings field "${field}.modelId" is not in the Provider models.`)
+  if (provider.disabledModelIds.includes(modelId))
+    throw invalid(`Agent settings field "${field}.modelId" is disabled by the Provider.`)
+  return { kind: 'fixed', providerId, modelId }
+}
+
 /** 解析禁用集合；缺省表示没有禁用任何工具。 */
 function parseDisabledTools(value: unknown): string[] {
   if (value === undefined) return []
@@ -361,10 +393,10 @@ function parseWebSearchSelection(
 }
 
 /**
- * 把 v7 文档转换为当前版本结构：保留连接与凭据，旧启用列表映射为模型集合，黑名单初始为空。
+ * 把 v7 文档转换为 v8 结构：保留连接与凭据，旧启用列表映射为模型集合，黑名单初始为空。
  *
  * @param value 旧版本文档对象
- * @returns 当前版本结构的待校验文档
+ * @returns v8 结构的待校验文档
  */
 function migrateV7Document(value: Record<string, unknown>): Record<string, unknown> {
   const providers = requireArray(value.providers, 'providers').map((entry, index) => {
@@ -373,11 +405,21 @@ function migrateV7Document(value: Record<string, unknown>): Record<string, unkno
     const { enabledModels, ...provider } = entry
     return { ...provider, models: enabledModels, disabledModelIds: [] }
   })
-  return { ...value, version: AGENT_SETTINGS_VERSION, providers }
+  return { ...value, version: 8, providers }
 }
 
 /**
- * 解析设置文档；仅支持当前版本与唯一一条 v7 升级迁移，其余版本或非法字段直接失败。
+ * 把 v8 文档补齐标题总结模型选择；没有旧值时显式选择「跟随运行模型」。
+ *
+ * @param value v8 文档对象
+ * @returns v9 结构的待校验文档
+ */
+function migrateV8Document(value: Record<string, unknown>): Record<string, unknown> {
+  return { ...value, version: AGENT_SETTINGS_VERSION, titleModel: { kind: 'session' } }
+}
+
+/**
+ * 解析设置文档；仅支持当前版本与 v7 / v8 逐级迁移，其余版本或非法字段直接失败。
  *
  * @param value 持久化存储或外部输入的文档
  * @returns 当前版本的完整设置文档
@@ -387,9 +429,11 @@ export function parseAgentSettingsDocument(value: unknown): AgentSettingsDocumen
   const current =
     value.version === AGENT_SETTINGS_VERSION
       ? value
-      : value.version === 7
-        ? migrateV7Document(value)
-        : null
+      : value.version === 8
+        ? migrateV8Document(value)
+        : value.version === 7
+          ? migrateV8Document(migrateV7Document(value))
+          : null
   if (current === null) {
     throw invalid('Agent settings document has an unsupported version.')
   }
@@ -406,12 +450,14 @@ export function parseAgentSettingsDocument(value: unknown): AgentSettingsDocumen
     providerIds.add(provider.id)
   }
   const selectedModel = parseSelectedModel(current.selectedModel, providers)
+  const titleModel = normalizeTitleModelSelection(current.titleModel, providers)
   const webSearchProviders = parseWebSearchProviders(current.webSearchProviders)
   return {
     version: AGENT_SETTINGS_VERSION,
     revision: requireCount(current.revision, 'revision'),
     providers,
     ...(selectedModel === undefined ? {} : { selectedModel }),
+    titleModel,
     disabledTools: parseDisabledTools(current.disabledTools),
     webSearchSelection: parseWebSearchSelection(current.webSearchSelection, webSearchProviders),
     webSearchProviders,
@@ -453,6 +499,31 @@ function resolveSelectedModel(
 }
 
 /**
+ * 把单个 Provider 模型投影成 OpenAI-compatible 运行时设置。
+ * @param provider 已保存的 Provider。
+ * @param model 已验证属于该 Provider 的模型。
+ * @param reasoningEffort 可选思考强度，只有支持该档位的调用方才会传入。
+ * @returns 运行时设置；Provider 尚未保存连接时为 undefined。
+ */
+export function projectProviderModelSettings(
+  provider: AgentProvider,
+  model: ProviderModelView,
+  reasoningEffort?: ProviderReasoningEffort,
+): OpenAiCompatibleProviderSettings | undefined {
+  if (!provider.connection) return undefined
+  return {
+    ...provider.connection,
+    headers: { ...provider.connection.headers },
+    modelId: model.id,
+    modelName: model.name,
+    maxOutputTokens: model.maxOutputTokens,
+    reasoningEfforts: [...model.reasoningEfforts],
+    ...(model.contextWindow === undefined ? {} : { contextWindow: model.contextWindow }),
+    ...(reasoningEffort === undefined ? {} : { reasoningEffort }),
+  }
+}
+
+/**
  * 把文档投影成运行时所需的已选模型设置。
  *
  * 选中模型必须仍属于某个提供商的模型集合，否则视为未配置——不变量由命令维护。
@@ -462,18 +533,18 @@ export function projectProviderSettings(
 ): OpenAiCompatibleProviderSettings | undefined {
   const selected = resolveSelectedModel(document)
   if (!selected) return undefined
-  const { provider, model } = selected
-  if (!provider.connection) return undefined
-  const reasoningEffort = document.selectedModel?.reasoningEffort
-  return {
-    ...provider.connection,
-    modelId: model.id,
-    modelName: model.name,
-    maxOutputTokens: model.maxOutputTokens,
-    reasoningEfforts: [...model.reasoningEfforts],
-    ...(model.contextWindow === undefined ? {} : { contextWindow: model.contextWindow }),
-    ...(reasoningEffort === undefined ? {} : { reasoningEffort }),
-  }
+  return projectProviderModelSettings(
+    selected.provider,
+    selected.model,
+    document.selectedModel?.reasoningEffort,
+  )
+}
+
+/** 复制标题总结模型选择，避免页面或运行时持有文档内部引用。 */
+function cloneTitleModelSelection(selection: TitleModelSelection): TitleModelSelection {
+  return selection.kind === 'fixed'
+    ? { kind: 'fixed', providerId: selection.providerId, modelId: selection.modelId }
+    : { kind: 'session' }
 }
 
 /** 把文档投影成页面消费的只读快照。 */
@@ -493,6 +564,7 @@ export function projectProviderSnapshot(document: AgentSettingsDocument): Provid
       disabledModelIds: [...item.disabledModelIds],
     })),
     selectedModel: document.selectedModel ? { ...document.selectedModel } : null,
+    titleModel: cloneTitleModelSelection(document.titleModel),
   }
 }
 

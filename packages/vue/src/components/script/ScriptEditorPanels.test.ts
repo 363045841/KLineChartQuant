@@ -7,6 +7,7 @@ describe('脚本输出面板', () => {
   it('用图标清空和折叠，展开后保留原有输出，文本不作为 HTML 执行', async () => {
     const wrapper = mount(ScriptEditorPanels, {
       props: {
+        compact: false,
         logs: [
           { kind: 'log', level: 'error', time: 1, barIndex: 2, message: '<script>danger</script>' },
         ],
@@ -26,6 +27,17 @@ describe('脚本输出面板', () => {
     wrapper.unmount()
   })
 
+  it('compact 且无日志时默认折叠输出，点击后展开', async () => {
+    const wrapper = mount(ScriptEditorPanels, {
+      props: { compact: true, logs: [] },
+      global: { stubs: { BaseTooltip: { inheritAttrs: false, template: '<slot />' } } },
+    })
+    expect(wrapper.get('.script-output__content').classes()).toContain('is-collapsed')
+    await wrapper.get('button[aria-label="展开面板"]').trigger('click')
+    expect(wrapper.get('.script-output__content').classes()).not.toContain('is-collapsed')
+    wrapper.unmount()
+  })
+
   it('切换问题 Tab，显示诊断数量和位置，点击问题发出跳转请求', async () => {
     const problem = {
       severity: 'error',
@@ -34,7 +46,7 @@ describe('脚本输出面板', () => {
       location: { from: 2, to: 9, line: 1, column: 3 },
     } satisfies import('@vue-src/composables/chart/scriptEditor/types.js').ScriptEditorProblem
     const wrapper = mount(ScriptEditorPanels, {
-      props: { logs: [], problems: [problem] },
+      props: { compact: false, logs: [], problems: [problem] },
       global: { stubs: { BaseTooltip: { inheritAttrs: false, template: '<slot />' } } },
     })
     const tab = wrapper.get('.script-output').findAll('[role="tab"]')[1]!

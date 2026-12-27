@@ -31,6 +31,7 @@ import type {
   MarketDataTransport,
   ProtocolInstrumentDescriptor,
   ProtocolKLineItem,
+  ProtocolSourceCapabilities,
   ProtocolTimeShareItem,
 } from '../types.js'
 import {
@@ -76,11 +77,23 @@ function canonicalInstrumentCapabilities(
     : { ...capabilities, bars: canonicalBarCapability(capabilities.bars) }
 }
 
-/** 校验源级能力的周期声明；probe 与目录共用同一口径。 */
-function canonicalSourceCapabilities(capabilities: SourceCapabilities): SourceCapabilities {
-  return capabilities.bars === undefined
-    ? capabilities
-    : { ...capabilities, bars: canonicalBarCapability(capabilities.bars) }
+/**
+ * 把 wire 源能力映射为领域观测能力：周期归一化，wire 自报的 liveBars 不进领域。
+ * 实时通道由 Provider 结构声明，不从 Connector 观测推导。
+ */
+function mapSourceCapabilities(capabilities: ProtocolSourceCapabilities): SourceCapabilities {
+  return {
+    instrumentTypes: capabilities.instrumentTypes,
+    ...(capabilities.bars === undefined
+      ? {}
+      : { bars: canonicalBarCapability(capabilities.bars) }),
+    aggregations: capabilities.aggregations,
+    timeShare: capabilities.timeShare,
+    ...(capabilities.timeShareRange === undefined
+      ? {}
+      : { timeShareRange: capabilities.timeShareRange }),
+    ...(capabilities.footprint === undefined ? {} : { footprint: capabilities.footprint }),
+  }
 }
 
 /** 将已通过 Schema 守卫校验的品种 DTO 转换为前端领域模型。 */
@@ -207,10 +220,9 @@ export function createMarketDataProvider(options: MarketDataProviderOptions): Ma
           checkedAt: result.checkedAt,
           latencyMs: Date.now() - startedAt,
           ...(result.message === undefined ? {} : { message: result.message }),
-          capabilities:
-            result.capabilities === undefined
-              ? undefined
-              : canonicalSourceCapabilities(result.capabilities),
+          ...(result.capabilities === undefined
+            ? {}
+            : { observedCapabilities: mapSourceCapabilities(result.capabilities) }),
           marketModels: result.marketModels,
         }
       } catch (error) {

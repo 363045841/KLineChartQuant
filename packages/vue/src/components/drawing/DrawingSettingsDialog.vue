@@ -1,32 +1,48 @@
-<!-- 图元设置弹窗：完全由 Core 的 SettingsSchema 驱动，不再按 kind 手写控件。 -->
+<!-- 图元设置弹窗：Navigator 页面按语义图标展示，所有修改即时提交为历史步骤。 -->
 <template>
-  <BaseModal
-    :open="show"
+  <NavigatorDialog
+    class="drawing-settings-dialog settings-scope"
+    :open="open"
+    :groups="pageGroups"
+    :target="target"
+    :default-page="defaultPage"
     title="图元设置"
-    size="sm"
-    @update:open="!$event && emit('cancel')"
+    back-label="返回"
+    close-label="关闭"
+    search-placeholder="搜索图元设置..."
+    search-empty-label="未找到匹配的设置项"
+    @select="selectTarget"
+    @back="back"
+    @close="close"
   >
-    <template #tabs>
-      <BaseTabs v-model="activeTab" :tabs="tabs" :panel-id="panelId" aria-label="图元设置" />
+    <template #detail="{ page }">
+      <div :data-drawing-settings-page="page.id">
+        <SettingsForm
+          :fields="tabFields"
+          :values="reading.values"
+          :mixed="reading.mixed"
+          :drawing="drawings[0]"
+          :presets="presets"
+          @update="onUpdate"
+          @apply="onApply"
+        />
+        <DrawingTemplateSaveDialog
+          :show="savingTemplate && open"
+          :busy="busy"
+          :error="templateError"
+          @close="savingTemplate = false"
+          @save="saveTemplate"
+        />
+      </div>
     </template>
 
-    <div v-bind="panelAttrs" class="drawing-settings-body">
-      <SettingsForm
-        :fields="tabFields"
-        :values="reading.values"
-        :mixed="reading.mixed"
-        :drawing="drawings[0]"
-        :presets="presets"
-        @update="onUpdate"
-        @apply="onApply"
-      />
-    </div>
-
     <template #footer-start>
-      <div class="template-actions">
-        <BaseButton :disabled="busy || drawings.length !== 1" @click="openSaveTemplate">保存为模板</BaseButton>
+      <div class="drawing-settings__actions">
+        <BaseButton :disabled="busy || drawings.length !== 1" @click="openSaveTemplate">
+          保存为模板
+        </BaseButton>
         <DrawingTemplateMenu
-          v-if="show"
+          v-if="open"
           label="应用模板"
           :names="templateNames"
           :saved-name="savedName"
@@ -40,56 +56,66 @@
             <BaseButton v-bind="buttonProps" :disabled="busy">应用模板</BaseButton>
           </template>
         </DrawingTemplateMenu>
-        <span class="template-error">{{ templateError }}</span>
+        <span class="drawing-settings__error">{{ templateError }}</span>
       </div>
     </template>
-    <template #footer-end>
-      <BaseButton @click="emit('cancel')">取消</BaseButton>
-      <BaseButton variant="primary" @click="emit('confirm')">确定</BaseButton>
-    </template>
-
-    <DrawingTemplateSaveDialog
-      :show="savingTemplate && show"
-      :busy="busy"
-      :error="templateError"
-      @close="savingTemplate = false"
-      @save="saveTemplate"
-    />
-  </BaseModal>
+  </NavigatorDialog>
 </template>
 
 <script setup lang="ts">
   import type { SettingsPatch, SettingsReading } from '@363045841yyt/klinechart-core'
-  import { fieldsForTab, settingTabs } from '@363045841yyt/klinechart-core'
+  import { DRAWING_SETTING_TAB, fieldsForTab, settingTabs } from '@363045841yyt/klinechart-core'
   import type { DrawingObject } from '@363045841yyt/klinechart-core/controllers'
   import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
-  import BaseModal from '@vue-src/components/common/dialog/BaseModal.vue'
-  import BaseTabs from '@vue-src/components/common/tabs/BaseTabs.vue'
-  import { useTabPanel } from '@vue-src/components/common/tabs/useTabPanel.js'
+  import NavigatorDialog from '@vue-src/components/common/navigation/NavigatorDialog.vue'
+  import type { NavigatorGroup, NavigatorTarget } from '@vue-src/components/common/navigation/types.js'
   import SettingsForm from '@vue-src/components/settings/impl/SettingsForm.vue'
   import { useCanvasDrawingTemplates } from '@vue-src/composables/chart/useCanvasDrawingTemplates.js'
-  import { computed, onMounted, ref, watch } from 'vue'
+  import { useNavigationService } from '@vue-src/features/navigation/index.js'
+  import {
+    IconAdjustmentsHorizontal,
+    IconAlignLeft,
+    IconCrosshair,
+    IconEye,
+    IconPalette,
+  } from '@vue-src/icons/index.js'
+  import type { Component } from 'vue'
+  import { computed, onMounted, watch } from 'vue'
   import DrawingTemplateMenu from './DrawingTemplateMenu.vue'
   import DrawingTemplateSaveDialog from './settings/DrawingTemplateSaveDialog.vue'
 
   const props = defineProps<{
-    show: boolean
-    /** 单选是完整设置；多选只保留全部图元共有的字段。 */
+    /** 选中图元集合；多选只展示全部图元共有字段。 */
     drawings: readonly DrawingObject[]
-    /** 控制器按当前数据源能力投影后的设置读取结果。 */
+    /** 当前图元的设置投影；字段读取只在这里发生。 */
     reading: SettingsReading
   }>()
 
-  const emit = defineEmits<{
-    preview: [patch: SettingsPatch]
-    confirm: []
-    cancel: []
-  }>()
+  const emit = defineEmits<{ apply: [patch: SettingsPatch] }>()
 
+  /** 每个图元设置 Navigators 页面使用唯一的语义图标。 */
+  const PAGE_ICONS: Readonly<Record<string, Component>> = {
+    [DRAWING_SETTING_TAB.params]: IconAdjustmentsHorizontal,
+    [DRAWING_SETTING_TAB.text]: IconAlignLeft,
+    [DRAWING_SETTING_TAB.style]: IconPalette,
+    [DRAWING_SETTING_TAB.points]: IconCrosshair,
+    [DRAWING_SETTING_TAB.visibility]: IconEye,
+  }
+
+  const navigation = useNavigationService()
+  const layer = computed(() => {
+    for (let index = navigation.layers.value.length - 1; index >= 0; index -= 1) {
+      const current = navigation.layers.value[index]
+      if (current?.kind === 'drawingSettings') return current
+    }
+    return undefined
+  })
+  const open = computed(() => layer.value !== undefined)
+  const target = computed<NavigatorTarget | null>(() => layer.value?.target ?? null)
   const tabs = computed(() => settingTabs(props.reading.schema.fields))
-  const activeTab = ref('')
+  const defaultPage = computed(() => tabs.value[0]?.id ?? '')
+  const activeTab = computed(() => target.value?.page ?? defaultPage.value)
   const tabFields = computed(() => fieldsForTab(props.reading.schema.fields, activeTab.value))
-  /** 预设只服务单选；多选的共有 schema 不展示动作。 */
   const presets = computed(() =>
     props.drawings.length === 1
       ? (props.reading.schema.presets ?? []).filter(
@@ -97,17 +123,47 @@
         )
       : [],
   )
-  const { panelId, panelAttrs } = useTabPanel(() => activeTab.value)
+  /** 每个设置页面必须显式声明图标，缺失时直接失败而不是回退到占位图标。 */
+  function pageIcon(id: string): Component {
+    const icon = PAGE_ICONS[id]
+    if (!icon) throw new Error(`Missing drawing settings page icon: ${id}`)
+    return icon
+  }
 
-  watch(
-    () => props.reading,
-    () => {
-      if (!tabs.value.some((tab) => tab.id === activeTab.value)) {
-        activeTab.value = tabs.value[0]?.id ?? ''
-      }
+  const pageGroups = computed<readonly NavigatorGroup[]>(() => [
+    {
+      id: 'drawing-settings',
+      label: '图元设置',
+      pages: tabs.value.map((tab) => ({
+        id: tab.id,
+        label: tab.label,
+        icon: pageIcon(tab.id),
+        keywords: [tab.label],
+        items: fieldsForTab(props.reading.schema.fields, tab.id).map((field) => ({
+          id: field.path,
+          label: field.label,
+          keywords: [field.label],
+        })),
+      })),
     },
-    { immediate: true },
-  )
+  ])
+
+  /** 压入图元设置页面目标，保留当前 drawingId 与候选目标栈。 */
+  function selectTarget(next: NavigatorTarget): void {
+    const current = layer.value
+    if (!current) return
+    navigation.push({ kind: 'drawingSettings', drawingId: current.drawingId, target: next })
+  }
+
+  /** 从设置详情返回 Navigator 页面目录。 */
+  function back(): void {
+    if (target.value) navigation.pop()
+  }
+
+  /** 关闭图元设置层；修改已经即时提交，无需回滚。 */
+  function close(): void {
+    if (open.value) navigation.dismiss('drawingSettings')
+  }
 
   const {
     names: templateNames,
@@ -121,27 +177,35 @@
     save: saveTemplate,
     saveExisting: saveExistingTemplate,
     remove: deleteTemplate,
-  } = useCanvasDrawingTemplates(computed(() => props.drawings), (patch) => emit('preview', patch))
+  } = useCanvasDrawingTemplates(computed(() => props.drawings), (patch) => emit('apply', patch))
 
-  /** 写入单个字段：预览立即生效，历史由确认时统一提交。 */
+  /** 写入单个字段，立即提交一步设置历史。 */
   function onUpdate(path: string, value: unknown): void {
-    emit('preview', { [path]: value })
+    emit('apply', { [path]: value })
   }
 
-  /** 预设一次写入整份 patch，和字段编辑走同一条预览/确认事务。 */
+  /** 预设与模板同样立即写入整份 patch。 */
   function onApply(patch: SettingsPatch): void {
-    emit('preview', patch)
+    emit('apply', patch)
   }
 
   watch(
-    () => props.show,
-    (show) => {
-      if (show) {
-        savingTemplate.value = false
-        void reloadTemplates()
+    tabs,
+    (next) => {
+      const current = layer.value
+      const page = target.value?.page
+      if (current && page && !next.some((tab) => tab.id === page)) {
+        navigation.replace({ kind: 'drawingSettings', drawingId: current.drawingId })
       }
     },
+    { flush: 'post' },
   )
+
+  watch(open, (value) => {
+    if (!value) return
+    savingTemplate.value = false
+    void reloadTemplates()
+  })
   watch(
     () => props.drawings[0]?.kind,
     () => {
@@ -150,27 +214,23 @@
     },
   )
   onMounted(() => {
-    if (props.show) void reloadTemplates()
+    if (open.value) void reloadTemplates()
   })
 </script>
 
 <style scoped>
-  .drawing-settings-body {
-    min-height: 180px;
-  }
-
-  .template-actions {
+  .drawing-settings__actions {
     display: flex;
     align-items: center;
-    gap: var(--klc-spacing-sm);
+    gap: var(--klc-space-8);
     min-inline-size: 0;
   }
 
-  .template-error {
+  .drawing-settings__error {
     min-inline-size: 0;
     overflow: hidden;
-    color: var(--klc-color-ui-danger);
-    font-size: var(--klc-typography-font-size-sm);
+    color: var(--klc-color-ui-danger-text);
+    font-size: var(--klc-text-12-font-size);
     text-overflow: ellipsis;
     white-space: nowrap;
   }

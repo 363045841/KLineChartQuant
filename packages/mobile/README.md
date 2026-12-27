@@ -1,27 +1,57 @@
-# @363045841yyt/klinechart-mobile (spike)
+# @363045841yyt/klinechart-mobile
 
-Expo SDK 57 app that runs the KCQ chart inside an Expo DOM component (ADR 0010). The native shell shows metrics; the chart, its data and its gestures stay inside the WebView.
+KCQ 移动端原生外壳。Android 版是一个 Kotlin 应用，只承载系统 `WebView`；完整 Vue 工作台作为本地 Web 产物打进 `assets/web`，在 `https://appassets.androidplatform.net` 安全来源下运行。
 
-## Run
+## 环境
+
+- JDK 17+（本机使用 JDK 25）
+- Android SDK 命令行工具 + `platform-tools`、`platforms;android-36`、`build-tools;36.1.0`
+- 不需要 Android Studio，也不需要 Jetpack Compose
+- 真机开启 USB 调试，`adb devices` 能看到设备
+
+## 常用命令
+
+在仓库根目录执行：
 
 ```bash
-pnpm build:packages && pnpm --filter @363045841yyt/klinechart-react build
-pnpm --filter @363045841yyt/klinechart-mobile start   # then press i / a, or open in Expo Go
+# 构建 Vue 预览产物并同步到 Android assets
+pnpm --filter @363045841yyt/klinechart-mobile build:web
+
+# 构建 debug APK
+pnpm --filter @363045841yyt/klinechart-mobile android:build
+
+# 构建签名的夜间 / 正式 APK（需签名环境变量）
+pnpm --filter @363045841yyt/klinechart-mobile android:build:nightly
+pnpm --filter @363045841yyt/klinechart-mobile android:build:release
+
+# 安装到已连接真机
+pnpm --filter @363045841yyt/klinechart-mobile android:install
+
+# 代码规范 / Lint / 单元测试 / 总检查
+pnpm --filter @363045841yyt/klinechart-mobile android:lint
+pnpm --filter @363045841yyt/klinechart-mobile android:test
+pnpm --filter @363045841yyt/klinechart-mobile android:check
 ```
 
-| Variable | Effect |
-|---|---|
-| `EXPO_PUBLIC_KCQ_AUTOBENCH=1` | After the chart is ready: idle FPS, 10 bridge round trips, 6 s zoom stress, then one `[kcq-bench] {...}` log line |
-| `EXPO_PUBLIC_KCQ_RENDERER=webgpu\|webgl\|canvas` | Overrides capability detection to compare backends on one device |
+APK 输出路径：
+- debug：`android/app/build/outputs/apk/debug/app-debug.apk`
+- nightly：`android/app/build/outputs/apk/nightly/app-nightly.apk`
+- release：`android/app/build/outputs/apk/release/app-release.apk`
 
-`pnpm --filter @363045841yyt/klinechart-mobile export:check` bundles iOS and Android, including the DOM component.
+Android 的 `versionName` 默认读取主包 `packages/vue/package.json` 的 `version`，`versionCode` 由该语义化版本自动推导，不单独维护移动端版本号；夜间构建可通过 `KCQ_VERSION_NAME` 覆盖 `versionName`。Nightly 使用独立应用包名 `com.nebutra.kcq.nightly` 与名称 `KCQ Nightly`，可与正式版同时安装。
 
-## Why the config files exist
+CI 发布构建使用以下环境变量读取签名信息：`KCQ_KEYSTORE_FILE`、`KCQ_KEYSTORE_PASSWORD`、`KCQ_KEY_ALIAS`、`KCQ_KEY_PASSWORD`。本地构建 Release/Nightly 前也需提供同一组变量，否则输出未签名 APK。
 
-- `metro.config.js` pins `react`, `react-dom`, `react-native`, `react-native-web` to this app's copies; workspace packages carry their own React.
-- `babel.config.js` transforms object spread strictly: the preset's WebView config emits a bare `Object.assign` that `typebox`'s `Object` export shadows.
-- `tsconfig.json` `paths` unify `@types/react`; `app.json` disables `experiments.tsconfigPaths` so those paths stay type-only.
-- `@babel/core@^7` is declared so Expo's Babel 7 plugins do not resolve the workspace's Babel 8.
-- `export:check` sets `EXPO_NO_BUNDLE_SPLITTING=1`: Expo CLI 57 cannot serialize DOM component HTML with split chunks.
+安全区由 Android 宿主独占：外壳把系统栏、刘海与键盘折算为 WebView 内容视口的 padding 并把对应 insets 清零后交给子树，Web 业务 UI 不再读取 `env(safe-area-inset-*)`。全屏由宿主通过 `SystemUiController` 切换系统栏，并经由 `ShellBridge` 的 `kcqShell` 消息桥与 Web 同步状态；设计约定见 `docs/design/mobile-safe-area.md` 与 `docs/design/mobile-host-shell.md`。
 
-Simulator numbers are not device numbers; see ADR 0010 for what is still open.
+## 结构
+
+- `android/`：Gradle 工程（单 `:app` 模块）
+- `android/app/src/main/java/com/nebutra/kcq/MainActivity.kt`：WebView 宿主入口
+- `android/app/src/main/java/com/nebutra/kcq/SafeAreaPolicy.kt`：系统栏、刘海、键盘与全屏模式的安全区策略
+- `android/app/src/main/java/com/nebutra/kcq/SystemUiController.kt`：沉浸式系统栏显隐控制
+- `android/app/src/main/java/com/nebutra/kcq/ShellBridge.kt`：仅限本地来源的 WebView 消息桥
+- `android/app/src/main/java/com/nebutra/kcq/ShellProtocol.kt`：外壳协议 v1 校验与编码
+- `android/app/src/main/java/com/nebutra/kcq/web/ShellUrlPolicy.kt`：本地来源与外部链接判定
+- `android/app/src/main/assets/web/`：同步生成的 Vue 产物（不提交）
+- `scripts/sync-web.mjs`：同步 `packages/vue/preview/dist`

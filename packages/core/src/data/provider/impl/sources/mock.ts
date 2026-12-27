@@ -37,7 +37,7 @@ export function createMockDataSource(): MarketDataSource {
     },
   }
   /** 当日收盘的实时覆盖层；历史仍是生成器的纯函数，只有被推送过的日子会被改写。 */
-  const liveBars = new Map<number, KLineData>()
+  const realtimeBars = new Map<number, KLineData>()
 
   /** 精确解析品种身份，未知 ID 不回退到默认 mock。 */
   function resolve(id: string): DataSourceInstrument {
@@ -52,7 +52,6 @@ export function createMockDataSource(): MarketDataSource {
     capabilities: {
       instrumentTypes: [InstrumentType.Index],
       bars: { periods: [KLinePeriod.Daily], adjustments: [KLineAdjustment.None] },
-      liveBars: true,
     },
     instruments: {
       async search(query) {
@@ -82,72 +81,75 @@ export function createMockDataSource(): MarketDataSource {
             : Math.min(Math.ceil(request.beforeTimestamp / MOCK_DAY_MS) - 1, today)
         return {
           bars: generateMockBars(seed, cursor, request.limit).map(
-            (bar) => liveBars.get(mockDayIndex(bar.timestamp)) ?? bar,
+            (bar) => realtimeBars.get(mockDayIndex(bar.timestamp)) ?? bar,
           ),
           // 历史是即算即得的纯函数，永远还有更早的一页。
           olderData: OLDER_DATA_STATUS.AVAILABLE,
         }
       },
     },
-    /** 内置流：打开即回快照，之后每秒推一根当日 forming 帧。 */
-    stream(request, handlers) {
-      let timer: ReturnType<typeof setInterval> | null = null
-      let seq = 0
-      let phase = Math.PI / 12
-      const envelope = () => ({ seq: seq++, ts: Date.now() })
-      const emit = (frame: import('../../../stream/types.js').StreamFrame): void => {
-        handlers.onFrame(frame)
-      }
-      /** 跨零点时以昨日实时收盘作为今日开盘，保持首尾相连。 */
-      const pushBar = (): void => {
-        const day = mockDayIndex(Date.now())
-        const seed = mockSeedFor(instrument.symbol)
-        const base = liveBars.get(day) ?? generateMockBars(seed, day, 1)[0]!
-        const open = liveBars.get(day)?.open ?? liveBars.get(day - 1)?.close ?? base.open
-        const close = Math.round(open * (1 + Math.sin(phase) * 0.004) * 100) / 100
-        phase += Math.PI / 12
-        const bar: KLineData = {
-          ...base,
-          open,
-          close,
-          high: Math.max(base.high, open, close),
-          low: Math.min(base.low, open, close),
+    /** 内置流：只声明 bars 通道，打开即回快照，之后每秒推一根当日 forming 帧。 */
+    streams: {
+      bars(request, handlers) {
+        let timer: ReturnType<typeof setInterval> | null = null
+        let seq = 0
+        let phase = Math.PI / 12
+        const envelope = () => ({ seq: seq++, ts: Date.now() })
+        const emit = (frame: import('../../../stream/types.js').StreamFrame): void => {
+          handlers.onFrame(frame)
         }
-        liveBars.set(day, bar)
-        if (!request.instrumentIds.includes(instrument.id)) return
-        emit({
-          ...envelope(),
-          type: 'bar',
-          instrumentId: instrument.id,
-          state: 'forming',
-          bar,
-        })
-      }
-      return {
-        open() {
-          if (timer !== null) return
-          handlers.onOpen()
+        /** 跨零点时以昨日实时收盘作为今日开盘，保持首尾相连。 */
+        const pushBar = (): void => {
+          const day = mockDayIndex(Date.now())
+          const seed = mockSeedFor(instrument.symbol)
+          const base = realtimeBars.get(day) ?? generateMockBars(seed, day, 1)[0]!
+          const open =
+            realtimeBars.get(day)?.open ?? realtimeBars.get(day - 1)?.close ?? base.open
+          const close = Math.round(open * (1 + Math.sin(phase) * 0.004) * 100) / 100
+          phase += Math.PI / 12
+          const bar: KLineData = {
+            ...base,
+            open,
+            close,
+            high: Math.max(base.high, open, close),
+            low: Math.min(base.low, open, close),
+          }
+          realtimeBars.set(day, bar)
+          if (!request.instrumentIds.includes(instrument.id)) return
           emit({
             ...envelope(),
-            type: 'hello',
-            instruments: [...request.instrumentIds],
-            snapshotSize: 2,
+            type: 'bar',
+            instrumentId: instrument.id,
+            state: 'forming',
+            bar,
           })
-          if (request.instrumentIds.includes(instrument.id)) {
-            const day = mockDayIndex(Date.now())
-            const bars = generateMockBars(mockSeedFor(instrument.symbol), day, 2).map(
-              (bar) => liveBars.get(mockDayIndex(bar.timestamp)) ?? bar,
-            )
-            emit({ ...envelope(), type: 'snapshot', instrumentId: instrument.id, bars })
-          }
-          timer = setInterval(pushBar, 1_000)
-        },
-        close() {
-          if (timer === null) return
-          clearInterval(timer)
-          timer = null
-        },
-      }
+        }
+        return {
+          open() {
+            if (timer !== null) return
+            handlers.onOpen()
+            emit({
+              ...envelope(),
+              type: 'hello',
+              instruments: [...request.instrumentIds],
+              snapshotSize: 2,
+            })
+            if (request.instrumentIds.includes(instrument.id)) {
+              const day = mockDayIndex(Date.now())
+              const bars = generateMockBars(mockSeedFor(instrument.symbol), day, 2).map(
+                (bar) => realtimeBars.get(mockDayIndex(bar.timestamp)) ?? bar,
+              )
+              emit({ ...envelope(), type: 'snapshot', instrumentId: instrument.id, bars })
+            }
+            timer = setInterval(pushBar, 1_000)
+          },
+          close() {
+            if (timer === null) return
+            clearInterval(timer)
+            timer = null
+          },
+        }
+      },
     },
   }
 }

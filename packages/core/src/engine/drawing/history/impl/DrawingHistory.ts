@@ -67,8 +67,6 @@ export class DrawingHistory implements DrawingHistoryPort {
   readonly canUndo = asReadonlySignal(this.canUndoSignal)
   readonly canRedo = asReadonlySignal(this.canRedoSignal)
   private writing = false
-  /** 预览事务的唯一状态：非 null 即处于预览中。 */
-  private previewBefore: DrawingDocumentSnapshot | null = null
   private expected: ReadonlyArray<DrawingObject>
   private readonly unsubscribe: () => void
 
@@ -82,7 +80,7 @@ export class DrawingHistory implements DrawingHistoryPort {
     }
     this.expected = document.snapshot().drawings
     this.unsubscribe = document.onDrawingsChanged(() => {
-      if (!this.writing && this.previewBefore === null) this.reset()
+      if (!this.writing) this.reset()
     })
   }
 
@@ -97,24 +95,6 @@ export class DrawingHistory implements DrawingHistoryPort {
     return false
   }
 
-  isPreviewing(): boolean {
-    return this.previewBefore !== null
-  }
-
-  beginPreview(): void {
-    if (this.writing) throw new Error('Cannot begin a drawing preview during a mutation')
-    if (this.previewBefore !== null) throw new Error('A drawing preview is already active')
-    this.isCurrent()
-    this.previewBefore = this.document.snapshot()
-  }
-
-  commitPreview(): void {
-    const before = this.previewBefore
-    if (before === null) return
-    this.previewBefore = null
-    this.recordChange(before)
-  }
-
   private recordChange(before: DrawingDocumentSnapshot): void {
     const after = this.document.snapshot()
     this.expected = after.drawings
@@ -127,22 +107,8 @@ export class DrawingHistory implements DrawingHistoryPort {
     this.requestDraw()
   }
 
-  cancelPreview(): void {
-    const before = this.previewBefore
-    if (before === null) return
-    // 恢复期间仍保持 previewBefore，避免 drawings 订阅把历史基线重置掉。
-    try {
-      this.document.restoreSnapshot(before.drawings, before.selectedIds)
-    } finally {
-      this.previewBefore = null
-      this.expected = this.document.snapshot().drawings
-      this.requestDraw()
-    }
-  }
-
   run<T>(action: () => T): T {
     if (this.writing) throw new Error('Nested drawing mutation is not supported')
-    if (this.previewBefore !== null) throw new Error('Cannot mutate drawings during a preview')
     this.isCurrent()
     const before = this.document.snapshot()
     this.writing = true
@@ -208,18 +174,15 @@ export class DrawingHistory implements DrawingHistoryPort {
   }
 
   undo(): boolean {
-    if (this.previewBefore !== null) return false
     return this.replay(this.undoStack, this.redoStack, true)
   }
 
   redo(): boolean {
-    if (this.previewBefore !== null) return false
     return this.replay(this.redoStack, this.undoStack, false)
   }
 
   /** 外部权威数据替换或工作区重置时，当前文档成为新基线。 */
   reset(): void {
-    if (this.previewBefore !== null) this.cancelPreview()
     this.undoStack.length = 0
     this.redoStack.length = 0
     this.expected = this.document.snapshot().drawings

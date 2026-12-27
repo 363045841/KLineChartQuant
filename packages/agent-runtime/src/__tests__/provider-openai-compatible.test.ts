@@ -1,6 +1,6 @@
 // OpenAI-compatible Provider 测试：URL 归一化、失败分类、重试取消、诊断、运行计划与宿主接线。
 import type { FetchFunction } from '@earendil-works/pi-ai'
-import { Type } from 'typebox'
+import { obj } from '@earendil-works/pi-schema'
 import { describe, expect, it, vi } from 'vitest'
 import {
   AgentRuntimeError,
@@ -75,7 +75,7 @@ function tool(name: string, effect: RuntimeToolDefinition['effect']): RuntimeToo
     name,
     label: name,
     description: name,
-    parameters: Type.Object({}),
+    parameters: obj({}),
     effect,
     executionMode: effect === 'read' ? 'parallel' : 'sequential',
     async execute() {
@@ -422,7 +422,7 @@ describe('OpenAI-compatible runtime support', () => {
     expect(plan.streamOptions?.fetch).toBeTypeOf('function')
     expect(plan.systemPrompt).not.toContain('2026-11-17')
     expect(plan.systemPrompt).not.toContain('BTCUSDT')
-    expect(plan.systemPrompt).toContain('Plan and Build modes exist')
+    expect(plan.mode).toBe('plan')
     expect(plan.turnContext).toContain('2026-11-17')
     expect(plan.turnContext).toContain('BTCUSDT')
   })
@@ -436,7 +436,7 @@ describe('OpenAI-compatible runtime support', () => {
     ).rejects.toMatchObject({ code: 'PROVIDER_NOT_CONFIGURED' })
   })
 
-  it('keeps tools and the system prompt identical across plan and build', async () => {
+  it('keeps tools and the system prompt identical across plan and build while carrying the run mode', async () => {
     const { credentials, settings } = configuredStores()
     await configure(credentials, settings)
     const support = createSupport(credentials, settings, {
@@ -446,8 +446,47 @@ describe('OpenAI-compatible runtime support', () => {
     const buildMode = await support.createPlan({ sessionId: '1', prompt: 'x', mode: 'build' })
     expect(planMode.tools.map((item) => item.name)).toEqual(['chart.read', 'chart.write'])
     expect(buildMode.tools.map((item) => item.name)).toEqual(['chart.read', 'chart.write'])
+    expect(planMode.mode).toBe('plan')
+    expect(buildMode.mode).toBe('build')
     expect(planMode.systemPrompt).toBe(buildMode.systemPrompt)
-    expect(planMode.systemPrompt).toContain('In Plan mode state-changing tools are rejected')
+    expect(planMode.systemPrompt).not.toContain('Current mode:')
+  })
+
+  it('completes non-conversation text with an explicit model and credentials', async () => {
+    const { credentials } = configuredStores()
+    const settings = new InMemoryProviderSettingsStore()
+    const configured = await configure(credentials, settings)
+    const stream = [
+      'data: {"id":"chatcmpl-1","object":"chat.completion.chunk","created":1,"model":"frontier-fast","choices":[{"index":0,"delta":{"role":"assistant","content":"Bitcoin trend"},"finish_reason":null}]}',
+      'data: {"id":"chatcmpl-1","object":"chat.completion.chunk","created":1,"model":"frontier-fast","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}',
+      'data: [DONE]',
+    ].join('\n\n')
+    const fetch = vi.fn<FetchFunction>(
+      async () =>
+        new Response(`${stream}\n\n`, {
+          status: 200,
+          headers: { 'content-type': 'text/event-stream' },
+        }),
+    )
+    const support = createSupport(credentials, settings, { fetch })
+    const text = await support.completeText({
+      settings: configured,
+      apiKey: secret,
+      systemPrompt: 'system prompt',
+      prompt: 'user prompt',
+      temperature: 0.2,
+      maxTokens: 64,
+    })
+    expect(text).toBe('Bitcoin trend')
+    const body: unknown = JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))
+    expect(body).toMatchObject({
+      max_tokens: 64,
+      temperature: 0.2,
+      messages: [
+        { role: 'system', content: 'system prompt' },
+        { role: 'user', content: 'user prompt' },
+      ],
+    })
   })
 
   it('discovers models from the Provider catalog', async () => {

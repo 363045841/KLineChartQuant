@@ -4,19 +4,25 @@
 -->
 <template>
   <BaseModal
+    class="command-palette-dialog"
     :open="open"
     @update:open="emit('update:open', $event)"
     title="命令面板"
-    size="md"
+    width="min(94vw, 560px)"
     body="list"
+    :presentation="layout === 'compact' ? 'fullscreen' : 'dialog'"
+    :data-dialog-layout="layout"
   >
     <div class="command-palette" @keydown="onKeydown">
-      <ModalSearchBar
+      <SearchField
         ref="searchBar"
+        class="command-palette__search"
         v-model="query"
+        variant="flush"
         placeholder="搜索命令…"
         aria-label="搜索命令"
       >
+        <template #actions>
         <slot name="search-actions">
           <BaseTooltip content="快捷键设置" placement="bottom">
             <BaseIconButton label="快捷键设置" @click="openShortcutSettings">
@@ -24,7 +30,8 @@
             </BaseIconButton>
           </BaseTooltip>
         </slot>
-      </ModalSearchBar>
+        </template>
+      </SearchField>
       <div
         class="command-palette__list"
         role="listbox"
@@ -80,7 +87,7 @@
   } from '@363045841yyt/klinechart-core'
   import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
   import BaseModal from '@vue-src/components/common/dialog/BaseModal.vue'
-  import ModalSearchBar from '@vue-src/components/common/dialog/ModalSearchBar.vue'
+  import SearchField from '@vue-src/components/common/form/SearchField.vue'
   import BaseEmptyState from '@vue-src/components/common/feedback/BaseEmptyState.vue'
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
   import ShortcutKeys from '@vue-src/components/common/ShortcutKeys.vue'
@@ -88,6 +95,7 @@
   import { comboFromEvent } from '@vue-src/composables/commands/keyCombo.js'
   import { injectCommands, useCommandList } from '@vue-src/composables/commands/useCommands.js'
   import { useSlidingHighlight } from '@vue-src/composables/ui/useSlidingHighlight.js'
+  import { useOrProvideLayoutMode } from '@vue-src/features/layout/index.js'
   import { IconKeyboard as IconTablerKeyboard } from '@vue-src/icons/index.js'
   import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 
@@ -104,11 +112,12 @@
     (event: 'update:open', value: boolean): void
   }>()
   const registry = props.registry === undefined ? injectCommands() : props.registry
+  const { mode: layout } = useOrProvideLayoutMode()
   const commands = useCommandList(registry)
   const query = ref('')
   const activeIndex = ref(-1)
   const keyboardNavigation = ref(false)
-  const searchBar = useTemplateRef<InstanceType<typeof ModalSearchBar>>('searchBar')
+  const searchBar = useTemplateRef<InstanceType<typeof SearchField>>('searchBar')
 
   const highlight = useTemplateRef<InstanceType<typeof SlidingHighlight>>('highlight')
   const { onPointerOver, onFocusIn, hide } = useSlidingHighlight(highlight, (target) =>
@@ -148,8 +157,8 @@
     emit('update:open', false)
   }
 
+  /** 请求打开快捷键设置；由宿主替换当前命令面板层，避免后退与前进竞态。 */
   function openShortcutSettings(): void {
-    close()
     emit('openShortcuts')
   }
 
@@ -207,6 +216,7 @@
 <style scoped>
   .command-palette {
     display: flex;
+    flex: 1;
     flex-direction: column;
     min-height: 0;
   }
@@ -277,7 +287,24 @@
     overflow-wrap: anywhere;
   }
 
-  @media (max-width: 768px), (max-height: 640px) {
+  /* compact 全屏下列表占满剩余高度，搜索栏与列表组成唯一纵向滚动区。 */
+  .command-palette-dialog[data-dialog-layout='compact'] {
+    --base-modal-content-inset: var(--klc-space-12);
+    --search-field-height: calc(var(--klc-space-40) + var(--klc-space-4));
+  }
+
+  .command-palette-dialog[data-dialog-layout='compact'] .command-palette__list {
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+  }
+
+  .command-palette-dialog[data-dialog-layout='compact'] .command-palette__item {
+    min-height: var(--klc-density-touch, 44px);
+    padding-block: var(--klc-space-8);
+  }
+
+  @media (max-height: 640px) {
     .command-palette__list {
       max-height: 320px;
     }

@@ -3,16 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { AGENT_RUNTIME_ERROR_CODES, AgentRuntimeError } from '../contracts/errors.js'
 import type { AgentErrorView } from '../contracts/ui.js'
 import type { RuntimeToolDefinition, RuntimeToolResult } from '../pi/types.js'
+import { createToolContext, expectToolResult } from '../testing/tool-context.js'
 import { toolFailureResult, toolFailureView, withToolFailureBoundary } from '../tools/failure.js'
-
-/** 最小运行上下文：只提供边界需要的取消信号。 */
-const context = (signal: AbortSignal = new AbortController().signal) => ({
-  sessionId: 'session',
-  runId: 'run',
-  toolCallId: 'call',
-  signal,
-  progress: () => undefined,
-})
 
 /** 构造一只最小运行时工具。 */
 function tool(execute: RuntimeToolDefinition['execute']): RuntimeToolDefinition {
@@ -133,7 +125,9 @@ describe('tool failure boundary', () => {
       },
     },
   ])('工具边界：$name', async ({ execute, assert }) => {
-    const result = await withToolFailureBoundary(tool(execute)).execute({}, context())
+    const result = expectToolResult(
+      await withToolFailureBoundary(tool(execute)).execute({}, createToolContext()),
+    )
     assert(result)
   })
 
@@ -141,7 +135,9 @@ describe('tool failure boundary', () => {
     const controller = new AbortController()
     controller.abort()
     const bounded = withToolFailureBoundary(tool(async () => ({ content: '', summary: '' })))
-    await expect(bounded.execute({}, context(controller.signal))).rejects.toThrow()
+    await expect(
+      bounded.execute({}, createToolContext({ signal: controller.signal })),
+    ).rejects.toThrow()
 
     const abortError = new Error('aborted')
     abortError.name = 'AbortError'
@@ -150,6 +146,6 @@ describe('tool failure boundary', () => {
         throw abortError
       }),
     )
-    await expect(throwing.execute({}, context())).rejects.toThrow('aborted')
+    await expect(throwing.execute({}, createToolContext())).rejects.toThrow('aborted')
   })
 })

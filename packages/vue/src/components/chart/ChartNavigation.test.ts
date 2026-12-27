@@ -1,7 +1,6 @@
 /** 导航按钮与快捷键共用命令，改绑后 Tooltip 同步读取注册表。 */
 import type { ChartViewport, CommandRegistry } from '@363045841yyt/klinechart-core'
 import { createIdleInteractionSnapshot } from '@363045841yyt/klinechart-core'
-import type { DeviceEnvironment } from '@363045841yyt/klinechart-core/config'
 import { createSignal } from '@363045841yyt/klinechart-core/reactivity'
 import { mount } from '@vue/test-utils'
 import { createChartCommandController } from '@vue-src/composables/commands/__tests__/chartCommandController.js'
@@ -14,21 +13,6 @@ import { resetTooltipGroup } from '@vue-src/composables/ui/useTooltip.js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick, ref } from 'vue'
 import ChartNavigation from './ChartNavigation.vue'
-
-/** 设备快照由 composable 提供；用例直接改写它，不依赖 UA 探测结果。 */
-const device = vi.hoisted(() => ({ deviceType: 'desktop' as DeviceEnvironment['deviceType'] }))
-
-vi.mock('@vue-src/composables/useDeviceEnvironment.js', async () => {
-  const { computed } = await import('vue')
-  return {
-    useDeviceEnvironment: () =>
-      computed<DeviceEnvironment>(() => ({
-        deviceType: device.deviceType,
-        isCoarsePointer: device.deviceType !== 'desktop',
-        resolved: true,
-      })),
-  }
-})
 
 /** 使用真实注册表与最小控制器挂载导航栏。 */
 function mountNavigation(options: { busy?: boolean } = {}) {
@@ -55,6 +39,7 @@ function mountNavigation(options: { busy?: boolean } = {}) {
           controller: () => controller,
           openPalette: vi.fn(),
           toggleFullscreen: vi.fn(),
+          fullscreenSupported: () => true,
           openSettings: vi.fn(),
           screenshot: vi.fn(),
         }),
@@ -68,7 +53,6 @@ function mountNavigation(options: { busy?: boolean } = {}) {
 }
 
 afterEach(() => {
-  device.deviceType = 'desktop'
   resetTooltipGroup()
   vi.useRealTimers()
   vi.restoreAllMocks()
@@ -124,17 +108,6 @@ describe('ChartNavigation', () => {
       await Promise.resolve()
       await Promise.resolve()
       expect(reset).toHaveBeenCalledTimes(2)
-    } finally {
-      wrapper.unmount()
-    }
-  })
-
-  it('keeps only the reset command on non-desktop devices', async () => {
-    device.deviceType = 'mobile'
-    const { wrapper } = mountNavigation()
-    try {
-      const commands = wrapper.findAll('button').map((button) => button.attributes('data-command'))
-      expect(commands).toEqual(['view.reset'])
     } finally {
       wrapper.unmount()
     }

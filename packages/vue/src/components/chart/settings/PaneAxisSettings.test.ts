@@ -5,9 +5,9 @@ import { nextTick } from 'vue'
 import PaneAxisSettings from './PaneAxisSettings.vue'
 
 /** 挂载单条轴入口；控制器为 null 时菜单只渲染禁用项。 */
-function mountSettings(hovered: boolean) {
+function mountSettings(hovered: boolean, bandKind: 'pane' | 'corner' = 'pane') {
   return mount(PaneAxisSettings, {
-    props: { controller: null, axisId: 'axis:main:price', hovered },
+    props: { controller: null, axisId: 'axis:main:price', hovered, bandKind },
   })
 }
 
@@ -64,5 +64,17 @@ it('焦点移出容器后收起，移向内部按钮时保持展开', async () =
     expect(wrapper.classes('is-keyboard-focused')).toBe(false)
   } finally {
     wrapper.unmount()
+  }
+})
+
+it('marks corner band entries so the button fills the time-axis cell height', () => {
+  const corner = mountSettings(false, 'corner')
+  const pane = mountSettings(false, 'pane')
+  try {
+    expect(corner.classes('is-corner')).toBe(true)
+    expect(pane.classes('is-corner')).toBe(false)
+  } finally {
+    corner.unmount()
+    pane.unmount()
   }
 })

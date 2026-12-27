@@ -6,7 +6,7 @@
  * 配置恢复都不会自动触发网络请求。
  */
 import { ERROR_CODES, GENERIC_ERROR_CODES, KLineChartError } from '@/errors.js'
-import { batch, type ReadonlySignal } from '@/foundation/reactivity/signal.js'
+import { batch, computed, type ReadonlySignal } from '@/foundation/reactivity/signal.js'
 import { createRegisteredDataSource } from '../provider/impl/registeredDataSource.js'
 import { INSTRUMENT_LOOKUP_CANDIDATE_LIMIT } from '../provider/instrumentSearch.js'
 import { MarketDataProviderRegistry } from '../provider/registry.js'
@@ -15,10 +15,11 @@ import type { ConnectorNetworkConfig } from '../connector/types.js'
 import type { MarketDataContextDeps } from './types.js'
 import { createStreamRegistry } from '../stream/impl/registry.js'
 import type { StreamRegistry } from '../stream/types.js'
-import type { MarketDataConfiguration } from './types.js'
+import type { MarketDataConfiguration, MarketSourceView } from './types.js'
 import { normalizeConnectionUrl } from './impl/connection.js'
 import { MarketDataHealth } from './impl/health.js'
 import { participatesInSearch } from './impl/policy.js'
+import { projectSourceViews } from './impl/sourceViews.js'
 
 /** 连接、Provider 目录和策略共享注册表中的权威快照。 */
 export class MarketDataContext {
@@ -61,22 +62,29 @@ export class MarketDataContext {
 
   /** 宿主共享的实时连接注册表；图表与自选共用同一份连接。 */
   readonly stream: StreamRegistry
+  /** 注册表与健康观测的唯一源目录投影；UI、Agent 只订阅这一份。 */
+  readonly sources: ReadonlySignal<ReadonlyArray<MarketSourceView>>
 
   constructor(
     readonly registry = new MarketDataProviderRegistry(),
     private readonly deps: MarketDataContextDeps = {},
   ) {
     this.health = new MarketDataHealth(registry)
+    this.health = new MarketDataHealth(registry)
+    this.sources = computed(() =>
+      projectSourceViews(this.registry.state(), this.health.state()),
+    )
     this.stream = createStreamRegistry({
       createTransport: (request, handlers) => {
         const provider = registry.getRequired(request.source)
-        // 数据源没有实时能力时明确失败，不退回到某种通用连接实现。
-        if (!provider.stream)
+        const transport = provider.streams?.[request.channel]
+        // 数据源没有该通道时明确失败，不退回到某种通用连接实现。
+        if (transport === undefined)
           throw new KLineChartError(
             GENERIC_ERROR_CODES.INVALID_STATE,
-            `[${request.source}] does not declare a realtime stream`,
+            `[${request.source}] does not declare a ${request.channel} stream`,
           )
-        return provider.stream(request, handlers)
+        return transport(request, handlers)
       },
     })
     const read = (): MarketDataConfiguration => {

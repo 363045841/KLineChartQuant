@@ -1,6 +1,6 @@
-/** 设置目标跳转：登记目标节点、等待异步页面渲染、滚动聚焦并驱动目标元素自身的一次性高亮。 */
+/** 设置目标跳转：登记目标节点、等待异步页面渲染、滚动定位并驱动目标元素自身的一次性高亮。 */
 import { nextTick, onBeforeUnmount, provide, watch } from 'vue'
-import type { SettingsTarget } from '../types.js'
+import type { NavigatorTarget } from '@vue-src/components/common/navigation/types.js'
 import {
   SETTINGS_JUMP_HIGHLIGHT_CLASS,
   SETTINGS_TARGET_HOST,
@@ -9,10 +9,8 @@ import {
 
 export interface SettingsJumpOptions<Page extends string> {
   /** 当前设置目标；页面级目标不触发设置项定位。 */
-  readonly target: () => SettingsTarget<Page> | null
+  readonly target: () => NavigatorTarget<Page> | null
 }
-
-const FOCUSABLE_SELECTOR = 'button, a, input, select, textarea, summary, [tabindex]'
 
 /**
  * 监听设置目标变化，通过设置项登记表定位并播放可取消的一次性高亮。
@@ -26,7 +24,6 @@ export function useSettingsJump<Page extends string>(options: SettingsJumpOption
   let highlightedElement: HTMLElement | null = null
   let lastClearedHighlight: HTMLElement | null = null
   let animationHandler: ((event: AnimationEvent) => void) | null = null
-  let temporaryTabindexElement: HTMLElement | null = null
   let requestId = 0
 
   /** 登记设置项节点，并唤醒等待该设置项出现的跳转。 */
@@ -86,34 +83,10 @@ export function useSettingsJump<Page extends string>(options: SettingsJumpOption
     lastClearedHighlight = element
   }
 
-  /** 归还为聚焦非交互设置项临时添加的 tabindex。 */
-  function releaseTemporaryTabindex(): void {
-    if (!temporaryTabindexElement) return
-    temporaryTabindexElement.removeAttribute('tabindex')
-    temporaryTabindexElement = null
-  }
-
-  /** 清理旧目标的全部视觉、等待与临时焦点状态。 */
+  /** 清理旧目标的全部视觉与等待状态。 */
   function resetTarget(): void {
     cancelPending()
     clearHighlight()
-    releaseTemporaryTabindex()
-  }
-
-  /** 聚焦目标内第一个可交互控件；非交互项退化为容器聚焦并保留持久焦点环样式。 */
-  function focusElement(element: HTMLElement): void {
-    const focusable = element.matches(FOCUSABLE_SELECTOR)
-      ? element
-      : element.querySelector<HTMLElement>(FOCUSABLE_SELECTOR)
-    if (focusable) {
-      focusable.focus({ preventScroll: true })
-      return
-    }
-    if (!element.hasAttribute('tabindex')) {
-      element.setAttribute('tabindex', '-1')
-      temporaryTabindexElement = element
-    }
-    element.focus({ preventScroll: true })
   }
 
   /** 为定位到的设置项播放 CSS 高亮，动画结束或取消事件负责清理 class。 */
@@ -142,7 +115,7 @@ export function useSettingsJump<Page extends string>(options: SettingsJumpOption
     highlightedElement = element
   }
 
-  /** 滚动到目标并依次完成聚焦与高亮，两个反馈互不替代。 */
+  /** 滚动到目标并播放高亮；不抢占焦点，避免把设置项里的输入控件聚焦并触发移动端键盘。 */
   function revealElement(element: HTMLElement): void {
     const reduceMotion =
       typeof window.matchMedia === 'function' &&
@@ -151,7 +124,6 @@ export function useSettingsJump<Page extends string>(options: SettingsJumpOption
       block: 'center',
       behavior: reduceMotion ? 'auto' : 'smooth',
     })
-    focusElement(element)
     highlightElement(element)
   }
 

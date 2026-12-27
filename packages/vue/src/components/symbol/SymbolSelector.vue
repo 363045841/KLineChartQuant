@@ -43,25 +43,28 @@
       </span>
     </button>
     </BaseTooltip>
-    <SymbolSearchDialog
-      v-model:search="picker.searchQuery"
-      :show="picker.showPopup"
-      :manage-sources="showManageSources"
-      dialog-label="选择商品"
+    <NavigatorDialog
+      class="symbol-search-dialog"
+      :open="picker.showPopup"
+      :groups="picker.navigatorGroups"
+      :target="picker.navigatorTarget"
+      default-page="all"
+      title="搜索"
+      back-label="返回"
+      close-label="关闭"
       search-placeholder="搜索代码或名称…"
-      search-aria-label="搜索商品"
+      search-empty-label="未找到匹配的商品"
+      :search-query="picker.searchQuery"
+      @update:search-query="picker.searchQuery = $event"
+      @select="handleNavigatorSelect"
+      @back="picker.back"
       @close="picker.closePopup"
-      @manage-sources="emit('manageSources')"
     >
-      <template v-if="picker.sourceTabs.length > 0" #tabs>
-        <BaseTabs
-          v-model="picker.activeSourceTab"
-          :tabs="picker.sourceTabs"
-          aria-label="聚合源"
-        />
-      </template>
-      <template #body>
-        <div
+      <template #detail>
+        <div v-if="showManageSources" class="symbol-search-detail__toolbar">
+          <AggregationSourceButton @click="openSourcesFromDialog" />
+        </div>
+<div
           class="symbol-list"
           role="listbox"
           aria-label="商品列表"
@@ -83,7 +86,7 @@
           <div
             v-for="item in picker.results"
             :key="symbolIdentityKey(item)"
-            class="symbol-list__item modal-list-row"
+            class="symbol-list__item"
             :class="{ 'is-active': symbolIdentityKey(item) === selectedKey }"
             role="option"
             :aria-selected="symbolIdentityKey(item) === selectedKey"
@@ -113,23 +116,24 @@
           </div>
         </div>
       </template>
-    </SymbolSearchDialog>
+    </NavigatorDialog>
   </div>
 </template>
 
 <script setup lang="ts">
   import '@vue-src/components/common/menu/control-button.css'
-  import '@vue-src/components/common/dialog/modal-list.css'
   import './symbol-list.css'
   import '@vue-src/components/common/list-text.css'
 
   import BaseChip from '@vue-src/components/common/BaseChip.vue'
   import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
+  import NavigatorDialog from '@vue-src/components/common/navigation/NavigatorDialog.vue'
+  import type { NavigatorTarget } from '@vue-src/components/common/navigation/types.js'
+  import AggregationSourceButton from './AggregationSourceButton.vue'
   import LoadingSpinner from '@vue-src/components/common/feedback/LoadingSpinner.vue'
   import SelectionField from '@vue-src/components/common/form/SelectionField.vue'
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
   import SlidingHighlight from '@vue-src/components/common/SlidingHighlight.vue'
-  import BaseTabs from '@vue-src/components/common/tabs/BaseTabs.vue'
   import type { AggregationSourceDefinition } from '@vue-src/composables/market/useAggregationSources.js'
   import { formatSymbolMeta } from '@vue-src/composables/symbol/symbolSpec.js'
   import {
@@ -145,7 +149,6 @@
   } from '@vue-src/icons/index.js'
   import { computed, ref, watch } from 'vue'
   import SymbolAvatar from './logo/SymbolAvatar.vue'
-  import SymbolSearchDialog from './SymbolSearchDialog.vue'
   import SymbolSearchEmpty from './SymbolSearchEmpty.vue'
 
   export type SymbolItem = SearchableSymbol
@@ -191,7 +194,7 @@
     (e: 'manageSources'): void
   }>()
 
-  const picker = useSymbolSourcePickerFromProps<SymbolItem>(props)
+  const picker = useSymbolSourcePickerFromProps<SymbolItem>(props, 'symbol')
 
   const highlight = ref<InstanceType<typeof SlidingHighlight> | null>(null)
   const { onPointerOver, onFocusIn, hide } = useSlidingHighlight(highlight, (target) =>
@@ -219,6 +222,17 @@
 
   const errorTagText = computed(() => props.errorMessage?.trim() || '加载失败')
 
+  /** Navigator 搜索命中商品时直接选择，页面点击则进入对应来源列表。 */
+  function handleNavigatorSelect(target: NavigatorTarget): void {
+    picker.handleNavigatorSelect(target, selectSymbol)
+  }
+
+  /** 退出搜索后把焦点与操作交给行情设置。 */
+  function openSourcesFromDialog(): void {
+    picker.closePopup()
+    emit('manageSources')
+  }
+
   function selectSymbol(item: SymbolItem) {
     if (symbolIdentityKey(item) === selectedKey.value) {
       picker.closePopup()
@@ -231,8 +245,7 @@
   watch(
     () => props.symbol,
     () => {
-      picker.showPopup = false
-      picker.searchQuery = ''
+      picker.closePopup()
     },
   )
 </script>
@@ -309,10 +322,6 @@
   @media (max-width: 768px), (max-height: 640px) {
     .symbol-chip {
       max-width: 120px;
-    }
-
-    .symbol-list {
-      max-height: 320px;
     }
   }
 

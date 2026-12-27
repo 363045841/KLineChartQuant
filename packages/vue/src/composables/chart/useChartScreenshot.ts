@@ -8,7 +8,7 @@ import { captureChartImage } from './captureChartImage.js'
 export const chartScreenshotLabels = {
   capture: '截图',
   capturing: '截图中…',
-  download: '下载图片',
+  download: '截图',
   copy: '复制到剪贴板',
   failed: '截图失败，请重试',
   copyFailed: '复制失败，请重试',

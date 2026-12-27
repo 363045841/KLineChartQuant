@@ -320,6 +320,16 @@ describe('DOM Legend renderer', () => {
     expect(host.childElementCount).toBe(0)
   })
 
+  it('图例文本最大宽度只由面板决定，不因操作按钮增加而收缩', () => {
+    const { host, renderer, row } = createHarness()
+    expect(row.actions.length).toBeGreaterThan(2)
+    renderer.update(frameOf([['main', [{ ...row, maxWidth: 144 }]]]))
+    const element = host.querySelector<HTMLElement>('.klc-legend-row')!
+    expect(element.style.maxWidth).toBe('144px')
+    expect(element.querySelectorAll('button')).toHaveLength(row.actions.length)
+    renderer.dispose()
+  })
+
   it('图例行样式声明 HarmonyOS Sans 字族、500 字重与等宽数字特性以对齐工作台锐利排版', () => {
     const { host, renderer } = createHarness()
     const styleText = host.querySelector('style')?.textContent ?? ''

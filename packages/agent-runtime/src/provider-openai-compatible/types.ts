@@ -45,6 +45,18 @@ export interface ProviderSettingsStore {
   read(signal?: AbortSignal): Promise<OpenAiCompatibleProviderSettings | undefined>
 }
 
+/** 单次非会话文本补全输入；显式给出模型设置与凭据，不读取全局已选模型。 */
+export interface OpenAiCompatibleTextCompletionInput {
+  /** 目标 Provider 连接与模型设置。 */
+  readonly settings: OpenAiCompatibleProviderSettings
+  /** 目标 Provider 的 API Key。 */
+  readonly apiKey: string
+  readonly systemPrompt: string
+  readonly prompt: string
+  readonly temperature?: number
+  readonly maxTokens?: number
+}
+
 /** 一次模型目录请求的输入。 */
 export interface ProviderModelsInput {
   baseUrl: string

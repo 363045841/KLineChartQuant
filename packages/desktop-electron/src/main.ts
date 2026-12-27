@@ -8,7 +8,7 @@ import { connectDesktopAgentTransport } from './agent/desktop-agent-transport'
 import { readAgentBridge } from './agent/read-agent-bridge'
 
 // 桌面端的 Agent 宿主在主进程，页面只能经 preload 桥接入；缺桥说明 preload 没装上，
-// 直接失败而不是退回到页面内的 SharedWorker。
+// 直接失败而不是退回到页面内的 Worker。
 const bridge = readAgentBridge()
 if (!bridge) throw new Error('The desktop Agent bridge is missing from preload.')
 __setAgentTransportFactory(() => connectDesktopAgentTransport(bridge))

@@ -9,6 +9,7 @@ import type {
   ProviderReasoningEffort,
   ProviderSnapshot,
   ProviderView,
+  TitleModelSelection,
 } from '../../agent-contracts.js'
 
 /** 单个提供商的远端可用模型目录状态；记录缺失表示尚未加载。 */
@@ -27,6 +28,7 @@ export interface ProviderSettingsErrors {
   provider: AgentErrorView | null
   connection: AgentErrorView | null
   models: AgentErrorView | null
+  titleModel: AgentErrorView | null
 }
 
 export type ProviderErrorScope = keyof ProviderSettingsErrors
@@ -44,6 +46,8 @@ export interface AgentProviderSettingsStore {
   providers: readonly ProviderView[]
   /** 派生：全局选中模型。 */
   selectedModel: ProviderModelSelection | null
+  /** 派生：会话标题总结模型选择；快照未加载时为 null。 */
+  titleModel: TitleModelSelection | null
   /** 派生：全局选中模型所在的提供商已具备连接与凭据。 */
   ready: boolean
 
@@ -67,6 +71,8 @@ export interface AgentProviderSettingsStore {
   selectModel(providerId: string, modelId: string): Promise<boolean>
   /** 更新全局选中模型的思考强度。 */
   setReasoningEffort(effort: ProviderReasoningEffort | undefined): Promise<boolean>
+  /** 更新会话标题总结模型选择。 */
+  selectTitleModel(selection: TitleModelSelection): Promise<boolean>
   /** 清理指定操作域的错误。 */
   clearError(scope: ProviderErrorScope): void
 }

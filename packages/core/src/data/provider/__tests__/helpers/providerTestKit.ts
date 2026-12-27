@@ -40,7 +40,6 @@ export function createDataSourceFixture(bars: readonly KLineData[], realtime = t
     timezone: 'Asia/Shanghai',
     capabilities: {
       bars: { periods: ['D', '1'], adjustments: ['none'] },
-      liveBars: realtime,
     },
   }))
   const source = {
@@ -49,7 +48,6 @@ export function createDataSourceFixture(bars: readonly KLineData[], realtime = t
     capabilities: {
       instrumentTypes: ['stock'],
       bars: { periods: ['D', '1'], adjustments: ['none'] },
-      liveBars: realtime,
     },
     instruments: {
       async search(query) {
@@ -78,16 +76,21 @@ export function createDataSourceFixture(bars: readonly KLineData[], realtime = t
     },
     ...(realtime
       ? {
-          stream(_request: import('../../../stream/types.js').StreamRequest, handlers: StreamTransportHandlers) {
-            return {
-              open() {
-                streams.add(handlers)
-                handlers.onOpen()
-              },
-              close() {
-                streams.delete(handlers)
-              },
-            }
+          streams: {
+            bars(
+              _request: import('../../../stream/types.js').StreamRequest,
+              handlers: StreamTransportHandlers,
+            ) {
+              return {
+                open() {
+                  streams.add(handlers)
+                  handlers.onOpen()
+                },
+                close() {
+                  streams.delete(handlers)
+                },
+              }
+            },
           },
         }
       : {}),

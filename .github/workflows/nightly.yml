@@ -1,5 +1,5 @@
-# 夜间构建：每天从默认分支最新提交打四份桌面安装包，替换滚动 nightly 预发布。
-# 打包步骤与 desktop.yml / release.yml 共用 .github/actions/build-desktop；
+# 夜间构建：每天从默认分支最新提交打桌面安装包与 Android APK，替换滚动 nightly 预发布。
+# 打包步骤与 desktop.yml / release.yml 共用 .github/actions/build-desktop / build-android；
 # 这里只负责矩阵、版本号、跳过判断和发布，不重跑 library-ci 的检查。
 name: nightly.yml
 
@@ -16,6 +16,10 @@ on:
       force:
         description: '该提交已有夜间包时也重新构建'
         default: false
+        type: boolean
+      android:
+        description: '同时构建 Android APK'
+        default: true
         type: boolean
 
 permissions:
@@ -38,6 +42,7 @@ jobs:
       build: ${{ steps.plan.outputs.build }}
       publish: ${{ steps.plan.outputs.publish }}
       previous: ${{ steps.plan.outputs.previous }}
+      android: ${{ steps.plan.outputs.android }}
     steps:
       - uses: actions/checkout@v7
 
@@ -50,16 +55,29 @@ jobs:
           # 定时触发时 github.event.inputs 为空，回退到默认平台集合。
           PLATFORMS: ${{ github.event.inputs.platforms || 'all' }}
           FORCE: ${{ github.event.inputs.force }}
+          ANDROID_INPUT: ${{ github.event.inputs.android }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           matrix=$(node scripts/desktop-build-matrix.mjs "$PLATFORMS")
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
-          echo "version=$(node scripts/desktop-nightly-version.mjs "$GITHUB_SHA")" >> "$GITHUB_OUTPUT"
+          echo "version=$(node scripts/nightly-version.mjs "$GITHUB_SHA")" >> "$GITHUB_OUTPUT"
+
+          if [ "${ANDROID_INPUT:-true}" = "true" ]; then
+            android=true
+          else
+            android=false
+          fi
+          echo "android=$android" >> "$GITHUB_OUTPUT"
 
           # 手动只选部分平台时只出 artifact：替换夜间包会弄丢其他平台的安装包。
           full=$(node scripts/desktop-build-matrix.mjs all)
           publish=$(MATRIX="$matrix" FULL="$full" node -e "const pick=(value)=>JSON.parse(value).include.map((entry)=>entry.artifact).sort().join(',');process.stdout.write(pick(process.env.MATRIX)===pick(process.env.FULL)?'true':'false')")
+          if [ "$publish" = "true" ] && [ "$android" = "true" ]; then
+            publish=true
+          else
+            publish=false
+          fi
           echo "publish=$publish" >> "$GITHUB_OUTPUT"
 
           # 滚动 tag 指向上一次完整发布成功的提交；查不到说明还没有夜间包。
@@ -99,9 +117,34 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
-  # 全平台都成功才替换夜间包：避免测试者下载到缺件或半坏的一版。
+  android:
+    needs: plan
+    if: needs.plan.outputs.build == 'true' && needs.plan.outputs.android == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - id: android
+        uses: ./.github/actions/build-android
+        with:
+          channel: nightly
+          version: ${{ needs.plan.outputs.version }}
+          keystore-base64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          keystore-password: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          key-alias: ${{ secrets.ANDROID_KEY_ALIAS }}
+          key-password: ${{ secrets.ANDROID_KEY_PASSWORD }}
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: nightly-android
+          path: ${{ steps.android.outputs.apkPath }}
+          if-no-files-found: error
+          retention-days: 3
+
+  # 全平台（含 Android）都成功才替换夜间包：避免测试者下载到缺件或半坏的一版。
   publish:
-    needs: [plan, desktop]
+    needs: [plan, desktop, android]
     if: needs.plan.outputs.publish == 'true'
     runs-on: ubuntu-24.04
     permissions:
@@ -129,11 +172,12 @@ jobs:
           gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/nightly" >/dev/null 2>&1 || true
 
           cat > nightly-notes.md <<EOF
-          > 自动夜间构建，未签名/未公证，请勿用于生产环境。
+          > 自动夜间构建，请勿用于生产环境；桌面安装包未签名/未公证，Android APK 已签名且使用独立包名。
 
           - 版本：$VERSION
           - 提交：https://github.com/$GITHUB_REPOSITORY/commit/$GITHUB_SHA
           - 构建时间：$(date -u '+%Y-%m-%d %H:%M UTC')
+          - Android APK：KCQ-$VERSION-android.apk（包名 com.nebutra.kcq.nightly，可与正式版共存）
           - macOS 首次打开：右键 → 打开，或执行 xattr -dr com.apple.quarantine /Applications/KLineChart\ Quant.app
           EOF
 

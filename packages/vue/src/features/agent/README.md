@@ -11,7 +11,7 @@ agent/
 ├── AgentWorkbenchShell.vue         # Agent 面板预设（通用侧边壳见 features/side-panel）
 ├── browser-agent/                  # 浏览器宿主能力
 │   ├── chart-context/              # 图表上下文投影与订阅
-│   ├── host/                       # 文档级客户端、SharedWorker 入口与图表工具端口
+│   ├── host/                       # 文档级客户端、Worker 入口与图表工具端口
 │   └── provider-settings/          # Provider 设置面板状态
 ├── workspace/                      # Vue 工作台状态、composable、偏好
 ├── agent-copy/                     # 多语言文案
@@ -35,7 +35,7 @@ agent/
 
 ## Runtime ownership
 
-Agent 运行时（会话、Provider、模型调用、提问登记）只存在于 SharedWorker 的宿主里，一个 origin 一份；页面只保留一个客户端。
+Agent 运行时（会话、Provider、模型调用、提问登记）只存在于 Worker 宿主里：浏览器多标签用 SharedWorker 共享一份，移动端 WebView 等没有 SharedWorker 的环境回退为当前页面唯一的 DedicatedWorker；页面只保留一个客户端，消息协议不变。
 
 ```text
 components / workspace
@@ -44,7 +44,7 @@ browser-agent/host (chart agent client + chart tool port)
         ↓
 agent-runtime/browser (host client over MessagePort)
         ↓
-SharedWorker: agent-runtime/host (sessions, provider, tools routing)
+SharedWorker / DedicatedWorker: agent-runtime/host (sessions, provider, tools routing)
         ↓
 core controllers + agent-runtime
 ```

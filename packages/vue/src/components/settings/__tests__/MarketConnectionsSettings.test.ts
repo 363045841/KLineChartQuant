@@ -236,6 +236,43 @@ describe('MarketConnectionsSettings', () => {
     context.dispose()
   })
 
+  it.each([
+    [
+      'probe without capabilities',
+      async () => ({ status: 'online' as const, checkedAt: 1 }),
+      ['搜索', '实时'],
+    ],
+    [
+      'probe with timeShare observation',
+      async () => ({
+        status: 'online' as const,
+        checkedAt: 1,
+        observedCapabilities: { instrumentTypes: ['stock' as const], timeShare: true },
+      }),
+      ['搜索', '实时', '分时'],
+    ],
+  ])(
+    'derives capability chips from source view for %s',
+    async (_label, probe, expected) => {
+      const context = createContext()
+      context.registry.register({
+        source: { id: 'gotdx', displayName: 'GOTDX', defaultBaseUrl: 'http://127.0.0.1:8080' },
+        probe,
+        catalog: { search: async () => [] },
+        streams: { bars: () => ({ open() {}, close() {} }) },
+      })
+      const wrapper = await mountPage(context)
+      await openCard(wrapper, 'GOTDX')
+      expect(
+        wrapper
+          .findAll('.provider-capabilities .base-chip__label')
+          .map((chip) => chip.text()),
+      ).toEqual(expected)
+      wrapper.unmount()
+      context.dispose()
+    },
+  )
+
   it('returns to overview when the selected connection is unregistered', async () => {
     const context = createContext()
     register(context, { id: 'solo', displayName: 'GOTDX' })

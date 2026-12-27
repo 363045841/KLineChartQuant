@@ -1,7 +1,7 @@
 // 会话服务：Pi 官方会话之上的薄封装，只维护会话标题与运行、分支入口。
 import { AGENT_RUNTIME_ERROR_CODES } from '@363045841yyt/klinechart-core'
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context'
-import type { UserMessage } from '@earendil-works/pi-ai'
+import { contentText, type UserMessage } from '@earendil-works/pi-ai'
 import type {
   Conversation,
   ConversationId,
@@ -18,24 +18,41 @@ import type { AgentSessionView } from '../contracts/ui.js'
 import { continueAgentRun, type DurableExecution, submitAgentRun } from '../pi/impl/run.js'
 import type { AgentRunPlan } from '../pi/types.js'
 import {
+  DEFAULT_SESSION_TITLE,
+  deriveSessionTitle,
+  sessionTitleText,
+} from '../titles/impl/title-text.js'
+import {
   LEGACY_MAIN_LANE,
   LegacySessionIdentityDoc,
   readLegacyUpdatedAt,
 } from './legacy-session.js'
-import { KqSessionDoc } from './session-docs.js'
+import { cloneSessionTitle, KqSessionDoc } from './session-docs.js'
 
 /** 会话目录分页大小。 */
 const SESSION_SCAN_PAGE_SIZE = 100
 /** 旧版元数据回填时的条目分页大小。 */
 const LEGACY_SCAN_PAGE_SIZE = 100
-/** 新建会话的默认标题。 */
-const DEFAULT_SESSION_TITLE = 'New session'
 
 export interface AgentSessionServiceOptions {
   execution: DurableExecution
   /** 运行标识生成器；默认使用随机 UUID。 */
   id?: () => string
   now?: () => number
+}
+
+/** 首次运行自动标题生成所需的派生标题与回答正文 Promise。 */
+export interface AgentRunTitleGeneration {
+  /** 已写入会话文档的派生自动标题。 */
+  readonly autoTitle: string
+  /** 等待运行结算并读取首个助手回答正文；未作答或失败时为 undefined。 */
+  readonly answer: Promise<string | undefined>
+}
+
+/** 一次运行启动结果；只有首次由空标题物化自动标题的运行才带 titleGeneration。 */
+export interface AgentRunStart {
+  readonly runId: string
+  readonly titleGeneration?: AgentRunTitleGeneration
 }
 
 /** 一次订阅的初始视图与停止函数。 */
@@ -63,16 +80,7 @@ function parseSessionId(sessionId: string): ConversationId {
   return value as ConversationId
 }
 
-/**
- * 提取用户消息正文。
- * @param message 官方用户消息。
- * @returns 纯文本正文。
- */
-function userText(message: UserMessage): string {
-  return typeof message.content === 'string'
-    ? message.content
-    : message.content.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('')
-}
+
 
 /** 判断未知值是否为普通对象。 */
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -87,7 +95,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  */
 function entryPrompt(entry: EntryRecord, message: UserMessage): string {
   if (isRecord(entry.data) && typeof entry.data.prompt === 'string') return entry.data.prompt
-  return userText(message)
+  return contentText(message.content)
 }
 
 export class AgentSessionService {
@@ -109,7 +117,11 @@ export class AgentSessionService {
       if (record.owner !== undefined) continue
       const doc = await this.execution.harness.snapshot(KqSessionDoc, record.id, BACKGROUND_CONTEXT)
       if (!doc) continue
-      views.push({ id: String(record.id), title: doc.title, updatedAt: doc.updatedAt })
+      views.push({
+        id: String(record.id),
+        title: sessionTitleText(doc.title),
+        updatedAt: doc.updatedAt,
+      })
     }
     return views.sort((left, right) => right.updatedAt - left.updatedAt)
   }
@@ -137,36 +149,36 @@ export class AgentSessionService {
       if (updatedAt === undefined) continue
       await this.execution.harness.commit(async (tx) => {
         const doc = await tx.doc(KqSessionDoc, record.id)
-        doc.title = identity.title
+        doc.title = identity.title.trim()
+          ? { kind: 'manual', text: identity.title }
+          : { kind: 'untitled' }
         doc.updatedAt = updatedAt
       }, BACKGROUND_CONTEXT)
     }
   }
 
   /**
-   * 创建主会话并写入标题文档。
-   * @param title 会话标题；空标题使用默认名称。
+   * 创建主会话并初始化为未命名标题。
    * @returns 新建会话目录项。
    */
-  async create(title: string): Promise<AgentSessionView> {
-    const value = title.trim() || DEFAULT_SESSION_TITLE
+  async create(): Promise<AgentSessionView> {
     const updatedAt = this.now()
     const conversation = await this.execution.harness.createConversation(
       {
         ownership: { kind: 'ownerless' },
         init: async (tx, conversationId) => {
           const doc = await tx.doc(KqSessionDoc, conversationId)
-          doc.title = value
+          doc.title = { kind: 'untitled' }
           doc.updatedAt = updatedAt
         },
       },
       BACKGROUND_CONTEXT,
     )
-    return { id: String(conversation.id), title: value, updatedAt }
+    return { id: String(conversation.id), title: DEFAULT_SESSION_TITLE, updatedAt }
   }
 
   /**
-   * 重命名会话并刷新最近活动时间。
+   * 重命名会话并刷新最近活动时间；手动命名会锁定标题，不再被自动生成覆盖。
    * @param sessionId 会话标识。
    * @param title 新标题。
    */
@@ -178,7 +190,12 @@ export class AgentSessionService {
         'The session title is required.',
       )
     const conversation = await this.conversation(sessionId)
-    await this.writeSessionDoc(conversation.id, value)
+    const updatedAt = this.now()
+    await this.execution.harness.commit(async (tx) => {
+      const doc = await tx.doc(KqSessionDoc, conversation.id)
+      doc.title = { kind: 'manual', text: value }
+      doc.updatedAt = updatedAt
+    }, BACKGROUND_CONTEXT)
   }
 
   /** 退休会话文档即从目录移除；官方历史记录保留在存储中。 */
@@ -213,7 +230,7 @@ export class AgentSessionService {
       )
     }
     const watch = await conversation.watch(BACKGROUND_CONTEXT)
-    const title = doc.title
+    const title = sessionTitleText(doc.title)
     watch.start(async (call) => {
       if (call.kind !== 'value') return
       listener(call.value, title)
@@ -267,28 +284,52 @@ export class AgentSessionService {
   }
 
   /**
-   * 提交一次运行。
+   * 提交一次运行；会话仍为未命名时在同一次提交里物化首条用户输入派生的自动标题。
    * @param sessionId 会话标识。
    * @param prompt 用户输入正文。
    * @param plan 本次运行计划。
-   * @returns 运行标识。
+   * @returns 运行标识；首次物化自动标题时附带回答正文 Promise。
    */
   async startRun(
     sessionId: string,
     prompt: string,
     plan: AgentRunPlan,
-  ): Promise<{ runId: string }> {
+  ): Promise<AgentRunStart> {
     const conversation = await this.conversation(sessionId)
     const runId = this.id()
-    await this.writeSessionDoc(conversation.id)
-    const submission = await submitAgentRun(this.execution, conversation, plan, {
-      runId,
-      sessionId,
-      prompt,
-    })
+    const updatedAt = this.now()
+    let autoTitle: string | undefined
+    const submission = await submitAgentRun(
+      this.execution,
+      conversation,
+      plan,
+      { runId, sessionId, prompt },
+      async (tx) => {
+        const doc = await tx.doc(KqSessionDoc, conversation.id)
+        if (doc.title.kind === 'untitled') {
+          const derived = deriveSessionTitle(prompt)
+          if (derived !== undefined) {
+            doc.title = { kind: 'auto', text: derived }
+            autoTitle = derived
+          }
+        }
+        doc.updatedAt = updatedAt
+      },
+    )
     // 等待句柄让运行错误可被宿主观测，调度本身由官方 Harness 推进。
-    void submission.wait(BACKGROUND_CONTEXT).catch(() => undefined)
-    return { runId }
+    const settlement = submission.wait(BACKGROUND_CONTEXT)
+    if (autoTitle === undefined) {
+      void settlement.catch(() => undefined)
+      return { runId }
+    }
+    const derived = autoTitle
+    const answer = settlement
+      .then(async (record) => {
+        if (record.status !== 'done' || record.type !== 'input') return undefined
+        return this.readAssistantText(record.answer)
+      })
+      .catch(() => undefined)
+    return { runId, titleGeneration: { autoTitle: derived, answer } }
   }
 
   /**
@@ -300,7 +341,7 @@ export class AgentSessionService {
   async continue(sessionId: string, plan: AgentRunPlan): Promise<{ runId: string }> {
     const conversation = await this.conversation(sessionId)
     const runId = this.id()
-    await this.writeSessionDoc(conversation.id)
+    await this.touchSessionDoc(conversation.id)
     const submission = await continueAgentRun(this.execution, conversation, plan, {
       runId,
       sessionId,
@@ -308,6 +349,41 @@ export class AgentSessionService {
     // 等待句柄让运行错误可被宿主观测，调度本身由官方 Harness 推进。
     void submission.wait(BACKGROUND_CONTEXT).catch(() => undefined)
     return { runId }
+  }
+
+  /**
+   * 写回模型生成的标题；只有标题仍为同一份自动派生标题时才替换，手动命名或已退休会话不写入。
+   * @param sessionId 会话标识。
+   * @param expectedAutoTitle 生成开始时的自动标题文本。
+   * @param title 清洗后的模型标题。
+   * @returns 是否实际写入。
+   */
+  async applyGeneratedTitle(
+    sessionId: string,
+    expectedAutoTitle: string,
+    title: string,
+  ): Promise<boolean> {
+    const value = title.trim()
+    if (!value || value === expectedAutoTitle) return false
+    const conversation = await this.conversation(sessionId)
+    const current = await this.execution.harness.snapshot(
+      KqSessionDoc,
+      conversation.id,
+      BACKGROUND_CONTEXT,
+    )
+    if (!current || current.title.kind !== 'auto' || current.title.text !== expectedAutoTitle) {
+      return false
+    }
+    const updatedAt = this.now()
+    let applied = false
+    await this.execution.harness.commit(async (tx) => {
+      const doc = await tx.doc(KqSessionDoc, conversation.id)
+      if (doc.title.kind !== 'auto' || doc.title.text !== expectedAutoTitle) return
+      doc.title = { kind: 'auto', text: value }
+      doc.updatedAt = updatedAt
+      applied = true
+    }, BACKGROUND_CONTEXT)
+    return applied
   }
 
   /** 中止会话当前运行：官方实现会撤回排队输入并等待任务结束。 */
@@ -365,14 +441,33 @@ export class AgentSessionService {
     return conversation
   }
 
-  /** 写入会话标题与最近活动时间；标题保持不变时只更新时间。 */
-  private async writeSessionDoc(conversationId: ConversationId, title?: string): Promise<void> {
+  /** 刷新会话最近活动时间，不改标题。 */
+  private async touchSessionDoc(conversationId: ConversationId): Promise<void> {
     const updatedAt = this.now()
     await this.execution.harness.commit(async (tx) => {
       const doc = await tx.doc(KqSessionDoc, conversationId)
-      if (title !== undefined) doc.title = title
       doc.updatedAt = updatedAt
     }, BACKGROUND_CONTEXT)
+  }
+
+  /**
+   * 读取助手条目的正文文本，供标题生成使用。
+   * @param entryId 助手条目 ID。
+   * @returns 文本正文；无正文时返回 undefined。
+   */
+  private async readAssistantText(entryId: EntryId): Promise<string | undefined> {
+    const entry = await this.execution.harness.commit(
+      (tx) => tx.entry(entryId),
+      BACKGROUND_CONTEXT,
+    )
+    if (!entry) return undefined
+    const text = (entry.model ?? [])
+      .flatMap((message) =>
+        message.role === 'assistant' ? [contentText(message.content)] : [],
+      )
+      .join('\n')
+      .trim()
+    return text || undefined
   }
 
   /** 分页扫描全部官方会话记录。 */
@@ -453,7 +548,7 @@ export class AgentSessionService {
     const updatedAt = this.now()
     await this.execution.harness.commit(async (tx) => {
       const doc = await tx.doc(KqSessionDoc, branch.id)
-      doc.title = sourceDoc.title
+      doc.title = cloneSessionTitle(sourceDoc.title)
       doc.updatedAt = updatedAt
       // 源会话从目录移除，保留的官方历史仍可通过分支追溯。
       await tx.retireDoc(KqSessionDoc, source.id)

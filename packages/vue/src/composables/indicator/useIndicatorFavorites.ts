@@ -1,46 +1,21 @@
-/** 指标收藏视图：订阅 Core 唯一状态，仅持有当前导航项，不复制收藏数据。 */
-
-import type {
-  ChartController,
-  IndicatorDefinition,
-} from '@363045841yyt/klinechart-core/controllers'
+/** 指标收藏状态：收藏集合只读投射 Core 信号，写入通过 ChartController 提交。 */
+import type { ChartController } from '@363045841yyt/klinechart-core/controllers'
 import { useControllerSignal } from '@vue-src/composables/chart/useControllerSignal.js'
-import { computed, type Ref, ref } from 'vue'
+import { computed, type Ref } from 'vue'
 
-export const INDICATOR_SELECTOR_SECTIONS = {
-  favorites: 'favorites',
-  indicators: 'indicators',
-  scripts: 'scripts',
-} as const
-
-/** 根据导航与搜索后的目录派生列表，收藏写入由控制器统一处理。 */
-export function useIndicatorFavorites(
-  controller: Ref<ChartController | null>,
-  availableIndicators: Ref<ReadonlyArray<IndicatorDefinition>>,
-) {
-  const section = ref<
-    (typeof INDICATOR_SELECTOR_SECTIONS)[keyof typeof INDICATOR_SELECTOR_SECTIONS]
-  >(INDICATOR_SELECTOR_SECTIONS.indicators)
+/** 绑定图表收藏集合并提供唯一的收藏切换入口。 */
+export function useIndicatorFavorites(controller: Readonly<Ref<ChartController | null>>) {
   const favoriteIds = useControllerSignal(
     controller,
     (api) => api.favoriteIndicatorIds,
     () => [],
   )
   const favoriteSet = computed(() => new Set(favoriteIds.value))
-  const filteredIndicators = computed(() =>
-    section.value === INDICATOR_SELECTOR_SECTIONS.favorites
-      ? availableIndicators.value.filter((indicator) => favoriteSet.value.has(indicator.id))
-      : availableIndicators.value.filter((indicator) =>
-          section.value === INDICATOR_SELECTOR_SECTIONS.scripts
-            ? indicator.documentIdentity === 'user'
-            : indicator.source !== 'script' || indicator.documentIdentity === 'builtin',
-        ),
-  )
 
-  /** 使用当前 Core 快照决定下一状态，不做本地乐观写入。 */
+  /** 切换收藏状态；写入目标状态由 Core 信号唯一维护。 */
   function toggleFavorite(indicatorId: string): void {
     controller.value?.setIndicatorFavorite(indicatorId, !favoriteSet.value.has(indicatorId))
   }
 
-  return { section, favoriteSet, filteredIndicators, toggleFavorite }
+  return { favoriteSet, toggleFavorite }
 }

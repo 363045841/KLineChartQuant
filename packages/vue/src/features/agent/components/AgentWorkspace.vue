@@ -6,7 +6,7 @@
       :available="available"
       :panel-side="panelSide"
       @create="handleCreateSession"
-      @toggle-sessions="sessionDrawerOpen = !sessionDrawerOpen"
+      @toggle-sessions="toggleSessionDrawer"
       @settings="openProviderSettings"
       @close="handleClosePanel"
     />
@@ -17,7 +17,7 @@
         :sessions="state.sessions"
         :active-session-id="state.activeSessionId"
         :locale="locale"
-        @close="sessionDrawerOpen = false"
+        @close="closeSessionDrawer"
         @create="handleCreateSession"
         @select="handleSelectSession"
         @rename="renameSession"
@@ -81,8 +81,15 @@
 
     <p class="sr-only" aria-live="polite" aria-atomic="true">{{ liveAnnouncement }}</p>
 
-    <SettingsDialog
+    <NavigatorDialog
       v-if="ownsSettingsDialog"
+      class="settings-dialog settings-scope"
+      :open="settingsOpen"
+      :target="settingsTarget"
+      @select="selectSettingsPage"
+      @back="backSettingsPage"
+      @close="closeSettingsDialog"
+      :detail-header-title="detailHeaderTitle"
       :groups="settingsGroups"
       default-page="agent-provider"
       :title="text.settings"
@@ -91,11 +98,11 @@
       :search-placeholder="text.settingsSearchPlaceholder"
       :search-empty-label="text.noSettingsMatch"
     >
-      <template #default="{ page }">
-        <AboutSettings v-if="page === 'about'" />
+      <template #detail="{ page }">
+        <AboutSettings v-if="page.id === 'about'" />
         <AgentSettingsPage v-else-if="activeAgentPage" :page="activeAgentPage" :settings="settings" />
       </template>
-    </SettingsDialog>
+    </NavigatorDialog>
   </section>
 </template>
 
@@ -103,18 +110,21 @@
   import './agent-icon.css'
 
   import AboutSettings from '@vue-src/components/settings/impl/AboutSettings.vue'
-  import SettingsDialog from '@vue-src/components/settings/impl/SettingsDialog.vue'
+  import NavigatorDialog from '@vue-src/components/common/navigation/NavigatorDialog.vue'
+  import type { NavigatorPageDescriptor } from '@vue-src/components/common/navigation/types.js'
   import {
     agentSettingsGroups,
     createSettingsGroups,
     isAgentSettingsPageId,
   } from '@vue-src/components/settings/impl/settingsCatalog.js'
   import {
-    provideSettingsNavigation,
-    SETTINGS_NAVIGATION,
-  } from '@vue-src/components/settings/navigation/impl/useSettingsNavigation.js'
+    hasSettingsHost,
+    openSettings,
+    useSettingsLayer,
+  } from '@vue-src/components/settings/navigation/impl/settingsNavigation.js'
   import type { AgentSettingsPageId } from '@vue-src/components/settings/types.js'
-  import { computed, inject, nextTick, onUnmounted, ref, watch } from 'vue'
+  import { useOrProvideNavigationService } from '@vue-src/features/navigation/index.js'
+  import { computed, nextTick, inject, onUnmounted, ref, watch } from 'vue'
   import type { SidePanelSide } from '../../side-panel/types.js'
   import type { AgentClient } from '../agent-contracts.js'
   import { getAgentCopy } from '../agent-copy/index.js'
@@ -134,21 +144,32 @@
   const emit = defineEmits<{ close: [] }>()
 
   const workspace = ref<HTMLElement | null>(null)
-  const sessionDrawerOpen = ref(false)
   const liveAnnouncement = ref('')
   let announcementTimer: ReturnType<typeof setTimeout> | undefined
-  const sharedNavigation = inject(SETTINGS_NAVIGATION, null)
-  const ownsSettingsDialog = sharedNavigation === null
-  const settingsNavigation = sharedNavigation ?? provideSettingsNavigation()
+  const ownsSettingsDialog = !hasSettingsHost()
+  /** 设置详情头部显示当前页面标签。 */
+  function detailHeaderTitle(page: NavigatorPageDescriptor): string {
+    return page.label
+  }
+  const navigation = useOrProvideNavigationService()
+  const sessionDrawerOpen = computed(() =>
+    navigation.layers.value.some((layer) => layer.kind === 'agentSessions'),
+  )
   const settings = inject(AGENT_SETTINGS, null) ?? useAgentSettings(() => props.client)
   const settingsGroups = computed(() =>
     createSettingsGroups({ agentGroups: agentSettingsGroups(getAgentCopy(settings.locale.value)) }),
   )
+  const {
+    isOpen: settingsOpen,
+    target: settingsTarget,
+    select: selectSettingsPage,
+    back: backSettingsPage,
+    close: closeSettingsDialog,
+  } = useSettingsLayer()
   const activeAgentPage = computed<AgentSettingsPageId | null>(() => {
-    const route = settingsNavigation.route.value
-    if (route.kind === 'detail')
-      return isAgentSettingsPageId(route.target.page) ? route.target.page : null
-    return route.kind === 'navigator' ? 'agent-provider' : null
+    if (!settingsOpen.value) return null
+    const page = settingsTarget.value?.page ?? 'agent-provider'
+    return isAgentSettingsPageId(page) ? page : null
   })
 
   const {
@@ -186,21 +207,31 @@
   const text = computed(() => getAgentCopy(locale.value))
   const available = computed(() => availability.value.status === 'ready')
 
+  /** 打开或关闭会话抽屉；打开状态由统一导航层栈派生。 */
+  function toggleSessionDrawer(): void {
+    if (sessionDrawerOpen.value) navigation.dismiss('agentSessions')
+    else navigation.push({ kind: 'agentSessions' })
+  }
+
+  /** 关闭会话抽屉；仅当它仍打开时出栈。 */
+  function closeSessionDrawer(): void {
+    if (sessionDrawerOpen.value) navigation.dismiss('agentSessions')
+  }
+
   // 新建会话后收起抽屉，让新对话立即可见。
   async function handleCreateSession(): Promise<void> {
     await createSession()
-    sessionDrawerOpen.value = false
+    closeSessionDrawer()
   }
 
   // 选中会话后收起抽屉。
   async function handleSelectSession(sessionId: string): Promise<void> {
     await selectSession(sessionId)
-    sessionDrawerOpen.value = false
+    closeSessionDrawer()
   }
 
-  // 关闭面板前先收起抽屉，避免再次打开时残留旧的抽屉状态。
+  // 关闭整个 Agent 面板；父级面板层出栈时自动收起上方抽屉。
   function handleClosePanel(): void {
-    sessionDrawerOpen.value = false
     emit('close')
   }
 
@@ -217,9 +248,9 @@
     }, 180)
   }
 
-  /** 失败提示里的「打开模型设置」直接复用同一份 Provider 设置面板。 */
+  /** 失败提示里的「打开模型设置」直接复用统一导航栈中的设置层。 */
   function openProviderSettings(): void {
-    settingsNavigation.openDetail({ page: 'agent-provider' })
+    openSettings(navigation, { page: 'agent-provider' })
   }
 
   // 提问卡片内联在回答里，焦点与播报按同一条待答提问推进；

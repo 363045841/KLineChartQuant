@@ -70,9 +70,10 @@ function catalogFetch(models: readonly CatalogModel[]) {
 describe('Agent settings document', () => {
   it('starts empty at the current version with any-provider selection', () => {
     expect(parseAgentSettingsDocument(createEmptyAgentSettingsDocument())).toEqual({
-      version: 8,
+      version: 9,
       revision: 0,
       providers: [],
+      titleModel: { kind: 'session' },
       disabledTools: [],
       webSearchSelection: { kind: 'any' },
       webSearchProviders: [],
@@ -81,7 +82,7 @@ describe('Agent settings document', () => {
 
   it('round-trips a complete current-version document', () => {
     const document = {
-      version: 8,
+      version: 9,
       revision: 3,
       providers: [
         {
@@ -109,6 +110,7 @@ describe('Agent settings document', () => {
         },
       ],
       selectedModel: { providerId: 'pf_main', modelId: 'fast', reasoningEffort: 'low' },
+      titleModel: { kind: 'fixed', providerId: 'pf_main', modelId: 'fast' },
       disabledTools: ['web_search'],
       webSearchSelection: { kind: 'provider', providerId: 'exa' },
       webSearchProviders: [{ id: 'exa', apiKey: 'search-key' }],
@@ -116,9 +118,12 @@ describe('Agent settings document', () => {
     expect(parseAgentSettingsDocument(document)).toEqual(document)
   })
 
-  it('migrates a v7 document while keeping connection, credentials and search settings', () => {
+  it.each([
+    { name: 'v7', version: 7 },
+    { name: 'v8', version: 8 },
+  ])('migrates a $name document to current version with session title model', ({ version }) => {
     const migrated = parseAgentSettingsDocument({
-      version: 7,
+      version,
       revision: 5,
       providers: [
         {
@@ -127,9 +132,28 @@ describe('Agent settings document', () => {
           apiKey: 'secret',
           connectionRevision: 3,
           connection: { baseUrl, headers: { 'X-Test': '1' }, protocol: 'openai-responses' },
-          enabledModels: [
-            { id: 'fast', name: 'Fast', maxOutputTokens: 8_192, reasoningEfforts: ['low'] },
-          ],
+          ...(version === 7
+            ? {
+                enabledModels: [
+                  {
+                    id: 'fast',
+                    name: 'Fast',
+                    maxOutputTokens: 8_192,
+                    reasoningEfforts: ['low'],
+                  },
+                ],
+              }
+            : {
+                models: [
+                  {
+                    id: 'fast',
+                    name: 'Fast',
+                    maxOutputTokens: 8_192,
+                    reasoningEfforts: ['low'],
+                  },
+                ],
+                disabledModelIds: [],
+              }),
         },
       ],
       selectedModel: { providerId: 'pf_main', modelId: 'fast', reasoningEffort: 'low' },
@@ -138,7 +162,7 @@ describe('Agent settings document', () => {
       webSearchProviders: [{ id: 'exa', apiKey: 'search-key' }],
     })
     expect(migrated).toEqual({
-      version: 8,
+      version: 9,
       revision: 5,
       providers: [
         {
@@ -154,17 +178,18 @@ describe('Agent settings document', () => {
         },
       ],
       selectedModel: { providerId: 'pf_main', modelId: 'fast', reasoningEffort: 'low' },
+      titleModel: { kind: 'session' },
       disabledTools: ['web_search'],
       webSearchSelection: { kind: 'provider', providerId: 'exa' },
       webSearchProviders: [{ id: 'exa', apiKey: 'search-key' }],
     })
-    expect(migrated.providers[0]).not.toHaveProperty('enabledModels')
   })
 
-  const baseV8Document = {
-    version: 8,
+  const baseDocument = {
+    version: 9,
     revision: 0,
     providers: [],
+    titleModel: { kind: 'session' },
     disabledTools: [],
     webSearchSelection: { kind: 'any' },
     webSearchProviders: [],
@@ -182,16 +207,16 @@ describe('Agent settings document', () => {
     { name: '不支持的旧版本', document: { version: 6 } },
     {
       name: '非法的 Provider 名称',
-      document: { ...baseV8Document, providers: [{ ...minimalProvider, name: '' }] },
+      document: { ...baseDocument, providers: [{ ...minimalProvider, name: '' }] },
     },
     {
       name: '重复的 Provider id',
-      document: { ...baseV8Document, providers: [minimalProvider, minimalProvider] },
+      document: { ...baseDocument, providers: [minimalProvider, minimalProvider] },
     },
     {
       name: '重复的模型 id',
       document: {
-        ...baseV8Document,
+        ...baseDocument,
         providers: [
           {
             ...minimalProvider,
@@ -206,14 +231,14 @@ describe('Agent settings document', () => {
     {
       name: '黑名单指向不存在的模型',
       document: {
-        ...baseV8Document,
+        ...baseDocument,
         providers: [{ ...minimalProvider, disabledModelIds: ['missing'] }],
       },
     },
     {
       name: '黑名单存在重复模型',
       document: {
-        ...baseV8Document,
+        ...baseDocument,
         providers: [
           {
             ...minimalProvider,
@@ -226,7 +251,7 @@ describe('Agent settings document', () => {
     {
       name: '选中的模型不在模型集合中',
       document: {
-        ...baseV8Document,
+        ...baseDocument,
         providers: [minimalProvider],
         selectedModel: { providerId: 'pf', modelId: 'missing' },
       },
@@ -234,7 +259,7 @@ describe('Agent settings document', () => {
     {
       name: '选中的模型已被停用',
       document: {
-        ...baseV8Document,
+        ...baseDocument,
         providers: [
           {
             ...minimalProvider,
@@ -246,16 +271,49 @@ describe('Agent settings document', () => {
       },
     },
     {
+      name: '标题总结模型引用未知 Provider',
+      document: {
+        ...baseDocument,
+        titleModel: { kind: 'fixed', providerId: 'missing', modelId: 'fast' },
+      },
+    },
+    {
+      name: '标题总结模型引用未知模型',
+      document: {
+        ...baseDocument,
+        providers: [minimalProvider],
+        titleModel: { kind: 'fixed', providerId: 'pf', modelId: 'missing' },
+      },
+    },
+    {
+      name: '标题总结模型引用已停用模型',
+      document: {
+        ...baseDocument,
+        providers: [
+          {
+            ...minimalProvider,
+            models: [{ id: 'fast', name: 'Fast', maxOutputTokens: 8_192, reasoningEfforts: [] }],
+            disabledModelIds: ['fast'],
+          },
+        ],
+        titleModel: { kind: 'fixed', providerId: 'pf', modelId: 'fast' },
+      },
+    },
+    {
+      name: '标题总结模型 kind 非法',
+      document: { ...baseDocument, titleModel: { kind: 'other' } },
+    },
+    {
       name: '未知网络搜索提供商凭据',
       document: {
-        ...baseV8Document,
+        ...baseDocument,
         webSearchProviders: [{ id: 'missing', apiKey: 'k' }],
       },
     },
     {
       name: '选中需要 Key 但未配置的提供商',
       document: {
-        ...baseV8Document,
+        ...baseDocument,
         webSearchSelection: { kind: 'provider', providerId: 'deepseek' },
       },
     },
@@ -267,7 +325,7 @@ describe('Agent settings document', () => {
 
   it('projects runtime settings only when the selected model exists and has a connection', () => {
     const parsed = parseAgentSettingsDocument({
-      ...baseV8Document,
+      ...baseDocument,
       providers: [
         {
           ...minimalProvider,
@@ -292,7 +350,12 @@ describe('ProviderAdmin commands', () => {
   it('creates providers without an active concept and bumps revision once', async () => {
     const pair = await createHostClient()
     const empty = await pair.client.snapshot()
-    expect(empty).toMatchObject({ revision: 0, providers: [], selectedModel: null })
+    expect(empty).toMatchObject({
+      revision: 0,
+      providers: [],
+      selectedModel: null,
+      titleModel: { kind: 'session' },
+    })
 
     const created = await pair.client.createProvider('Main', connection)
     expect(created.revision).toBe(1)
@@ -402,6 +465,46 @@ describe('ProviderAdmin commands', () => {
     expect(providerOf(enabled, 'pf_main').disabledModelIds).toEqual([])
     const selectedAgain = await pair.client.selectModel('pf_main', 'fast')
     expect(selectedAgain.selectedModel?.modelId).toBe('fast')
+    await pair.dispose()
+  })
+
+  it('selects a title summarization model from the model pool and guards referenced models', async () => {
+    const pair = await createHostClient({
+      initialSettings: providerSettingsDocument({ models: [{ id: 'fast', name: 'Fast' }] }),
+    })
+    await pair.client.createProvider('Second', connection)
+    const selected = await pair.client.selectTitleModel({
+      kind: 'fixed',
+      providerId: 'pf_main',
+      modelId: 'fast',
+    })
+    expect(selected.titleModel).toEqual({
+      kind: 'fixed',
+      providerId: 'pf_main',
+      modelId: 'fast',
+    })
+    await expect(
+      pair.client.setModelEnabled('pf_main', 'fast', false),
+    ).rejects.toMatchObject({ code: 'INVALID_PAYLOAD' })
+    await expect(pair.client.deleteProvider('pf_main')).rejects.toMatchObject({
+      code: 'INVALID_PAYLOAD',
+    })
+    expect((await pair.client.snapshot()).providers.map((provider) => provider.name)).toEqual([
+      'Default',
+      'Second',
+    ])
+
+    await expect(
+      pair.client.selectTitleModel({
+        kind: 'fixed',
+        providerId: 'pf_main',
+        modelId: 'missing',
+      }),
+    ).rejects.toMatchObject({ code: 'INVALID_PAYLOAD' })
+    const session = await pair.client.selectTitleModel({ kind: 'session' })
+    expect(session.titleModel).toEqual({ kind: 'session' })
+    const disabled = await pair.client.setModelEnabled('pf_main', 'fast', false)
+    expect(providerOf(disabled, 'pf_main').disabledModelIds).toEqual(['fast'])
     await pair.dispose()
   })
 

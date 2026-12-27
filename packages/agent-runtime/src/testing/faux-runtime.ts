@@ -6,7 +6,7 @@ import {
   fauxProvider,
   fauxToolCall,
 } from '@earendil-works/pi-ai'
-import { Type } from 'typebox'
+import { obj, str } from '@earendil-works/pi-schema'
 import type { RunPlanInput, RuntimeSupport } from '../application/types.js'
 import { AgentRuntimeError } from '../contracts/errors.js'
 import { withModeGate } from '../host/impl/mode-gate.js'
@@ -55,7 +55,7 @@ export function createFauxRuntimeSupport(options: FauxRuntimeSupportOptions = {}
       name: 'chart.inspect',
       label: 'Inspect chart context',
       description: 'Inspect deterministic chart context.',
-      parameters: Type.Object({ request: Type.String() }),
+      parameters: obj({ request: str() }),
       effect: 'read',
       executionMode: 'parallel',
       summarizeInput: () => request,
@@ -78,7 +78,7 @@ export function createFauxRuntimeSupport(options: FauxRuntimeSupportOptions = {}
       name: 'chart.preview_change',
       label: 'Preview chart update',
       description: 'Exercise a write fake Renderer tool.',
-      parameters: Type.Object({ request: Type.String() }),
+      parameters: obj({ request: str() }),
       effect: 'write',
       executionMode: 'sequential',
       summarizeInput: () => request,
@@ -100,8 +100,9 @@ export function createFauxRuntimeSupport(options: FauxRuntimeSupportOptions = {}
     return {
       models,
       model: faux.getModel(),
-      // 工具表在会话内固定；plan/build 只决定 gate 是否放行写工具。
+      // 工具表在会话内固定；plan/build 只决定 gate 是否放行写工具与 mode section 内容。
       tools: [inspect, preview].map((tool) => withModeGate(tool, input.mode)),
+      mode: input.mode,
       systemPrompt: 'You are the KLineChartQuant chart analyst. Use only the supplied tools.',
       ...(input.context?.items.length
         ? { turnContext: `Chart context: ${JSON.stringify(input.context.items)}.` }

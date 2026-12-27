@@ -134,3 +134,21 @@ export interface ScriptSourceStore {
 export const SCRIPT_SOURCE_STORE_KEY: InjectionKey<
   ScriptSourceStore | Readonly<Ref<ScriptSourceStore | undefined>>
 > = Symbol('ScriptSourceStore')
+
+/** 脚本编辑器页面阶段；files 是根页，editor 是详情页。 */
+export type ScriptEditorPage = 'files' | 'editor'
+
+/** 编辑详情层载荷；只表达页面阶段，不复制当前标签等编辑会话状态。 */
+export interface ScriptEditorTarget {
+  readonly page: 'editor'
+}
+
+/**
+ * 校验历史快照中的编辑详情页标识。
+ *
+ * @param value 待校验页面标识
+ * @returns 是否为合法的编辑详情页
+ */
+export function isScriptEditorPage(value: string): value is ScriptEditorTarget['page'] {
+  return value === 'editor'
+}
