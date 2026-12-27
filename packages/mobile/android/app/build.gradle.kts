@@ -64,4 +64,6 @@ dependencies {
     implementation("androidx.webkit:webkit:1.18.0")
 
     testImplementation("junit:junit:4.13.2")
+    // JVM 单测使用真实 org.json 实现，避免 Android stub 无法验证协议编解码。
+    testImplementation("org.json:json:20240303")
 }

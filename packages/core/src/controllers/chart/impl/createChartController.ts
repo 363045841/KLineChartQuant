@@ -464,6 +464,7 @@ export async function createChartController(opts: ChartMountOptions): Promise<Ch
     paneRatios,
     paneLayout,
     paneGeometry: chart.uiState.paneGeometry,
+    axisLayout: chart.uiState.axisLayout,
     interactionState,
     selectedRange: chart.selectedRange,
     rangeSelection: chart.rangeSelection,

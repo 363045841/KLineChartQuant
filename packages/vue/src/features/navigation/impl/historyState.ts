@@ -1,4 +1,5 @@
 /** 导航历史 state 的读写与校验：只接受当前契约定义的层快照。 */
+import { isScriptEditorPage } from '@vue-src/composables/chart/scriptEditor/types.js'
 import { isSettingsPageId } from '@vue-src/components/settings/types.js'
 import { isMobileMenuId } from '@vue-src/features/mobile-menu/types.js'
 import type { NavigationHistoryState, NavigationLayer } from '../types.js'
@@ -22,7 +23,6 @@ function parseVoidLayer(
   kind:
     | 'agentSessions'
     | 'commandPalette'
-    | 'scriptEditor'
     | 'batchStock'
     | 'periodSheet'
     | 'layoutSheet'
@@ -36,8 +36,6 @@ function parseVoidLayer(
       return { kind: 'agentSessions' }
     case 'commandPalette':
       return { kind: 'commandPalette' }
-    case 'scriptEditor':
-      return { kind: 'scriptEditor' }
     case 'batchStock':
       return { kind: 'batchStock' }
     case 'periodSheet':
@@ -78,6 +76,22 @@ function parseLayer(value: unknown): NavigationLayer {
             : { page: value.target.page, item: value.target.item },
       }
     }
+    case 'scriptEditor': {
+      if (!hasOnlyKindFields(value, ['target'])) {
+        throw new Error('Invalid scriptEditor navigation layer: unexpected fields.')
+      }
+      if (value.target === undefined) return { kind: 'scriptEditor' }
+      if (!isRecord(value.target) || typeof value.target.page !== 'string') {
+        throw new Error('Invalid scriptEditor navigation layer: target.page must be a string.')
+      }
+      if (!hasOnlyKindFields(value.target, ['page'])) {
+        throw new Error('Invalid scriptEditor navigation layer: unexpected target fields.')
+      }
+      if (!isScriptEditorPage(value.target.page)) {
+        throw new Error(`Unknown script editor page: ${value.target.page}`)
+      }
+      return { kind: 'scriptEditor', target: { page: value.target.page } }
+    }
     case 'panel': {
       if (!hasOnlyKindFields(value, ['panelId']) || typeof value.panelId !== 'string') {
         throw new Error('Invalid panel navigation layer: panelId must be a string.')
@@ -101,7 +115,6 @@ function parseLayer(value: unknown): NavigationLayer {
     }
     case 'agentSessions':
     case 'commandPalette':
-    case 'scriptEditor':
     case 'batchStock':
     case 'periodSheet':
     case 'layoutSheet':

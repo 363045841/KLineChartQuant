@@ -13,10 +13,13 @@ import {
 } from '../../composables/chart/useScriptEditor.js'
 import ScriptEditorWorkspace from './ScriptEditorWorkspace.vue'
 
+const WORKSPACE_VIEW = { layout: 'wide', page: 'editor' } as const
+
 describe('ScriptEditorWorkspace', () => {
   it('查找面板使用中文，替换功能仍可正常修改文档', async () => {
     const wrapper = mount(ScriptEditorWorkspace, {
       props: {
+        ...WORKSPACE_VIEW,
         ...createEditorTabState(),
         source: 'const a = 1; const b = 1;',
         identity: 'user',
@@ -50,6 +53,7 @@ describe('ScriptEditorWorkspace', () => {
     ]
     const wrapper = mount(ScriptEditorWorkspace, {
       props: {
+        ...WORKSPACE_VIEW,
         ...state,
         tabs,
         source: '// draft',
@@ -73,6 +77,7 @@ describe('ScriptEditorWorkspace', () => {
   it('目录错误只留在目录区域，当前文档失败才展开问题页', async () => {
     const wrapper = mount(ScriptEditorWorkspace, {
       props: {
+        ...WORKSPACE_VIEW,
         ...createEditorTabState(),
         source: '// draft',
         identity: 'user',
@@ -100,6 +105,7 @@ describe('ScriptEditorWorkspace', () => {
   it('右侧快捷操作独立发出运行与添加命令，库与执行中禁用', async () => {
     const wrapper = mount(ScriptEditorWorkspace, {
       props: {
+        ...WORKSPACE_VIEW,
         ...createEditorTabState(),
         source: '// draft',
         identity: 'user',
@@ -143,6 +149,7 @@ describe('ScriptEditorWorkspace', () => {
           session.source.value = 'const library = 2'
           return () =>
             h(ScriptEditorWorkspace, {
+              ...WORKSPACE_VIEW,
               tabs: session.tabs.value,
               activeTabId: session.activeTabId.value,
               documents: session.documents.value,
@@ -246,6 +253,7 @@ describe('ScriptEditorWorkspace', () => {
     ]
     const wrapper = mount(ScriptEditorWorkspace, {
       props: {
+        ...WORKSPACE_VIEW,
         ...state,
         documents,
         folders: [{ kind: 'indicator', path: '策略' }],
@@ -269,6 +277,8 @@ describe('ScriptEditorWorkspace', () => {
       const file = wrapper
         .findAll('.script-files__file')
         .find((item) => item.text().includes('测试指标'))!
+      // 只读状态复用中性单色图标契约，不携带工具栏图标的金色强调语义。
+      expect(file.get('.script-files__lock').classes()).toContain('klc-icon--mono')
       await file.trigger('contextmenu', { clientX: 40, clientY: 40 })
       expect(buttons().map((button) => button.textContent)).toEqual([
         '新建文件',
@@ -312,6 +322,7 @@ describe('ScriptEditorWorkspace', () => {
     }
     const wrapper = mount(ScriptEditorWorkspace, {
       props: {
+        ...WORKSPACE_VIEW,
         tabs: [draft],
         activeTabId: draft.id,
         source: '// draft',
@@ -356,6 +367,7 @@ describe('ScriptEditorWorkspace', () => {
     const state = createEditorTabState()
     const wrapper = mount(ScriptEditorWorkspace, {
       props: {
+        ...WORKSPACE_VIEW,
         ...state,
         folders: [{ kind: 'indicator', path: '策略' }],
         source: '// a',
@@ -411,6 +423,7 @@ describe('ScriptEditorWorkspace', () => {
   it('内置脚本只读并提供副本入口，切换用户身份后允许编辑', async () => {
     const wrapper = mount(ScriptEditorWorkspace, {
       props: {
+        ...WORKSPACE_VIEW,
         ...createEditorTabState(),
         source: '// builtin',
         identity: 'builtin',
@@ -453,6 +466,7 @@ describe('ScriptEditorWorkspace', () => {
   it('保存入口在操作栏，Ctrl+S 与按钮共用同一提交事件', async () => {
     const wrapper = mount(ScriptEditorWorkspace, {
       props: {
+        ...WORKSPACE_VIEW,
         ...createEditorTabState(),
         source: '// user',
         identity: 'user',
@@ -477,6 +491,7 @@ describe('ScriptEditorWorkspace', () => {
   it('独立窗口启用返回入口并回传事件', async () => {
     const wrapper = mount(ScriptEditorWorkspace, {
       props: {
+        ...WORKSPACE_VIEW,
         ...createEditorTabState(),
         source: '',
         identity: 'user',

@@ -74,6 +74,7 @@
   import BaseModal from '@vue-src/components/common/dialog/BaseModal.vue'
   import { IconArrowLeft, IconX } from '@vue-src/icons/index.js'
   import { computed, nextTick, useId, useTemplateRef, watch } from 'vue'
+  import { useOrProvideLayoutMode } from '@vue-src/features/layout/index.js'
   import { useSettingsLayer } from '../navigation/impl/settingsNavigation.js'
   import type { SettingsGroup, SettingsPageDescriptor, SettingsPageId } from '../types.js'
   import './settings-dialog.css'
@@ -81,7 +82,6 @@
   import './settings-page.css'
   import SettingsDetail from './SettingsDetail.vue'
   import SettingsNavigator from './SettingsNavigator.vue'
-  import { useSettingsLayout } from './settingsLayout.js'
   import { useSettingsJump } from './useSettingsJump.js'
 
   const props = defineProps<{
@@ -95,7 +95,7 @@
   }>()
 
   const { navigation, layer, isOpen } = useSettingsLayer()
-  const layout = useSettingsLayout().mode
+  const { mode: layout } = useOrProvideLayoutMode()
   const panelId = `settings-panel-${useId()}`
   const navigator = useTemplateRef<InstanceType<typeof SettingsNavigator>>('navigator')
   const detail = useTemplateRef<InstanceType<typeof SettingsDetail>>('detail')

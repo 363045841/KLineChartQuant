@@ -180,36 +180,32 @@ export function scriptEditorContextMenu(
           y = rect.bottom
         }
         menu.open(x, y, { role: 'menu', label: '脚本编辑器菜单' })
-        for (const [kind, label] of NAVIGATION)
-          menu.button(label, () => navigate(kind), {
-            disabled: !support(),
-            shortcut: SHORTCUTS[kind],
+        // 移动端不启动语言服务；不可用的 LSP 动作直接不展示，菜单只保留通用编辑操作。
+        if (support()) {
+          for (const [kind, label] of NAVIGATION)
+            menu.button(label, () => navigate(kind), { shortcut: SHORTCUTS[kind] })
+          const renameBlocked = editable() ? '' : '内置脚本只读，创建副本后可重命名'
+          menu.button('重命名', rename, {
+            disabled: Boolean(renameBlocked),
+            reason: renameBlocked,
+            shortcut: SHORTCUTS.rename,
           })
-        const renameBlocked = !support()
-          ? '语言服务正在加载'
-          : !editable()
-            ? '内置脚本只读，创建副本后可重命名'
-            : ''
-        menu.button('重命名', rename, {
-          disabled: Boolean(renameBlocked),
-          reason: renameBlocked,
-          shortcut: SHORTCUTS.rename,
-        })
-        const formatBlocked = !editable()
-          ? '内置脚本只读，创建副本后可格式化'
-          : !formatAvailable()
-            ? '语言服务正在加载'
-            : ''
-        // 格式化只影响当前文档，完成后关闭菜单并把焦点交回编辑器。
-        menu.button(
-          '格式化文档',
-          async () => {
-            await format()
-            menu.close()
-          },
-          { disabled: Boolean(formatBlocked), reason: formatBlocked, shortcut: SHORTCUTS.format },
-        )
-        menu.separator()
+          const formatBlocked = formatAvailable()
+            ? ''
+            : !editable()
+              ? '内置脚本只读，创建副本后可格式化'
+              : '语言服务正在加载'
+          // 格式化只影响当前文档，完成后关闭菜单并把焦点交回编辑器。
+          menu.button(
+            '格式化文档',
+            async () => {
+              await format()
+              menu.close()
+            },
+            { disabled: Boolean(formatBlocked), reason: formatBlocked, shortcut: SHORTCUTS.format },
+          )
+          menu.separator()
+        }
         const empty = view.state.selection.ranges.every((range) => range.empty)
         menu.button('复制', () => clipboard('copy'), { disabled: empty, shortcut: SHORTCUTS.copy })
         menu.button('粘贴', () => clipboard('paste'), {

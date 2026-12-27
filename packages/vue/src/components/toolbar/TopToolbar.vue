@@ -129,6 +129,7 @@
           class="control-button history-button"
           :aria-label="isFullscreen ? '退出全屏' : '全屏显示'"
           :aria-pressed="!!isFullscreen"
+          :disabled="!fullscreenSupported"
           @click="emit('toggleFullscreen')"
         >
           <IconTablerMinimize v-if="isFullscreen" class="history-button__icon" aria-hidden="true" />
@@ -215,7 +216,7 @@
   const screenshotMenuGroups: ReadonlyArray<DropMenuGroup> = [
     {
       id: chartScreenshotLabels.capture,
-      label: chartScreenshotLabels.capture,
+      label: '导出',
       items: [
         {
           id: chartScreenshotActions.download,
@@ -313,6 +314,7 @@
       canUndoDrawing?: boolean
       canRedoDrawing?: boolean
       isFullscreen?: boolean
+      fullscreenSupported: boolean
       screenshotMessage?: string | null
       aggregationSources?: ReadonlyArray<AggregationSourceDefinition>
       enabledSourceNames?: ReadonlySet<string>

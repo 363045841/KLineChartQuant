@@ -126,6 +126,8 @@
     flex-shrink: 0;
     min-height: 0;
     overflow: hidden;
+    /* 文件列表是编辑器内容页，与编辑区共用同一内容表面，不单独使用外框色。 */
+    background: var(--klc-color-ui-background);
     font-size: var(--klc-text-label-12-font-size, 12px);
     transition:
       width var(--klc-motion-dur-base) var(--klc-motion-ease-standard),
@@ -158,5 +160,4 @@
     line-height: 1.4;
     overflow-wrap: anywhere;
   }
-  @media (max-width: 600px) { .script-files { width: 140px; } }
 </style>

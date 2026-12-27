@@ -35,7 +35,7 @@
 
 ## 宿主能力边界
 
-全屏是图表容器的 UI 状态，不进入 Core controller。`ChartCommandHost` 增加 `toggleFullscreen`，由 `KLineChart.vue` 注入既有 `handleToggleFullscreen`（受控与非受控模式统一走该入口）。controller 上已有动作的命令不需要扩展 host。
+全屏是宿主外壳能力，不进入 Core controller。`ChartCommandHost` 提供 `toggleFullscreen` 与 `fullscreenSupported`，由 `KLineChart.vue` 委托给统一注入的 `HostShell`：浏览器使用 Fullscreen API，Android WebView 通过 Kotlin 消息桥切换系统栏；全屏状态由宿主事件回流，组件不直接操作 `document`。controller 上已有动作的命令不需要扩展 host。
 
 ## tooltip 展示
 

@@ -3,6 +3,7 @@
 
 import { SCALE_X_STRATEGIES } from '@/engine/scale'
 import { createInteractionState } from '@/engine/state/interactionState'
+import { createEmptyChartAxisLayout } from '@/engine/axisLayout/impl/chartAxisLayout'
 import { createPaneState } from '@/engine/state/paneState'
 import { KLINE_GAP_RATIOS } from '@/foundation/config/chartSettings'
 import { createSignal } from '@/foundation/reactivity/signal'
@@ -93,8 +94,8 @@ export function createChartStub(args: {
   let scrollLeft = args.scrollLeft ?? 0
 
   const paneDefs = args.paneByY ?? [{ id: 'main', top: 0, height: 160, candleHitTest: true }]
-  const paneState = createPaneState()
-  paneState.actions.setPaneGeometry(
+  const paneState = createPaneState(24)
+  paneState.actions.setGeometry(
     paneDefs.map((pane) => ({
       id: pane.id,
       top: pane.top,
@@ -103,6 +104,7 @@ export function createChartStub(args: {
       rightAxisWidth: 0,
       axisColumns: [],
     })),
+    createEmptyChartAxisLayout(24),
   )
   const axisFor = (paneDef: (typeof paneDefs)[number]) => ({
     yToPrice: (y: number) => y,

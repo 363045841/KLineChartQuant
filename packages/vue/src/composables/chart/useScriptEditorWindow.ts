@@ -1,10 +1,17 @@
 /**
  * 脚本编辑器的独立窗口会话。
  *
- * 窗口是 DOM 副作用，编辑状态仍由 useScriptEditor 的会话持有：
- * 本组合式通过专用消息通道同步草稿和保存结果，编辑器运行时归新窗口所有。
+ * 窗口是 DOM 副作用，编辑状态仍由 useScriptEditor 的会话持有；弹窗可见性与页面阶段
+ * 由统一导航层派生，本组合式只负责窗口生命周期和两边消息同步。
  */
-import { onBeforeUnmount, type Ref, watch } from 'vue'
+import { computed, onBeforeUnmount, type Ref, watch } from 'vue'
+import type { NavigationService } from '@vue-src/features/navigation/types.js'
+import { useDeviceEnvironment } from '../useDeviceEnvironment.js'
+import {
+  dismissScriptEditor,
+  openScriptEditor,
+  scriptEditorLayerOf,
+} from './scriptEditor/impl/scriptEditorNavigation.js'
 import {
   type DetachedWindow,
   openDetachedWindow,
@@ -20,8 +27,8 @@ import type { ScriptEditorSession } from './useScriptEditor.js'
 
 /** 独立窗口会话的状态与操作。 */
 export interface ScriptEditorWindowSession {
-  /** 当前环境是否支持打开浏览器窗口。 */
-  readonly supported: boolean
+  /** 当前环境是否支持打开浏览器独立窗口；仅桌面设备可用。 */
+  readonly supported: Readonly<Ref<boolean>>
   /** 在新窗口打开编辑器，并关闭页面内的弹窗。 */
   open(title: string): Promise<void>
   /** 关闭新窗口并把编辑器交回标签页弹窗。 */
@@ -34,13 +41,22 @@ export interface ScriptEditorWindowSession {
  * @param session 编辑会话，独立窗口只读取它的草稿并写回保存结果
  * @param styleHost 图表宿主元素：独立页面从宿主同步主题变量和外部样式
  * @param theme 图表当前有效主题，独立窗口的语法高亮与标签页保持一致
+ * @param navigation 统一导航服务，负责关闭/恢复页面内编辑器层
  */
 export function useScriptEditorWindow(
   session: ScriptEditorSession,
   styleHost: Readonly<Ref<HTMLElement | null>>,
   theme: Readonly<Ref<'light' | 'dark'>>,
+  navigation: NavigationService,
 ): ScriptEditorWindowSession {
-  const supported = supportsDetachedWindow()
+  const device = useDeviceEnvironment()
+  /** 移动端与平板不提供独立窗口入口；能力判断与按钮渲染共用这一来源。 */
+  const supported = computed(
+    () =>
+      supportsDetachedWindow() &&
+      device.value.resolved &&
+      device.value.deviceType === 'desktop',
+  )
   let detached: DetachedWindow | null = null
   let editVersion = 0
   let title = ''
@@ -136,7 +152,6 @@ export function useScriptEditorWindow(
       return
     }
     navigate(message)
-    session.open.value = false
     window.update(snapshot())
   }
 
@@ -148,18 +163,19 @@ export function useScriptEditorWindow(
   }
 
   /**
-   * 关闭新窗口并把编辑器交回标签页弹窗；用户关闭窗口与窗口内按钮共用此路径。
+   * 关闭新窗口并把编辑器交回标签页编辑页。
    *
    * 只切换展示位置，不重新加载源码，未保存的草稿与保存用的 revision 都保留。
    */
   function returnToDialog(): void {
     if (!detached) return
     disposeWindow()
-    session.open.value = true
+    openScriptEditor(navigation, { page: 'editor' })
   }
 
-  /** 同步创建浏览器窗口，待独立页面接通后再交接草稿并关闭弹窗。 */
+  /** 同步创建浏览器窗口，待独立页面接通后再交接草稿并关闭页面内弹窗。 */
   async function open(windowTitle: string): Promise<void> {
+    if (!supported.value) throw new Error('当前设备不支持打开独立编辑器窗口')
     if (detached) {
       detached.window.focus()
       return
@@ -176,14 +192,17 @@ export function useScriptEditorWindow(
     }
     if (detached !== next) return
     next.update(snapshot())
-    // 编辑器已在独立窗口，关闭页面内的弹窗，避免同一草稿出现两个编辑器。
-    session.open.value = false
+    // 编辑器已在独立窗口，关闭页面内编辑器层，避免同一草稿出现两个编辑器。
+    dismissScriptEditor(navigation)
   }
 
-  // 独立窗口打开期间用户又从图例打开弹窗时，关闭独立窗口，让弹窗成为唯一编辑器。
-  watch(session.open, (isOpen) => {
-    if (isOpen) disposeWindow()
-  })
+  // 独立窗口打开期间用户又从图例打开编辑器时，关闭独立窗口，让弹窗成为唯一编辑器。
+  watch(
+    () => scriptEditorLayerOf(navigation.layers.value) !== undefined,
+    (dialogOpen) => {
+      if (dialogOpen) disposeWindow()
+    },
+  )
 
   // 本地编辑不会等待这里的确认；序号阻止较早的确认覆盖新窗口随后输入的草稿。
   watch(

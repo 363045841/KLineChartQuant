@@ -2,6 +2,12 @@
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick, ref } from 'vue'
+import {
+  openScriptEditor,
+  scriptEditorLayerOf,
+} from '../impl/scriptEditorNavigation.js'
+import { createMemoryNavigationHistory } from '../../../../features/navigation/__tests__/memoryHistory.js'
+import { createNavigationService } from '../../../../features/navigation/impl/createNavigationService.js'
 import { useScriptEditor } from '../../useScriptEditor.js'
 import { useScriptEditorWindow } from '../../useScriptEditorWindow.js'
 import type { DetachedWindow } from '../impl/detachedWindow.js'
@@ -23,8 +29,9 @@ vi.mock('../impl/detachedWindow.js', () => ({
 }))
 
 const mounted: Array<ReturnType<typeof createApp>> = []
+const navigationRuntimes: Array<ReturnType<typeof createNavigationService>> = []
 
-/** 使用真实编辑会话，替换浏览器传输边界以控制页面就绪和消息到达顺序。 */
+/** 使用真实编辑会话与统一导航服务，替换浏览器传输边界以控制页面就绪和消息到达顺序。 */
 function mountSession() {
   let resolveReady: () => void = () => {}
   let rejectReady: (error: Error) => void = () => {}
@@ -39,6 +46,11 @@ function mountSession() {
     receive = listener
     return { window, ready, update, dispose }
   })
+  const history = createMemoryNavigationHistory()
+  const navigationRuntime = createNavigationService(history.port)
+  navigationRuntimes.push(navigationRuntime)
+  const navigation = navigationRuntime.service
+  const dialogOpen = () => scriptEditorLayerOf(navigation.layers.value) !== undefined
   let state!: {
     session: ReturnType<typeof useScriptEditor>
     detached: ReturnType<typeof useScriptEditorWindow>
@@ -47,10 +59,12 @@ function mountSession() {
     setup() {
       const session = useScriptEditor(undefined)
       session.openBlank()
+      openScriptEditor(navigation, { page: 'editor' })
       const detached = useScriptEditorWindow(
         session,
         ref(document.body),
         ref<'light' | 'dark'>('dark'),
+        navigation,
       )
       state = { session, detached }
       return () => h('div')
@@ -62,6 +76,8 @@ function mountSession() {
   mounted.push(app)
   return {
     ...state,
+    navigation,
+    dialogOpen,
     update,
     dispose,
     resolveReady,
@@ -73,6 +89,7 @@ function mountSession() {
 beforeEach(() => vi.clearAllMocks())
 afterEach(() => {
   for (const app of mounted.splice(0)) app.unmount()
+  for (const runtime of navigationRuntimes.splice(0)) runtime.dispose()
   document.body.replaceChildren()
 })
 
@@ -98,11 +115,11 @@ describe('独立编辑器宿主交接', () => {
   it('页面就绪前保留弹窗，交接初始化期间的最新草稿', async () => {
     const context = mountSession()
     const opening = context.detached.open('新建脚本')
-    expect(context.session.open.value).toBe(true)
+    expect(context.dialogOpen()).toBe(true)
     context.session.source.value = 'const latest = 42'
     context.resolveReady()
     await opening
-    expect(context.session.open.value).toBe(false)
+    expect(context.dialogOpen()).toBe(false)
     expect(context.update).toHaveBeenLastCalledWith(
       expect.objectContaining({ source: 'const latest = 42' }),
     )
@@ -116,7 +133,7 @@ describe('独立编辑器宿主交接', () => {
     context.rejectReady(new Error('入口加载失败'))
     await rejected
     expect(context.dispose).toHaveBeenCalledOnce()
-    expect(context.session.open.value).toBe(true)
+    expect(context.dialogOpen()).toBe(true)
     expect(context.session.source.value).toBe('const draft = 1')
   })
 
@@ -134,13 +151,13 @@ describe('独立编辑器宿主交接', () => {
     await nextTick()
     expect(context.session.source.value).toBe('final')
     expect(context.session.trusted.value).toBe(true)
-    expect(context.session.open.value).toBe(true)
+    expect(context.dialogOpen()).toBe(true)
     expect(context.dispose).toHaveBeenCalledOnce()
   })
 
   it('标签导航携带离开前的最终输入，旧标签消息不覆盖新标签', async () => {
     const context = mountSession()
-    const first = context.session.activeTabId.value
+    const first = context.session.activeTabId.value!
     context.session.openBlank('library')
     const second = context.session.activeTabId.value!
     const opening = context.detached.open('编辑脚本')
@@ -148,7 +165,7 @@ describe('独立编辑器宿主交接', () => {
     await opening
     context.receive({
       type: 'select-tab',
-      id: first!,
+      id: first,
       activeTabId: second,
       source: 'library final',
       trusted: false,
@@ -222,7 +239,7 @@ describe('独立编辑器宿主交接', () => {
         saving: false,
       }),
     )
-    expect(context.session.open.value).toBe(false)
+    expect(context.dialogOpen()).toBe(false)
     expect(context.dispose).not.toHaveBeenCalled()
   })
 

@@ -122,6 +122,7 @@ it('appends the registered platform shortcut through CommandTooltip', async () =
           controller: () => controller,
           openPalette: vi.fn(),
           toggleFullscreen: vi.fn(),
+          fullscreenSupported: () => true,
           openSettings: vi.fn(),
           screenshot: vi.fn(),
         }),

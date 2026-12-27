@@ -58,6 +58,7 @@ export type {
   RendererBackendRuntime,
   RendererBackendStatus,
 } from '../rendering/render/rendererHost.js'
+export { createEmptyChartAxisLayout } from '../engine/axisLayout/index.js'
 export { createChartController } from './chart/index.js'
 export type { ActiveIndicator, IndicatorSelectorController } from './indicatorSelector/index.js'
 export { createIndicatorSelectorController } from './indicatorSelector/index.js'
@@ -68,6 +69,9 @@ export type {
   ChartController,
   ChartControllerFactory,
   ChartIndicatorConfig,
+  ChartAxisBand,
+  ChartAxisBandKind,
+  ChartAxisLayout,
   ChartMountOptions,
   ChartViewport,
   CoverageResult,

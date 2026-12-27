@@ -72,6 +72,7 @@ export interface MobileMenuState {
   readonly canRedo: boolean
   readonly capturing: boolean
   readonly fullscreen: boolean
+  readonly fullscreenSupported: boolean
   readonly comparisonCount: number
   readonly hiddenDrawingTools: readonly string[]
   readonly kLineShape: string
@@ -327,6 +328,7 @@ export function buildMobileMenus(state: MobileMenuState): MobileMenus {
           label: state.fullscreen ? '退出全屏' : '全屏显示',
           icon: state.fullscreen ? IconMinimize : IconMaximize,
           selected: state.fullscreen,
+          disabled: !state.fullscreenSupported,
         },
       ],
     },

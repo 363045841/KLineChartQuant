@@ -1,8 +1,12 @@
-<!-- 单条轴列底部的设置入口与快捷按钮：目标轴由所在列决定。 -->
+<!-- 单条轴列底部的设置入口与快捷按钮；入口盒模型与所在轴带共享同一几何。 -->
 <template>
   <div
     class="pane-axis-settings"
-    :class="{ 'is-hovered': hovered, 'is-keyboard-focused': keyboardFocused }"
+    :class="{
+      'is-hovered': hovered,
+      'is-keyboard-focused': keyboardFocused,
+      'is-corner': bandKind === 'corner',
+    }"
     @focusin="onFocusIn"
     @focusout="onFocusOut"
     @pointerdown.stop
@@ -50,7 +54,7 @@
 <script setup lang="ts">
   import '@vue-src/components/common/menu/control-button.css'
 
-  import type { ChartController } from '@363045841yyt/klinechart-core/controllers'
+  import type { ChartAxisBandKind, ChartController } from '@363045841yyt/klinechart-core/controllers'
   import MenuSurface from '@vue-src/components/common/menu/MenuSurface.vue'
   import { useMenuButton } from '@vue-src/components/common/menu/useMenuButton.js'
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
@@ -63,6 +67,8 @@
     axisId: string
     /** 指针所在轴列为 true；快捷按钮只跟随这一条轴。 */
     hovered: boolean
+    /** 所在轴带类型；corner 带与时间轴同高，入口铺满整格。 */
+    bandKind: ChartAxisBandKind
   }>()
   const MENU_LABEL = '坐标轴设置'
   const menu = useMenuButton()
@@ -95,19 +101,27 @@
 
 <style scoped>
   .pane-axis-settings {
-    /* 宿主给列左边与列宽，本组件贴在该轴带最底部。 */
+    /* 宿主给列左边与列宽；盒模型显式占满该列，不依赖 inline 按钮或百分比。 */
     position: absolute;
     bottom: 0;
     z-index: 30;
-    height: 20px;
-    /* 父层整体不接收指针，入口自己恢复，避免挡住上方的悬停快捷按钮。 */
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    height: var(--klc-space-24, 24px);
+    min-width: 0;
     pointer-events: auto;
+  }
+
+  /* 时间轴右侧 corner 带整格就是设置入口，高度跟随 Core 的 bottomAxisHeight。 */
+  .pane-axis-settings.is-corner {
+    height: 100%;
   }
 
   /* 快捷按钮属于当前轴列，和齿轮共用同一条列宽；指针悬停或键盘聚焦时出现。 */
   .pane-axis-settings__shortcuts {
     position: absolute;
-    bottom: 22px;
+    bottom: calc(100% + var(--klc-space-2, 2px));
     left: 0;
     right: 0;
     display: flex;
@@ -134,17 +148,24 @@
 
   /* 表面、hover 与按下态由 control-button--surface 统一提供，这里只声明几何。 */
   .pane-axis-settings__shortcut {
-    --control-button-height: 20px;
-    --control-button-width: 20px;
+    --control-button-height: var(--klc-space-24, 24px);
+    --control-button-width: var(--klc-space-24, 24px);
     --control-button-inline-padding: 0px;
-    --control-button-radius: 4px;
+    --control-button-radius: var(--klc-radius-sm, 4px);
     --control-button-font-size: 12px;
   }
 
-  /* 设置入口沿用共享 button 的透明外观，只把几何压成轴列底部的一格。 */
+  /* 设置入口显式铺满所在列格，图标由 grid 两轴居中。 */
   .pane-axis-settings__button {
-    --control-button-height: 100%;
-    --control-button-width: 100%;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    border-radius: 0;
+    line-height: 0;
     --control-button-inline-padding: 0px;
     --control-button-radius: 0;
     --control-button-active-background: var(--klc-color-ui-hover);
@@ -152,7 +173,9 @@
   }
 
   .pane-axis-settings__button svg {
+    display: block;
     width: 14px;
     height: 14px;
+    margin: auto;
   }
 </style>

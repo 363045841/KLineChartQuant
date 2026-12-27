@@ -6,6 +6,7 @@
 import type { InjectionKey, Ref } from 'vue'
 import type { SettingsPageId, SettingsTarget } from '@vue-src/components/settings/types.js'
 import type { MobileMenuId } from '@vue-src/features/mobile-menu/types.js'
+import type { ScriptEditorTarget } from '@vue-src/composables/chart/scriptEditor/types.js'
 
 /** 可返回界面层的种类与完整载荷映射；新增层只扩展这里。 */
 export interface NavigationLayerMap {
@@ -17,8 +18,8 @@ export interface NavigationLayerMap {
   agentSessions: void
   /** 命令面板。 */
   commandPalette: void
-  /** 脚本编辑器弹窗。 */
-  scriptEditor: void
+  /** 脚本编辑器弹窗；带 target 为编辑详情页，不带为文件列表根页。 */
+  scriptEditor: { readonly target?: ScriptEditorTarget }
   /** 移动端周期面板。 */
   periodSheet: void
   /** 移动端同屏布局面板。 */

@@ -1,14 +1,14 @@
-/** 设置响应式布局纯阈值测试。 */
+/** 共享响应式布局断点纯函数测试。 */
 import { describe, expect, it } from 'vitest'
-import { resolveSettingsLayout } from '../impl/settingsLayout.js'
+import { resolveLayoutMode } from '../impl/layoutMode.js'
 
-describe('resolveSettingsLayout', () => {
+describe('resolveLayoutMode', () => {
   it.each<readonly [number, 'compact' | 'wide']>([
     [320, 'compact'],
     [719, 'compact'],
     [720, 'wide'],
     [1280, 'wide'],
   ])('maps width %i to %s', (width, expected) => {
-    expect(resolveSettingsLayout(width)).toBe(expected)
+    expect(resolveLayoutMode(width)).toBe(expected)
   })
 })

@@ -18,9 +18,10 @@
 ## 接入范围
 
 - 设置：根屏与详情页都是 `settings` 层；关闭按钮用 `dismiss('settings')`，返回箭头与系统返回用 `pop()`。
+- 脚本编辑器：根层 `scriptEditor` 表示文件列表，带 `target: { page: 'editor' }` 的层表示编辑详情页；关闭按钮 `dismiss('scriptEditor')`，返回与系统返回 `pop()`；打开文档、复制文件等操作通过 `scriptEditorNavigation` 进入详情页，编辑会话不持有可见性开关。
 - 侧边面板：`panel` 层承载当前 `panelId`，切换面板用 `replace`。
 - Agent：`agentSessions` 抽屉层与 `settings` 层复用同一服务。
-- 图表弹窗：命令面板、脚本编辑器、批量股票、图元设置分别作为独立层接入。
+- 图表弹窗：命令面板、批量股票、图元设置分别作为独立层接入。
 
 ## 失败语义
 

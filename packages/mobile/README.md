@@ -33,13 +33,16 @@ APK 输出路径：`android/app/build/outputs/apk/debug/app-debug.apk`。
 
 Android 的 `versionName` 直接读取主包 `packages/vue/package.json` 的 `version`，`versionCode` 由该语义化版本自动推导，不单独维护移动端版本号。
 
-安全区由 Android 宿主独占：外壳把系统栏、刘海与键盘折算为 WebView 内容视口的 padding 并消费原始 insets，Web 业务 UI 不再读取 `env(safe-area-inset-*)`。设计约定见 `docs/design/mobile-safe-area.md`。
+安全区由 Android 宿主独占：外壳把系统栏、刘海与键盘折算为 WebView 内容视口的 padding 并把对应 insets 清零后交给子树，Web 业务 UI 不再读取 `env(safe-area-inset-*)`。全屏由宿主通过 `SystemUiController` 切换系统栏，并经由 `ShellBridge` 的 `kcqShell` 消息桥与 Web 同步状态；设计约定见 `docs/design/mobile-safe-area.md` 与 `docs/design/mobile-host-shell.md`。
 
 ## 结构
 
 - `android/`：Gradle 工程（单 `:app` 模块）
 - `android/app/src/main/java/com/nebutra/kcq/MainActivity.kt`：WebView 宿主入口
-- `android/app/src/main/java/com/nebutra/kcq/SafeAreaPolicy.kt`：系统栏、刘海与键盘的安全区策略
+- `android/app/src/main/java/com/nebutra/kcq/SafeAreaPolicy.kt`：系统栏、刘海、键盘与全屏模式的安全区策略
+- `android/app/src/main/java/com/nebutra/kcq/SystemUiController.kt`：沉浸式系统栏显隐控制
+- `android/app/src/main/java/com/nebutra/kcq/ShellBridge.kt`：仅限本地来源的 WebView 消息桥
+- `android/app/src/main/java/com/nebutra/kcq/ShellProtocol.kt`：外壳协议 v1 校验与编码
 - `android/app/src/main/java/com/nebutra/kcq/web/ShellUrlPolicy.kt`：本地来源与外部链接判定
 - `android/app/src/main/assets/web/`：同步生成的 Vue 产物（不提交）
 - `scripts/sync-web.mjs`：同步 `packages/vue/preview/dist`

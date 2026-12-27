@@ -102,6 +102,8 @@
       running?: boolean
       /** 当前标签的保存或执行失败；只有它能切换问题页，目录错误不在此列。 */
       documentError?: string | null
+      /** 是否处于 compact 单页布局；空输出面板默认折叠。 */
+      compact: boolean
     }>(),
     { problems: () => [], editorHost: null, running: false, documentError: null },
   )
@@ -148,6 +150,7 @@
     () => props.editorHost,
     () => props.running,
     () => props.documentError,
+    () => props.compact,
   )
 
   /** 页签文案带条数；渲染与键盘切换交给 BaseTabs。 */

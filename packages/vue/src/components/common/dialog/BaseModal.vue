@@ -48,6 +48,9 @@
           @pointercancel="stopDrag"
           @lostpointercapture="stopDrag"
         >
+          <div v-if="$slots['header-start']" class="base-header-start">
+            <slot name="header-start" />
+          </div>
           <div class="base-header-left">
             <slot name="header">
               <h2 :id="titleId" class="base-title"><slot name="title">{{ title }}</slot></h2>
@@ -444,9 +447,19 @@
     gap: var(--klc-space-12, 12px);
   }
 
+  .base-header-start {
+    display: flex;
+    grid-column: 1;
+    grid-row: 1;
+    align-items: center;
+    justify-self: start;
+    min-width: 0;
+  }
+
   .base-header-left {
     display: flex;
     grid-column: 2;
+    grid-row: 1;
     align-items: center;
     justify-content: center;
     gap: var(--klc-space-8, 8px);
@@ -470,6 +483,7 @@
     --base-modal-header-action-size: var(--klc-space-24, 24px);
     display: flex;
     grid-column: 3;
+    grid-row: 1;
     justify-self: end;
     align-items: center;
     gap: 0;

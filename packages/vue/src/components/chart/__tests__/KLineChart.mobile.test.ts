@@ -73,6 +73,7 @@ describe('KLineChart mobile dock', () => {
       expect(html.includes('left-toolbar')).toBe(hasLeftToolbar)
       expect(html.includes('class="top-toolbar"')).toBe(hasOldTopToolbar)
       expect(html.includes('mobile-top-toolbar')).toBe(hasMobileTopbar)
+      expect(html.includes('chart-wrapper--flush')).toBe(hasMobileTopbar)
       expect(html.includes('range-presets')).toBe(!hasMobileTopbar)
     },
   )

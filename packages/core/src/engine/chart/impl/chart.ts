@@ -938,6 +938,7 @@ export class Chart {
       lastBarPeriod: this.kernel.mode.readonly.lastBarPeriod,
       footprintSupported: this.kernel.footprint.readonly.supported,
       paneGeometry: this.kernel.pane.readonly.paneGeometry,
+      axisLayout: this.kernel.pane.readonly.axisLayout,
       pricePaneId: this.kernel.systemObjects.readonly.pricePaneId,
       hoveredAxisId: this.kernel.interaction.readonly.hoveredAxisId,
     }

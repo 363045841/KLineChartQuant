@@ -28,6 +28,7 @@ const BASE_STATE: MobileMenuState = {
   canRedo: false,
   capturing: false,
   fullscreen: false,
+  fullscreenSupported: true,
   comparisonCount: 0,
   hiddenDrawingTools: [],
   kLineShape: 'candlestick',
@@ -124,10 +125,20 @@ describe('buildMobileMenus', () => {
     expect(findItem(MOBILE_MENU_ACTION.REDO)?.disabled).toBe(true)
     expect(findItem(MOBILE_MENU_ACTION.SCREENSHOT_DOWNLOAD)?.disabled).toBe(true)
     expect(findItem(MOBILE_MENU_ACTION.FULLSCREEN)?.label).toBe('退出全屏')
+    expect(findItem(MOBILE_MENU_ACTION.FULLSCREEN)?.disabled).toBe(false)
     expect(findItem(MOBILE_MENU_ACTION.COMPARE)?.value).toBe('2')
     expect(
       items.some((item) => ['Agent', '警报', '自选股', '对象树', '设置'].includes(item.label)),
     ).toBe(false)
+  })
+
+  it('more menu disables fullscreen when the host does not support it', () => {
+    const items = buildMobileMenus(stateWith({ fullscreenSupported: false })).more.groups.flatMap(
+      (group) => group.items,
+    )
+    expect(
+      items.find((item) => item.id === MOBILE_MENU_ACTION.FULLSCREEN)?.disabled,
+    ).toBe(true)
   })
 
   it('more menu omits chart shape and profile options in time-share view', () => {

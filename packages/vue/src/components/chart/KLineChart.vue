@@ -2,6 +2,7 @@
   <div
     ref="chartWrapperRef"
     class="chart-wrapper"
+    :class="{ 'chart-wrapper--flush': mobileMenuVisible }"
     :data-theme="chartTheme"
     :style="[themeCssVars, { colorScheme: chartTheme }]"
     @keydown.alt.enter.prevent="multiGrid.toggleMaximize()"
@@ -52,6 +53,7 @@
         v-if="!mobileMenuVisible"
         :layout-controller="controller"
         :is-fullscreen="isFullscreen"
+        :fullscreen-supported="fullscreenSupported"
         @toggle-fullscreen="handleToggleFullscreen"
         @toggle-indicator="onToggleIndicator"
         @footprint-settings="openSettings({ page: 'footprint' })"
@@ -148,7 +150,7 @@
                 'is-grid-focused':
                   multiGrid.paneCount.value > 1 && multiGrid.activeCellId.value === 'cell-0',
               }"
-              :style="[{ '--chart-plot-bottom': `${props.bottomAxisHeight}px` }, primaryGridStyle]"
+              :style="[{ '--chart-plot-bottom': `${timeAxisHeight}px` }, primaryGridStyle]"
               @pointerdown="multiGrid.focusCell('cell-0')"
               @pointerleave="multiGrid.broadcastCrosshair('cell-0', null)"
             >
@@ -218,10 +220,8 @@
                 v-for="band in leftAxisBands"
                 :key="band.key"
                 :controller="controller"
-                :top="band.top"
-                :height="band.height"
-                :width="leftAxisHostWidth"
-                :columns="band.columns"
+                :band="band"
+                :host-width="leftAxisHostWidth"
                 :hovered-axis-id="hoveredAxisId"
               />
             </div>
@@ -257,7 +257,7 @@
                   <canvas
                     ref="xAxisCanvasRef"
                     class="x-axis-canvas"
-                    :style="{ width: '100%', height: `${props.bottomAxisHeight}px` }"
+                    :style="{ width: '100%', height: `${timeAxisHeight}px` }"
                   ></canvas>
 
                   <div
@@ -400,10 +400,8 @@
                 v-for="band in rightAxisBands"
                 :key="band.key"
                 :controller="controller"
-                :top="band.top"
-                :height="band.height"
-                :width="axisHostWidth"
-                :columns="band.columns"
+                :band="band"
+                :host-width="axisHostWidth"
                 :hovered-axis-id="hoveredAxisId"
               />
             </div>
@@ -548,19 +546,22 @@
     <ScriptEditorHost
       v-if="scriptEditorOpen"
       mode="dialog"
+      :open="scriptEditorOpen"
+      :page="scriptEditorPage"
       :tabs="scriptEditorSession.tabs.value"
       :active-tab-id="scriptEditorSession.activeTabId.value"
-      @select-tab="scriptEditorSession.selectTab($event)"
+      @select-tab="onScriptEditorSelectTab"
       @close-tab="scriptEditorSession.closeTab($event)"
       @move-tab="scriptEditorSession.moveTab"
       :kind="scriptEditorSession.kind.value"
       :documents="scriptEditorSession.documents.value"
       :folders="scriptEditorSession.folders.value"
       :libraries="scriptEditorSession.libraries.value"
-      @tree-action="scriptEditorSession.applyTreeAction"
-      @open-script="scriptEditorSession.openFor($event)"
+      @tree-action="onScriptEditorTreeAction"
+      @open-script="openScriptEditor"
       @refresh-documents="scriptEditorSession.refreshDocuments()"
-      v-model:open="scriptEditorOpen"
+      @update:open="onScriptEditorOpenChange"
+      @back="onScriptEditorBack"
       v-model:source="scriptEditorSource"
       v-model:trusted="scriptEditorTrusted"
       :error="scriptEditorError"
@@ -608,6 +609,7 @@
     type ChartController,
     CURSOR_DRAWING_TOOL_ID,
     createChartController,
+    createEmptyChartAxisLayout,
     type DrawingControlTarget,
     type DrawingLineLabelTarget,
     type DrawingToolId,
@@ -687,6 +689,7 @@
     type NavigationLayerKind,
     useOrProvideNavigationService,
   } from '@vue-src/features/navigation/index.js'
+  import { useOrProvideHostShell } from '@vue-src/features/host-shell/index.js'
   import {
     MOBILE_MENU_ACTION,
     type MobileMenuId,
@@ -723,8 +726,18 @@
   import TopToolbar, { type SymbolItem } from '@vue-src/components/toolbar/TopToolbar.vue'
   import { RANGE_SELECT_UI_TOOL_ID } from '@vue-src/components/toolbar/toolbarToolIds.js'
   import type { ToolbarToolId } from '@vue-src/components/toolbar/useDrawingToolbar.js'
-  import { createPaneAxisBands } from '@vue-src/composables/chart/paneAxisBands.js'
-  import { SCRIPT_SOURCE_STORE_KEY } from '@vue-src/composables/chart/scriptEditor/types.js'
+  import {
+    backToScriptFiles,
+    dismissScriptEditor,
+    openScriptEditor as openScriptEditorInNavigation,
+    scriptEditorLayerOf,
+    scriptEditorPageOf,
+  } from '@vue-src/composables/chart/scriptEditor/impl/scriptEditorNavigation.js'
+  import {
+    SCRIPT_SOURCE_STORE_KEY,
+    type ScriptEditorPage,
+    type ScriptTreeAction,
+  } from '@vue-src/composables/chart/scriptEditor/types.js'
   import { useCanvasDrawingTemplates } from '@vue-src/composables/chart/useCanvasDrawingTemplates.js'
   import { useChartContextMenu } from '@vue-src/composables/chart/useChartContextMenu.js'
   import { useChartInteractionGate } from '@vue-src/composables/chart/useChartInteractionGate.js'
@@ -774,6 +787,7 @@
   } from '@vue-src/composables/symbol/symbolSpec.js'
   import { symbolIdentityKey } from '@vue-src/composables/symbol/useSymbolSearch.js'
   import { useWatchlist } from '@vue-src/composables/watchlist/useWatchlist.js'
+  import { useOrProvideLayoutMode } from '@vue-src/features/layout/index.js'
   import {
     createMultiChartGridState,
     MULTI_CHART_GRID_KEY,
@@ -1160,9 +1174,14 @@
   const mobileTemplateRef = ref<InstanceType<typeof IndicatorTemplateMenu> | null>(null)
   const mobileCompareRef = ref<InstanceType<typeof CompareSymbolSelector> | null>(null)
 
-  // ── Browser fullscreen ──
-  const isFullscreen = ref(false)
+  // ── Host shell capability ──
+  // 浏览器与 Android 宿主适配器共享同一份全屏状态契约，组件不直接操作宿主 API。
+  const hostShell = useOrProvideHostShell()
+  const isFullscreen = hostShell.fullscreen
+  const fullscreenSupported = hostShell.fullscreenSupported
   const navigation = useOrProvideNavigationService()
+  // 独立挂载的图表为子树提供共享布局模式；工作台根已提供时直接复用。
+  useOrProvideLayoutMode()
   const hasSharedSettings = hasSettingsHost()
   if (!hasSharedSettings) provideSettingsHost()
 
@@ -1197,26 +1216,9 @@
     else if (!hasLayer('settings')) navigation.push({ kind: 'settings' })
     navigation.push({ kind: 'settings', target: { page: 'shortcuts' } })
   }
-  function onFullscreenChange(): void {
-    isFullscreen.value = !!document.fullscreenElement
-  }
-
-  function handleToggleFullscreen() {
-    // 整个页面进入浏览器全屏，保留标签栏、工具栏与侧边面板。
-    if (typeof document !== 'undefined') {
-      const el = document.documentElement
-      if (!document.fullscreenElement) {
-        if (el && typeof el.requestFullscreen === 'function') {
-          el.requestFullscreen().catch(() => {
-            /* 用户拒绝或浏览器不支持，忽略 */
-          })
-        }
-      } else if (typeof document.exitFullscreen === 'function') {
-        document.exitFullscreen().catch(() => {
-          /* 忽略 */
-        })
-      }
-    }
+  /** 切换宿主持有的全屏状态；浏览器走 Fullscreen API，Android 走宿主消息桥。 */
+  function handleToggleFullscreen(): void {
+    hostShell.toggleFullscreen()
   }
 
   // ── Controller & Composable Wiring ──
@@ -1354,6 +1356,7 @@
       controller: () => controller.value,
       openPalette: toggleCommandPalette,
       toggleFullscreen: handleToggleFullscreen,
+      fullscreenSupported: () => fullscreenSupported.value,
       openSettings: () => openSettings({ page: 'main' }),
       screenshot: (action) => void captureScreenshot(action),
     }),
@@ -1441,12 +1444,19 @@
     (ctrl) => ctrl.paneGeometry,
     () => [],
   )
-  /** Pane 带子只覆盖绘图区；右侧最后一条轴列单独生成时间轴角落带子。 */
-  const paneAxisBands = computed(() =>
-    createPaneAxisBands(paneAxisItems.value, props.bottomAxisHeight),
+  /** 轴带、轴宿主宽度与时间轴高度统一消费 Core 的完整轴布局快照。 */
+  const axisLayout = useControllerSignal(
+    controller,
+    (ctrl) => ctrl.axisLayout,
+    () => createEmptyChartAxisLayout(props.bottomAxisHeight),
   )
-  const leftAxisBands = computed(() => paneAxisBands.value.filter((band) => band.side === 'left'))
-  const rightAxisBands = computed(() => paneAxisBands.value.filter((band) => band.side === 'right'))
+  const leftAxisBands = computed(() => axisLayout.value.bands.filter((band) => band.side === 'left'))
+  const rightAxisBands = computed(() =>
+    axisLayout.value.bands.filter((band) => band.side === 'right'),
+  )
+  const axisHostWidth = computed(() => axisLayout.value.rightWidth)
+  const leftAxisHostWidth = computed(() => axisLayout.value.leftWidth)
+  const timeAxisHeight = computed(() => axisLayout.value.timeAxisHeight)
 
   /** 轴带悬停由 Core 统一发布；快捷按钮只显示指针所在的那一条轴列。 */
   const hoveredAxisId = useControllerSignal(
@@ -1456,16 +1466,13 @@
   )
 
   const scriptSourceStore = inject(SCRIPT_SOURCE_STORE_KEY, undefined)
-  /** 脚本编辑器开关直接绑定导航层栈，不维护组件内影子开关。 */
-  const scriptEditorOpen = computed<boolean>({
-    get: () => hasLayer('scriptEditor'),
-    set: (open) => {
-      if (open === hasLayer('scriptEditor')) return
-      if (open) navigation.push({ kind: 'scriptEditor' })
-      else if (hasLayer('scriptEditor')) navigation.dismiss('scriptEditor')
-    },
-  })
-  const scriptEditorSession = useScriptEditor(scriptSourceStore, controller, scriptEditorOpen)
+  /** 脚本编辑器是否打开及当前页面阶段完全由统一导航层栈派生。 */
+  const scriptEditorLayer = computed(() => scriptEditorLayerOf(navigation.layers.value))
+  const scriptEditorOpen = computed(() => scriptEditorLayer.value !== undefined)
+  const scriptEditorPage = computed<ScriptEditorPage>(() =>
+    scriptEditorPageOf(navigation.layers.value),
+  )
+  const scriptEditorSession = useScriptEditor(scriptSourceStore, controller)
   /**
    * 脚本服务由宿主异步初始化，就绪前不暴露编辑器与脚本目录。
    * 提前打开只会得到没有模板、也无法运行的草稿，且用户看不出原因。
@@ -1483,16 +1490,73 @@
     identity: scriptEditorIdentity,
     saving: scriptEditorSaving,
     createCopy: createScriptCopy,
-    openFor: openScriptEditor,
-    openBlank: openBlankScriptEditor,
     save: saveScriptEditor,
   } = scriptEditorSession
 
   const { supported: scriptEditorWindowSupported, open: detachScriptEditorWindow } =
-    useScriptEditorWindow(scriptEditorSession, chartWrapperRef, chartTheme)
+    useScriptEditorWindow(scriptEditorSession, chartWrapperRef, chartTheme, navigation)
 
   const scriptEditorTitle = computed(() =>
     scriptEditorSession.name.value ? `编辑脚本 · ${scriptEditorSession.name.value}` : '新建脚本',
+  )
+
+  /** 打开文档并进入编辑详情页；compact 可通过返回回到文件列表。 */
+  function openScriptEditor(definitionId: string): void {
+    if (scriptEditorSaving.value) return
+    scriptEditorSession.openFor(definitionId)
+    openScriptEditorInNavigation(navigation, { page: 'editor' })
+  }
+
+  /** 选中标签后进入编辑详情页；compact 文件列表中的已打开草稿也走同一入口。 */
+  function onScriptEditorSelectTab(id: string): void {
+    if (scriptEditorSaving.value) return
+    scriptEditorSession.selectTab(id)
+    if (scriptEditorPage.value === 'files') {
+      openScriptEditorInNavigation(navigation, { page: 'editor' })
+    }
+  }
+
+  /** 新建草稿并进入编辑详情页。 */
+  function openBlankScriptEditor(
+    kind?: 'indicator' | 'alert' | 'library',
+    folder?: string,
+  ): void {
+    if (scriptEditorSaving.value) return
+    scriptEditorSession.openBlank(kind, folder)
+    openScriptEditorInNavigation(navigation, { page: 'editor' })
+  }
+
+  /** 编辑器弹窗关闭请求统一落到导航 dismiss，覆盖整组编辑器层。 */
+  function onScriptEditorOpenChange(open: boolean): void {
+    if (open) {
+      openScriptEditorInNavigation(navigation)
+      return
+    }
+    dismissScriptEditor(navigation)
+  }
+
+  /** compact 编辑页返回文件列表；没有详情层时忽略。 */
+  function onScriptEditorBack(): void {
+    backToScriptFiles(navigation)
+  }
+
+  /** 文件树操作中会激活文档的动作同步进入编辑详情页。 */
+  function onScriptEditorTreeAction(action: ScriptTreeAction): void {
+    const opensEditor = action.type === 'create-file' || action.type === 'copy-file'
+    if (opensEditor && (scriptEditorSaving.value || scriptEditorSession.executing.value !== null)) {
+      return
+    }
+    void scriptEditorSession.applyTreeAction(action)
+    if (opensEditor) openScriptEditorInNavigation(navigation, { page: 'editor' })
+  }
+
+  // 关闭最后一个文档标签后不在 compact 编辑页留下空白页面。
+  watch(
+    () => scriptEditorSession.activeTabId.value,
+    (tabId) => {
+      if (tabId !== null) return
+      if (scriptEditorLayerOf(navigation.layers.value)?.target) navigation.pop()
+    },
   )
 
   /** 把编辑器搬进独立窗口；打开失败时提示用户，不静默丢弃。 */
@@ -1834,6 +1898,7 @@
       canRedo: canRedoDrawing.value,
       capturing: isCapturing.value,
       fullscreen: isFullscreen.value,
+      fullscreenSupported: fullscreenSupported.value,
       comparisonCount: overlaySymbolItems.value.length,
       hiddenDrawingTools: hiddenDrawingTools.value,
       kLineShape: kLineShape.value,
@@ -1914,8 +1979,9 @@
         return
       }
       if (itemId === MOBILE_MENU_ACTION.SCRIPT_EDITOR) {
+        scriptEditorSession.refreshDocuments()
         if (hasLayer('mobileMenu')) navigation.replace({ kind: 'scriptEditor' })
-        openBlankScriptEditor()
+        else openScriptEditorInNavigation(navigation)
         return
       }
       if (itemId === MOBILE_MENU_ACTION.INDICATOR_CLEAR) {
@@ -2306,19 +2372,6 @@
   }
 
   // ── Width / Zoom / Expose ──
-  const effectiveRightAxisWidth = useControllerSignal(
-    controller,
-    (ctrl) => ctrl.rightAxisEffectiveWidth,
-    () => 0,
-  )
-  const axisHostWidth = computed(() => effectiveRightAxisWidth.value)
-  const effectiveLeftAxisWidth = useControllerSignal(
-    controller,
-    (ctrl) => ctrl.leftAxisEffectiveWidth,
-    () => 0,
-  )
-  const leftAxisHostWidth = computed(() => effectiveLeftAxisWidth.value)
-
   /**
    * 导航浮层相对 .chart-main 的水平偏移。
    * 浮层挂在含轴的图表外框上，外框中点比可见绘图区中点偏出两轴宽度差的一半，
@@ -2446,12 +2499,6 @@
   onMounted(async () => {
     void restoreWatchlist()
 
-    // 挂载时读取当前状态，切换标签与 Esc 退出后按钮仍与浏览器一致。
-    if (typeof document !== 'undefined') {
-      onFullscreenChange()
-      document.addEventListener('fullscreenchange', onFullscreenChange)
-    }
-
     const container = containerRef.value
     const chartMain = chartMainRef.value
     if (!container || !chartMain) return
@@ -2507,9 +2554,6 @@
 
   // ── onUnmounted & Watchers ──
   onUnmounted(() => {
-    if (typeof document !== 'undefined') {
-      document.removeEventListener('fullscreenchange', onFullscreenChange)
-    }
     disposeChartInput?.()
     disposeChartInput = null
     cleanupChartCallbacks?.()
@@ -2571,6 +2615,18 @@
     --chart-text: var(--klc-color-ui-text);
     --chart-text-secondary: var(--klc-color-ui-muted);
 
+    /* 表面框架契约：桌面为内嵌卡片，移动端只覆盖这些变量切换为满屏，不复制布局树。 */
+    --chart-frame-radius: var(--klc-radius-md);
+    --chart-frame-border-width: 1px;
+    --chart-frame-inline-end: calc(var(--klc-space-4, 4px) + var(--klc-space-2, 2px));
+    --chart-stage-background: var(--klc-color-ui-surround-background);
+    --chart-grid-gap: var(--klc-space-4, 4px);
+    --chart-grid-background: transparent;
+    --chart-pane-radius: var(--klc-radius-sm);
+    --chart-pane-border-width: 1px;
+    --chart-pane-focus-inset: 0px;
+    --chart-main-focus-inset: 0px;
+
     display: flex;
     align-items: stretch;
     width: var(--kmap-width);
@@ -2583,8 +2639,20 @@
     gap: 0;
   }
 
+  .chart-wrapper--flush {
+    --chart-frame-radius: var(--klc-radius-0);
+    --chart-frame-border-width: 0px;
+    --chart-frame-inline-end: 0px;
+    --chart-stage-background: var(--chart-bg);
+    --chart-grid-gap: 1px;
+    --chart-grid-background: var(--chart-border);
+    --chart-pane-radius: var(--klc-radius-0);
+    --chart-pane-border-width: 0px;
+    --chart-pane-focus-inset: 1px;
+    --chart-main-focus-inset: 1px;
+  }
+
   .chart-workspace {
-    --chart-frame-radius: 8px;
     position: relative;
     min-width: 0;
     flex: 1 1 auto;
@@ -2605,6 +2673,7 @@
     box-sizing: border-box;
     min-block-size: var(--klc-density-touch);
     padding: var(--klc-space-4) var(--klc-space-8);
+    border-block-end: 1px solid var(--klc-color-ui-border);
     background: var(--klc-color-ui-surround-background);
   }
 
@@ -2660,7 +2729,7 @@
     align-items: stretch;
     gap: 0;
     /* 绘图区圆角外侧露出的必须是 chrome 底色，否则页面白底会在角上形成一个尖角白块。 */
-    background: var(--klc-color-ui-surround-background);
+    background: var(--chart-stage-background);
   }
 
   .chart-right {
@@ -2668,7 +2737,7 @@
     min-width: 0;
     min-height: 0;
     box-sizing: border-box;
-    padding-inline-end: calc(var(--klc-space-4, 4px) + var(--klc-space-2, 2px));
+    padding-inline-end: var(--chart-frame-inline-end);
     display: flex;
     flex-direction: column;
     gap: 0;
@@ -2678,8 +2747,8 @@
     flex: 1 1 auto;
     min-width: 0;
     min-height: 0;
-    /* 绘图区是独立卡片：四角都随外壳圆角，底部按钮行在卡片之外。 */
-    border: 1px solid var(--chart-border);
+    /* 绘图区框架由表面 Token 控制：桌面为圆角卡片，移动端满屏无框。 */
+    border: var(--chart-frame-border-width) solid var(--chart-border);
     border-radius: var(--chart-frame-radius);
     /* 圆角处裁掉画布与轴的直角，避免外框出现白边。 */
     overflow: hidden;
@@ -2952,11 +3021,13 @@
 
   .chart-grid-stage.is-multi {
     display: grid;
-    gap: var(--klc-space-4, 4px);
+    gap: var(--chart-grid-gap);
+    background: var(--chart-grid-background);
   }
 
   .chart-main.is-grid-focused {
-    border: 1px solid var(--klc-color-ui-accent);
+    border-color: var(--chart-border-active);
+    box-shadow: inset 0 0 0 var(--chart-main-focus-inset) var(--chart-border-active);
     box-sizing: border-box;
   }
 

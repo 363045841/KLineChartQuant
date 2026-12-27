@@ -55,6 +55,7 @@ function mountNavigation(options: { busy?: boolean } = {}) {
           controller: () => controller,
           openPalette: vi.fn(),
           toggleFullscreen: vi.fn(),
+          fullscreenSupported: () => true,
           openSettings: vi.fn(),
           screenshot: vi.fn(),
         }),

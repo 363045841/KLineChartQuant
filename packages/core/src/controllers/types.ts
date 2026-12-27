@@ -43,6 +43,7 @@ export type {
 import type { CoverageResult } from '../data/buffer/types.js'
 import type { IndicatorTemplateApi } from '../engine/indicatorTemplate/types.js'
 import type { LayoutApi } from '../engine/layout/types.js'
+import type { ChartAxisBandKind, ChartAxisLayout } from '../engine/axisLayout/types.js'
 import type {
   IndicatorPlacement,
   InstanceMoveTarget,
@@ -113,6 +114,7 @@ export type {
 // long-term; the legacy types re-export from here once migration completes)
 // ---------------------------------------------------------------------------
 
+export type { ChartAxisBand, ChartAxisBandKind, ChartAxisLayout } from '../engine/axisLayout/types.js'
 export type { InstanceMoveTarget, PaneGeometry, PaneSpec }
 
 // ---------------------------------------------------------------------------
@@ -504,6 +506,8 @@ export interface ChartController
   readonly paneLayout: ReadonlySignal<ReadonlyArray<PaneSpec>>
   /** Core 已提交的可见 Pane 像素布局，不进入用户配置。 */
   readonly paneGeometry: ReadonlySignal<ReadonlyArray<PaneGeometry>>
+  /** Core 已提交的完整轴布局快照：左右轴带、corner 带、轴宿主宽度与时间轴高度。 */
+  readonly axisLayout: ReadonlySignal<ChartAxisLayout>
   /** 当前工作区的完整轴配置；轴身份 → 完整配置。 */
   readonly axisConfigs: ReadonlySignal<import('../engine/pane/axisTypes.js').AxisConfigMap>
   /** 主价格序列所在 Pane；宿主覆盖层按它决定投影目标。 */

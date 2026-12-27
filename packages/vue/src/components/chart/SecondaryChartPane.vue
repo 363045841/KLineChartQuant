@@ -140,8 +140,8 @@
     flex-direction: column;
     min-width: 0;
     min-height: 0;
-    border: 1px solid var(--klc-color-ui-border);
-    border-radius: var(--klc-radius-sm, 4px);
+    border: var(--chart-pane-border-width, 1px) solid var(--klc-color-ui-border);
+    border-radius: var(--chart-pane-radius, var(--klc-radius-sm));
     background: var(--klc-color-ui-background);
     overflow: hidden;
     box-sizing: border-box;
@@ -149,6 +149,7 @@
 
   .secondary-chart-pane.is-focused {
     border-color: var(--klc-color-ui-accent);
+    box-shadow: inset 0 0 0 var(--chart-pane-focus-inset, 0px) var(--klc-color-ui-accent);
   }
 
   .secondary-chart-pane__header {

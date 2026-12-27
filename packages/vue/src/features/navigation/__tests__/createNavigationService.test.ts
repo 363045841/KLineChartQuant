@@ -90,11 +90,26 @@ describe('createNavigationService', () => {
     expect(() => parseNavigationLayers([{ kind: 'mobileMenu', menu: 'unknown' }])).toThrow(
       'Unknown mobile menu',
     )
+    expect(() =>
+      parseNavigationLayers([{ kind: 'scriptEditor', target: { page: 'files' } }]),
+    ).toThrow('Unknown script editor page')
+    expect(() =>
+      parseNavigationLayers([{ kind: 'scriptEditor', target: { page: 'editor', extra: true } }]),
+    ).toThrow('unexpected target fields')
   })
 
   it('round-trips the mobile menu layer with its menu id', () => {
     expect(parseNavigationLayers([{ kind: 'mobileMenu', menu: 'drawings' }])).toEqual([
       { kind: 'mobileMenu', menu: 'drawings' },
     ])
+  })
+
+  it('round-trips the script editor root and detail layers', () => {
+    expect(
+      parseNavigationLayers([
+        { kind: 'scriptEditor' },
+        { kind: 'scriptEditor', target: { page: 'editor' } },
+      ]),
+    ).toEqual([{ kind: 'scriptEditor' }, { kind: 'scriptEditor', target: { page: 'editor' } }])
   })
 })
