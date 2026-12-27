@@ -1,9 +1,8 @@
 <!-- 设置导航区：固定搜索与可滚动的分组目录，搜索结果复用同一列表模型。 -->
 <template>
-  <nav ref="root" class="settings-navigator" :aria-label="title">
+  <nav ref="root" class="settings-navigator" tabindex="-1" :aria-label="title">
     <div class="settings-navigator__search" @keydown="onKeydown">
       <SearchField
-        ref="searchField"
         v-model="query"
         variant="compact"
         :placeholder="searchPlaceholder"
@@ -54,18 +53,17 @@
   const emit = defineEmits<{ select: [target: SettingsTarget<SettingsPageId>] }>()
 
   const root = useTemplateRef<HTMLElement>('root')
-  const searchField = useTemplateRef<InstanceType<typeof SearchField>>('searchField')
   const { query, activeResultIndex, hasQuery, results, selectResult, highlightResult, onKeydown } =
     useSettingsSearch(
       () => props.groups,
       (target) => emit('select', target),
     )
 
-  /** 返回 Navigator 后把焦点还给当前页面链接；没有选中项时聚焦搜索框。 */
+  /** 返回 Navigator 后把焦点还给当前页面链接；没有选中项时停在导航容器，禁止回落到搜索框。 */
   function focusActive(): void {
     const selected = root.value?.querySelector<HTMLElement>('[aria-current="page"]')
     if (selected) selected.focus()
-    else searchField.value?.focus()
+    else root.value?.focus()
   }
 
   // 直接打开子页时，将侧栏选中项滚入视野；滚动交给原生 viewport，浮层滑块自动提示。

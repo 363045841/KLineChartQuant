@@ -6,6 +6,7 @@
     :aria-label="title"
     width="min(94vw, 960px)"
     body="list"
+    initial-focus="container"
     :draggable="false"
     :presentation="layout === 'compact' ? 'fullscreen' : 'dialog'"
     :data-settings-layout="layout"

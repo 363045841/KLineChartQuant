@@ -31,7 +31,12 @@
       @close="onNativeClose"
       @keydown.tab="trapTab"
     >
-      <div class="base-modal__surface">
+      <div
+        ref="focusContainer"
+        class="base-modal__surface"
+        :tabindex="initialFocus === 'container' ? -1 : undefined"
+        :autofocus="initialFocus === 'container' ? true : undefined"
+      >
         <div
           v-if="slots.header || slots.title || title"
           ref="dragHeader"
@@ -140,6 +145,12 @@
       ariaLabel?: string
       /** 关闭按钮的可访问名称。 */
       closeLabel?: string
+      /**
+       * 打开时的初始焦点策略。
+       * auto 沿用浏览器原生 dialog 的默认聚焦；container 显式聚焦弹窗表面容器，
+       * 避免原生聚焦把搜索框或输入控件作为初始目标（移动端会弹出虚拟键盘）。
+       */
+      initialFocus?: 'auto' | 'container'
     }>(),
     {
       title: '',
@@ -151,6 +162,7 @@
       presentation: 'dialog',
       ariaLabel: '',
       closeLabel: '关闭',
+      initialFocus: 'auto',
     },
   )
 
@@ -166,6 +178,7 @@
 
   const teleportTarget = useFullscreenTeleportTarget()
   const dialog = useTemplateRef<HTMLDialogElement>('dialog')
+  const focusContainer = useTemplateRef<HTMLElement>('focusContainer')
   const { resizing } = useModalResize(dialog)
   const dragHeader = useTemplateRef<HTMLElement>('dragHeader')
   const { dragging, dragStyle, startDrag, drag, stopDrag } = useModalDrag(
@@ -216,7 +229,10 @@
     rendered.value = true
     await nextTick()
     const element = dialog.value
-    if (element && !element.open && props.open) element.showModal()
+    if (element && !element.open && props.open) {
+      element.showModal()
+      if (props.initialFocus === 'container') focusContainer.value?.focus({ preventScroll: true })
+    }
   }
 
   /** 关闭原生 dialog；内容在退场过渡结束后卸载。 */
@@ -274,7 +290,10 @@
     const first = tabbables[0]
     const last = tabbables[tabbables.length - 1]
     const active = document.activeElement
-    if (event.shiftKey && (active === first || active === element)) {
+    if (
+      event.shiftKey &&
+      (active === first || active === element || active === focusContainer.value)
+    ) {
       event.preventDefault()
       last?.focus()
     } else if (!event.shiftKey && active === last) {
@@ -362,6 +381,11 @@
     min-height: 0;
     overflow: hidden;
     border-radius: inherit;
+  }
+
+  /* container 初始焦点落点是中性的弹窗表面，不为其绘制控件焦点环。 */
+  .base-modal__surface:focus {
+    outline: none;
   }
 
   /* 退场：close() 后保持渲染直到过渡结束（display/overlay allow-discrete）。 */

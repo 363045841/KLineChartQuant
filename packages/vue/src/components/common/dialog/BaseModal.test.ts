@@ -14,9 +14,17 @@ function dialog(): HTMLDialogElement {
 }
 
 function pointer(target: Element, type: string, x = 0, y = 0, pointerId = 1): void {
-  target.dispatchEvent(new PointerEvent(type, {
-    bubbles: true, cancelable: true, button: 0, isPrimary: true, pointerId, clientX: x, clientY: y,
-  }))
+  target.dispatchEvent(
+    new PointerEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      button: 0,
+      isPrimary: true,
+      pointerId,
+      clientX: x,
+      clientY: y,
+    }),
+  )
 }
 
 function clickBackdrop(element: HTMLDialogElement): void {
@@ -39,7 +47,9 @@ it('uses the native dialog, labels it, and leaves open state with the owner', as
   const wrapper = mountDialog({ body: 'form' })
   await vi.waitFor(() => expect(dialog().open).toBe(true))
   const element = dialog()
-  expect(document.getElementById(element.getAttribute('aria-labelledby') ?? '')?.textContent).toBe('Settings')
+  expect(document.getElementById(element.getAttribute('aria-labelledby') ?? '')?.textContent).toBe(
+    'Settings',
+  )
   expect(element.querySelector('.base-body--form')).not.toBeNull()
   const escape = new Event('cancel', { cancelable: true })
   element.dispatchEvent(escape)
@@ -48,6 +58,16 @@ it('uses the native dialog, labels it, and leaves open state with the owner', as
   expect(element.open).toBe(true)
   await wrapper.setProps({ open: false })
   await vi.waitFor(() => expect(document.querySelector('dialog')).toBeNull())
+})
+
+it('can focus the modal surface container instead of the first focusable control', async () => {
+  const wrapper = mountDialog({ initialFocus: 'container' })
+  await vi.waitFor(() => expect(dialog().open).toBe(true))
+  const surface = dialog().querySelector<HTMLElement>('.base-modal__surface')
+  expect(surface?.getAttribute('tabindex')).toBe('-1')
+  expect(surface?.hasAttribute('autofocus')).toBe(true)
+  expect(document.activeElement).toBe(surface)
+  wrapper.unmount()
 })
 
 it('renders footer action groups through the shared modal actions primitive', async () => {
@@ -110,7 +130,8 @@ it('wraps Tab in both directions and restores the opener after closing', async (
     await vi.waitFor(() => expect(dialog().open).toBe(true))
     const first = dialog().querySelector<HTMLButtonElement>('#help')
     const last = dialog().querySelector<HTMLButtonElement>('#done')
-    const tab = (shiftKey = false) => new KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true, cancelable: true })
+    const tab = (shiftKey = false) =>
+      new KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true, cancelable: true })
     last?.focus()
     last?.dispatchEvent(tab())
     expect(document.activeElement).toBe(first)

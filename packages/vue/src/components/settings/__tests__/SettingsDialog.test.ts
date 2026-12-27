@@ -2,10 +2,10 @@
 import { createMarketDataHost } from '@363045841yyt/klinechart-core/market-data'
 import { flushPromises, mount } from '@vue/test-utils'
 import ApplicationSettings from '@vue-src/components/settings/impl/ApplicationSettings.vue'
-import { NAVIGATION_SERVICE } from '@vue-src/features/navigation/index.js'
-import { createNavigationService } from '@vue-src/features/navigation/impl/createNavigationService.js'
-import { createMemoryNavigationHistory } from '@vue-src/features/navigation/__tests__/memoryHistory.js'
 import { MARKET_DATA_CONTEXT_KEY } from '@vue-src/composables/market/useMarketDataContext.js'
+import { createMemoryNavigationHistory } from '@vue-src/features/navigation/__tests__/memoryHistory.js'
+import { createNavigationService } from '@vue-src/features/navigation/impl/createNavigationService.js'
+import { NAVIGATION_SERVICE } from '@vue-src/features/navigation/index.js'
 import { expect, it, onTestFinished } from 'vitest'
 import { defineComponent, h } from 'vue'
 
@@ -39,6 +39,8 @@ it('shows navigator and detail as separate full-screen panes on compact viewport
     expect(dialog?.querySelector('.settings-detail')).toBeNull()
     const navigator = dialog?.querySelector('.settings-navigator')
     expect(navigator).not.toBeNull()
+    expect(document.activeElement).toBe(dialog?.querySelector('.base-modal__surface'))
+    expect(document.activeElement?.matches('input, textarea, select')).toBe(false)
 
     const about = Array.from(
       dialog?.querySelectorAll<HTMLButtonElement>('.settings-navigator__link') ?? [],
@@ -57,6 +59,8 @@ it('shows navigator and detail as separate full-screen panes on compact viewport
         ?.querySelector('.settings-navigator')
         ?.classList.contains('settings-dialog__pane--hidden'),
     ).toBe(true)
+    expect(document.activeElement).toBe(dialog?.querySelector('.settings-detail'))
+    expect(document.activeElement?.matches('input, textarea, select')).toBe(false)
 
     const back = dialog?.querySelector<HTMLButtonElement>('[aria-label="返回"]')
     expect(back).not.toBeNull()
@@ -70,6 +74,8 @@ it('shows navigator and detail as separate full-screen panes on compact viewport
         ?.querySelector('.settings-navigator')
         ?.classList.contains('settings-dialog__pane--hidden'),
     ).toBe(false)
+    expect(document.activeElement).toBe(dialog?.querySelector('.settings-navigator'))
+    expect(document.activeElement?.matches('input, textarea, select')).toBe(false)
   } finally {
     wrapper.unmount()
     runtime.dispose()

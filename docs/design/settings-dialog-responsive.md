@@ -36,6 +36,15 @@ type SettingsLayer =
 - `useSettingsJump`：沿用设置项目标登记、等待异步页面与一次性高亮；
 - Navigator 与详情滚动均使用 `OverlayScrollArea`，原生滚动条隐藏且滑块只在滚动或拖动时显示，不使用 `scrollbar-gutter: stable`。
 
+## 焦点策略
+
+设置域禁止把搜索框或表单控件作为打开/跳转的自动焦点目标，避免移动端弹出虚拟键盘：
+
+- `BaseModal` 的 `initial-focus="container"` 把初始焦点落在 `.base-modal__surface` 中性容器（`tabindex="-1"` + `autofocus`），不再交给原生 dialog 挑选第一个可聚焦元素；
+- `SettingsDialog` 的 compact 屏幕切换与 `SettingsNavigator.focusActive` 只聚焦页面链接或中性容器，不回退到搜索框；
+- `useSettingsJump` 只滚动定位 + 高亮，不调用任何 `focus()`；
+- `SettingsDetail.focus` 聚焦详情容器而不是滚动视口；设置域内不再有指向输入控件的自动聚焦路径。
+
 ## 验证
 
 - 统一 `NavigationService` 覆盖 push / replace / pop / dismiss 与非法快照校验；

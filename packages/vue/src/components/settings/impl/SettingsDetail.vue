@@ -1,8 +1,7 @@
 <!-- 设置详情区：独立滚动内容与底部操作栏，不重复设置壳的顶部导航。 -->
 <template>
-  <section class="settings-detail" :aria-label="page.label">
+  <section ref="root" class="settings-detail" tabindex="-1" :aria-label="page.label">
     <OverlayScrollArea
-      ref="scrollArea"
       class="settings-detail__scroll"
       :focus-label="page.label"
     >
@@ -28,11 +27,11 @@
 
   defineProps<{ page: SettingsPageDescriptor<SettingsPageId> }>()
 
-  const scrollArea = useTemplateRef<InstanceType<typeof OverlayScrollArea>>('scrollArea')
+  const root = useTemplateRef<HTMLElement>('root')
 
-  /** 将焦点移到真正滚动的详情视口，供 compact 页面切换时接管键盘滚动。 */
+  /** 将焦点移到中性的详情容器，供 compact 页面切换时接管焦点且不触发表单控件。 */
   function focus(): void {
-    scrollArea.value?.viewport?.focus()
+    root.value?.focus({ preventScroll: true })
   }
 
   defineExpose({ focus })
