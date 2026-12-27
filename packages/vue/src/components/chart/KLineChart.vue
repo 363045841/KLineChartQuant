@@ -84,7 +84,7 @@
           @clear-indicators="clearAllIndicators"
           @set-global-drawing-lock="onSetGlobalDrawingLock"
           @set-all-drawings-visible="onSetAllDrawingsVisible"
-          @open-command-palette="paletteOpen = true"
+          @open-command-palette="toggleCommandPalette"
         />
         <div class="chart-right">
           <div
@@ -236,7 +236,7 @@
                       :return-rate="rangeSelectionReturnRate"
                       @export="exportRangeToCsv"
                       @clear="clearRangeSelection"
-                      @batch-setting="showBatchStockDialog = true"
+                      @batch-setting="openBatchStock"
                     />
                     <DrawingStyleToolbar
                       v-if="selectedDrawings.length > 0 || isEditingLineLabel"
@@ -399,8 +399,8 @@
     </div>
     <ExportProgressDialog :progress="exportingProgress" @close="exportingProgress = null" />
     <BatchStockDialog
-      :show="showBatchStockDialog"
-      @close="showBatchStockDialog = false"
+      :show="batchStockOpen"
+      @close="closeBatchStock"
       @apply="onBatchApply"
     />
     <DrawingSettingsDialog
@@ -444,7 +444,11 @@
         <slot name="source-management" />
       </template>
     </ApplicationSettings>
-    <CommandPalette v-model:open="paletteOpen" @open-shortcuts="openSettings({ page: 'shortcuts' })" />
+    <CommandPalette
+      :open="commandPaletteOpen"
+      @update:open="setCommandPaletteOpen"
+      @open-shortcuts="openShortcutSettingsFromPalette"
+    />
     <ScriptEditorHost
       v-if="scriptEditorOpen"
       mode="dialog"
@@ -575,10 +579,14 @@
   import IndicatorSelector from '@vue-src/components/indicator/IndicatorSelector.vue'
   import ApplicationSettings from '@vue-src/components/settings/impl/ApplicationSettings.vue'
   import {
-    openSettingsTarget,
-    provideSettingsNavigation,
-    SETTINGS_NAVIGATION,
-  } from '@vue-src/components/settings/navigation/impl/useSettingsNavigation.js'
+    hasSettingsHost,
+    openSettings as openSettingsInNavigation,
+    provideSettingsHost,
+  } from '@vue-src/components/settings/navigation/impl/settingsNavigation.js'
+  import {
+    type NavigationLayerKind,
+    useOrProvideNavigationService,
+  } from '@vue-src/features/navigation/index.js'
   import type { SettingsPageId, SettingsTarget } from '@vue-src/components/settings/types.js'
   import CanvasToolbarStack from './CanvasToolbarStack.vue'
 
@@ -1024,16 +1032,41 @@
 
   // ── Browser fullscreen ──
   const isFullscreen = ref(false)
-  const sharedSettings = inject(SETTINGS_NAVIGATION, null)
-  const hasSharedSettings = sharedSettings !== null
-  const settingsNavigation = sharedSettings ?? provideSettingsNavigation()
+  const navigation = useOrProvideNavigationService()
+  const hasSharedSettings = hasSettingsHost()
+  if (!hasSharedSettings) provideSettingsHost()
 
-  /** 打开统一设置目标；显式公共契约类型避免声明产物泄漏内部 composable 推断类型。 */
+  /** 打开统一设置目标；无共享设置宿主时由当前图表提供设置壳。 */
   function openSettings(next?: SettingsTarget<SettingsPageId> | null): void {
-    openSettingsTarget(settingsNavigation, next)
+    openSettingsInNavigation(navigation, next)
   }
 
-  const paletteOpen = ref(false)
+  /** 当前层栈中是否存在指定种类的界面层。 */
+  function hasLayer(kind: NavigationLayerKind): boolean {
+    return navigation.layers.value.some((layer) => layer.kind === kind)
+  }
+
+  /** 命令面板当前开关从导航层栈派生。 */
+  const commandPaletteOpen = computed(() => hasLayer('commandPalette'))
+
+  /** 由命令面板事件同步命令面板层，非法状态显式忽略重复切换。 */
+  function setCommandPaletteOpen(open: boolean): void {
+    if (open === commandPaletteOpen.value) return
+    if (open) navigation.push({ kind: 'commandPalette' })
+    else if (hasLayer('commandPalette')) navigation.dismiss('commandPalette')
+  }
+
+  /** 切换命令面板；只通过统一导航动作打开或关闭。 */
+  function toggleCommandPalette(): void {
+    setCommandPaletteOpen(!commandPaletteOpen.value)
+  }
+
+  /** 从命令面板跳转快捷键设置：原位替换命令面板层后再压入详情页。 */
+  function openShortcutSettingsFromPalette(): void {
+    if (hasLayer('commandPalette')) navigation.replace({ kind: 'settings' })
+    else if (!hasLayer('settings')) navigation.push({ kind: 'settings' })
+    navigation.push({ kind: 'settings', target: { page: 'shortcuts' } })
+  }
   function onFullscreenChange(): void {
     isFullscreen.value = !!document.fullscreenElement
   }
@@ -1135,10 +1168,29 @@
     handleSettingsChange({ ...liveSettings.value, volumeProfileMode: mode })
   }
 
-  const showBatchStockDialog = ref(false)
+  /** 批量股票弹窗开关从导航层栈派生。 */
+  const batchStockOpen = computed(() => hasLayer('batchStock'))
 
-  const showDrawingSettingsDialog = ref(false)
-  const editingDrawingId = ref<string | null>(null)
+  /** 打开批量股票弹窗。 */
+  function openBatchStock(): void {
+    if (!batchStockOpen.value) navigation.push({ kind: 'batchStock' })
+  }
+
+  /** 关闭批量股票弹窗。 */
+  function closeBatchStock(): void {
+    if (batchStockOpen.value) navigation.dismiss('batchStock')
+  }
+
+  /** 图元设置弹窗层；editingDrawingId 是它的唯一活动目标。 */
+  const drawingSettingsLayer = computed(() => {
+    for (let index = navigation.layers.value.length - 1; index >= 0; index -= 1) {
+      const layer = navigation.layers.value[index]
+      if (layer?.kind === 'drawingSettings') return layer
+    }
+    return undefined
+  })
+  const editingDrawingId = computed(() => drawingSettingsLayer.value?.drawingId ?? null)
+  const showDrawingSettingsDialog = computed(() => drawingSettingsLayer.value !== undefined)
   const batchSymbols = ref<string[]>([])
 
   const drawingToolId = useControllerSignal<DrawingToolId>(
@@ -1170,9 +1222,7 @@
   useRegisterCommands(commands, () =>
     createChartCommands({
       controller: () => controller.value,
-      openPalette: () => {
-        paletteOpen.value = !paletteOpen.value
-      },
+      openPalette: toggleCommandPalette,
       toggleFullscreen: handleToggleFullscreen,
       openSettings: () => openSettings({ page: 'main' }),
       screenshot: (action) => void captureScreenshot(action),
@@ -1276,14 +1326,22 @@
   )
 
   const scriptSourceStore = inject(SCRIPT_SOURCE_STORE_KEY, undefined)
-  const scriptEditorSession = useScriptEditor(scriptSourceStore, controller)
+  /** 脚本编辑器开关直接绑定导航层栈，不维护组件内影子开关。 */
+  const scriptEditorOpen = computed<boolean>({
+    get: () => hasLayer('scriptEditor'),
+    set: (open) => {
+      if (open === hasLayer('scriptEditor')) return
+      if (open) navigation.push({ kind: 'scriptEditor' })
+      else if (hasLayer('scriptEditor')) navigation.dismiss('scriptEditor')
+    },
+  })
+  const scriptEditorSession = useScriptEditor(scriptSourceStore, controller, scriptEditorOpen)
   /**
    * 脚本服务由宿主异步初始化，就绪前不暴露编辑器与脚本目录。
    * 提前打开只会得到没有模板、也无法运行的草稿，且用户看不出原因。
    */
   const scriptsAvailable = computed(() => props.scriptsEnabled && scriptEditorSession.ready.value)
   const {
-    open: scriptEditorOpen,
     source: scriptEditorSource,
     trusted: scriptEditorTrusted,
     error: scriptEditorError,
@@ -1417,10 +1475,9 @@
     if (!drawing) return
     controller.value?.previewDrawingSettings([drawing.id], patch)
   }
-  /** 关闭弹窗并清空编辑目标，弹窗关闭后不再持有图元或订阅设置来源。 */
+  /** 关闭图元设置弹窗并从导航层栈移除，关闭后不再持有图元或订阅设置来源。 */
   function closeDrawingSettings(): void {
-    showDrawingSettingsDialog.value = false
-    editingDrawingId.value = null
+    if (drawingSettingsLayer.value) navigation.dismiss('drawingSettings')
   }
   function onConfirmEditingDrawingSettings() {
     controller.value?.commitDrawingSettingsPreview()
@@ -1435,14 +1492,17 @@
     if (!ctrl || !drawings.value.some((drawing) => drawing.id === drawingId)) return
     if (ctrl.isDrawingSettingsPreviewing()) ctrl.cancelDrawingSettingsPreview()
     ctrl.beginDrawingSettingsPreview()
-    editingDrawingId.value = drawingId
-    showDrawingSettingsDialog.value = true
+    if (drawingSettingsLayer.value) {
+      navigation.replace({ kind: 'drawingSettings', drawingId })
+    } else {
+      navigation.push({ kind: 'drawingSettings', drawingId })
+    }
   }
 
   watch(editingDrawing, (drawing) => {
-    if (drawing === null && showDrawingSettingsDialog.value) {
+    if (drawing === null && drawingSettingsLayer.value) {
       controller.value?.cancelDrawingSettingsPreview()
-      closeDrawingSettings()
+      navigation.dismiss('drawingSettings')
     }
   })
   const lineLabelTarget = shallowRef<DrawingLineLabelTarget | null>(null)

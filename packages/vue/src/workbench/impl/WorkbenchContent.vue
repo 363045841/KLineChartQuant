@@ -61,10 +61,11 @@
   import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import ApplicationSettings from '@vue-src/components/settings/impl/ApplicationSettings.vue'
   import {
-    openSettingsTarget,
-    provideSettingsNavigation,
-  } from '@vue-src/components/settings/navigation/impl/useSettingsNavigation.js'
+    openSettings as openSettingsInNavigation,
+    provideSettingsHost,
+  } from '@vue-src/components/settings/navigation/impl/settingsNavigation.js'
   import type { SettingsPageId, SettingsTarget } from '@vue-src/components/settings/types.js'
+  import { provideNavigationService } from '@vue-src/features/navigation/index.js'
   import { provideMarketDataContext } from '@vue-src/composables/market/useMarketDataContext.js'
   import {
     IconBookmark24,
@@ -124,11 +125,12 @@
   const initialPanel = props.agent && props.initialAgentPanelOpen ? AGENT_PANEL_ID : null
 
   const controller = shallowRef<ChartController | null>(null)
-  const settingsNavigation = provideSettingsNavigation()
+  const navigation = provideNavigationService()
+  provideSettingsHost()
 
   /** 工作台设置入口遵循公共目标语义：省略打开根屏，null 关闭，传目标直接打开详情。 */
   function openSettings(target?: SettingsTarget<SettingsPageId> | null): void {
-    openSettingsTarget(settingsNavigation, target)
+    openSettingsInNavigation(navigation, target)
   }
   if (props.agent)
     provideWorkbenchAgentSettings(

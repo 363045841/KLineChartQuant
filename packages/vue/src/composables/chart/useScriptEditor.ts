@@ -92,6 +92,7 @@ function requireRevision(draft: EditorDraft): number {
 export function useScriptEditor(
   sourceStore: MaybeRef<ScriptSourceStore | undefined>,
   controller?: Readonly<Ref<ScriptEditorController | null>>,
+  openControl: Ref<boolean> = ref(false),
 ): ScriptEditorSession {
   let store = unref(sourceStore)
   watch(
@@ -104,7 +105,7 @@ export function useScriptEditor(
   )
   /** 服务就绪是编辑器、目录与运行入口可用的前提。 */
   const ready = computed(() => unref(sourceStore) !== undefined)
-  const open = ref(false)
+  const open = openControl
   const saving = ref(false)
   const treeError = ref<string | null>(null)
   const executing = ref<'run' | 'add-to-chart' | null>(null)

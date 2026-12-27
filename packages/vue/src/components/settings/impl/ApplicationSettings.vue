@@ -67,7 +67,7 @@
   import { getAgentCopy } from '@vue-src/features/agent/agent-copy/index.js'
   import { AGENT_SETTINGS } from '@vue-src/features/agent/workspace/impl/useAgentSettings.js'
   import { computed, defineAsyncComponent, inject, toRef } from 'vue'
-  import { injectSettingsNavigation } from '../navigation/impl/useSettingsNavigation.js'
+  import { useSettingsLayer } from '../navigation/impl/settingsNavigation.js'
   import type { AgentSettingsPageId, SettingsPageId } from '../types.js'
   import './settings-page.css'
   import AboutSettings from './AboutSettings.vue'
@@ -92,13 +92,12 @@
     controller: ChartController | null
     initialSettings?: ChartSettings
   }>()
-  const navigation = injectSettingsNavigation()
+  const { layer } = useSettingsLayer()
   const agent = inject(AGENT_SETTINGS, null)
   const activePage = computed<SettingsPageId | null>(() => {
-    const route = navigation.route.value
-    if (route.kind === 'detail') return route.target.page
-    if (route.kind === 'navigator') return DEFAULT_PAGE
-    return null
+    const current = layer.value
+    if (!current) return null
+    return current.target?.page ?? DEFAULT_PAGE
   })
   const activeAgentPage = computed<AgentSettingsPageId | null>(() => {
     const page = activePage.value

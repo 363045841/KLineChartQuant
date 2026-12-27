@@ -28,27 +28,40 @@ export interface SettingsGroup<Page extends string = string> {
 }
 
 /** 图表字段设置页 ID。 */
-export type ChartSettingsPage = 'main' | 'footprint' | 'performance' | 'cache'
+export const CHART_SETTINGS_PAGE_IDS = ['main', 'footprint', 'performance', 'cache'] as const
+
+export type ChartSettingsPage = (typeof CHART_SETTINGS_PAGE_IDS)[number]
 
 /** Agent 设置页 ID。 */
-export type AgentSettingsPageId =
-  | 'agent-provider'
-  | 'agent-tools'
-  | 'agent-interface'
-  | 'agent-web-search-provider'
+export const AGENT_SETTINGS_PAGE_IDS = [
+  'agent-provider',
+  'agent-tools',
+  'agent-interface',
+  'agent-web-search-provider',
+] as const
+
+export type AgentSettingsPageId = (typeof AGENT_SETTINGS_PAGE_IDS)[number]
 
 /** Agent 设置分组。 */
 export type AgentSettingsGroup = SettingsGroup<AgentSettingsPageId>
 
 /** 全部设置页面 ID。 */
-export type SettingsPageId =
-  | ChartSettingsPage
-  | 'connections'
-  | 'shortcuts'
-  | 'theme'
-  | 'colors'
-  | 'about'
-  | AgentSettingsPageId
+export const SETTINGS_PAGE_IDS = [
+  ...CHART_SETTINGS_PAGE_IDS,
+  'connections',
+  'shortcuts',
+  'theme',
+  'colors',
+  'about',
+  ...AGENT_SETTINGS_PAGE_IDS,
+] as const
+
+export type SettingsPageId = (typeof SETTINGS_PAGE_IDS)[number]
+
+/** 校验运行时设置页面 ID。 */
+export function isSettingsPageId(value: string): value is SettingsPageId {
+  return SETTINGS_PAGE_IDS.some((id) => id === value)
+}
 
 /** 设置弹窗的完整目标：页面级或页面内具体设置项。 */
 export interface SettingsTarget<Page extends string = string> {

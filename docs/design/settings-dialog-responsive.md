@@ -6,18 +6,17 @@
 
 ## 路由与所有权
 
-`components/settings/navigation/types.ts` 定义唯一路由：
+设置界面不再单独维护路由状态。`features/navigation` 的统一 `NavigationService` 是唯一导航所有者，设置根屏与详情页分别表现为 `settings` 层：
 
 ```ts
-type SettingsRoute =
-  | { kind: 'closed' }
-  | { kind: 'navigator' }
-  | { kind: 'detail'; target: SettingsTarget<SettingsPageId> }
+type SettingsLayer =
+  | { kind: 'settings' }
+  | { kind: 'settings'; target: SettingsTarget<SettingsPageId> }
 ```
 
-`settingsRoute.ts` 只包含纯状态转换，Vue 适配层只在 `useSettingsNavigation` 中持有一个 `shallowRef`。`openRoot` 打开 Navigator，`openDetail` 打开页面或设置项目标，`back` 从详情回到 Navigator、从 Navigator 回到关闭态，`close` 直接关闭。
+`settingsNavigation.ts` 只包含派生与适配逻辑：从统一层栈中取最上方的 `settings` 层，通过 `openSettings(navigation, target)` 压入根屏或详情页。`SettingsDialog` 关闭按钮调用 `navigation.dismiss('settings')`，返回箭头与系统返回都走 `navigation.pop()`；组件通过 `useSettingsLayer` 读取派生路由，不持有第二份开关状态。
 
-设置宿主在组件树顶部 provide 导航控制器；`SettingsDialog`、`ApplicationSettings`、`AgentWorkspace` 通过 injection 读写同一份状态，不再通过 `target` prop / `update:target` 事件转发。公共 `openSettings` 的契约仍由 `openSettingsTarget` 映射：省略参数打开根屏，传 `null` 关闭，传目标直接打开详情。
+设置宿主在组件树顶部 provide 导航服务，并通过 `provideSettingsHost` 声明已渲染共享设置壳；`AgentWorkspace` 据此决定是否需要在独立宿主里渲染自己的 `SettingsDialog`，避免重复设置界面。
 
 ## 布局模式
 
@@ -39,7 +38,7 @@ type SettingsRoute =
 
 ## 验证
 
-- `settingsRoute` 纯逻辑表驱动覆盖 detail → navigator → closed 返回链；
+- 统一 `NavigationService` 覆盖 push / replace / pop / dismiss 与非法快照校验；
 - `resolveSettingsLayout` 覆盖 compact / wide 阈值；
 - 设置弹窗集成测试覆盖 compact 下单屏切换、返回 Navigator 与关闭；
 - 命令面板入口测试覆盖深链打开与共享导航关闭语义。

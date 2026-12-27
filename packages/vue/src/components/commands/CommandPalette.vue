@@ -148,8 +148,8 @@
     emit('update:open', false)
   }
 
+  /** 请求打开快捷键设置；由宿主替换当前命令面板层，避免后退与前进竞态。 */
   function openShortcutSettings(): void {
-    close()
     emit('openShortcuts')
   }
 

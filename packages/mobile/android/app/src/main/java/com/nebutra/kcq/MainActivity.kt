@@ -39,6 +39,9 @@ class MainActivity : ComponentActivity() {
     private lateinit var webView: WebView
     private lateinit var assetLoader: WebViewAssetLoader
 
+    /** 等待 Web 侧返回结果期间阻止连续返回触发重复 history.back。 */
+    private var backPending = false
+
     /** 页面入口走 appassets 安全来源，避免 file:// 下 Worker / IndexedDB 等能力受限。 */
     private val entryUrl = "https://${ShellUrlPolicy.ASSET_AUTHORITY}/index.html"
 
@@ -91,15 +94,27 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    /** 通过 AndroidX 返回分发注册：优先回退 WebView 历史，没有历史时交还系统。 */
+    /**
+     * 通过 AndroidX 返回分发注册。
+     *
+     * SPA 的页面层由统一导航服务写入 history.state.kcqNavigation；先询问 Web 是否存在可返回层，
+     * 存在则让 Web 调用 history.back() 触发同一条 popstate 路径，全部关闭后才退出应用。
+     * WebView.canGoBack() 对纯 pushState 历史在部分系统上不可靠，因此不作为唯一依据。
+     */
     private fun registerBackNavigation() {
         onBackPressedDispatcher.addCallback(
             this,
             object : OnBackPressedCallback(true) {
                 override fun handleOnBackPressed() {
-                    if (webView.canGoBack()) {
-                        webView.goBack()
-                    } else {
+                    if (backPending) return
+                    backPending = true
+                    webView.evaluateJavascript(BACK_HISTORY_SCRIPT) { result ->
+                        backPending = false
+                        if (result == "true") return@evaluateJavascript
+                        if (webView.canGoBack()) {
+                            webView.goBack()
+                            return@evaluateJavascript
+                        }
                         isEnabled = false
                         onBackPressedDispatcher.onBackPressed()
                         isEnabled = true
@@ -179,6 +194,7 @@ class MainActivity : ComponentActivity() {
             detail: RenderProcessGoneDetail,
         ): Boolean {
             Log.e(TAG, "WebView 渲染进程退出：crash=${detail.didCrash()}")
+            backPending = false
             if (view !== webView) return true
             root.removeView(webView)
             webView.destroy()
@@ -228,5 +244,13 @@ class MainActivity : ComponentActivity() {
     private companion object {
         const val TAG = "KCQShell"
         const val BG_COLOR = "#0B0E11"
+
+        /**
+         * 询问统一导航服务当前是否有可关闭层；键名与 Vue 导航服务共享的 history.state 契约一致。
+         * 存在层时由 Web 执行 history.back()，返回 true 表示本次返回已被应用内处理。
+         */
+        const val BACK_HISTORY_SCRIPT =
+            "(function(){var s=history.state;var l=s&&s.kcqNavigation;" +
+                "if(Array.isArray(l)&&l.length>0){history.back();return true;}return false;})()"
     }
 }

@@ -116,6 +116,7 @@
   } from '@vue-src/icons/index.js'
   import type { Component } from 'vue'
   import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+  import { useOrProvideNavigationService } from '@vue-src/features/navigation/index.js'
   import { useSlidingHighlight } from '../../composables/ui/useSlidingHighlight.js'
   import type {
     SidePanelDefinition,
@@ -153,15 +154,18 @@
   const shell = ref<HTMLElement | null>(null)
   const panel = ref<HTMLElement | null>(null)
   const railHighlight = ref<InstanceType<typeof SlidingHighlight> | null>(null)
-  const activePanel = ref<string | null>(
-    props.initialPanel && props.panels.some((item) => item.id === props.initialPanel)
-      ? props.initialPanel
-      : null,
-  )
+  const navigation = useOrProvideNavigationService()
+  /** 当前面板由导航层栈中的 panel 层派生，避免组件持有第二份开合状态。 */
+  const activePanel = computed<string | null>(() => {
+    const layers = navigation.layers.value
+    for (let index = layers.length - 1; index >= 0; index -= 1) {
+      const layer = layers[index]
+      if (layer?.kind === 'panel') return layer.panelId
+    }
+    return null
+  })
   // 面板内容首次展开才挂载；之后只切换可见性，草稿与滚动位置不丢。
-  const mountedPanels = shallowRef<ReadonlyArray<SidePanelDefinition>>(
-    props.panels.filter((item) => item.id === activePanel.value),
-  )
+  const mountedPanels = shallowRef<ReadonlyArray<SidePanelDefinition>>([])
   const side = ref<SidePanelSide>('right')
   const sideToggleLabel = computed(() => (side.value === 'right' ? '切换到左侧' : '切换到右侧'))
   const width = ref(DEFAULT_PANEL_WIDTH)
@@ -185,14 +189,18 @@
 
   /** 在打开的菜单项与收起之间切换；同一项再次点击即收起面板。 */
   function togglePanel(id: string): void {
-    activePanel.value = activePanel.value === id ? null : id
-    if (!activePanel.value) return
-    if (!mountedPanels.value.some((item) => item.id === id)) {
-      mountedPanels.value = [
-        ...mountedPanels.value,
-        ...props.panels.filter((item) => item.id === id),
-      ]
+    if (activePanel.value === id) {
+      closePanel()
+      return
     }
+    const top = navigation.layers.value.at(-1)
+    if (top?.kind === 'panel') navigation.replace({ kind: 'panel', panelId: id })
+    else navigation.push({ kind: 'panel', panelId: id })
+  }
+
+  /** 关闭面板；导航服务会同时移除此层之上的浮层，保留内容挂载状态。 */
+  function closePanel(): void {
+    if (activePanel.value !== null) navigation.dismiss('panel')
   }
 
   const {
@@ -203,10 +211,25 @@
     target.closest<HTMLElement>('.side-panel-shell__rail-button'),
   )
 
-  /** 关闭面板，保留面板内容挂载状态。 */
-  function closePanel(): void {
-    activePanel.value = null
-  }
+  // 首次展开时挂载面板内容；层栈恢复或初始面板都从同一份 activePanel 派生。
+  watch(
+    activePanel,
+    (id) => {
+      if (!id || mountedPanels.value.some((item) => item.id === id)) return
+      const next = props.panels.find((item) => item.id === id)
+      if (next) mountedPanels.value = [...mountedPanels.value, next]
+    },
+    { immediate: true },
+  )
+
+  onMounted(() => {
+    const initial = props.initialPanel
+    if (!initial || !props.panels.some((item) => item.id === initial)) return
+    const top = navigation.layers.value.at(-1)
+    if (activePanel.value === null && top === undefined) {
+      navigation.push({ kind: 'panel', panelId: initial })
+    }
+  })
 
   /** 在左右停靠侧之间切换并保存偏好，存储失败不阻断布局交互。 */
   function toggleSide(): void {
@@ -311,7 +334,7 @@
     () => props.panels,
     (panels) => {
       if (activePanel.value && !panels.some((item) => item.id === activePanel.value)) {
-        activePanel.value = null
+        navigation.dismiss('panel')
       }
       mountedPanels.value = mountedPanels.value.filter((item) =>
         panels.some((panelItem) => panelItem.id === item.id),

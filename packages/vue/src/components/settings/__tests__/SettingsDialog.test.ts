@@ -1,11 +1,10 @@
-/** 设置壳响应式导航测试：compact 下 Navigator 与详情页分屏，返回回到 Navigator。 */
+/** 设置弹窗在 compact 布局下的层级切换由统一导航栈驱动。 */
 import { createMarketDataHost } from '@363045841yyt/klinechart-core/market-data'
 import { flushPromises, mount } from '@vue/test-utils'
 import ApplicationSettings from '@vue-src/components/settings/impl/ApplicationSettings.vue'
-import {
-  SETTINGS_NAVIGATION,
-  useSettingsNavigation,
-} from '@vue-src/components/settings/navigation/impl/useSettingsNavigation.js'
+import { NAVIGATION_SERVICE } from '@vue-src/features/navigation/index.js'
+import { createNavigationService } from '@vue-src/features/navigation/impl/createNavigationService.js'
+import { createMemoryNavigationHistory } from '@vue-src/features/navigation/__tests__/memoryHistory.js'
 import { MARKET_DATA_CONTEXT_KEY } from '@vue-src/composables/market/useMarketDataContext.js'
 import { expect, it, onTestFinished } from 'vitest'
 import { defineComponent, h } from 'vue'
@@ -15,8 +14,9 @@ it('shows navigator and detail as separate full-screen panes on compact viewport
   Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 })
   const market = createMarketDataHost()
   onTestFinished(() => market.dispose())
-  const navigation = useSettingsNavigation()
-  navigation.openRoot()
+  const history = createMemoryNavigationHistory()
+  const runtime = createNavigationService(history.port)
+  runtime.service.push({ kind: 'settings' })
   const wrapper = mount(
     defineComponent({
       setup: () => () => h(ApplicationSettings, { controller: null }),
@@ -26,7 +26,7 @@ it('shows navigator and detail as separate full-screen panes on compact viewport
       global: {
         provide: {
           [MARKET_DATA_CONTEXT_KEY]: market,
-          [SETTINGS_NAVIGATION]: navigation,
+          [NAVIGATION_SERVICE]: runtime.service,
         },
       },
     },
@@ -47,7 +47,10 @@ it('shows navigator and detail as separate full-screen panes on compact viewport
     about?.click()
     await flushPromises()
 
-    expect(navigation.route.value.kind).toBe('detail')
+    expect(runtime.service.layers.value.at(-1)).toEqual({
+      kind: 'settings',
+      target: { page: 'about' },
+    })
     expect(dialog?.querySelector('.settings-detail')).not.toBeNull()
     expect(
       dialog
@@ -60,7 +63,7 @@ it('shows navigator and detail as separate full-screen panes on compact viewport
     back?.click()
     await flushPromises()
 
-    expect(navigation.route.value).toEqual({ kind: 'navigator' })
+    expect(runtime.service.layers.value).toEqual([{ kind: 'settings' }])
     expect(dialog?.querySelector('.settings-detail')).toBeNull()
     expect(
       dialog
@@ -69,6 +72,7 @@ it('shows navigator and detail as separate full-screen panes on compact viewport
     ).toBe(false)
   } finally {
     wrapper.unmount()
+    runtime.dispose()
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalWidth })
   }
 })

@@ -9,7 +9,7 @@
     :draggable="false"
     :presentation="layout === 'compact' ? 'fullscreen' : 'dialog'"
     :data-settings-layout="layout"
-    @update:open="!$event && navigation.close()"
+    @update:open="!$event && navigation.dismiss('settings')"
   >
     <div v-if="isOpen" class="settings-dialog__root">
       <header class="settings-dialog__header">
@@ -18,14 +18,18 @@
             v-if="showBack"
             class="settings-dialog__back"
             :label="backLabel"
-            @click="navigation.back()"
+            @click="navigation.pop()"
           >
             <IconArrowLeft aria-hidden="true" />
           </BaseIconButton>
         </div>
         <h2 class="settings-dialog__title">{{ headerTitle }}</h2>
         <div class="settings-dialog__header-end">
-          <BaseIconButton class="settings-dialog__close" :label="closeLabel" @click="navigation.close()">
+          <BaseIconButton
+            class="settings-dialog__close"
+            :label="closeLabel"
+            @click="navigation.dismiss('settings')"
+          >
             <IconX aria-hidden="true" />
           </BaseIconButton>
         </div>
@@ -44,7 +48,7 @@
           :title="title"
           :search-placeholder="searchPlaceholder"
           :search-empty-label="searchEmptyLabel"
-          @select="navigation.openDetail($event)"
+          @select="navigation.push({ kind: 'settings', target: $event })"
         />
         <SettingsDetail
           v-if="active"
@@ -69,7 +73,7 @@
   import BaseModal from '@vue-src/components/common/dialog/BaseModal.vue'
   import { IconArrowLeft, IconX } from '@vue-src/icons/index.js'
   import { computed, nextTick, useId, useTemplateRef, watch } from 'vue'
-  import { injectSettingsNavigation } from '../navigation/impl/useSettingsNavigation.js'
+  import { useSettingsLayer } from '../navigation/impl/settingsNavigation.js'
   import type { SettingsGroup, SettingsPageDescriptor, SettingsPageId } from '../types.js'
   import './settings-dialog.css'
   import './settings-jump.css'
@@ -89,13 +93,15 @@
     searchEmptyLabel: string
   }>()
 
-  const navigation = injectSettingsNavigation()
+  const { navigation, layer, isOpen } = useSettingsLayer()
   const layout = useSettingsLayout().mode
   const panelId = `settings-panel-${useId()}`
   const navigator = useTemplateRef<InstanceType<typeof SettingsNavigator>>('navigator')
   const detail = useTemplateRef<InstanceType<typeof SettingsDetail>>('detail')
-  const route = computed(() => navigation.route.value)
-  const isOpen = computed(() => route.value.kind !== 'closed')
+  const screen = computed<'closed' | 'navigator' | 'detail'>(() => {
+    if (!layer.value) return 'closed'
+    return layer.value.target ? 'detail' : 'navigator'
+  })
   const pages = computed(() => props.groups.flatMap((group) => group.pages))
 
   /** 页面目录是设置目标的唯一解析来源；目标页缺失属于宿主接线错误。 */
@@ -107,36 +113,32 @@
 
   // 宽屏 Navigator 根屏展示目录默认页；compact 根屏只显示 Navigator 本身。
   const active = computed<SettingsPageDescriptor<SettingsPageId> | undefined>(() => {
-    const current = route.value
-    if (current.kind === 'detail') return findPage(current.target.page)
-    if (current.kind === 'navigator' && layout.value === 'wide') return findPage(props.defaultPage)
+    const current = layer.value
+    if (!current) return undefined
+    if (current.target) return findPage(current.target.page)
+    if (layout.value === 'wide') return findPage(props.defaultPage)
     return undefined
   })
-  const showBack = computed(() => layout.value === 'compact' && route.value.kind === 'detail')
-  const navigatorHidden = computed(
-    () => layout.value === 'compact' && route.value.kind === 'detail',
-  )
+  const showBack = computed(() => layout.value === 'compact' && screen.value === 'detail')
+  const navigatorHidden = computed(() => layout.value === 'compact' && screen.value === 'detail')
   const headerTitle = computed(() =>
     showBack.value && active.value ? active.value.label : props.title,
   )
 
   useSettingsJump({
-    target: () => {
-      const current = navigation.route.value
-      return current.kind === 'detail' ? current.target : null
-    },
+    target: () => layer.value?.target ?? null,
   })
 
   // compact 切换屏幕时把焦点交给新屏幕的滚动视口或当前导航项，避免焦点停在 inert 区域。
   watch(
-    () => [layout.value, route.value.kind] as const,
-    ([nextLayout, nextKind], previous) => {
+    () => [layout.value, screen.value] as const,
+    ([nextLayout, nextScreen], previous) => {
       if (!previous || nextLayout !== 'compact') return
-      const [previousLayout, previousKind] = previous
-      if (previousLayout === 'compact' && previousKind === nextKind) return
+      const [previousLayout, previousScreen] = previous
+      if (previousLayout === 'compact' && previousScreen === nextScreen) return
       void nextTick(() => {
-        if (nextKind === 'detail') detail.value?.focus()
-        else if (previousKind === 'detail') navigator.value?.focusActive()
+        if (nextScreen === 'detail') detail.value?.focus()
+        else if (previousScreen === 'detail') navigator.value?.focusActive()
       })
     },
   )

@@ -1,0 +1,91 @@
+/** 统一导航服务：History 快照是唯一事实来源，验证入栈、回退、整体关闭与快照校验。 */
+import { describe, expect, it } from 'vitest'
+import { createNavigationService } from '../impl/createNavigationService.js'
+import { parseNavigationLayers } from '../impl/historyState.js'
+import { createMemoryNavigationHistory } from './memoryHistory.js'
+
+describe('createNavigationService', () => {
+  it('pushes layers and writes the full stack snapshot into history', () => {
+    const history = createMemoryNavigationHistory()
+    const runtime = createNavigationService(history.port)
+    try {
+      runtime.service.push({ kind: 'settings' })
+      runtime.service.push({ kind: 'settings', target: { page: 'theme' } })
+      expect(runtime.service.layers.value).toEqual([
+        { kind: 'settings' },
+        { kind: 'settings', target: { page: 'theme' } },
+      ])
+      expect(history.current()).toEqual([
+        { kind: 'settings' },
+        { kind: 'settings', target: { page: 'theme' } },
+      ])
+    } finally {
+      runtime.dispose()
+    }
+  })
+
+  it('restores snapshots on popstate and replaces the top layer in place', () => {
+    const history = createMemoryNavigationHistory()
+    const runtime = createNavigationService(history.port)
+    try {
+      runtime.service.push({ kind: 'settings' })
+      runtime.service.push({ kind: 'settings', target: { page: 'theme' } })
+      runtime.service.replace({ kind: 'settings', target: { page: 'colors' } })
+      expect(history.size()).toBe(3)
+      expect(history.current()).toEqual([
+        { kind: 'settings' },
+        { kind: 'settings', target: { page: 'colors' } },
+      ])
+      runtime.service.pop()
+      expect(runtime.service.layers.value).toEqual([{ kind: 'settings' }])
+      expect(history.current()).toEqual([{ kind: 'settings' }])
+    } finally {
+      runtime.dispose()
+    }
+  })
+
+  it('dismisses the target surface together with every layer above it', () => {
+    const history = createMemoryNavigationHistory()
+    const runtime = createNavigationService(history.port)
+    try {
+      runtime.service.push({ kind: 'panel', panelId: 'agent' })
+      runtime.service.push({ kind: 'agentSessions' })
+      runtime.service.push({ kind: 'settings' })
+      runtime.service.dismiss('panel')
+      expect(runtime.service.layers.value).toEqual([])
+      expect(history.current()).toEqual([])
+    } finally {
+      runtime.dispose()
+    }
+  })
+
+  it.each([
+    ['empty stack pop', () => ({ kind: 'pop' as const }), 'Cannot pop navigation layer'],
+    ['missing dismiss target', () => ({ kind: 'dismiss' as const, layer: 'settings' as const }), 'not open'],
+    ['empty stack replace', () => ({ kind: 'replace' as const }), 'Cannot replace the top navigation layer'],
+  ])('fails explicitly on %s', (_, action, message) => {
+    const history = createMemoryNavigationHistory()
+    const runtime = createNavigationService(history.port)
+    try {
+      const next = action()
+      if (next.kind === 'pop') expect(() => runtime.service.pop()).toThrow(message)
+      else if (next.kind === 'dismiss') {
+        expect(() => runtime.service.dismiss(next.layer)).toThrow(message)
+      } else {
+        expect(() => runtime.service.replace({ kind: 'settings' })).toThrow(message)
+      }
+    } finally {
+      runtime.dispose()
+    }
+  })
+
+  it('rejects malformed persisted snapshots instead of guessing defaults', () => {
+    expect(() =>
+      parseNavigationLayers([{ kind: 'settings', target: { page: 'unknown-page' } }]),
+    ).toThrow('Unknown settings page')
+    expect(() => parseNavigationLayers([{ kind: 'commandPalette', extra: true }])).toThrow(
+      'unexpected fields',
+    )
+    expect(() => parseNavigationLayers('not-an-array')).toThrow('kcqNavigation must be an array')
+  })
+})
