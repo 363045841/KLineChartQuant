@@ -11,7 +11,7 @@
         :key="group.id"
         class="navigator-group"
       >
-        <h3 class="settings-group-title">{{ group.label }}</h3>
+        <h3 class="navigator-group__title">{{ group.label }}</h3>
         <button
           v-for="item in group.items"
           :key="item.id"

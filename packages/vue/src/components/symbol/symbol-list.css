@@ -3,9 +3,6 @@
 .symbol-list {
   /* 滑动高亮的定位上下文；列表本身就是滚动容器，块随内容一起滚动。 */
   position: relative;
-  max-height: 480px;
-  overflow-y: auto;
-  overflow-x: hidden;
   display: flex;
   flex-direction: column;
   margin: 0;
@@ -45,4 +42,19 @@
   line-height: 1.2;
   color: var(--klc-color-ui-muted);
   overflow-wrap: anywhere;
+}
+
+
+.symbol-search-detail__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--klc-space-8);
+  min-block-size: 36px;
+}
+
+.symbol-search-detail__title {
+  color: var(--klc-color-ui-muted);
+  font-size: var(--klc-text-12-font-size);
+  line-height: var(--klc-text-12-line-height);
 }

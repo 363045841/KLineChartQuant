@@ -1,6 +1,6 @@
 /*
- * 通用分组导航列表：设置 Navigator 与移动端底部菜单共用同一套分组与行样式。
- * 分组标题复用 settings-page.css 的 .settings-group-title，不新增第二套标题系统。
+ * 通用分组导航列表：所有 Navigator 与移动端菜单共用同一套分组、标题与行样式。
+ * 分组标题左缘与导航项图标左缘对齐，统一消费 --navigator-item-inline-inset。
  */
 .navigator-group {
   --navigator-group-accent: var(--klc-color-ui-text);
@@ -11,6 +11,16 @@
 
 .navigator-group + .navigator-group {
   margin-block-start: var(--klc-space-12);
+}
+
+.navigator-group__title {
+  margin: 0;
+  padding-block: var(--klc-space-4) 0;
+  padding-inline: var(--navigator-item-inline-inset, var(--klc-space-12));
+  color: var(--klc-color-ui-muted);
+  font-size: var(--klc-text-11-font-size);
+  font-weight: var(--klc-font-weight-ui);
+  line-height: var(--klc-text-12-line-height);
 }
 
 .navigator-item {

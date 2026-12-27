@@ -73,10 +73,6 @@
           <slot name="subheader" />
         </div>
 
-        <div v-if="slots.tabs" class="base-modal__tabs">
-          <slot name="tabs" />
-        </div>
-
         <div
           class="base-body"
           :class="`base-body--${body}`"
@@ -499,12 +495,6 @@
   .base-subheader {
     flex-shrink: 0;
     padding: var(--base-modal-content-inset);
-  }
-
-  .base-modal__tabs {
-    --base-tabs-inset: var(--base-modal-content-inset);
-    --search-field-inset: var(--base-modal-content-inset);
-    flex-shrink: 0;
   }
 
   .base-body {

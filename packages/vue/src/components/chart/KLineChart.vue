@@ -25,7 +25,6 @@
             :aggregation-sources="aggregationSources"
             :enabled-source-names="enabledSourceNameSet"
             :watchlist-keys="watchlistKeys"
-            picker-presentation="fullscreen"
             @change="onSymbolChange"
             @add-watchlist="addWatchlistItem"
             @manage-sources="openSettings({ page: 'connections' })"
@@ -478,7 +477,6 @@
       v-if="mobileMenuVisible"
       ref="mobileCompareRef"
       dialog-only
-      picker-presentation="fullscreen"
       :symbols="symbolPool"
       :search="searchSymbols"
       :selected="overlaySymbols"
@@ -499,12 +497,9 @@
     />
     <DrawingSettingsDialog
       v-if="editingDrawing"
-      :show="showDrawingSettingsDialog"
       :drawings="editingDrawing ? [editingDrawing] : []"
       :reading="editingDrawingSettings"
-      @preview="onPreviewEditingDrawingSettings"
-      @confirm="onConfirmEditingDrawingSettings"
-      @cancel="onCancelEditingDrawingSettings"
+      @apply="onApplyEditingDrawingSettings"
     />
     <DrawingTemplateSaveDialog
       :show="showCanvasTemplateSave"
@@ -676,6 +671,10 @@
   import ExportProgressDialog from '@vue-src/components/export/ExportProgressDialog.vue'
   import RangeSelectionExport from '@vue-src/components/export/RangeSelectionExport.vue'
   import IndicatorSelector from '@vue-src/components/indicator/IndicatorSelector.vue'
+  import {
+    closeIndicatorSelector,
+    openIndicatorSelector,
+  } from '@vue-src/components/indicator/impl/indicatorSelectorNavigation.js'
   import IndicatorTemplateMenu from '@vue-src/components/indicator/template/impl/IndicatorTemplateMenu.vue'
   import CompareSymbolSelector from '@vue-src/components/symbol/CompareSymbolSelector.vue'
   import SymbolSelector from '@vue-src/components/symbol/SymbolSelector.vue'
@@ -705,7 +704,8 @@
   } from '@vue-src/features/mobile-menu/impl/buildMobileMenus.js'
   import MobileLayoutSheet from '@vue-src/features/multi-chart/MobileLayoutSheet.vue'
   import MobilePeriodSheet from '@vue-src/features/mobile-toolbar/impl/MobilePeriodSheet.vue'
-  import type { SettingsPageId, SettingsTarget } from '@vue-src/components/settings/types.js'
+  import type { NavigatorTarget } from '@vue-src/components/common/navigation/types.js'
+  import type { SettingsPageId } from '@vue-src/components/settings/types.js'
   import {
     formatKLineLevelLabel,
     type KLineLevel,
@@ -1186,7 +1186,7 @@
   if (!hasSharedSettings) provideSettingsHost()
 
   /** 打开统一设置目标；无共享设置宿主时由当前图表提供设置壳。 */
-  function openSettings(next?: SettingsTarget<SettingsPageId> | null): void {
+  function openSettings(next?: NavigatorTarget<SettingsPageId> | null): void {
     openSettingsInNavigation(navigation, next)
   }
 
@@ -1208,6 +1208,12 @@
   /** 切换命令面板；只通过统一导航动作打开或关闭。 */
   function toggleCommandPalette(): void {
     setCommandPaletteOpen(!commandPaletteOpen.value)
+  }
+
+  /** 切换指标选择器；关闭时清空整个指标层。 */
+  function toggleIndicatorSelector(): void {
+    if (hasLayer('indicatorSelector')) closeIndicatorSelector(navigation)
+    else openIndicatorSelector(navigation)
   }
 
   /** 从命令面板跳转快捷键设置：原位替换命令面板层后再压入详情页。 */
@@ -1322,7 +1328,6 @@
     return undefined
   })
   const editingDrawingId = computed(() => drawingSettingsLayer.value?.drawingId ?? null)
-  const showDrawingSettingsDialog = computed(() => drawingSettingsLayer.value !== undefined)
   const batchSymbols = ref<string[]>([])
 
   const drawingToolId = useControllerSignal<DrawingToolId>(
@@ -1574,7 +1579,7 @@
     replacementRole,
     replaceLegend,
   } = useLegendUi(controller, canvasLayerRef, {
-    openSelector: () => indicatorSelectorRef.value?.openMenu(),
+    openSelector: () => openIndicatorSelector(navigation),
     openIndicatorSettings: (instanceId) =>
       indicatorSelectorRef.value?.openInstanceSettings(instanceId, visibilityPeriod.value),
     openScriptEditor: (definitionId) => openScriptEditor(definitionId),
@@ -1663,29 +1668,15 @@
     controller.value?.applyDrawingSettings(ids, patch)
   }
 
-  /** 设置弹窗的每次编辑先实时写 Core，取消时由 History 恢复快照。 */
-  function onPreviewEditingDrawingSettings(patch: SettingsPatch) {
+  /** 图元设置每次编辑立即提交为一步历史，不再维护草稿事务。 */
+  function onApplyEditingDrawingSettings(patch: SettingsPatch) {
     const drawing = editingDrawing.value
     if (!drawing) return
-    controller.value?.previewDrawingSettings([drawing.id], patch)
+    controller.value?.applyDrawingSettings([drawing.id], patch)
   }
-  /** 关闭图元设置弹窗并从导航层栈移除，关闭后不再持有图元或订阅设置来源。 */
-  function closeDrawingSettings(): void {
-    if (drawingSettingsLayer.value) navigation.dismiss('drawingSettings')
-  }
-  function onConfirmEditingDrawingSettings() {
-    controller.value?.commitDrawingSettingsPreview()
-    closeDrawingSettings()
-  }
-  function onCancelEditingDrawingSettings() {
-    controller.value?.cancelDrawingSettingsPreview()
-    closeDrawingSettings()
-  }
+
   function openDrawingSettings(drawingId: string) {
-    const ctrl = controller.value
-    if (!ctrl || !drawings.value.some((drawing) => drawing.id === drawingId)) return
-    if (ctrl.isDrawingSettingsPreviewing()) ctrl.cancelDrawingSettingsPreview()
-    ctrl.beginDrawingSettingsPreview()
+    if (!controller.value || !drawings.value.some((drawing) => drawing.id === drawingId)) return
     if (drawingSettingsLayer.value) {
       navigation.replace({ kind: 'drawingSettings', drawingId })
     } else {
@@ -1694,10 +1685,7 @@
   }
 
   watch(editingDrawing, (drawing) => {
-    if (drawing === null && drawingSettingsLayer.value) {
-      controller.value?.cancelDrawingSettingsPreview()
-      navigation.dismiss('drawingSettings')
-    }
+    if (drawing === null && drawingSettingsLayer.value) navigation.dismiss('drawingSettings')
   })
   const lineLabelTarget = shallowRef<DrawingLineLabelTarget | null>(null)
   const lineLabelInput = ref<HTMLInputElement | null>(null)
@@ -1969,12 +1957,11 @@
   function handleMobileMenuSelect(menu: MobileMenuId, itemId: string): void {
     if (menu === 'indicators') {
       if (itemId === MOBILE_MENU_ACTION.INDICATOR_SELECT) {
-        closeMobileMenu()
-        indicatorSelectorRef.value?.openMenu()
+        if (hasLayer('mobileMenu')) navigation.replace({ kind: 'indicatorSelector' })
+        else openIndicatorSelector(navigation)
         return
       }
       if (itemId === MOBILE_MENU_ACTION.INDICATOR_TEMPLATE) {
-        closeMobileMenu()
         mobileTemplateRef.value?.open()
         return
       }
@@ -2024,7 +2011,6 @@
     }
 
     if (itemId === MOBILE_MENU_ACTION.COMPARE) {
-      closeMobileMenu()
       mobileCompareRef.value?.open()
       return
     }
@@ -2143,7 +2129,7 @@
 
   // ── Pointer Event Handlers ──
   function onToggleIndicator() {
-    indicatorSelectorRef.value?.toggleMenu()
+    toggleIndicatorSelector()
   }
 
   function onBatchApply(codes: string[]) {
@@ -2561,7 +2547,6 @@
     applyLegendRenderMode(controller.value, false)
     const ctrl = controller.value
     if (ctrl) {
-      if (ctrl.isDrawingSettingsPreviewing()) ctrl.cancelDrawingSettingsPreview()
       controller.value = null
       ctrl.dispose()
     }

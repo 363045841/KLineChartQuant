@@ -14,7 +14,7 @@ import { coreSignalToVueRef } from '@vue-src/utils/signalBridge.js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { effectScope, ref } from 'vue'
 import { createTestScriptService as createScriptService } from '../../__tests__/helpers/createTestScriptService.js'
-import { INDICATOR_SELECTOR_SECTIONS, useIndicatorFavorites } from '../useIndicatorFavorites.js'
+import { useIndicatorSelectorModel } from '../useIndicatorSelectorModel.js'
 import { useScriptRemoval } from '../useScriptRemoval.js'
 
 describe('Script selector catalog', () => {
@@ -69,13 +69,14 @@ describe('Script selector catalog', () => {
       { path: 'enabled', label: 'enabled', kind: 'boolean', default: false },
     ])
     const available = scope.run(() => coreSignalToVueRef(createIndicatorCatalog(definitions)))!
-    const groups = scope.run(() =>
-      useIndicatorFavorites(ref<ChartController | null>(null), available),
+    const model = scope.run(() =>
+      useIndicatorSelectorModel(ref<ChartController | null>(null), available, ref(true)),
     )!
-    expect(groups.filteredIndicators.value.some((item) => item.id === definition.id)).toBe(false)
-    groups.section.value = INDICATOR_SELECTOR_SECTIONS.scripts
-    expect(groups.filteredIndicators.value.map((item) => item.id)).toContain(definition.id)
-    expect(groups.filteredIndicators.value.every((item) => item.source === 'script')).toBe(true)
+    const pages = model.groups.value[0]!.pages
+    const indicators = pages.find((page) => page.id === 'indicators')!
+    const scriptsPage = pages.find((page) => page.id === 'scripts')!
+    expect(indicators.items.some((item) => item.id === definition.id)).toBe(false)
+    expect(scriptsPage.items.map((item) => item.id)).toContain(definition.id)
     controller.setSearchQuery('SelectorScript')
     expect(controller.filteredSub.peek().map((item) => item.id)).toEqual([created.id])
     expect(controller.add(definition.id)).not.toBeNull()

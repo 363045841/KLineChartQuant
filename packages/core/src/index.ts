@@ -22,7 +22,7 @@ export type { SymbolSpec } from './data/symbolSpec.js'
 // ── Batch 4: Independent business features ────────────────────────────────
 export * from './engine/calculation/index.js'
 export type { DrawingToolbarSnapshot } from './engine/drawing/index.js'
-export { DEFAULT_DRAWING_TOOLBAR } from './engine/drawing/index.js'
+export { DEFAULT_DRAWING_TOOLBAR, DRAWING_SETTING_TAB } from './engine/drawing/index.js'
 export { createIndicatorLayerId } from './engine/indicators/indicatorLayerNaming.js'
 export {
   type IndicatorInputDisplay,

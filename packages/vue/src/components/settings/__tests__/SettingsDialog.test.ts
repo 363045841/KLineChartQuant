@@ -34,10 +34,10 @@ it('shows navigator and detail as separate full-screen panes on compact viewport
   try {
     await flushPromises()
     const dialog = document.querySelector<HTMLDialogElement>('dialog.settings-dialog')
-    expect(dialog?.dataset.settingsLayout).toBe('compact')
+    expect(dialog?.dataset.dialogLayout).toBe('compact')
     expect(dialog?.classList.contains('base-modal--fullscreen')).toBe(true)
-    expect(dialog?.querySelector('.settings-detail')).toBeNull()
-    const navigator = dialog?.querySelector('.settings-navigator')
+    expect(dialog?.querySelector('.navigator-detail')).toBeNull()
+    const navigator = dialog?.querySelector('.navigator-panel')
     expect(navigator).not.toBeNull()
     expect(document.activeElement).toBe(dialog?.querySelector('.base-modal__surface'))
     expect(document.activeElement?.matches('input, textarea, select')).toBe(false)
@@ -53,13 +53,13 @@ it('shows navigator and detail as separate full-screen panes on compact viewport
       kind: 'settings',
       target: { page: 'about' },
     })
-    expect(dialog?.querySelector('.settings-detail')).not.toBeNull()
+    expect(dialog?.querySelector('.navigator-detail')).not.toBeNull()
     expect(
       dialog
-        ?.querySelector('.settings-navigator')
-        ?.classList.contains('settings-dialog__pane--hidden'),
+        ?.querySelector('.navigator-panel')
+        ?.classList.contains('navigator-dialog__pane--hidden'),
     ).toBe(true)
-    expect(document.activeElement).toBe(dialog?.querySelector('.settings-detail'))
+    expect(document.activeElement).toBe(dialog?.querySelector('.navigator-detail'))
     expect(document.activeElement?.matches('input, textarea, select')).toBe(false)
 
     const back = dialog?.querySelector<HTMLButtonElement>('[aria-label="返回"]')
@@ -68,13 +68,13 @@ it('shows navigator and detail as separate full-screen panes on compact viewport
     await flushPromises()
 
     expect(runtime.service.layers.value).toEqual([{ kind: 'settings' }])
-    expect(dialog?.querySelector('.settings-detail')).toBeNull()
+    expect(dialog?.querySelector('.navigator-detail')).toBeNull()
     expect(
       dialog
-        ?.querySelector('.settings-navigator')
-        ?.classList.contains('settings-dialog__pane--hidden'),
+        ?.querySelector('.navigator-panel')
+        ?.classList.contains('navigator-dialog__pane--hidden'),
     ).toBe(false)
-    expect(document.activeElement).toBe(dialog?.querySelector('.settings-navigator'))
+    expect(document.activeElement).toBe(dialog?.querySelector('.navigator-panel'))
     expect(document.activeElement?.matches('input, textarea, select')).toBe(false)
   } finally {
     wrapper.unmount()

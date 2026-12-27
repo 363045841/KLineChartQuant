@@ -4,14 +4,25 @@
  * 约定：History API 是唯一事实来源，组件只读取层栈并调用服务动作，不直接操作 history。
  */
 import type { InjectionKey, Ref } from 'vue'
-import type { SettingsPageId, SettingsTarget } from '@vue-src/components/settings/types.js'
+import type { NavigatorTarget } from '@vue-src/components/common/navigation/types.js'
+import type { IndicatorSelectorPage } from '@vue-src/components/indicator/types.js'
+import type { SettingsPageId } from '@vue-src/components/settings/types.js'
 import type { MobileMenuId } from '@vue-src/features/mobile-menu/types.js'
 import type { ScriptEditorTarget } from '@vue-src/composables/chart/scriptEditor/types.js'
+import type { SymbolSearchMode } from '@vue-src/components/symbol/types.js'
 
 /** 可返回界面层的种类与完整载荷映射；新增层只扩展这里。 */
 export interface NavigationLayerMap {
   /** 设置弹窗；带 target 为详情页，不带为设置根屏。 */
-  settings: { readonly target?: SettingsTarget<SettingsPageId> }
+  settings: { readonly target?: NavigatorTarget<SettingsPageId> }
+  /** 指标选择器：根层为 Navigator，target 为列表页并可选指标定位条目。 */
+  indicatorSelector: { readonly target?: NavigatorTarget<IndicatorSelectorPage> }
+  /** 商品搜索弹窗；owner 隔离多个选择器实例，mode 区分主品种与比较商品。 */
+  symbolSearch: { readonly owner: string; readonly mode: SymbolSearchMode; readonly target?: NavigatorTarget }
+  /** 警报脚本选择弹窗；target 指向脚本页面并可定位脚本条目。 */
+  alertScriptSelector: { readonly target?: NavigatorTarget }
+  /** 指标模板弹窗；owner 区分工具栏与移动菜单实例。 */
+  indicatorTemplate: { readonly owner: string; readonly target?: NavigatorTarget }
   /** 侧边面板（Agent、警报、自选、对象树）。 */
   panel: { readonly panelId: string }
   /** Agent 会话列表抽屉。 */
@@ -31,7 +42,7 @@ export interface NavigationLayerMap {
   /** 批量股票设置弹窗。 */
   batchStock: void
   /** 单个图元设置弹窗。 */
-  drawingSettings: { readonly drawingId: string }
+  drawingSettings: { readonly drawingId: string; readonly target?: NavigatorTarget }
 }
 
 export type NavigationLayerKind = keyof NavigationLayerMap

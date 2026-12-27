@@ -64,7 +64,7 @@ it('opens chart settings from the command palette', async () => {
     expect(settingsDialog?.querySelector('[aria-current="page"]')?.textContent?.trim()).toBe(
       '足迹图',
     )
-    expect(settingsDialog?.querySelector('.settings-detail')).not.toBeNull()
+    expect(settingsDialog?.querySelector('.navigator-detail')).not.toBeNull()
 
     settingsDialog!.querySelector<HTMLButtonElement>('[aria-label="关闭"]')!.click()
     await flushPromises()

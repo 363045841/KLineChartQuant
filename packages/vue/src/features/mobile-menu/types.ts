@@ -54,7 +54,7 @@ export interface MobileMenuItem {
   readonly disabled?: boolean
 }
 
-/** 菜单分组；分组样式复用 Navigator 的 navigator-group/settings-group-title。 */
+/** 菜单分组；分组样式复用 Navigator 的 navigator-group/navigator-group__title。 */
 export interface MobileMenuGroup {
   readonly id: string
   readonly label: string

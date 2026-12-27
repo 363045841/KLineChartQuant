@@ -19,7 +19,6 @@ export interface ActiveIndicator {
 export interface IndicatorSelectorController {
   readonly catalog: ReadonlySignal<ReadonlyArray<IndicatorDefinition>>
   readonly active: ReadonlySignal<ReadonlyArray<ActiveIndicator>>
-  readonly menuOpen: ReadonlySignal<boolean>
   readonly searchQuery: ReadonlySignal<string>
   readonly filteredMain: ReadonlySignal<ReadonlyArray<IndicatorDefinition>>
   readonly filteredSub: ReadonlySignal<ReadonlyArray<IndicatorDefinition>>
@@ -27,9 +26,6 @@ export interface IndicatorSelectorController {
   remove(instanceId: string): boolean
   updateParams(instanceId: string, params: Record<string, number | string | boolean>): boolean
   reorder(fromInstanceId: string, toInstanceId: string): boolean
-  openMenu(): void
-  closeMenu(): void
-  toggleMenu(): void
   setSearchQuery(q: string): void
   isActive(definitionId: string): boolean
   dispose(): void

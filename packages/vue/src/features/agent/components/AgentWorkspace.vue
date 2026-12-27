@@ -81,8 +81,15 @@
 
     <p class="sr-only" aria-live="polite" aria-atomic="true">{{ liveAnnouncement }}</p>
 
-    <SettingsDialog
+    <NavigatorDialog
       v-if="ownsSettingsDialog"
+      class="settings-dialog settings-scope"
+      :open="settingsOpen"
+      :target="settingsTarget"
+      @select="selectSettingsPage"
+      @back="backSettingsPage"
+      @close="closeSettingsDialog"
+      :detail-header-title="detailHeaderTitle"
       :groups="settingsGroups"
       default-page="agent-provider"
       :title="text.settings"
@@ -91,11 +98,11 @@
       :search-placeholder="text.settingsSearchPlaceholder"
       :search-empty-label="text.noSettingsMatch"
     >
-      <template #default="{ page }">
-        <AboutSettings v-if="page === 'about'" />
+      <template #detail="{ page }">
+        <AboutSettings v-if="page.id === 'about'" />
         <AgentSettingsPage v-else-if="activeAgentPage" :page="activeAgentPage" :settings="settings" />
       </template>
-    </SettingsDialog>
+    </NavigatorDialog>
   </section>
 </template>
 
@@ -103,7 +110,8 @@
   import './agent-icon.css'
 
   import AboutSettings from '@vue-src/components/settings/impl/AboutSettings.vue'
-  import SettingsDialog from '@vue-src/components/settings/impl/SettingsDialog.vue'
+  import NavigatorDialog from '@vue-src/components/common/navigation/NavigatorDialog.vue'
+  import type { NavigatorPageDescriptor } from '@vue-src/components/common/navigation/types.js'
   import {
     agentSettingsGroups,
     createSettingsGroups,
@@ -112,7 +120,7 @@
   import {
     hasSettingsHost,
     openSettings,
-    settingsLayerOf,
+    useSettingsLayer,
   } from '@vue-src/components/settings/navigation/impl/settingsNavigation.js'
   import type { AgentSettingsPageId } from '@vue-src/components/settings/types.js'
   import { useOrProvideNavigationService } from '@vue-src/features/navigation/index.js'
@@ -139,6 +147,10 @@
   const liveAnnouncement = ref('')
   let announcementTimer: ReturnType<typeof setTimeout> | undefined
   const ownsSettingsDialog = !hasSettingsHost()
+  /** 设置详情头部显示当前页面标签。 */
+  function detailHeaderTitle(page: NavigatorPageDescriptor): string {
+    return page.label
+  }
   const navigation = useOrProvideNavigationService()
   const sessionDrawerOpen = computed(() =>
     navigation.layers.value.some((layer) => layer.kind === 'agentSessions'),
@@ -147,13 +159,17 @@
   const settingsGroups = computed(() =>
     createSettingsGroups({ agentGroups: agentSettingsGroups(getAgentCopy(settings.locale.value)) }),
   )
+  const {
+    isOpen: settingsOpen,
+    target: settingsTarget,
+    select: selectSettingsPage,
+    back: backSettingsPage,
+    close: closeSettingsDialog,
+  } = useSettingsLayer()
   const activeAgentPage = computed<AgentSettingsPageId | null>(() => {
-    const current = settingsLayerOf(navigation.layers.value)
-    if (!current) return null
-    if (current.target) {
-      return isAgentSettingsPageId(current.target.page) ? current.target.page : null
-    }
-    return 'agent-provider'
+    if (!settingsOpen.value) return null
+    const page = settingsTarget.value?.page ?? 'agent-provider'
+    return isAgentSettingsPageId(page) ? page : null
   })
 
   const {

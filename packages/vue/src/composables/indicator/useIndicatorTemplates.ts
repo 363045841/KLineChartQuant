@@ -2,8 +2,8 @@
  * 指标模板的界面状态：订阅 Core 模板列表，封装保存、改名、删除与应用。
  *
  * @remarks
- * 与 useLayouts 同构：模板内容与列表都是 Core 的唯一事实来源，这里只持有
- * 面板开合、搜索词、忙碌态与错误文案等界面状态，不复制模板数据。
+ * 模板内容与列表都是 Core 的唯一事实来源，这里只持有忙碌态、错误与提示等
+ * 弹窗流程状态，不复制模板数据，也不维护 Navigator 的页面或搜索状态。
  */
 
 import type {
@@ -16,14 +16,14 @@ import { computed, ref } from 'vue'
 import { useControllerSignal } from '../chart/useControllerSignal.js'
 import { useToast } from '../toast/useToast.js'
 
-/** 弹层的两个页签；与 TradingView 的「指标 / 模板」对应。 */
-export const INDICATOR_TEMPLATE_TABS = {
+/** 指标模板 Navigator 的页面 ID；与 TradingView 的「指标 / 模板」对应。 */
+export const INDICATOR_TEMPLATE_PAGES = {
   indicators: 'indicators',
   templates: 'templates',
 } as const
 
-export type IndicatorTemplateTab =
-  (typeof INDICATOR_TEMPLATE_TABS)[keyof typeof INDICATOR_TEMPLATE_TABS]
+export type IndicatorTemplatePage =
+  (typeof INDICATOR_TEMPLATE_PAGES)[keyof typeof INDICATOR_TEMPLATE_PAGES]
 
 /** 应用结果提示的展示时长。 */
 const NOTICE_DURATION_MS = 3600
@@ -37,7 +37,7 @@ export function describeApplyMessage(applied: number, skipped: ReadonlyArray<str
   return `已恢复 ${applied} 个指标，${skipped.length} 个无法加载：${skipped.join('、')}`
 }
 
-/** 模板弹层只读取模板信号与五项模板命令。 */
+/** 模板弹层只读取模板信号与模板命令。 */
 export type IndicatorTemplatesController = Pick<
   ChartController,
   | 'templates'
@@ -68,25 +68,12 @@ export function useIndicatorTemplates(controller: Ref<IndicatorTemplatesControll
     () => [] as ReadonlyArray<IndicatorTemplateIndicator>,
   )
 
-  const tab = ref<IndicatorTemplateTab>(INDICATOR_TEMPLATE_TABS.indicators)
-  const searchQuery = ref('')
   const busy = ref(false)
   const error = ref('')
   const message = ref('')
   const saving = ref(false)
   let messageTimer: ReturnType<typeof setTimeout> | undefined
   const toast = useToast()
-
-  /** 按搜索词过滤后的模板列表；空搜索返回全部。 */
-  const visibleTemplates = computed(() => {
-    const keyword = searchQuery.value.trim().toLowerCase()
-    if (!keyword) return templates.value
-    return templates.value.filter(
-      (template) =>
-        template.name.toLowerCase().includes(keyword) ||
-        template.labels.some((label) => label.toLowerCase().includes(keyword)),
-    )
-  })
 
   /** 「最近用过」分组只保留仍存在的模板，并按最近顺序排列。 */
   const recentTemplates = computed(() => {
@@ -154,12 +141,12 @@ export function useIndicatorTemplates(controller: Ref<IndicatorTemplatesControll
     return true
   }
 
-  /** 删除模板；core 立即提交，失败时模板留在列表里。 */
+  /** 删除模板；Core 立即提交，失败时模板留在列表里。 */
   function remove(id: string): Promise<boolean> {
     return run((api) => api.deleteTemplate({ id }))
   }
 
-  /** 改名；与其它模板重名会被 core 拒绝，错误文案回填到界面。 */
+  /** 改名；与其它模板重名会被 Core 拒绝，错误文案回填到界面。 */
   function rename(id: string, name: string): Promise<boolean> {
     return run((api) => api.renameTemplate({ id, name }))
   }
@@ -175,23 +162,13 @@ export function useIndicatorTemplates(controller: Ref<IndicatorTemplatesControll
     saving.value = false
   }
 
-  /** 切换页签同时清空提示，避免提示跨页签残留。 */
-  function setTab(next: IndicatorTemplateTab): void {
-    tab.value = next
-    error.value = ''
-    message.value = ''
-  }
-
   return {
-    tab,
-    searchQuery,
     busy,
     error,
     message,
     saving,
     templates,
     currentIndicators,
-    visibleTemplates,
     recentTemplates,
     refresh,
     save,
@@ -200,6 +177,5 @@ export function useIndicatorTemplates(controller: Ref<IndicatorTemplatesControll
     rename,
     openSave,
     closeSave,
-    setTab,
   }
 }

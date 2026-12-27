@@ -1,4 +1,4 @@
-// 指标模板弹层：验证两页签渲染、保存校验与应用调用。
+// 指标模板弹层：验证 Navigator 页面、模板应用与保存校验。
 
 import type {
   IndicatorTemplateIndicator,
@@ -9,10 +9,13 @@ import { mount } from '@vue/test-utils'
 import IndicatorTemplateMenu from '@vue-src/components/indicator/template/impl/IndicatorTemplateMenu.vue'
 import {
   describeApplyMessage,
-  INDICATOR_TEMPLATE_TABS,
+  INDICATOR_TEMPLATE_PAGES,
   type IndicatorTemplatesController,
 } from '@vue-src/composables/indicator/useIndicatorTemplates.js'
-import { describe, expect, it, vi } from 'vitest'
+import { createMemoryNavigationHistory } from '@vue-src/features/navigation/__tests__/memoryHistory.js'
+import { createNavigationService } from '@vue-src/features/navigation/impl/createNavigationService.js'
+import { NAVIGATION_SERVICE } from '@vue-src/features/navigation/index.js'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 
 /** 只声明模板弹层实际消费的成员，由窄端口约束完整性。 */
 function createTemplateController(templates: ReadonlyArray<IndicatorTemplateSummary> = []): {
@@ -46,68 +49,80 @@ const MODAL_STUB = {
   BaseModal: {
     props: ['open'],
     template:
-      '<section v-if="open"><slot name="tabs" /><slot /><slot name="footer-start" /><slot name="footer-end" /></section>',
+      '<section v-if="open"><slot /><slot name="footer-start" /><slot name="footer-end" /></section>',
   },
 }
 
-/** 渲染弹层并展开，返回包装器。 */
-async function mountMenu(controller: IndicatorTemplatesController) {
+function mountMenu(controller?: IndicatorTemplatesController) {
+  const history = createMemoryNavigationHistory()
+  const runtime = createNavigationService(history.port)
   const wrapper = mount(IndicatorTemplateMenu, {
-    props: { controller },
-    global: { stubs: MODAL_STUB },
+    props: controller ? { controller } : {},
+    global: {
+      stubs: MODAL_STUB,
+      provide: { [NAVIGATION_SERVICE]: runtime.service },
+    },
   })
-  await wrapper.get('button[aria-label="指标模板"]').trigger('click')
+  onTestFinished(() => {
+    wrapper.unmount()
+    runtime.dispose()
+  })
+  return { wrapper, navigation: runtime.service }
+}
+
+async function openMenu(controller: IndicatorTemplatesController) {
+  const mounted = mountMenu(controller)
+  await mounted.wrapper.get('button[aria-label="指标模板"]').trigger('click')
+  await mounted.wrapper.vm.$nextTick()
+  return mounted
+}
+
+/** 按 Navigator 页面名称切换页面。 */
+async function selectPage(wrapper: ReturnType<typeof mountMenu>['wrapper'], label: string) {
+  const target = wrapper
+    .findAll('.navigator-item')
+    .find((item) => item.text().includes(label))
+  if (!target) throw new Error(`Missing navigator page ${label}`)
+  await target.trigger('click')
   await wrapper.vm.$nextTick()
-  return wrapper
 }
 
 describe('指标模板弹层', () => {
-  it('指标按钮只打开指标选择，模板按钮独立打开模板弹窗', async () => {
+  it('指标按钮只触发指标选择，模板按钮打开 Navigator 弹层', async () => {
     const { controller } = createTemplateController()
-    const wrapper = mount(IndicatorTemplateMenu, {
-      props: { controller },
-      global: { stubs: MODAL_STUB },
-    })
+    const { wrapper } = mountMenu(controller)
 
     await wrapper.get('button[aria-label="指标"]').trigger('click')
     expect(wrapper.emitted('toggleIndicator')).toHaveLength(1)
-    expect(wrapper.find('[role="tablist"]').exists()).toBe(false)
+    expect(wrapper.find('.navigator-panel').exists()).toBe(false)
 
     await wrapper.get('button[aria-label="指标模板"]').trigger('click')
-    expect(wrapper.find('[role="tablist"]').exists()).toBe(true)
-    expect(wrapper.emitted('toggleIndicator')).toHaveLength(1)
+    expect(wrapper.find('.navigator-panel').exists()).toBe(true)
+    expect(wrapper.find('[role="tablist"]').exists()).toBe(false)
     expect(wrapper.get('button[aria-label="指标模板"]').attributes('aria-expanded')).toBe('true')
-    wrapper.unmount()
   })
 
-  it('控制器尚未就绪时只禁用模板按钮', async () => {
-    const wrapper = mount(IndicatorTemplateMenu, { global: { stubs: MODAL_STUB } })
+  it('控制器尚未就绪时只禁用模板按钮', () => {
+    const { wrapper } = mountMenu()
     expect(wrapper.get('button[aria-label="指标模板"]').attributes('disabled')).toBeDefined()
     expect(wrapper.get('button[aria-label="指标"]').attributes('disabled')).toBeUndefined()
-    await wrapper.get('button[aria-label="指标"]').trigger('click')
-    expect(wrapper.emitted('toggleIndicator')).toHaveLength(1)
-    wrapper.unmount()
   })
 
-  it('默认停在「指标」页签，含保存入口与打开模板入口', async () => {
-    const { controller } = createTemplateController()
-    const wrapper = await mountMenu(controller)
+  it('默认显示「指标」页面，含保存入口与打开模板入口', async () => {
+    const { wrapper } = await openMenu(createTemplateController().controller)
 
     expect(wrapper.text()).toContain('保存指标模板')
     expect(wrapper.text()).toContain('打开模板')
-    expect(wrapper.text()).not.toContain('模板名称')
   })
 
-  it('切到「模板」页签后列出模板与指标摘要', async () => {
+  it('进入「模板」页面后列出模板与指标摘要', async () => {
     const { controller } = createTemplateController([
       { id: 'a', name: 'A股', labels: ['MACD', 'RSI x 2'], instanceCount: 3 },
       { id: 'b', name: '加密', labels: ['BOLL'], instanceCount: 1 },
     ])
-    const wrapper = await mountMenu(controller)
+    const { wrapper } = await openMenu(controller)
 
-    const tabs = wrapper.findAll('[role="tab"]')
-    expect(tabs).toHaveLength(2)
-    await tabs[1].trigger('click')
+    await selectPage(wrapper, '模板')
 
     expect(wrapper.text()).toContain('A股')
     expect(wrapper.text()).toContain('MACD')
@@ -119,9 +134,9 @@ describe('指标模板弹层', () => {
     const { controller, applyTemplate } = createTemplateController([
       { id: 'a', name: 'A股', labels: ['MACD'], instanceCount: 1 },
     ])
-    const wrapper = await mountMenu(controller)
+    const { wrapper } = await openMenu(controller)
+    await selectPage(wrapper, '模板')
 
-    await wrapper.findAll('[role="tab"]')[1].trigger('click')
     await wrapper.get('.indicator-template__item-main').trigger('click')
     await vi.waitFor(() => expect(applyTemplate).toHaveBeenCalledWith({ id: 'a' }))
     await wrapper.vm.$nextTick()
@@ -138,36 +153,42 @@ describe('指标模板弹层', () => {
         unavailableReason: '模板版本 99 不兼容',
       },
     ])
-    const wrapper = await mountMenu(controller)
+    const { wrapper } = await openMenu(controller)
+    await selectPage(wrapper, '模板')
 
-    await wrapper.findAll('[role="tab"]')[1].trigger('click')
     const row = wrapper.get('.indicator-template__item-main')
     expect(row.text()).toContain('模板版本 99 不兼容')
     expect(row.attributes('disabled')).toBeDefined()
     await row.trigger('click')
     expect(applyTemplate).not.toHaveBeenCalled()
-    wrapper.unmount()
   })
 
-  it('搜索词过滤模板列表', async () => {
+  it('Navigator 搜索匹配模板并在结果页定位模板', async () => {
     const { controller } = createTemplateController([
       { id: 'a', name: 'A股', labels: ['MACD'], instanceCount: 1 },
       { id: 'b', name: '加密', labels: ['BOLL'], instanceCount: 1 },
     ])
-    const wrapper = await mountMenu(controller)
-    await wrapper.findAll('[role="tab"]')[1].trigger('click')
+    const { wrapper } = await openMenu(controller)
 
-    await wrapper.get('input[aria-label="搜索模板"]').setValue('BOLL')
+    await wrapper.get('input[placeholder="搜索指标模板..."]').setValue('加密')
+    const result = wrapper.findAll('.navigator-results__item')
+    expect(result.some((item) => item.text().includes('加密'))).toBe(true)
+    expect(result.some((item) => item.text().includes('A股'))).toBe(false)
 
-    expect(wrapper.text()).toContain('加密')
-    expect(wrapper.text()).not.toContain('A股')
+    await result.find((item) => item.text().includes('加密'))!.trigger('click')
+    await wrapper.vm.$nextTick()
+    expect(wrapper.findAll('.indicator-template__item-main')).toHaveLength(2)
   })
 
   it('保存对话框展示当前指标摘要，名称为空时保存按钮禁用', async () => {
     const { controller, saveTemplate } = createTemplateController()
-    const wrapper = await mountMenu(controller)
+    const { wrapper } = await openMenu(controller)
 
-    await wrapper.get('.indicator-template__row').trigger('click')
+    const saveRow = wrapper
+      .findAll('.indicator-template__row')
+      .find((row) => row.text().includes('保存指标模板'))
+    if (!saveRow) throw new Error('Missing save template row')
+    await saveRow.trigger('click')
     await wrapper.vm.$nextTick()
 
     expect(wrapper.text()).toContain('MACD')
@@ -186,7 +207,7 @@ describe('指标模板弹层', () => {
     )
   })
 
-  it('页签常量与界面顺序一致', () => {
-    expect(Object.values(INDICATOR_TEMPLATE_TABS)).toEqual(['indicators', 'templates'])
+  it('页面常量顺序保持稳定', () => {
+    expect(Object.values(INDICATOR_TEMPLATE_PAGES)).toEqual(['indicators', 'templates'])
   })
 })

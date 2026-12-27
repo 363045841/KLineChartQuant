@@ -10,12 +10,6 @@
   --settings-inline-input-inline-size: var(--klc-space-80);
   --settings-list-identity-basis: var(--klc-space-160);
   --settings-group-title-inset: 0;
-  --settings-dialog-block-size: 80dvh;
-  --settings-dialog-nav-inline-size: calc(
-    var(--klc-space-160) +
-    var(--klc-space-40) +
-    var(--klc-space-4)
-  );
 }
 
 /*
@@ -28,4 +22,9 @@
   .settings-list:not(.settings-scope *)
 ) {
   --settings-control-slot-inline-size: calc(var(--klc-space-160) + var(--klc-space-40));
+}
+
+[data-dialog-layout='compact'] :where(.settings-scope, .settings-page, .settings-list) {
+  --base-modal-content-inset: var(--klc-space-12);
+  --settings-control-slot-inline-size: 100%;
 }

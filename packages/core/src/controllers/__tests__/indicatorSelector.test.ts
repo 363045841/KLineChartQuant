@@ -94,10 +94,9 @@ describe('createIndicatorSelectorController — construction', () => {
     expect(c.catalog()).toEqual(fixtureCatalog)
   })
 
-  it('starts with empty active list, closed menu and empty query', () => {
+  it('starts with empty active list and empty query', () => {
     const c = makeController()
     expect(c.active()).toEqual([])
-    expect(c.menuOpen()).toBe(false)
     expect(c.searchQuery()).toBe('')
   })
 
@@ -327,37 +326,6 @@ describe('reorder', () => {
 })
 
 // ---------------------------------------------------------------------------
-// Menu state
-// ---------------------------------------------------------------------------
-
-describe('menu state', () => {
-  let c: ReturnType<typeof makeController>
-  beforeEach(() => {
-    c = makeController()
-  })
-
-  it('toggleMenu flips menuOpen', () => {
-    expect(c.menuOpen()).toBe(false)
-    c.toggleMenu()
-    expect(c.menuOpen()).toBe(true)
-    c.toggleMenu()
-    expect(c.menuOpen()).toBe(false)
-  })
-
-  it('opens and closes the menu with one notification per state change', () => {
-    const listener = vi.fn()
-    c.menuOpen.subscribe(listener)
-    c.openMenu()
-    expect(c.menuOpen()).toBe(true)
-    c.openMenu()
-    expect(listener).toHaveBeenCalledOnce()
-    c.closeMenu()
-    expect(c.menuOpen()).toBe(false)
-    expect(listener).toHaveBeenCalledTimes(2)
-  })
-})
-
-// ---------------------------------------------------------------------------
 // Search / filtering
 // ---------------------------------------------------------------------------
 
@@ -430,10 +398,8 @@ describe('dispose', () => {
     const id = c.add('KDJ') as string
 
     const activeListener = vi.fn()
-    const menuListener = vi.fn()
     const queryListener = vi.fn()
     c.active.subscribe(activeListener)
-    c.menuOpen.subscribe(menuListener)
     c.searchQuery.subscribe(queryListener)
 
     c.dispose()
@@ -441,12 +407,9 @@ describe('dispose', () => {
     c.add('MACD')
     c.remove(id)
     c.updateParams(id, { period: 99 })
-    c.openMenu()
-    c.toggleMenu()
     c.setSearchQuery('anything')
 
     expect(activeListener).not.toHaveBeenCalled()
-    expect(menuListener).not.toHaveBeenCalled()
     expect(queryListener).not.toHaveBeenCalled()
   })
 

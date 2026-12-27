@@ -1,62 +1,64 @@
-<!-- 设置导航搜索结果：展示匹配页面与设置项并支持键盘高亮。 -->
+<!-- 通用 Navigator 搜索结果列表：结果路径来自公共搜索实现，支持键盘高亮。 -->
 <template>
-  <div class="settings-navigator__results" role="listbox" :aria-label="searchPlaceholder">
+  <div class="navigator-results" role="listbox" :aria-label="searchPlaceholder">
     <template v-if="results.length > 0">
       <button
         v-for="(result, index) in results"
-        :key="settingsSearchResultKey(result)"
+        :key="navigatorSearchResultKey(result)"
         type="button"
-        class="settings-navigator__result"
+        class="navigator-results__item"
         role="option"
         :aria-selected="index === activeResultIndex"
         @click="emit('select', result)"
         @pointerenter="emit('highlight', index)"
       >
-        <span class="settings-navigator__result-path">
-          {{ settingsSearchResultPath(result) }}
+        <span class="navigator-results__path">
+          {{ navigatorSearchResultPath(result) }}
         </span>
-        <span class="settings-navigator__result-label">
+        <span class="navigator-results__label">
           {{ result.item ? result.item.label : result.page.label }}
         </span>
       </button>
     </template>
-    <p v-else class="settings-empty settings-navigator__search-empty" role="status">
-      {{ searchEmptyLabel }}
-    </p>
+    <p v-else class="navigator-results__empty" role="status">{{ searchEmptyLabel }}</p>
   </div>
 </template>
 
 <script setup lang="ts">
-  import type { SettingsPageId } from '../types.js'
+  import type { NavigatorSearchResult } from './types.js'
   import {
-    type SettingsSearchResult,
-    settingsSearchResultKey,
-    settingsSearchResultPath,
-  } from './settingsSearch.js'
+    navigatorSearchResultKey,
+    navigatorSearchResultPath,
+  } from './impl/navigatorSearch.js'
 
   defineProps<{
-    results: readonly SettingsSearchResult<SettingsPageId>[]
+    results: readonly NavigatorSearchResult[]
     activeResultIndex: number
     searchPlaceholder: string
     searchEmptyLabel: string
   }>()
   const emit = defineEmits<{
-    select: [result: SettingsSearchResult<SettingsPageId>]
+    select: [result: NavigatorSearchResult]
     highlight: [index: number]
   }>()
 </script>
 
 <style scoped>
-  .settings-navigator__results {
+  .navigator-results {
     display: grid;
     gap: var(--klc-space-2);
   }
 
-  .settings-navigator__search-empty {
+  .navigator-results__empty {
+    margin: 0;
+    padding-block: var(--klc-space-8);
+    color: var(--klc-color-ui-muted);
+    font-size: var(--klc-text-12-font-size);
+    line-height: var(--klc-text-12-line-height);
     text-align: center;
   }
 
-  .settings-navigator__result {
+  .navigator-results__item {
     box-sizing: border-box;
     display: grid;
     gap: var(--klc-space-2);
@@ -71,23 +73,23 @@
     cursor: pointer;
   }
 
-  .settings-navigator__result[aria-selected='true'] {
+  .navigator-results__item[aria-selected='true'] {
     background: var(--klc-color-ui-selected);
   }
 
-  .settings-navigator__result:focus-visible {
+  .navigator-results__item:focus-visible {
     outline: 2px solid var(--klc-color-ui-focus);
     outline-offset: -2px;
   }
 
-  .settings-navigator__result-path {
+  .navigator-results__path {
     color: var(--klc-color-ui-muted);
     font-size: var(--klc-text-11-font-size);
     line-height: var(--klc-text-12-line-height);
     overflow-wrap: anywhere;
   }
 
-  .settings-navigator__result-label {
+  .navigator-results__label {
     font-size: var(--navigator-item-font-size);
     line-height: var(--navigator-item-line-height);
     overflow-wrap: anywhere;

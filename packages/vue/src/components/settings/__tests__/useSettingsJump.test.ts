@@ -5,11 +5,11 @@ import { defineComponent, h, nextTick, ref } from 'vue'
 import SettingsItemTarget from '../impl/SettingsItemTarget.vue'
 import { SETTINGS_JUMP_HIGHLIGHT_CLASS } from '../impl/settingsTargets.js'
 import { useSettingsJump } from '../impl/useSettingsJump.js'
-import type { SettingsTarget } from '../types.js'
+import type { NavigatorTarget } from '@vue-src/components/common/navigation/types.js'
 
 describe('useSettingsJump', () => {
   it('scrolls and highlights the target without focusing its input control', async () => {
-    const target = ref<SettingsTarget<'main'> | null>(null)
+    const target = ref<NavigatorTarget<'main'> | null>(null)
     const wrapper = mount(
       defineComponent({
         setup() {

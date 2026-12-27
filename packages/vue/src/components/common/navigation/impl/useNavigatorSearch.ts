@@ -1,17 +1,18 @@
-/** 设置导航搜索：查询、结果、键盘高亮与设置目标跳转的单一状态。 */
-import { computed, ref, watch } from 'vue'
-import type { SettingsGroup, SettingsPageId, SettingsTarget } from '../types.js'
-import { type SettingsSearchResult, searchSettings } from './settingsSearch.js'
+/** Navigator 搜索状态：查询、结果、键盘高亮与目标跳转的唯一实现。 */
+import { computed, ref, watch, type Ref, type WritableComputedRef } from 'vue'
+import type { NavigatorGroup, NavigatorSearchResult, NavigatorTarget } from '../types.js'
+import { searchNavigator } from './navigatorSearch.js'
 
 /** 管理 Navigator 搜索输入与结果选择，选中后清除查询恢复目录视图。 */
-export function useSettingsSearch(
-  groups: () => readonly SettingsGroup<SettingsPageId>[],
-  onSelect: (target: SettingsTarget<SettingsPageId>) => void,
+export function useNavigatorSearch(
+  groups: () => readonly NavigatorGroup[],
+  onSelect: (target: NavigatorTarget) => void,
+  externalQuery?: WritableComputedRef<string> | Ref<string>,
 ) {
-  const query = ref('')
+  const query = externalQuery ?? ref('')
   const activeResultIndex = ref(0)
   const hasQuery = computed(() => query.value.trim().length > 0)
-  const results = computed(() => searchSettings(groups(), query.value))
+  const results = computed(() => searchNavigator(groups(), query.value))
 
   /** 清除当前查询并重置键盘高亮。 */
   function clearQuery(): void {
@@ -19,8 +20,8 @@ export function useSettingsSearch(
     activeResultIndex.value = 0
   }
 
-  /** 选中搜索结果并立即恢复导航目录。 */
-  function selectResult(result: SettingsSearchResult<SettingsPageId>): void {
+  /** 选中搜索结果并恢复导航目录。 */
+  function selectResult(result: NavigatorSearchResult): void {
     onSelect(
       result.item ? { page: result.page.id, item: result.item.id } : { page: result.page.id },
     )

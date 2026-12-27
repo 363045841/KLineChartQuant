@@ -54,11 +54,7 @@ import {
  * @param isDisposed 查询控制器是否已销毁
  * @returns 全部绘图文档 / 视口方法，供 ChartController 返回对象展开
  */
-export function createDrawingMethods(
-  chart: Chart,
-  isDisposed: () => boolean,
-  onSettingsPreviewSettled: () => void = () => {},
-) {
+export function createDrawingMethods(chart: Chart, isDisposed: () => boolean) {
   const drawingDocument = chart.drawingDocument
   const drawingCommands = chart.drawingCommands
   /** 内部剪贴板快照；只存模型，不随原图元删除而失效。 */
@@ -338,40 +334,6 @@ export function createDrawingMethods(
     return drawingCommands.applySettings(ids, patch)
   }
 
-  /** 开始图元设置预览；预览期间实时写文档但不记历史。 */
-  function beginDrawingSettingsPreview(): void {
-    if (isDisposed()) return
-    drawingCommands.beginSettingsPreview()
-  }
-
-  /** 预览期间实时应用设置 patch。 */
-  function previewDrawingSettings(
-    ids: ReadonlyArray<string>,
-    patch: SettingsPatch,
-  ): ReadonlyArray<DrawingObject> {
-    if (isDisposed()) return []
-    return drawingCommands.previewSettings(ids, patch)
-  }
-
-  /** 提交预览：全部改动合并为一步历史，并触发一次自动保存。 */
-  function commitDrawingSettingsPreview(): void {
-    if (isDisposed()) return
-    drawingCommands.commitSettingsPreview()
-    onSettingsPreviewSettled()
-  }
-
-  /** 取消预览：恢复打开前快照，并触发一次自动保存。 */
-  function cancelDrawingSettingsPreview(): void {
-    if (isDisposed()) return
-    drawingCommands.cancelSettingsPreview()
-    onSettingsPreviewSettled()
-  }
-
-  /** 当前是否处于图元设置预览事务。 */
-  function isDrawingSettingsPreviewing(): boolean {
-    return !isDisposed() && drawingCommands.isSettingsPreviewing()
-  }
-
   /** 移除一个已确认图元。 */
   function removeDrawing(drawingId: string): boolean {
     if (isDisposed()) return false
@@ -630,11 +592,6 @@ export function createDrawingMethods(
     drawingSettingsKey,
     getDrawingSettings,
     applyDrawingSettings,
-    beginDrawingSettingsPreview,
-    previewDrawingSettings,
-    commitDrawingSettingsPreview,
-    cancelDrawingSettingsPreview,
-    isDrawingSettingsPreviewing,
     removeDrawing,
     removeBatch,
     replaceDrawings,

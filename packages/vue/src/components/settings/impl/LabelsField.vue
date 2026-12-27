@@ -146,8 +146,6 @@
 
 <style scoped>
   .labels-field {
-    --settings-label-inline-size: var(--klc-space-48);
-
     display: flex;
     flex-direction: column;
     gap: var(--settings-stack-gap);

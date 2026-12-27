@@ -1,141 +1,31 @@
 /*
- * 设置壳唯一响应式布局：宽屏双栏与 compact 单栏共享同一组件树与视觉 Token。
- * 布局模式只来自 SettingsDialog 写入的 data-settings-layout，不在子组件另写断点。
+ * 设置作用域只保留设置分组配色；尺寸、间距与响应式 Token 统一由
+ * NavigatorDialog 和 settings-tokens.css 提供。
  */
-.settings-dialog {
-  --search-field-border-color: transparent;
-  --search-field-focus-border-color: transparent;
-  --settings-navigator-gutter: var(--klc-space-8);
-  --navigator-item-inline-inset: var(--klc-space-12);
-  --navigator-item-block-size: var(--klc-density-default);
-  --navigator-item-font-size: var(--klc-text-12-font-size);
-  --navigator-item-line-height: var(--klc-text-12-line-height);
-  --settings-detail-footer-padding-block-end: var(--klc-space-8);
-  /* 宽屏保留有限控件槽位，避免设置控件贴到过宽页面的最右侧。 */
-  --settings-control-slot-inline-size: calc(var(--klc-space-160) + var(--klc-space-40));
+
+/* 设置分组保持各自语义色，公共 Navigator 只消费 --navigator-group-accent。 */
+.settings-dialog .navigator-group[data-group='market'] {
+  --navigator-group-accent: var(--klc-color-time-share-price-line);
 }
 
-.settings-dialog[data-settings-layout="wide"] {
-  block-size: var(--settings-dialog-block-size);
+.settings-dialog .navigator-group[data-group='agent'] {
+  --navigator-group-accent: var(--klc-color-avwap-line);
 }
 
-.settings-dialog[data-settings-layout="compact"] {
-  --base-modal-content-inset: var(--klc-space-12);
-  --search-field-height: calc(var(--klc-space-40) + var(--klc-space-4));
-  --settings-navigator-gutter: var(--klc-space-12);
-  --navigator-item-block-size: calc(var(--klc-space-40) + var(--klc-space-4));
-  --navigator-item-font-size: var(--klc-text-14-font-size);
-  --navigator-item-line-height: var(--klc-text-14-line-height);
-  --settings-detail-footer-padding-block-end: var(--klc-space-12);
-  /* compact 下控件槽位占满剩余列，控件右侧对齐内容安全区。 */
-  --settings-control-slot-inline-size: 100%;
+.settings-dialog .navigator-group[data-group='appearance'] {
+  --navigator-group-accent: var(--klc-color-time-share-avg-line);
 }
 
-.settings-dialog__root {
-  box-sizing: border-box;
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-block-size: 0;
-  min-inline-size: 0;
+.settings-dialog .navigator-group[data-group='chart'] {
+  --navigator-group-accent: var(--klc-color-palette-i3);
 }
 
-.settings-dialog__header {
-  --settings-dialog-header-action-size: var(--klc-space-24);
-
-  box-sizing: border-box;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr);
-  align-items: center;
-  gap: var(--klc-space-12);
-  min-block-size: calc(var(--klc-density-default) + 2 * var(--klc-space-4));
-  padding: var(--klc-space-8);
-  border-block-end: 1px solid var(--klc-color-ui-border);
-  flex-shrink: 0;
+.settings-dialog .navigator-group[data-group='experiment'] {
+  --navigator-group-accent: var(--klc-color-palette-i5);
 }
 
-.settings-dialog__header-start {
-  display: flex;
-  align-items: center;
-  justify-self: start;
-  min-inline-size: 0;
+.settings-dialog .navigator-group[data-group='about'] {
+  --navigator-group-accent: var(--klc-color-ui-muted);
 }
 
-.settings-dialog__header-end {
-  display: flex;
-  align-items: center;
-  justify-self: end;
-  min-inline-size: 0;
-}
 
-.settings-dialog__title {
-  margin: 0;
-  color: var(--klc-color-ui-muted);
-  font-size: var(--klc-text-label-13-font-size);
-  line-height: var(--klc-text-label-16-line-height);
-  letter-spacing: var(--klc-text-label-16-letter-spacing);
-  text-align: center;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.settings-dialog__back,
-.settings-dialog__close {
-  --base-icon-button-size: var(--settings-dialog-header-action-size);
-  --base-icon-button-icon-size: var(--klc-space-16);
-  --base-icon-button-hover-bg: transparent;
-}
-
-.settings-dialog__layout {
-  display: grid;
-  grid-template-columns: var(--settings-dialog-nav-inline-size) minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr);
-  flex: 1;
-  min-inline-size: 0;
-  min-block-size: 0;
-}
-
-.settings-dialog__navigator {
-  border-inline-end: 1px solid var(--klc-color-ui-border);
-  background: color-mix(in srgb, var(--klc-color-ui-input) 45%, var(--klc-color-ui-surface));
-}
-
-.settings-dialog__detail {
-  min-inline-size: 0;
-  min-block-size: 0;
-}
-
-.settings-dialog__pane--hidden {
-  visibility: hidden;
-  pointer-events: none;
-}
-
-.settings-dialog[data-settings-layout="compact"] .settings-dialog__header {
-  --settings-dialog-header-action-size: calc(var(--klc-space-40) + var(--klc-space-4));
-
-  padding: var(--klc-space-4) var(--klc-space-8);
-  min-block-size: calc(var(--klc-space-40) + var(--klc-space-4));
-}
-
-.settings-dialog[data-settings-layout="compact"] .settings-dialog__title {
-  color: var(--klc-color-ui-text);
-  font-size: var(--klc-text-16-font-size);
-  line-height: var(--klc-text-16-line-height);
-  font-weight: var(--klc-font-weight-brand);
-}
-
-.settings-dialog[data-settings-layout="compact"] .settings-dialog__layout {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.settings-dialog[data-settings-layout="compact"] .settings-dialog__navigator,
-.settings-dialog[data-settings-layout="compact"] .settings-dialog__detail {
-  grid-area: 1 / 1;
-  min-inline-size: 0;
-  min-block-size: 0;
-}
-
-.settings-dialog[data-settings-layout="compact"] .settings-dialog__navigator {
-  border-inline-end: 0;
-}

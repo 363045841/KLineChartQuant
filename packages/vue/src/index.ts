@@ -22,8 +22,13 @@ import {
   createIndicatorSelectorController,
 } from '@363045841yyt/klinechart-core'
 import { KlineChart } from '@vue-src/components/index.js'
+import {
+  dismissNavigatorLayer,
+  hasNavigatorLayer,
+} from '@vue-src/components/common/navigation/impl/navigatorLayer.js'
+import { useOrProvideNavigationService } from '@vue-src/features/navigation/index.js'
 import { installScrollbarAutoHide } from '@vue-src/composables/ui/scrollbarAutoHide.js'
-import { type ComputedRef, onBeforeUnmount, onScopeDispose, type Ref, shallowRef, watch } from 'vue'
+import { type ComputedRef, computed, onBeforeUnmount, onScopeDispose, type Ref, shallowRef, watch } from 'vue'
 import KlineWorkbench from './workbench/KlineWorkbench.vue'
 import './styles/theme-scheme.css'
 import './styles/fonts.css'
@@ -368,13 +373,14 @@ export function useIndicatorSelector(controller: ChartController): {
   const selector = createIndicatorSelectorController({
     catalog: controller.catalog,
   })
+  const navigation = useOrProvideNavigationService()
 
   onScopeDispose(() => selector.dispose())
 
   const filteredMain = coreSignalToVueRef(selector.filteredMain)
   const filteredSub = coreSignalToVueRef(selector.filteredSub)
-  const menuOpen = coreSignalToVueRef(selector.menuOpen)
   const searchQuery = coreSignalToVueRef(selector.searchQuery)
+  const menuOpen = computed(() => hasNavigatorLayer(navigation.layers.value, 'indicatorSelector'))
 
   /** 先按需加载指标实现，再添加到对应位置。 */
   async function add(definitionId: string): Promise<string | null> {
@@ -400,9 +406,19 @@ export function useIndicatorSelector(controller: ChartController): {
     searchQuery,
     add,
     remove,
-    openMenu: () => selector.openMenu(),
-    closeMenu: () => selector.closeMenu(),
-    toggleMenu: () => selector.toggleMenu(),
+    openMenu: () => {
+      if (!hasNavigatorLayer(navigation.layers.value, 'indicatorSelector')) {
+        navigation.push({ kind: 'indicatorSelector' })
+      }
+    },
+    closeMenu: () => dismissNavigatorLayer(navigation, 'indicatorSelector'),
+    toggleMenu: () => {
+      if (hasNavigatorLayer(navigation.layers.value, 'indicatorSelector')) {
+        dismissNavigatorLayer(navigation, 'indicatorSelector')
+      } else {
+        navigation.push({ kind: 'indicatorSelector' })
+      }
+    },
     setSearchQuery: (q: string) => selector.setSearchQuery(q),
     isActive,
   }

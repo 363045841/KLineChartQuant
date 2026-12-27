@@ -80,7 +80,8 @@
     openSettings as openSettingsInNavigation,
     provideSettingsHost,
   } from '@vue-src/components/settings/navigation/impl/settingsNavigation.js'
-  import type { SettingsPageId, SettingsTarget } from '@vue-src/components/settings/types.js'
+  import type { NavigatorTarget } from '@vue-src/components/common/navigation/types.js'
+  import type { SettingsPageId } from '@vue-src/components/settings/types.js'
   import { provideHostShell } from '@vue-src/features/host-shell/index.js'
   import { provideLayoutMode } from '@vue-src/features/layout/index.js'
   import { provideNavigationService } from '@vue-src/features/navigation/index.js'
@@ -157,7 +158,7 @@
   provideSettingsHost()
 
   /** 工作台设置入口遵循公共目标语义：省略打开根屏，null 关闭，传目标直接打开详情。 */
-  function openSettings(target?: SettingsTarget<SettingsPageId> | null): void {
+  function openSettings(target?: NavigatorTarget<SettingsPageId> | null): void {
     openSettingsInNavigation(navigation, target)
   }
   if (props.agent)

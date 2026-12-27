@@ -112,4 +112,28 @@ describe('createNavigationService', () => {
       ]),
     ).toEqual([{ kind: 'scriptEditor' }, { kind: 'scriptEditor', target: { page: 'editor' } }])
   })
+
+  it('round-trips every Navigator dialog layer with optional targets', () => {
+    expect(
+      parseNavigationLayers([
+        { kind: 'symbolSearch', owner: 'owner-1', mode: 'compare' },
+        { kind: 'symbolSearch', owner: 'owner-1', mode: 'compare', target: { page: 'binance' } },
+        { kind: 'alertScriptSelector' },
+        { kind: 'alertScriptSelector', target: { page: 'scripts', item: 'script-1' } },
+        { kind: 'indicatorTemplate', owner: 'owner-2' },
+        { kind: 'indicatorTemplate', owner: 'owner-2', target: { page: 'templates' } },
+        { kind: 'drawingSettings', drawingId: 'd1' },
+        { kind: 'drawingSettings', drawingId: 'd1', target: { page: 'style' } },
+      ]),
+    ).toEqual([
+      { kind: 'symbolSearch', owner: 'owner-1', mode: 'compare' },
+      { kind: 'symbolSearch', owner: 'owner-1', mode: 'compare', target: { page: 'binance' } },
+      { kind: 'alertScriptSelector' },
+      { kind: 'alertScriptSelector', target: { page: 'scripts', item: 'script-1' } },
+      { kind: 'indicatorTemplate', owner: 'owner-2' },
+      { kind: 'indicatorTemplate', owner: 'owner-2', target: { page: 'templates' } },
+      { kind: 'drawingSettings', drawingId: 'd1' },
+      { kind: 'drawingSettings', drawingId: 'd1', target: { page: 'style' } },
+    ])
+  })
 })

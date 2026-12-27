@@ -4,40 +4,51 @@ import { readDrawingSettings, requireDrawingType } from '@363045841yyt/klinechar
 import { mount } from '@vue/test-utils'
 import { createDrawingObject } from '@vue-src/__tests__/_drawingFixture.js'
 import SettingsSelect from '@vue-src/components/settings/impl/SettingsSelect.vue'
-import { expect, it } from 'vitest'
+import { createMemoryNavigationHistory } from '@vue-src/features/navigation/__tests__/memoryHistory.js'
+import { createNavigationService } from '@vue-src/features/navigation/impl/createNavigationService.js'
+import { NAVIGATION_SERVICE } from '@vue-src/features/navigation/index.js'
+import { expect, it, onTestFinished } from 'vitest'
 import { nextTick } from 'vue'
 import DrawingSettingsDialog from './DrawingSettingsDialog.vue'
 
-/** 打开指定页签；外层弹窗用 stub 避开 Teleport。 */
+/** 打开指定 Navigator 页面；外层弹窗用 stub 避开 Teleport。 */
 async function mountDialog(drawing: DrawingObject, tab: string) {
+  const history = createMemoryNavigationHistory()
+  const runtime = createNavigationService(history.port)
+  runtime.service.push({ kind: 'drawingSettings', drawingId: drawing.id })
   const wrapper = mount(DrawingSettingsDialog, {
     props: { show: true, drawings: [drawing], reading: readDrawingSettings([drawing]) },
     global: {
       stubs: {
         BaseModal: {
           props: ['open'],
-          template:
-            '<section v-if="open"><slot name="tabs" /><slot /><slot name="footer-start" /><slot name="footer-end" /></section>',
+          template: '<section v-if="open"><slot /></section>',
         },
       },
+      provide: { [NAVIGATION_SERVICE]: runtime.service },
     },
   })
-  const target = wrapper.findAll('[role="tab"]').find((item) => item.text() === tab)
-  if (!target) throw new Error(`Missing tab ${tab}`)
+  onTestFinished(() => {
+    wrapper.unmount()
+    runtime.dispose()
+  })
+  const target = wrapper.findAll('.navigator-item').find((item) => item.text() === tab)
+  if (!target) throw new Error(`Missing navigator page ${tab}`)
   await target.trigger('click')
+  await nextTick()
   return wrapper
 }
 
-it('确定与取消只发出生命周期事件，不直接提交设置', async () => {
+it('即时应用字段修改且不再提供取消与确定动作', async () => {
   const wrapper = await mountDialog(createDrawingObject('line'), '样式')
   try {
-    const button = (label: string) =>
-      wrapper.findAll('button').find((item) => item.text() === label)!
-    await button('取消').trigger('click')
-    expect(wrapper.emitted('cancel')).toHaveLength(1)
-    expect(wrapper.emitted('preview')).toBeUndefined()
-    await button('确定').trigger('click')
-    expect(wrapper.emitted('confirm')).toHaveLength(1)
+    const labels = wrapper.findAll('button').map((item) => item.text())
+    expect(labels).not.toContain('取消')
+    expect(labels).not.toContain('确定')
+    const width = wrapper.get('input[aria-label="线宽"]')
+    ;(width.element as HTMLInputElement).value = '3'
+    await width.trigger('change')
+    expect(wrapper.emitted('apply')).toEqual([[{ 'style.strokeWidth': 3 }]])
   } finally {
     wrapper.unmount()
   }
@@ -63,7 +74,7 @@ it('样式字段按 schema 渲染，并以 path patch 提交', async () => {
     const width = wrapper.get('input[aria-label="线宽"]')
     ;(width.element as HTMLInputElement).value = '3'
     await width.trigger('change')
-    expect(wrapper.emitted('preview')).toEqual([[{ 'style.strokeWidth': 3 }]])
+    expect(wrapper.emitted('apply')).toEqual([[{ 'style.strokeWidth': 3 }]])
   } finally {
     wrapper.unmount()
   }
@@ -82,7 +93,7 @@ it('回撤参数页渲染预设，点击后一次发出档位与方向 patch', a
     const preset = wrapper.findAll('button').find((item) => item.text() === '扩展')
     expect(preset).toBeDefined()
     await preset!.trigger('click')
-    const patch = wrapper.emitted('preview')?.at(-1)?.[0] as Record<string, unknown>
+    const patch = wrapper.emitted('apply')?.at(-1)?.[0] as Record<string, unknown>
     expect(patch['params.reverse']).toBe(true)
     expect(Array.isArray(patch['params.levels'])).toBe(true)
   } finally {
@@ -130,7 +141,7 @@ it('文本页渲染 codec 声明的文字显示字段', async () => {
     const checkbox = wrapper.get('input[type="checkbox"][aria-label="显示价格"]')
     ;(checkbox.element as HTMLInputElement).checked = false
     await checkbox.trigger('change')
-    expect(wrapper.emitted('preview')).toEqual([[{ 'params.showPrice': false }]])
+    expect(wrapper.emitted('apply')).toEqual([[{ 'params.showPrice': false }]])
   } finally {
     wrapper.unmount()
   }
@@ -155,7 +166,7 @@ it('文本页按命名目标编辑并提交完整 labels 映射', async () => {
     target.vm.$emit('update', 'inside')
     await nextTick()
     await field.setValue('Tight consolidation')
-    expect(wrapper.emitted('preview')?.at(-1)).toEqual([
+    expect(wrapper.emitted('apply')?.at(-1)).toEqual([
       {
         labels: {
           top: { text: 'Resistance', position: 'start' },

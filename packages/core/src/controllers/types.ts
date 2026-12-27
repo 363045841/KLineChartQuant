@@ -223,19 +223,6 @@ export interface DrawingDocumentPort {
     ids: ReadonlyArray<string>,
     patch: SettingsPatch,
   ): ReadonlyArray<DrawingObject>
-  /** 开始图元设置预览；预览期间实时写文档但不记历史。 */
-  beginDrawingSettingsPreview(): void
-  /** 预览期间实时应用设置 patch。 */
-  previewDrawingSettings(
-    ids: ReadonlyArray<string>,
-    patch: SettingsPatch,
-  ): ReadonlyArray<DrawingObject>
-  /** 提交预览：全部改动合并为一步历史。 */
-  commitDrawingSettingsPreview(): void
-  /** 取消预览：恢复打开前快照。 */
-  cancelDrawingSettingsPreview(): void
-  /** 当前是否处于图元设置预览事务。 */
-  isDrawingSettingsPreviewing(): boolean
   /** 移除一个已确认图元。 */
   removeDrawing(drawingId: string): boolean
   /** 原子移除一批图元。 */
@@ -654,14 +641,6 @@ export interface ChartController
     ids: ReadonlyArray<string>,
     patch: SettingsPatch,
   ): ReadonlyArray<DrawingObject>
-  beginDrawingSettingsPreview(): void
-  previewDrawingSettings(
-    ids: ReadonlyArray<string>,
-    patch: SettingsPatch,
-  ): ReadonlyArray<DrawingObject>
-  commitDrawingSettingsPreview(): void
-  cancelDrawingSettingsPreview(): void
-  isDrawingSettingsPreviewing(): boolean
   removeDrawing(drawingId: string): boolean
   removeBatch(ids: ReadonlyArray<string>): boolean
   /** 外部权威文档同步：替换并重设撤回历史基线。 */

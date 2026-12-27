@@ -67,3 +67,10 @@
   font-size: var(--klc-text-copy-12-font-size);
   color: var(--klc-color-ui-muted);
 }
+
+/* 设置项在 Navigator 详情内铺满整行背景，文字仍与详情内容安全区对齐。 */
+.navigator-detail__content [data-settings-item]:not([data-settings-item-bleed='false']) {
+  box-sizing: border-box;
+  margin-inline: calc(-1 * var(--base-modal-content-inset));
+  padding-inline: var(--base-modal-content-inset);
+}

@@ -153,6 +153,7 @@ export {
   registerBuiltinDrawingTypes,
   requireDrawingType,
 } from './shape/registry.js'
+export { DRAWING_SETTING_TAB } from './shape/settings.js'
 export type { StyleFieldSpec } from './shape/style.js'
 export {
   allStyleFields,

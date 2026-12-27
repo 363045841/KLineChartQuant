@@ -1,12 +1,15 @@
-/** 警报脚本选择弹窗：目录来自 Core、搜索过滤、选择回传与关闭请求。 */
+/** 警报脚本选择弹窗：目录来自 Core，搜索与选择走公共 Navigator 与历史层。 */
 import { createAlertCatalog } from '@363045841yyt/klinechart-core/controllers'
 import AlertScriptSelector from '@vue-src/components/alert/AlertScriptSelector.vue'
 import {
   type AlertTestContext,
   createRegisteredAlertTestContext,
 } from '@vue-src/composables/alerts/__tests__/helpers/alertTestKit.js'
+import { createMemoryNavigationHistory } from '@vue-src/features/navigation/__tests__/memoryHistory.js'
+import { createNavigationService } from '@vue-src/features/navigation/impl/createNavigationService.js'
+import { NAVIGATION_SERVICE } from '@vue-src/features/navigation/index.js'
 import { mount } from '@vue/test-utils'
-import { beforeEach, expect, it } from 'vitest'
+import { beforeEach, expect, it, onTestFinished } from 'vitest'
 
 let context: AlertTestContext
 
@@ -16,57 +19,65 @@ beforeEach(() => {
 
 const BaseModalStub = {
   props: { open: Boolean },
-  emits: ['update:open'],
-  template: '<div v-if="open"><slot name="title" /><slot name="tabs" /><slot /></div>',
+  template: '<div v-if="open"><slot /></div>',
 }
 
-/** 挂载选择器；BaseModal 只渲染插槽，避免测试依赖原生 dialog。 */
 function mountSelector(definitionId: string | null = null) {
-  return mount(AlertScriptSelector, {
-    props: { open: true, definitionId, definitions: context.definitions },
-    global: { stubs: { BaseModal: BaseModalStub } },
+  const history = createMemoryNavigationHistory()
+  const runtime = createNavigationService(history.port)
+  runtime.service.push({ kind: 'alertScriptSelector' })
+  const wrapper = mount(AlertScriptSelector, {
+    props: { definitionId, definitions: context.definitions },
+    global: {
+      stubs: { BaseModal: BaseModalStub },
+      provide: { [NAVIGATION_SERVICE]: runtime.service },
+    },
   })
+  onTestFinished(() => {
+    wrapper.unmount()
+    runtime.dispose()
+  })
+  return { wrapper, navigation: runtime.service }
 }
 
 it('lists scripts from the Core catalog and marks the current selection', () => {
   const script = createAlertCatalog(context.definitions)()[0]
   if (!script) throw new Error('Alert script fixture is missing')
 
-  const wrapper = mountSelector(script.id)
+  const { wrapper } = mountSelector(script.id)
 
-  expect(wrapper.findAll('.modal-list-entry')).toHaveLength(1)
+  expect(wrapper.findAll('.alert-script-row__main')).toHaveLength(1)
   expect(wrapper.text()).toContain(script.label)
-  expect(wrapper.find('.item-check').exists()).toBe(true)
+  expect(wrapper.find('.alert-script-row__check').exists()).toBe(true)
 })
 
-it('filters by label and explains an empty result', async () => {
-  const wrapper = mountSelector()
+it('finds scripts through the Navigator search and reports empty results', async () => {
+  const { wrapper } = mountSelector()
   const search = wrapper.get('input')
 
   await search.setValue('价格')
-  expect(wrapper.findAll('.modal-list-entry')).toHaveLength(1)
+  expect(wrapper.findAll('.navigator-results__item')).toHaveLength(1)
 
-  await search.setValue('不存在')
-  expect(wrapper.findAll('.modal-list-entry')).toHaveLength(0)
-  expect(wrapper.get('[role="status"]').text()).toContain('未找到匹配的警报脚本')
+  await search.setValue('不存在的脚本')
+  expect(wrapper.findAll('.navigator-results__item')).toHaveLength(0)
+  expect(wrapper.get('.navigator-results__empty').text()).toContain('未找到匹配的警报脚本')
 })
 
-it('emits the chosen definition and requests close', async () => {
+it('emits the chosen definition and closes the history layer', async () => {
   const script = createAlertCatalog(context.definitions)()[0]
   if (!script) throw new Error('Alert script fixture is missing')
-  const wrapper = mountSelector()
+  const { wrapper, navigation } = mountSelector()
 
-  await wrapper.get('.item-select').trigger('click')
+  await wrapper.get('.alert-script-row__main').trigger('click')
 
   expect(wrapper.emitted('select')?.[0]).toEqual([{ id: script.id, label: script.label }])
-  expect(wrapper.emitted('update:open')?.[0]).toEqual([false])
+  expect(navigation.layers.value).toEqual([])
 })
 
 it('does not select when the description trigger is clicked', async () => {
-  const wrapper = mountSelector()
+  const { wrapper } = mountSelector()
 
   await wrapper.get('.item-info-btn').trigger('click')
 
   expect(wrapper.emitted('select')).toBeUndefined()
-  expect(wrapper.emitted('update:open')).toBeUndefined()
 })

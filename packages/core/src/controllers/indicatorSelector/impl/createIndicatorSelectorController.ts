@@ -2,7 +2,7 @@
  * IndicatorSelectorController — framework-agnostic implementation.
  *
  * Extracted from src/components/IndicatorSelector.vue. This module owns the
- * state machine (catalog/active/menu/search), the derived views
+ * state machine (catalog/active/search), the derived views
  * (filteredMain/filteredSub), and the mutations (add/remove/updateParams/
  * reorder). It exposes everything as signals so React/Vue/Angular adapters
  * can bridge to their own reactivity without coupling to a framework.
@@ -84,7 +84,6 @@ export function createIndicatorSelectorController(
   // 目录由 Core 注册表投影直接提供，选择器不持有副本。
   const catalog = initial.catalog
   const active = createSignal<ReadonlyArray<ActiveIndicator>>(initial.active ?? [])
-  const menuOpen = createSignal(false)
   const searchQuery = createSignal('')
 
   // -------------------------------------------------------------------
@@ -201,17 +200,8 @@ export function createIndicatorSelectorController(
   }
 
   // -------------------------------------------------------------------
-  // Menu / search
+  // Search
   // -------------------------------------------------------------------
-  function openMenu(): void {
-    menuOpen.set(true)
-  }
-  function closeMenu(): void {
-    menuOpen.set(false)
-  }
-  function toggleMenu(): void {
-    menuOpen.set(!menuOpen.peek())
-  }
   function setSearchQuery(q: string): void {
     searchQuery.set(q)
   }
@@ -234,7 +224,6 @@ export function createIndicatorSelectorController(
   return {
     catalog,
     active: asReadonlySignal(active),
-    menuOpen: asReadonlySignal(menuOpen),
     searchQuery: asReadonlySignal(searchQuery),
     filteredMain,
     filteredSub,
@@ -242,9 +231,6 @@ export function createIndicatorSelectorController(
     remove: guard(remove, false),
     updateParams: guard(updateParams, false),
     reorder: guard(reorder, false),
-    openMenu: guard(openMenu),
-    closeMenu: guard(closeMenu),
-    toggleMenu: guard(toggleMenu),
     setSearchQuery: guard(setSearchQuery),
     isActive,
     dispose,

@@ -1,6 +1,6 @@
 /** 设置目标跳转：登记目标节点、等待异步页面渲染、滚动定位并驱动目标元素自身的一次性高亮。 */
 import { nextTick, onBeforeUnmount, provide, watch } from 'vue'
-import type { SettingsTarget } from '../types.js'
+import type { NavigatorTarget } from '@vue-src/components/common/navigation/types.js'
 import {
   SETTINGS_JUMP_HIGHLIGHT_CLASS,
   SETTINGS_TARGET_HOST,
@@ -9,7 +9,7 @@ import {
 
 export interface SettingsJumpOptions<Page extends string> {
   /** 当前设置目标；页面级目标不触发设置项定位。 */
-  readonly target: () => SettingsTarget<Page> | null
+  readonly target: () => NavigatorTarget<Page> | null
 }
 
 /**

@@ -1,4 +1,4 @@
-/** 新建警报弹窗：脚本入口打开独立选择器，选择结果写回草稿。 */
+/** 新增警报弹窗：脚本选择与商品搜索都通过统一导航 History 工作。 */
 
 import { mount } from '@vue/test-utils'
 import AlertAddDialog from '@vue-src/components/alert/AlertAddDialog.vue'
@@ -16,17 +16,11 @@ beforeEach(() => {
 })
 
 const BaseModalStub = {
-  props: {
-    open: Boolean,
-    body: String,
-    size: String,
-  },
-  emits: ['update:open'],
-  template:
-    '<div v-if="open"><slot name="title" /><slot name="tabs" /><slot /><slot name="footer-start" /><slot name="footer-end" /></div>',
+  props: { open: Boolean },
+  template: '<div v-if="open"><slot /></div>',
 }
 
-/** 品种选择器依赖行情源上下文，这里只隔离脚本入口的接线。 */
+/** 品种选择器只验证表单接线，不渲染其弹窗。 */
 const SymbolSelectorStub = {
   name: 'SymbolSelector',
   props: [
@@ -43,7 +37,7 @@ const SymbolSelectorStub = {
   template: '<div class="symbol-selector-stub" />',
 }
 
-/** 挂载新建弹窗；只保留与脚本选择相关的真实组件。 */
+/** 新增警报表单只需要验证脚本选择与字段接线。 */
 function mountDialog() {
   return mount(AlertAddDialog, {
     props: {
@@ -66,12 +60,12 @@ it('opens the script picker and writes the chosen script into the draft', async 
   expect(trigger.text()).toContain('选择脚本')
 
   await trigger.trigger('click')
-  const row = wrapper.find('.modal-list-entry .item-select')
+  const row = wrapper.find('.alert-script-row__main')
   expect(row.exists()).toBe(true)
 
   await row.trigger('click')
   expect(trigger.text()).toContain(context.scriptDefinition().label)
-  expect(wrapper.find('.modal-list-entry').exists()).toBe(false)
+  expect(wrapper.find('.alert-script-row__main').exists()).toBe(false)
 })
 
 it('renders the symbol entry as a form field', () => {

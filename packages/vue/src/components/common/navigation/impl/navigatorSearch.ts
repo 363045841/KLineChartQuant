@@ -1,11 +1,5 @@
-/** 设置搜索：只对目录中的页面与设置项做本地确定性匹配。 */
-import type { SettingsGroup, SettingsItemDescriptor, SettingsPageDescriptor } from '../types.js'
-
-export interface SettingsSearchResult<Page extends string = string> {
-  readonly group: SettingsGroup<Page>
-  readonly page: SettingsPageDescriptor<Page>
-  readonly item?: SettingsItemDescriptor
-}
+/** Navigator 搜索：页面与条目共用同一份排序、路径和键值计算。 */
+import type { NavigatorGroup, NavigatorSearchResult } from '../types.js'
 
 interface QueryParts {
   readonly tokens: readonly string[]
@@ -23,13 +17,7 @@ function queryParts(query: string): QueryParts | null {
   return { tokens, compact: compact(query) }
 }
 
-/**
- * 计算标签匹配等级：完全匹配、前缀匹配、包含匹配。
- *
- * @param label 待匹配标签
- * @param parts 查询分词与紧凑查询
- * @returns 匹配等级；不匹配时为 null
- */
+/** 计算标签与查询的匹配等级：完全匹配、前缀匹配、包含匹配。 */
 function labelMatch(label: string, parts: QueryParts): number | null {
   const value = compact(label)
   if (!parts.tokens.every((token) => value.includes(token))) return null
@@ -38,58 +26,32 @@ function labelMatch(label: string, parts: QueryParts): number | null {
   return 2
 }
 
-/**
- * 判断查询词是否全部出现在关键词集合中。
- *
- * @param keywords 关键词集合
- * @param parts 查询分词与紧凑查询
- * @returns 是否匹配
- */
+/** 判断查询词是否全部包含在关键词中。 */
 function keywordsMatch(keywords: readonly string[] | undefined, parts: QueryParts): boolean {
   if (!keywords?.length) return false
   const value = compact(keywords.join(' '))
   return parts.tokens.every((token) => value.includes(token))
 }
 
-/**
- * 返回搜索结果的唯一渲染键。
- *
- * @param result 搜索结果
- * @returns 页面与可选设置项组成的稳定键
- */
-export function settingsSearchResultKey<Page extends string>(
-  result: SettingsSearchResult<Page>,
-): string {
+/** 搜索结果在列表中的稳定键。 */
+export function navigatorSearchResultKey(result: NavigatorSearchResult): string {
   return result.item ? `${result.page.id}:${result.item.id}` : result.page.id
 }
 
-/**
- * 返回搜索结果的分组与页面路径文案。
- *
- * @param result 搜索结果
- * @returns 分组路径；设置项结果再带页面路径
- */
-export function settingsSearchResultPath<Page extends string>(
-  result: SettingsSearchResult<Page>,
-): string {
+/** 搜索结果路径：分组 / 页面，不拼接条目以保持结果行简洁。 */
+export function navigatorSearchResultPath(result: NavigatorSearchResult): string {
   return result.item ? `${result.group.label} / ${result.page.label}` : result.group.label
 }
 
-/**
- * 在设置目录中搜索页面与设置项。
- *
- * @param groups 当前宿主可用的设置分组
- * @param query 用户输入
- * @returns 按相关度与目录顺序排列的结果
- */
-export function searchSettings<Page extends string>(
-  groups: readonly SettingsGroup<Page>[],
+/** 在完整 Navigator 目录上执行搜索并按得分与声明顺序排序。 */
+export function searchNavigator(
+  groups: readonly NavigatorGroup[],
   query: string,
-): SettingsSearchResult<Page>[] {
+): NavigatorSearchResult[] {
   const parts = queryParts(query)
   if (!parts) return []
 
-  const matches: Array<SettingsSearchResult<Page> & { score: number; order: number }> = []
+  const matches: Array<NavigatorSearchResult & { score: number; order: number }> = []
   let order = 0
   for (const group of groups) {
     for (const page of group.pages) {

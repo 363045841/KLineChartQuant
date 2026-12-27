@@ -20,7 +20,6 @@
 
 <script setup lang="ts">
   import '@vue-src/components/common/navigation/navigator-group.css'
-  import '@vue-src/components/settings/impl/settings-page.css'
 
   import BaseModal from './BaseModal.vue'
   import ModalScrollArea from './ModalScrollArea.vue'
@@ -41,7 +40,6 @@
     --navigator-item-block-size: var(--klc-density-touch);
     --navigator-item-font-size: var(--klc-text-14-font-size);
     --navigator-item-line-height: var(--klc-text-14-line-height);
-    --settings-group-title-inset: var(--klc-space-12);
 
     display: flex;
     flex: 0 1 auto;
@@ -79,11 +77,11 @@
     block-size: calc(var(--klc-space-16) + var(--klc-space-2));
   }
 
-  .modal-sheet__body :deep(.settings-group-title) {
+  .modal-sheet__body :deep(.navigator-group__title) {
     padding-block-start: var(--klc-space-8);
   }
 
-  .modal-sheet__body :deep(.navigator-group:first-child .settings-group-title) {
+  .modal-sheet__body :deep(.navigator-group:first-child .navigator-group__title) {
     padding-block-start: var(--klc-space-4);
   }
 

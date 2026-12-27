@@ -2,6 +2,7 @@
 import { COLOR_PRESET_ITEMS, THEME_PRESETS } from '@363045841yyt/klinechart-core'
 import { type ChartSettings, DEFAULT_SETTINGS } from '@363045841yyt/klinechart-core/config'
 import type { AgentCopy } from '@vue-src/features/agent/agent-copy/impl/agent-copy.js'
+import type { NavigatorGroup, NavigatorItemDescriptor } from '@vue-src/components/common/navigation/types.js'
 import {
   IconBrain,
   IconCache,
@@ -21,8 +22,6 @@ import type {
   AgentSettingsGroup,
   AgentSettingsPageId,
   ChartSettingsPage,
-  SettingsGroup,
-  SettingsItemDescriptor,
   SettingsPageId,
 } from '../types.js'
 import { resolveChartSettingsFieldGroups } from './chartSettingsManifest.js'
@@ -32,7 +31,7 @@ export const COLOR_THEME_ITEM = {
   id: 'theme',
   label: '主题',
   keywords: ['浅色', '深色', '明暗', '主题'],
-} as const satisfies SettingsItemDescriptor
+} as const satisfies NavigatorItemDescriptor
 
 const themeSetting = DEFAULT_SETTINGS.find((setting) => setting.path === 'theme')
 if (!themeSetting) throw new Error('Missing theme setting declaration')
@@ -55,14 +54,14 @@ export const THEME_MODE_ITEM = {
     'auto',
     'system',
   ],
-} as const satisfies SettingsItemDescriptor
+} as const satisfies NavigatorItemDescriptor
 
 /** 缓存页的当前用量行；与容量字段共同构成缓存页的可定位设置项。 */
 export const CACHE_USAGE_ITEM = {
   id: 'usage',
   label: '当前用量',
   keywords: ['缓存用量', '清理缓存', 'cache'],
-} as const satisfies SettingsItemDescriptor
+} as const satisfies NavigatorItemDescriptor
 
 /** Agent 界面页静态设置项的稳定 ID；标签由 AgentCopy 提供。 */
 export const AGENT_INTERFACE_ITEM_IDS = {
@@ -79,7 +78,7 @@ export const ABOUT_SETTING_ITEMS = {
     label: '开源致谢',
     keywords: ['credits', 'license', '许可证', '第三方'],
   },
-} as const satisfies Record<string, SettingsItemDescriptor>
+} as const satisfies Record<string, NavigatorItemDescriptor>
 
 /**
  * 判断页面 ID 是否属于 Agent 设置页。
@@ -164,7 +163,7 @@ export function agentSettingsGroups(text: AgentCopy): readonly AgentSettingsGrou
 function chartPageItems(
   page: ChartSettingsPage,
   settings: ChartSettings,
-): SettingsItemDescriptor[] {
+): NavigatorItemDescriptor[] {
   return resolveChartSettingsFieldGroups(page, settings).flatMap((group) =>
     group.fields.map((field) => ({
       id: field.path,
@@ -174,7 +173,7 @@ function chartPageItems(
   )
 }
 
-function marketGroup(settings: ChartSettings): SettingsGroup<SettingsPageId> {
+function marketGroup(settings: ChartSettings): NavigatorGroup<SettingsPageId> {
   return {
     id: 'market',
     label: '行情',
@@ -197,7 +196,7 @@ function marketGroup(settings: ChartSettings): SettingsGroup<SettingsPageId> {
   }
 }
 
-function chartGroup(settings: ChartSettings): SettingsGroup<SettingsPageId> {
+function chartGroup(settings: ChartSettings): NavigatorGroup<SettingsPageId> {
   return {
     id: 'chart',
     label: '图表',
@@ -227,7 +226,7 @@ function chartGroup(settings: ChartSettings): SettingsGroup<SettingsPageId> {
   }
 }
 
-const appearanceGroup: SettingsGroup<SettingsPageId> = {
+const appearanceGroup: NavigatorGroup<SettingsPageId> = {
   id: 'appearance',
   label: '外观',
   pages: [
@@ -262,7 +261,7 @@ const appearanceGroup: SettingsGroup<SettingsPageId> = {
   ],
 }
 
-function experimentGroup(settings: ChartSettings): SettingsGroup<SettingsPageId> {
+function experimentGroup(settings: ChartSettings): NavigatorGroup<SettingsPageId> {
   return {
     id: 'experiment',
     label: '实验',
@@ -278,7 +277,7 @@ function experimentGroup(settings: ChartSettings): SettingsGroup<SettingsPageId>
   }
 }
 
-const aboutGroup: SettingsGroup<SettingsPageId> = {
+const aboutGroup: NavigatorGroup<SettingsPageId> = {
   id: 'about',
   label: '关于',
   pages: [
@@ -301,8 +300,8 @@ const aboutGroup: SettingsGroup<SettingsPageId> = {
 export function createSettingsGroups(options: {
   readonly chart?: ChartSettings
   readonly agentGroups?: readonly AgentSettingsGroup[]
-}): readonly SettingsGroup<SettingsPageId>[] {
-  const groups: SettingsGroup<SettingsPageId>[] = []
+}): readonly NavigatorGroup<SettingsPageId>[] {
+  const groups: NavigatorGroup<SettingsPageId>[] = []
   if (options.chart) groups.push(marketGroup(options.chart), chartGroup(options.chart))
   if (options.agentGroups) groups.push(...options.agentGroups)
   if (options.chart) groups.push(appearanceGroup, experimentGroup(options.chart))
