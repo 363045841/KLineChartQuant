@@ -16,18 +16,6 @@
   min-inline-size: 0;
 }
 
-/* 设置弹窗高度由页面比例决定，与当前页设置项数量无关。 */
-.settings-dialog {
-  block-size: var(--settings-dialog-block-size);
-}
-
-/* 内容区拉满滚动视口，让整页状态可以占满剩余高度并居中。 */
-.settings-dialog__content {
-  display: flex;
-  flex-direction: column;
-  min-block-size: 100%;
-}
-
 /* 页面包含整页状态时撑满详情区，让状态占据搜索栏等前置内容后的剩余空间。 */
 .settings-page:has(> .settings-page-state) {
   display: flex;
@@ -57,7 +45,7 @@
   overflow-wrap: anywhere;
 }
 
-.settings-page-state[role='alert'] .settings-page-state__message {
+.settings-page-state[role="alert"] .settings-page-state__message {
   color: var(--klc-color-ui-danger-text);
 }
 
@@ -74,13 +62,6 @@
   border-radius: var(--klc-radius-sm);
   outline: 2px solid var(--klc-color-ui-focus);
   outline-offset: 2px;
-}
-
-/* 设置窗口中的行级目标横向铺满详情区，内容通过等量内边距保持原对齐。 */
-.settings-dialog__content [data-settings-item]:not([data-settings-item-bleed="false"]) {
-  box-sizing: border-box;
-  margin-inline: calc(-1 * var(--base-modal-content-inset));
-  padding-inline: var(--base-modal-content-inset);
 }
 
 .settings-group {

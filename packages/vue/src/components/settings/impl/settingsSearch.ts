@@ -52,6 +52,30 @@ function keywordsMatch(keywords: readonly string[] | undefined, parts: QueryPart
 }
 
 /**
+ * 返回搜索结果的唯一渲染键。
+ *
+ * @param result 搜索结果
+ * @returns 页面与可选设置项组成的稳定键
+ */
+export function settingsSearchResultKey<Page extends string>(
+  result: SettingsSearchResult<Page>,
+): string {
+  return result.item ? `${result.page.id}:${result.item.id}` : result.page.id
+}
+
+/**
+ * 返回搜索结果的分组与页面路径文案。
+ *
+ * @param result 搜索结果
+ * @returns 分组路径；设置项结果再带页面路径
+ */
+export function settingsSearchResultPath<Page extends string>(
+  result: SettingsSearchResult<Page>,
+): string {
+  return result.item ? `${result.group.label} / ${result.page.label}` : result.group.label
+}
+
+/**
  * 在设置目录中搜索页面与设置项。
  *
  * @param groups 当前宿主可用的设置分组

@@ -1,14 +1,13 @@
 /** 浮层滚动条：原生容器负责滚动，滑块仅在滚动或拖动期间显示。 */
-import { computed, onMounted, onScopeDispose, type Ref, ref, watch } from 'vue'
+import { computed, onMounted, onScopeDispose, type Ref, ref } from 'vue'
+import { SCROLLBAR_HIDE_DELAY_MS } from './scrollbarAutoHide.js'
 
-const HIDE_DELAY_MS = 700
 const MIN_THUMB_HEIGHT = 24
 
 /** 根据容器实际滚动位置派生滑块，并处理拖动和延迟隐藏。 */
 export function useOverlayScrollbar(
   viewport: Ref<HTMLElement | null>,
   content: Readonly<Ref<HTMLElement | null>>,
-  persistent: () => boolean,
 ) {
   const visible = ref(false)
   const thumbHeight = ref(0)
@@ -26,14 +25,14 @@ export function useOverlayScrollbar(
   /** 停止滚动后隐藏滑块，拖动期间始终保持可见。 */
   function scheduleHide(): void {
     clearTimeout(hideTimer)
-    if (!dragging && !persistent()) {
+    if (!dragging) {
       hideTimer = setTimeout(() => {
         visible.value = false
-      }, HIDE_DELAY_MS)
+      }, SCROLLBAR_HIDE_DELAY_MS)
     }
   }
 
-  /** 内容或容器变化时更新滑块，常驻模式无需先滚动即可显示溢出状态。 */
+  /** 内容或容器变化时更新滑块几何；滑块可见性只由滚动或拖动触发。 */
   function updateGeometry(): boolean {
     const element = viewport.value
     if (!element) return false
@@ -48,7 +47,6 @@ export function useOverlayScrollbar(
       Math.max(MIN_THUMB_HEIGHT, clientHeight ** 2 / scrollHeight),
     )
     thumbTop.value = ((clientHeight - thumbHeight.value) * scrollTop) / range
-    if (persistent()) visible.value = true
     return true
   }
 
@@ -93,11 +91,6 @@ export function useOverlayScrollbar(
     observer = new ResizeObserver(updateGeometry)
     if (viewport.value) observer.observe(viewport.value)
     if (content.value) observer.observe(content.value)
-  })
-  watch(persistent, () => {
-    clearTimeout(hideTimer)
-    updateGeometry()
-    if (!persistent()) scheduleHide()
   })
   onScopeDispose(() => {
     clearTimeout(hideTimer)

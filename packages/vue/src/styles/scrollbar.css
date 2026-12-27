@@ -1,7 +1,11 @@
-/* 统一应用内可滚动区域的滚动条外观。 */
+/* 统一应用内原生滚动条外观：静息时滑块透明，滚动期间由 auto-hide 控制器标记显示。 */
 @supports (scrollbar-color: auto) {
   * {
     scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+  }
+
+  *.klc-scrollbar-active {
     scrollbar-color: color-mix(in srgb, var(--klc-color-axis-text) 72%, transparent) transparent;
   }
 }
@@ -36,11 +40,16 @@
   *::-webkit-scrollbar-thumb {
     border: 2px solid transparent;
     border-radius: 999px;
+    background: transparent;
+    background-clip: padding-box;
+  }
+
+  *.klc-scrollbar-active::-webkit-scrollbar-thumb {
     background: color-mix(in srgb, var(--klc-color-axis-text) 72%, transparent);
     background-clip: padding-box;
   }
 
-  *::-webkit-scrollbar-thumb:hover {
+  *.klc-scrollbar-active::-webkit-scrollbar-thumb:hover {
     background: var(--klc-color-axis-text);
   }
 }

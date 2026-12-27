@@ -22,6 +22,7 @@ import {
   createIndicatorSelectorController,
 } from '@363045841yyt/klinechart-core'
 import { KlineChart } from '@vue-src/components/index.js'
+import { installScrollbarAutoHide } from '@vue-src/composables/ui/scrollbarAutoHide.js'
 import { type ComputedRef, onBeforeUnmount, onScopeDispose, type Ref, shallowRef, watch } from 'vue'
 import KlineWorkbench from './workbench/KlineWorkbench.vue'
 import './styles/theme-scheme.css'
@@ -30,6 +31,8 @@ import './styles/typography.css'
 import './styles/scrollbar.css'
 import './styles/motion.css'
 import './styles/interaction.css'
+
+installScrollbarAutoHide()
 
 // 对象树与渲染对象是同一组的公开契约，从产品入口一并导出，避免消费方到处找。
 export type {
@@ -93,8 +96,8 @@ export type {
   SourceCapabilities,
   StreamEvent,
   StreamFrame,
-  StreamRegistry,
   StreamPhase,
+  StreamRegistry,
   StreamSubscription,
 } from '@363045841yyt/klinechart-core/market-data'
 export {
@@ -184,8 +187,8 @@ export { createPersistedMarketDataHost } from '@vue-src/features/market/impl/per
 export type { PersistedMarketDataHost } from '@vue-src/features/market/types.js'
 export { default as AlertNotificationStack } from './components/alert/AlertNotificationStack.vue'
 export {
-  provideBrowserAppRuntime,
   type BrowserAppRuntimeOptions,
+  provideBrowserAppRuntime,
 } from './composables/runtime/useAppRuntime.js'
 export {
   createSidePanelSideStorage,

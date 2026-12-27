@@ -52,7 +52,7 @@
         </BaseTooltip>
       </div>
     </div>
-    <OverlayScrollArea persistent v-bind="panelAttrs" ref="scrollArea" tabindex="0" class="script-output__content" :class="{ 'is-collapsed': !expanded }" :inert="!expanded" :style="{ height: expanded ? `${height}px` : '0px' }" @scroll="onScroll" @transitionend="onPanelTransitionEnd">
+    <OverlayScrollArea v-bind="panelAttrs" ref="scrollArea" focus-label="输出与问题" class="script-output__content" :class="{ 'is-collapsed': !expanded }" :inert="!expanded" :style="{ height: expanded ? `${height}px` : '0px' }" @scroll="onScroll" @transitionend="onPanelTransitionEnd">
       <template v-if="activePanel === 'output'">
       <BaseEmptyState v-if="!logs.length" size="compact">暂无输出</BaseEmptyState>
       <ScriptOutputEntry

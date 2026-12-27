@@ -227,7 +227,6 @@
     /* 时间线只有纵向滚动；横向溢出由内容自己换行或内部滚动处理。 */
     overflow-x: hidden;
     background: var(--klc-color-ui-surround-background);
-    scrollbar-gutter: stable;
   }
 
   /* 单列零最小宽度：任何行都无法靠内容宽度撑开列。 */

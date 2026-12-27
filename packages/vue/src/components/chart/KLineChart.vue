@@ -436,11 +436,9 @@
       @close="replacementPaneId = null"
     />
     <ApplicationSettings
-      v-if="!sharedSettings"
+      v-if="!hasSharedSettings"
       :controller="controller"
       :initial-settings="settings"
-      :target="settingsTarget"
-      @navigate="openSettings"
     >
       <template v-if="slots['source-management']" #source-management>
         <slot name="source-management" />
@@ -575,9 +573,10 @@
   import IndicatorSelector from '@vue-src/components/indicator/IndicatorSelector.vue'
   import ApplicationSettings from '@vue-src/components/settings/impl/ApplicationSettings.vue'
   import {
+    openSettingsTarget,
+    provideSettingsNavigation,
     SETTINGS_NAVIGATION,
-    useSettingsNavigation,
-  } from '@vue-src/components/settings/impl/useSettingsNavigation.js'
+  } from '@vue-src/components/settings/navigation/impl/useSettingsNavigation.js'
   import type { SettingsPageId, SettingsTarget } from '@vue-src/components/settings/types.js'
   import CanvasToolbarStack from './CanvasToolbarStack.vue'
 
@@ -1024,12 +1023,12 @@
   // ── Browser fullscreen ──
   const isFullscreen = ref(false)
   const sharedSettings = inject(SETTINGS_NAVIGATION, null)
-  const { target: settingsTarget, openSettings: navigateSettings } =
-    sharedSettings ?? useSettingsNavigation()
+  const hasSharedSettings = sharedSettings !== null
+  const settingsNavigation = sharedSettings ?? provideSettingsNavigation()
 
   /** 打开统一设置目标；显式公共契约类型避免声明产物泄漏内部 composable 推断类型。 */
   function openSettings(next?: SettingsTarget<SettingsPageId> | null): void {
-    navigateSettings(next)
+    openSettingsTarget(settingsNavigation, next)
   }
 
   const paletteOpen = ref(false)

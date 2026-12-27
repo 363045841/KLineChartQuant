@@ -20,6 +20,7 @@
         'base-modal--draggable': draggable,
         'base-modal--dragging': dragging,
         'base-modal--resizing': resizing,
+        'base-modal--fullscreen': presentation === 'fullscreen',
       }"
       :style="[modalStyle, dragStyle]"
       :aria-labelledby="labelledBy"
@@ -133,6 +134,8 @@
       body?: 'scroll' | 'form' | 'list' | 'fixed-form'
       /** locked 禁止用户触发关闭，explicit 保留关闭按钮与 Escape。 */
       dismiss?: 'auto' | 'explicit' | 'locked'
+      /** dialog 为居中浮层，fullscreen 为铺满视口的无圆角表面。 */
+      presentation?: 'dialog' | 'fullscreen'
       /** 无标题时的可访问名称。 */
       ariaLabel?: string
       /** 关闭按钮的可访问名称。 */
@@ -145,6 +148,7 @@
       minWidth: '',
       body: 'scroll',
       dismiss: 'auto',
+      presentation: 'dialog',
       ariaLabel: '',
       closeLabel: '关闭',
     },
@@ -193,13 +197,16 @@
   /** 弹窗与视口之间保留的间距；所有弹窗统一，不再逐弹窗覆盖。 */
   const OVERLAY_PADDING = 'var(--klc-space-24, 24px)'
 
-  const modalStyle = computed(() => ({
-    '--base-modal-width': resolvedWidth.value,
-    minWidth: props.minWidth
-      ? `min(${props.minWidth}, calc(100vw - ${OVERLAY_PADDING} - ${OVERLAY_PADDING}))`
-      : undefined,
-    maxWidth: `calc(100vw - ${OVERLAY_PADDING} - ${OVERLAY_PADDING})`,
-  }))
+  const modalStyle = computed(() => {
+    if (props.presentation === 'fullscreen') return {}
+    return {
+      '--base-modal-width': resolvedWidth.value,
+      minWidth: props.minWidth
+        ? `min(${props.minWidth}, calc(100vw - ${OVERLAY_PADDING} - ${OVERLAY_PADDING}))`
+        : undefined,
+      maxWidth: `calc(100vw - ${OVERLAY_PADDING} - ${OVERLAY_PADDING})`,
+    }
+  })
 
   async function openDialog(): Promise<void> {
     const active = document.activeElement
@@ -517,5 +524,18 @@
       width: 100%;
       max-height: calc(100dvh - var(--klc-space-24, 24px));
     }
+  }
+
+  /* 全屏表面由宿主决定何时启用，覆盖所有居中浮层尺寸约束。 */
+  .base-modal--fullscreen {
+    inset: 0;
+    width: 100dvw;
+    height: 100dvh;
+    min-width: 0;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    border-radius: 0;
+    box-shadow: none;
   }
 </style>

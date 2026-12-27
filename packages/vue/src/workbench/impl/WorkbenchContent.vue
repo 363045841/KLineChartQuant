@@ -7,7 +7,7 @@
     :width-storage="widthStorage"
     :side-storage="sideStorage"
     :rail-footer="railFooter"
-    @rail-footer="openSettings({ page: 'main' })"
+    @rail-footer="openSettings()"
   >
     <template #chart>
       <div v-if="market.error.value" class="kline-workbench__market-error" role="alert">
@@ -50,7 +50,7 @@
       <ObjectTreePanel :controller="controller" />
     </template>
   </SidePanelShell>
-  <ApplicationSettings :controller="controller" :initial-settings="chart?.settings" :target="settingsTarget" @navigate="openSettings">
+  <ApplicationSettings :controller="controller" :initial-settings="chart?.settings">
     <template v-if="$slots['source-management']" #source-management><slot name="source-management" /></template>
   </ApplicationSettings>
 </template>
@@ -60,7 +60,11 @@
   import AlertPanel from '@vue-src/components/alert/AlertPanel.vue'
   import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import ApplicationSettings from '@vue-src/components/settings/impl/ApplicationSettings.vue'
-  import { provideSettingsNavigation } from '@vue-src/components/settings/impl/useSettingsNavigation.js'
+  import {
+    openSettingsTarget,
+    provideSettingsNavigation,
+  } from '@vue-src/components/settings/navigation/impl/useSettingsNavigation.js'
+  import type { SettingsPageId, SettingsTarget } from '@vue-src/components/settings/types.js'
   import { provideMarketDataContext } from '@vue-src/composables/market/useMarketDataContext.js'
   import {
     IconBookmark24,
@@ -120,7 +124,12 @@
   const initialPanel = props.agent && props.initialAgentPanelOpen ? AGENT_PANEL_ID : null
 
   const controller = shallowRef<ChartController | null>(null)
-  const { target: settingsTarget, openSettings } = provideSettingsNavigation()
+  const settingsNavigation = provideSettingsNavigation()
+
+  /** 工作台设置入口遵循公共目标语义：省略打开根屏，null 关闭，传目标直接打开详情。 */
+  function openSettings(target?: SettingsTarget<SettingsPageId> | null): void {
+    openSettingsTarget(settingsNavigation, target)
+  }
   if (props.agent)
     provideWorkbenchAgentSettings(
       () => controller.value,

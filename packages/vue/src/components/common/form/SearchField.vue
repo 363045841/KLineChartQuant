@@ -79,15 +79,15 @@
 
 <style scoped>
   .search-field {
-    /* 高度契约：变体只覆盖 --search-field-height，调用方不写 height。
+    /* 高度契约：调用方可通过继承 --search-field-height 覆盖，变体只声明私有默认值。
        伸缩与宽度属于所在布局，由调用方决定，组件不自带 flex。 */
-    --search-field-height: var(--klc-density-default, 32px);
+    --_search-field-default-height: var(--klc-density-default, 32px);
     box-sizing: border-box;
     display: flex;
     min-width: 0;
     align-items: center;
     gap: 6px;
-    height: var(--search-field-height);
+    height: var(--search-field-height, var(--_search-field-default-height));
     padding: 0 var(--klc-space-12, 12px);
     border: 1px solid var(--search-field-border-color, var(--klc-color-ui-border));
     border-radius: var(--klc-radius-sm, 6px);
@@ -96,7 +96,7 @@
 
   /* 弹窗头部内嵌：去掉独立框与底色，铺满整行；横向内边距跟随弹窗内容左缘。 */
   .search-field--flush {
-    --search-field-height: 42px;
+    --_search-field-default-height: 42px;
     padding: 0 var(--search-field-inset, var(--klc-space-12, 12px));
     border: 0;
     border-radius: 0;
@@ -105,7 +105,7 @@
 
   /* 面板内嵌的紧凑搜索：24 行高 + 上下各 2 的余量，与 BaseButton md(28px) 同高。 */
   .search-field--compact {
-    --search-field-height: calc(
+    --_search-field-default-height: calc(
       var(--klc-density-compact, 24px) + var(--klc-space-4, 4px)
     );
     gap: var(--klc-space-4, 4px);

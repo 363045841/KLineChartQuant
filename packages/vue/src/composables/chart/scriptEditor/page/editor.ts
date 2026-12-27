@@ -12,7 +12,10 @@ import {
 import '@vue-src/styles/fonts.css'
 import '@vue-src/styles/typography.css'
 import '../../../../styles/scrollbar.css'
+import { installScrollbarAutoHide } from '@vue-src/composables/ui/scrollbarAutoHide.js'
 import { createApp, defineComponent, h } from 'vue'
+
+installScrollbarAutoHide()
 
 /** 只接受能打开本窗口的父页面通过专属通道发来的草稿，不通过全局 message 广播。 */
 function connect(event: MessageEvent<DetachedEditorConnection>): void {

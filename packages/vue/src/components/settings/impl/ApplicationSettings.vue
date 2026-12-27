@@ -1,12 +1,13 @@
 <!-- 图表与工作台的设置宿主，统一组合行情、Agent、外观、关于和图表子页。 -->
 <template>
   <SettingsDialog
-    :target="target"
     :groups="groups"
+    :default-page="DEFAULT_PAGE"
     title="设置"
+    back-label="返回"
+    close-label="关闭"
     search-placeholder="搜索设置"
     search-empty-label="无匹配结果"
-    @update:target="emit('navigate', $event)"
   >
     <template #default="{ page: active }">
       <MarketConnectionsSettings v-if="active === 'connections'">
@@ -66,7 +67,8 @@
   import { getAgentCopy } from '@vue-src/features/agent/agent-copy/index.js'
   import { AGENT_SETTINGS } from '@vue-src/features/agent/workspace/impl/useAgentSettings.js'
   import { computed, defineAsyncComponent, inject, toRef } from 'vue'
-  import type { SettingsTarget } from '../types.js'
+  import { injectSettingsNavigation } from '../navigation/impl/useSettingsNavigation.js'
+  import type { AgentSettingsPageId, SettingsPageId } from '../types.js'
   import './settings-page.css'
   import AboutSettings from './AboutSettings.vue'
   import ChartColorSettings from './ChartColorSettings.vue'
@@ -75,7 +77,6 @@
   import SettingsDialog from './SettingsDialog.vue'
   import SettingsFieldRow from './SettingsFieldRow.vue'
   import SettingsRow from './SettingsRow.vue'
-  import type { AgentSettingsPageId, SettingsPageId } from '../types.js'
   import {
     agentSettingsGroups,
     CACHE_USAGE_ITEM,
@@ -84,14 +85,21 @@
   } from './settingsCatalog.js'
   import { useChartSettingsPages } from './useChartSettingsPages.js'
 
+  /** 宽屏 Navigator 根屏展示的默认设置页。 */
+  const DEFAULT_PAGE: SettingsPageId = 'main'
+
   const props = defineProps<{
     controller: ChartController | null
     initialSettings?: ChartSettings
-    target: SettingsTarget<SettingsPageId> | null
   }>()
-  const emit = defineEmits<{ navigate: [target: SettingsTarget<SettingsPageId> | null] }>()
+  const navigation = injectSettingsNavigation()
   const agent = inject(AGENT_SETTINGS, null)
-  const activePage = computed(() => props.target?.page ?? null)
+  const activePage = computed<SettingsPageId | null>(() => {
+    const route = navigation.route.value
+    if (route.kind === 'detail') return route.target.page
+    if (route.kind === 'navigator') return DEFAULT_PAGE
+    return null
+  })
   const activeAgentPage = computed<AgentSettingsPageId | null>(() => {
     const page = activePage.value
     return agent && isAgentSettingsPageId(page) ? page : null

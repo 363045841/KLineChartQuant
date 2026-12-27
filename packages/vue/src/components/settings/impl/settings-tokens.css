@@ -7,7 +7,6 @@
   --settings-stack-gap: var(--klc-space-8);
   --settings-row-block-size: var(--klc-density-default);
   --settings-label-inline-size: calc(var(--klc-space-80) + var(--klc-space-40));
-  --settings-control-slot-inline-size: calc(var(--klc-space-160) + var(--klc-space-40));
   --settings-inline-input-inline-size: var(--klc-space-80);
   --settings-list-identity-basis: var(--klc-space-160);
   --settings-group-title-inset: 0;
@@ -17,10 +16,16 @@
     var(--klc-space-40) +
     var(--klc-space-4)
   );
-  --settings-dialog-compact-nav-min-inline-size: calc(var(--klc-space-80) + var(--klc-space-4));
-  --settings-dialog-compact-nav-max-inline-size: calc(
-    var(--klc-space-160) -
-    var(--klc-space-8) -
-    var(--klc-space-2)
-  );
+}
+
+/*
+ * 独立页面与列表需要默认控件槽位；设置弹窗内由壳根节点统一下发，
+ * 页面层不再二次声明，避免覆盖 compact 的继承值。
+ */
+:where(
+  .settings-scope,
+  .settings-page:not(.settings-scope *),
+  .settings-list:not(.settings-scope *)
+) {
+  --settings-control-slot-inline-size: calc(var(--klc-space-160) + var(--klc-space-40));
 }

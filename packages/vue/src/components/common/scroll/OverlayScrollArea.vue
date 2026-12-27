@@ -5,7 +5,14 @@
 -->
 <template>
   <div class="overlay-scroll-area">
-    <div ref="viewport" class="overlay-scroll-area__viewport" @scroll.passive="onScroll(); emit('scroll', $event)">
+    <div
+      ref="viewport"
+      class="overlay-scroll-area__viewport"
+      :tabindex="focusLabel ? 0 : undefined"
+      :role="focusLabel ? 'group' : undefined"
+      :aria-label="focusLabel || undefined"
+      @scroll.passive="onScroll(); emit('scroll', $event)"
+    >
       <div ref="content" class="overlay-scroll-area__content"><slot /></div>
     </div>
     <div class="overlay-scroll-area__rail" aria-hidden="true">
@@ -29,12 +36,18 @@
 
   const viewport = useTemplateRef<HTMLElement>('viewport')
   const content = useTemplateRef<HTMLElement>('content')
-  const props = withDefaults(defineProps<{ persistent?: boolean }>(), { persistent: false })
+  const props = withDefaults(
+    defineProps<{
+      /** 可聚焦滚动区域的可访问名称；提供时真正滚动的视口可被键盘聚焦。 */
+      focusLabel?: string
+    }>(),
+    { focusLabel: '' },
+  )
   const emit = defineEmits<{ scroll: [event: Event] }>()
   // 消费方可跟随输出滚动；滚动位置仍由内部原生 viewport 唯一持有。
   defineExpose({ viewport })
   const { visible, thumbStyle, onScroll, onPointerDown, onPointerMove, onPointerEnd } =
-    useOverlayScrollbar(viewport, content, () => props.persistent)
+    useOverlayScrollbar(viewport, content)
 </script>
 
 <style scoped>
@@ -59,6 +72,7 @@
 
   .overlay-scroll-area__content {
     display: flow-root;
+    min-block-size: 100%;
   }
 
   .overlay-scroll-area__rail {

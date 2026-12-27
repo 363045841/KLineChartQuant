@@ -11,17 +11,6 @@
   margin: 0;
 }
 
-.compare-list::-webkit-scrollbar,
-.symbol-list::-webkit-scrollbar {
-  width: 6px;
-}
-
-.compare-list::-webkit-scrollbar-thumb,
-.symbol-list::-webkit-scrollbar-thumb {
-  background: var(--klc-color-ui-border);
-  border-radius: 999px;
-}
-
 .compare-list__empty,
 .symbol-list__empty {
   display: flex;

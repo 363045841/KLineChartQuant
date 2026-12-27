@@ -82,13 +82,14 @@
     <p class="sr-only" aria-live="polite" aria-atomic="true">{{ liveAnnouncement }}</p>
 
     <SettingsDialog
-      v-if="!sharedNavigation"
-      :target="target"
+      v-if="ownsSettingsDialog"
       :groups="settingsGroups"
+      default-page="agent-provider"
       :title="text.settings"
+      :back-label="text.settingsBack"
+      :close-label="text.settingsClose"
       :search-placeholder="text.settingsSearchPlaceholder"
       :search-empty-label="text.noSettingsMatch"
-      @update:target="openSettings"
     >
       <template #default="{ page }">
         <AboutSettings v-if="page === 'about'" />
@@ -108,11 +109,11 @@
     createSettingsGroups,
     isAgentSettingsPageId,
   } from '@vue-src/components/settings/impl/settingsCatalog.js'
-  import type { AgentSettingsPageId } from '@vue-src/components/settings/types.js'
   import {
+    provideSettingsNavigation,
     SETTINGS_NAVIGATION,
-    useSettingsNavigation,
-  } from '@vue-src/components/settings/impl/useSettingsNavigation.js'
+  } from '@vue-src/components/settings/navigation/impl/useSettingsNavigation.js'
+  import type { AgentSettingsPageId } from '@vue-src/components/settings/types.js'
   import { computed, inject, nextTick, onUnmounted, ref, watch } from 'vue'
   import type { SidePanelSide } from '../../side-panel/types.js'
   import type { AgentClient } from '../agent-contracts.js'
@@ -137,14 +138,17 @@
   const liveAnnouncement = ref('')
   let announcementTimer: ReturnType<typeof setTimeout> | undefined
   const sharedNavigation = inject(SETTINGS_NAVIGATION, null)
-  const { target, openSettings } = sharedNavigation ?? useSettingsNavigation()
+  const ownsSettingsDialog = sharedNavigation === null
+  const settingsNavigation = sharedNavigation ?? provideSettingsNavigation()
   const settings = inject(AGENT_SETTINGS, null) ?? useAgentSettings(() => props.client)
   const settingsGroups = computed(() =>
     createSettingsGroups({ agentGroups: agentSettingsGroups(getAgentCopy(settings.locale.value)) }),
   )
   const activeAgentPage = computed<AgentSettingsPageId | null>(() => {
-    const page = target.value?.page
-    return isAgentSettingsPageId(page) ? page : null
+    const route = settingsNavigation.route.value
+    if (route.kind === 'detail')
+      return isAgentSettingsPageId(route.target.page) ? route.target.page : null
+    return route.kind === 'navigator' ? 'agent-provider' : null
   })
 
   const {
@@ -215,7 +219,7 @@
 
   /** 失败提示里的「打开模型设置」直接复用同一份 Provider 设置面板。 */
   function openProviderSettings(): void {
-    openSettings({ page: 'agent-provider' })
+    settingsNavigation.openDetail({ page: 'agent-provider' })
   }
 
   // 提问卡片内联在回答里，焦点与播报按同一条待答提问推进；

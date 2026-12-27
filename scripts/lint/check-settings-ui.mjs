@@ -352,7 +352,7 @@ for (const full of stateContractFiles) {
 // 12. Settings 弹窗动作栏必须通过共享 ModalActions 分组，不能在设置域复制动作行横向布局。
 const settingsDialogFile = path.join(
   ROOT,
-  'packages/vue/src/components/settings/impl/SettingsDialog.vue',
+  'packages/vue/src/components/settings/impl/SettingsDetail.vue',
 )
 const settingsDialogSource = readFileSync(settingsDialogFile, 'utf8')
 if (!/<ModalActions\b/.test(splitSfc(settingsDialogSource).template)) {
@@ -366,6 +366,25 @@ for (const full of settingsFiles) {
       '设置动作不能自行用 settings-action-start 拆分，请使用 ModalActions 的 start/end 槽位',
     )
   }
+}
+
+// 13. 设置壳样式只拥有 shell 自身布局；响应式通过根节点变量下发，不得跨组件选择内部类。
+const settingsShellCssFile = path.join(
+  ROOT,
+  'packages/vue/src/components/settings/impl/settings-dialog.css',
+)
+const settingsShellCss = readFileSync(settingsShellCssFile, 'utf8')
+if (/\.settings-(?:navigator|detail)__/.test(settingsShellCss)) {
+  fail(
+    settingsShellCssFile,
+    '设置壳样式不得跨组件选择 Navigator/Detail 内部类，请通过根节点 CSS 变量传递布局',
+  )
+}
+if (
+  !/padding-inline:\s*var\(--base-modal-content-inset\)/.test(settingsDialogSource) ||
+  !/container-type:\s*inline-size/.test(settingsDialogSource)
+) {
+  fail(settingsDialogFile, '设置详情内容盒必须统一消费 --base-modal-content-inset 并声明容器查询')
 }
 
 if (errors.length > 0) {
