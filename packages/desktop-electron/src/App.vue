@@ -11,7 +11,6 @@
       :workspace-id="workspaceId"
       :tabs="tabs.tabs.value"
       :active-tab-id="tabs.activeTabId.value"
-      :theme-mode="appearance.mode.value"
       :accent="accent"
       :can-detach="tabs.tabs.value.length > 1"
       :can-create="tabs.ready.value"
@@ -22,7 +21,6 @@
       @detach="id => detachTab(id).catch(tabs.reportError)"
       @adopt="request => adoptTab(request).catch(tabs.reportError)"
       @reorder="(id, target, placement) => void tabs.moveTab(id, target, placement)"
-      @theme-change="appearance.setMode"
       @minimize="windowShell.minimize"
       @toggle-maximize="windowShell.toggleMaximize"
       @close-window="windowShell.close"
@@ -39,7 +37,6 @@
         <WorkspaceContent
           :tabs="tabs.tabs.value"
           :active-tab-id="tabs.activeTabId.value"
-          :theme-mode="appearance.mode.value"
           :workbench="{ instrument: market.instrument, period, chart: { leftAxisWidth: 60 } }"
           @presentation-change="tabs.present"
         />
@@ -54,14 +51,14 @@
     AlertNotificationStack,
     createMarketDataHost,
     createPersistedMarketDataHost,
-    provideBrowserAppRuntime,
     KLinePeriod,
     type KlineWorkbenchProps,
+    provideBrowserAppRuntime,
+    provideWorkspaceAppearance,
     type PersistedMarketDataHost,
     WorkspaceTabBar as TabBar,
     type TabDropTarget,
     tabLabelForSpec,
-    useWorkspaceAppearance,
     useWorkspaceTabs,
     WorkspaceContent,
   } from '@363045841yyt/klinechart'
@@ -98,7 +95,7 @@
   const period = KLinePeriod.Daily
   const accent = workspaceAccent(readWorkspaceAccent())
   const tabs = useWorkspaceTabs(workspaceId)
-  const appearance = useWorkspaceAppearance()
+  provideWorkspaceAppearance()
   /** 最大化状态以主进程推送为准，按钮图标据此切换。 */
   const maximized = ref(false)
 

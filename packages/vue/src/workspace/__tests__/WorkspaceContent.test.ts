@@ -1,7 +1,14 @@
 /** 验证标签切换保留工作台实例，只有关闭标签才卸载对应工作台。 */
+import { createThemeModeFixture } from '@vue-src/composables/theme/__tests__/themeModeFixture.js'
+import { THEME_MODE } from '@vue-src/composables/theme/useThemeMode.js'
 import { mount } from '@vue/test-utils'
 import { expect, it, vi } from 'vitest'
 import WorkspaceContent from '../WorkspaceContent.vue'
+
+/** 为工作区内容测试提供明暗模式上下文。 */
+function themeProvide() {
+  return { provide: { [THEME_MODE]: createThemeModeFixture() } }
+}
 
 const lifecycle = vi.hoisted(() => ({ mounted: 0, unmounted: 0 }))
 vi.mock('../../workbench/KlineWorkbench.vue', async () => {
@@ -28,7 +35,10 @@ vi.mock('../../workbench/KlineWorkbench.vue', async () => {
 it('切换与排序不重建图表，关闭时只销毁对应实例', async () => {
   const a = { id: 'a', spec: null }
   const b = { id: 'b', spec: null }
-  const wrapper = mount(WorkspaceContent, { props: { tabs: [a, b], activeTabId: 'a' } })
+  const wrapper = mount(WorkspaceContent, {
+    props: { tabs: [a, b], activeTabId: 'a' },
+    global: themeProvide(),
+  })
   try {
     expect(lifecycle.mounted).toBe(2)
     expect(wrapper.get('[data-instance="1"]').attributes('layout-storage-id')).toBe('a')
@@ -54,6 +64,7 @@ it('向每个标签页的 KlineWorkbench 透传宿主插槽并携带 tab 与 act
   const b = { id: 'b', spec: null }
   const wrapper = mount(WorkspaceContent, {
     props: { tabs: [a, b], activeTabId: 'b' },
+    global: themeProvide(),
     slots: {
       'source-management': ({ tab }: { tab: { id: string } }) => `source:${tab.id}`,
       'chart-overlay': ({ tab, active }: { tab: { id: string }; active: boolean }) =>

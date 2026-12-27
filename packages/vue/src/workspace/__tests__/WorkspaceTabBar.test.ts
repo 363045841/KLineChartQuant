@@ -1,7 +1,14 @@
 /** 从组件真实 drop 入口验证外部文本载荷，不仅测试解析器本身。 */
+import { createThemeModeFixture } from '@vue-src/composables/theme/__tests__/themeModeFixture.js'
+import { THEME_MODE } from '@vue-src/composables/theme/useThemeMode.js'
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import TabBar from '../WorkspaceTabBar.vue'
+
+/** 为标题栏测试提供明暗模式上下文。 */
+function themeProvide() {
+  return { provide: { [THEME_MODE]: createThemeModeFixture() } }
+}
 
 beforeEach(() =>
   vi.stubGlobal(
@@ -28,6 +35,7 @@ function mountWebBar() {
       platform: 'win32',
       canDetach: true,
     },
+    global: themeProvide(),
   })
 }
 
@@ -58,6 +66,7 @@ it('桌面标题显示传入的文字，而不是模板 DOM 引用', () => {
       activeTabId: 'a',
       accent: 'currentColor',
     },
+    global: themeProvide(),
   })
   try {
     expect(wrapper.get('.tab-bar__title').text()).toBe('KCQ Desktop')
@@ -74,6 +83,7 @@ it('支持通过 #application-menu 插槽由宿主替换左上角菜单入口', 
       activeTabId: 'a',
       accent: 'currentColor',
     },
+    global: themeProvide(),
     slots: {
       'application-menu': '<button type="button" class="host-account">账户</button>',
     },
@@ -153,6 +163,7 @@ it.each([
       canDetach: false,
       maximized: false,
     },
+    global: themeProvide(),
   })
   try {
     await wrapper.find('header').trigger('drop', { dataTransfer: { getData: () => raw } })

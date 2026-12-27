@@ -1,4 +1,4 @@
-<!-- 明暗模式图标单选组：胶囊容器提供自动、白天、夜间选择，并保留原生键盘操作。 -->
+<!-- 共享明暗模式图标单选组：读写注入的外观所有者，自动、浅色与深色保留原生键盘操作。 -->
 <template>
   <div class="theme-mode" role="radiogroup" :aria-label="label">
     <span
@@ -16,27 +16,28 @@
       :content="option.label"
       placement="bottom"
     >
-    <label class="theme-mode__option">
-      <input
-        class="theme-mode__input"
-        type="radio"
-        :name="groupName"
-        :value="option.value"
-        :checked="modelValue === option.value"
-        :aria-label="option.label"
-        @change="emit('update:modelValue', option.value)"
-      />
-      <span class="theme-mode__surface">
-        <component :is="option.icon" class="theme-mode__icon" aria-hidden="true" />
-      </span>
-    </label>
+      <label class="theme-mode__option">
+        <input
+          class="theme-mode__input"
+          type="radio"
+          :name="groupName"
+          :value="option.value"
+          :checked="mode === option.value"
+          :aria-label="option.label"
+          @change="setMode(option.value)"
+        />
+        <span class="theme-mode__surface">
+          <component :is="option.icon" class="theme-mode__icon" aria-hidden="true" />
+        </span>
+      </label>
     </BaseTooltip>
   </div>
 </template>
 
 <script setup lang="ts">
-  import type { ChartSettings } from '@363045841yyt/klinechart-core/config'
+  import { THEME_MODE_OPTIONS, type ThemeMode } from '@363045841yyt/klinechart-core/config'
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
+  import { useThemeMode } from '@vue-src/composables/theme/useThemeMode.js'
   import {
     IconDeviceDesktop as IconTablerDeviceDesktop,
     IconMoon as IconTablerMoon,
@@ -44,37 +45,36 @@
   } from '@vue-src/icons/index.js'
   import { computed, useId } from 'vue'
 
-  const props = defineProps<{ modelValue: ChartSettings['theme']; label: string }>()
-  const emit = defineEmits<{ 'update:modelValue': [value: ChartSettings['theme']] }>()
+  defineProps<{ label: string }>()
+  const { mode, setMode } = useThemeMode()
   const groupName = useId()
-  const themeModes = [
-    { value: 'auto', label: '自动（跟随系统）', icon: IconTablerDeviceDesktop },
-    { value: 'light', label: '白天', icon: IconTablerSun },
-    { value: 'dark', label: '夜间', icon: IconTablerMoon },
-  ] satisfies ReadonlyArray<{
-    value: ChartSettings['theme']
-    label: string
-    icon: typeof IconTablerSun
-  }>
+  const MODE_ICONS = {
+    auto: IconTablerDeviceDesktop,
+    light: IconTablerSun,
+    dark: IconTablerMoon,
+  } satisfies Record<ThemeMode, typeof IconTablerSun>
+  const themeModes = THEME_MODE_OPTIONS.map((option) => ({
+    ...option,
+    icon: MODE_ICONS[option.value],
+  }))
 
-  /** 当前选中项序号，滑块据此平移；无匹配时回退到首项。 */
-  const activeIndex = computed(() => {
-    const index = themeModes.findIndex((option) => option.value === props.modelValue)
-    return index < 0 ? 0 : index
-  })
+  /** 当前选中项序号，滑块据此平移；模式取值由契约保证存在于选项表中。 */
+  const activeIndex = computed(() =>
+    themeModes.findIndex((option) => option.value === mode.value),
+  )
 </script>
 
 <style scoped>
   .theme-mode {
     --theme-mode-scale: 0.75;
-    --theme-mode-size: calc(32px * var(--theme-mode-scale));
+    --theme-mode-size: calc(var(--klc-space-32) * var(--theme-mode-scale));
 
     position: relative;
     display: inline-flex;
     flex: 0 0 auto;
     overflow: hidden;
     border: 1px solid var(--klc-color-ui-border);
-    border-radius: var(--klc-radius-full, 9999px);
+    border-radius: var(--klc-radius-full);
     background-color: var(--klc-color-ui-surface);
   }
 
@@ -87,19 +87,19 @@
     block-size: var(--theme-mode-size);
     border-radius: 0;
     background-color: var(--klc-color-ui-hover);
-    transform: translateX(calc(var(--theme-mode-index, 0) * var(--theme-mode-size)));
+    transform: translateX(calc(var(--theme-mode-index) * var(--theme-mode-size)));
     transition: transform var(--klc-motion-dur-base) var(--klc-motion-ease-out);
     pointer-events: none;
   }
 
   .theme-mode__thumb--first {
-    border-start-start-radius: var(--klc-radius-full, 9999px);
-    border-end-start-radius: var(--klc-radius-full, 9999px);
+    border-start-start-radius: var(--klc-radius-full);
+    border-end-start-radius: var(--klc-radius-full);
   }
 
   .theme-mode__thumb--last {
-    border-start-end-radius: var(--klc-radius-full, 9999px);
-    border-end-end-radius: var(--klc-radius-full, 9999px);
+    border-start-end-radius: var(--klc-radius-full);
+    border-end-end-radius: var(--klc-radius-full);
   }
 
   .theme-mode__option {
@@ -150,8 +150,7 @@
   }
 
   .theme-mode__icon {
-    inline-size: calc(18px * var(--theme-mode-scale));
-    block-size: calc(18px * var(--theme-mode-scale));
+    inline-size: calc((var(--klc-space-16) + var(--klc-space-2)) * var(--theme-mode-scale));
+    block-size: calc((var(--klc-space-16) + var(--klc-space-2)) * var(--theme-mode-scale));
   }
-
 </style>

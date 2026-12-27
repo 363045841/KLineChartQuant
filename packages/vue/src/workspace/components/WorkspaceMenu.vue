@@ -27,11 +27,7 @@
     <template #footer>
       <div class="workspace-menu__appearance">
         <span>外观</span>
-        <ThemeModeControl
-          :model-value="themeMode"
-          label="明暗模式"
-          @update:model-value="emit('theme-change', $event)"
-        />
+        <ThemeModeControl label="明暗模式" />
       </div>
     </template>
   </MenuSurface>
@@ -40,15 +36,12 @@
 <script setup lang="ts">
   import '@vue-src/components/common/menu/control-button.css'
 
-  import type { ChartSettings } from '@363045841yyt/klinechart-core/config'
   import MenuSurface from '@vue-src/components/common/menu/MenuSurface.vue'
   import { useMenuButton } from '@vue-src/components/common/menu/useMenuButton.js'
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
+  import ThemeModeControl from '@vue-src/components/theme/ThemeModeControl.vue'
   import greenMarkUrl from '@vue-src/workspace/assets/kcq-button-mark-green.svg'
-  import ThemeModeControl from './ThemeModeControl.vue'
 
-  defineProps<{ themeMode?: ChartSettings['theme'] }>()
-  const emit = defineEmits<{ 'theme-change': [mode: ChartSettings['theme']] }>()
   const dropdown = useMenuButton(undefined, 'dialog')
 </script>
 

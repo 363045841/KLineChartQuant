@@ -1,15 +1,15 @@
 /** 工作区内图表的恢复、订阅与清理；Web 和桌面共用相同的实例生命周期。 */
 
-import type { ChartSettings } from '@363045841yyt/klinechart-core/config'
+import type { ThemeMode } from '@363045841yyt/klinechart-core/config'
 import type { ChartController } from '@363045841yyt/klinechart-core/controllers'
-import { onBeforeUnmount, watch } from 'vue'
+import { onBeforeUnmount, type Ref, watch } from 'vue'
 import type { WorkspaceTab, WorkspaceTabPresentation } from '../types.js'
 import { tabLabelForSpec } from './workspace-tabs.js'
 
 interface WorkspaceChartsOptions {
-  readonly tabs: readonly WorkspaceTab[]
-  readonly activeTabId: string
-  readonly themeMode?: ChartSettings['theme']
+  readonly tabs: () => readonly WorkspaceTab[]
+  readonly activeTabId: () => string
+  readonly themeMode: Readonly<Ref<ThemeMode>>
 }
 
 interface WorkspaceChartEvents {
@@ -32,7 +32,7 @@ export function useWorkspaceCharts(options: WorkspaceChartsOptions, events: Work
 
   /** 活动图表决定宿主主题与浏览器标题的数据来源。 */
   function publishActive(): void {
-    const controller = controllers.get(options.activeTabId)
+    const controller = controllers.get(options.activeTabId())
     if (!controller) return
     events.active(controller)
     events.theme(controller.theme.peek())
@@ -40,14 +40,12 @@ export function useWorkspaceCharts(options: WorkspaceChartsOptions, events: Work
 
   /** 图表拥有品种选择，标签只订阅用于显示的标题。 */
   function onControllerReady(tabId: string, controller: ChartController): void {
-    if (!options.tabs.some((tab) => tab.id === tabId)) return
+    if (!options.tabs().some((tab) => tab.id === tabId)) return
     release(tabId)
     const syncAppearance = () => {
-      if (
-        options.themeMode !== undefined &&
-        controller.settings.peek().theme !== options.themeMode
-      ) {
-        controller.updateSettingsFacade({ theme: options.themeMode })
+      const theme = options.themeMode.value
+      if (controller.settings.peek().theme !== theme) {
+        controller.updateSettingsFacade({ theme })
       }
     }
     syncAppearance()
@@ -64,23 +62,19 @@ export function useWorkspaceCharts(options: WorkspaceChartsOptions, events: Work
       controller.settings.subscribe(syncAppearance),
       controller.symbols.subscribe(syncPresentation),
       controller.theme.subscribe(() => {
-        if (tabId === options.activeTabId) events.theme(controller.theme.peek())
+        if (tabId === options.activeTabId()) events.theme(controller.theme.peek())
       }),
     ])
     syncPresentation()
-    if (tabId === options.activeTabId) publishActive()
+    if (tabId === options.activeTabId()) publishActive()
   }
 
-  watch(() => options.activeTabId, publishActive)
+  watch(() => options.activeTabId(), publishActive)
+  watch(options.themeMode, (theme) => {
+    for (const controller of controllers.values()) controller.updateSettingsFacade({ theme })
+  })
   watch(
-    () => options.themeMode,
-    (theme) => {
-      if (theme === undefined) return
-      for (const controller of controllers.values()) controller.updateSettingsFacade({ theme })
-    },
-  )
-  watch(
-    () => options.tabs,
+    () => options.tabs(),
     (tabs) => {
       const ids = new Set(tabs.map((tab) => tab.id))
       for (const id of controllers.keys()) if (!ids.has(id)) release(id)

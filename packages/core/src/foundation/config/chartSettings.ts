@@ -99,6 +99,19 @@ export function resolveKLineGapRatio(density: KLineDensity | undefined): number 
 /** 默认设置配置 */
 const FOOTPRINT_VISIBLE_WHEN = [{ path: 'klineShape', in: [FOOTPRINT_SHAPE] }]
 
+/** 明暗模式选项：设置声明与外观切换控件共用同一份取值与文案。 */
+export const THEME_MODE_OPTIONS = [
+  { value: 'auto', label: '自动（跟随系统）' },
+  { value: 'light', label: '浅色' },
+  { value: 'dark', label: '深色' },
+] as const
+
+/** 明暗模式偏好取值。 */
+export type ThemeMode = (typeof THEME_MODE_OPTIONS)[number]['value']
+
+/** 未保存或损坏的存储值使用的默认明暗模式。 */
+export const DEFAULT_THEME_MODE: ThemeMode = 'dark'
+
 /** 默认设置配置；工具栏、设置面板与持久化共用。 */
 export const DEFAULT_SETTINGS = [
   {
@@ -279,13 +292,9 @@ export const DEFAULT_SETTINGS = [
     path: 'theme',
     label: '明暗模式',
     kind: 'select',
-    default: 'dark',
+    default: DEFAULT_THEME_MODE,
     group: 'style',
-    options: [
-      { value: 'light', label: '浅色' },
-      { value: 'dark', label: '深色' },
-      { value: 'auto', label: '跟随系统' },
-    ],
+    options: THEME_MODE_OPTIONS,
   },
   {
     path: 'enableCanvasProfiler',

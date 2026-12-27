@@ -27,8 +27,8 @@
 </template>
 
 <script setup lang="ts">
-  import type { ChartSettings } from '@363045841yyt/klinechart-core/config'
   import type { ChartController } from '@363045841yyt/klinechart-core/controllers'
+  import { useThemeMode } from '@vue-src/composables/theme/useThemeMode.js'
   import { computed } from 'vue'
   import KlineWorkbench from '../workbench/KlineWorkbench.vue'
   import type { KlineWorkbenchProps } from '../workbench/types.js'
@@ -39,7 +39,6 @@
     tabs: readonly WorkspaceTab[]
     activeTabId: string
     workbench?: KlineWorkbenchProps
-    themeMode?: ChartSettings['theme']
   }>()
   const emit = defineEmits<{
     'presentation-change': [tabId: string, presentation: WorkspaceTabPresentation]
@@ -47,25 +46,31 @@
     'theme-change': [theme: 'light' | 'dark']
     error: [error: Error, tabId: string]
   }>()
+  const { mode } = useThemeMode()
   /**
    * 新建标签时把当前明暗偏好作为图表的初始设置下传。
    * 图表默认设置是 dark，若等 controller-ready 再同步，新标签会先画一帧深色再切回浅色。
    */
   const workbenchWithTheme = computed<KlineWorkbenchProps>(() => {
     const base = props.workbench ?? {}
-    const themeMode = props.themeMode
-    if (themeMode === undefined) return base
     const chart = base.chart ?? {}
     return {
       ...base,
-      chart: { ...chart, settings: { ...chart.settings, theme: themeMode } },
+      chart: { ...chart, settings: { ...chart.settings, theme: mode.value } },
     }
   })
-  const charts = useWorkspaceCharts(props, {
-    presentation: (tabId, presentation) => emit('presentation-change', tabId, presentation),
-    active: (controller) => emit('active-controller', controller),
-    theme: (theme) => emit('theme-change', theme),
-  })
+  const charts = useWorkspaceCharts(
+    {
+      tabs: () => props.tabs,
+      activeTabId: () => props.activeTabId,
+      themeMode: mode,
+    },
+    {
+      presentation: (tabId, presentation) => emit('presentation-change', tabId, presentation),
+      active: (controller) => emit('active-controller', controller),
+      theme: (theme) => emit('theme-change', theme),
+    },
+  )
 </script>
 
 <style scoped>

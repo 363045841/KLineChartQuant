@@ -501,6 +501,7 @@
   import {
     type ChartSettings,
     normalizeSettings,
+    type ThemeMode,
     TOOLTIP_POSITION_NONE,
   } from '@363045841yyt/klinechart-core/config'
   import {
@@ -529,6 +530,7 @@
   import PriceAlertDialog from '@vue-src/components/alert/PriceAlertDialog.vue'
   import { useChartAlerts } from '@vue-src/composables/alerts/useChartAlerts.js'
   import { useAggregationSources } from '@vue-src/composables/market/useAggregationSources.js'
+  import { provideThemeMode, THEME_MODE } from '@vue-src/composables/theme/useThemeMode.js'
   import { provideMarketDataContext } from '@vue-src/composables/market/useMarketDataContext.js'
   import { useMarketDataSourceCatalog } from '@vue-src/composables/market/useMarketDataSourceCatalog.js'
   import { provideToast, TOAST_STORE_KEY, useToast } from '@vue-src/composables/toast/useToast.js'
@@ -1096,6 +1098,19 @@
 
   const { chartTheme, chartSettings, tooltipColors, themeCssVars, handleSettingsChange } =
     useChartTheme(controller, _initialTheme, _initialResolved)
+
+  // 工作区宿主已提供全局外观所有者；独立图表在组合根把控制器设置接入同一契约。
+  if (!inject(THEME_MODE, null)) {
+    const themeMode = computed<ThemeMode>(() => {
+      const value = chartSettings.value.theme
+      if (!value) throw new Error('Normalized chart settings must declare theme mode')
+      return value
+    })
+    provideThemeMode({
+      mode: themeMode,
+      setMode: (next) => handleSettingsChange({ ...chartSettings.value, theme: next }),
+    })
+  }
 
   const liveSettings = useControllerSignal(
     controller,

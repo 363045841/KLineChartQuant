@@ -440,7 +440,7 @@ export {
   requireKlcIconComponent,
   requireKlcIconSpec,
 } from './icons/index.js'
-export { useWorkspaceAppearance } from './workspace/impl/useWorkspaceAppearance.js'
+export { provideWorkspaceAppearance } from './workspace/impl/provideWorkspaceAppearance.js'
 export { useWorkspaceTabs } from './workspace/impl/useWorkspaceTabs.js'
 export {
   type TabDropTarget,

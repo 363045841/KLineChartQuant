@@ -1,6 +1,6 @@
 /** 设置窗口的统一目录：分组、页面、设置项 ID 与搜索元数据都在这里声明。 */
 import { COLOR_PRESET_ITEMS, THEME_PRESETS } from '@363045841yyt/klinechart-core'
-import type { ChartSettings } from '@363045841yyt/klinechart-core/config'
+import { type ChartSettings, DEFAULT_SETTINGS } from '@363045841yyt/klinechart-core/config'
 import type { AgentCopy } from '@vue-src/features/agent/agent-copy/impl/agent-copy.js'
 import {
   IconBrain,
@@ -32,6 +32,29 @@ export const COLOR_THEME_ITEM = {
   id: 'theme',
   label: '主题',
   keywords: ['浅色', '深色', '明暗', '主题'],
+} as const satisfies SettingsItemDescriptor
+
+const themeSetting = DEFAULT_SETTINGS.find((setting) => setting.path === 'theme')
+if (!themeSetting) throw new Error('Missing theme setting declaration')
+
+/** 主题页的明暗模式行；页面与搜索目录共用同一份描述。 */
+export const THEME_MODE_ITEM = {
+  id: 'mode',
+  label: themeSetting.label,
+  keywords: [
+    '外观',
+    '明暗',
+    '自动',
+    '跟随系统',
+    '浅色',
+    '深色',
+    '白天',
+    '夜间',
+    'light',
+    'dark',
+    'auto',
+    'system',
+  ],
 } as const satisfies SettingsItemDescriptor
 
 /** 缓存页的当前用量行；与容量字段共同构成缓存页的可定位设置项。 */
@@ -212,12 +235,15 @@ const appearanceGroup: SettingsGroup<SettingsPageId> = {
       id: 'theme',
       label: '主题',
       icon: IconTheme,
-      keywords: ['预设', 'theme', 'preset'],
-      items: THEME_PRESETS.map((preset) => ({
-        id: preset.id,
-        label: preset.label,
-        keywords: [preset.id, preset.description],
-      })),
+      keywords: ['外观', '明暗', '预设', 'theme', 'preset'],
+      items: [
+        THEME_MODE_ITEM,
+        ...THEME_PRESETS.map((preset) => ({
+          id: preset.id,
+          label: preset.label,
+          keywords: [preset.id, preset.description],
+        })),
+      ],
     },
     {
       id: 'colors',

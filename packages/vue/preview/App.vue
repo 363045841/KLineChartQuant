@@ -6,13 +6,11 @@
       :workspace-id="workspaceId"
       :tabs="tabs.tabs.value"
       :active-tab-id="tabs.activeTabId.value"
-      :theme-mode="appearance.mode.value"
       accent="var(--klc-color-ui-accent)"
       @activate="id => void tabs.activate(id)"
       @create="() => void tabs.createTab()"
       @close="id => void tabs.removeTab(id)"
       @reorder="(id, target, placement) => void tabs.moveTab(id, target, placement)"
-      @theme-change="appearance.setMode"
     />
     <div v-if="tabs.error.value" role="alert">{{ tabs.error.value }}</div>
     <div v-else-if="tabs.needsTabSelection.value" role="status">上次打开的标签已不可用，请选择标签。</div>
@@ -21,7 +19,6 @@
         v-if="tabs.ready.value"
         :tabs="tabs.tabs.value"
         :active-tab-id="tabs.activeTabId.value"
-        :theme-mode="appearance.mode.value"
         :workbench="{ chart: { leftAxisWidth: 60 } }"
         @presentation-change="tabs.present"
         @theme-change="currentTheme = $event"
@@ -34,12 +31,12 @@
 
 <script setup lang="ts">
   import { onBeforeUnmount, onMounted, ref } from 'vue'
-  import { WorkspaceContent, WorkspaceTabBar, useWorkspaceTabs, useWorkspaceAppearance } from '../src/index'
+  import { WorkspaceContent, WorkspaceTabBar, provideWorkspaceAppearance, useWorkspaceTabs } from '../src/index'
   import { useChartDocumentTitle } from './useChartDocumentTitle'
 
   const workspaceId = 'web'
   const tabs = useWorkspaceTabs(workspaceId)
-  const appearance = useWorkspaceAppearance()
+  const appearance = provideWorkspaceAppearance()
   const themePreference = appearance.mode.value
   const currentTheme = ref<'light' | 'dark'>(
     themePreference === 'dark' ||

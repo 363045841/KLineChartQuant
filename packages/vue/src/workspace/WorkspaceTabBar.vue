@@ -25,10 +25,7 @@
       </svg>
       <div class="tab-bar__application-menu">
         <slot name="application-menu">
-          <WorkspaceMenu
-            :theme-mode="themeMode"
-            @theme-change="emit('theme-change', $event)"
-          />
+          <WorkspaceMenu />
         </slot>
       </div>
       <div
@@ -142,7 +139,6 @@
 </template>
 
 <script setup lang="ts">
-  import type { ChartSettings } from '@363045841yyt/klinechart-core/config'
   import SymbolAvatar from '@vue-src/components/symbol/logo/SymbolAvatar.vue'
   import { IconPlus, IconX } from '@vue-src/icons/index.js'
   import {
@@ -168,7 +164,6 @@
       /** Web 仅支持页面内标签；桌面宿主额外提供窗口操作。 */
       desktop?: boolean
       title?: string
-      themeMode?: ChartSettings['theme']
       /** 宿主平台；macOS 需要给系统红绿灯让出位置。 */
       platform?: string
       /** 本窗口的工作区身份，拖拽数据里用它标识标签来源。 */
@@ -193,7 +188,6 @@
     },
   )
   const emit = defineEmits<{
-    'theme-change': [mode: ChartSettings['theme']]
     activate: [tabId: string]
     create: []
     close: [tabId: string]
