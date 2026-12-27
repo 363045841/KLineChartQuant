@@ -7,6 +7,7 @@ import type {
   ProviderApiProtocol,
   ProviderModelSelection,
   ProviderModelView,
+  TitleModelSelection,
 } from '../contracts/provider.js'
 import type { WebSearchCredential, WebSearchSelection } from '../search/types.js'
 
@@ -38,6 +39,8 @@ export interface AgentSettingsDocument {
   providers: AgentProvider[]
   /** 全局选中的模型；由 providerId + modelId 唯一标识。 */
   selectedModel?: ProviderModelSelection
+  /** 会话标题总结模型；始终是显式选择，不存在隐式默认。 */
+  titleModel: TitleModelSelection
   disabledTools: string[]
   /** 网络搜索来源选择：任意可用提供商或指定某个提供商。 */
   webSearchSelection: WebSearchSelection

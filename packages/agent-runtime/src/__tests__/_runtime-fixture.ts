@@ -3,12 +3,13 @@ import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context'
 import { contentText } from '@earendil-works/pi-ai'
 import { type EntryRecord, MemoryStorage } from '@earendil-works/pi-durable'
 import { AgentApplicationService } from '../application/agent-application-service.js'
-import type { RuntimeSupport } from '../application/types.js'
+import type { RuntimeLogSink, RuntimeSupport } from '../application/types.js'
 import type { AgentTranscriptView } from '../contracts/ui.js'
 import type { DurableExecution } from '../pi/impl/run.js'
 import { openDurableExecution } from '../sessions/durable-execution.js'
 import { AgentSessionService } from '../sessions/session-service.js'
 import { createFauxRuntimeSupport } from '../testing/faux-runtime.js'
+import type { TitleGenerator } from '../titles/types.js'
 
 export interface TestRuntime {
   app: AgentApplicationService
@@ -17,9 +18,14 @@ export interface TestRuntime {
   close(): Promise<void>
 }
 
-/** 创建一套基于官方内存存储的完整运行时；可替换运行支持以观察模型请求。 */
+/** 创建一套基于官方内存存储的完整运行时；可替换运行支持与标题生成端口。 */
 export async function createTestRuntime(
-  options: { configured?: boolean; support?: RuntimeSupport } = {},
+  options: {
+    configured?: boolean
+    support?: RuntimeSupport
+    titleGenerator?: TitleGenerator
+    logger?: RuntimeLogSink
+  } = {},
 ): Promise<TestRuntime> {
   const execution = await openDurableExecution(new MemoryStorage())
   const support = options.support ?? createFauxRuntimeSupport(options)
@@ -27,6 +33,8 @@ export async function createTestRuntime(
   const app = new AgentApplicationService({
     sessions,
     createPlan: support.createPlan,
+    titleGenerator: options.titleGenerator ?? { generate: async () => undefined },
+    ...(options.logger === undefined ? {} : { logger: options.logger }),
   })
   return {
     app,

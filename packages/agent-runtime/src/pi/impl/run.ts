@@ -12,6 +12,7 @@ import {
   type Registry,
   type Submission,
   type SubmissionDraft,
+  type Tx,
 } from '@earendil-works/pi-durable'
 import { AgentRuntimeError } from '../../contracts/errors.js'
 import { KQ_USER_ENTRY_KIND } from '../../contracts/ui.js'
@@ -149,6 +150,21 @@ async function configureConversation(
   )
 }
 
+/** 把「会话忙」翻译成运行时错误，其余错误原样抛出。 */
+function reportAgentBusy(error: unknown): never {
+  if (error instanceof ConversationBusy) {
+    throw new AgentRuntimeError(
+      AGENT_RUNTIME_ERROR_CODES.RUN_ACTIVE,
+      'The Agent session is still running.',
+      {
+        retryable: true,
+        cause: error,
+      },
+    )
+  }
+  throw error
+}
+
 /**
  * 提交官方 submission，并把「会话忙」翻译成运行时错误。
  * @param conversation 目标会话。
@@ -162,27 +178,19 @@ async function submitOrReportBusy(
   try {
     return await conversation.submit(draft, BACKGROUND_CONTEXT)
   } catch (error) {
-    if (error instanceof ConversationBusy) {
-      throw new AgentRuntimeError(
-        AGENT_RUNTIME_ERROR_CODES.RUN_ACTIVE,
-        'The Agent session is still running.',
-        {
-          retryable: true,
-          cause: error,
-        },
-      )
-    }
-    throw error
+    return reportAgentBusy(error)
   }
 }
 
 /**
  * 安装扩展、写入模型与提示词，然后提交用户输入。
+ * `beforeAdmit` 与入队在同一个事务提交中落盘，失败时标题等状态一并回滚。
  * 提交失败（会话忙、模型缺失）直接抛出；运行结果由官方 `pi.live` 与条目记录表达。
  * @param execution 官方运行时句柄。
  * @param conversation 目标会话。
  * @param plan 本次运行计划。
  * @param input 运行标识、会话标识与用户输入。
+ * @param beforeAdmit 可选事务内写入，在官方入队前执行。
  * @returns 官方提交句柄，调用方可用它等待运行结算。
  */
 export async function submitAgentRun(
@@ -190,16 +198,32 @@ export async function submitAgentRun(
   conversation: Conversation,
   plan: AgentRunPlan,
   input: AgentRunInput,
+  beforeAdmit?: (tx: Tx) => Promise<void>,
 ): Promise<Submission> {
   await configureConversation(execution, conversation, plan, input)
-  return submitOrReportBusy(conversation, {
-    type: 'input',
-    // 易变上下文由扩展的 beforeRequest hook 注入本次请求，会话历史只保留用户原文。
-    content: input.prompt,
-    requestId: input.runId,
-    whenBusy: 'reject',
-    entry: { kind: KQ_USER_ENTRY_KIND, data: { prompt: input.prompt } },
-  })
+  try {
+    const submissionId = await execution.harness.commit(async (tx) => {
+      await beforeAdmit?.(tx)
+      return conversation.admit(tx, {
+        type: 'input',
+        // 易变上下文由扩展的 beforeRequest hook 注入本次请求，会话历史只保留用户原文。
+        content: input.prompt,
+        requestId: input.runId,
+        whenBusy: 'reject',
+        entry: { kind: KQ_USER_ENTRY_KIND, data: { prompt: input.prompt } },
+      })
+    }, BACKGROUND_CONTEXT)
+    const submission = await execution.harness.submission(submissionId, BACKGROUND_CONTEXT)
+    if (!submission) {
+      throw new AgentRuntimeError(
+        AGENT_RUNTIME_ERROR_CODES.INTERNAL_ERROR,
+        'The Agent submission could not be read after admission.',
+      )
+    }
+    return submission
+  } catch (error) {
+    return reportAgentBusy(error)
+  }
 }
 
 /**

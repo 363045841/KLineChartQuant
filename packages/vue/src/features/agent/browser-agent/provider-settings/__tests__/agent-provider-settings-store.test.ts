@@ -96,6 +96,33 @@ describe('AgentProviderSettingsStore', () => {
     await pair.dispose()
   })
 
+  it('selects a fixed title summarization model and keeps it valid against the pool', async () => {
+    const pair = await createHostClient({
+      initialSettings: providerSettingsDocument({ models: [{ id: 'fast', name: 'Fast' }] }),
+    })
+    const store = useAgentProviderSettingsStore()
+    store.bindAdmin(pair.client)
+    await store.load()
+    const providerId = store.providers[0]?.id
+    if (!providerId) throw new Error('missing provider')
+
+    expect(store.titleModel).toEqual({ kind: 'session' })
+    await expect(
+      store.selectTitleModel({ kind: 'fixed', providerId, modelId: 'fast' }),
+    ).resolves.toBe(true)
+    expect(store.titleModel).toEqual({ kind: 'fixed', providerId, modelId: 'fast' })
+    expect(store.errors.titleModel).toBeNull()
+
+    await expect(store.setModelEnabled(providerId, 'fast', false)).resolves.toBe(false)
+    expect(store.errors.models?.code).toBe('INVALID_PAYLOAD')
+    expect(store.providers[0]?.disabledModelIds).toEqual([])
+
+    await expect(store.selectTitleModel({ kind: 'session' })).resolves.toBe(true)
+    expect(store.titleModel).toEqual({ kind: 'session' })
+    await expect(store.setModelEnabled(providerId, 'fast', false)).resolves.toBe(true)
+    await pair.dispose()
+  })
+
   it('keeps models when the connection changes and refreshes the catalog', async () => {
     const fetch = catalogFetch()
     const pair = await createHostClient({

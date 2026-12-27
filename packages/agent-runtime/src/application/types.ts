@@ -10,6 +10,7 @@ import type {
 } from '../contracts/ui.js'
 import type { AgentRunPlan } from '../pi/types.js'
 import type { AgentSessionService } from '../sessions/session-service.js'
+import type { TitleGenerator } from '../titles/types.js'
 
 export interface RuntimeLogRecord {
   level: 'debug' | 'info' | 'warn' | 'error'
@@ -40,6 +41,8 @@ export interface RuntimeSupport {
 export interface AgentApplicationServiceOptions {
   sessions: AgentSessionService
   createPlan(input: RunPlanInput): Promise<AgentRunPlan> | AgentRunPlan
+  /** 自动标题生成端口；首次运行回答完成后在后台调用。 */
+  titleGenerator: TitleGenerator
   now?: () => number
   logger?: RuntimeLogSink
 }

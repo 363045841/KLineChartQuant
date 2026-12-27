@@ -107,6 +107,7 @@
   import { computed } from 'vue'
   import type { ProviderSnapshot } from '../agent-contracts.js'
   import { type AgentLocale, getAgentCopy } from '../agent-copy/index.js'
+  import { providerModelPoolGroups } from '../browser-agent/provider-settings/impl/providerModelPool.js'
 
   const props = defineProps<{
     draft: string
@@ -142,26 +143,7 @@
     () => props.snapshot?.providers.some((provider) => provider.credentialPresent) ?? false,
   )
   const modelGroups = computed<DropMenuGroup[]>(() =>
-    (props.snapshot?.providers ?? [])
-      .map((provider) => ({
-        provider,
-        models: provider.models.filter(
-          (model) => !provider.disabledModelIds.includes(model.id),
-        ),
-      }))
-      .filter((entry) => entry.models.length > 0)
-      .map(({ provider, models }) => ({
-        id: provider.id,
-        label: provider.name,
-        items: models.map((model) => ({
-          id: model.id,
-          label: model.name,
-          checked:
-            selectedModelSelection.value?.providerId === provider.id &&
-            selectedModelSelection.value.modelId === model.id,
-          selection: 'radio',
-        })),
-      })),
+    providerModelPoolGroups(props.snapshot, selectedModelSelection.value),
   )
   const modelTriggerLabel = computed(() => {
     if (selectedModel.value) return selectedModel.value.name

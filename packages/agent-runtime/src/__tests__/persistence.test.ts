@@ -11,12 +11,14 @@ describe('SQLite session persistence', () => {
     const databasePath = join(directory, 'sessions.db')
     try {
       const first = await createNodeRuntimeSessions({ databasePath })
-      const created = await first.sessions.create('Persistent')
+      const created = await first.sessions.create()
+      await first.sessions.rename(created.id, 'Persistent')
+      const renamed = (await first.sessions.list())[0]
       await first.close()
 
       const second = await createNodeRuntimeSessions({ databasePath })
       expect(await second.sessions.list()).toEqual([
-        { id: created.id, title: 'Persistent', updatedAt: created.updatedAt },
+        { id: created.id, title: 'Persistent', updatedAt: renamed?.updatedAt },
       ])
       await second.close()
     } finally {

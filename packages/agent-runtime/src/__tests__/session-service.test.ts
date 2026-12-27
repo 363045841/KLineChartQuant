@@ -55,8 +55,8 @@ function systemSectionPatches(view: AgentTranscriptView): Array<Record<string, s
 
 describe('AgentSessionService', () => {
   it('keeps title and activity time in the official session document', async () => {
-    const created = await runtime.sessions.create('Alpha')
-    expect(created.title).toBe('Alpha')
+    const created = await runtime.sessions.create()
+    expect(created.title).toBe('New session')
     expect((await runtime.sessions.list()).map((item) => item.id)).toEqual([created.id])
 
     await runtime.sessions.rename(created.id, 'Beta')
@@ -66,6 +66,30 @@ describe('AgentSessionService', () => {
 
     await runtime.sessions.delete(created.id)
     expect(await runtime.sessions.list()).toEqual([])
+  })
+
+  it('materializes a derived auto title on first prompt and only replaces it while still auto', async () => {
+    const { session } = await runOnce('分析 BTC 趋势\n第二行不应进入标题')
+    const derived = (await runtime.sessions.list()).find((item) => item.id === session.id)
+    expect(derived?.title).toBe('分析 BTC 趋势')
+
+    await expect(
+      runtime.sessions.applyGeneratedTitle(session.id, '分析 BTC 趋势', 'Bitcoin trend'),
+    ).resolves.toBe(true)
+    expect((await runtime.sessions.list())[0]?.title).toBe('Bitcoin trend')
+
+    await runtime.sessions.rename(session.id, 'Manual title')
+    await expect(
+      runtime.sessions.applyGeneratedTitle(session.id, 'Bitcoin trend', 'Late title'),
+    ).resolves.toBe(false)
+    expect((await runtime.sessions.list())[0]?.title).toBe('Manual title')
+  })
+
+  it('does not schedule auto titles for a manually named session', async () => {
+    const created = await runtime.app.createSession()
+    await runtime.sessions.rename(created.id, 'Chosen title')
+    await runtime.app.startRun({ sessionId: created.id, prompt: 'summarize trend', mode: 'plan' })
+    expect((await runtime.sessions.list())[0]?.title).toBe('Chosen title')
   })
 
   it('stores the user prompt as the official first entry and keeps model order', async () => {
@@ -150,7 +174,7 @@ describe('AgentSessionService', () => {
 
     const sessions = await runtime.app.listSessions()
     expect(sessions.map((item) => item.id)).toEqual([started.sessionId])
-    expect(sessions[0]?.title).toBe(session.title)
+    expect(sessions[0]?.title).toBe('retry this request')
 
     await waitForSession(runtime.app, started.sessionId, (candidate) =>
       entryItems(candidate).some(

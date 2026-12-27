@@ -452,6 +452,43 @@ describe('OpenAI-compatible runtime support', () => {
     expect(planMode.systemPrompt).not.toContain('Current mode:')
   })
 
+  it('completes non-conversation text with an explicit model and credentials', async () => {
+    const { credentials } = configuredStores()
+    const settings = new InMemoryProviderSettingsStore()
+    const configured = await configure(credentials, settings)
+    const stream = [
+      'data: {"id":"chatcmpl-1","object":"chat.completion.chunk","created":1,"model":"frontier-fast","choices":[{"index":0,"delta":{"role":"assistant","content":"Bitcoin trend"},"finish_reason":null}]}',
+      'data: {"id":"chatcmpl-1","object":"chat.completion.chunk","created":1,"model":"frontier-fast","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}',
+      'data: [DONE]',
+    ].join('\n\n')
+    const fetch = vi.fn<FetchFunction>(
+      async () =>
+        new Response(`${stream}\n\n`, {
+          status: 200,
+          headers: { 'content-type': 'text/event-stream' },
+        }),
+    )
+    const support = createSupport(credentials, settings, { fetch })
+    const text = await support.completeText({
+      settings: configured,
+      apiKey: secret,
+      systemPrompt: 'system prompt',
+      prompt: 'user prompt',
+      temperature: 0.2,
+      maxTokens: 64,
+    })
+    expect(text).toBe('Bitcoin trend')
+    const body: unknown = JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))
+    expect(body).toMatchObject({
+      max_tokens: 64,
+      temperature: 0.2,
+      messages: [
+        { role: 'system', content: 'system prompt' },
+        { role: 'user', content: 'user prompt' },
+      ],
+    })
+  })
+
   it('discovers models from the Provider catalog', async () => {
     const { credentials, settings } = configuredStores()
     const support = createSupport(credentials, settings)

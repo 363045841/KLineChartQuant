@@ -25,7 +25,7 @@ export function useAgentSettingsPage(
     try {
       await settings.client()
       if (disposed) return
-      if (page === 'agent-provider') await settings.provider.load()
+      if (page === 'agent-provider' || page === 'agent-session') await settings.provider.load()
       else if (page === 'agent-tools') await settings.tools.loadTools()
       else if (page === 'agent-web-search-provider') await settings.webSearchProvider.load()
       if (!disposed) state.value = { phase: 'ready' }

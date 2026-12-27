@@ -9,6 +9,7 @@ export type ChartSettingsPage = (typeof CHART_SETTINGS_PAGE_IDS)[number]
 /** Agent 设置页面 ID。 */
 export const AGENT_SETTINGS_PAGE_IDS = [
   'agent-provider',
+  'agent-session',
   'agent-tools',
   'agent-interface',
   'agent-web-search-provider',

@@ -13,6 +13,7 @@ import {
   IconInfoCircle,
   IconKeyboard,
   IconLayoutSidebar,
+  IconListDetails,
   IconPalette,
   IconSearch,
   IconTheme,
@@ -69,6 +70,11 @@ export const AGENT_INTERFACE_ITEM_IDS = {
   collapseReasoning: 'collapse-reasoning',
 } as const
 
+/** Agent 会话设置页静态设置项的稳定 ID；标签由 AgentCopy 提供。 */
+export const AGENT_SESSION_ITEM_IDS = {
+  titleModel: 'title-model',
+} as const
+
 /** 关于页可搜索的信息项；页面渲染和目录共用同一份 ID 与标签。 */
 export const ABOUT_SETTING_ITEMS = {
   version: { id: 'version', label: '版本', keywords: ['version'] },
@@ -91,6 +97,7 @@ export function isAgentSettingsPageId(
 ): page is AgentSettingsPageId {
   return (
     page === 'agent-provider' ||
+    page === 'agent-session' ||
     page === 'agent-tools' ||
     page === 'agent-interface' ||
     page === 'agent-web-search-provider'
@@ -110,6 +117,19 @@ export function agentSettingsGroups(text: AgentCopy): readonly AgentSettingsGrou
           icon: IconBrain,
           keywords: ['provider', 'API', '模型', '提供商'],
           items: [],
+        },
+        {
+          id: 'agent-session',
+          label: text.sessionSettings,
+          icon: IconListDetails,
+          keywords: ['session', 'conversation', 'title', '会话', '标题', '总结', '模型'],
+          items: [
+            {
+              id: AGENT_SESSION_ITEM_IDS.titleModel,
+              label: text.titleModel,
+              keywords: ['title', '标题', '总结', 'model', '模型'],
+            },
+          ],
         },
         {
           id: 'agent-tools',

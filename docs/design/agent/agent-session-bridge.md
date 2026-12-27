@@ -27,7 +27,7 @@ Workspace 事件只有五类：`session.changed`、`session.closed`、`sessions.
 
 | 职责 | 原因 |
 | --- | --- |
-| `KqSessionDoc`（标题、最近活动时间） | Pi 不维护会话目录元数据；文档 fork 语义 `current` 让分支继承标题 |
+| `KqSessionDoc`（标题状态、最近活动时间） | Pi 不维护会话目录元数据；文档 fork 语义 `current` 让分支继承标题；自动标题生成见 [会话标题](./agent-session-title.md) |
 | `AgentSessionService.startRun/cancel/retry/edit` | 把用户动作映射到官方 `submit`、`abort`、`fork` |
 | 运行计划工厂（模型、工具、系统提示词、运行模式） | 宿主必须提供图表工具、Provider 凭据、上下文注入与当前模式 section |
 | 提问路由与卡片生命周期 | `ask_user` 的等待由 Pi 原生 park 承担，宿主只把提问路由到发起页并在取消时撤销卡片 |
@@ -55,7 +55,7 @@ Workspace 事件只有五类：`session.changed`、`session.closed`、`sessions.
 
 已发布版本把会话标题写在 `kq.session.identity` 文档、最近活动时间写在 `kq.session.metadata` entry 里，没有新的 `kq.session` 文档。浏览器与 Node 入口在打开存储后调用一次 `AgentSessionService.adoptLegacySessions()`：
 
-- 仅为缺少 `kq.session` 的主分支会话回填 `{ title, updatedAt }`；
+- 仅为缺少 `kq.session` 的主分支会话回填 `{ title: { kind: 'manual', text }, updatedAt }`；
 - 跳过已删除会话、旧分支（`fork:` lane）和没有元数据的会话；
 - 幂等：已有新文档时跳过写入。
 

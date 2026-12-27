@@ -17,6 +17,7 @@ import type {
   ProviderConnectionDraftInput,
   ProviderConnectionInput,
   ProviderReasoningEffort,
+  TitleModelSelection,
 } from '../contracts/provider.js'
 import type {
   AgentHostClientApi,
@@ -340,6 +341,8 @@ export function createAgentHostClient(options: AgentHostClientOptions): AgentHos
       call('provider.model.select', { providerId, modelId }),
     setReasoningEffort: (effort: ProviderReasoningEffort | undefined) =>
       call('provider.reasoningEffort', { effort }),
+    selectTitleModel: (selection: TitleModelSelection) =>
+      call('provider.titleModel.select', { selection }),
     readWebSearchProvider: () => call('webSearchProvider.snapshot', undefined),
     saveWebSearchProviderApiKey: (providerId: string, apiKey: string) =>
       call('webSearchProvider.apiKey', { providerId, apiKey }),

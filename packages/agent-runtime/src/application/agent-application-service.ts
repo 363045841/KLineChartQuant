@@ -19,6 +19,8 @@ import {
   type EditMessageInput,
   type StartRunInput,
 } from '../contracts/ui.js'
+import type { AgentRunPlan } from '../pi/types.js'
+import type { AgentRunTitleGeneration } from '../sessions/session-service.js'
 import type { AgentApplicationApi, AgentApplicationServiceOptions, RunPlanInput } from './types.js'
 
 /** 每个已打开会话持有的官方对象：会话句柄、客户端条目流、最新读取结果与订阅。 */
@@ -53,7 +55,7 @@ export class AgentApplicationService implements AgentApplicationApi {
 
   /** 创建会话并广播新的目录。 */
   async createSession(): Promise<AgentSessionView> {
-    const session = await this.options.sessions.create('')
+    const session = await this.options.sessions.create()
     await this.publishSessions()
     return session
   }
@@ -135,6 +137,14 @@ export class AgentApplicationService implements AgentApplicationApi {
       context: input.context,
     })
     const started = await this.options.sessions.startRun(input.sessionId, input.prompt, plan)
+    if (started.titleGeneration !== undefined) {
+      this.scheduleTitleGeneration({
+        sessionId: input.sessionId,
+        prompt: input.prompt,
+        plan,
+        titleGeneration: started.titleGeneration,
+      })
+    }
     await this.publishSessions()
     return { runId: started.runId, sessionId: input.sessionId }
   }
@@ -277,6 +287,41 @@ export class AgentApplicationService implements AgentApplicationApi {
   /** 生成运行计划。 */
   private createPlan(input: RunPlanInput) {
     return this.options.createPlan(input)
+  }
+
+  /**
+   * 首次运行回答完成后在后台生成正式标题；失败时保留已物化的自动标题，不写入任何状态。
+   * @param input 会话、首条输入、运行计划与首次运行的标题生成输入。
+   */
+  private scheduleTitleGeneration(input: {
+    sessionId: string
+    prompt: string
+    plan: AgentRunPlan
+    titleGeneration: AgentRunTitleGeneration
+  }): void {
+    const { sessionId, prompt, plan, titleGeneration } = input
+    void (async () => {
+      try {
+        const answer = await titleGeneration.answer
+        if (answer === undefined) return
+        const title = await this.options.titleGenerator.generate({ plan, prompt, answer })
+        if (title === undefined) return
+        const applied = await this.options.sessions.applyGeneratedTitle(
+          sessionId,
+          titleGeneration.autoTitle,
+          title,
+        )
+        if (applied) await this.publishSessions()
+      } catch (error) {
+        // 自动标题是后台辅助结果：模型或存储失败都只保留已有自动标题，并记录失败供宿主观测。
+        this.options.logger?.write({
+          level: 'warn',
+          event: 'session.title.failed',
+          sessionId,
+          fields: { message: error instanceof Error ? error.message : String(error) },
+        })
+      }
+    })()
   }
 
   /** 广播最新会话目录，刷新标题与排序。 */

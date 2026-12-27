@@ -56,12 +56,19 @@ export interface ProviderModelSelection {
   reasoningEffort?: ProviderReasoningEffort
 }
 
+/** 标题总结模型：跟随当前运行模型，或使用模型池中的固定模型。 */
+export type TitleModelSelection =
+  | { kind: 'session' }
+  | { kind: 'fixed'; providerId: string; modelId: string }
+
 /** 全部提供商与全局模型选择的完整只读快照；页面渲染 Provider 的唯一事实来源。 */
 export interface ProviderSnapshot {
   /** 宿主文档的写入版本；页面据此丢弃过期应答。 */
   revision: number
   providers: readonly ProviderView[]
   selectedModel: ProviderModelSelection | null
+  /** 当前会话标题总结模型选择。 */
+  titleModel: TitleModelSelection
 }
 
 /** 一次模型刷新结果：最新完整快照与远端当前提供的模型 id 集合。 */
@@ -106,4 +113,6 @@ export interface ProviderAdmin {
   selectModel(providerId: string, modelId: string): Promise<ProviderSnapshot>
   /** 设置全局选中模型的思考强度；模型未声明该档位时明确报错。 */
   setReasoningEffort(effort: ProviderReasoningEffort | undefined): Promise<ProviderSnapshot>
+  /** 设置会话标题总结模型：跟随运行模型或固定模型池中的某个可用模型。 */
+  selectTitleModel(selection: TitleModelSelection): Promise<ProviderSnapshot>
 }

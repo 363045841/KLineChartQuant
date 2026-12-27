@@ -53,9 +53,10 @@ describe('createFileAgentSettingsStorage', () => {
       expect(await storage.read()).toBeNull()
 
       const document = {
-        version: 8,
+        version: 9,
         revision: 1,
         providers: [],
+        titleModel: { kind: 'session' },
         disabledTools: [],
         webSearchSelection: { kind: 'any' },
         webSearchProviders: [],

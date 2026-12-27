@@ -46,7 +46,7 @@ SharedWorker（每个 origin 一个）
 ## Provider 设置：文档是唯一事实
 
 - **一个写者。** 设置文档只通过 `AgentSettingsStore.update(draft => …)` 提交一次完整变更；调用方拿到的是隔离副本，读到的永远是投影（快照或运行时设置），拿不到可变文档。
-- **一个读口径。** 页面只消费 `ProviderSnapshot`（配置、连接、全部模型、停用黑名单、选中模型、凭据存在性、思考强度），不再分别拉 status / profiles / models / catalog。
+- **一个读口径。** 页面只消费 `ProviderSnapshot`（配置、连接、全部模型、停用黑名单、选中模型、标题总结模型、凭据存在性、思考强度），不再分别拉 status / profiles / models / catalog。
 - **命令只传标识。** 写命令接收 `providerId` 与 `modelId`；模型元数据由宿主在目录同步时校验并固化，页面不传视图对象。
 - **目录刷新即同步模型。** `/models` 每次现取不缓存；`refreshModels` 把远端模型全部并入 `Provider.models`（新增并更新元数据），目录里不再提供的模型保留原位并标注已下线；可用模型由 `models` 与 `disabledModelIds` 黑名单求差集得到，新模型默认可用。
 - **连接变化不清空模型。** 换地址只递增 `connectionRevision`；新目录刷新后继续保留历史模型。
@@ -59,7 +59,7 @@ SharedWorker（每个 origin 一个）
 - **提问只有一次结算。** 宿主持有等待中的 `questions.ask` 请求；页面作答或取消时回应同一请求。运行中止时宿主发送 `question.dismiss`，页面撤销卡片并把该提问结算为取消。
 - **发起页消失即失败。** 页面在 `pagehide` 主动 `detach`；宿主让该页所有未完成调用以 `TARGET_LOST` 失败，运行随之以明确错误结束，不静默挂起。
 - **工具状态只存禁用集合。** `disabledTools` 为空表示全部开启；新增工具默认开启，用户关闭后加入集合。
-- **设置文档只接受当前版本与一条 v7 迁移。** 解析器校验当前版本（8）的完整结构；唯一保留的 v7 迁移会保留 Provider 连接、Key 与网络搜索配置，把旧 `enabledModels` 映射为 `models` 并初始化空黑名单；更早版本或非法文档显式报 `INVALID_PAYLOAD`。不保留 LocalStorage 导入入口。
+- **设置文档只接受当前版本与 v7 / v8 迁移链。** 解析器校验当前版本（9）的完整结构；v7 迁移保留 Provider 连接、Key 与网络搜索配置，把旧 `enabledModels` 映射为 `models` 并初始化空黑名单；v8 → v9 显式补齐 `titleModel: { kind: 'session' }`；更早版本或非法文档显式报 `INVALID_PAYLOAD`。不保留 LocalStorage 导入入口。
 
 ## 包边界
 

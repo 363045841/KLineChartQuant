@@ -22,6 +22,7 @@ import type {
   ProviderModelsRefresh,
   ProviderReasoningEffort,
   ProviderSnapshot,
+  TitleModelSelection,
 } from '../../contracts/provider.js'
 import type {
   AgentSessionView,
@@ -46,6 +47,7 @@ import { createOpenAiCompatibleRuntimeSupport } from '../../provider-openai-comp
 import { WebSearchService } from '../../search/impl/web-search-service.js'
 import { createWebSearchTool, WEB_SEARCH_TOOL_METADATA } from '../../search/impl/web-search-tool.js'
 import { findWebSearchProvider } from '../../search/web-search-providers.js'
+import { createTitleGenerator } from '../../titles/impl/create-title-generator.js'
 import {
   ASK_USER_TOOL_METADATA,
   type AskUserExecutionContext,
@@ -75,6 +77,7 @@ import {
   normalizeProviderModel,
   normalizeProviderName,
   normalizeProviderProtocol,
+  normalizeTitleModelSelection,
   projectProviderSettings,
   projectProviderSnapshot,
   projectWebSearchProviderSnapshot,
@@ -316,6 +319,8 @@ export class AgentHost {
         this.selectProviderModel(params.providerId, params.modelId),
       'provider.reasoningEffort': async (_clientId, params) =>
         this.setProviderReasoningEffort(params.effort),
+      'provider.titleModel.select': async (_clientId, params) =>
+        this.selectTitleModel(params.selection),
       'webSearchProvider.snapshot': async () => this.webSearchProviderSnapshot(),
       'webSearchProvider.apiKey': async (_clientId, params) =>
         this.saveWebSearchProviderApiKey(params.providerId, params.apiKey),
@@ -509,10 +514,16 @@ export class AgentHost {
     })
   }
 
-  /** 删除提供商及其凭据与模型；选中其模型时同步清空全局选择。 */
+  /** 删除提供商及其凭据与模型；选中其模型时同步清空全局选择，标题总结模型引用时拒绝删除。 */
   private async deleteProvider(providerId: string): Promise<ProviderSnapshot> {
     return this.updateProvider((document) => {
       requireProvider(document, providerId)
+      if (document.titleModel.kind === 'fixed' && document.titleModel.providerId === providerId) {
+        throw new AgentRuntimeError(
+          AGENT_RUNTIME_ERROR_CODES.INVALID_PAYLOAD,
+          'Change the title summarization model before deleting this Provider.',
+        )
+      }
       document.providers = document.providers.filter((provider) => provider.id !== providerId)
       if (document.selectedModel?.providerId === providerId) delete document.selectedModel
     })
@@ -595,7 +606,7 @@ export class AgentHost {
     }
   }
 
-  /** 更新模型停用黑名单；停用当前选中模型时同步清空选择。 */
+  /** 更新模型停用黑名单；停用当前选中模型时同步清空选择，标题总结模型引用时拒绝停用。 */
   private async setProviderModelEnabled(
     providerId: string,
     modelId: string,
@@ -612,6 +623,16 @@ export class AgentHost {
       if (enabled) {
         provider.disabledModelIds = provider.disabledModelIds.filter((id) => id !== modelId)
         return
+      }
+      if (
+        document.titleModel.kind === 'fixed' &&
+        document.titleModel.providerId === providerId &&
+        document.titleModel.modelId === modelId
+      ) {
+        throw new AgentRuntimeError(
+          AGENT_RUNTIME_ERROR_CODES.INVALID_PAYLOAD,
+          'Change the title summarization model before disabling this model.',
+        )
       }
       if (!provider.disabledModelIds.includes(modelId)) {
         provider.disabledModelIds.push(modelId)
@@ -680,6 +701,13 @@ export class AgentHost {
           reasoningEffort: effort,
         }
       }
+    })
+  }
+
+  /** 更新会话标题总结模型选择；固定模型必须指向模型池中未停用的池内模型。 */
+  private async selectTitleModel(selection: TitleModelSelection): Promise<ProviderSnapshot> {
+    return this.updateProvider((document) => {
+      document.titleModel = normalizeTitleModelSelection(selection, document.providers)
     })
   }
 
@@ -950,6 +978,10 @@ export class AgentHost {
       const runtime = new AgentApplicationService({
         sessions: durable.sessions,
         createPlan: (input) => this.createPlan(input),
+        titleGenerator: createTitleGenerator({
+          settings: this.settings,
+          support: this.support,
+        }),
       })
       runtime.subscribe((event) => this.broadcast(event))
       if (!(await runtime.listSessions()).length) await runtime.createSession()
