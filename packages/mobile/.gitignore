@@ -1,6 +1,12 @@
+# 生成物与本机环境
 node_modules/
-.expo/
-dist-export/
-ios/
-android/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/app/src/main/assets/web/
 *.tsbuildinfo
+
+# 签名与密钥不进仓库
+*.jks
+*.keystore

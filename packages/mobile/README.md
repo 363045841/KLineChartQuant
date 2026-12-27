@@ -1,27 +1,40 @@
-# @363045841yyt/klinechart-mobile (spike)
+# @363045841yyt/klinechart-mobile
 
-Expo SDK 57 app that runs the KCQ chart inside an Expo DOM component (ADR 0010). The native shell shows metrics; the chart, its data and its gestures stay inside the WebView.
+KCQ 移动端原生外壳。Android 版是一个 Kotlin 应用，只承载系统 `WebView`；完整 Vue 工作台作为本地 Web 产物打进 `assets/web`，在 `https://appassets.androidplatform.net` 安全来源下运行。
 
-## Run
+## 环境
+
+- JDK 17+（本机使用 JDK 25）
+- Android SDK 命令行工具 + `platform-tools`、`platforms;android-36`、`build-tools;36.1.0`
+- 不需要 Android Studio，也不需要 Jetpack Compose
+- 真机开启 USB 调试，`adb devices` 能看到设备
+
+## 常用命令
+
+在仓库根目录执行：
 
 ```bash
-pnpm build:packages && pnpm --filter @363045841yyt/klinechart-react build
-pnpm --filter @363045841yyt/klinechart-mobile start   # then press i / a, or open in Expo Go
+# 构建 Vue 预览产物并同步到 Android assets
+pnpm --filter @363045841yyt/klinechart-mobile build:web
+
+# 构建 debug APK
+pnpm --filter @363045841yyt/klinechart-mobile android:build
+
+# 安装到已连接真机
+pnpm --filter @363045841yyt/klinechart-mobile android:install
+
+# 代码规范 / Lint / 单元测试 / 总检查
+pnpm --filter @363045841yyt/klinechart-mobile android:lint
+pnpm --filter @363045841yyt/klinechart-mobile android:test
+pnpm --filter @363045841yyt/klinechart-mobile android:check
 ```
 
-| Variable | Effect |
-|---|---|
-| `EXPO_PUBLIC_KCQ_AUTOBENCH=1` | After the chart is ready: idle FPS, 10 bridge round trips, 6 s zoom stress, then one `[kcq-bench] {...}` log line |
-| `EXPO_PUBLIC_KCQ_RENDERER=webgpu\|webgl\|canvas` | Overrides capability detection to compare backends on one device |
+APK 输出路径：`android/app/build/outputs/apk/debug/app-debug.apk`。
 
-`pnpm --filter @363045841yyt/klinechart-mobile export:check` bundles iOS and Android, including the DOM component.
+## 结构
 
-## Why the config files exist
-
-- `metro.config.js` pins `react`, `react-dom`, `react-native`, `react-native-web` to this app's copies; workspace packages carry their own React.
-- `babel.config.js` transforms object spread strictly: the preset's WebView config emits a bare `Object.assign` that `typebox`'s `Object` export shadows.
-- `tsconfig.json` `paths` unify `@types/react`; `app.json` disables `experiments.tsconfigPaths` so those paths stay type-only.
-- `@babel/core@^7` is declared so Expo's Babel 7 plugins do not resolve the workspace's Babel 8.
-- `export:check` sets `EXPO_NO_BUNDLE_SPLITTING=1`: Expo CLI 57 cannot serialize DOM component HTML with split chunks.
-
-Simulator numbers are not device numbers; see ADR 0010 for what is still open.
+- `android/`：Gradle 工程（单 `:app` 模块）
+- `android/app/src/main/java/com/nebutra/kcq/MainActivity.kt`：WebView 宿主入口
+- `android/app/src/main/java/com/nebutra/kcq/web/ShellUrlPolicy.kt`：本地来源与外部链接判定
+- `android/app/src/main/assets/web/`：同步生成的 Vue 产物（不提交）
+- `scripts/sync-web.mjs`：同步 `packages/vue/preview/dist`
