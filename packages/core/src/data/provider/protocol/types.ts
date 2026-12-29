@@ -3,34 +3,32 @@
  * 本文件只声明端点常量、传输接口和向后兼容的协议类型别名，不再手写字段定义。
  */
 import type {
+  Bar as GeneratedBar,
   BarCapability,
   BarsData,
   BarsRequest,
+  Capabilities,
+  ErrorEnvelope,
   FootprintData as GeneratedFootprintData,
   FootprintRequest,
-  InstrumentCapabilities,
   InstrumentDescriptor as GeneratedInstrumentDescriptor,
-  InstrumentReference,
   InstrumentSearchData,
   InstrumentSearchRequest,
   KLineAdjustment,
   KLinePeriod,
   MarketModel,
-  ProtocolErrorCode as GeneratedProtocolErrorCode,
   ProbeData,
+  ProtocolErrorCode as GeneratedProtocolErrorCode,
   SourceCapabilities as GeneratedSourceCapabilities,
-  TimeShareData,
-  TimeShareDay,
+  SuccessEnvelope,
+  TimeShareCapability,
   TimeShareItem,
-  TimeShareRangeCapability,
   TimeShareRangeData,
   TimeShareRangeRequest,
   TimeShareRequest,
+  TimeShareSeries,
   TradingCalendarData,
   TradingCalendarRequest,
-  Bar as GeneratedBar,
-  ErrorEnvelope,
-  SuccessEnvelope,
 } from './generated.js'
 
 // 协议名
@@ -73,8 +71,7 @@ export type ProtocolSourceRejectionCode = (typeof SOURCE_REJECTION_CODES)[number
 export type ProtocolSourceCapabilities = GeneratedSourceCapabilities
 export type ProtocolSourceProbe = ProbeData
 export type ProtocolInstrumentDescriptor = GeneratedInstrumentDescriptor
-export type ProtocolInstrumentReference = InstrumentReference
-export type ProtocolInstrumentCapabilities = InstrumentCapabilities
+export type ProtocolCapabilities = Capabilities
 export type ProtocolBarCapability = BarCapability
 export type ProtocolBarRequest = BarsRequest
 export type ProtocolBarSeries = BarsData
@@ -83,10 +80,9 @@ export type ProtocolTradingCalendar = TradingCalendarData
 export type ProtocolKLineItem = GeneratedBar
 export type ProtocolTimeShareRequest = TimeShareRequest
 export type ProtocolTimeShareItem = TimeShareItem
-export type ProtocolTimeShareSeries = TimeShareData
-export type ProtocolTimeShareRangeCapability = TimeShareRangeCapability
+export type ProtocolTimeShareSeries = TimeShareSeries
+export type ProtocolTimeShareCapability = TimeShareCapability
 export type ProtocolTimeShareRangeRequest = TimeShareRangeRequest
-export type ProtocolTimeShareDay = TimeShareDay
 export type ProtocolTimeShareRangeSeries = TimeShareRangeData
 export type ProtocolInstrumentSearchRequest = InstrumentSearchRequest
 export type ProtocolInstrumentSearchResult = InstrumentSearchData

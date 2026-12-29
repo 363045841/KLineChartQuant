@@ -8,7 +8,7 @@
 
 import type { BarAggregation, KLineAdjustment, KLinePeriod } from '../provider/types.js'
 import type {
-  StreamBar as GeneratedStreamBar,
+  Bar as GeneratedBar,
   StreamErrorCode as GeneratedStreamErrorCode,
   StreamFrame as GeneratedStreamFrame,
   StreamQuote as GeneratedStreamQuote,
@@ -44,7 +44,7 @@ export const STREAM_ERROR_CODES = {
 export type StreamErrorCode = GeneratedStreamErrorCode
 
 /** 一根 K 线，时间为 UTC 的毫秒时间戳。 */
-export type StreamBar = GeneratedStreamBar
+export type StreamBar = GeneratedBar
 
 /** 报价：只带最新价与前收，不携带序列。 */
 export type StreamQuote = GeneratedStreamQuote

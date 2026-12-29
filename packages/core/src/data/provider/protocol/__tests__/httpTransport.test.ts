@@ -40,8 +40,7 @@ const MARKET_MODEL = {
 const SOURCE_CAPABILITIES = {
   instrumentTypes: ['stock'],
   aggregations: ['original'],
-  liveBars: false,
-  timeShare: false,
+  capabilities: {},
 }
 
 const PROBE_DATA = {
@@ -73,7 +72,7 @@ describe('createHttpMarketDataTransport', () => {
     const transport = createTransport()
     const calendar = await transport.fetchTradingCalendar!({
       sourceId: 'test',
-      instrument: { id: 'gotdx:stock:1:600519', providerRef: { market: 1, kind: 'stock' } },
+      instrumentId: 'gotdx:stock:1:600519',
       period: 'D',
       adjustment: 'none',
       aggregation: 'original',
@@ -90,7 +89,7 @@ describe('createHttpMarketDataTransport', () => {
   it('probes a source through GET and unwraps the envelope', async () => {
     const capabilities = {
       ...SOURCE_CAPABILITIES,
-      bars: { periods: ['D'], adjustments: ['none'] },
+      capabilities: { bars: { periods: ['D'], adjustments: ['none'] } },
     }
     fetchMock.mockResolvedValue(
       jsonResponse({ data: { ...PROBE_DATA, capabilities }, requestId: 'r' }),
@@ -160,7 +159,7 @@ describe('createHttpMarketDataTransport', () => {
     const transport = createTransport()
     const result = await transport.fetchBars({
       sourceId: 'gotdx',
-      instrument: { id: 'gotdx:stock:1:600519', providerRef: { market: 1, kind: 'stock' } },
+      instrumentId: 'gotdx:stock:1:600519',
       period: 'D',
       adjustment: 'none',
       aggregation: 'original',
@@ -185,6 +184,7 @@ describe('createHttpMarketDataTransport', () => {
     fetchMock.mockResolvedValue(
       jsonResponse({
         data: {
+          tradingDate: '2026-08-06',
           preClose: 1500,
           items: [],
         },
@@ -195,7 +195,7 @@ describe('createHttpMarketDataTransport', () => {
     const transport = createTransport()
     const result = await transport.fetchTimeShare({
       sourceId: 'gotdx',
-      instrument: { id: 'gotdx:stock:1:600519', providerRef: { market: 1, kind: 'stock' } },
+      instrumentId: 'gotdx:stock:1:600519',
       tradingDate: '2026-08-06',
     })
 
@@ -204,7 +204,7 @@ describe('createHttpMarketDataTransport', () => {
     expect(url).toBe(`${DEFAULT_V1_BASE_URL}/api/v2/market-data/timeshare`)
     expect(JSON.parse(String(init?.body))).toEqual({
       sourceId: 'gotdx',
-      instrument: { id: 'gotdx:stock:1:600519', providerRef: { market: 1, kind: 'stock' } },
+      instrumentId: 'gotdx:stock:1:600519',
       tradingDate: '2026-08-06',
     })
   })
@@ -226,7 +226,7 @@ describe('createHttpMarketDataTransport', () => {
     if (!fetchTimeShareRange) throw new Error('HTTP transport must support timeshare ranges')
     const result = await fetchTimeShareRange({
       sourceId: 'gotdx',
-      instrument: { id: 'gotdx:stock:1:600519', providerRef: { market: 1, kind: 'stock' } },
+      instrumentId: 'gotdx:stock:1:600519',
       endTradingDate: '2026-08-06',
       days: 5,
     })
@@ -236,7 +236,7 @@ describe('createHttpMarketDataTransport', () => {
     expect(url).toBe(`${DEFAULT_V1_BASE_URL}/api/v2/market-data/timeshare/range`)
     expect(JSON.parse(String(init?.body))).toEqual({
       sourceId: 'gotdx',
-      instrument: { id: 'gotdx:stock:1:600519', providerRef: { market: 1, kind: 'stock' } },
+      instrumentId: 'gotdx:stock:1:600519',
       endTradingDate: '2026-08-06',
       days: 5,
     })

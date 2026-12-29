@@ -17,6 +17,6 @@
       "adjustments": ["none"]
     },
     "tradingCalendar": true,
-    "timeShare": false
+    "timeShare": { "maxTradingDays": 5 }
   }
 }

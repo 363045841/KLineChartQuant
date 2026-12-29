@@ -141,6 +141,18 @@ function build(backend, target, sourceDirectory) {
     outputDirectory,
     platform === 'win32' ? `${backend.binary}.exe` : backend.binary,
   )
+  // 协议契约由主仓单一模块提供：把缓存里的 connector 依赖指向同一份本地生成契约，
+  // 避免构建时拉取远端契约或使用各仓旧副本。
+  const contractDirectory = path.join(ROOT, 'protocol/generated/go')
+  run(
+    'go',
+    [
+      'mod',
+      'edit',
+      `-replace=github.com/363045841/KLineChartQuant/protocol/generated/go=${contractDirectory}`,
+    ],
+    { cwd: sourceDirectory },
+  )
   run('go', ['build', '-trimpath', '-ldflags', '-s -w', '-o', output, backend.package], {
     cwd: sourceDirectory,
     env: { ...process.env, GOOS: goos, GOARCH: goarch, CGO_ENABLED: '0' },

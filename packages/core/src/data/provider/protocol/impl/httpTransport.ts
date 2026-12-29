@@ -34,7 +34,7 @@ import {
   isInstrumentSearchRequest,
   isProbeData,
   isSuccessEnvelope,
-  isTimeShareData,
+  isTimeShareSeries,
   isTimeShareRangeData,
   isTimeShareRangeRequest,
   isTimeShareRequest,
@@ -301,7 +301,8 @@ export function createHttpMarketDataTransport(options: HttpTransportOptions): Ma
       assertRequest(isBarsRequest, req, label, 'bars')
       const body = JSON.stringify({
         sourceId: req.sourceId,
-        instrument: req.instrument,
+        instrumentId: req.instrumentId,
+        ...(req.providerRef === undefined ? {} : { providerRef: req.providerRef }),
         period: req.period,
         adjustment: req.adjustment,
         aggregation: req.aggregation,
@@ -341,7 +342,8 @@ export function createHttpMarketDataTransport(options: HttpTransportOptions): Ma
       assertRequest(isTimeShareRequest, req, label, 'timeshare')
       const body = JSON.stringify({
         sourceId: req.sourceId,
-        instrument: req.instrument,
+        instrumentId: req.instrumentId,
+        ...(req.providerRef === undefined ? {} : { providerRef: req.providerRef }),
         tradingDate: req.tradingDate,
       })
       return request<ProtocolTimeShareSeries>(
@@ -351,7 +353,7 @@ export function createHttpMarketDataTransport(options: HttpTransportOptions): Ma
         fetchImpl,
         label,
         INTERACTIVE_BUDGET_MS,
-        isTimeShareData,
+        isTimeShareSeries,
       )
     },
 
@@ -359,7 +361,8 @@ export function createHttpMarketDataTransport(options: HttpTransportOptions): Ma
       assertRequest(isTimeShareRangeRequest, req, label, 'timeshare/range')
       const body = JSON.stringify({
         sourceId: req.sourceId,
-        instrument: req.instrument,
+        instrumentId: req.instrumentId,
+        ...(req.providerRef === undefined ? {} : { providerRef: req.providerRef }),
         endTradingDate: req.endTradingDate,
         days: req.days,
       })

@@ -29,6 +29,7 @@ import { InstrumentType, isFilterableInstrumentType, isTradingDate } from '../..
 import { parseFootprintSeries } from '../../../footprint/impl/parseFootprintSeries.js'
 import type {
   MarketDataTransport,
+  ProtocolCapabilities,
   ProtocolInstrumentDescriptor,
   ProtocolKLineItem,
   ProtocolSourceCapabilities,
@@ -78,21 +79,33 @@ function canonicalInstrumentCapabilities(
 }
 
 /**
- * 把 wire 源能力映射为领域观测能力：周期归一化，wire 自报的 liveBars 不进领域。
- * 实时通道由 Provider 结构声明，不从 Connector 观测推导。
+ * 把 wire 能力块映射为领域能力：周期归一化，并把 timeShare 的存在语义展开为
+ * 领域的分时布尔值与可选多日上限，消费层不再理解 wire 嵌套形态。
  */
-function mapSourceCapabilities(capabilities: ProtocolSourceCapabilities): SourceCapabilities {
+function mapCapabilities(capabilities: ProtocolCapabilities): InstrumentCapabilities {
   return {
-    instrumentTypes: capabilities.instrumentTypes,
     ...(capabilities.bars === undefined
       ? {}
       : { bars: canonicalBarCapability(capabilities.bars) }),
-    aggregations: capabilities.aggregations,
-    timeShare: capabilities.timeShare,
-    ...(capabilities.timeShareRange === undefined
+    ...(capabilities.tradingCalendar === true ? { tradingCalendar: true } : {}),
+    ...(capabilities.timeShare === undefined
       ? {}
-      : { timeShareRange: capabilities.timeShareRange }),
+      : {
+          timeShare: true,
+          ...(capabilities.timeShare.maxTradingDays === undefined
+            ? {}
+            : { timeShareRange: { maxTradingDays: capabilities.timeShare.maxTradingDays } }),
+        }),
     ...(capabilities.footprint === undefined ? {} : { footprint: capabilities.footprint }),
+  }
+}
+
+/** 源能力由源级声明与共享数据能力组合而成。 */
+function mapSourceCapabilities(capabilities: ProtocolSourceCapabilities): SourceCapabilities {
+  return {
+    instrumentTypes: capabilities.instrumentTypes,
+    aggregations: capabilities.aggregations,
+    ...mapCapabilities(capabilities.capabilities),
   }
 }
 
@@ -111,8 +124,8 @@ function mapInstrument(item: ProtocolInstrumentDescriptor): InstrumentDescriptor
     tickSize: item.tickSize,
     lotSize: item.lotSize,
     volumeUnit: item.volumeUnit,
-    providerRef: item.providerRef,
-    capabilities: canonicalInstrumentCapabilities(item.capabilities),
+    ...(item.providerRef === undefined ? {} : { providerRef: item.providerRef }),
+    capabilities: canonicalInstrumentCapabilities(mapCapabilities(item.capabilities)),
   }
 }
 
@@ -196,10 +209,10 @@ export function createMarketDataProvider(options: MarketDataProviderOptions): Ma
               const result = await fetchFootprint(
                 {
                   sourceId: source.id,
-                  instrument: {
-                    id: query.instrument.id,
-                    providerRef: query.instrument.providerRef ?? {},
-                  },
+                  instrumentId: query.instrument.id,
+                  ...(query.instrument.providerRef === undefined
+                    ? {}
+                    : { providerRef: query.instrument.providerRef }),
                   rowSize: query.rowSize,
                   ranges,
                 },
@@ -274,10 +287,10 @@ export function createMarketDataProvider(options: MarketDataProviderOptions): Ma
         const result = await transport.fetchBars(
           {
             sourceId: source.id,
-            instrument: {
-              id: query.instrument.id,
-              providerRef: query.instrument.providerRef ?? {},
-            },
+            instrumentId: query.instrument.id,
+            ...(query.instrument.providerRef === undefined
+              ? {}
+              : { providerRef: query.instrument.providerRef }),
             period: query.period,
             adjustment: query.adjustment,
             aggregation: query.aggregation,
@@ -318,10 +331,10 @@ export function createMarketDataProvider(options: MarketDataProviderOptions): Ma
               const result = await transport.fetchTradingCalendar!(
                 {
                   sourceId: source.id,
-                  instrument: {
-                    id: query.instrument.id,
-                    providerRef: query.instrument.providerRef ?? {},
-                  },
+                  instrumentId: query.instrument.id,
+                  ...(query.instrument.providerRef === undefined
+                    ? {}
+                    : { providerRef: query.instrument.providerRef }),
                   period: query.period,
                   adjustment: query.adjustment,
                   aggregation: query.aggregation,
@@ -347,10 +360,10 @@ export function createMarketDataProvider(options: MarketDataProviderOptions): Ma
         const result = await transport.fetchTimeShare(
           {
             sourceId: source.id,
-            instrument: {
-              id: query.instrument.id,
-              providerRef: query.instrument.providerRef ?? {},
-            },
+            instrumentId: query.instrument.id,
+            ...(query.instrument.providerRef === undefined
+              ? {}
+              : { providerRef: query.instrument.providerRef }),
             tradingDate: query.tradingDate,
           },
           query.signal,
@@ -382,10 +395,10 @@ export function createMarketDataProvider(options: MarketDataProviderOptions): Ma
               const result = await transport.fetchTimeShareRange!(
                 {
                   sourceId: source.id,
-                  instrument: {
-                    id: query.instrument.id,
-                    providerRef: query.instrument.providerRef ?? {},
-                  },
+                  instrumentId: query.instrument.id,
+                  ...(query.instrument.providerRef === undefined
+                    ? {}
+                    : { providerRef: query.instrument.providerRef }),
                   endTradingDate: query.endTradingDate,
                   days: query.days,
                 },

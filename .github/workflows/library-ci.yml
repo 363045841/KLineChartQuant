@@ -59,6 +59,14 @@ jobs:
           node-version: 26.13.0
           cache: pnpm
 
+      - name: Setup Go for protocol contract packages
+        uses: actions/setup-go@v5
+        with:
+          go-version: stable
+
+      - name: Setup uv for protocol contract packages
+        uses: astral-sh/setup-uv@v10.4.2
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 

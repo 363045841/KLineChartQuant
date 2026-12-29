@@ -1,6 +1,7 @@
 {
   "requestId": "timeshare-example",
   "data": {
+    "tradingDate": "2026-12-15",
     "preClose": 10.5,
     "items": [
       { "timestamp": 1796428800000, "price": 10.6, "average": 10.55, "volume": 100, "amount": 1055 }

@@ -31,14 +31,17 @@
     ],
     "capabilities": {
       "instrumentTypes": ["stock", "index", "fund", "etf", "future", "option", "forex", "crypto", "unknown"],
-      "bars": {
-        "periods": ["1", "5", "15", "30", "60", "240", "D", "W", "M"],
-        "adjustments": ["none"],
-        "maxBarsPerRequest": 1000
-      },
       "aggregations": ["original", "utc", "ny-close"],
-      "liveBars": true,
-      "timeShare": false
+      "capabilities": {
+        "bars": {
+          "periods": ["1", "5", "15", "30", "60", "240", "D", "W", "M"],
+          "adjustments": ["none"],
+          "maxBarsPerRequest": 1000
+        },
+        "tradingCalendar": true,
+        "timeShare": { "maxTradingDays": 20 },
+        "footprint": { "history": true, "live": true }
+      }
     }
   }
 }

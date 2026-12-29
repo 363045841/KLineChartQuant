@@ -68,15 +68,20 @@ v2/
 
 `ConnectorNetworkConfig` 为按 `mode` 判别的联合：`direct`、`environment`（读取标准 `HTTP_PROXY`/`HTTPS_PROXY`/`NO_PROXY` 语义）或 `manual`（`http`/`socks5` 代理端点，无默认地址与端口）。控制面端点只允许 loopback 访问。
 
-## 生成
+## 生成与消费
 
 ```bash
-pnpm protocol:generate                         # 生成主仓 TS 契约并校验 examples
-pnpm protocol:check                            # 校验 examples + 生成物无 diff
-# 实现出站网络控制面的 Connector 追加 --with-connector 同时生成 connector 契约
-pnpm protocol:generate --go-out ../Binance-Connector/internal/protocol --go-package protocol --with-connector
-pnpm protocol:generate --py-out ../KCQ-THS-connector/app --with-connector
+pnpm protocol:generate   # 生成主仓 TS 与契约包 TS/Go/Python 生成物并校验 examples
+pnpm protocol:check      # 校验 examples + 所有生成物无 diff
 ```
+
+主仓 `protocol/generated/` 是唯一的契约发布物：
+
+- `protocol/generated/go`：Go module，Connector 通过 Go module 依赖引用，禁止在 Connector 仓库复制生成文件。
+- `protocol/generated/python/kcq_protocol`：Python 包，Connector 通过 `kcq-market-data-protocol` 依赖引用，禁止在 Connector 仓库复制生成文件。
+- 主仓前端 TS 仍生成到 `packages/core/src/data/provider/protocol/generated.ts`、`packages/plot-contracts/src/generated/options.ts`、`packages/core/src/data/connector/generated.ts`。
+
+`--go-out` / `--py-out` 仅用于测试生成器或离线检查，不作为 Connector 的契约来源。
 
 - 核心 TS 输出到 `packages/core/src/data/provider/protocol/generated.ts`；控制面 TS 输出到 `packages/core/src/data/connector/generated.ts`；期权扩展输出到 `packages/plot-contracts/src/generated/options.ts`。生成文件都包含类型与运行时守卫，禁止手改。
 - 核心协议生成物写入所有行情 connector：Go 使用固定版本 `go-jsonschema`（`protocol.gen.go`），Python 使用固定版本 `datamodel-code-generator`（Pydantic v2，`protocol_models.py`）。

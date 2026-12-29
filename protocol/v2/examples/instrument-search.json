@@ -9,12 +9,11 @@
       "exchange": "SH",
       "marketModelId": "CN",
       "currency": "CNY",
-      "providerRef": { "market": 1, "kind": "stock" },
+      "providerRef": { "thscode": "600519.SH", "assetType": "a-share" },
       "capabilities": {
         "bars": { "periods": ["1", "5", "15", "30", "60", "240", "D", "W", "M"], "adjustments": ["qfq", "hfq", "none"] },
         "tradingCalendar": true,
-        "timeShare": true,
-        "timeShareRange": { "maxTradingDays": 20 }
+        "timeShare": { "maxTradingDays": 20 }
       }
     }
   ]

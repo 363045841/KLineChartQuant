@@ -1,0 +1,13 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "kcq-market-data-protocol"
+version = "0.1.0"
+description = "KCQ Market Data Protocol v2 generated contracts"
+requires-python = ">=3.12"
+dependencies = ["pydantic>=2.8"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["kcq_protocol"]

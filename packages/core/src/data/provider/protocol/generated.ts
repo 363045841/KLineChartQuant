@@ -61,13 +61,12 @@ export interface KCQMarketDataProtocolV2 {
   SessionRange: SessionRange
   MarketModel: MarketModel
   BarCapability: BarCapability
-  TimeShareRangeCapability: TimeShareRangeCapability
+  TimeShareCapability: TimeShareCapability
   FootprintCapability: FootprintCapability
-  InstrumentCapabilities: InstrumentCapabilities
+  Capabilities: Capabilities
   SourceCapabilities: SourceCapabilities
   ProbeData: ProbeData
   InstrumentDescriptor: InstrumentDescriptor
-  InstrumentReference: InstrumentReference
   InstrumentSearchRequest: InstrumentSearchRequest
   InstrumentSearchData: InstrumentSearchData
   Bar: Bar
@@ -77,9 +76,8 @@ export interface KCQMarketDataProtocolV2 {
   TradingCalendarData: TradingCalendarData
   TimeShareRequest: TimeShareRequest
   TimeShareItem: TimeShareItem
-  TimeShareData: TimeShareData
+  TimeShareSeries: TimeShareSeries
   TimeShareRangeRequest: TimeShareRangeRequest
-  TimeShareDay: TimeShareDay
   TimeShareRangeData: TimeShareRangeData
   FootprintRange: FootprintRange
   FootprintRequest: FootprintRequest
@@ -89,7 +87,6 @@ export interface KCQMarketDataProtocolV2 {
   ErrorBody: ErrorBody
   SuccessEnvelope: SuccessEnvelope
   ErrorEnvelope: ErrorEnvelope
-  StreamBar: StreamBar
   StreamQuote: StreamQuote
   HelloFrame: HelloFrame
   SnapshotFrame: SnapshotFrame
@@ -100,6 +97,9 @@ export interface KCQMarketDataProtocolV2 {
   ErrorFrame: ErrorFrame
   StreamFrame: StreamFrame
 }
+/**
+ * Connector 颁发的品种路由句柄，只在 Catalog 响应中原样回传；不参与字段推导。
+ */
 export interface ProviderRef {
   [k: string]: string | number | boolean
 }
@@ -145,18 +145,23 @@ export interface BarCapability {
   adjustments: [KLineAdjustment, ...KLineAdjustment[]]
   maxBarsPerRequest?: number
 }
-export interface TimeShareRangeCapability {
-  maxTradingDays: number
+/**
+ * 分时能力；字段存在即支持当日分时，maxTradingDays 声明多日分时范围上限。
+ */
+export interface TimeShareCapability {
+  maxTradingDays?: number
 }
 export interface FootprintCapability {
   history: boolean
   live: boolean
 }
-export interface InstrumentCapabilities {
-  bars: BarCapability
-  tradingCalendar: boolean
-  timeShare: boolean
-  timeShareRange?: TimeShareRangeCapability
+/**
+ * 数据能力块；字段存在即表示支持，不携带冗余的 false 或重复能力声明。
+ */
+export interface Capabilities {
+  bars?: BarCapability
+  tradingCalendar?: true
+  timeShare?: TimeShareCapability
   footprint?: FootprintCapability
 }
 export interface SourceCapabilities {
@@ -164,15 +169,11 @@ export interface SourceCapabilities {
    * @minItems 1
    */
   instrumentTypes: [InstrumentType, ...InstrumentType[]]
-  bars?: BarCapability
   /**
    * @minItems 1
    */
   aggregations: [BarAggregation, ...BarAggregation[]]
-  liveBars: boolean
-  timeShare: boolean
-  timeShareRange?: TimeShareRangeCapability
-  footprint?: FootprintCapability
+  capabilities: Capabilities
 }
 export interface ProbeData {
   protocolVersion: ProtocolVersion
@@ -200,12 +201,8 @@ export interface InstrumentDescriptor {
   tickSize?: number
   lotSize?: number
   volumeUnit?: VolumeUnit
-  providerRef: ProviderRef
-  capabilities: InstrumentCapabilities
-}
-export interface InstrumentReference {
-  id: string
-  providerRef: ProviderRef
+  providerRef?: ProviderRef
+  capabilities: Capabilities
 }
 export interface InstrumentSearchRequest {
   sourceId: string
@@ -234,7 +231,8 @@ export interface Bar {
 }
 export interface BarsRequest {
   sourceId: string
-  instrument: InstrumentReference
+  instrumentId: string
+  providerRef?: ProviderRef
   period: KLinePeriod
   adjustment: KLineAdjustment
   aggregation: BarAggregation
@@ -250,7 +248,8 @@ export interface BarsData {
 }
 export interface TradingCalendarRequest {
   sourceId: string
-  instrument: InstrumentReference
+  instrumentId: string
+  providerRef?: ProviderRef
   period: KLinePeriod
   adjustment: KLineAdjustment
   aggregation: BarAggregation
@@ -262,7 +261,8 @@ export interface TradingCalendarData {
 }
 export interface TimeShareRequest {
   sourceId: string
-  instrument: InstrumentReference
+  instrumentId: string
+  providerRef?: ProviderRef
   /**
    * 品种交易时区内的 YYYY-MM-DD 交易日。
    */
@@ -275,23 +275,20 @@ export interface TimeShareItem {
   volume?: number
   amount?: number
 }
-export interface TimeShareData {
+export interface TimeShareSeries {
+  tradingDate: string
   preClose: number | null
   items: TimeShareItem[]
 }
 export interface TimeShareRangeRequest {
   sourceId: string
-  instrument: InstrumentReference
+  instrumentId: string
+  providerRef?: ProviderRef
   endTradingDate: string
   days: number
 }
-export interface TimeShareDay {
-  tradingDate: string
-  preClose: number | null
-  items: TimeShareItem[]
-}
 export interface TimeShareRangeData {
-  days: TimeShareDay[]
+  days: TimeShareSeries[]
   olderData: OlderDataStatus
 }
 export interface FootprintRange {
@@ -300,7 +297,8 @@ export interface FootprintRange {
 }
 export interface FootprintRequest {
   sourceId: string
-  instrument: InstrumentReference
+  instrumentId: string
+  providerRef?: ProviderRef
   rowSize: string
   /**
    * @minItems 1
@@ -339,15 +337,6 @@ export interface ErrorEnvelope {
   error: ErrorBody
   requestId: string
 }
-export interface StreamBar {
-  timestamp: number
-  open: number
-  high: number
-  low: number
-  close: number
-  volume?: number
-  turnover?: number
-}
 export interface StreamQuote {
   last: number
   prevClose: number
@@ -368,7 +357,7 @@ export interface SnapshotFrame {
   seq: number
   ts: number
   instrumentId: string
-  bars: StreamBar[]
+  bars: Bar[]
 }
 export interface BarFrame {
   type: 'bar'
@@ -376,7 +365,7 @@ export interface BarFrame {
   ts: number
   instrumentId: string
   state: 'forming' | 'closed'
-  bar: StreamBar
+  bar: Bar
 }
 export interface QuoteFrame {
   type: 'quote'
@@ -528,11 +517,10 @@ export function isBarCapability(value: unknown): value is BarCapability {
   return true
 }
 
-export function isTimeShareRangeCapability(value: unknown): value is TimeShareRangeCapability {
+export function isTimeShareCapability(value: unknown): value is TimeShareCapability {
   if (!isRecord(value)) return false
   if (!Object.keys(value).every((key) => key === "maxTradingDays")) return false
-  if (!Object.hasOwn(value, "maxTradingDays")) return false
-  if (!((typeof value["maxTradingDays"] === 'number' && Number.isFinite(value["maxTradingDays"]) && Number.isInteger(value["maxTradingDays"]) && value["maxTradingDays"] >= 1))) return false
+  if (value["maxTradingDays"] !== undefined && !((typeof value["maxTradingDays"] === 'number' && Number.isFinite(value["maxTradingDays"]) && Number.isInteger(value["maxTradingDays"]) && value["maxTradingDays"] >= 1))) return false
   return true
 }
 
@@ -546,34 +534,25 @@ export function isFootprintCapability(value: unknown): value is FootprintCapabil
   return true
 }
 
-export function isInstrumentCapabilities(value: unknown): value is InstrumentCapabilities {
+export function isCapabilities(value: unknown): value is Capabilities {
   if (!isRecord(value)) return false
-  if (!Object.keys(value).every((key) => key === "bars" || key === "tradingCalendar" || key === "timeShare" || key === "timeShareRange" || key === "footprint")) return false
-  if (!Object.hasOwn(value, "bars")) return false
-  if (!Object.hasOwn(value, "tradingCalendar")) return false
-  if (!Object.hasOwn(value, "timeShare")) return false
-  if (!(isBarCapability(value["bars"]))) return false
-  if (!(typeof value["tradingCalendar"] === 'boolean')) return false
-  if (!(typeof value["timeShare"] === 'boolean')) return false
-  if (value["timeShareRange"] !== undefined && !(isTimeShareRangeCapability(value["timeShareRange"]))) return false
+  if (!Object.keys(value).every((key) => key === "bars" || key === "tradingCalendar" || key === "timeShare" || key === "footprint")) return false
+  if (value["bars"] !== undefined && !(isBarCapability(value["bars"]))) return false
+  if (value["tradingCalendar"] !== undefined && !(value["tradingCalendar"] === true)) return false
+  if (value["timeShare"] !== undefined && !(isTimeShareCapability(value["timeShare"]))) return false
   if (value["footprint"] !== undefined && !(isFootprintCapability(value["footprint"]))) return false
   return true
 }
 
 export function isSourceCapabilities(value: unknown): value is SourceCapabilities {
   if (!isRecord(value)) return false
-  if (!Object.keys(value).every((key) => key === "instrumentTypes" || key === "bars" || key === "aggregations" || key === "liveBars" || key === "timeShare" || key === "timeShareRange" || key === "footprint")) return false
+  if (!Object.keys(value).every((key) => key === "instrumentTypes" || key === "aggregations" || key === "capabilities")) return false
   if (!Object.hasOwn(value, "instrumentTypes")) return false
   if (!Object.hasOwn(value, "aggregations")) return false
-  if (!Object.hasOwn(value, "liveBars")) return false
-  if (!Object.hasOwn(value, "timeShare")) return false
+  if (!Object.hasOwn(value, "capabilities")) return false
   if (!((Array.isArray(value["instrumentTypes"]) && value["instrumentTypes"].length >= 1 && value["instrumentTypes"].every((item) => isInstrumentType(item))))) return false
-  if (value["bars"] !== undefined && !(isBarCapability(value["bars"]))) return false
   if (!((Array.isArray(value["aggregations"]) && value["aggregations"].length >= 1 && new Set(value["aggregations"]).size === value["aggregations"].length && value["aggregations"].every((item) => isBarAggregation(item))))) return false
-  if (!(typeof value["liveBars"] === 'boolean')) return false
-  if (!(typeof value["timeShare"] === 'boolean')) return false
-  if (value["timeShareRange"] !== undefined && !(isTimeShareRangeCapability(value["timeShareRange"]))) return false
-  if (value["footprint"] !== undefined && !(isFootprintCapability(value["footprint"]))) return false
+  if (!(isCapabilities(value["capabilities"]))) return false
   return true
 }
 
@@ -604,7 +583,6 @@ export function isInstrumentDescriptor(value: unknown): value is InstrumentDescr
   if (!Object.hasOwn(value, "instrumentType")) return false
   if (!Object.hasOwn(value, "exchange")) return false
   if (!Object.hasOwn(value, "marketModelId")) return false
-  if (!Object.hasOwn(value, "providerRef")) return false
   if (!Object.hasOwn(value, "capabilities")) return false
   if (!((typeof value["id"] === 'string' && value["id"].length >= 1))) return false
   if (!((typeof value["sourceId"] === 'string' && value["sourceId"].length >= 1))) return false
@@ -617,18 +595,8 @@ export function isInstrumentDescriptor(value: unknown): value is InstrumentDescr
   if (value["tickSize"] !== undefined && !((typeof value["tickSize"] === 'number' && Number.isFinite(value["tickSize"]) && value["tickSize"] >= 0))) return false
   if (value["lotSize"] !== undefined && !((typeof value["lotSize"] === 'number' && Number.isFinite(value["lotSize"]) && value["lotSize"] >= 0))) return false
   if (value["volumeUnit"] !== undefined && !(isVolumeUnit(value["volumeUnit"]))) return false
-  if (!(isProviderRef(value["providerRef"]))) return false
-  if (!(isInstrumentCapabilities(value["capabilities"]))) return false
-  return true
-}
-
-export function isInstrumentReference(value: unknown): value is InstrumentReference {
-  if (!isRecord(value)) return false
-  if (!Object.keys(value).every((key) => key === "id" || key === "providerRef")) return false
-  if (!Object.hasOwn(value, "id")) return false
-  if (!Object.hasOwn(value, "providerRef")) return false
-  if (!((typeof value["id"] === 'string' && value["id"].length >= 1))) return false
-  if (!(isProviderRef(value["providerRef"]))) return false
+  if (value["providerRef"] !== undefined && !(isProviderRef(value["providerRef"]))) return false
+  if (!(isCapabilities(value["capabilities"]))) return false
   return true
 }
 
@@ -677,15 +645,16 @@ export function isBar(value: unknown): value is Bar {
 
 export function isBarsRequest(value: unknown): value is BarsRequest {
   if (!isRecord(value)) return false
-  if (!Object.keys(value).every((key) => key === "sourceId" || key === "instrument" || key === "period" || key === "adjustment" || key === "aggregation" || key === "limit" || key === "beforeTimestamp")) return false
+  if (!Object.keys(value).every((key) => key === "sourceId" || key === "instrumentId" || key === "providerRef" || key === "period" || key === "adjustment" || key === "aggregation" || key === "limit" || key === "beforeTimestamp")) return false
   if (!Object.hasOwn(value, "sourceId")) return false
-  if (!Object.hasOwn(value, "instrument")) return false
+  if (!Object.hasOwn(value, "instrumentId")) return false
   if (!Object.hasOwn(value, "period")) return false
   if (!Object.hasOwn(value, "adjustment")) return false
   if (!Object.hasOwn(value, "aggregation")) return false
   if (!Object.hasOwn(value, "limit")) return false
   if (!((typeof value["sourceId"] === 'string' && value["sourceId"].length >= 1))) return false
-  if (!(isInstrumentReference(value["instrument"]))) return false
+  if (!((typeof value["instrumentId"] === 'string' && value["instrumentId"].length >= 1))) return false
+  if (value["providerRef"] !== undefined && !(isProviderRef(value["providerRef"]))) return false
   if (!(isKLinePeriod(value["period"]))) return false
   if (!(isKLineAdjustment(value["adjustment"]))) return false
   if (!(isBarAggregation(value["aggregation"]))) return false
@@ -706,16 +675,17 @@ export function isBarsData(value: unknown): value is BarsData {
 
 export function isTradingCalendarRequest(value: unknown): value is TradingCalendarRequest {
   if (!isRecord(value)) return false
-  if (!Object.keys(value).every((key) => key === "sourceId" || key === "instrument" || key === "period" || key === "adjustment" || key === "aggregation" || key === "anchorTimestamp" || key === "count")) return false
+  if (!Object.keys(value).every((key) => key === "sourceId" || key === "instrumentId" || key === "providerRef" || key === "period" || key === "adjustment" || key === "aggregation" || key === "anchorTimestamp" || key === "count")) return false
   if (!Object.hasOwn(value, "sourceId")) return false
-  if (!Object.hasOwn(value, "instrument")) return false
+  if (!Object.hasOwn(value, "instrumentId")) return false
   if (!Object.hasOwn(value, "period")) return false
   if (!Object.hasOwn(value, "adjustment")) return false
   if (!Object.hasOwn(value, "aggregation")) return false
   if (!Object.hasOwn(value, "anchorTimestamp")) return false
   if (!Object.hasOwn(value, "count")) return false
   if (!((typeof value["sourceId"] === 'string' && value["sourceId"].length >= 1))) return false
-  if (!(isInstrumentReference(value["instrument"]))) return false
+  if (!((typeof value["instrumentId"] === 'string' && value["instrumentId"].length >= 1))) return false
+  if (value["providerRef"] !== undefined && !(isProviderRef(value["providerRef"]))) return false
   if (!(isKLinePeriod(value["period"]))) return false
   if (!(isKLineAdjustment(value["adjustment"]))) return false
   if (!(isBarAggregation(value["aggregation"]))) return false
@@ -734,12 +704,13 @@ export function isTradingCalendarData(value: unknown): value is TradingCalendarD
 
 export function isTimeShareRequest(value: unknown): value is TimeShareRequest {
   if (!isRecord(value)) return false
-  if (!Object.keys(value).every((key) => key === "sourceId" || key === "instrument" || key === "tradingDate")) return false
+  if (!Object.keys(value).every((key) => key === "sourceId" || key === "instrumentId" || key === "providerRef" || key === "tradingDate")) return false
   if (!Object.hasOwn(value, "sourceId")) return false
-  if (!Object.hasOwn(value, "instrument")) return false
+  if (!Object.hasOwn(value, "instrumentId")) return false
   if (!Object.hasOwn(value, "tradingDate")) return false
   if (!((typeof value["sourceId"] === 'string' && value["sourceId"].length >= 1))) return false
-  if (!(isInstrumentReference(value["instrument"]))) return false
+  if (!((typeof value["instrumentId"] === 'string' && value["instrumentId"].length >= 1))) return false
+  if (value["providerRef"] !== undefined && !(isProviderRef(value["providerRef"]))) return false
   if (!((typeof value["tradingDate"] === 'string' && PATTERN_2.test(value["tradingDate"])))) return false
   return true
 }
@@ -758,31 +729,7 @@ export function isTimeShareItem(value: unknown): value is TimeShareItem {
   return true
 }
 
-export function isTimeShareData(value: unknown): value is TimeShareData {
-  if (!isRecord(value)) return false
-  if (!Object.keys(value).every((key) => key === "preClose" || key === "items")) return false
-  if (!Object.hasOwn(value, "preClose")) return false
-  if (!Object.hasOwn(value, "items")) return false
-  if (!(((typeof value["preClose"] === 'number' && Number.isFinite(value["preClose"])) || value["preClose"] === null))) return false
-  if (!((Array.isArray(value["items"]) && value["items"].every((item) => isTimeShareItem(item))))) return false
-  return true
-}
-
-export function isTimeShareRangeRequest(value: unknown): value is TimeShareRangeRequest {
-  if (!isRecord(value)) return false
-  if (!Object.keys(value).every((key) => key === "sourceId" || key === "instrument" || key === "endTradingDate" || key === "days")) return false
-  if (!Object.hasOwn(value, "sourceId")) return false
-  if (!Object.hasOwn(value, "instrument")) return false
-  if (!Object.hasOwn(value, "endTradingDate")) return false
-  if (!Object.hasOwn(value, "days")) return false
-  if (!((typeof value["sourceId"] === 'string' && value["sourceId"].length >= 1))) return false
-  if (!(isInstrumentReference(value["instrument"]))) return false
-  if (!((typeof value["endTradingDate"] === 'string' && PATTERN_2.test(value["endTradingDate"])))) return false
-  if (!((typeof value["days"] === 'number' && Number.isFinite(value["days"]) && Number.isInteger(value["days"]) && value["days"] >= 1))) return false
-  return true
-}
-
-export function isTimeShareDay(value: unknown): value is TimeShareDay {
+export function isTimeShareSeries(value: unknown): value is TimeShareSeries {
   if (!isRecord(value)) return false
   if (!Object.keys(value).every((key) => key === "tradingDate" || key === "preClose" || key === "items")) return false
   if (!Object.hasOwn(value, "tradingDate")) return false
@@ -794,12 +741,27 @@ export function isTimeShareDay(value: unknown): value is TimeShareDay {
   return true
 }
 
+export function isTimeShareRangeRequest(value: unknown): value is TimeShareRangeRequest {
+  if (!isRecord(value)) return false
+  if (!Object.keys(value).every((key) => key === "sourceId" || key === "instrumentId" || key === "providerRef" || key === "endTradingDate" || key === "days")) return false
+  if (!Object.hasOwn(value, "sourceId")) return false
+  if (!Object.hasOwn(value, "instrumentId")) return false
+  if (!Object.hasOwn(value, "endTradingDate")) return false
+  if (!Object.hasOwn(value, "days")) return false
+  if (!((typeof value["sourceId"] === 'string' && value["sourceId"].length >= 1))) return false
+  if (!((typeof value["instrumentId"] === 'string' && value["instrumentId"].length >= 1))) return false
+  if (value["providerRef"] !== undefined && !(isProviderRef(value["providerRef"]))) return false
+  if (!((typeof value["endTradingDate"] === 'string' && PATTERN_2.test(value["endTradingDate"])))) return false
+  if (!((typeof value["days"] === 'number' && Number.isFinite(value["days"]) && Number.isInteger(value["days"]) && value["days"] >= 1))) return false
+  return true
+}
+
 export function isTimeShareRangeData(value: unknown): value is TimeShareRangeData {
   if (!isRecord(value)) return false
   if (!Object.keys(value).every((key) => key === "days" || key === "olderData")) return false
   if (!Object.hasOwn(value, "days")) return false
   if (!Object.hasOwn(value, "olderData")) return false
-  if (!((Array.isArray(value["days"]) && value["days"].every((item) => isTimeShareDay(item))))) return false
+  if (!((Array.isArray(value["days"]) && value["days"].every((item) => isTimeShareSeries(item))))) return false
   if (!(isOlderDataStatus(value["olderData"]))) return false
   return true
 }
@@ -816,13 +778,14 @@ export function isFootprintRange(value: unknown): value is FootprintRange {
 
 export function isFootprintRequest(value: unknown): value is FootprintRequest {
   if (!isRecord(value)) return false
-  if (!Object.keys(value).every((key) => key === "sourceId" || key === "instrument" || key === "rowSize" || key === "ranges")) return false
+  if (!Object.keys(value).every((key) => key === "sourceId" || key === "instrumentId" || key === "providerRef" || key === "rowSize" || key === "ranges")) return false
   if (!Object.hasOwn(value, "sourceId")) return false
-  if (!Object.hasOwn(value, "instrument")) return false
+  if (!Object.hasOwn(value, "instrumentId")) return false
   if (!Object.hasOwn(value, "rowSize")) return false
   if (!Object.hasOwn(value, "ranges")) return false
   if (!((typeof value["sourceId"] === 'string' && value["sourceId"].length >= 1))) return false
-  if (!(isInstrumentReference(value["instrument"]))) return false
+  if (!((typeof value["instrumentId"] === 'string' && value["instrumentId"].length >= 1))) return false
+  if (value["providerRef"] !== undefined && !(isProviderRef(value["providerRef"]))) return false
   if (!((typeof value["rowSize"] === 'string' && value["rowSize"].length >= 1))) return false
   if (!((Array.isArray(value["ranges"]) && value["ranges"].length >= 1 && value["ranges"].every((item) => isFootprintRange(item))))) return false
   return true
@@ -895,24 +858,6 @@ export function isErrorEnvelope(value: unknown): value is ErrorEnvelope {
   return true
 }
 
-export function isStreamBar(value: unknown): value is StreamBar {
-  if (!isRecord(value)) return false
-  if (!Object.keys(value).every((key) => key === "timestamp" || key === "open" || key === "high" || key === "low" || key === "close" || key === "volume" || key === "turnover")) return false
-  if (!Object.hasOwn(value, "timestamp")) return false
-  if (!Object.hasOwn(value, "open")) return false
-  if (!Object.hasOwn(value, "high")) return false
-  if (!Object.hasOwn(value, "low")) return false
-  if (!Object.hasOwn(value, "close")) return false
-  if (!((typeof value["timestamp"] === 'number' && Number.isFinite(value["timestamp"]) && Number.isInteger(value["timestamp"])))) return false
-  if (!((typeof value["open"] === 'number' && Number.isFinite(value["open"])))) return false
-  if (!((typeof value["high"] === 'number' && Number.isFinite(value["high"])))) return false
-  if (!((typeof value["low"] === 'number' && Number.isFinite(value["low"])))) return false
-  if (!((typeof value["close"] === 'number' && Number.isFinite(value["close"])))) return false
-  if (value["volume"] !== undefined && !((typeof value["volume"] === 'number' && Number.isFinite(value["volume"])))) return false
-  if (value["turnover"] !== undefined && !((typeof value["turnover"] === 'number' && Number.isFinite(value["turnover"])))) return false
-  return true
-}
-
 export function isStreamQuote(value: unknown): value is StreamQuote {
   if (!isRecord(value)) return false
   if (!Object.keys(value).every((key) => key === "last" || key === "prevClose" || key === "timestamp")) return false
@@ -956,7 +901,7 @@ export function isSnapshotFrame(value: unknown): value is SnapshotFrame {
   if (!((typeof value["seq"] === 'number' && Number.isFinite(value["seq"]) && Number.isInteger(value["seq"]) && value["seq"] >= 0))) return false
   if (!((typeof value["ts"] === 'number' && Number.isFinite(value["ts"]) && Number.isInteger(value["ts"])))) return false
   if (!((typeof value["instrumentId"] === 'string' && value["instrumentId"].length >= 1))) return false
-  if (!((Array.isArray(value["bars"]) && value["bars"].every((item) => isStreamBar(item))))) return false
+  if (!((Array.isArray(value["bars"]) && value["bars"].every((item) => isBar(item))))) return false
   return true
 }
 
@@ -974,7 +919,7 @@ export function isBarFrame(value: unknown): value is BarFrame {
   if (!((typeof value["ts"] === 'number' && Number.isFinite(value["ts"]) && Number.isInteger(value["ts"])))) return false
   if (!((typeof value["instrumentId"] === 'string' && value["instrumentId"].length >= 1))) return false
   if (!(value["state"] === "forming" || value["state"] === "closed")) return false
-  if (!(isStreamBar(value["bar"]))) return false
+  if (!(isBar(value["bar"]))) return false
   return true
 }
 

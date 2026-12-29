@@ -112,7 +112,8 @@
           "number",
           "boolean"
         ]
-      }
+      },
+      "description": "Connector 颁发的品种路由句柄，只在 Catalog 响应中原样回传；不参与字段推导。"
     },
     "DayBoundary": {
       "type": "object",
@@ -245,12 +246,10 @@
         }
       }
     },
-    "TimeShareRangeCapability": {
+    "TimeShareCapability": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "maxTradingDays"
-      ],
+      "description": "分时能力；字段存在即支持当日分时，maxTradingDays 声明多日分时范围上限。",
       "properties": {
         "maxTradingDays": {
           "type": "integer",
@@ -274,26 +273,22 @@
         }
       }
     },
-    "InstrumentCapabilities": {
+    "Capabilities": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "bars",
-        "tradingCalendar",
-        "timeShare"
-      ],
+      "description": "数据能力块；字段存在即表示支持，不携带冗余的 false 或重复能力声明。",
       "properties": {
         "bars": {
           "$ref": "#/$defs/BarCapability"
         },
         "tradingCalendar": {
-          "type": "boolean"
+          "type": "boolean",
+          "enum": [
+            true
+          ]
         },
         "timeShare": {
-          "type": "boolean"
-        },
-        "timeShareRange": {
-          "$ref": "#/$defs/TimeShareRangeCapability"
+          "$ref": "#/$defs/TimeShareCapability"
         },
         "footprint": {
           "$ref": "#/$defs/FootprintCapability"
@@ -306,8 +301,7 @@
       "required": [
         "instrumentTypes",
         "aggregations",
-        "liveBars",
-        "timeShare"
+        "capabilities"
       ],
       "properties": {
         "instrumentTypes": {
@@ -317,9 +311,6 @@
             "$ref": "#/$defs/InstrumentType"
           }
         },
-        "bars": {
-          "$ref": "#/$defs/BarCapability"
-        },
         "aggregations": {
           "type": "array",
           "minItems": 1,
@@ -328,17 +319,8 @@
             "$ref": "#/$defs/BarAggregation"
           }
         },
-        "liveBars": {
-          "type": "boolean"
-        },
-        "timeShare": {
-          "type": "boolean"
-        },
-        "timeShareRange": {
-          "$ref": "#/$defs/TimeShareRangeCapability"
-        },
-        "footprint": {
-          "$ref": "#/$defs/FootprintCapability"
+        "capabilities": {
+          "$ref": "#/$defs/Capabilities"
         }
       }
     },
@@ -389,7 +371,6 @@
         "instrumentType",
         "exchange",
         "marketModelId",
-        "providerRef",
         "capabilities"
       ],
       "properties": {
@@ -436,24 +417,7 @@
           "$ref": "#/$defs/ProviderRef"
         },
         "capabilities": {
-          "$ref": "#/$defs/InstrumentCapabilities"
-        }
-      }
-    },
-    "InstrumentReference": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "id",
-        "providerRef"
-      ],
-      "properties": {
-        "id": {
-          "type": "string",
-          "minLength": 1
-        },
-        "providerRef": {
-          "$ref": "#/$defs/ProviderRef"
+          "$ref": "#/$defs/Capabilities"
         }
       }
     },
@@ -552,7 +516,7 @@
       "additionalProperties": false,
       "required": [
         "sourceId",
-        "instrument",
+        "instrumentId",
         "period",
         "adjustment",
         "aggregation",
@@ -563,8 +527,12 @@
           "type": "string",
           "minLength": 1
         },
-        "instrument": {
-          "$ref": "#/$defs/InstrumentReference"
+        "instrumentId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "providerRef": {
+          "$ref": "#/$defs/ProviderRef"
         },
         "period": {
           "$ref": "#/$defs/KLinePeriod"
@@ -610,7 +578,7 @@
       "additionalProperties": false,
       "required": [
         "sourceId",
-        "instrument",
+        "instrumentId",
         "period",
         "adjustment",
         "aggregation",
@@ -622,8 +590,12 @@
           "type": "string",
           "minLength": 1
         },
-        "instrument": {
-          "$ref": "#/$defs/InstrumentReference"
+        "instrumentId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "providerRef": {
+          "$ref": "#/$defs/ProviderRef"
         },
         "period": {
           "$ref": "#/$defs/KLinePeriod"
@@ -664,7 +636,7 @@
       "additionalProperties": false,
       "required": [
         "sourceId",
-        "instrument",
+        "instrumentId",
         "tradingDate"
       ],
       "properties": {
@@ -672,8 +644,12 @@
           "type": "string",
           "minLength": 1
         },
-        "instrument": {
-          "$ref": "#/$defs/InstrumentReference"
+        "instrumentId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "providerRef": {
+          "$ref": "#/$defs/ProviderRef"
         },
         "tradingDate": {
           "type": "string",
@@ -708,56 +684,7 @@
         }
       }
     },
-    "TimeShareData": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "preClose",
-        "items"
-      ],
-      "properties": {
-        "preClose": {
-          "type": [
-            "number",
-            "null"
-          ]
-        },
-        "items": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/TimeShareItem"
-          }
-        }
-      }
-    },
-    "TimeShareRangeRequest": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "sourceId",
-        "instrument",
-        "endTradingDate",
-        "days"
-      ],
-      "properties": {
-        "sourceId": {
-          "type": "string",
-          "minLength": 1
-        },
-        "instrument": {
-          "$ref": "#/$defs/InstrumentReference"
-        },
-        "endTradingDate": {
-          "type": "string",
-          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
-        },
-        "days": {
-          "type": "integer",
-          "minimum": 1
-        }
-      }
-    },
-    "TimeShareDay": {
+    "TimeShareSeries": {
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -784,6 +711,37 @@
         }
       }
     },
+    "TimeShareRangeRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sourceId",
+        "instrumentId",
+        "endTradingDate",
+        "days"
+      ],
+      "properties": {
+        "sourceId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "instrumentId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "providerRef": {
+          "$ref": "#/$defs/ProviderRef"
+        },
+        "endTradingDate": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "days": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
     "TimeShareRangeData": {
       "type": "object",
       "additionalProperties": false,
@@ -795,7 +753,7 @@
         "days": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/TimeShareDay"
+            "$ref": "#/$defs/TimeShareSeries"
           }
         },
         "olderData": {
@@ -824,7 +782,7 @@
       "additionalProperties": false,
       "required": [
         "sourceId",
-        "instrument",
+        "instrumentId",
         "rowSize",
         "ranges"
       ],
@@ -833,8 +791,12 @@
           "type": "string",
           "minLength": 1
         },
-        "instrument": {
-          "$ref": "#/$defs/InstrumentReference"
+        "instrumentId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "providerRef": {
+          "$ref": "#/$defs/ProviderRef"
         },
         "rowSize": {
           "type": "string",
@@ -975,40 +937,6 @@
         }
       }
     },
-    "StreamBar": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "timestamp",
-        "open",
-        "high",
-        "low",
-        "close"
-      ],
-      "properties": {
-        "timestamp": {
-          "type": "integer"
-        },
-        "open": {
-          "type": "number"
-        },
-        "high": {
-          "type": "number"
-        },
-        "low": {
-          "type": "number"
-        },
-        "close": {
-          "type": "number"
-        },
-        "volume": {
-          "type": "number"
-        },
-        "turnover": {
-          "type": "number"
-        }
-      }
-    },
     "StreamQuote": {
       "type": "object",
       "additionalProperties": false,
@@ -1104,7 +1032,7 @@
         "bars": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/StreamBar"
+            "$ref": "#/$defs/Bar"
           }
         }
       }
@@ -1144,7 +1072,7 @@
           ]
         },
         "bar": {
-          "$ref": "#/$defs/StreamBar"
+          "$ref": "#/$defs/Bar"
         }
       }
     },

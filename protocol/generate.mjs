@@ -1,8 +1,8 @@
 /**
  * V2 公共契约生成器：Schema 是唯一事实来源，TS / Go / Python 契约只生成、不手改。
  *
- * - 默认生成主仓 TypeScript 契约（核心协议 + 期权扩展）并校验 examples；
- * - --go-out 生成 Go 协议类型（核心协议），--py-out 生成 Python Pydantic v2 模型（核心协议）；
+ * - 默认生成主仓 TypeScript 契约与 Go / Python 契约包（核心协议 + 控制面）并校验 examples；
+ * - --go-out / --py-out 可覆盖契约包输出目录，供测试或特殊构建使用；
  * - --check 只校验、不写文件，任何生成物或 examples 有 diff 即失败。
  */
 import { spawnSync } from 'node:child_process'
@@ -45,10 +45,10 @@ const DATAMODEL_CODE_GENERATOR_VERSION = '0.112.0'
 
 const args = process.argv.slice(2)
 const check = args.includes('--check')
-const goOut = valueOf('--go-out')
-const pyOut = valueOf('--py-out')
+const goOut = valueOf('--go-out') ?? join(here, 'generated', 'go')
+const pyOut = valueOf('--py-out') ?? join(here, 'generated', 'python', 'kcq_protocol')
 const goPackage = valueOf('--go-package') ?? 'protocol'
-const withConnector = args.includes('--with-connector')
+const withConnector = !args.includes('--without-connector')
 
 /** 读取一个命名参数的字符串值。 */
 function valueOf(flag) {
@@ -358,7 +358,7 @@ function validateExamples() {
     ['v2/examples/instrument.json', 'InstrumentDescriptor'],
     ['v2/examples/instrument-search.json', 'InstrumentSearchData'],
     ['v2/examples/trading-calendar.json', 'TradingCalendarData'],
-    ['v2/examples/timeshare.json', 'TimeShareData'],
+    ['v2/examples/timeshare.json', 'TimeShareSeries'],
     ['v2/examples/timeshare-range.json', 'TimeShareRangeData'],
     ['v2/examples/footprint.json', 'FootprintData'],
     ['v2/examples/error.json', 'ErrorEnvelope'],

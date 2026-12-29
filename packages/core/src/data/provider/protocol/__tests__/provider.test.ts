@@ -30,10 +30,10 @@ const marketModel: ProtocolSourceProbe['marketModels'][number] = {
   tradingDays: [1, 2, 3, 4, 5],
 }
 
-const instrumentCapabilities: ProtocolInstrumentDescriptor['capabilities'] = {
+const wireCapabilities: ProtocolInstrumentDescriptor['capabilities'] = {
   bars: { periods: ['D'], adjustments: ['none'] },
   tradingCalendar: true,
-  timeShare: true,
+  timeShare: { maxTradingDays: 5 },
 }
 
 const instrument: InstrumentDescriptor = {
@@ -44,8 +44,12 @@ const instrument: InstrumentDescriptor = {
   instrumentType: 'stock',
   exchange: 'SH',
   marketModelId: 'CN',
-  providerRef: { market: 1, kind: 'stock' },
-  capabilities: instrumentCapabilities,
+  capabilities: {
+    bars: { periods: ['D'], adjustments: ['none'] },
+    tradingCalendar: true,
+    timeShare: true,
+    timeShareRange: { maxTradingDays: 5 },
+  },
 }
 
 const wireInstrument: ProtocolInstrumentDescriptor = {
@@ -56,8 +60,7 @@ const wireInstrument: ProtocolInstrumentDescriptor = {
   instrumentType: 'stock',
   exchange: 'SH',
   marketModelId: 'CN',
-  providerRef: { market: 1, kind: 'stock' },
-  capabilities: instrumentCapabilities,
+  capabilities: wireCapabilities,
 }
 
 const probeData: ProtocolSourceProbe = {
@@ -67,10 +70,11 @@ const probeData: ProtocolSourceProbe = {
   marketModels: [marketModel],
   capabilities: {
     instrumentTypes: ['stock'],
-    bars: { periods: ['D'], adjustments: ['none'] },
     aggregations: ['original'],
-    liveBars: false,
-    timeShare: true,
+    capabilities: {
+      bars: { periods: ['D'], adjustments: ['none'] },
+      timeShare: { maxTradingDays: 5 },
+    },
   },
 }
 
@@ -80,7 +84,11 @@ function fakeTransport(overrides: Partial<MarketDataTransport> = {}): MarketData
     probe: async () => probeData,
     searchInstruments: async (): Promise<ProtocolInstrumentSearchResult> => ({ items: [] }),
     fetchBars: async (): Promise<ProtocolBarSeries> => ({ items: [], olderData: 'unknown' }),
-    fetchTimeShare: async (): Promise<ProtocolTimeShareSeries> => ({ preClose: 1500, items: [] }),
+    fetchTimeShare: async (): Promise<ProtocolTimeShareSeries> => ({
+      tradingDate: '2026-08-06',
+      preClose: 1500,
+      items: [],
+    }),
     ...overrides,
   }
 }
@@ -197,10 +205,8 @@ describe('createMarketDataProvider', () => {
     }
     const reported: ProtocolSourceProbe['capabilities'] = {
       instrumentTypes: ['crypto'],
-      bars: { periods: ['1'], adjustments: ['none'] },
       aggregations: ['original'],
-      liveBars: false,
-      timeShare: false,
+      capabilities: { bars: { periods: ['1'], adjustments: ['none'] } },
     }
     const provider = createProvider(
       createHttpMarketDataTransport({
@@ -217,7 +223,6 @@ describe('createMarketDataProvider', () => {
         instrumentTypes: ['crypto'],
         bars: { periods: ['1'], adjustments: ['none'] },
         aggregations: ['original'],
-        timeShare: false,
       },
     })
     expect(provider.source.capabilities).toBe(declared)
@@ -255,7 +260,7 @@ describe('createMarketDataProvider', () => {
     ).resolves.toEqual({ anchorTimestamp: 1, futureTimestamps: [2] })
     expect(fetchTradingCalendar).toHaveBeenCalledWith(
       expect.objectContaining({
-        instrument: { id: instrument.id, providerRef: instrument.providerRef },
+        instrumentId: instrument.id,
         anchorTimestamp: 1,
         count: 1,
       }),
@@ -392,6 +397,7 @@ describe('createMarketDataProvider', () => {
     const provider = createProvider(
       fakeTransport({
         fetchTimeShare: async () => ({
+          tradingDate: '2026-08-06',
           preClose: 1500,
           items: [{ timestamp: 1, price: 1501, average: 1500.5, amount: 100 }],
         }),

@@ -50,14 +50,40 @@ const PROBE_DATA = {
   capabilities: {
     instrumentTypes: ['stock'],
     aggregations: ['original'],
-    liveBars: false,
-    timeShare: false,
+    capabilities: {},
   },
 }
 
-function wireInstrument(instrument: { source: string } & Record<string, unknown>) {
-  const { source, ...rest } = instrument
-  return { ...rest, sourceId: source }
+/** 领域品种描述转回 wire 形态，供 HTTP 契约测试构造响应；wire 不携带 connector 私有路由。 */
+function wireInstrument(instrument: {
+  source: string
+  providerRef?: unknown
+  capabilities: {
+    bars?: { periods: readonly string[]; adjustments: readonly string[]; maxBarsPerRequest?: number }
+    tradingCalendar?: boolean
+    timeShare?: boolean
+    timeShareRange?: { maxTradingDays: number }
+    footprint?: { history: boolean; live: boolean }
+  }
+} & Record<string, unknown>) {
+  const { source, providerRef: _providerRef, capabilities, ...rest } = instrument
+  return {
+    ...rest,
+    sourceId: source,
+    capabilities: {
+      ...(capabilities.bars === undefined ? {} : { bars: capabilities.bars }),
+      ...(capabilities.tradingCalendar === true ? { tradingCalendar: true } : {}),
+      ...(capabilities.timeShare === true
+        ? {
+            timeShare:
+              capabilities.timeShareRange === undefined
+                ? {}
+                : { maxTradingDays: capabilities.timeShareRange.maxTradingDays },
+          }
+        : {}),
+      ...(capabilities.footprint === undefined ? {} : { footprint: capabilities.footprint }),
+    },
+  }
 }
 
 /** 只读取 catalog / bars 端口；缺失时显式失败而不是造空对象。 */
@@ -79,7 +105,6 @@ const gotdxInstrument = {
   instrumentType: 'stock' as const,
   exchange: 'SH',
   marketModelId: 'CN',
-  providerRef: { market: 1, kind: 'stock' },
   capabilities: {
     bars: { periods: ['D'] as const, adjustments: ['none'] as const },
     tradingCalendar: true,
@@ -97,11 +122,9 @@ const thsInstrument = {
   marketModelId: 'CN',
   currency: 'CNY',
   volumeUnit: 'share' as const,
-  providerRef: { thscode: '600519.SH', assetType: 'a-share' },
   capabilities: {
     bars: { periods: ['D'] as const, adjustments: ['none', 'qfq', 'hfq'] as const },
     tradingCalendar: true,
-    timeShare: false,
   },
 }
 
@@ -114,14 +137,12 @@ const mt5Instrument = {
   exchange: 'MT5',
   marketModelId: 'MT5',
   volumeUnit: 'tickVolume' as const,
-  providerRef: { symbol: 'XAUUSD' },
   capabilities: {
     bars: {
       periods: ['1', '5', '15', '30', '60', '240', 'D', 'W', 'M'] as const,
       adjustments: ['none'] as const,
     },
     tradingCalendar: true,
-    timeShare: false,
   },
 }
 
@@ -242,6 +263,7 @@ describe('GOTDX 源行为', () => {
     fetchMock.mockResolvedValue(
       jsonResponse({
         data: {
+          tradingDate: '2026-08-06',
           preClose: 1500,
           items: [{ timestamp: 1704067200000, price: 1501, average: 1500.5, amount: 100 }],
         },
