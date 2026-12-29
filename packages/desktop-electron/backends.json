@@ -1,17 +1,15 @@
 {
-  "$comment": "随桌面端分发的 Go connector。commit 固定，升级必须改这里并重新验收；二进制由 scripts/build-backends.mjs 产出到 resources/backends/<platform>-<arch>/。",
+  "$comment": "随桌面端分发的 Go connector。构建时从各仓库默认分支取最新提交编译，解析到的 commit 打印到构建日志；二进制由 scripts/build-backends.mjs 产出到 resources/backends/<platform>-<arch>/。",
   "backends": [
     {
       "id": "gotdx",
       "repo": "https://github.com/363045841/GoTDX-Connector.git",
-      "commit": "43e12bff65eb5a66aac68caad5364d0aee4bcb56",
       "package": "./services/tdx-api",
       "binary": "gotdx"
     },
     {
       "id": "binance",
       "repo": "https://github.com/363045841/Binance-Connector.git",
-      "commit": "75aa89e6d9306d19d935fbacb81cbb82470c699e",
       "package": "./cmd/binance-connector",
       "binary": "binance"
     }

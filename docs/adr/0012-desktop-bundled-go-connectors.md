@@ -25,8 +25,11 @@
 
 只随安装包分发两个纯 Go connector；三个 Python 后端继续由用户以外部服务提供。
 
-1. 二进制由 `scripts/build-backends.mjs` 按 `packages/desktop-electron/backends.json` 固定的
-   commit 构建到 `resources/backends/<platform>-<arch>/`，`CGO_ENABLED=0` 交叉编译。
+1. 二进制由 `scripts/build-backends.mjs` 按 `packages/desktop-electron/backends.json` 列出的
+   仓库，从各仓库默认分支（master）最新提交构建到 `resources/backends/<platform>-<arch>/`，
+   `CGO_ENABLED=0` 交叉编译。不固定 commit：每次构建自动同步到远端默认分支最新提交，避免
+   KCQ 协议契约升级后桌面端仍打包旧 connector 导致运行时无法连接；解析到的 commit 打印到
+   构建日志，作为本次产物版本记录。
 2. `electron-builder.yml` 用 `extraResources` 把它放到 `process.resourcesPath/backends`；
    可执行文件不能进 asar。
 3. 主进程 `electron/backends.ts` 在**建窗口前**启动后端，只探测「端口是否在服务」：gotdx 用
@@ -44,7 +47,10 @@
 - 安装体积增加约 37 MB（压缩后的安装包增量更小），换来开箱可用的 A 股 / 加密行情。
 - 打包链路新增 Go 工具链依赖；`pnpm --filter …klinechart-desktop build` 会先跑 `build:backends`。
   交叉编译一次产出全部目标平台，不需要按平台分开构建。
-- 后端版本与应用版本解耦：升级 connector 只改 `backends.json` 的 commit。
+- 后端版本跟随各 connector 仓库默认分支最新提交：不再在 `backends.json` 维护固定 commit，
+  协议/功能升级合入 connector 主分支后，下一次桌面端构建自动带上，无需额外同步 pin。代价是
+  同一份 KCQ 代码重复构建可能得到不同 connector 版本，发版以构建日志记录的 commit 为准；
+  因此 connector 主分支必须保持可发版状态。
 - 只想出安装包时用手动工作流 `desktop.yml`（`workflow_dispatch`，产物走 artifact），不必触发
   `release.yml` 里的 npm 发布；`nightly.yml` 每天从默认分支自动产出滚动 `nightly` 安装包。
 - `Binance-Connector` 仓库当前**没有 LICENSE 文件**，`GoTDX-Connector` 是 Apache-2.0。

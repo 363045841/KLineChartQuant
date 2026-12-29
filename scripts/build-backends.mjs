@@ -1,8 +1,9 @@
 /**
  * 把随桌面端分发的两个 Go connector 编译到
  * `packages/desktop-electron/resources/backends/<platform>-<arch>/`，供 electron-builder
- * 经 `extraResources` 打进安装包。版本由 `packages/desktop-electron/backends.json` 固定，
- * 源码克隆到 `node_modules/.tmp/backends`，重复执行只会切到指定 commit。
+ * 经 `extraResources` 打进安装包。仓库清单见 `packages/desktop-electron/backends.json`，
+ * 每次构建都取各仓库默认分支的最新提交，不固定 commit，解析到的哈希打印到构建日志。
+ * 源码缓存到 `node_modules/.tmp/backends`，重复执行会同步到远端默认分支最新提交。
  *
  * 用法：
  *   node scripts/build-backends.mjs                      # 当前平台（macOS 同时出 x64 / arm64）
@@ -46,8 +47,8 @@ function resolveTargets(argv) {
 }
 
 /**
- * 解析 `--source <id>=<path>`：复用已有的仓库副本，跳过克隆与 commit 校验。
- * 只用于离线构建或本地调试版本改动；正常打包走清单里固定的 commit。
+ * 解析 `--source <id>=<path>`：复用已有的仓库副本，跳过克隆与远端同步。
+ * 只用于离线构建或本地调试版本改动；正常打包走清单里列出的远端仓库默认分支。
  */
 function resolveSources(argv) {
   const sources = new Map()
@@ -75,54 +76,55 @@ function run(command, args, options = {}) {
   }
 }
 
-/** 读取命令输出，用于判断当前 checkout 是否已经是目标 commit。 */
+/** 读取命令输出，用于获取当前检出的 commit 哈希。 */
 function capture(command, args) {
   return execFileSync(command, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
 }
 
-/** 确保源码副本停在清单固定 commit 上；已就位时不做任何网络操作。 */
+/** 读取目录的 HEAD 哈希；不是 git 仓库或读取失败时返回 `local`。 */
+function revisionOf(directory) {
+  try {
+    return capture('git', ['-C', directory, 'rev-parse', 'HEAD']).trim()
+  } catch {
+    return 'local'
+  }
+}
+
+/** 确保源码副本位于远端默认分支最新提交；返回目录与解析到的 commit 哈希。 */
 function ensureSource(backend, override) {
-  if (override) return override
+  if (override) return { directory: override, revision: revisionOf(override) }
   const directory = path.join(SOURCE_CACHE, backend.id)
-  // `--no-checkout` 只取对象不落工作区，所以「HEAD 已经是目标 commit」并不等于文件已就绪；
-  // 新克隆的仓库必须再走一次 checkout，否则 go build 会看到空目录。
   const cloned = !fs.existsSync(path.join(directory, '.git'))
   if (cloned) {
     fs.mkdirSync(SOURCE_CACHE, { recursive: true })
-    console.log(`  • 克隆 ${backend.repo}`)
+    console.log(`  • 克隆 ${backend.repo}（默认分支最新提交）`)
     try {
-      run('git', ['clone', '--filter=blob:none', '--no-checkout', backend.repo, directory])
+      run('git', ['clone', '--depth', '1', backend.repo, directory])
     } catch (error) {
       throw new Error(
         `克隆 ${backend.repo} 失败；离线环境请用 --source ${backend.id}=<本地仓库路径> 复用已有副本。`,
         { cause: error },
       )
     }
+  } else {
+    // 本地已有缓存时强制同步到远端 HEAD，避免重复构建拿到旧提交。
+    console.log(`  • 更新 ${backend.id} 到远端默认分支最新提交`)
+    run('git', ['-C', directory, 'fetch', '--depth', '1', 'origin', 'HEAD'])
+    run('git', [
+      '-C',
+      directory,
+      '-c',
+      'advice.detachedHead=false',
+      'checkout',
+      '--detach',
+      '--force',
+      'FETCH_HEAD',
+    ])
   }
-  let head = ''
-  try {
-    head = capture('git', ['-C', directory, 'rev-parse', 'HEAD']).trim()
-  } catch {
-    head = ''
-  }
-  if (!cloned && head === backend.commit) return directory
-
-  console.log(`  • ${backend.id} 切到 ${backend.commit.slice(0, 12)}`)
-  if (head !== backend.commit) {
-    run('git', ['-C', directory, 'fetch', '--depth', '1', 'origin', backend.commit])
-  }
-  run('git', [
-    '-C',
-    directory,
-    '-c',
-    'advice.detachedHead=false',
-    'checkout',
-    '--detach',
-    backend.commit,
-  ])
+  const revision = revisionOf(directory)
   if (!fs.existsSync(path.join(directory, backend.package)))
-    throw new Error(`${backend.id} 的 checkout 缺少 ${backend.package}，检查 backends.json 的 package 字段`)
-  return directory
+    throw new Error(`${backend.id} 的检出缺少 ${backend.package}，检查 backends.json 的 package 字段`)
+  return { directory, revision }
 }
 
 /** 编译单个后端的单个目标，返回产物路径。 */
@@ -154,9 +156,10 @@ if (!targets.length) throw new Error('没有可构建的目标')
 
 console.log(`Go connector 目标：${targets.join(', ')}`)
 for (const backend of manifest.backends) {
-  const sourceDirectory = ensureSource(backend, sources.get(backend.id))
+  const { directory, revision } = ensureSource(backend, sources.get(backend.id))
+  console.log(`  • ${backend.id} @ ${revision.slice(0, 12)}`)
   for (const target of targets) {
-    const output = build(backend, target, sourceDirectory)
+    const output = build(backend, target, directory)
     const size = (fs.statSync(output).size / 1024 / 1024).toFixed(1)
     console.log(`  ✓ ${path.relative(ROOT, output)}  ${size} MB`)
   }
