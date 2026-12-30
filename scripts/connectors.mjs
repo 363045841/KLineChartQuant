@@ -15,7 +15,28 @@ import { fileURLToPath } from 'node:url'
 import { attachPrefixedOutput, LOG_COLORS } from './prefixed-output.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
-const PARENT = path.resolve(__dirname, '..', '..')
+const ROOT = path.resolve(__dirname, '..')
+const PARENT = path.resolve(ROOT, '..')
+
+/** 读取网关配置里的 Connector 端口覆盖；配置缺失时保留默认端口。 */
+function gatewayConnectorPorts() {
+  try {
+    const config = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'gateway.json'), 'utf8'))
+    const ports = {}
+    for (const [id, connector] of Object.entries(config.connectors ?? {})) {
+      if (!connector || typeof connector.baseUrl !== 'string') continue
+      try {
+        const port = Number(new URL(connector.baseUrl).port)
+        if (Number.isInteger(port) && port > 0 && port <= 65535) ports[id] = port
+      } catch {
+        // 单个 Connector 地址异常只忽略该端口覆盖。
+      }
+    }
+    return ports
+  } catch {
+    return {}
+  }
+}
 
 // 公开演示页来源；loopback 始终放行，无需列入
 const DEMO_ORIGIN = 'https://363045841.github.io'
@@ -147,17 +168,19 @@ function formatStartupLine(name, conn, cwd) {
 // 启动解析后的 connector，返回子进程列表（已跳过未安装的目录）
 export function startConnectors(names) {
   const children = []
+  const configuredPorts = gatewayConnectorPorts()
   for (const name of resolveConnectors(names)) {
     const conn = CONNECTORS[name]
+    const port = configuredPorts[name] ?? conn.port
     const cwd = path.join(PARENT, conn.dir)
     if (!fs.existsSync(cwd)) {
       console.error(`  ✗ 未找到 ${conn.dir}，请先运行 pnpm setup:backends 克隆数据源后端`)
       continue
     }
-    console.log(formatStartupLine(name, conn, cwd))
+    console.log(formatStartupLine(name, { ...conn, port }, cwd))
     const child = spawn(conn.cmd, conn.args, {
       cwd,
-      env: { ...process.env, ...conn.env },
+      env: { ...process.env, ...conn.env, PORT: String(port) },
       stdio: ['inherit', 'pipe', 'pipe'],
       detached: process.platform !== 'win32',
     })

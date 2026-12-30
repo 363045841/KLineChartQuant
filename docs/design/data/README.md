@@ -9,6 +9,7 @@
 - [instrument-type-unknown-filter.md](./instrument-type-unknown-filter.md)
 - [kline-period-source.md](./kline-period-source.md)
 - [market-data-byok.md](./market-data-byok.md)
+- [market-data-gateway.md](./market-data-gateway.md)
 - [market-data-management.md](./market-data-management.md)
 - [market-data-service.md](./market-data-service.md)
 - [option-domain.md](./option-domain.md)

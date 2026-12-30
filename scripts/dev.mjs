@@ -19,6 +19,7 @@ import { spawn } from 'node:child_process'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { startConnectors } from './connectors.mjs'
+import { startGateway } from './gateway.mjs'
 import { startOptionService } from './option-service.mjs'
 import { manageShutdown } from './lib/managed-shutdown.mjs'
 import { withRolldownThreadLimit } from './lib/rolldown-thread-env.mjs'
@@ -57,6 +58,7 @@ const vite = attachPrefixedOutput(
 
 const children = [
   vite,
+  startGateway(),
   ...startConnectors(connNames),
   ...(withOption ? startOptionService() : []),
 ]

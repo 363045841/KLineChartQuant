@@ -18,6 +18,7 @@
  */
 
 import { startConnectors } from './connectors.mjs'
+import { startGateway } from './gateway.mjs'
 import { startOptionService } from './option-service.mjs'
 import { manageShutdown } from './lib/managed-shutdown.mjs'
 
@@ -29,6 +30,7 @@ const names = args.filter((arg) => arg !== '-o' && !arg.startsWith('-'))
 // 无参时启动 `all`（不含依赖本机 MT5 终端的 mt5）；只传 -o 时只起期权服务
 const connectorNames = names.length > 0 ? names : withOption ? [] : ['all']
 const children = [
+  startGateway(),
   ...startConnectors(connectorNames),
   ...(withOption ? startOptionService() : []),
 ]
