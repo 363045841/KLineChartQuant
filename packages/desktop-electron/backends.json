@@ -11,7 +11,7 @@
     {
       "id": "binance",
       "repo": "https://github.com/363045841/Binance-Connector.git",
-      "ref": "46c62c84a15809b3bbb48bcfdf987105d26323e0",
+      "ref": "78f393d327bbd064dde570a4091f7387a99703f4",
       "package": "./cmd/binance-connector",
       "binary": "binance"
     }
