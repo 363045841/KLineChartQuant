@@ -2,8 +2,8 @@
  * 把随桌面端分发的两个 Go connector 编译到
  * `packages/desktop-electron/resources/backends/<platform>-<arch>/`，供 electron-builder
  * 经 `extraResources` 打进安装包。仓库清单见 `packages/desktop-electron/backends.json`，
- * 每次构建都取各仓库默认分支的最新提交，不固定 commit，解析到的哈希打印到构建日志。
- * 源码缓存到 `node_modules/.tmp/backends`，重复执行会同步到远端默认分支最新提交。
+ * 每次构建严格按清单里的 ref 检出对应提交，不追随远端默认分支；解析到的哈希必须与 ref 一致。
+ * 源码缓存到 `node_modules/.tmp/backends`，重复执行会重新检出清单固定的提交。
  *
  * 用法：
  *   node scripts/build-backends.mjs                      # 当前平台（macOS 同时出 x64 / arm64）
@@ -90,16 +90,19 @@ function revisionOf(directory) {
   }
 }
 
-/** 确保源码副本位于远端默认分支最新提交；返回目录与解析到的 commit 哈希。 */
+/** 按清单固定提交准备源码副本；返回目录与解析到的 commit 哈希。 */
 function ensureSource(backend, override) {
   if (override) return { directory: override, revision: revisionOf(override) }
+  if (!/^[0-9a-f]{40}$/.test(backend.ref ?? '')) {
+    throw new Error(`${backend.id} 的 ref 必须是完整 40 位 commit SHA，检查 backends.json`)
+  }
   const directory = path.join(SOURCE_CACHE, backend.id)
   const cloned = !fs.existsSync(path.join(directory, '.git'))
   if (cloned) {
     fs.mkdirSync(SOURCE_CACHE, { recursive: true })
-    console.log(`  • 克隆 ${backend.repo}（默认分支最新提交）`)
+    console.log(`  • 克隆 ${backend.repo} @ ${backend.ref.slice(0, 12)}`)
     try {
-      run('git', ['clone', '--depth', '1', backend.repo, directory])
+      run('git', ['clone', '--depth', '1', '--no-checkout', backend.repo, directory])
     } catch (error) {
       throw new Error(
         `克隆 ${backend.repo} 失败；离线环境请用 --source ${backend.id}=<本地仓库路径> 复用已有副本。`,
@@ -107,21 +110,25 @@ function ensureSource(backend, override) {
       )
     }
   } else {
-    // 本地已有缓存时强制同步到远端 HEAD，避免重复构建拿到旧提交。
-    console.log(`  • 更新 ${backend.id} 到远端默认分支最新提交`)
-    run('git', ['-C', directory, 'fetch', '--depth', '1', 'origin', 'HEAD'])
-    run('git', [
-      '-C',
-      directory,
-      '-c',
-      'advice.detachedHead=false',
-      'checkout',
-      '--detach',
-      '--force',
-      'FETCH_HEAD',
-    ])
+    console.log(`  • 检出 ${backend.id} @ ${backend.ref.slice(0, 12)}`)
   }
+  // 缓存来源必须与清单仓库一致，避免旧缓存指向其他本地副本。
+  run('git', ['-C', directory, 'remote', 'set-url', 'origin', backend.repo])
+  run('git', ['-C', directory, 'fetch', '--depth', '1', 'origin', backend.ref])
+  run('git', [
+    '-C',
+    directory,
+    '-c',
+    'advice.detachedHead=false',
+    'checkout',
+    '--detach',
+    '--force',
+    'FETCH_HEAD',
+  ])
   const revision = revisionOf(directory)
+  if (revision !== backend.ref) {
+    throw new Error(`${backend.id} 检出提交 ${revision} 与清单 ref ${backend.ref} 不一致`)
+  }
   if (!fs.existsSync(path.join(directory, backend.package)))
     throw new Error(`${backend.id} 的检出缺少 ${backend.package}，检查 backends.json 的 package 字段`)
   return { directory, revision }

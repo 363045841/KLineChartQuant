@@ -38,7 +38,7 @@ runs:
       if: inputs.version != ''
       shell: bash
       run: echo "VERSION=${{ inputs.version }}" >> "$GITHUB_ENV"
-    # Go connector 随包分发，构建机必须有 Go；源码由 build-backends.mjs 从各仓库默认分支最新提交克隆。
+    # Go connector 随包分发，构建机必须有 Go；源码由 build-backends.mjs 按 backends.json 固定的提交克隆。
     - name: Setup Go for the bundled connectors
       uses: actions/setup-go@v6
       with:
