@@ -97,6 +97,8 @@ dependencies {
     implementation("androidx.activity:activity-ktx:1.13.1")
     // WebViewAssetLoader：在安全上下文（https://appassets.androidplatform.net）提供本地 web 产物。
     implementation("androidx.webkit:webkit:1.18.0")
+    // OkHttp：宿主网络层代发 HTTP 请求与 SSE 长连接，避免 WebView 直连局域网明文端点。
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
 
     testImplementation("junit:junit:4.13.2")
     // JVM 单测使用真实 org.json 实现，避免 Android stub 无法验证协议编解码。

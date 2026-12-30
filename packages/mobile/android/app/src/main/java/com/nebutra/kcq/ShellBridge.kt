@@ -1,9 +1,11 @@
 /**
- * WebView 消息桥：仅接受本地 appassets 来源，转发全屏命令并推送宿主状态快照。
+ * WebView 消息桥：仅接受本地 appassets 来源，转发全屏与网络命令并推送宿主完整状态快照。
  */
 package com.nebutra.kcq
 
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import android.webkit.WebView
 import androidx.webkit.JavaScriptReplyProxy
@@ -26,6 +28,8 @@ internal class ShellBridge(
 ) {
     private var replyProxy: JavaScriptReplyProxy? = null
     private var attached = false
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val network = HostNetwork { message -> postToWeb(message) }
 
     /** 注册只对本地安全来源开放的消息对象；不支持时记录并保持能力关闭。 */
     fun attach() {
@@ -53,9 +57,10 @@ internal class ShellBridge(
         attached = true
     }
 
-    /** 清理当前页面的回执通道；页面重载后等待新的 ready 握手。 */
+    /** 清理当前页面的回执通道并取消在途网络请求；页面重载后等待新的 ready 握手。 */
     fun resetReplyProxy() {
         replyProxy = null
+        network.reset()
     }
 
     /**
@@ -64,18 +69,33 @@ internal class ShellBridge(
      * @param fullscreen 宿主当前是否处于全屏
      */
     fun publishState(fullscreen: Boolean) {
-        replyProxy?.postMessage(encodeShellState(fullscreen))
+        postToWeb(encodeShellState(fullscreen))
     }
 
-    /** 释放监听并断开回执通道。 */
+    /** 释放监听、取消网络调用并断开回执通道。 */
     fun dispose() {
         replyProxy = null
+        network.dispose()
+        mainHandler.removeCallbacksAndMessages(null)
         if (!attached) return
         attached = false
         WebViewCompat.removeWebMessageListener(webView, OBJECT_NAME)
     }
 
-    /** 校验消息并在宿主状态变更后原样回显 requestId。 */
+    /** 把消息投递到当前页面的回复代理；在后台线程生成的消息统一切回主线程发送。 */
+    private fun postToWeb(message: String) {
+        val proxy = replyProxy ?: return
+        mainHandler.post {
+            if (replyProxy !== proxy) return@post
+            try {
+                proxy.postMessage(message)
+            } catch (error: RuntimeException) {
+                Log.w(TAG, "宿主消息发送失败", error)
+            }
+        }
+    }
+
+    /** 校验消息并分发到外壳状态或宿主网络；requestId 只在对应回执中原样回显。 */
     private fun handleMessage(
         message: WebMessageCompat,
         proxy: JavaScriptReplyProxy,
@@ -84,11 +104,15 @@ internal class ShellBridge(
         val raw = message.data ?: return
         replyProxy = proxy
         when (val inbound = parseShellInboundMessage(raw) ?: return) {
-            ShellInboundMessage.Ready -> proxy.postMessage(encodeShellState(readFullscreen()))
+            ShellInboundMessage.Ready -> publishState(readFullscreen())
             is ShellInboundMessage.SetFullscreen -> {
                 val actual = writeFullscreen(inbound.enabled)
-                proxy.postMessage(encodeShellState(actual, inbound.requestId))
+                postToWeb(encodeShellState(actual, inbound.requestId))
             }
+            is ShellInboundMessage.HttpRequest -> network.request(inbound)
+            is ShellInboundMessage.HttpAbort -> network.abort(inbound.requestId)
+            is ShellInboundMessage.StreamOpen -> network.openStream(inbound)
+            is ShellInboundMessage.StreamClose -> network.closeStream(inbound.requestId)
         }
     }
 

@@ -4,7 +4,7 @@
 
 - 宿主创建 `MarketDataContext`，把同一实例放进 `ChartRuntime.marketDataContext`，并通过 Vue `provideMarketDataContext()` 绑定到 `MARKET_DATA_CONTEXT_KEY`。Vue 的 `useMarketDataContext()` 在缺失时直接抛错，不存在隐式默认实例或全局回退。
 - 多个图表共享同一实例时，连接配置、健康状态与实时连接注册表共享；不同实例的 Provider 与 transport 分别装配。
-- `createBuiltinMarketDataContext({ fetchImpl, openEventStream })` 创建注册了内置 HTTP 源的宿主（`packages/core/src/data/provider/impl/sources/createBuiltinContext.ts`）；浏览器组合根 `createPersistedMarketDataHost()` 在此之上追加 Mock、localStorage 持久化、旧连接地址迁移与页面恢复唤醒（`packages/vue/src/features/market/impl/persisted-market-data-host.ts`）。
+- `createBuiltinMarketDataContext({ fetchImpl, openEventStream })` 创建注册了内置 HTTP 源的宿主（`packages/core/src/data/provider/impl/sources/createBuiltinContext.ts`）；浏览器组合根 `createPersistedMarketDataHost()` 在此之上追加 Mock、localStorage 持久化、旧连接地址迁移与页面恢复唤醒（`packages/vue/src/features/market/impl/persisted-market-data-host.ts`），传输由 `createHostNetworkRuntime()` 注入：浏览器用页面 `fetch` / `EventSource`，Android WebView 经 `kcqShell` 宿主桥由 Kotlin OkHttp 代发（见 [移动端宿主网络传输](../platform/mobile-host-shell.md#宿主网络传输)）。
 - `registerDataSource(source)` 返回幂等注销函数；注销会释放该来源的在途查询与实时订阅，并从注册表移除 Provider。
 - 图表卸载只释放自身订阅；实例 `dispose()` 只由宿主调用，会释放实时连接、注销全部来源并释放健康状态。
 

@@ -1,7 +1,7 @@
 /**
  * 浏览器行情宿主的组合根：内置 Provider + 预览源 + localStorage 配置持久化。
  *
- * 本文件是浏览器差异的唯一落点：EventSource、localStorage、页面恢复监听都在这里
+ * 本文件是浏览器差异的唯一落点：宿主网络传输、localStorage、页面恢复监听都在这里
  * 注入，Core 只消费契约。Web 与 Desktop 共用同一份存储 key，迁移逻辑不重复。
  */
 import {
@@ -10,7 +10,6 @@ import {
   type PersistenceCodec,
 } from '@363045841yyt/klinechart-core'
 import type {
-  EventStreamFactory,
   MarketDataConfiguration,
   MarketDataContext,
 } from '@363045841yyt/klinechart-core/market-data'
@@ -18,6 +17,7 @@ import {
   createBuiltinMarketDataContext,
   createMockDataSource,
 } from '@363045841yyt/klinechart-core/market-data/sources'
+import { createHostNetworkRuntime } from '@vue-src/features/host-network/impl/createHostNetwork.js'
 import type { PersistedMarketDataHost } from '../types.js'
 
 /** 当前配置文档的存储 key；改名会让已有配置失效。 */
@@ -25,17 +25,6 @@ const CONFIGURATION_KEY = 'klinechart.market-data'
 
 /** v0.9 之前的 Provider 连接地址旧 key，只做一次迁移。 */
 const LEGACY_CONNECTIONS_KEY = 'klinechart.aggregation-sources'
-
-/** 浏览器事件流：Core 只声明契约，EventSource 属于宿主。 */
-const openEventStream: EventStreamFactory = (url, handlers) => {
-  const source = new EventSource(url)
-  source.onopen = () => handlers.onOpen()
-  source.onmessage = (event) => {
-    if (typeof event.data === 'string') handlers.onData(event.data)
-  }
-  source.onerror = () => handlers.onError()
-  return { close: () => source.close() }
-}
 
 /** 校验持久化文档；损坏或缺字段的记录按不存在处理。 */
 function isConfiguration(value: unknown): value is MarketDataConfiguration {
@@ -148,6 +137,7 @@ function attachPageRestore(context: MarketDataContext): () => void {
 
 /** 装配浏览器行情宿主与配置持久化；配置变更后串行写回。 */
 export function createPersistedMarketDataHost(): PersistedMarketDataHost {
+  const network = createHostNetworkRuntime()
   const storage = createLocalStoragePersistence({ key: CONFIGURATION_KEY, codec })
   let saved: ReturnType<typeof storage.load> | undefined
   try {
@@ -160,8 +150,8 @@ export function createPersistedMarketDataHost(): PersistedMarketDataHost {
     if (isKLineChartError(error, 'PERSISTENCE_CORRUPT')) saved = null
   }
   const context = createBuiltinMarketDataContext({
-    fetchImpl: (input, init) => globalThis.fetch(input, init),
-    openEventStream,
+    fetchImpl: network.fetchImpl,
+    openEventStream: network.openEventStream,
   })
   // 预览源是浏览器组合根的决定，不进通用装配。
   context.registerDataSource(createMockDataSource())
@@ -189,6 +179,7 @@ export function createPersistedMarketDataHost(): PersistedMarketDataHost {
       unsubscribe()
       detachPageRestore()
       context.dispose()
+      network.dispose()
       storage.dispose()
     },
   }

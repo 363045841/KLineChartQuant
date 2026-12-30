@@ -1,13 +1,8 @@
 /**
  * 宿主外壳能力契约：Web 只读取全屏状态并请求切换，浏览器与 Android 各自提供适配器。
  */
+import type { ShellProtocolVersion } from '@vue-src/features/host-bridge/types.js'
 import type { InjectionKey, Ref } from 'vue'
-
-/** Android WebView 注入的消息对象；与 Kotlin ShellBridge 的协议 v1 对应。 */
-export interface AndroidShellBridge {
-  postMessage(message: string): void
-  onmessage: ((event: { readonly data: unknown }) => void) | null
-}
 
 /** 宿主全屏能力；状态只由适配器依据真实宿主事件更新。 */
 export interface HostShell {
@@ -39,7 +34,7 @@ export interface ShellStateSnapshot {
 
 /** 宿主发回 Web 的合法状态消息。 */
 export interface ShellStateMessage {
-  readonly v: 1
+  readonly v: ShellProtocolVersion
   readonly type: 'state'
   readonly state: ShellStateSnapshot
   readonly requestId?: string

@@ -10,20 +10,20 @@ import {
 
 describe('shellProtocol', () => {
   it('encodes ready and absolute fullscreen commands with version', () => {
-    expect(encodeShellReadyMessage()).toBe('{"v":1,"type":"ready"}')
+    expect(encodeShellReadyMessage()).toBe('{"v":2,"type":"ready"}')
     expect(encodeShellSetFullscreenMessage('req-1', true)).toBe(
-      '{"v":1,"type":"fullscreen.set","requestId":"req-1","enabled":true}',
+      '{"v":2,"type":"fullscreen.set","requestId":"req-1","enabled":true}',
     )
   })
 
   it.each([
     [
-      JSON.stringify({ v: 1, type: 'state', state: { fullscreen: true } }),
-      { v: 1, type: 'state', state: { fullscreen: true } },
+      JSON.stringify({ v: 2, type: 'state', state: { fullscreen: true } }),
+      { v: 2, type: 'state', state: { fullscreen: true } },
     ],
     [
-      JSON.stringify({ v: 1, type: 'state', state: { fullscreen: false }, requestId: 'req-2' }),
-      { v: 1, type: 'state', state: { fullscreen: false }, requestId: 'req-2' },
+      JSON.stringify({ v: 2, type: 'state', state: { fullscreen: false }, requestId: 'req-2' }),
+      { v: 2, type: 'state', state: { fullscreen: false }, requestId: 'req-2' },
     ],
   ])('parses a valid state message %#', (raw, expected) => {
     expect(parseShellStateMessage(raw)).toEqual(expected)
@@ -34,11 +34,11 @@ describe('shellProtocol', () => {
     1,
     'not json',
     '[]',
-    JSON.stringify({ v: 2, type: 'state', state: { fullscreen: true } }),
-    JSON.stringify({ v: 1, type: 'ready' }),
-    JSON.stringify({ v: 1, type: 'state', state: null }),
-    JSON.stringify({ v: 1, type: 'state', state: { fullscreen: 'true' } }),
-    JSON.stringify({ v: 1, type: 'state', state: { fullscreen: true }, requestId: 7 }),
+    JSON.stringify({ v: 1, type: 'state', state: { fullscreen: true } }),
+    JSON.stringify({ v: 2, type: 'ready' }),
+    JSON.stringify({ v: 2, type: 'state', state: null }),
+    JSON.stringify({ v: 2, type: 'state', state: { fullscreen: 'true' } }),
+    JSON.stringify({ v: 2, type: 'state', state: { fullscreen: true }, requestId: 7 }),
   ])('rejects invalid state payload %#', (raw) => {
     expect(parseShellStateMessage(raw)).toBeNull()
   })

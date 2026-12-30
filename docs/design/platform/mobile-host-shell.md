@@ -19,17 +19,37 @@
 - 状态保存到 `savedInstanceState`，`onResume` 与启停时重新应用系统栏状态；WebView 渲染进程退出时重建 WebView 并重新加载页面；页面加载开始时重置回复代理，页面重新挂载后以 `ready` 握手获取完整状态快照。
 - 返回键顺序：先询问 Web 统一导航层是否有可关闭弹层并触发 `history.back()`；没有页面层时若处于全屏则先退出全屏并推送状态；再处理 WebView 历史；最后交回系统退出应用。
 
-### 消息桥协议 v1
+### 消息桥协议 v2
 
 `ShellBridge` 通过 `WebViewCompat.addWebMessageListener` 注册 `kcqShell`，只允许主框架且来源为 `https://appassets.androidplatform.net` 的消息，不使用全局 `addJavascriptInterface`。消息均为带版本号的 JSON：
 
 | 方向 | 消息 | 说明 |
 | --- | --- | --- |
-| Web → 宿主 | `{"v":1,"type":"ready"}` | 页面就绪，请求当前完整状态快照 |
-| Web → 宿主 | `{"v":1,"type":"fullscreen.set","requestId":"…","enabled":true}` | 绝对状态命令，不使用 toggle |
-| 宿主 → Web | `{"v":1,"type":"state","state":{"fullscreen":true},"requestId":"…"}` | 完整状态快照；仅命令回执携带 `requestId` |
+| Web → 宿主 | `{"v":2,"type":"ready"}` | 页面就绪，请求当前完整状态快照 |
+| Web → 宿主 | `{"v":2,"type":"fullscreen.set","requestId":"…","enabled":true}` | 绝对状态命令，不使用 toggle |
+| Web → 宿主 | `{"v":2,"type":"http.request","requestId":"…","url":"…","method":"POST","headers":{},"body":"…"}` | 宿主网络层代发单次 HTTP 请求 |
+| Web → 宿主 | `{"v":2,"type":"http.abort","requestId":"…"}` | 取消在途 HTTP 请求 |
+| Web → 宿主 | `{"v":2,"type":"stream.open","requestId":"…","url":"…"}` | 打开 SSE 长连接 |
+| Web → 宿主 | `{"v":2,"type":"stream.close","requestId":"…"}` | 主动关闭 SSE 连接 |
+| 宿主 → Web | `{"v":2,"type":"state","state":{"fullscreen":true},"requestId":"…"}` | 完整状态快照；仅命令回执携带 `requestId` |
+| 宿主 → Web | `{"v":2,"type":"http.response","requestId":"…","status":200,"statusText":"OK","body":"…"}` | HTTP 完整响应（含非 2xx 状态） |
+| 宿主 → Web | `{"v":2,"type":"http.error","requestId":"…","kind":"network","message":"…"}` | 宿主网络失败；`kind` 取 `network` / `policy` / `internal` |
+| 宿主 → Web | `{"v":2,"type":"stream.opened","requestId":"…"}` | SSE 连接建立 |
+| 宿主 → Web | `{"v":2,"type":"stream.data","requestId":"…","data":"…"}` | 单条 SSE `data` 负载 |
+| 宿主 → Web | `{"v":2,"type":"stream.error","requestId":"…","message":"…"}` | SSE 连接失败或远端结束，每条连接最多一次 |
 
 两侧都校验版本与字段类型，非法消息直接忽略。Kotlin 是 Android 端唯一状态源；Web 只在收到状态快照后更新，并对同一 pending 目标去重（`pendingRequest.enabled === enabled` 或已有快照状态与目标一致时直接忽略）。桥调用抛错时降级为 `fullscreenSupported = false`；释放时解除 `onmessage` 与监听。
+
+`packages/vue/src/features/host-bridge` 持有 `window.kcqShell` 的唯一 `onmessage` 分发通道，外壳与网络等宿主能力分别订阅、按消息类型解析，最后一项能力释放时解绑。响应与流事件由 Kotlin 主线程经回复代理投递，页面重载时 `resetReplyProxy()` 同时取消全部在途请求与 SSE 连接。
+
+## 宿主网络传输
+
+Android 页面运行在 `https://appassets.androidplatform.net` 安全上下文，WebView 保持 `mixedContentMode = MIXED_CONTENT_NEVER_ALLOW`；行情数据源是用户配置的局域网 HTTP 端点，明文请求只能由 Kotlin 宿主网络层发出，Web 页面不直连 HTTP。
+
+- **宿主能力契约**：`packages/vue/src/features/host-network` 定义 `HostNetworkRuntime { fetchImpl, openEventStream, dispose }`。`createHostNetworkRuntime()` 在存在 `window.kcqShell` 时使用 Android 适配器，否则使用浏览器 `fetch` / `EventSource`；行情组合根 `createPersistedMarketDataHost()` 与品牌图标查询都注入这一份传输，浏览器行为不变。
+- **Web 适配器**：`createAndroidHostNetwork` 把 fetch 参数编码为 `http.request`，把 `AbortSignal` 映射为 `http.abort` 并以 `signal.reason` 拒绝；宿主 `http.error.kind === "network"` 转为 `TypeError` 以保留传输层单次重试语义，策略与内部错误不触发重试。SSE 按 `stream.opened` / `stream.data` / `stream.error` 回流到 `EventStreamHandlers`，`close()` 发送 `stream.close` 且不产生错误。
+- **Kotlin 传输层**：`HostNetwork` 用 OkHttp 执行请求（禁止重定向，读超时交给 Web 的 `AbortSignal` 预算控制），SSE 由 `SseEventParser` 按 SSE 规范累积 `data:` 行并在空行分发；取消、页面重载与销毁都取消在途调用，已取消请求不再回执。
+- **明文策略边界**：Android manifest 允许进程级明文出站只是平台前提，真正的安全边界是 `HostNetworkPolicy`：`http` 只允许回环、RFC1918 私网、链路本地、CGNAT、IPv6 回环/ULA/链路本地以及 `localhost` / `.local` 主机，且拒绝凭据与非法端口；`https` 放行并由系统校验证书。策略在请求前执行，结合禁止重定向，宿主代发不会成为任意明文出站通道。
 
 ## 图表满屏框架
 
@@ -43,4 +63,4 @@
 ## 边界与验证
 
 - 宿主全屏只同步状态与能力，不负责图表尺寸；图表尺寸由 Pane 布局与绘制帧提交（见 [在绘制帧内提交视口表面尺寸](../viewport/viewport-resize-frame-commit.md)）。
-- Vue 测试覆盖浏览器与 Android 适配器的初始状态、外部回流、请求拒绝/不支持、握手、绝对命令去重、非法协议与释放；`KLineChart` 测试确认移动端挂载 `chart-wrapper--flush`、桌面端不挂载；Kotlin 测试覆盖安全区策略与协议编解码。
+- Vue 测试覆盖浏览器与 Android 适配器的初始状态、外部回流、请求拒绝/不支持、握手、绝对命令去重、非法协议与释放；宿主网络测试覆盖请求编码、回执构造、取消、SSE 生命周期、通道复用与释放；`KLineChart` 测试确认移动端挂载 `chart-wrapper--flush`、桌面端不挂载；Kotlin 测试覆盖安全区策略、协议编解码、SSE 行解析与明文地址策略。

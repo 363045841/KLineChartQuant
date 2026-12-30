@@ -1,13 +1,9 @@
 /**
- * 宿主桥协议 v1：校验 Kotlin 发回的状态快照并编码 Web 发往宿主的命令。
+ * 宿主桥协议 v2：校验 Kotlin 发回的状态快照并编码 Web 发往宿主的全屏命令。
  */
+import { isRecord } from '@vue-src/features/host-bridge/impl/protocol.js'
+import { SHELL_PROTOCOL_VERSION } from '@vue-src/features/host-bridge/types.js'
 import type { ShellStateMessage } from '../types.js'
-
-export const SHELL_PROTOCOL_VERSION = 1
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
 
 /**
  * 解析并校验宿主状态消息；任何版本不符或字段类型错误都直接拒绝。
@@ -30,7 +26,7 @@ export function parseShellStateMessage(raw: unknown): ShellStateMessage | null {
   const requestId = parsed.requestId
   if (requestId !== undefined && typeof requestId !== 'string') return null
   return {
-    v: 1,
+    v: SHELL_PROTOCOL_VERSION,
     type: 'state',
     state: { fullscreen: parsed.state.fullscreen },
     ...(requestId === undefined ? {} : { requestId }),

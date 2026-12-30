@@ -15,6 +15,7 @@ import {
 import { SCRIPT_SOURCE_STORE_KEY } from '../chart/scriptEditor/types.js'
 import { provideMarketDataContext } from '../market/useMarketDataContext.js'
 import { createScriptsPort } from '../../features/agent/browser-agent/host/impl/script-port.js'
+import { createHostNetworkRuntime } from '../../features/host-network/impl/createHostNetwork.js'
 import type { MarketDataSource } from '@363045841yyt/klinechart-core/market-data'
 
 /** 应用运行时可选扩展；期权数据源由宿主装配，core/工作台不内置 HTTP。 */
@@ -63,6 +64,7 @@ export function provideBrowserAppRuntime(
 ): Readonly<ShallowRef<AlertService | null>> {
   const definitions = createDefinitionRegistry()
   const market = createMarketRuntime({ market: context, definitions, clock: systemClock })
+  const network = typeof window === 'undefined' ? null : createHostNetworkRuntime()
   const alerts = shallowRef<AlertService | null>(null)
   const scripts = shallowRef<ScriptService>()
   let active = true
@@ -114,7 +116,7 @@ export function provideBrowserAppRuntime(
 
   provideMarketDataContext(context)
   provide(SYMBOL_LOGO_DIRECTORY_KEY, createSymbolLogoDirectory({
-    fetchImpl: typeof window === 'undefined' ? null : window.fetch.bind(window),
+    fetchImpl: network?.fetchImpl ?? null,
     storage: symbolLogoStorage(),
     resolveScannerBase: () => resolveSymbolLogoBase(context),
   }))
@@ -132,6 +134,7 @@ export function provideBrowserAppRuntime(
       document.removeEventListener('visibilitychange', onVisibilityChange)
     }
     unregisterOption?.()
+    network?.dispose()
     void Promise.allSettled([openingAlerts, openingScripts]).then(async ([alert, script]) => {
       try {
         if (alert.status === 'fulfilled') await alert.value.dispose()
