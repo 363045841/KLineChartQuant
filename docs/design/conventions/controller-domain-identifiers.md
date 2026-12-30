@@ -1,11 +1,13 @@
 # 控制器领域标识来源
 
-ChartController 的销毁回退与初始化需要使用引擎已有的领域标识，避免与运行时默认值分叉：
+`ChartController` 的初始化、销毁回退与领域命令使用引擎已有的领域标识，避免与运行时默认值分叉。本文列出这些标识的唯一来源；修改相关入口时必须引用同一常量，不复制字符串或建立第二份默认值。
 
-- 绘图工作区引用 `ChartWorkspaceId.KLine`，与工作区快照、绘图投影使用相同的 ID。
-- 默认绘图工具引用绘图交互契约中的 `CURSOR_DRAWING_TOOL_ID`；绘图状态初始化、重置及 ChartDrawingFacade 的空值处理共用该值。
-- 主图 Pane 引用引擎 Pane 领域的 `MAIN_PANE_ID`；它与表示“所有 Pane”的 `GLOBAL_PANE_ID` 不同。
-- 指标选择器引用公开契约中的 `INDICATOR_ROLE`，角色类型由同一组运行时取值推导。
-- 挂载校验错误引用 `CONTROLLER_ERROR_CODES.CONFIG_INVALID`，其协议值保持不变。
+| 用途 | 唯一来源 | 说明 |
+|------|----------|------|
+| 默认绘图工作区 | `ChartWorkspaceId.KLine`（`foundation/types/chartView`） | 与工作区快照、绘图投影和状态恢复使用同一工作区 ID |
+| 默认/空绘图工具 | `CURSOR_DRAWING_TOOL_ID`（`engine/drawing/interaction/types`） | 绘图状态初始化、重置、销毁回退与 `ChartDrawingFacade` 空值处理共用 |
+| 主图 Pane 身份 | `MAIN_PANE_ID`（`engine/pane/types`） | 与 Pane 布局、布局默认工作区和系统价格 Pane 初始位置共用；区别于表示“渲染到所有 Pane”的渲染层常量 `GLOBAL_PANE_ID` |
+| 指标角色 | `INDICATOR_ROLE`（`engine/state/indicatorRole`，经控制器契约导出） | 角色类型由同一组运行时取值推导，不另定义字符串联合 |
+| 控制器挂载校验错误 | `CONTROLLER_ERROR_CODES.CONFIG_INVALID`（`errors.ts`） | 错误码协议值保持不变；入参或挂载环境不合法时抛出 |
 
-这些改动仅统一标识来源，不更改既有的字符串协议值及控制器销毁后返回值。
+这些标识只统一来源，不改变已有字符串协议值、销毁后方法的回退返回值或公开导出名。

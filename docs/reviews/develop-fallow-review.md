@@ -76,6 +76,6 @@ Fallow 的复杂度风险使用静态估算的测试可达性，不等同于实�
 - 拖放载荷解析保持 unknown 并逐字段验证，非法文本不会进入重排或接管。
 - 新增文件系统、会话关闭/退出、IndexedDB 回滚/竞争、非空源工作区接管和真实组件 drop 回归。
 
-设计决策见 `docs/design/desktop-workspace-persistence.md`。以上为原审查后的修复记录，不把前文初次审查时的 audit 或检查结果改写成修复后的结果。
+设计决策见 `docs/design/persistence/persistence.md`。以上为原审查后的修复记录，不把前文初次审查时的 audit 或检查结果改写成修复后的结果。
 
 修复后验证：桌面端 12 个测试文件、105 项通过；桌面主进程与 Web 的独立类型检查、仓库源码与测试类型检查通过；Electron 主进程、preload 与渲染端构建通过。修复后 Fallow 报告无新增死代码或重复代码，复杂度报告由 20 项降为 16 项；3 项死代码报告均为继承问题，其中 2 项是本次修改 package.json 后纳入范围的原有依赖。audit 仍因其他静态风险为 fail，没有修改门禁阈值或添加 suppression。

@@ -1,57 +1,34 @@
 # 视口槽位、未来区与指针缩放
 
-## 未来区几何
+## 横向几何
 
-K 线右移到极限时，倒数第二个已有数据槽位位于绘图区最左侧，最后一个紧随其后；其余视图宽度作为未来区。未来区随视图宽度、缩放、DPR 和数据长度自动派生。
+横向几何的唯一生产者是 `ScaleXStrategy.project(input)`（按视图策略），状态模块把每帧投影结果保存在 `ScaleXSnapshot`（`engine/scale/impl/scale_X/types.ts`）：`grid`、`scroll`、`domOffset`、`domScroll`、`scrollBounds`、`contentWidth`、`seriesWidth`、`viewportWidth`、`kWidth/kGap/kWidthPx`、`range/slotRange`、`centers/positions`、`timeShareGeometry` 与视图能力。
 
-删除旧的 `futureScreens` 配置、固定 30 个尾部槽位和额外放行未来区的滚动算法，不保留旧配置兼容路径。
+K 线/对比视图（`projectBars`）的派生规则：
 
-横向几何由每帧横向标尺策略 `ScaleXStrategy.project(input)` 产出 `ScaleXSnapshot`（`engine/scale/impl/scale_X/types.ts`）：一次给出 `contentWidth`、`domOffset`、`seriesWidth`、`viewportWidth` 与 `scrollBounds`（导航与缩放共用的逻辑滚动区间）。未来区宽度与未来槽位数量由此派生，不单独成为快照字段。设数据数量为 N、物理槽宽为 U、DPR 为 D、视图宽度为 W、左侧加载缓冲为 L：
+- `gap = kGapFromKWidth(kWidth, dpr, gapRatio)`；`grid` 与 `kWidthPx` 来自 `createKLineSlotGeometry(kWidth, gap, dpr)`，`half = (kWidthPx - 1) / (2 * dpr)`。
+- `count = min(2, dataLength)`；`firstCenter = slotWorldX(grid, count - 1)`，`lastCenter = slotWorldX(grid, dataLength - count)`；`physicalWidth = floor(width * dpr) / dpr`。
+- `scrollBounds.min = count > 0 ? ceil(max(-width, firstCenter + half - physicalWidth) * dpr) / dpr : 0`；`scrollBounds.max = count > 0 ? floor((lastCenter - half) * dpr) / dpr : 0`。当 `min > max`（视图窄于两根实体）时把 `min/max` 都设为 `round(((min + max) / 2) * dpr) / dpr`，即已有数据居中。
+- `scroll = clamp(input.scroll, min, max)`；数据索引范围 `range = { start: max(0, floor((scroll - origin)/step) - 1), end: max(0, ceil((scroll + width - origin)/step) + 1) }`（左右各扩一根用于渲染扩窗，`slotRange` 保留未夹取前的范围）。
+- `domOffset = round(width)`；`domScroll = scroll + domOffset`；`seriesWidth = dataLength * grid.step`；`contentWidth = domOffset + seriesWidth + width`。
+- `centers` 为当前 `range` 内各槽位的世界中心，`positions = center - half`；`worldAtIndex(index)` 与 `indexAtWorld(world)` 直接使用同一 `grid`。
 
-- 保留数量 R = min(2, N)。
-- 最大滚动位置 = L + (N − R) × U / D。
-- 内容宽度 = 最大滚动位置 + W，原生滚动边界与状态边界一致。
-- 未来区宽度 = max(0, plotWidth − R × U / D)。
-- 未来槽位数量按未来区物理宽度除以 U 向上取整，覆盖右侧不足一槽的部分；内容宽度不因取整而扩展。
+数据至少两根时滚动范围保证视口内保留两根完整 K 线实体；数据不足两根时保留全部已有 K 线；视图窄于两根实体时按上述居中规则。右移至最大滚动量时倒数第二根数据槽位贴近视口左缘，其余视口宽度作为未来区；左侧 `domOffset` 与右侧 `viewportWidth` 各提供一屏 DOM 缓冲。内容宽度固定由 `contentWidth` 提交，不随滚动请求动态扩展；`ScaleXStrategy.latest` 在 `latest` 导航下用固定右侧留白 `LATEST_RIGHT_MARGIN_BARS = 10` 根槽位求最新端位置。分时与五日分时使用各自的交易时段几何，不增加 K 线未来槽位，详见 [分时几何与横向平移](../timeshare/timeshare-geometry-and-pan.md)。
 
-槽位从自身左缘对齐，保留原有间隙。可见范围左右额外的一根只用于渲染扩窗，不代表屏内存在数据。未来索引上限消费同一几何快照。
+## 时间标签与消费
 
-空数据没有未来区；只有一根数据时保留这一根。视图窄于两个槽位时，未来区为零，滚动仍止于倒数第二个槽位；完整显示两根需要视图本身能够容纳两个槽位。分时与五日分时继续使用交易时段内容几何，不增加未来槽位。
+时间轴是帧级时间语义的纯消费层，不按槽位逐格扫描：
 
-## 时间标签
+- **共享时间入口**：`foundation/time` 的 `frameTimeTicks` 按 `TimeProjection`（`logicalToTime` / `timeToLogical`）生成刻度；`createSeriesTimeProjection` 用真实行情时间在槽位间插值，两端按常规槽距外推，因此过去留白、真实行情与未来留白的坐标与标签同一套规则。
+- **刻度口径**：单位由周期决定（分钟/小时 → `day`，日线 → `month`，周/月/季/年 → `year`）；`projectFrameTimeTicks` 在帧准备阶段把可见槽位范围与绘图宽度转成 `timeTicks`，`ChartRenderer.prepareFrameData` 每帧只投影一次，Overlay 帧复用缓存。刻度数量由轴宽决定（`resolveTimeTickTarget` 取 `[3, 8]`），不随可见槽位数增长；详细契约见 [时间轴刻度的唯一入口](../rendering/time-axis-ticks.md)。
+- **网格线**：`gridLines` 用同一引擎按历史可见区间取 `day` / `month` 边界并叠加序列起点分隔线；分钟周期且启用市场交易日分隔时改用交易日虚线，未来留白不产生纵线。
+- **十字线与绘图锚点**：十字线通过 `FrameCoordinates.logicalToTime` 取时间；绘图锚点时间签使用锚点保存的绝对时间；两者与刻度共享同一槽位时间。
+- **不依赖交易日历**：trading-calendar 能力保留给外部使用，时间轴与网格不消费它；周末/节假日槽位显示按常规槽距推导的日期。分时/五日使用交易时段和交易日标签，不受此规则影响。
 
-时间轴是纯消费层：每个槽位的时间与像素都来自本帧坐标服务，时间轴本身不推导日期。
+## 导航边界与指针缩放
 
-1. **单一来源**：`logicalToTime(index)` 给出真实行情时间；数据两端按当前周期的常规槽距外推。`logicalToX(index)` 给出屏幕位置。过去留白、真实行情与未来留白使用同一套规则。
-2. **刻度口径**：逐槽读取时间，格式化后的日期 key 发生变化（月界 / 日界）即注册一个刻度；不再区分「历史边界」「日历边界」和「相对索引占位」。日线以下仍按日界显示日期，不在刻度上补时分。
-3. **十字线**：与刻度共用 `logicalToTime`，越界槽位同样显示推导日期。
-4. **不依赖交易日历**：日历不参与坐标与标签。数据源的 trading-calendar 能力可以保留给外部使用，但图表时间轴不消费它。
-5. **绘图锚点时间签**直接使用锚点保存的绝对时间，与刻度来自同一套槽位时间。
-
-取舍：周末和节假日槽位会显示推导出的日期，这是与绘图锚点保持一致的代价；用日历修正未来日期只能作为独立的显示偏好，不能重新变成坐标来源。分时 / 五日分时使用各自的交易时段标签，不受此规则影响。
-
-## 导航边界
-
-K 线与对比视图保留统一的槽位坐标网格，过去和未来槽位仍能参与十字线与指针缩放计算。可导航视口由横向标尺策略限制：两侧空白空间各最多一屏，数据至少有两根时，视口必须保留两根完整 K 线实体。数据不足两根时保留全部已有 K 线；视口窄到无法容纳两根实体时，将可保留的数据居中。
-
-策略在每次投影时按数据长度、视口宽度与物理像素几何计算 `scrollBounds`，并约束输出滚动量。导航使用同一边界，因此拖拽、原生滚动、程序导航、缩放、数据缩减和尺寸变化都遵循相同规则。DOM 内容两侧各预留一屏，内容宽度不再随滚动请求无限增长。
-
-缩放先保存鼠标下的连续槽位坐标，用目标网格求解滚动量。若解位于合法区间，鼠标槽位保持不动；若超出边界，只将滚动量修正到最近边界，允许缩放中心向左或向右偏移。普通单日分时和多日分时继续采用各自的横向标尺策略。
-
-## 指针槽位缩放
-
-缩放只有一条规则：鼠标的连续槽位坐标在缩放前后保持不变。整数槽位通过最近中心取得，负索引表示首根行情之前的过去槽位，超过数据末尾的索引表示未来槽位。三者不按有无 OHLC 分流。
-
-网格由第零槽位中心 origin 和相邻中心距离 step 定义，世界坐标为 origin + index × step。缩放先保存 `(scroll + pointer - origin) / step`，再根据目标网格计算新的 scroll。计算不对鼠标或滚动量取整；物理尺寸的取整只发生在网格派生时。
-
-所有缩放入口共用此变换。控制器在写入前算出目标网格，缩放级别、分时槽宽及滚动位置在一次 batch 内提交，避免批量通知延迟时读取旧几何。
-
-原生 DOM 的非负 scrollLeft 不是世界坐标边界。过去区域不足时增加左侧内容偏移，并等量补偿 DOM 滚动位置；未来区域内容宽度根据当前滚动请求自动扩展，始终保留一屏可继续滚动的空间。移除强制保留末尾两根数据的限制。
-
-渲染的数据索引范围仍保持非负，整屏过去区域得到空数据区间。槽位交互直接使用网格，不依赖可见 K 线数组，不跳过中心在屏外的槽位。过去与未来的十字线和刻度都显示本帧坐标服务推导出的日期；空槽位没有行情 tooltip。
-
-实时行情更新不再因视口位于数据区之外而自动回拉。前插历史数据仍按增加的槽位数补偿滚动位置，以保持已有行情的屏幕位置。
-
-## 验证
-
-回归覆盖实际槽位屏幕坐标、不同视图宽度和 DPR、resize、缩放、数据替换、短数据与未来索引、正负索引、两侧内容扩展、连续往返缩放、槽内分界附近、非整数鼠标坐标与非整数 DPR，避免将扩窗数据误判为屏内数据。
+- 可导航范围由 `scrollBounds` 限制，过去和未来槽位参与十字线与指针缩放计算；拖拽、程序平移、缩放、数据缩减、尺寸变化都经过同一 `ScaleXStrategy.project` 与视口命令，不在消费者处修正边界。
+- 缩放规则只有一条：鼠标下的连续槽位坐标在缩放前后保持不变。网格由 `origin + index * step` 定义；`zoomSlotGrid(before, after, scrollLeft, pointerX)` 用 `(scrollLeft + pointerX - before.origin) / before.step` 算出锚点槽位，再求目标滚动量 `after.origin + slot * after.step - pointerX`。若解超出 `scrollBounds`，只把滚动量夹到最近边界，允许锚点偏移；计算不对鼠标坐标或滚动量预先取整，物理像素取整只发生在网格派生和显示中心对齐阶段。
+- 整数槽位经 `slotIndexAt(grid, worldX)` 取最近中心；负索引表示首根之前，超过末尾表示未来槽位；所有缩放入口（拖拽、滚轮、按钮、双指、范围预置）共用同一变换。控制器在写入前算清目标缩放级别、分时槽宽与滚动量并在同一 `batch` 提交，避免通知延迟读取旧几何。
+- DOM 的 `scrollLeft` 非负且是屏幕坐标，不是世界坐标边界；世界过去区由 `domOffset`（一屏宽度）映射到正 DOM 偏移，未来由 `contentWidth` 容纳。历史前插通过 `historyPrepended` 平移 `slots` 槽位而非读取像素几何；实时行情更新不自动改动导航。
+- 数据渲染索引范围保持非负；整屏过去区域得到空数据区间。空槽位不绘制 K 线、没有 tooltip；十字线、刻度与时间轴仍显示投影推导的日期。

@@ -1,21 +1,28 @@
-# 数据视图视口快照
+# 序列视口记忆
 
-## 决策
+## 契约
 
-K 线视图位置按品种身份、周期、复权和数据视图保存到 `ChartStateKernel.dataManager.viewportSnapshots`。快照包含锚点时间、锚点槽位偏移与缩放等级。
+K 线视图的可见区间按序列键保存在 `ChartStateKernel.viewMemory`（`SeriesViewportMemory`，`engine/viewport/viewMemory/`）。快照结构只有时间范围：
 
-## 原因
+```ts
+interface SeriesViewportSnapshot {
+  readonly fromTime: number  // 可见区左缘首根 K 线时间
+  readonly toTime: number    // 可见区右缘末根 K 线时间
+}
+```
 
-单一的临时返回时间戳会被后续切换覆盖，且恢复依赖特定调用路径。分时布局宽度和 K 线缩放宽度也不能再共享通用覆盖值。快照以槽位（而不是像素）记录位置，恢复时不依赖 DPR 或当前几何，也不让数据层参与视口换算。
+- 序列键 `seriesViewportKey(spec)` 为 `instrument.id + ':' + (period ?? DEFAULT_KLINE_PERIOD)`；复权不区分键（共享同一序列视图）；分时周期不产生快照（`captureViewFor` 跳过分时）。
+- `TimeShareSlotWidth`/缩放等级不进入快照：缩放与槽位由当前导航重新投影；分时/五日不保存视口快照。
+- `visibleTimeRange(snapshot, bars)` 从当前投影的 `viewportWidth / grid.step / scroll` 计算实际覆盖的槽位范围，再用 `captureRange` 钳制到已加载 K 线，返回首尾时间；没有可见数据时返回 `null`。
 
-## 实现
+## 保存与恢复
 
-- `zoomState.timeShareSlotWidth` 仅在 `dataView === 'timeshare'` 时参与有效柱宽计算。
-- K 线宽度始终由 `zoomLevel` 派生，切出分时后无需清理临时覆盖状态。
-- 切品种/周期前由 `Chart` 读取当前视口并写入快照；回到 K 线后由 `Chart` 通过 `frameView` 恢复，数据层只按 key 存取快照。
-- `frameView` 把锚点 K 线按保存时的槽位偏移放回原处，与 `frameTimeRange` 共用同一个提交点。
+- 切换非同一序列前、导出布局前由 `Chart` 调用 `captureCurrentView()` / `ChartTimeNavigation.save(spec)` 写入当前快照；`SeriesViewportMemory` 最多保留 200 条，按最近写入淘汰最早条目，无响应式订阅。
+- 布局文档 `viewport` 字段持有 `seriesViewportKey → SeriesViewportSnapshot` 映射；`kernel.exportLayout()` 导出内存快照，`applyLayout` 时 `ChartMarketCommands` 在提交状态中 `importMap(layout.viewport ?? {})` 整表替换内存视图（文档未携带视口视为空表）。
+- 恢复序列时 `ChartMarketCommands` 优先读取布局文档的 `viewport[key]`，否则读取当前 `viewMemory`；先 `ensureCoverageFrom(saved.fromTime)` 补齐历史，数据覆盖 `[fromTime, toTime]` 时调用时间窗口导航 `frameTimeRange`（`ChartTimeNavigation.frame`）定位，`fromTime/toTime` 之外的历史不足则返回 false（无数据错误时记录“已保存的视口超出可用历史范围”），随后非分时视图回退到初始最新端。
+- 布局切换/自动保存返回的视口数据不改变当前导航，除非由恢复路径应用；导入时校验有限数值且 `toTime >= fromTime`，非法条目跳过。
 
-## 边界
+## 所有权边界
 
-请求、buffer 激活和 DOM 滚动仍由 `Chart` 与 `ChartDataManager` 执行。Kernel 只保存可恢复状态，不直接操作网络或 DOM；数据层不再写缩放档位或手算像素滚动。
-
+- 数据服务/Buffer 不读写视口：快照由 `Chart`、`ChartMarketCommands` 与布局模块存取；视口状态模块只负责导航与投影。
+- `SeriesViewportMemory` 只是纯键值仓库，不操作 DOM 或网络，不保存像素偏移、锚点槽位偏移或几何换算结果。

@@ -1,10 +1,8 @@
 # Agent 与 UI 统一行情查询 API
 
-## 背景
+本文规定 Agent 行情查询与图表共享统一行情缓存及查询边界的契约。
 
-图表加载此前通过 `ChartDataManager -> DataBuffer -> SourceRouter` 取数，而 Agent 只能查询当前图表已加载的快照。两条入口会使任意品种的无状态行情查询依赖图表选择、视口和渲染生命周期，并把分页、重试和缓存覆盖策略绑定到图表 Buffer。
-
-## 决策
+## 范围
 
 行情查询收敛在 `ChartAgentMarketQueries`：`instruments_query`、`market_bars_query`、`market_timeshare_query`（`days` 吸收单日与多日）三只只读工具都调用它。指标序列读取属于指标命令面（`indicator_series_query` → `ChartAgentIndicatorCommands.series`），不挂在行情查询上。图表侧仍直接使用 `ChartDataManager` 与共享的 `MarketDataCache`，不为 Agent 建立第二套取数服务。
 
@@ -14,7 +12,7 @@
 
 ## 当前范围
 
-`DataBuffer` 与 `TimeShareBuffer` 只负责图表快照投影，已不包含 fetcher 注入、请求调度、重试、分页或来源迁移。当前缓存只保留内存层；IndexedDB 和 TTL 可以以后作为 `MarketDataCache` 的内部实现增加，不能创建新的公开查询入口。
+`DataBuffer` 与 `TimeShareBuffer` 只负责图表快照投影，不包含 fetcher 注入、请求调度、重试、分页或来源迁移。缓存只保留内存层；IndexedDB 与 TTL 不属于公开查询入口的扩展面，不能为此创建新的公开查询入口。
 
 ## 内存上限与淘汰
 

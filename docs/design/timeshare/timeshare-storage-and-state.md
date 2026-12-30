@@ -1,24 +1,9 @@
 # 分时存储与状态
 
-## 背景
+## 协议与能力
 
-GOTDX V1 的 `POST /api/v1/market-data/timeshare/range` 接受截止交易日和可配置的 `days`，返回按交易日升序排列的分时数据。每个交易日独立携带 `tradingDate`、`preClose` 和 `items`；`days=5` 只是前端“五日分时”的一个查询预设。
-
-## 协议边界
-
-协议层新增通用 `fetchTimeShareRange`，请求字段与 GOTDX V1 保持一致：
-
-- `endTradingDate` 包含在查询结果内。
-- `days` 表示实际交易日数量，不是自然日数量。
-- `requestedDays` 保留服务端实际接收的请求数量。
-- `olderData` 明确历史边界状态。
-- 单日 `fetchTimeShare` 保持不变，避免已有数据源被迫实现多日能力。
-
-数据源和品种能力通过 `timeShareRange.maxTradingDays` 声明，UI 应只在能力存在且上限不少于目标天数时展示对应入口。
-
-## 存储决策
-
-活动分时状态以一个不可变内容快照作为单一事实来源：
+- 多日分时协议端点为 v2 `POST /api/v2/market-data/timeshare/range`：请求核心字段为 `sourceId`、`instrumentId`、`endTradingDate`、`days`；响应为 `{ days: [{ tradingDate, preClose, items }], olderData }`，`days` 是实际交易日数而非自然日数。
+- Provider 校验品种 `timeShareRange` 能力与 `days <= maxTradingDays`，把响应映射为领域 `TimeShareRange`：
 
 ```ts
 interface TimeShareDay {
@@ -31,38 +16,35 @@ interface TimeShareRange {
   instrumentId: string
   timezone: string
   requestedDays: number
-  days: ReadonlyArray<TimeShareDay>
   olderData: OlderDataStatus
+  days: ReadonlyArray<TimeShareDay>
 }
 ```
 
-Range 与旧单日数据通过判别联合区分。不得同时维护 Range、扁平数组、时间窗口和昨收等相互同步的 writable 字段。跨日数据没有单一 `preClose`，因此每日基准必须保留在 Range 内部。
+其中 `requestedDays` 记录本次请求的 `days`，`timezone` 来自品种描述，`items` 按 `{ timestamp, price, average, volume?, amount? }` 映射；单日 `timeshare` 使用 v2 `timeshare` 端点并转为 `inline` 快照。品种能力查询对超出 `maxTradingDays` 的请求返回不可用，Provider 也拒绝超限请求。
 
-`TimeShareBuffer` 内部同样只保存一个判别联合内容快照：`empty`、`inline` 或 `range`。扁平数据和加载窗口从该快照派生，不能再引入独立 writable 缓存。
+## Buffer 与所有权
 
-## Kernel 归属
+`TimeShareBuffer` 只保存一个判别联合内容快照（`empty` / `inline` / `range`）及其派生输出，不持网络请求、重试计时器或跨品种缓存：
 
-当前图表使用的分时业务状态归 StateKernel 的 data state 管理。Buffer 只负责请求、重试、取消和按品种缓存，不作为第二个业务状态内核。
+- `data`：整段替换的 `DataChange`（扁平点列，二维数组仅为读取视图）；
+- `range`：仅 `range` 快照存在，否则 null；
+- `preClose`：`inline` 取快照值，`range` 取 `days[0]?.preClose ?? null`；
+- `loading`、`lastError`、`getRawData()`、`getRange()`、`getPreClose()` 与按时间戳查询的逻辑索引；
+- `setInlineData(data, preClose)` 校验 `preClose` 为正有限数或 null，`setRange(range)` 复制深冻结快照，二者均在 `batch` 中原子替换内容与时间戳索引。
 
-活动 Buffer 的状态通过一次 `applyActiveBufferSnapshot` Action 发布，快照包含：
+请求、缓存、取消与引用计数由 `MarketDataService.acquireTimeShare` 与 `MarketDataCache` / `SourceRouter` 负责：服务按 `TimeShareSelection` 与 `days` 缓存活动序列，`dispose` 释放最后一个租约时 abort，请求完成时若已 abort 则丢弃。`TimeShareBuffer` 不是业务状态内核；活动 Buffer 的完整快照由 `ChartDataManager` 发布到 StateKernel。
 
-- 当前序列选择（`selection`，Kernel 只读投影为 `activeSelection`）
-- 扁平渲染数据
-- loading 状态
-- 多日 Range
-- 当前分时昨收基准
+## Kernel 活动快照
 
-Kernel 内部只保存一个活动快照 signal。`data`、`loading`、`activeSelection`、Range 和 `preClose` 都是该 signal 的 computed 投影。
+`dataState.activeBuffer` 是当前序列的业务状态单一事实来源，`applyActiveBufferSnapshot` 一次原子写入：
 
-原因：同时保存 Range、扁平数组、时间窗口和昨收会产生手动同步路径。新增增量加载或异步切换后，任何遗漏都会使渲染数据、Tooltip 元数据和状态标识观察到不同版本。
+- `kind`（`empty` / `bars` / `timeShare`）、自增 `dataRevision`（仅选择或数据引用变化时递增）、`selection`、`instrument`、`data`、`loading`、`error`、`timezone`、`timeShareRange` 与 `timeSharePreClose`。
+- `data`、`loading`、`error`、`activeSelection`、`timeShareRange`、`timeSharePreClose`、`dataLength`、`dataRevision` 全部是同一 `activeBuffer` signal 的 computed 投影，Kernel 不另存 Range/扁平数组/昨收的可写副本。
+- 非活动 Buffer 由数据服务缓存持有；切换序列时先发布完整新快照并更新 `dataRevision`，渲染、图例、tooltip 与投影读取同一版本。
 
-## 边界
+## 接入要点
 
-Kernel 不持有网络请求对象、重试计时器或所有品种的缓存。非活动 Buffer 可以继续存在于 `ChartDataManager`，但激活时必须以完整快照原子同步到 Kernel。
-
-## 后续接入
-
-1. 在领域 Provider 中映射 `TimeShareRangeQuery` 与 `TimeShareRangeSeries`。
-2. 按 `instrument + endTradingDate + days` 区分多日分时缓存。
-3. 五日模式使用 `days=5`，按五个交易日共享画布宽度，每日内部按 session slot 布局。
-4. Y 轴采用统一绝对价格轴，最新交易日 `preClose` 作为右侧涨跌幅参考；每日 `preClose` 继续用于 Tooltip 的当日涨跌计算。
+- 领域 Provider 映射 `TimeShareRangeQuery → TimeShareRange`，按 `instrument + endTradingDate + days` 在缓存中隔离多日分时；五日模式请求 `days = 5`，单日模式 `days = 1` 走 `inline` 路径。
+- 五日主图 Y 轴使用统一绝对价格轴，主图百分比轴与面积以第一交易日的 `preClose` 为基准；每个交易日的 `preClose` 保留在 `TimeShareRange.days` 供每日涨跌/tooltip 计算。
+- 缓存键包含来源/品种/交易所/请求日期/`days`；能力声明不足的品种不会进入多日请求。

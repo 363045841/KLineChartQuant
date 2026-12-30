@@ -96,8 +96,11 @@ pnpm workspace at `packages/*`。唯一对外发布包是 `packages/vue`(`@36304
 
 ## 文档
 
-- 涉及核心 Core 引擎改动的必须附加设计决策文档,放在 `docs/design`;已有设计文档与实现矛盾时必须同步更新.
-- 各包 README 由 `docs/fragments/`(可复用片段)和 `docs/templates/`(包级模板)经 `scripts/generate-readmes.mjs` 生成;只改 fragments,再 `pnpm docs:generate` 同步,`pnpm docs:check` 校验.
+- 编写、合并、归档和放置文档统一遵循 `docs/contributing/documentation.md`;按任务先查 `docs/design/README.md` 找到语义目录,不再只靠猜.
+- `docs/design/` 根目录只允许 `README.md`;设计文档必须放入已有语义目录并登记到该目录 README,只有新语义领域才新建目录并同步根 README.禁止新增根目录散落 `.md`.
+- 涉及核心 Core 引擎或持久化/迁移契约改动的文档放对应 `docs/design/<domain>/`,与实现同一个变更内更新;设计文档只写当前契约与边界,不写实施计划;不可逆决策放 `docs/adr/`,已被替代方案放 `docs/design/history/`.
+- 已有设计文档、测试和实现矛盾时必须同步修正;重复或过期文档直接合并或删除,不保留第二份事实来源.
+- 各包 README 由 `docs/fragments/`(可复用片段)和 `docs/templates/`(包级模板)经 `scripts/generate-readmes.mjs` 生成;只改 fragments,再 `pnpm docs:generate` 同步,`pnpm docs:check` 校验(含设计文档目录结构与链接检查 `scripts/check-design-docs.mjs`).
 
 ## Comment Style
 

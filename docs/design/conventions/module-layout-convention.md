@@ -1,119 +1,64 @@
 # 语义化模块布局：types.ts + impl/
 
+本文规定跨领域功能模块的目录、契约归属与依赖方向，覆盖 `data/`、`engine/drawing/` 与错误码；模块内具体实现清单以源码为准。
+
 ## 通用约定
 
-仓库约定（AGENTS.md「Semantic module layout」）：有独立职责的功能模块采用 `<module>/types.ts`（对外契约、数据类型、依赖接口）+ `<module>/impl/`（实现）的布局，`<module>/__tests__/` 只用于测试该模块。`types.ts` 不依赖同模块 `impl/`；调用方优先依赖契约，实现只能从 `impl/` 导入。`index.ts` 只做重导出，作为模块唯一公开 barrel。
-
-本文件记录该约定在 `data/` 与 `engine/drawing/` 两个大模块上的落地。
+- 有独立职责的功能模块采用 `<module>/types.ts`（对外契约、数据类型、依赖接口）+ `<module>/impl/`（实现）的布局，模块自身测试放在 `<module>/__tests__/`；`types.ts` 不依赖同模块 `impl/`。模块对外需要稳定出口时提供只做重导出的 `index.ts` barrel。
+- 调用方优先依赖契约：只需要类型/接口的模块依赖 `types.ts`；需要实现的对象依赖 `index.ts`；模块内部实现文件之间使用 `impl/` 兄弟相对路径。无 barrel 的模块（如 `viewport/`）按 `viewport/<file>.js` 依赖同名契约与实现。
+- 只有已有发布子路径约束时保留稳定 key；内部目录搬移时 `package.json` 的 `exports` key 保持不变、target 指向新源码位置，不制造第二份兼容实现。
 
 ## data 层
 
-`packages/core/src/data/` 此前整层是扁平风格：实现文件直接堆在子模块根目录，且部分对外契约（`MarketDataSourceConfig` / `SourceCapabilityQuery` / `SourceRouter*Request` / `RoutedMarketData`）住在实现文件 `registry.ts` / `router.ts` 里。现只做目录与契约归位，不改任何运行时行为：
+`packages/core/src/data/` 按领域分为 `buffer/`、`connector/`、`footprint/`、`management/`、`provider/`、`service/`、`stream/`，每个领域有 `types.ts`（多数配 `index.ts` barrel）与 `impl/` 实现；`data/index.ts` 为顶层聚合出口。
 
-```
+```text
 data/
-├── index.ts
-├── buffer/
-│   ├── types.ts                # 原 dataBufferTypes.ts
-│   └── impl/                   # marketDataCache / dataBuffer / timeShareBuffer / seriesRepository / ...
-├── depth/
-│   ├── types.ts                # 原 depthTypes.ts
-│   └── impl/                   # binance / depthConnector
-├── live/
-│   ├── types.ts
-│   └── impl/barsLive.ts
-└── provider/
-    ├── types.ts                # 领域模型 + 注册表 / Router 契约
-    ├── index.ts
-    ├── impl/                   # registry / router / instrumentSearch / sourceRegistry
-    │   └── sources/            # 各数据源装配与注册
-    └── protocol/
-        ├── types.ts            # wire 契约
-        ├── index.ts
-        └── impl/               # httpTransport / provider
+├── buffer/       # 序列数据、分页/缓存与视图投影
+├── connector/    # Connector 控制面配置协议
+├── footprint/    # 足迹桶与区间模型
+├── management/   # MarketDataContext 配置、健康检查与连接管理
+├── provider/     # 领域数据源契约、注册表与 Router（impl/、impl/sources/）
+│   └── protocol/ # wire schema 契约（types.ts / index.ts / impl/）
+├── service/      # MarketDataService 取数与序列租约
+└── stream/       # 实时流传输与注册
 ```
 
-- **契约归位**：`registry.ts` 的 `MarketDataSourceConfig` / `MarketDataSourceConfigPatch` / `SourceCapabilityQuery`，以及 `router.ts` 的 `SourceRouterInstrumentIdentity` / `SourceRouter*Request` / `SourceRouteAttempt` / `RoutedMarketData` 全部移入 `provider/types.ts`；`registry.ts` / `router.ts` 作为实现对契约只读依赖，`types.ts` 不依赖 `impl/`。
-- **`*Types.ts` 更名 `types.ts`**：`buffer/dataBufferTypes.ts` → `buffer/types.ts`，`depth/depthTypes.ts` → `depth/types.ts`。
-- **protocol 作为子模块**：`protocol/types.ts` 是 wire 契约，`httpTransport.ts` / `provider.ts` 是 wire 实现，后者进入 `protocol/impl/`。
-
-### 公开子路径
-
-`@363045841yyt/klinechart-core/market-data/sources` 与 `.../sources/*` 是已发布的包级子路径。`sources/` 是纯实现，按约定进入 `impl/sources/`。处理方式：
-
-- **exports 的 key 保持不变**（外部消费者的导入路径不变，不构成破坏性变更）；
-- **target 指向新位置** `./dist/data/provider/impl/sources/*`。
-
-`./market-data` 子路径指向 `data/provider/index.ts`（未移动），保持不变。`sources/` 位于 `impl/` 之下属实现，其稳定契约是包级子路径 key，而非源码目录名。
-
-### 边界
-
-只移动位置与契约归属，不改任何函数签名、行为或运行时语义；`index.ts` 的公共导出集合保持不变（并补齐此前遗漏的 `SourceRouterTimeShareRangeRequest`）。
-
-### 附：错误码收敛
-
-`errors.ts` 已有 `ERROR_CODES`（fetch 族），但流转层与大量模块仍在用字符串字面量。本次一并收敛：
-
-- `ERROR_CODES` 由类型注解改为 `as const satisfies`，保留字面量类型——原注解会把值拓宽为 `KLineChartErrorCode`，导致 `error.code === ERROR_CODES.X` 无法参与类型收窄。
-- 新增 `GENERIC_ERROR_CODES`（`INVALID_PARAM` / `INVALID_STATE` / `DISPOSED` / `NOT_REGISTERED`），供入参与生命周期类错误统一引用；`SUBPANE_ERROR_CODES` 的两个值改为引用它。
-- fetch 族（`FETCH_FAILED` / `FETCH_ABORTED` / `UNSUPPORTED_CAPABILITY` / `INSTRUMENT_NOT_FOUND`）在 `provider/impl/router.ts`、`provider/protocol/impl/provider.ts`、`provider/impl/instrumentSearch.ts`、`data/stream/impl/sseTransport.ts` 改为 `ERROR_CODES.*`。
-- 通用码在 17 个生产文件（scale / input / rendering / engine / foundation / data 等）改为 `GENERIC_ERROR_CODES.*`；测试断言保留字面量。
-- 领域族具名常量（`SCALE_ERROR_CODES` / `FOOTPRINT_ERROR_CODES` / `AVWAP_ERROR_CODES` / `HEATMAP_ERROR_CODES` / `MTF_ERROR_CODES` / `DEPTH_ERROR_CODES`）已补齐，对应调用点全部改为引用常量；`CHART_TYPE_ERROR_CODES` / `REPLAY_ERROR_CODES` 是备选图表类型与回放的保留词表，实现落地前没有调用点。
-
-未纳入：`MarketDataErrorCode`（`errorCode()` 的返回值）是 data 层独立领域词汇，不是 `KLineChartError` 码；`protocol/types.ts` 的 `SOURCE_REJECTION_CODES` 是「可流转错误码集合」的定义本身；`errors-help.ts` 的 `HINTS` 是「码 → 恢复提示」定义表；测试断言保留字面量。
-
-### 附：data 层硬编码字符串收敛
-
-| 位置 | 原字面量 | 改为 |
-|------|----------|------|
-| `buffer/impl/marketDataCache.ts`、`provider/impl/router.ts` | `'auto'` | `AUTO_SOURCE`（上提到 `provider/types.ts`，避免 provider → buffer 反向依赖） |
-| `buffer/impl/marketDataCache.ts` | `'latest'` | `LATEST_TRADING_DATE` |
-| `buffer/impl/marketDataCache.ts` | `'exhausted'` | `OLDER_DATA_STATUS.EXHAUSTED` |
-| `provider/protocol/impl/httpTransport.ts`、`live/impl/barsLive.ts` | `/api/v1/market-data/...` 端点路径 | `V1_ENDPOINTS.*` |
-| `provider/protocol/impl/httpTransport.ts` | `{ 'Content-Type': 'application/json' }` | `JSON_HEADERS` |
-| `provider/protocol/impl/provider.ts` | `'CN'` | `CN_SESSION_ID` |
-
-刻意保留：类型化联合的判别值（`'bars'` / `'snapshot'` / `'exhausted'` 之类的内部判别）、wire 协议字段名、数据源注册表数据、mock 夹具、`errors-help` 的码 → 提示表。
+- 领域模型与注册表/Router 契约放在 `provider/types.ts`，`provider/impl/` 的实现只读取契约；协议 wire 类型与 `httpTransport` / `provider` 实现分属 `provider/protocol/types.ts` 与 `provider/protocol/impl/`。
+- 公开子路径：`@363045841yyt/klinechart-core/market-data` 指向 `dist/data/provider/index.js`；`.../market-data/sources` 及 `.../sources/*` 指向 `dist/data/provider/impl/sources/`，外部导入 key 保持不变。`sources/` 位于 `impl/` 下，稳定契约是包级子路径 key 而非源码目录名。
+- data 层领域错误通过 `errors.ts` 的具名常量（如 `ERROR_CODES`、`MARKET_QUERY_ERROR_CODES`、`GENERIC_ERROR_CODES`）引用；数据源流转错误码集合定义在 `provider/protocol/types.ts`，展示提示表在 `errors-help.ts`，不重复成第二份码表。
 
 ## 绘图模块
 
-`packages/core/src/engine/drawing/` 迁移完成后，24 个源文件（约 4200 行）全部平铺在模块根目录，没有分层；`index.ts` 膨胀到 915 行，同时承担类型重导出、`DrawingStore` 投影器、`DrawingTypeRegistry`、canvas 绘制原语渲染器、10 个图形定义工厂以及磁吸/工具表重导出等 5 类职责。图元领域模型（`DrawingObject`、`DrawingKind`、`PersistedDrawingAnchor`、`DrawingDefinition` 等）还错误地定义在 `foundation/plugin/types.ts`。
-
-### 1. 渲染 primitive 与领域模型分层
-
-- **保留在 `foundation/plugin/types.ts`**：`DrawingStyle`、`ScreenPoint`、`DrawingLabelPosition`、`PrimitiveTextAttachment`、`ScreenDrawingAnchor`、`DrawingPrimitive` 及全部 `*Primitive`、`DrawingFrameProjection`。原因：`RenderContext` / `RenderOverlayContext`（foundation 的渲染契约）依赖这些屏幕原语，foundation 不能反向依赖 engine。
-- **迁入 `engine/drawing/types.ts`**：`DrawingObject`、`ResolvedDrawingObject`、`DrawingKind`、`PersistedDrawingAnchor`、`ResolvedDrawingAnchor`、`DrawingLabel(s)`、`DrawingLabelTarget`、`DrawingWorkspaceId`、`DrawingGeometry`、`DrawingProjection`、`DrawingDefinition`。原因：这些是绘图领域模型，与插件系统无关，属于本模块对外契约。
-
-### 2. 子模块语义划分
-
-模块内按职责切成 6 个子模块，每个子模块采用 `<sub>/types.ts + <sub>/impl/` 分层（对齐 `engine/frame` 既有先例）；契约类型从 impl 抽出到各层 `types.ts`，`types.ts` 不依赖同模块 impl。
+`packages/core/src/engine/drawing/` 领域模型与契约收口在 `engine/drawing/types.ts`，实现按职责分成多个子模块，每个子模块以 `<sub>/types.ts` + `<sub>/impl/` 组织（部分子模块提供局部 `index.ts`）：
 
 | 子模块 | 职责 |
 |--------|------|
-| `model` | 持久化领域模型：文档 CRUD、命令层、锚点物化、标签归一化 |
+| `model` | 持久化领域模型：`DrawingDocument` 文档 CRUD、`DrawingCommands` 命令层、锚点物化、标签归一化、设置读取/写入 |
+| `shape` | 图元种类定义、样式字段目录 `DRAWING_STYLE_FIELDS`、参数 codec、图元设置 schema 与预设 |
+| `history` | `DrawingHistory` 撤销/重做与单次事务回滚（前后差异快照） |
 | `session` | 会话 overlay 与选择集合（预览/拖拽覆盖，不进 kernel） |
-| `geometry` | 坐标换算、帧投影、线表、填充、标签布局、回归、视口裁剪 |
-| `interaction` | 落点收集、预览、拖拽、命中选择、工具表（磁吸档位分发） |
-| `magnet` | OHLC 磁吸档位契约与吸附纯函数 |
-| `render` | `DrawingStore` 投影器、`DrawingTypeRegistry`、绘制原语渲染器、图形定义工厂、渲染插件 |
+| `geometry` | 坐标换算、帧投影、线表、填充、标签布局、回归、视口裁剪与绘图借轴解析 |
+| `interaction` | 落点收集、预览、拖拽、命中选择、工具表 |
+| `magnet` | OHLC 磁吸档位契约与吸附纯函数（`geometry` 与 `interaction` 共用） |
+| `render` | `DrawingStore` 投影器、`DrawingTypeRegistry`、绘制原语渲染器、图形定义工厂与渲染插件 |
+| `data` | 数据型图元的序列读取与回放投影 |
+| `handles` | 选中图元手柄命中与几何 |
+| `template` | 绘图模板契约、persistable 字段映射与 IndexedDB 模板仓库 |
 
-磁吸吸附（`MagnetMode` / `MagnetSnapConfig` / `snapPointerToOhlc`）独立为 `magnet` 子模块：`geometry` 的落点解析与 `interaction` 的档位分发都依赖它，若留在 `interaction/impl` 会让 `geometry/impl/coordinateUtils.ts` 反向依赖 `interaction` 的磁吸实现。独立后磁吸相关依赖为 `geometry → magnet`、`interaction → magnet`；`geometry/impl/frameProjection.ts` 仍因框选投影依赖 `interaction/impl/selectionMarquee.ts`，不在磁吸模块抽离范围内。
+- `engine/drawing/index.ts` 是唯一公开 barrel，只做重导出；模块外调用方（controllers、features/agent、engine/chart/facade、engine/state、engine/frame、Vue 适配层）从该 barrel 或 `engine/drawing/types.ts` 依赖，不指向内部实现文件。Vue 的绘图类型从 `@363045841yyt/klinechart-core/controllers` 门面获取，`plugin` 子路径只保留 foundation 渲染原语。
+- 绘图工具 ID 与图元种类同源：`DrawingToolId = DrawingKind | 'cursor' | 'box-select'` 只在 `interaction/types.ts` 声明；`cursor` / `box-select` 是交互模式不是图元种类，由 `CURSOR_DRAWING_TOOL_ID` / `BOX_SELECT_DRAWING_TOOL_ID` 常量表示，`isDrawingToolId` 做类型收窄；工具词表不再有 `DrawingTool`、`getDrawingKind` 或 `getAnchorCountForTool` 等并行定义，新增一种图元只改 `DrawingKind` 联合与种类声明。
+- 磁吸档位 `MagnetMode`（off/weak/strong）由 `magnet/types.ts` 派生，与工具 ID 无关；Vue 侧 `RANGE_SELECT_UI_TOOL_ID` 只是 UI 模式 id，不写入 kernel 的 `DrawingToolId`。
+- 公开子路径 `@363045841yyt/klinechart-core/engine/drawing` 指向 `dist/engine/drawing/index.js`；`DrawingObject` / `DrawingKind` 等领域契约从 drawing 模块导出，基础屏幕原语（`DrawingPrimitive`、`RenderContext` 等）留在 `foundation/plugin/types.ts`，由 foundation 供 engine 反向消费而不让 foundation 依赖 engine。
 
-### 3. 工具 ID 与图元种类同源
+## 错误码
 
-绘图工具 ID 直接等于 `DrawingKind`：`DrawingToolId = DrawingKind | 'cursor' | 'box-select'`，只在 `interaction/types.ts` 声明一次。`cursor` / `box-select` 是交互模式，不是图元种类。`DrawingTool` 常量表、`getDrawingKind` 映射与 `getAnchorCountForTool` 包装均已删除，只保留 `isDrawingToolId` 做类型收窄——工具名与种类名不再有两份词汇表，新增一种图元只需改 `DrawingKind` 联合与种类声明。
+- `packages/core/src/errors.ts` 的 `KLineChartErrorCode` 是公共码表，只允许追加具名错误码，不删除、不改写已发布值；`KLineChartError(code, message, { cause?, details? })` 是领域/运行时预期失败的统一类型。
+- 码表按领域分组提供具名常量对象（如 `ERROR_CODES`、`GENERIC_ERROR_CODES`、`PERSISTENCE_ERROR_CODES`、`CONTROLLER_ERROR_CODES`、`DRAWING_ERROR_CODES`、`SCALE_ERROR_CODES`、`ALERT_ERROR_CODES` 等），业务代码引用常量而非散落字符串；常量用 `as const satisfies` 保留字面量类型，使 `isKLineChartError(error, code)` / `error.code === CONST` 可做类型收窄。
+- 例外：wire 协议中的拒绝码集合是 `provider/protocol/types.ts` 的定义本身；`errors-help.ts` 的 `HINTS` 是码到恢复提示的映射；`MarketDataErrorCode` 是 data 层路由流转词汇，不是 `KLineChartError` 码。
+- 持久化、渲染、交互与领域命令对非法入参/状态直接抛出对应错误；调用方在各自操作边界处理或上报，不在底层用默认值或静默分支掩盖非法状态。
 
-- `CURSOR_DRAWING_TOOL_ID` / `BOX_SELECT_DRAWING_TOOL_ID` 保留为两个非图元模式的具名常量，engine、controllers、features/agent 与 Vue 的运行时比较引用它们，不再引用 `DrawingTool`。
-- 磁吸档位继续由 `magnet/types.ts` 的 `MagnetMode`（off/weak/strong）派生，与工具 ID 无关。
-- 破坏性变更：旧的 `h-line` / `h-ray` / `v-line` / `crosshair-line` 工具 ID 与 `DrawingTool` 导出已移除；公开 API（`setDrawingToolId`、`chart.drawing.tool`）统一使用 `DrawingKind` 字符串。
-- Vue 侧 `range-select` 是纯 UI 模式 id（不写进 kernel `DrawingToolId`），统一由 `packages/vue/src/components/toolbar/toolbarToolIds.ts` 的 `RANGE_SELECT_UI_TOOL_ID` 提供。
+## 边界与门禁
 
-### 4. 公开入口收口
-
-`engine/drawing/index.ts` 收敛为唯一公开 barrel：只做重导出，不再承载实现。所有模块外调用点（controllers、features/agent、engine/facade、engine/state、engine/frame、vue 适配层）统一从该 barrel 或 `engine/drawing/types.ts` 依赖，禁止再指向模块内部实现文件，使后续内部搬移不影响外部。
-
-适配层（Vue）的绘图类型改从 `@363045841yyt/klinechart-core/controllers` 门面获取，不再从 `.../plugin` 子路径取（后者只保留 foundation 渲染原语）。
-
-### 影响与验证
-
-纯结构搬移 + 契约换位，无行为变更；`DrawingDocument` / `DrawingCommands` / `DrawingStore` / `DrawingTypeRegistry` 等所有公开导出名保持不变。工具 ID 与种类合并后，新增/重命名工具只需改种类联合与声明表，编译器强制暴露所有消费点。门禁：`pnpm type-check`、`pnpm test:packages`（core）、`pnpm lint`，并对绘图交互做人工回归。
+- 模块移动与契约归位不改变行为、函数签名或公开导出名；内部增减字段或移动文件时，调用方、测试和文档同步更新。
+- 类型契约是门禁：`pnpm type-check` 逐个检查 `tsconfig.app.json` / `tsconfig.node.json` / `tsconfig.vitest.json`；测试替身必须实现完整契约，不得用 `as any` / `@ts-nocheck` 绕过。

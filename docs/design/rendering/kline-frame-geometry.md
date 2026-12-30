@@ -1,81 +1,65 @@
 # K 线帧几何与屏幕投影
 
-## 中心点优先
+## 帧级中心点
 
-图表此前先计算 `kLinePositions` 左边界，再由左边界推导中心点。分时模式的折线、量柱和十字线需要同一条时间轴基准，左边界优先会让不同渲染器再次执行 `position + width / 2`，在 DPR 取整、奇偶宽度和午休时间槽缺口下产生不同结果。
+`ScaleXStrategy.project(input)` 是横向几何的唯一生产者，输出 `ScaleXSnapshot`：`grid`、`centers`、`positions`、`kWidthPx`、可见范围与滚动边界。`ChartRenderer` 在帧准备阶段直接把快照的 `centers / positions / kWidthPx` 带入 `FrameContext` 与 `RenderContext`。
 
-`ChartRenderer` 以 `kLineCenters` 为一帧 X 几何的唯一基准，所有中心点均先在物理像素空间确定：
-
-- K 线中心由交易序号、`unitPx` 和奇数 `kWidthPx` 计算。
-- 分时中心由交易时段 slot 的固定整数物理像素网格计算。
-- K 线实体、量柱矩形与兼容的 `kLinePositions` 都由中心点向左推导。
-- 十字线的命中、吸附，以及折线、指标、标记和月份分界线直接使用 `kLineCenters`。
-
-浏览器 `scroll` 事件必须先通过 viewport action 将 DOM `scrollLeft` 写入 StateKernel，再申请完整帧。指标异步计算状态不能阻止滚动帧；渲染器继续消费最近一次已提交的指标结果，待 Worker 返回后再由指标失效回调合并后续帧。
+- K 线槽位中心由 `createKLineSlotGeometry(kWidth, gap, dpr)` 的 `grid.origin`、`grid.step` 与交易序号计算；`positions[i] = centers[i] - (kWidthPx - 1) / (2 * dpr)`。
+- 分时中心由交易时段槽位的固定整数物理像素网格或比例回退网格计算（见 `../timeshare/timeshare-geometry-and-pan.md`）。
+- `kLineCenters` 是一帧内所有横向位置、十字线命中/吸附、折线/指标、标记、列槽界与月份/日界线的共享基准；`kLinePositions` 只作为由中心点派生的兼容字段保留。
+- 视口滚动通过交互命令进入 `viewportState`，不再接收原生 DOM `scroll` 事件；`ChartRenderer` 在绘制帧内把派生 `domScroll` 单向写回 DOM。指标异步计算只影响指标投影版本，不阻止滚动帧重绘。
 
 ## 屏幕投影与物理像素
 
-世界坐标投影到屏幕 X 坐标时执行 `(round(worldX * dpr) - round(scrollLeft * dpr)) / dpr`：世界坐标与滚动量**分别**对齐到物理像素后再相减。禁止对 `worldX - scrollLeft` 整体取整——那样每个点的舍入方向会随滚动变化，屏幕相位会抖动，几何缓存也会每帧失效。Canvas2D、交互投影与 GPU 后端遵循同一顺序。
+世界 X 到屏幕 X 的统一投影为：
 
-K 线实体在世界坐标中按物理像素网格生成，但滚动偏移可能使其在屏幕坐标中再次落到半像素。`projectWorldRectToScreen` 是世界矩形 X 边界进入屏幕前的唯一 CPU 投影规则：左右边界分别吸附，再保证至少一个物理像素宽度。
+```ts
+Math.round(worldX * dpr - scrollLeft * dpr) / dpr
+```
 
-- Canvas2D 与 WebGL 共用该函数；WebGPU 在 shader 内执行等价的顶点投影，因为该阶段必须在 GPU 执行。
-- GPU 后端不得在顶点着色器中依赖大世界坐标与 `scrollLeft` 的减法精度。矩形实例在 CPU 双精度空间按统一投影规则转换为视口局部坐标后上传，shader 仅处理小坐标；顶点 shader 同时声明 `highp float`，确保仍使用世界坐标的折线在移动 GPU 上保持足够精度。
-- 公共原语契约把横向偏移挂在图元上（`offsetX`），由后端在绘制时统一扣除；数据空间折线改由 `DataTransform` uniform 还原，滚动与轴缩放不重写顶点缓冲。
-- `kWidthPx` 作为帧级可用实体宽度进入 `RenderGeometryContext`，仅用于蜡烛与 OHLC。Columns 消费横轴投影传入的 `slotGrid`，不读取蜡烛实体宽度或影线几何。
+先换算到物理像素再相减并只取整一次；不对世界坐标与滚动量分别取整，也不对 `worldX - scrollLeft` 的逻辑像素结果取整。`Canvas2D`、交互坐标、列槽界、矩形柱体、标记与 WebGPU 上传前的 CPU 几何都使用同一规则。
+
+- `ScaleXSnapshot.centers` 保存“按当前滚动对齐到物理像素的世界坐标”，渲染或交互再减去 `scrollLeft`（或由原语 `offsetX` 统一扣除），得到与上述公式一致的屏幕位置。
+- 柱体批次在 CPU 双精度空间把世界矩形左右投影到物理像素列；`kWidthPx` 在物理像素空间量化，`projectBarPrimitives` 输出逻辑像素矩形。GPU 顶点着色器不接收大世界坐标与 `scrollLeft` 的减法，矩形实例已是小的视口局部坐标；数据空间折线由 `DataTransform` uniform 还原（仅在调用方提供变换时），顶点着色器使用 `highp float`。
+- `projectWorldRectToScreen` 用同一投影对齐左右边界并保证至少一个物理像素宽度，作为工具函数供缓存与测试核对宽度。
+- 公共原语契约把横向偏移挂在图元上（`offsetX`），由 Scene 与后端统一扣除；数据空间路径依赖 `DataTransform`，当前 `ChartRenderer` 的 Pane 上下文不提供该变换（`dataTransform: undefined`），常规图表帧使用屏幕空间路径；后端与 Plot 仍接受显式传入的 `DataTransform`。
+- `kWidthPx` 只用于蜡烛与 OHLC 实体宽度；Columns 消费帧级 `slotGrid`，不从蜡烛实体反推柱宽或影线几何。
 
 ## 实体、量柱与影线宽度
 
-K 线实体按影线粗细保持同奇偶，同一帧实体宽度一致；Columns 是时间槽位填充，不属于这套实体宽度规则。分时交易槽位布局独立使用 `floor(axisWidthPx / sessionSlots)` 作为固定 `unitPx`，多余像素均分到左右边距；物理宽度不足以容纳每槽一个像素时回退比例布局。
+蜡烛几何由 `projectOhlc` / `projectCandle` 在物理像素空间生成，再通过矩形批次投影到屏幕。
 
-影线按缩放级别选择固定物理宽度：第 1–9 级为 1 个物理像素，第 10 级及以上为 2 个物理像素，不随 DPR 增粗。不按实体宽度渐进增长，也不超过粗档；缩小时切回细档。
+- 影线按缩放级别选择固定物理宽度：缩放级别 `< 10` 为 1 物理像素，`>= 10` 为 2 物理像素；不随 DPR 增粗，缩小时切回 1px。
+- 实体宽度由 `fitBarWidthPx(availableWidthPx, wickWidthPx)` 取与影线同奇偶的宽度：不小于影线宽度，并与影线宽度保持相同奇偶；体积不足时至少等于影线宽度。
+- 实体与影线共用同一中心 `center`（`calcBarLeftPx(centerPx, widthPx) = centerPx - floor(widthPx / 2)`）；影线始终为 1 或 2 物理像素宽，实体宽度统一、同帧一致。
+- 实体与影线的高度、最小高度（1 物理像素）与上下边界都在整数物理像素空间计算；输出给公共原语的矩形再按 DPR 换算为逻辑像素。Border 的 1px 边框与空心实体同样按物理像素设计。
+- 缩放级别进入蜡烛与 Plot 的投影缓存版本，即使 `kWidthPx` 未变化，跨越第 10 级影线档位也会重新生成实体与影线几何。
+- 分时槽位布局独立：`resolveSessionSlotPhysicalGrid` 在 `axisWidthPx >= sessionSlots` 时取 `unitPx = floor(axisWidthPx / sessionSlots)` 并把余量均分到左右偏移；不足时回退为等分比例槽距。
 
-- 实体宽度与影线保持相同物理像素奇偶性：不匹配时实体缩窄一个物理像素，实体至少与影线等宽。
-- 细档在所有 DPR 下对应奇数宽，粗档在所有 DPR 下对应偶数宽。
-- 两者共用对齐中心，偶数宽中心为整数物理像素、奇数宽中心为半整数物理像素；左右边界全部为整数物理像素。
-- 此处仅调整绘制矩形，不改变槽位步长和指针缩放坐标。
-- 实体和影线的位置、宽高、最小高度均在整数物理像素空间计算，最小实体高度为一个物理像素。
-- 仅在向共享 Renderer/Canvas 接口输出矩形时按 DPR 换算坐标，Canvas、WebGL 和 WebGPU 消费同一组几何。
-- 缩放级别加入主图和 Plot 的投影缓存输入，即使 `kWidthPx` 未变化，跨影线档位缩放也必须重新生成实体与影线几何。
+## 间距与密度
 
-## 实体间距
+`kGapFromKWidth(kWidth, dpr, gapRatio)` 是 K 线与对比视图的间距规则：
 
-`kGapFromKWidth(kWidth, dpr, gapRatio)` 是 K 线与对比视图的唯一间距派生规则。
+- 若 `calcKWidthPx(kWidth, dpr) <= 1`（实体退化为 1 物理像素竖线），间距为 0；
+- 否则间距为 `Math.max(0, kWidth * gapRatio)`。密度系数来自 `settings.klineDensity` 的唯一映射（紧凑 0.3 / 标准 0.6 / 宽松 0.9）。
+- `getPhysicalKLineConfig` 中 `unitPx = (kWidth + kGap) * dpr`、`startXPx = kGap * dpr` 保留小数，槽距不按物理像素取整；连续缩放动画依赖小数槽距。
+- 密度只影响槽距，不参与实体/影线奇偶校正，也不改变实体宽度档位；密度改变经 `viewportGeometry$` 进入 `ScaleXInput`，所有渲染、交互和缩放共享同一 `grid`。
+- 切换密度不补偿滚动锚点：世界滚动量保持，可见 K 线允许一次性横向重排；缩放锚点只由 `ChartZoomController` 负责。间距改变后的缩放仍优先保持鼠标连续槽位，仅在可见数据边界处修正滚动。
+- 连续槽距投影到物理像素后，相邻显示中心距离可能相差 1 物理像素；这是槽位像素对齐结果，不作为 Columns 的留白规则。
 
-- 间距 = max(0, 实体宽度 × 密度系数)；不额外保留最小物理像素，系数来自 `settings.klineDensity`（紧凑 0.3 / 标准 0.6 / 宽松 0.9），映射只在图表设置中声明一处。
-- 实体退化到 1 物理像素竖线时，间距按 0 处理；槽距仍随逻辑宽度连续变化，避免低档缩放时 level 更新但画面不动。像素奇偶校正造成的残余空隙不视为间距配置。
-- 槽距 `unitPx` 必须保留小数，不按物理像素取整：取整会让缩放动画退化成逐像素跳格。
-- 连续槽距投影到整数像素后，相邻中心距离可能相差 1 物理像素；这是蜡烛的像素对齐行为，不作为 Columns 的间隙规则。实际蜡烛空隙还包含逻辑宽度与最终实体宽度的校正差值。
-- 密度只改槽距，不参与实体与影线的奇偶校正；实体宽度仍由缩放级别派生。
-- 密度经 `ChartStateKernel` 的视口几何输入投影进入 `ScaleXInput`，横向标尺策略用派生间距生成槽位网格；渲染、交互和指针缩放共用该投影。
-- 切换密度会改变槽距，但**不做滚动锚点补偿**：世界滚动量保持不变，可见 K 线允许一次性横向重排。不要为设置变更另加补偿路径，缩放锚点仍只由 `ChartZoomController` 负责。
-- 间距改变时，缩放仍优先保持鼠标连续槽位，仅在可见数据边界处修正视口。
+## Columns 槽位填充
 
-## Columns 的槽位填充
-
-- 横轴 `ScaleXSnapshot.grid` 通过 `RenderGeometryContext.slotGrid` 传入，不从蜡烛渲染结果反推槽距或柱宽。
-- 第 i 根柱占据 `[i - 0.5, i + 0.5]` 的时间槽位。每次重放先扣除当前滚动量，再对左右槽界进行物理像素对齐；相邻槽位使用完全相同的公共边界。
-- 对齐后的槽界左右各内缩 1 个物理像素，相邻有效柱之间固定留下 2 个物理像素。小数槽宽产生的像素余量由柱宽吸收，不要求 Columns 宽度为奇数或跟随影线粗细。
-- 1–2 个物理像素的窄槽取消留白；不足一个物理像素的槽位不绘制，防止负宽或跨槽覆盖。
-- 槽界在屏幕投影阶段每帧计算，不能缓存已经取整的柱宽再按滚动平移，否则小数槽距仍会把误差重新引入空隙。
-- `size` 不控制 Columns 宽度。Histogram 继续使用固定像素宽度，主图蜡烛、密度派生和连续缩放规则保持独立。
+- `RenderGeometryContext.slotGrid` 来自帧级横轴投影，不从蜡烛渲染结果反推。
+- 第 `i` 根柱占据时间槽位 `[i - 0.5, i + 0.5]`。每次重放先按当前滚动投影左右槽界到物理像素，再取整数槽宽。
+- 槽宽大于 2 物理像素时左右各内缩 1 物理像素，相邻柱之间固定留 2 物理像素；小数槽宽余量由柱宽吸收，不要求 Columns 宽度为奇数或匹配影线档位。
+- 槽宽不超过 0 不绘制；1–2 物理像素的窄槽取消留白。
+- 槽界每帧按屏幕投影计算，不缓存已取整宽度再平移，避免小数槽距累积成空隙误差。
+- `size` 不控制 Columns 宽度；Histogram 使用固定像素宽度，主图蜡烛、密度派生和连续缩放规则保持独立。
 
 ## 分时与副图
 
-分时模式不会自动创建成交量或其他指标副图。用户已启用且声明支持分时的指标持续使用原实例、pane 和布局配置；量柱在用户启用 VOL 时与 K 线模式共用同一 renderer。
-
-副图实例将 `instanceId`、`paneId`、canonical `indicatorId` 和 `ordinal` 分开保存。`instanceId` 供添加、更新和删除 API 使用；`paneId` 只供布局、渲染器和 StateStore 绑定使用；`indicatorId` 只表达指标能力；`ordinal` 只供显示或排序。新增副图分别生成 UUID 实例和 pane 身份，禁止再通过拼接指标名称和编号推断任何业务语义。
+分时视图不会自动创建成交量或其他指标副图；用户启用且声明支持分时的指标保留实例、pane 与布局配置。副图实例分别保存 `instanceId`、`paneId`、canonical `indicatorId` 与 `ordinal`：`instanceId` 供 API 增删改，`paneId` 供布局、渲染器和 StateStore 绑定，`indicatorId` 只表达指标能力，`ordinal` 只用于显示或排序；新增副图生成独立 UUID 身份，不通过拼接指标名称与编号推断语义。
 
 ## 兼容性与范围
 
-`RenderContext.kLinePositions` 继续保留，供绘图等旧接口读取，但它是派生数据，不再作为中心点的来源。K 线实体渲染直接消费 `kLineCenters`。
-
-本组几何规则只统一 Candle 矩形的 X 投影与物理宽度来源；折线、绘图及标记沿用其已有的几何契约。
-
-## 验证
-
-- `timeShareMath.test.ts` 验证分时 slot 中心与奇数物理像素量柱宽度。
-- `interaction.dpr.test.ts` 验证十字线按封存中心点选择并吸附。
-- `gridLines.mode.test.ts` 验证月份分界线使用帧级中心点。
-- `logicalIndexToScreenX.test.ts` 验证分数滚动量和非整数 DPR 下的屏幕物理像素投影。
-- `primitives/__tests__/prepare.test.ts` 验证图元的屏幕外剔除、平移归一化的几何缓存与解析式描边的偏移处理。
+`RenderContext.kLinePositions` 保留给旧绘图接口读取，但由 `kLineCenters` 派生，不再作为中心点来源；K 线实体、Plot、Columns、轴标签与交互都以 `kLineCenters`/`slotGrid` 为准。相关实现位于 `engine/scale/impl/scale_X/scaleXStrategies.ts`、`engine/viewport/klineConfig.ts`、`engine/viewport/slotGrid.ts`、`engine/renderers/barGeometry/` 与 `engine/plots/impl/columnGeometry.ts`。

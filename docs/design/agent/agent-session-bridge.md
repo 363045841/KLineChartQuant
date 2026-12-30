@@ -21,7 +21,7 @@ interface AgentTranscriptView {
 }
 ```
 
-Workspace 事件只有五类：`session.changed`、`session.closed`、`sessions.changed`、`provider.status.changed`、`tool.question.required/resolved`。
+Workspace 事件当前只有五类：`session.changed`、`session.closed`、`sessions.changed`、`tool.question.required`、`tool.question.resolved`。
 
 ## 保留的自研
 

@@ -1,0 +1,25 @@
+# script
+
+脚本语言、编译器、Worker、编辑器、脚本库与运行错误。
+
+- [active-script-session-lifetime.md](./active-script-session-lifetime.md)
+- [compiler-worker-idle-lifetime.md](./compiler-worker-idle-lifetime.md)
+- [script-chart-integration.md](./script-chart-integration.md)
+- [script-definition-contract.md](./script-definition-contract.md)
+- [script-drawing-indicators.md](./script-drawing-indicators.md)
+- [script-editor-detached-window.md](./script-editor-detached-window.md)
+- [script-editor-execution.md](./script-editor-execution.md)
+- [script-editor-language-service.md](./script-editor-language-service.md)
+- [script-editor-responsive.md](./script-editor-responsive.md)
+- [script-identity-persistence.md](./script-identity-persistence.md)
+- [script-incremental-changes.md](./script-incremental-changes.md)
+- [script-library.md](./script-library.md)
+- [script-local-inputs.md](./script-local-inputs.md)
+- [script-plot-runtime-errors.md](./script-plot-runtime-errors.md)
+- [script-request.md](./script-request.md)
+- [script-runtime-source-generation.md](./script-runtime-source-generation.md)
+- [script-semantic-layer.md](./script-semantic-layer.md)
+- [script-source-definition.md](./script-source-definition.md)
+- [script-stable-identity.md](./script-stable-identity.md)
+- [script-worker-integration.md](./script-worker-integration.md)
+- [ta-rolling-windows.md](./ta-rolling-windows.md)

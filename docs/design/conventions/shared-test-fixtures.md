@@ -1,62 +1,46 @@
 # 测试替身收敛到共享夹具
 
-渲染上下文、绘图适配器、Canvas / PluginHost、渲染后端、Chart DOM、ChartDataManager、depth、provider、领域业务数据（指标 K 线、Kernel、chartTypes、alerts、数值序列、AVWAP、MTF、order book、marker）与 Vue 侧的品种 / 聚合源 / Provider HTTP 替身不再是每个用例各写一份，而是统一由各域 `__tests__/helpers/`（Vue 在 `__tests__/`）下的夹具工厂产出。
+测试替身、领域对象与跨用例构造由所属域的 `__tests__/helpers/`（Vue 在对应 `__tests__/` 下的夹具文件）工厂产出；业务测试只声明差异，不在单个用例里复制替身或用类型断言绕过契约。
 
-**禁止为 `ChartController` 造全量替身。** 组件 / composable 声明自己实际依赖的窄端口（`Pick<ChartController, ...>`），测试只构造这个端口的惰性输入：核心信号 + `vi.fn`，不复制领域行为。行为测试使用真实实现（如 core 的 `PriceScale` / `createObjectAxesApi`），只验证委托的接线测试直接删除。
+## 原则
 
-## 问题
+- **禁止为 `ChartController` 造全量替身。** 组件 / composable 声明自己实际依赖的窄端口（`Pick<ChartController, ...>`），测试只构造这个端口的惰性输入：核心信号 + `vi.fn`，不复制领域行为。行为测试使用真实实现（如 core 的 `PriceScale` / `createObjectAxesApi`），只验证委托的接线测试直接删除。
+- **项目自有类型用 `satisfies`/完整返回类型约束。** 夹具返回 `RenderContext`、`PaneInfo`、绘图 port 等完整对象；接口加成员时夹具不补就编译失败，这是替代 `@ts-nocheck` 的门禁。
+- **用例只声明差异。** 工厂入参是 `Partial<...>` 或差异选项，其余走默认值；用例不再内联强转或复制夹具默认值。
+- **强转集中在夹具边界。** DOM / 框架类型（`CanvasRenderingContext2D`、`HTMLElement`、`PointerEvent`、`ResizeObserver`、WebGL/WebGPU 上下文）以及无法结构化满足的类替身（如 `ChartDataManager`、`DrawingControllerInternals`）的 `as unknown as` 只允许出现在共享夹具模块内，并由夹具向消费方暴露正确类型/只读信号接口。
+- **可观测性内建。** `createMockCanvasContext` 记录 `strokeLineWidths` / `strokedPaths` / `dashedPaths` 并带最小画布尺寸；渲染/交互替身的状态由内存变量承载，替换用例内手写的 store。
+- **spy 签名与被测接口一致。** `vi.fn` 形参按生产签名声明，`mock.calls[i][j]` 保持类型；泛型 spy（`PluginHost.getSharedState` / `getService`、`IndicatorRenderStateReader.get`）在 vitest 类型系统下无法直接赋给泛型方法，夹具内允许集中用 `any` 返回并加说明，这是唯一允许的 `any`。
+- **夹具只在测试程序编译。** `tsconfig.app.json` 排除 `**/__tests__/**`、`**/*.test.ts`、`**/*.test.tsx`；`tsconfig.vitest.json` 收集目录内与源码旁的测试。夹具仅在 vitest 类型检查下被检查，且只由 `*.test.ts` 消费，不当作测试执行。
 
-同一替身在多个测试文件里被复制：
-
-- `createMockRenderContext` 在 5 个 renderer 测试里各写一份，默认数据长度还分叉（ma 10 根、boll 100 根）。
-- `createMockCanvasContext` 出现 7 份，`createMockPluginHost` 出现 4 份。
-- 绘图 adapter 的 stub 在 `coordinateUtils` / `HitTester` / `interaction.selection` 里各手搓一份。
-- 已有可复用工厂 `engine/drawing/__tests__/helpers/drawingTestKit.ts`，但自己用 `as unknown as DrawingChartAdapter` 绕过，成员缺失不报错。
-
-后果：渲染上下文新增 `theme`、绘图适配器新增批量方法后，多份副本不同步，只在类型层面报错；7 个测试文件用 `@ts-nocheck` 把漂移整个屏蔽掉。
-
-全量 `ChartController` 替身进一步放大这个问题：接口新增一个方法，所有消费它的测试都被迫补桩；替身还会伪造领域行为（如轴范围），与真实实现漂移。
-
-## 方案
-
-两个夹具模块，按域划分：
+## 当前夹具模块
 
 | 模块 | 覆盖 |
-| --- | --- |
-| `engine/__tests__/helpers/renderTestKit.ts` | `createMockRenderContext` / `createMockPaneInfo` / `createMockPluginHost` / `createMockCanvasContext` / `createMockStateReader` |
-| `engine/__tests__/helpers/chartDomTestKit.ts` | `createChartDom` / `createCanvasGetContextMock` / `createWebGLContextStub` / `ResizeObserverMock` / `installChartDomStubs` / `stubAnimationFrame` |
-| `engine/drawing/__tests__/helpers/drawingTestKit.ts` | 图元构造 + `DrawingDocumentPort` / `DrawingViewportPort` / `DrawingSessionPort` 工厂 + `createDrawingAdapter` + `createFourBarTimelineAdapter` / flat-line / disjoint-channel / parallel-channel 图元工厂 |
-| `engine/data/__tests__/helpers/chartDataManagerTestKit.ts` | `createMockViewport` / `createMockDataDependencies` / `createMockChartDataManager` / `createTestDocument` / `createChartDom` |
-| `data/provider/__tests__/helpers/providerTestKit.ts` | `createMockMarketDataProvider` + `DEFAULT_SOURCE_CAPABILITIES` |
-| `rendering/render/__tests__/helpers/rendererTestKit.ts` | `createMockRenderer`（后端只暴露 `primitives` 后端） |
-| `vue/src/composables/commands/__tests__/chartCommandController.ts` | 命令窄端口的信号 + spy |
-| `vue/src/composables/chart/__tests__/rangePresetsController.ts` | 时间范围窄端口的信号 + spy |
-| `vue/src/composables/__tests__/testSymbols.ts` | `makeSearchableSymbol` / `TEST_SYMBOLS` |
-| `vue/src/composables/__tests__/_aggregationSourceFixtures.ts` | `source` / `createOnlineProbe` / `createOfflineProbe` / `registerProvider` |
-| `vue/src/features/agent/__tests__/_agentProviderFixtures.ts` | `providerModelCatalogResponse` / `stubProviderModelCatalog` / `createOpenAiCompatibleFetchStub` |
-| `vue/src/features/agent/__tests__/_testChartAgent.ts` | `createTestChartAgent` / `createTestChartAgentContext` |
-| `engine/indicators/__tests__/helpers/plotIndicatorTestKit.ts` | `registerPlotIndicatorFixture` |
-| `engine/state/__tests__/helpers/createTestChartStateKernel.ts` | `createTestChartStateKernel` |
-| `engine/state/__tests__/helpers/createViewportStateDeps.ts` | `createViewportStateDeps` |
-| `features/chartTypes/__tests__/helpers/createOhlcvBar.ts` | `createOhlcvBar` |
-| `features/alerts/__tests__/helpers/marketSnapshot.ts` | `createMarketSnapshot` |
-| `components/anchoredVwap/__tests__/helpers/createAvwapBar.ts` | `createAvwapBar` |
-| `components/mtfOverlay/__tests__/helpers/createBaseBar.ts` | `createBaseBar` |
-
-约束：
-
-1. **项目自有类型用 `satisfies` 全量约束**：`RenderContext`、`PluginHost`、`PaneInfo`、三个绘图 port 的工厂都返回完整对象。接口加成员时，夹具不补就编译失败，这是替代 `@ts-nocheck` 的门禁。
-2. **测试只声明差异**：入参是 `Partial<...>`（`pane` 允许只声明 `yAxis` 子集），其余走默认值。用例不再内联强转。
-3. **DOM / 框架类型是唯一例外**：`CanvasRenderingContext2D` 成员上百，无法完整实现，只在 `createMockCanvasContext` 内保留一处集中强转；其余 DOM / 框架 stub（`HTMLElement`、`PointerEvent`、WebGL context、WebGPU `GPU`/`GPUDevice`、Vue `App`）同理只允许在夹具内出现。
-4. **可观测性内建**：`createMockCanvasContext` 记录 `strokeLineWidths` / `strokedPaths` / `dashedPaths`，并带最小 `canvas.width`；状态类替身（`PluginHost` 共享状态、绘图选择集合与工具状态）由内存变量承载，替换原先每个用例手写的 store。
-5. **含私有字段的 class 视为 DOM 同类**：`ViewportStateModule` 与 `ChartDataManager`（私有状态、成员过多）无法结构化满足，替身内部保留唯一一处集中强转，并对消费方暴露 class 类型 / 只读信号接口。
-6. **spy 签名与被测接口一致**：`vi.fn` 的形参按生产签名声明，`mock.calls[i][j]` 保持类型；不写 `ReturnType<typeof vi.fn>`（vitest 5 下其含构造签名、不可调用）。
-7. **测试夹具不进入 source 程序**：`tsconfig.app.json` 排除 `**/__tests__/**`、`**/*.test.ts`、`**/*.test.tsx`；`tsconfig.vitest.json` 同时收集目录内与源码旁的测试文件。夹具只在 `type-check:tests` 下接受检查。
-
+|------|------|
+| `core/.../engine/__tests__/helpers/renderTestKit.ts` | `createMockRenderContext` / `createMockBoundRenderContext` / `createMockPaneInfo` / `createMockCanvasContext` / `createMockStateReader` / `createKLineData` / `paintTestLayer` |
+| `core/.../engine/__tests__/helpers/chartDomTestKit.ts` | `createChartDom` / `createCanvasGetContextMock` / `ResizeObserverMock` / `installChartDomStubs` / `stubAnimationFrame` / `installAnimationFrameQueue` |
+| `core/.../engine/__tests__/helpers/chartLifecycleTestKit.ts` | `createTestChartRuntime` / `defaultOptions` / `mountChart` / `importPaneFixture` / `pointerEvent` / `installChartTestHooks` |
+| `core/.../engine/__tests__/helpers/dailyBarsTestKit.ts`、`timeShareTestKit.ts`、`footprintTestKit.ts` | 对应序列数据源、品种与渲染上下文夹具 |
+| `core/.../engine/__tests__/helpers/scrollContainerStub.ts` | DOM 滚动容器 stub |
+| `core/.../engine/controller/__tests__/helpers/interactionTestKit.ts` | 交互控制器测试夹具 |
+| `core/.../engine/data/__tests__/helpers/chartDataManagerTestKit.ts`、`symbolSpecFixture.ts` | `createMockViewport` / `createMockChartDataManager` / `createTestChartDataManager` / `createTestDocument` / `makeTestSymbolSpec` / `makeBarsPage` / `makeKLine` / `createTestProvider` 与 `makeSymbolSpec` |
+| `core/.../engine/drawing/__tests__/helpers/drawingTestKit.ts`、`drawingDocumentFixture.ts` | `createDrawingObject` / 各类图元工厂 / `createDrawingFrame` / `createDrawingComputeContext` / `createDrawingAdapter` / `createFourBarTimelineAdapter` / 磁吸与角度锁定适配器 / `pointerDown`/`pointerMove` |
+| `core/.../engine/indicators/__tests__/helpers/definitionsTestKit.ts`、`instanceTestKit.ts`、`metadataTestKit.ts`、`plotIndicatorTestKit.ts` | `createTestDefinitions` / `registerPlotIndicatorFixture` / `registerPlotDefinition` / `registerEmptyPlot` 与实例/元数据工厂 |
+| `core/.../engine/renderers/__tests__/helpers/dailyBarsTestKit.ts` | 渲染器 K 线夹具 |
+| `core/.../engine/state/__tests__/helpers/createTestChartStateKernel.ts`、`createViewportStateDeps.ts` | 按完整依赖构造测试用 `ChartStateKernel` 与视口状态依赖 |
+| `core/.../controllers/__tests__/helpers/controllerTestKit.ts` | 控制器运行时、宿主与控制器夹具 |
+| `core/.../data/provider/__tests__/helpers/providerTestKit.ts` | `createIsolatedProviderRegistry` / `createDataSourceFixture` / `createMockMarketDataProvider` |
+| `core/.../data/stream/__tests__/helpers/eventStreamKit.ts` | `createEventStreamKit` / `unavailableEventStream` |
+| `core/.../rendering/render/__tests__/helpers/rendererTestKit.ts` | `createMockRenderer`（后端只暴露 `primitives` 后端） |
+| `core/.../components/anchoredVwap/__tests__/helpers/createAvwapBar.ts`、`components/mtfOverlay/__tests__/helpers/createBaseBar.ts` | 组件专用 bar 工厂 |
+| `script/.../__tests__/helpers/quickJSScript.ts`、`script/.../worker/__tests__/helpers/nodeScriptWorker.ts`、`script-chart/.../__tests__/helpers/scriptTestPool.ts`、`scriptResult.ts` | QuickJS 运行、Worker 与脚本结果夹具 |
+| `vue/.../composables/__tests__/testSymbols.ts`、`helpers/createTestScriptService.ts` | `makeSearchableSymbol` / `TEST_SYMBOLS` 与真实脚本服务夹具 |
+| `vue/.../composables/alerts/__tests__/helpers/alertTestKit.ts` | 警报运行上下文、规则草稿与绑定夹具 |
+| `vue/.../composables/chart/__tests__/rangePresetsController.ts` | 时间范围窄端口的信号 + spy |
+| `vue/.../composables/commands/__tests__/chartCommandController.ts` | 命令窄端口的信号 + spy |
+| `vue/.../composables/chart/scriptEditor/__tests__/helpers/editorTabState.ts` | 脚本编辑器标签状态夹具 |
 
 ## 边界
 
-- `satisfies` 只提供结构完整性，不提供运行时行为正确性；夹具默认值仍可能与被测实现预期不同，用例差异必须显式覆盖。
-- 泛型 spy（`IndicatorRenderStateReader.get`、`PluginHost.getSharedState` / `getService`）在 vitest 类型系统下无法直接赋给泛型方法，夹具内用 `any` 返回 + `biome-ignore` 说明，保持可间谍性；这是唯一允许的 `any`。
-- 夹具仅供 `__tests__` 消费，vitest 只收集 `*.test.ts`，不会被当作测试执行。
-- 运行时代码零改动，仅测试基础设施与类型约束变化。
+- 夹具只提供结构完整性与可观测替身，不保证默认值符合所有被测实现的业务预期；用例差异必须显式覆盖。
+- 真实行为测试优先于替身行为模拟；若需要验证业务规则，使用生产实现与真实 IndexedDB / 临时文件等宿主边界，而不是复制一份领域逻辑到测试夹具。
+- 新增共享夹具先判断是否已有同域工厂可复用；禁止在多个测试文件里复制同一替身或建立第二份默认值来源。

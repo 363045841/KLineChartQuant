@@ -151,4 +151,4 @@ core 单测覆盖事务、目标选择与排序、几何、缓存、失败回退
 
 `getMetrics()` 提供 draw、上传次数与字节、submit、合成次数、缓存命中、剔除数和 CPU 准备/提交耗时。waitForIdle 只供基准使用，完成等待时间不能冒充 GPU timestamp。`bench/index.html` 的基准同样消费统一原语链路。
 
-设计决策见 [Scene 单一合成链路](../design/scene-owned-composition.md)、[原语合批与资源复用](../design/primitive-batching-and-reuse.md)。
+设计决策见 [Scene 单一合成链路](../design/rendering/scene-owned-composition.md)、[原语合批与资源复用](../design/rendering/primitive-batching-and-reuse.md)。

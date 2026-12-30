@@ -1,19 +1,35 @@
 # 绘图附属文本与标签
 
-绘图标签随图元的移动、复制、可见性和删除一起变化。`DrawingObject.labels` 以图元目标命名，值为 `{ text, position }`。每个目标可挂一个多行标签。
+本文规定绘图图元命名标签与 `DrawingText` 正文的边界、目标解析、写入/编辑和迁移规则；不覆盖各形状的具体布局公式。
 
-单条线和箭头用 `line`。十字线用 `horizontal` 和 `vertical`。矩形用 `top`、`right`、`bottom`、`left` 和 `inside`。通道按几何定义提供基准线、对侧线、中线、上轨、下轨或内部。斐波那契回撤按档位索引寻址，例如 `level:0` 对应第一个配置档位，调整层级顺序不会移动这条标签。
+## 两种文本通道
 
-## 工具、绘制与编辑
+- **命名标签**：`DrawingObject.labels` 以图元目标名索引，值为 `{ text, position, side? }`，每个目标最多一条可多行标签。目标由形状能力声明，线、区域、轮廓、档位等几何元素通过 `labelTarget` 关联标签。
+- **正文内容**：文本类工具与 `box.new` / `label.new` 的正文保存在 `DrawingText`，只包含 `value / align / verticalAlign / offsetY`；颜色与字号属于 `DrawingStyle`（见[文字颜色模型](./drawing-text-color.md)）。
 
-`drawings_write` 在创建时写入指定目标。在更新时按目标合并，省略的目标沿用旧值，`null` 删除指定目标。允许目标只由形状声明和当前参数计算一次；创建与更新都在领域边界按图元类型和参数校验，拒绝整笔含有无效目标的请求，并在错误中给出可用目标；没有目标的种类给出明确错误。
+## 标签目标
 
-几何定义在生成线、箭头和填充区域时标明 `labelTarget`。帧投影按目标名把 `DrawingObject.labels` 附到相应原语。矩形延伸时，省略的侧边不绘制，相邻边继续使用自己的标签。绘制和文本命中共用矩形边界计算。图元设置和就地编辑按同一目标读写标签。核心图元更新接受按目标合并的标签补丁：省略保持，`null` 删除，其余目标整体替换。
+- 目标清单由 `DrawingType.labelTargetSpecs(params)` 声明（`DrawingLabelTargetSpec`：`id`、显示名、可用位置、是否支持上下侧、默认目标）；`drawingLabelSpecs / drawingLabelTargets / drawingLabelTargetName / defaultLabelTarget` 与设置面板 `LabelsField` 都消费这一份声明，不维护第二份目标名称表。
+- 目标集合可随参数变化（例如 Fibonacci 的 `level:<index>` 按档位数组索引寻址，调整比例不会改变关联）；没有目标的种类拒绝 `labels` 并返回明确错误。
+- 常见目标：线和箭头 `line`；十字线 `horizontal` / `vertical`；矩形 `top / right / bottom / left / inside`；平行通道 `base / opposite / median / inside`；平滑顶底与不相交通道 `base / opposite / inside`；回归通道 `median / upper / lower / inside`；Fibonacci 档位 `level:<index>`。
+- 文档统一用字面量 `\n` 保存换行；设置框显示为真实换行，绘制与命中按行拆分。形状的顶点名、比例读数、POC 读数等属于几何读数，不进入 `labels`。
 
-线和箭头根据 `start`、`center` 或 `end` 选取几何起点、中点或终点。绘制与命中共用 `resolveLineLabelLayout`，以同一锚点、法线偏移、旋转和对齐定位文字。区域文字按填充包围盒定位。文档统一用字面量 `\n` 保存换行，设置框显示为真实换行，绘制按行拆分。
+## 校验与编辑
 
-图元设置的文本页默认选中该图元第一个可用目标，矩形默认内部；默认目标只由 `defaultLabelTarget` 决定，不再由 Vue 层的静态配置声明。图元有哪些目标也只来自 `drawingLabelTargets`，设置页不再维护第二份清单。
+- 创建与更新都在领域边界按 kind 和当前 params 校验目标：非法目标整笔拒绝，错误列出可用目标；`DrawingDocument.applySettings` 在参数落定后校验 labels，Agent `drawings_write` 直接透传同一领域 patch。
+- 更新按目标合并：省略目标保留旧值，`null` 删除，其余目标整体替换；`drawingLabels.ts` 的 `parseDrawingLabels` / `applyDrawingLabelsPatch` 是唯一实现。
+- `LabelsField` 的目标列表、默认目标（`defaultLabelTarget`）及位置/上下侧选项全部来自 spec；设置面板与就地编辑读写同一标签模型；帧投影按目标名把标签附着到带 `labelTarget` 的原语，不再由 Vue 或形状定义各自布局。
 
-## 布局数据迁移
+## 绘制协作
 
-绘图标签的旧数字键迁移已在 v8/v1 → v2 存储边界完成，运行时不再执行标签重写。v2 文档直接使用目标名；旧 `labels.line` / `labels.area` 数字键不会进入当前文档基线。迁移只读取旧库并写入 v2 库，旧记录保留，不做二次兼容。
+- 线段/箭头标签按 `start | center | end` 取几何位置，叠加法线偏移（上侧/下侧），绘制与命中共用 `resolveLineLabelLayout` 与 `lineLabelBaseline`；旋转角按可读方向折叠。
+- 区域（`area`）与闭合轮廓由 `resolveAreaLabelLayout` 按包围盒水平内缩；`shape/paint.ts` 为 `area` 与开放 `polyline` 声明 `inside` 目标，矩形延伸时省略侧边不绘制、相邻边保留各自标签。矩形/Box 正文仍由 `DrawingText` 与 `resolveRectLabelLayout` 排版。
+- 标签只是几何元素的附属文字；修改图元时随图元移动、复制、显隐与删除；命中路径与绘制共享同一帧几何和文字度量。
+
+## 存储边界
+
+当前布局文档版本为 2（`@363045841yyt/klinechart-chart-documents-v2`），旧布局只读一次并迁移到 v2；运行时不识别旧标签形状：
+
+- v7 图元迁移把 Fibonacci 旧标签键 `level:<ratio>` 按迁移后的档位数组索引改写成 `level:<index>`，不存在的比例标签被移除。
+- v8 图元迁移把文本工具（`kind: 'label'`）的 `labels.inside.text` 搬到 `DrawingText.value`，`position` 映射为 `align`（end→right、center→center、start→left），删除旧 `labels.inside`。
+- 运行时 `normalizeDrawingLabels` 只保留当前 `drawingLabelTargets(kind, params)` 声明的目标；旧记录不会进入当前文档基线，旧数据库仅作为迁移来源保留。

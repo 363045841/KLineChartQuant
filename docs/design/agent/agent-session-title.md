@@ -1,8 +1,6 @@
 # 会话标题：派生自动标题与标题总结模型
 
-## 背景
-
-Pi（`pi-durable`）不维护会话标题与目录元数据；旧实现只在创建会话时写入 `New session`，之后仅支持手动重命名。本设计在宿主侧补齐自动标题，并让用户在「智能体 → 会话」设置页显式选择标题总结模型。
+本文规定宿主侧会话标题状态、自动标题生成与标题总结模型设置。Pi（`pi-durable`）不维护会话标题与目录元数据，标题状态由 `KqSessionDoc` 持有；标题总结模型在「智能体 → 会话」设置页显式选择。
 
 ## 标题状态与规则
 
@@ -39,7 +37,7 @@ type TitleModelSelection =
 ```
 
 - `session` 即下拉框里的「跟随运行模型」，不是隐式兜底；`fixed` 必须引用模型池中未停用的池内模型。文档解析与 `selectTitleModel` 命令都走同一校验函数。
-- `ProviderSnapshot` 投影 `titleModel`，页面通过唯一快照读写；停用或删除被 `titleModel` 引用的模型/Provider 在同一事务前置检查并显式报错，要求先改标题总结模型，不静默切换模式。
+- `ProviderSnapshot` 投影 `titleModel`，页面通过唯一快照读写；停用、删除或被目录刷新移除的模型/Provider 若被 `titleModel` 引用，在同一事务前置检查并显式报错，要求先改标题总结模型，不静默切换模式。
 - 「智能体」设置组新增 `agent-session`「会话」页，标题总结模型下拉框复用输入框的跨 Provider 模型池投影（`models` 减 `disabledModelIds`，按 Provider 分组），并置顶「跟随运行模型」选项。
 - 生成时：`session` 使用首次运行计划冻结的模型与流参数；`fixed` 从设置文档投影该 Provider 连接、模型与自有 API Key，经 `OpenAiCompatibleRuntimeSupport.completeText` 发起单次补全。两条路径共用标题文本规则与清洗逻辑。
 

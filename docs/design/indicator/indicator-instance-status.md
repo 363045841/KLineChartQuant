@@ -1,40 +1,55 @@
 # 指标实例运行时状态
 
-## 问题
+本文规定指标实例唯一的运行时状态模型、推导来源与场景；不覆盖渲染结果投影（见 `indicator-instance-render-binding.md`）或资源调度（见 `independent-execution.md`）。
 
-图例加载圈曾直接消费计算中枢的 `onPending`。它表达的是「计算任务正在执行」，而行情每个 tick 都会让结果过期并重新排队，于是已有结果的实例在每次重算时都亮起加载圈；解耦前，状态不存在定义，只是 `pending + result + error` 在消费方临时拼出来的布尔组合，`INDICATOR_AVAILABILITY_SERVICE` 还额外维护了一份来源集合缓存。
+## 状态定义
 
-## 决策
+`engine/indicators/instances/api/indicatorRenderBinding.ts` 定义：
 
-指标实例只有一个运行时状态，由 `ChartIndicatorManager` 从「当前计算身份是否已有已提交结果」推导：
+```ts
+type IndicatorInstanceState =
+  | { readonly status: 'loading' }
+  | { readonly status: 'ready' }
+  | { readonly status: 'error'; readonly error: string }
 
-| 状态      | 含义                                       |
-| --------- | ------------------------------------------ |
-| `loading` | 当前计算身份还没有已提交结果，等待首个提交 |
-| `ready`   | 当前计算身份已有可展示的已提交结果         |
-| `error`   | 最近一次提交的结果携带错误                 |
+resolveIndicatorState(hasResult, error): IndicatorInstanceState
+```
 
-`resolveIndicatorState(hasResult, error)` 是唯一推导入口；状态随实例目录的 `IndicatorInstanceDescriptor.state` 一起发布，图例、渲染器与其它消费者只读该状态，不再自行组合计算任务、来源集合或渲染投影。
+- `loading`：当前计算身份还没有已提交结果，等待首个提交；不表达「计算任务正在执行」。
+- `ready`：当前计算身份已有可展示的已提交结果。
+- `error`：最近一次提交结果携带错误消息。
+- 判定：`!hasResult → loading`；否则 `error === null → READY_INDICATOR_STATE`，否则 `{ status: 'error', error }`。`READY_INDICATOR_STATE` 为冻结单例。
+- 状态随实例目录的 `IndicatorInstanceDescriptor.state` 一起发布（descriptor 另含 `instanceId / definitionId / paneId / ordinal / hidden / timeframeVisibility / inputs`）；图例、渲染器与其它消费者只读该状态，不自行组合计算任务、来源集合或渲染投影。
 
-## 状态与场景
+## 推导来源
 
-| 场景                                       | 状态      | 依据                                     |
-| ------------------------------------------ | --------- | ---------------------------------------- |
-| 首次挂载、新增实例、修改参数、替换定义     | `loading` | 当前计算身份在最近一次提交里没有结果     |
-| 行情 tick、实时帧、追加历史                | `ready`   | 计算身份不变，上一份结果继续展示         |
-| 切换行情 / 执行域重置                      | `loading` | 结果仓库随执行域清空                     |
-| 计算抛出错误                               | `error`   | 已提交结果携带错误消息                   |
-| 渲染型实例（无 `runtime`）                 | `ready`   | 不产生计算请求，没有等待项               |
-| 定义尚未注册、未进入计划                   | `ready`   | 没有等待项；图例也不会为它生成展示行     |
+`ChartIndicatorManager` 只持有两份事实：当前计划 `planned`（`instanceId → PlannedInstance`）与最近一次提交 `results`（`request.key → CalculationResult`）。`readInstanceState(instanceId)`：
 
-计算身份由 `definitionId + inputs` 决定，因此「是否已有结果」天然区分了重算与换身份：普通重算沿用旧结果，换参数或换定义才回到首次等待，不需要任何「是不是首次」「是不是 tick」的标记。
+1. 取 `request = planned.get(instanceId)?.request`；没有请求（渲染型无 `runtime`、未进入计划的未注册定义）直接返回 `READY_INDICATOR_STATE`。
+2. 取 `result = results?.get(request.key)`；
+3. `resolveIndicatorState(result !== undefined, result?.error?.message ?? null)`。
 
-定义注册表提交 `updated` / `removed` 时，适配器同步丢弃这些定义的已提交结果，让状态回到 `loading`；否则同一请求键上的旧快照会被误认为当前实现的结果。
+场景表：
 
-## 数据流
+| 场景 | 状态 | 依据 |
+| --- | --- | --- |
+| 首次挂载、新增实例、修改计算参数、替换定义 | `loading` | 新计算身份在最近一次提交中没有结果 |
+| 行情 tick、实时帧、追加历史 | `ready` | 计算身份不变，上一份结果继续展示（新结果提交后替换） |
+| 切换行情 / 执行域重置 | `loading` | `projectFeed` 换 feed / `resetResults` 清空结果 |
+| 计算抛出错误 | `error` | 已提交结果携带错误消息 |
+| 渲染型实例（无 `runtime`） | `ready` | 不产生计算请求，没有等待项 |
+| 定义未注册、未进入计划 | `ready` | 无请求，没有等待项；目录/图例不为缺少定义的实例生成有效行 |
+
+计算身份由 `definitionId + 计算输入` 决定，因此「是否已有结果」天然区分重算与换身份：普通重算沿用旧结果；换参数或换定义才回到首次等待。表现类/隐藏/周期可见性变化不改变计算身份与状态。
+
+## 定义更新与结果丢弃
+
+定义注册表 `commits` 的 `updated` / `removed` 到达时，`ChartIndicatorManager` 对 `removed` 定义调用注入的 `removeInstancesByDefinition(canonicalId)`，并丢弃这些定义的已提交结果（`dropResults`）后重新投影：被更新/移除定义的实例回到首次等待，避免同一请求键上的过期结果被当作当前结果。定义加载/替换的投影更新同时重建图层与渲染状态。
+
+## 数据流与边界
 
 ```text
-Kernel 实例 + 定义
+Kernel 实例 + DefinitionRegistry
   -> ChartIndicatorManager.createPlan（instanceId -> CalculationRequest）
   -> CalculationHub 提交（按 request.key）
   -> readInstanceState：planned[instanceId].request + results[request.key]
@@ -43,16 +58,5 @@ Kernel 实例 + 定义
   -> 图例加载圈 / 错误条
 ```
 
-事实只有两份：当前计划与最近一次提交，二者都由 `ChartIndicatorManager` 持有。实例状态不单独落库、不逐帧缓存，也没有第三份「来源集合」。
-
-## 删除的通道
-
-- `INDICATOR_AVAILABILITY_SERVICE`、`IndicatorAvailabilityReporter`、`IndicatorAvailabilityRegistry` 与 `INDICATOR_AVAILABILITY_SOURCE`：状态不再来自多来源上报，零消费方的扩展点一并移除。
-- `CalculationRequest.owners` 与 `CalculationClientHandlers.onPending`：只服务于状态上报，随状态定义一起删除。
-- `RenderContext.indicatorAvailability`：图例不再需要帧级可用性读取器，状态随实例目录下发。
-
-## 验收
-
-- `resolveIndicatorState` 真值表覆盖三态，并对「没有结果时忽略陈旧错误」给出约束。
-- 图例行投影按状态映射加载圈与错误条，不读取其它信号。
-- 计算中枢用例不再出现 `onPending`；实时脚本用例以 `peek` 观察结果产出顺序验证快慢身份互不阻塞。
+- 事实只有两份：当前计划与最近一次提交，均由 `ChartIndicatorManager` 持有；实例状态不单独落库、不逐帧缓存。
+- 不存在任务级 pending 回调、异步可用性来源集合或帧级 `indicatorAvailability` 读取器；图例只读实例目录携带的状态。

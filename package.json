@@ -80,7 +80,7 @@
     "bench:2k": "node bench/run.mjs --resolutions=2k",
     "bench:report": "node bench/report.mjs",
     "docs:generate": "node scripts/generate-readmes.mjs && pnpm docs:script:generate",
-    "docs:check": "node scripts/generate-readmes.mjs --check && pnpm docs:script:check",
+    "docs:check": "node scripts/generate-readmes.mjs --check && pnpm docs:script:check && node scripts/check-design-docs.mjs",
     "docs:script:generate": "node packages/script/scripts/generate-api-docs.mjs",
     "docs:script:check": "node packages/script/scripts/generate-api-docs.mjs --check",
     "icons:generate": "node scripts/generate-app-icons.mjs",

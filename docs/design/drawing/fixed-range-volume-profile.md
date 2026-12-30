@@ -1,53 +1,34 @@
-# 固定区间成交量分布：契约决策
+# 固定区间成交量分布
 
-## 目的
+本文规定 `fixed-range-vp` 的锚点、价格网格、分桶、价值区与显示参数契约；不覆盖脚本 SVP/PVP（见 [自适应成交量分布](./adaptive-volume-profile.md)）。
 
-`fixed-range-vp` 用两个时间锚点界定区间，按 Vela 的固定区间分布模型计算价格分布。本文记录它的锚点语义、价格网格、分桶与价值区规则，以及刻意不做的兼容行为。
+## 锚点与区间
 
-## 锚点
-
-- 两个输入槽位都是 `{ free: 'x', storage: 'vertical' }`：只点击时间，文档只持久化时间。
-- 锚点价格不参与任何计算；价格跨度、行网格、POC、VAH、VAL 全部由区间内数据得出。
-- `axisLabels` 只注册时间轴，不产生锚点价格标签。
-- 选择手柄由几何返回，落在 POC 横线的两个端点上，拖动只改时间。
-- 不做旧 `point` 锚点到 `vertical` 的运行时兼容；旧形状不进入当前文档基线。
+- 两个输入槽位均为 `{ free: 'x', storage: 'vertical' }`：只点击/持久化时间，文档只保存 `time`；锚点价格不参与任何计算。
+- `axisLabels` 只注册时间轴，不产生锚点价格标签。选取范围由 `min/max` 逻辑索引界定并夹到当前已加载数据 `[0, seriesData.length - 1]`；区间为空时几何返回 `null`。
+- 选择手柄由几何返回，落在 POC 横线的左右端点上，拖动只改时间。
+- 几何与命中/价格范围共享 `ShapeGeometry`；`geometry()` 只消费传入的 K 线切片，不在渲染或命中路径取数。
 
 ## 价格网格与分桶
 
-- 区间由两个锚点的逻辑索引界定，夹到当前已加载数据范围。
-- 价格跨度取区间内所有有成交量 K 线的 `low..high`；没有成交量的 K 线既不参与跨度，也不参与累计。
-- 网格是等高的 `rows` 行，`rowH = (max - min) / rows`。跨度为零时退化为一行、`rowH = 1`，保持与 Vela 相同的可绘制行为。
-- 分桶采用估值规则：一根 K 线的 `open / high / low / close` 任一落入某行，整根成交量就计入该行；同一根 K 线最多对同一行计一次。
-- 方向按 `close >= open` 拆成 up / down；直方图按这两个分量横向切分。
+- 价格跨度取区间内所有 `volume > 0` K 线的 `low..high`；`volume` 缺失或非有限按 `0`；没有成交量时不生成分布。
+- 行数为 `params.rows`（默认 24，1–500，整数）；`rowH = (max - min) / count`。跨度为零时退化为 1 行、`rowH = 1`。
+- 分桶采用估值规则：一根 K 线的 `open / high / low / close` 任一落入某行（越界行夹到首/末行），整根成交量计入该行且同一行只计一次；方向按 `close >= open` 分为 up/down。
+- 直方图宽度按 `widthPct%` 乘锚点时间水平像素跨度，再按该行总成交量占最大行成交量的比例缩放；`side = 'left' | 'right'` 决定从左侧还是右侧锚点贴边生长。每行 up/down 按各自占比横向切分；价值区内的行使用更实的 `vaUpColor` / `vaDownColor`，价值区外使用 `upColor` / `downColor`。
 
 ## 价值区
 
-- POC 是成交量最大的行；并列时取最低的行。
-- 价值区从 POC 行开始，每一步吸收上下相邻行中成交量更大的一侧，直到累计量达到 `valueAreaPct`；并列时向下吸收。
+- POC 是总成交量最大的行；并列时取索引最小（价格最低）的行。
+- 价值区从 POC 行开始，每一步比较上下两侧各两行的合计成交量，向合计更大的一侧扩展至该侧边界（最多两行，到达数组边缘时只吸收剩余行），直到累计量达到 `valueAreaPct / 100`；并列时向下扩展。该平局与扩展规则是 Vela 固定区间分布语义，与曲线/会话成交量分布实现不同，不合并为带策略参数的同一函数。
 - `VAH = rows[vaTo].price + rowH`，`VAL = rows[vaFrom].price`，`POC = rows[poc].price + rowH / 2`。
-- 这套平局规则与 session VP 的 `computeValueArea` 不同（后者并列时向 POC、再偏上），两者各自唯一实现，不合并成一个带策略参数的函数。
 
-## 三条水平线
+## 水平线与发展线
 
-- VAH、VAL、POC 三条线横跨两个锚点的时间区间（`x0..x1`），不是只覆盖直方图。
-- 每条线独立声明显示开关、颜色与线型；默认 VAH/VAL 用 `@token:ui.muted`，POC 用 `@token:foreground`。
-- 三条线的颜色是 params 颜色，和 style 颜色在帧投影边界用同一个主题解析器解析，跟随明暗主题；设置面板把 Token 显示成对应的 CSS 变量。
-- 线宽继承图元样式的 `strokeWidth`；全局描边色与线型不暴露，避免出现改了不生效的控件。
+- `showVah` / `showVal` / `showPoc` 分别控制 VAH、VAL、POC 三条水平线；每条线横跨两个锚点的时间区间（`x0..x1`，不是只覆盖直方图），各自声明独立颜色（默认 VAH/VAL `@token:ui.muted`、POC `@token:foreground`）与线型（`solid | dashed | dotted`）。
+- 线宽继承图元 `style.strokeWidth`；`styleSpec({ strokeColor: false, strokeStyle: false, text: false })` 不暴露无效的全局描边色/线型/文字设置。
+- 发展线可选：`showDevelopingPoc` 输出逐根累计的 POC，`showDevelopingVa` 输出价值区上沿与下沿；网格必须先由整段区间确定，再在同一网格上逐根累计（不逐根重新分桶），至少两个点才形成开放轮廓。
 
-## 直方图与发展线
+## 自动范围与边界
 
-- 直方图宽度 = `widthPct%` × 时间跨度；`side` 决定从左侧还是右侧贴边生长。
-- 价值区内的行使用更实的涨/跌色，价值区外使用更淡的涨/跌色。
-- 发展线可选：在最终网格上逐根累计，输出 POC、价值区上沿与下沿；网格必须先由整段区间确定，不能逐根重新分桶。
-
-## 自动缩放
-
-`priceRange` 返回分布自身的价格跨度 `[min, min + rowH × rows]`，自动缩放不会漏掉直方图。
-
-## 不做的事
-
-- 不用锚点价格当分布上下界。
-- 不按 `close` 单独过滤 K 线；区间内所有有成交量的 K 线都参与。
-- 不给 POC 生成文本读数；POC 由横线表达。
-- 不在几何层同时接受 `point` / `vertical` 两种锚点。
-- 不把颜色、线型、默认值散落到设置面板或渲染层；全部从 `defineParams` 的一份声明派生。
+- `priceRange` 返回 `[min, min + rowH × rows]`，自动缩放不漏掉直方图。
+- 不使用锚点价格作为分布上下界；不按 `close` 单独过滤 K 线；POC 只由横线表达、不生成文字读数；不在几何层兼容旧 `point` 锚点快照。

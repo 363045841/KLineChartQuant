@@ -20,8 +20,9 @@
   每个提供商实现位于 `search/impl/*-web-search-provider.ts`。
 - 设置文档 `webSearchProviders` 只保存已配置提供商的 `{ id, apiKey }`，密钥不出宿主；
   `WebSearchProviderView` 只暴露 `apiKeyRequired` 与 `apiKeyConfigured`，UI 据此派生可用性。
-- 版本 7 设置文档新增 `webSearchSelection`。旧版本迁移保留旧 Key 并固定为 Exa 选择；
-  新装用户默认 `{ kind: 'any' }`。
+- 版本 7 起设置文档记录 `webSearchSelection` 与 `webSearchProviders`。v3（以及经 v3 的 v1/v2）
+  迁移把旧 `exaApiKey` 保存为 Exa 凭据并把来源固定为 `{ kind: 'provider', providerId: 'exa' }`；
+  没有旧 Key 时也固定 Exa（Exa 免密钥可用）。新装用户默认 `{ kind: 'any' }`。
 
 ## 传输与解析
 

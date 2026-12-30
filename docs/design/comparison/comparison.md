@@ -27,7 +27,7 @@ UI 添加对比时只提交被选中的品种；`primary` 只用于补齐路由�
 
 ## 周期与复权
 
-对比线恒随主图当前周期与复权。取数前由 `ChartDataManager.comparisonSpecForPrimary()` 把主图的 `period` / `adjust` 注入对比 spec；对比 spec 本身不保存这两项，Agent 与 UI 因此没有第二套口径。
+对比线恒随主图当前周期与复权。取数时由 `ChartDataManager` 把主图的 `period` / `adjust` 注入对比 spec；对比 spec 本身不保存这两项，Agent 与 UI 因此没有第二套口径。
 
 ## 写原语：ComparisonCommands
 
@@ -61,8 +61,7 @@ UI 添加对比时只提交被选中的品种；`primary` 只用于补齐路由�
 
 ## 轴与刻度
 
-对比激活时，价格序列轴按百分比显示，由视图能力驱动；用户保存的轴覆盖保持不变，
-退出比较后重新生效。轴标签由轴的有效配置统一决定，UI 不强制。
+进入比较时内核把当前价格轴配置保存到 `comparisonState.previousScale` 并切换为百分比轴；用户保存的轴覆盖保持不变。移除最后一个比较品种后恢复保存的轴配置，轴标签由轴的有效配置统一决定，UI 不强制。
 
 ## 工具注册
 
@@ -73,6 +72,6 @@ UI 添加对比时只提交被选中的品种；`primary` 只用于补齐路由�
 - 对比写能力只能经 `ComparisonCommands`；`Chart` 与 `ChartDataManager` 不复制选择拼装。
 - UI 不在原语前后手工 `registerSymbols`，也不写轴设置；登记与重绘归属原语。
 - `ChartDataManager` 只保留对比数据注入与投影（`ComparisonManager` / `comparisonProjection`）。
-- 对比写入不做市场会话校验：会话只在分时消费，见 `docs/design/session/market-session-scope.md`。
+- 对比写入不做市场会话校验：会话只在分时消费，见 [市场会话的消费边界](../session/market-session-scope.md)。
 - `dataState.symbols` 只承载 K 线主品种；对比品种唯一状态是 `comparisonState.specs`。
 - 对比写入不依赖 K 线主品种是否存在。

@@ -1,20 +1,18 @@
 # 遗留取数与 Agent 桥接层的移除
 
-> 状态：历史决策记录。以下层已删除，仅用于解释旧名称与迁移背景。
+> 状态：历史决策记录。以下层已删除，仅用于解释旧名称与迁移背景；当前架构见 [运行所有权](../architecture/runtime-ownership.md)、[Agent 图表上下文](../agent/agent-chart-context-ssot.md)、[Agent 行情 API](../agent/agent-market-data-apis.md) 与 [行情数据服务](../data/market-data-service.md)。
 
 ## 移除 ai-runtime 与 MCP 桥接层
 
-旧 `@363045841yyt/klinechart-ai-runtime` 及 core 中的 `features/mcp` WebSocket 桥接已删除。
+旧 `@363045841yyt/klinechart-ai-runtime` 包及 core 中的 `features/mcp` WebSocket 桥接已删除。
 
-图表不再维护第二份状态副本：Agent 通过 core 原生 `@Tool` 注册表（`getRegisteredChartTools()`）直接调用图表内核，工具入参由 Core 解释，无需 MCP 中间层或 DSL。
-
-后续 Agent 编排统一交给 `@363045841yyt/klinechart-agent-runtime`。相关边界见 `docs/design/agent/agent-chart-context-ssot.md`、`docs/design/agent/agent-market-data-apis.md`。
+图表不再维护第二份状态副本：图表工具是 `packages/core/src/features/agent/tools/` 的纯数据定义，由 `createChartToolCatalog` 组装，Agent 运行时在 `packages/agent-runtime/src/` 中适配为宿主的运行时工具定义，直接调用图表内核命令；不需要 MCP 中间层或 DSL。Agent 编排统一交给 `@363045841yyt/klinechart-agent-runtime`。
 
 ## 移除旧 Fetcher 兼容层
 
-图表运行时只通过 `MarketDataProvider` 与 `SourceRouter` 取数。旧 `DataFetcher` / registry / router / Legacy Adapter 已删除，避免两套契约并存。
+图表运行时只通过 `MarketDataService`、`MarketDataProvider` 与 `SourceRouter` 取数。旧 `DataFetcher` / registry / router / Legacy Adapter 已删除，避免两套契约并存。
 
-图表与 Agent 现在都通过 `MarketDataCache` 查询结构化领域结果。`DataBuffer` 和 `TimeShareBuffer` 只投影查询结果，不再接受 fetcher、游标页结果或来源迁移回调。行情统一经 Provider 加载。统一序列所有权见 `docs/design/data/unified-series-repository.md`。
+图表与 Agent 都通过 `MarketDataCache` 查询结构化领域结果。`DataBuffer` 和 `TimeShareBuffer` 只投影查询结果，不再接受 fetcher、游标页结果或来源迁移回调；行情统一经 Provider 加载。序列查询与缓存归属见 `packages/core/src/data/buffer/impl/seriesRepository.ts` 与 [架构概览](../../architecture/architecture.md)。
 
 ## 移除 legacy Marker 系统
 
