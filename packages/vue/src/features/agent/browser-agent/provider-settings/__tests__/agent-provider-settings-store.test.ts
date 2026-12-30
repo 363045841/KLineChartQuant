@@ -95,6 +95,25 @@ describe('AgentProviderSettingsStore', () => {
     await pair.dispose()
   })
 
+  it('updates model input modalities through the host command', async () => {
+    const pair = await createHostClient({
+      initialSettings: providerSettingsDocument({ models: [{ id: 'fast', name: 'Fast' }] }),
+    })
+    const store = useAgentProviderSettingsStore()
+    store.bindAdmin(pair.client)
+    await store.load()
+    const providerId = store.providers[0]?.id
+    if (!providerId) throw new Error('missing provider')
+
+    await expect(
+      store.setModelInputModalities(providerId, 'fast', ['text', 'image']),
+    ).resolves.toBe(true)
+    expect(store.providers[0]?.models[0]?.inputModalities).toEqual(['text', 'image'])
+    await expect(store.setModelInputModalities(providerId, 'fast', ['image'])).resolves.toBe(false)
+    expect(store.errors.models?.code).toBe('INVALID_PAYLOAD')
+    await pair.dispose()
+  })
+
   it('selects a fixed title summarization model and keeps it valid against the pool', async () => {
     const pair = await createHostClient({
       initialSettings: providerSettingsDocument({ models: [{ id: 'fast', name: 'Fast' }] }),

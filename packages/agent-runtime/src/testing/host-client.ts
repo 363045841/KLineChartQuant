@@ -6,6 +6,8 @@
  */
 
 import { AGENT_RUNTIME_ERROR_CODES } from '@363045841yyt/klinechart-core'
+import { createNodePiImages } from '@earendil-works/pi-durable/images/pi-images/node'
+import type { ImageProcessor } from '@earendil-works/pi-durable/tools'
 import { type AgentHostClient, createAgentHostClient } from '../browser/client.js'
 import type { AgentClientToolHost } from '../browser/types.js'
 import { AgentRuntimeError } from '../contracts/errors.js'
@@ -51,6 +53,8 @@ export interface HostClientOptions {
   providerRuntime?: ProviderRuntime
   /** 接收 Provider 诊断；省略时不采集。 */
   diagnostics?: (diagnostic: ProviderDiagnostic) => void
+  /** 图片处理器；省略时使用真实的 Pi Node 处理器。 */
+  imageProcessor?: ImageProcessor
 }
 
 /** 一套已连接的宿主与页面客户端。 */
@@ -74,9 +78,11 @@ export interface HostClientPair {
  */
 export async function createHostClient(options: HostClientOptions = {}): Promise<HostClientPair> {
   const storage = createMemorySettingsStorage(options.initialSettings ?? null)
+  const imageProcessor = options.imageProcessor ?? (await createNodePiImages({ worker: false }))
   const host = new AgentHost({
     settings: new AgentSettingsStore(storage),
     createSessions: createMemoryRuntimeSessions,
+    imageProcessor,
     providerRuntime: options.providerRuntime ?? 'browser',
     ...(options.diagnostics === undefined ? {} : { diagnostics: options.diagnostics }),
     ...(options.fetch === undefined ? {} : { fetch: options.fetch }),
@@ -139,10 +145,16 @@ export async function createHostClient(options: HostClientOptions = {}): Promise
 
 /** 构造一份最小可用的 Provider 快照初始文档。 */
 export function providerSettingsDocument(
-  overrides: { models?: readonly { id: string; name: string }[] } = {},
+  overrides: {
+    models?: readonly {
+      id: string
+      name: string
+      inputModalities?: readonly ('text' | 'image')[]
+    }[]
+  } = {},
 ): unknown {
   return {
-    version: 9,
+    version: 10,
     revision: 1,
     titleModel: { kind: 'session' },
     disabledTools: [],
@@ -164,6 +176,7 @@ export function providerSettingsDocument(
           name: model.name,
           maxOutputTokens: 8_192,
           reasoningEfforts: [],
+          inputModalities: [...(model.inputModalities ?? ['text'])],
         })),
         disabledModelIds: [],
       },

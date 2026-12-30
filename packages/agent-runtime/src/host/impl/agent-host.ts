@@ -8,6 +8,7 @@
  */
 
 import { AGENT_RUNTIME_ERROR_CODES } from '@363045841yyt/klinechart-core'
+import type { ModelInputModality } from '@earendil-works/pi-ai'
 import type { EntryId } from '@earendil-works/pi-durable'
 import { AgentApplicationService } from '../../application/agent-application-service.js'
 import type { RunPlanInput } from '../../application/types.js'
@@ -72,6 +73,7 @@ import {
 import type { AgentSettings, AgentSettingsDocument } from '../settings.js'
 import type { AgentClientSender, AgentHostOptions, AgentRuntimeSessions } from '../types.js'
 import {
+  normalizeModelInputModalities,
   normalizeProviderHeaders,
   normalizeProviderModel,
   normalizeProviderName,
@@ -104,6 +106,7 @@ interface PendingClientCall {
 export class AgentHost {
   private readonly settings: AgentSettings
   private readonly createSessions: () => Promise<AgentRuntimeSessions>
+  private readonly imageProcessor: AgentHostOptions['imageProcessor']
   private readonly fetchImplementation: typeof globalThis.fetch
   private readonly createId: () => string
   private readonly clients = new Map<string, AgentClientSender>()
@@ -130,6 +133,7 @@ export class AgentHost {
   constructor(options: AgentHostOptions) {
     this.settings = options.settings
     this.createSessions = options.createSessions
+    this.imageProcessor = options.imageProcessor
     this.fetchImplementation = options.fetch ?? globalThis.fetch.bind(globalThis)
     this.createId = options.createId ?? (() => crypto.randomUUID())
     // 凭据只读；写入与清除都经连接命令落在同一份设置文档上。
@@ -314,6 +318,12 @@ export class AgentHost {
         this.refreshProviderModels(params.providerId),
       'provider.model.setEnabled': async (_clientId, params) =>
         this.setProviderModelEnabled(params.providerId, params.modelId, params.enabled),
+      'provider.model.setInputModalities': async (_clientId, params) =>
+        this.setProviderModelInputModalities(
+          params.providerId,
+          params.modelId,
+          params.inputModalities,
+        ),
       'provider.model.select': async (_clientId, params) =>
         this.selectProviderModel(params.providerId, params.modelId),
       'provider.reasoningEffort': async (_clientId, params) =>
@@ -566,9 +576,19 @@ export class AgentHost {
       baseUrl: provider.connection.baseUrl,
       ...(provider.apiKey ? { apiKey: provider.apiKey } : {}),
     })
-    const entries = models.map((model, index) =>
-      normalizeProviderModel(model, `availableModels[${index}]`),
-    )
+    const entries = models.map((model, index) => {
+      const existing = provider.models.find((entry) => entry.id === model.id)
+      return normalizeProviderModel(
+        {
+          ...model,
+          // 目录未声明输入模态时保留用户已声明的能力；目录声明优先于旧值。
+          ...(model.inputModalities === undefined && existing !== undefined
+            ? { inputModalities: existing.inputModalities }
+            : {}),
+        },
+        `availableModels[${index}]`,
+      )
+    })
     const document = await this.settings.update((draft) => {
       const current = requireProvider(draft, providerId)
       if (!current.connection || current.connectionRevision !== provider.connectionRevision) {
@@ -651,6 +671,26 @@ export class AgentHost {
       ) {
         delete document.selectedModel
       }
+    })
+  }
+
+  /** 更新模型声明的输入模态；未知模型或非法模态组合直接失败。 */
+  private async setProviderModelInputModalities(
+    providerId: string,
+    modelId: string,
+    inputModalities: readonly ModelInputModality[],
+  ): Promise<ProviderSnapshot> {
+    const modalities = normalizeModelInputModalities(inputModalities)
+    return this.updateProvider((document) => {
+      const provider = requireProvider(document, providerId)
+      const model = provider.models.find((item) => item.id === modelId)
+      if (!model) {
+        throw new AgentRuntimeError(
+          AGENT_RUNTIME_ERROR_CODES.PROVIDER_MODEL_NOT_FOUND,
+          'The model was not found on this Provider.',
+        )
+      }
+      model.inputModalities = modalities
     })
   }
 
@@ -990,6 +1030,7 @@ export class AgentHost {
           settings: this.settings,
           support: this.support,
         }),
+        imageProcessor: this.imageProcessor,
       })
       runtime.subscribe((event) => this.broadcast(event))
       if (!(await runtime.listSessions()).length) await runtime.createSession()

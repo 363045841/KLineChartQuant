@@ -1,9 +1,11 @@
 import type { EntryId } from '@earendil-works/pi-durable'
+import type { ImageProcessor } from '@earendil-works/pi-durable/tools'
 import type {
   AgentRunContext,
   AgentRunMode,
   AgentSessionView,
   AgentTranscriptView,
+  AgentUserContent,
   AgentWorkspaceEvent,
   ContinueRunInput,
   StartRunInput,
@@ -25,10 +27,10 @@ export interface RuntimeLogSink {
   write(record: RuntimeLogRecord): void
 }
 
-/** 构造运行计划所需的宿主输入；运行标识由会话服务分配，continue 不携带正文。 */
+/** 构造运行计划所需的宿主输入；运行标识由会话服务分配，continue 不携带用户内容。 */
 export interface RunPlanInput {
   sessionId: string
-  prompt?: string
+  content?: AgentUserContent
   mode: AgentRunMode
   context?: AgentRunContext
 }
@@ -43,6 +45,8 @@ export interface AgentApplicationServiceOptions {
   createPlan(input: RunPlanInput): Promise<AgentRunPlan> | AgentRunPlan
   /** 自动标题生成端口；首次运行回答完成后在后台调用。 */
   titleGenerator: TitleGenerator
+  /** 宿主环境提供的图片处理器；用户图片在入库前由它按模型限制适配。 */
+  imageProcessor: ImageProcessor
   now?: () => number
   logger?: RuntimeLogSink
 }
@@ -66,7 +70,7 @@ export interface AgentApplicationApi {
   editMessage(input: {
     sessionId: string
     entryId: EntryId
-    prompt: string
+    content: AgentUserContent
     mode: AgentRunMode
     context?: AgentRunContext
   }): Promise<{ runId: string; sessionId: string }>

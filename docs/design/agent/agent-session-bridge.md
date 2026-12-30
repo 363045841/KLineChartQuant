@@ -7,6 +7,7 @@ UI 渲染的唯一数据源是 Pi 的官方会话记录：
 - `Conversation.watch()` 推送 `ConversationView`，客户端用官方 `ConversationTranscript` 累积成 `TranscriptView`（`items` 含更早/缺失占位）。
 - 会话内容直接来自官方条目流，UI 按官方顺序渲染。
 - 工具调用、工具结果、思考与正文的位置由官方 `AssistantMessage.content` 块顺序决定；一条 `toolCall` 的工具卡就渲染在该块位置。
+- 用户消息直接渲染模型消息 `content` 中的文本与图片 part；`kq.user` 不另存展示字段，编辑与重试从同一份内容恢复。
 - 运行模式由会话扩展的 Pi `PromptSection`（key `mode`）随每次运行渲染；模式切换只追加最小 `pi.system` section 更新，工具表与系统提示词不随模式变化。
 - 易变上下文由扩展的 Pi `GenerationHooks.beforeRequest` 在每次请求前临时注入，不写入会话历史；`ask_user` 使用 Pi 原生 `Tool Park` 挂起等待，答复经 `Harness.signal()` 投递并唤醒工具。
 
@@ -28,7 +29,8 @@ Workspace 事件当前只有五类：`session.changed`、`session.closed`、`ses
 | 职责 | 原因 |
 | --- | --- |
 | `KqSessionDoc`（标题状态、最近活动时间） | Pi 不维护会话目录元数据；文档 fork 语义 `current` 让分支继承标题；自动标题生成见 [会话标题](./agent-session-title.md) |
-| `AgentSessionService.startRun/cancel/retry/edit` | 把用户动作映射到官方 `submit`、`abort`、`fork` |
+| `AgentSessionService.startRun/cancel/retry/edit` | 把用户动作映射到官方 `submit`、`abort`、`fork`；用户内容在提交前完成图片适配 |
+| 图片草稿与模型能力表单 | 输入框与消息编辑共用图片文件校验、数量上限与预览；模型能力页显式声明输入模态，避免依赖 Provider 目录猜测 |
 | 运行计划工厂（模型、工具、系统提示词、运行模式） | 宿主必须提供图表工具、Provider 凭据、上下文注入与当前模式 section |
 | 提问路由与卡片生命周期 | `ask_user` 的等待由 Pi 原生 park 承担，宿主只把提问路由到发起页并在取消时撤销卡片 |
 

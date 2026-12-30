@@ -6,10 +6,12 @@
  */
 
 import { AGENT_RUNTIME_ERROR_CODES } from '@363045841yyt/klinechart-core'
+import type { ModelInputModality } from '@earendil-works/pi-ai'
 import { AgentRuntimeError } from '../../contracts/errors.js'
 import {
   DEFAULT_PROVIDER_MAX_OUTPUT_TOKENS,
   PROVIDER_API_PROTOCOLS,
+  PROVIDER_INPUT_MODALITIES,
   PROVIDER_REASONING_EFFORTS,
   type ProviderApiProtocol,
   type ProviderModelSelection,
@@ -24,14 +26,8 @@ import {
   type WebSearchSelection,
 } from '../../contracts/web-search.js'
 import type { OpenAiCompatibleProviderSettings } from '../../provider-openai-compatible/types.js'
-import {
-  findWebSearchProvider,
-  WEB_SEARCH_PROVIDERS,
-} from '../../search/web-search-providers.js'
-import type {
-  WebSearchCredential,
-  WebSearchRuntimeSettings,
-} from '../../search/types.js'
+import type { WebSearchCredential, WebSearchRuntimeSettings } from '../../search/types.js'
+import { findWebSearchProvider, WEB_SEARCH_PROVIDERS } from '../../search/web-search-providers.js'
 import type {
   AgentProvider,
   AgentProviderConnection,
@@ -40,8 +36,8 @@ import type {
   AgentSettingsStorage,
 } from '../settings.js'
 
-/** 当前设置文档版本；只接受当前版本与 v1/v2 → v3 → v8 → v9、v7 → v8 → v9 迁移链，结构变化时递增。 */
-const AGENT_SETTINGS_VERSION = 9
+/** 当前设置文档版本；只接受当前版本与 v1/v2 → v3 → v8 → v9 → v10、v7 → v8 → v9 → v10 迁移链，结构变化时递增。 */
+const AGENT_SETTINGS_VERSION = 10
 
 /** 新装用户的空文档。 */
 export function createEmptyAgentSettingsDocument(): AgentSettingsDocument {
@@ -129,10 +125,7 @@ export function normalizeProviderProtocol(value: unknown): ProviderApiProtocol {
 }
 
 /** 校验思考强度取值；undefined 表示不声明。 */
-function normalizeEffort(
-  value: unknown,
-  field: string,
-): ProviderReasoningEffort | undefined {
+function normalizeEffort(value: unknown, field: string): ProviderReasoningEffort | undefined {
   if (value === undefined) return undefined
   const effort = PROVIDER_REASONING_EFFORTS.find((candidate) => candidate === value)
   if (effort === undefined)
@@ -150,16 +143,41 @@ function normalizeEfforts(value: unknown, field: string): ProviderReasoningEffor
 }
 
 /**
- * 校验模型记录；缺省输出上限使用具名默认值。
+ * 校验模型输入模态；文本固定保留，图片由目录或用户声明决定。
+ * @param value 待校验的模态列表。
+ * @param field 错误定位前缀。
+ * @returns 规范化的模态列表，按 text、image 固定顺序排列。
+ */
+export function normalizeModelInputModalities(
+  value: unknown,
+  field = 'inputModalities',
+): ModelInputModality[] {
+  const entries = requireArray(value, field)
+  const seen = new Set<ModelInputModality>()
+  for (const [index, entry] of entries.entries()) {
+    const modality = PROVIDER_INPUT_MODALITIES.find((candidate) => candidate === entry)
+    if (modality === undefined) {
+      throw invalid(`Agent settings field "${field}[${index}]" is not a supported input modality.`)
+    }
+    if (seen.has(modality)) {
+      throw invalid(`Agent settings field "${field}" contains duplicate modality "${modality}".`)
+    }
+    seen.add(modality)
+  }
+  if (!seen.has('text')) {
+    throw invalid(`Agent settings field "${field}" must include text input.`)
+  }
+  return PROVIDER_INPUT_MODALITIES.filter((modality) => seen.has(modality))
+}
+
+/**
+ * 校验模型记录。
  *
  * @param value 页面、目录或文档提供的模型记录
  * @param field 错误定位前缀
  * @returns 可持久化的模型记录
  */
-export function normalizeProviderModel(
-  value: unknown,
-  field = 'model',
-): ProviderModelView {
+export function normalizeProviderModel(value: unknown, field = 'model'): ProviderModelView {
   if (!isRecord(value)) throw invalid('The Provider model must be an object.')
   const id = requireString(value.id, `${field}.id`)
   if (!id) throw invalid('The Provider model id is required.')
@@ -185,6 +203,10 @@ export function normalizeProviderModel(
       ? {}
       : { contextWindow: requirePositiveInteger(value.contextWindow, `${field}.contextWindow`) }),
     ...(defaultReasoningEffort === undefined ? {} : { defaultReasoningEffort }),
+    inputModalities:
+      value.inputModalities === undefined
+        ? ['text']
+        : normalizeModelInputModalities(value.inputModalities, `${field}.inputModalities`),
   }
 }
 
@@ -364,7 +386,8 @@ function parseWebSearchSelection(
   value: unknown,
   credentials: readonly WebSearchCredential[],
 ): WebSearchSelection {
-  if (!isRecord(value)) throw invalid('Agent settings field "webSearchSelection" must be an object.')
+  if (!isRecord(value))
+    throw invalid('Agent settings field "webSearchSelection" must be an object.')
   if (value.kind === 'any') return { kind: 'any' }
   if (value.kind !== 'provider') {
     throw invalid('Agent settings field "webSearchSelection.kind" must be "any" or "provider".')
@@ -424,9 +447,7 @@ function migrateLegacyDocument(
     if (typeof profile.active !== 'boolean') {
       throw invalid(`Agent settings field "${field}.active" must be a boolean.`)
     }
-    const models = pool
-      .filter((entry) => entry.provider === name)
-      .map((entry) => entry.model)
+    const models = pool.filter((entry) => entry.provider === name).map((entry) => entry.model)
     const settings = isRecord(profile.settings) ? profile.settings : undefined
     const selectedModelId =
       settings !== undefined &&
@@ -497,10 +518,7 @@ function migrateV3Document(
     const reasoningEffort = normalizeEffort(entry.reasoningEffort, `${field}.reasoningEffort`)
     if (!activeSeen && entry.active) {
       activeSeen = true
-      if (
-        selectedModelId !== undefined &&
-        models.some((model) => model.id === selectedModelId)
-      ) {
+      if (selectedModelId !== undefined && models.some((model) => model.id === selectedModelId)) {
         selectedModel = {
           providerId: id,
           modelId: selectedModelId,
@@ -546,11 +564,31 @@ function migrateV7Document(value: Record<string, unknown>): Record<string, unkno
  * @returns v9 结构的待校验文档
  */
 function migrateV8Document(value: Record<string, unknown>): Record<string, unknown> {
-  return { ...value, version: AGENT_SETTINGS_VERSION, titleModel: { kind: 'session' } }
+  return { ...value, version: 9, titleModel: { kind: 'session' } }
 }
 
 /**
- * 解析设置文档；支持当前版本与 v1/v2 → v3 → v8 → v9、v7 → v8 → v9 迁移链，其余版本或非法字段直接失败。
+ * 把 v9 文档的每个模型补齐输入模态声明；未声明能力一律按仅文本处理。
+ *
+ * @param value v9 文档对象
+ * @returns v10 结构的待校验文档
+ */
+function migrateV9Document(value: Record<string, unknown>): Record<string, unknown> {
+  const providers = requireArray(value.providers, 'providers').map((entry, index) => {
+    const field = `providers[${index}]`
+    if (!isRecord(entry)) throw invalid(`Agent settings field "${field}" must be an object.`)
+    const models = requireArray(entry.models, `${field}.models`).map((model, modelIndex) => {
+      const modelField = `${field}.models[${modelIndex}]`
+      if (!isRecord(model)) throw invalid(`Agent settings field "${modelField}" must be an object.`)
+      return { ...model, inputModalities: ['text'] }
+    })
+    return { ...entry, models }
+  })
+  return { ...value, version: AGENT_SETTINGS_VERSION, providers }
+}
+
+/**
+ * 解析设置文档；支持当前版本与 v1/v2 → v3 → v8 → v9 → v10、v7 → v8 → v9 → v10 迁移链，其余版本或非法字段直接失败。
  *
  * @param value 持久化存储或外部输入的文档
  * @param createId 为旧文档缺少标识的配置生成标识
@@ -564,17 +602,21 @@ export function parseAgentSettingsDocument(
   const current =
     value.version === AGENT_SETTINGS_VERSION
       ? value
-      : value.version === 8
-        ? migrateV8Document(value)
-        : value.version === 7
-          ? migrateV8Document(migrateV7Document(value))
-          : value.version === 3
-            ? migrateV8Document(migrateV3Document(value, createId))
-            : value.version === 1 || value.version === 2
-              ? migrateV8Document(
-                  migrateV3Document(migrateLegacyDocument(value, createId), createId),
-                )
-              : null
+      : value.version === 9
+        ? migrateV9Document(value)
+        : value.version === 8
+          ? migrateV9Document(migrateV8Document(value))
+          : value.version === 7
+            ? migrateV9Document(migrateV8Document(migrateV7Document(value)))
+            : value.version === 3
+              ? migrateV9Document(migrateV8Document(migrateV3Document(value, createId)))
+              : value.version === 1 || value.version === 2
+                ? migrateV9Document(
+                    migrateV8Document(
+                      migrateV3Document(migrateLegacyDocument(value, createId), createId),
+                    ),
+                  )
+                : null
   if (current === null) {
     throw invalid('Agent settings document has an unsupported version.')
   }
@@ -584,9 +626,7 @@ export function parseAgentSettingsDocument(
   const providerIds = new Set<string>()
   for (const provider of providers) {
     if (providerIds.has(provider.id)) {
-      throw invalid(
-        `Agent settings field "providers" contains duplicate id "${provider.id}".`,
-      )
+      throw invalid(`Agent settings field "providers" contains duplicate id "${provider.id}".`)
     }
     providerIds.add(provider.id)
   }
@@ -620,9 +660,7 @@ export function requireProvider(
 }
 
 /** 返回当前选中模型所属 Provider；尚未选择或 Provider 已不存在时返回 undefined。 */
-export function selectedModelProvider(
-  document: AgentSettingsDocument,
-): AgentProvider | undefined {
+export function selectedModelProvider(document: AgentSettingsDocument): AgentProvider | undefined {
   const providerId = document.selectedModel?.providerId
   return providerId === undefined
     ? undefined
@@ -659,6 +697,7 @@ export function projectProviderModelSettings(
     modelName: model.name,
     maxOutputTokens: model.maxOutputTokens,
     reasoningEfforts: [...model.reasoningEfforts],
+    inputModalities: [...model.inputModalities],
     ...(model.contextWindow === undefined ? {} : { contextWindow: model.contextWindow }),
     ...(reasoningEffort === undefined ? {} : { reasoningEffort }),
   }
@@ -780,8 +819,6 @@ export class AgentSettingsStore implements AgentSettings {
   /** 载入存储内容；`null` 表示尚未写入，任何其它非法形状都明确报错。 */
   private async load(): Promise<AgentSettingsDocument> {
     const stored = await this.storage.read()
-    return stored === null
-      ? createEmptyAgentSettingsDocument()
-      : parseAgentSettingsDocument(stored)
+    return stored === null ? createEmptyAgentSettingsDocument() : parseAgentSettingsDocument(stored)
   }
 }

@@ -6,7 +6,7 @@
 
 `createOpenAiCompatibleRuntimeSupport(options)` 返回：
 
-- `catalog.listModels` 请求 `${baseUrl}/models` 并返回可供 UI 展示的模型；目录不缓存，每次调用都现取。
+- `catalog.listModels` 请求 `${baseUrl}/models` 并返回归一后的目录模型（保留 Provider 显式声明的输入模态，未声明则缺省）；目录不缓存，每次调用都现取。
 - `createPlan` 使用宿主投影出的 `OpenAiCompatibleProviderSettings` 创建 Pi 流式运行计划。
 - `options.runtime` 必须声明为 `browser` 或 `node`，用于区分浏览器的 CORS 限制与 Node/桌面端的真实网络失败。
 - `options.diagnostics` 接收脱敏后的请求生命周期记录，由宿主注入；写入异常不会改变请求结果。

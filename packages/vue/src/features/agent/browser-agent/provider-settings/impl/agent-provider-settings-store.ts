@@ -9,6 +9,7 @@ import type { Pinia } from 'pinia'
 import { defineStore } from 'pinia'
 import { computed, reactive, ref, shallowRef } from 'vue'
 import type {
+  ModelInputModality,
   ProviderAdmin,
   ProviderConnectionDraftInput,
   ProviderConnectionInput,
@@ -39,9 +40,7 @@ function setupAgentProviderSettingsStore() {
   const errors = reactive<ProviderSettingsErrors>(emptyErrors())
   const providers = computed(() => snapshot.value?.providers ?? [])
   const selectedModel = computed(() => snapshot.value?.selectedModel ?? null)
-  const titleModel = computed<TitleModelSelection | null>(
-    () => snapshot.value?.titleModel ?? null,
-  )
+  const titleModel = computed<TitleModelSelection | null>(() => snapshot.value?.titleModel ?? null)
   const ready = computed(() => {
     const selection = selectedModel.value
     if (!selection) return false
@@ -164,6 +163,19 @@ function setupAgentProviderSettingsStore() {
     )
   }
 
+  /** 更新模型声明的输入模态。 */
+  async function setModelInputModalities(
+    providerId: string,
+    modelId: string,
+    inputModalities: readonly ModelInputModality[],
+  ): Promise<boolean> {
+    return Boolean(
+      await write('models', (api) =>
+        api.setModelInputModalities(providerId, modelId, inputModalities),
+      ),
+    )
+  }
+
   /** 原子创建提供商及其连接，返回新提供商标识。 */
   async function createProvider(
     name: string,
@@ -210,9 +222,7 @@ function setupAgentProviderSettingsStore() {
   }
 
   /** 更新全局选中模型的思考强度。 */
-  async function setReasoningEffort(
-    effort: ProviderReasoningEffort | undefined,
-  ): Promise<boolean> {
+  async function setReasoningEffort(effort: ProviderReasoningEffort | undefined): Promise<boolean> {
     const selection = selectedModel.value
     if (!selection) return false
     return Boolean(await write('models', (api) => api.setReasoningEffort(effort)))
@@ -238,6 +248,7 @@ function setupAgentProviderSettingsStore() {
     loadModels,
     refreshModels,
     setModelEnabled,
+    setModelInputModalities,
     createProvider,
     deleteProvider,
     saveConnection,
@@ -249,9 +260,5 @@ function setupAgentProviderSettingsStore() {
 }
 
 /** 管理单个 Agent Workspace 的 Provider 设置；返回契约受公共接口约束。 */
-export const useAgentProviderSettingsStore: (
-  pinia?: Pinia,
-) => AgentProviderSettingsStore = defineStore(
-  'agent-provider-settings',
-  setupAgentProviderSettingsStore,
-)
+export const useAgentProviderSettingsStore: (pinia?: Pinia) => AgentProviderSettingsStore =
+  defineStore('agent-provider-settings', setupAgentProviderSettingsStore)

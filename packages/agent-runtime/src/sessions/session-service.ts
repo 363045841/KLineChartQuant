@@ -14,7 +14,11 @@ import type {
   Page,
 } from '@earendil-works/pi-durable'
 import { AgentRuntimeError } from '../contracts/errors.js'
-import type { AgentSessionView } from '../contracts/ui.js'
+import {
+  type AgentSessionView,
+  type AgentUserContent,
+  agentUserContentParts,
+} from '../contracts/ui.js'
 import { continueAgentRun, type DurableExecution, submitAgentRun } from '../pi/impl/run.js'
 import type { AgentRunPlan } from '../pi/types.js'
 import {
@@ -80,22 +84,9 @@ function parseSessionId(sessionId: string): ConversationId {
   return value as ConversationId
 }
 
-
-
-/** 判断未知值是否为普通对象。 */
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-/**
- * 读取用户条目的展示原文。
- *
- * 应用侧 `kq.user` 把易变上下文留在模型消息里，`data.prompt` 保存用户原文；
- * 旧会话的 `pi.user` 没有 data，直接使用模型消息正文。
- */
-function entryPrompt(entry: EntryRecord, message: UserMessage): string {
-  if (isRecord(entry.data) && typeof entry.data.prompt === 'string') return entry.data.prompt
-  return contentText(message.content)
+/** 把官方用户消息正文归一回 UI 与运行时共享的 part 列表。 */
+function userContentOf(message: UserMessage): AgentUserContent {
+  return agentUserContentParts(message.content)
 }
 
 export class AgentSessionService {
@@ -261,11 +252,11 @@ export class AgentSessionService {
   }
 
   /**
-   * 读取一个用户条目的正文，供重新生成与编辑重发使用。
+   * 读取一个用户条目的完整内容，供重新生成与编辑重发使用。
    * @param entryId 用户条目 ID。
-   * @returns 用户输入原文。
+   * @returns 用户输入的完整 part 列表。
    */
-  async readUserPrompt(entryId: EntryId): Promise<string> {
+  async readUserContent(entryId: EntryId): Promise<AgentUserContent> {
     const entry = await this.execution.harness.commit((tx) => tx.entry(entryId), BACKGROUND_CONTEXT)
     if (!entry) {
       throw new AgentRuntimeError(
@@ -280,19 +271,19 @@ export class AgentSessionService {
         'The edited message is not a user message.',
       )
     }
-    return entryPrompt(entry, message)
+    return userContentOf(message)
   }
 
   /**
    * 提交一次运行；会话仍为未命名时在同一次提交里物化首条用户输入派生的自动标题。
    * @param sessionId 会话标识。
-   * @param prompt 用户输入正文。
+   * @param content 已完成校验与图片适配的用户内容。
    * @param plan 本次运行计划。
    * @returns 运行标识；首次物化自动标题时附带回答正文 Promise。
    */
   async startRun(
     sessionId: string,
-    prompt: string,
+    content: AgentUserContent,
     plan: AgentRunPlan,
   ): Promise<AgentRunStart> {
     const conversation = await this.conversation(sessionId)
@@ -303,11 +294,11 @@ export class AgentSessionService {
       this.execution,
       conversation,
       plan,
-      { runId, sessionId, prompt },
+      { runId, sessionId, content },
       async (tx) => {
         const doc = await tx.doc(KqSessionDoc, conversation.id)
         if (doc.title.kind === 'untitled') {
-          const derived = deriveSessionTitle(prompt)
+          const derived = deriveSessionTitle(contentText(content))
           if (derived !== undefined) {
             doc.title = { kind: 'auto', text: derived }
             autoTitle = derived
@@ -396,34 +387,34 @@ export class AgentSessionService {
    * 在该用户条目之前的官方边界创建分支并提交原文，用于重新生成。
    * @param sessionId 原会话标识。
    * @param entryId 需要重跑的用户条目。
-   * @param prompt 原用户输入。
+   * @param content 原用户输入内容。
    * @param plan 本次运行计划。
    * @returns 新会话标识与运行标识。
    */
   async retry(
     sessionId: string,
     entryId: EntryId,
-    prompt: string,
+    content: AgentUserContent,
     plan: AgentRunPlan,
   ): Promise<{ sessionId: string; runId: string }> {
-    return this.branchAndRun(sessionId, entryId, prompt, plan)
+    return this.branchAndRun(sessionId, entryId, content, plan)
   }
 
   /**
-   * 在该用户条目之前的官方边界创建分支并提交新正文，用于编辑重发。
+   * 在该用户条目之前的官方边界创建分支并提交新内容，用于编辑重发。
    * @param sessionId 原会话标识。
    * @param entryId 被编辑的用户条目。
-   * @param prompt 新用户输入。
+   * @param content 新用户输入内容。
    * @param plan 本次运行计划。
    * @returns 新会话标识与运行标识。
    */
   async edit(
     sessionId: string,
     entryId: EntryId,
-    prompt: string,
+    content: AgentUserContent,
     plan: AgentRunPlan,
   ): Promise<{ sessionId: string; runId: string }> {
-    return this.branchAndRun(sessionId, entryId, prompt, plan)
+    return this.branchAndRun(sessionId, entryId, content, plan)
   }
 
   /** 读取会话句柄，不存在时抛出 SESSION_NOT_FOUND。 */
@@ -456,15 +447,10 @@ export class AgentSessionService {
    * @returns 文本正文；无正文时返回 undefined。
    */
   private async readAssistantText(entryId: EntryId): Promise<string | undefined> {
-    const entry = await this.execution.harness.commit(
-      (tx) => tx.entry(entryId),
-      BACKGROUND_CONTEXT,
-    )
+    const entry = await this.execution.harness.commit((tx) => tx.entry(entryId), BACKGROUND_CONTEXT)
     if (!entry) return undefined
     const text = (entry.model ?? [])
-      .flatMap((message) =>
-        message.role === 'assistant' ? [contentText(message.content)] : [],
-      )
+      .flatMap((message) => (message.role === 'assistant' ? [contentText(message.content)] : []))
       .join('\n')
       .trim()
     return text || undefined
@@ -510,7 +496,7 @@ export class AgentSessionService {
   private async branchAndRun(
     sessionId: string,
     entryId: EntryId,
-    prompt: string,
+    content: AgentUserContent,
     plan: AgentRunPlan,
   ): Promise<{ sessionId: string; runId: string }> {
     const source = await this.conversation(sessionId)
@@ -556,7 +542,7 @@ export class AgentSessionService {
     const submission = await submitAgentRun(this.execution, branch, plan, {
       runId,
       sessionId: String(branch.id),
-      prompt,
+      content,
     })
     void submission.wait(BACKGROUND_CONTEXT).catch(() => undefined)
     return { sessionId: String(branch.id), runId }

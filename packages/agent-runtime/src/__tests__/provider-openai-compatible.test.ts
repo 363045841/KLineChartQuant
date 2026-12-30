@@ -14,8 +14,8 @@ import {
   type ProviderDiagnostic,
   type ProviderHttpOptions,
   type ProviderRuntime,
-  requestProviderJson,
   type RuntimeToolDefinition,
+  requestProviderJson,
 } from '../index'
 import { createHostClient, providerSettingsDocument } from '../testing/host-client.js'
 
@@ -62,6 +62,7 @@ async function configure(
     contextWindow: 32_768,
     maxOutputTokens: 16_384,
     reasoningEfforts: [],
+    inputModalities: ['text'],
     protocol: overrides.protocol ?? 'openai-completions',
   }
   await credentials.write(secret)
@@ -150,7 +151,7 @@ async function streamFetchFor(
     fetch,
     ...(options.diagnostics === undefined ? {} : { diagnostics: options.diagnostics }),
   })
-  const plan = await support.createPlan({ sessionId: '1', prompt: 'Inspect', mode: 'build' })
+  const plan = await support.createPlan({ sessionId: '1', mode: 'build' })
   const streamFetch = plan.streamOptions?.fetch
   if (!streamFetch) throw new Error('Expected the plan to include a stream fetch wrapper')
   return streamFetch
@@ -335,11 +336,7 @@ describe('OpenAI-compatible Provider HTTP failures', () => {
   })
 
   it.each([
-    [
-      'browser',
-      'The browser could not complete the Provider request.',
-      /CORS/,
-    ],
+    ['browser', 'The browser could not complete the Provider request.', /CORS/],
     ['node', 'The app could not reach the Provider.', /network connection/],
   ] as const)(
     'classifies a %s transport failure with runtime-aware guidance',
@@ -412,7 +409,6 @@ describe('OpenAI-compatible runtime support', () => {
     })
     const plan = await support.createPlan({
       sessionId: '1',
-      prompt: 'Inspect',
       mode: 'plan',
       context: {
         items: [{ kind: 'chart-symbol', value: { symbol: 'BTCUSDT', name: null } }],
@@ -431,9 +427,9 @@ describe('OpenAI-compatible runtime support', () => {
     const { credentials, settings } = configuredStores()
     await credentials.write(secret)
     const support = createSupport(credentials, settings)
-    await expect(
-      support.createPlan({ sessionId: '1', prompt: 'Inspect', mode: 'plan' }),
-    ).rejects.toMatchObject({ code: 'PROVIDER_NOT_CONFIGURED' })
+    await expect(support.createPlan({ sessionId: '1', mode: 'plan' })).rejects.toMatchObject({
+      code: 'PROVIDER_NOT_CONFIGURED',
+    })
   })
 
   it('keeps tools and the system prompt identical across plan and build while carrying the run mode', async () => {
@@ -442,8 +438,8 @@ describe('OpenAI-compatible runtime support', () => {
     const support = createSupport(credentials, settings, {
       tools: () => [tool('chart.read', 'read'), tool('chart.write', 'write')],
     })
-    const planMode = await support.createPlan({ sessionId: '1', prompt: 'x', mode: 'plan' })
-    const buildMode = await support.createPlan({ sessionId: '1', prompt: 'x', mode: 'build' })
+    const planMode = await support.createPlan({ sessionId: '1', mode: 'plan' })
+    const buildMode = await support.createPlan({ sessionId: '1', mode: 'build' })
     expect(planMode.tools.map((item) => item.name)).toEqual(['chart.read', 'chart.write'])
     expect(buildMode.tools.map((item) => item.name)).toEqual(['chart.read', 'chart.write'])
     expect(planMode.mode).toBe('plan')
@@ -495,6 +491,24 @@ describe('OpenAI-compatible runtime support', () => {
     await credentials.write(secret)
     const catalog = await support.catalog.listModels({ baseUrl, apiKey: secret })
     expect(catalog.map((model) => model.id)).toEqual(['frontier-fast'])
+  })
+
+  it('propagates declared image input into the runtime model plan', async () => {
+    const { credentials, settings } = configuredStores()
+    const support = createSupport(credentials, settings)
+    await credentials.write(secret)
+    await settings.write({
+      baseUrl,
+      headers: {},
+      modelId: 'vision',
+      modelName: 'Vision',
+      maxOutputTokens: 16_384,
+      reasoningEfforts: [],
+      inputModalities: ['text', 'image'],
+      protocol: 'openai-completions',
+    })
+    const plan = await support.createPlan({ sessionId: '1', mode: 'build' })
+    expect(plan.model.input).toEqual(['text', 'image'])
   })
 
   it('keeps additional request headers out of the catalog request', async () => {
@@ -573,7 +587,9 @@ describe('OpenAI-compatible runtime support', () => {
       const streamFetch = await streamFetchFor(runtime, baseFetch, {
         diagnostics: (diagnostic) => diagnostics.push(diagnostic),
       })
-      const error = await captureError(streamFetch(`${baseUrl}/chat/completions`, { method: 'POST' }))
+      const error = await captureError(
+        streamFetch(`${baseUrl}/chat/completions`, { method: 'POST' }),
+      )
       expect(error).toMatchObject({ code: 'PROVIDER_UNAVAILABLE', message, retryable: true })
       expect(error.recommendedAction).toMatch(actionPattern)
       expect(error.cause).toBe(cause)

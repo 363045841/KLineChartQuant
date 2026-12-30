@@ -66,6 +66,7 @@
         :locale="locale"
         @refresh="refreshModels"
         @toggle="toggleModel"
+        @configure="model => emit('model-capabilities', model)"
       />
     </section>
 
@@ -101,7 +102,7 @@
   import BaseModal from '@vue-src/components/common/dialog/BaseModal.vue'
   import ModalActions from '@vue-src/components/common/dialog/ModalActions.vue'
   import SettingsDetailHeader from '@vue-src/components/settings/impl/SettingsDetailHeader.vue'
-  import type { ProviderView } from '@vue-src/features/agent/agent-contracts.js'
+  import type { ProviderModelView, ProviderView } from '@vue-src/features/agent/agent-contracts.js'
   import { type AgentLocale, getAgentCopy } from '@vue-src/features/agent/agent-copy/index.js'
   import type { AgentProviderSettingsStore } from '@vue-src/features/agent/browser-agent/provider-settings/types.js'
   import '@vue-src/components/settings/impl/settings-page.css'
@@ -116,7 +117,7 @@
     provider: ProviderView
     locale: AgentLocale
   }>()
-  const emit = defineEmits<{ back: [] }>()
+  const emit = defineEmits<{ back: []; 'model-capabilities': [model: ProviderModelView] }>()
   const text = computed(() => getAgentCopy(props.locale))
   const {
     draft,

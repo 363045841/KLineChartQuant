@@ -2,6 +2,7 @@
 
 import type {
   AgentErrorView,
+  ModelInputModality,
   ProviderAdmin,
   ProviderConnectionDraftInput,
   ProviderConnectionInput,
@@ -57,6 +58,12 @@ export interface AgentProviderSettingsStore {
   refreshModels(providerId: string): Promise<void>
   /** 更新模型停用黑名单；停用当前选中模型时同步清空选择。 */
   setModelEnabled(providerId: string, modelId: string, enabled: boolean): Promise<boolean>
+  /** 更新模型声明的输入模态；文本固定保留，图片由用户显式声明。 */
+  setModelInputModalities(
+    providerId: string,
+    modelId: string,
+    inputModalities: readonly ModelInputModality[],
+  ): Promise<boolean>
   /** 原子创建提供商及其连接，返回新提供商标识。 */
   createProvider(name: string, connection: ProviderConnectionDraftInput): Promise<string | null>
   /** 删除提供商及其凭据与模型。 */

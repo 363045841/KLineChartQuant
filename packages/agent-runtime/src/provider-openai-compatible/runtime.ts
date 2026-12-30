@@ -17,12 +17,8 @@ import {
   requestProviderJson,
   sleepWithSignal,
 } from './http.js'
-import {
-  type NormalizedProviderCatalogModel,
-  parseProviderModelCatalog,
-  providerModelView,
-} from './model-catalog.js'
-import { getProviderApiProtocolAdapter } from './protocol.js'
+import { type NormalizedProviderCatalogModel, parseProviderModelCatalog } from './model-catalog.js'
+import { getProviderApiProtocolAdapter, type ProviderCatalogModel } from './protocol.js'
 import type {
   OpenAiCompatibleProviderSettings,
   OpenAiCompatibleRuntimeOptions,
@@ -149,7 +145,7 @@ function createTurnContext(context: AgentRunContext | undefined, referenceTime: 
 export interface OpenAiCompatibleRuntimeSupport extends RuntimeSupport {
   /** 读取远端模型目录；不缓存，每次调用都现取。 */
   catalog: {
-    listModels(input: ProviderModelsInput): Promise<ReturnType<typeof providerModelView>[]>
+    listModels(input: ProviderModelsInput): Promise<NormalizedProviderCatalogModel[]>
   }
   /**
    * 使用显式模型设置与凭据执行一次非会话文本补全。
@@ -232,7 +228,8 @@ export function createOpenAiCompatibleRuntimeSupport(
         cause,
       })
     }
-    return models.map((model) => providerModelView(model))
+    // 目录条目由宿主归一化；这里保留 Provider 是否声明输入模态的信息，不在转换时补默认值。
+    return models
   }
 
   /**
@@ -363,14 +360,13 @@ export function createOpenAiCompatibleRuntimeSupport(
 }
 
 /** 把已选模型设置投影成 Pi 适配器需要的模型描述。 */
-function toCatalogModel(
-  settings: OpenAiCompatibleProviderSettings,
-): NormalizedProviderCatalogModel {
+function toCatalogModel(settings: OpenAiCompatibleProviderSettings): ProviderCatalogModel {
   return {
     id: settings.modelId,
     name: settings.modelName,
     maxOutputTokens: settings.maxOutputTokens,
     reasoningEfforts: [...settings.reasoningEfforts],
+    inputModalities: [...settings.inputModalities],
     ...(settings.contextWindow === undefined ? {} : { contextWindow: settings.contextWindow }),
   }
 }

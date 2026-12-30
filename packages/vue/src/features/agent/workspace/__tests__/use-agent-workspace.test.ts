@@ -6,6 +6,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { FakeAgentBridge } from '../../__tests__/fake-agent-bridge'
+import type { ProviderSnapshot } from '../../agent-contracts.js'
 import { useAgentWorkspace } from '../impl/use-agent-workspace'
 
 type Workspace = ReturnType<typeof useAgentWorkspace>
@@ -51,6 +52,61 @@ describe('useAgentWorkspace availability', () => {
     await flushPromises()
     expect(workspace.availability.value).toEqual({ status: 'ready' })
     expect(workspace.state.value.sessions.length).toBeGreaterThan(0)
+    wrapper.unmount()
+  })
+})
+
+describe('useAgentWorkspace images', () => {
+  it('sends text and attached images as one content list and clears the draft', async () => {
+    const bridge = new FakeAgentBridge()
+    const snapshot: ProviderSnapshot = {
+      revision: 1,
+      titleModel: { kind: 'session' },
+      selectedModel: { providerId: 'pf_main', modelId: 'vision' },
+      providers: [
+        {
+          id: 'pf_main',
+          name: 'Main',
+          connection: {
+            baseUrl: 'https://provider.example.test/v1',
+            headers: {},
+            protocol: 'openai-completions',
+          },
+          connectionRevision: 1,
+          credentialPresent: true,
+          models: [
+            {
+              id: 'vision',
+              name: 'Vision',
+              maxOutputTokens: 16_384,
+              reasoningEfforts: [],
+              inputModalities: ['text', 'image'],
+            },
+          ],
+          disabledModelIds: [],
+        },
+      ],
+    }
+    vi.spyOn(bridge, 'snapshot').mockResolvedValue(snapshot)
+    const startRun = vi.spyOn(bridge, 'startRun')
+    const { wrapper, workspace } = mountWorkspace(bridge)
+    await flushPromises()
+    expect(workspace.canAttachImages.value).toBe(true)
+
+    workspace.draft.value = 'inspect this screenshot'
+    await workspace.addImages([new File(['image'], 'chart.png', { type: 'image/png' })])
+    await workspace.send()
+
+    expect(startRun).toHaveBeenCalledWith(
+      expect.objectContaining({
+        content: [
+          { type: 'text', text: 'inspect this screenshot' },
+          { type: 'image', data: 'aW1hZ2U=', mimeType: 'image/png' },
+        ],
+      }),
+    )
+    expect(workspace.draft.value).toBe('')
+    expect(workspace.draftImages.value).toEqual([])
     wrapper.unmount()
   })
 })

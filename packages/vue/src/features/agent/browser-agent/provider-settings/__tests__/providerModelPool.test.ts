@@ -15,8 +15,20 @@ const snapshot: ProviderSnapshot = {
       connectionRevision: 1,
       credentialPresent: true,
       models: [
-        { id: 'fast', name: 'Fast', maxOutputTokens: 1_000, reasoningEfforts: [] },
-        { id: 'slow', name: 'Slow', maxOutputTokens: 1_000, reasoningEfforts: [] },
+        {
+          id: 'fast',
+          name: 'Fast',
+          maxOutputTokens: 1_000,
+          reasoningEfforts: [],
+          inputModalities: ['text'],
+        },
+        {
+          id: 'slow',
+          name: 'Slow',
+          maxOutputTokens: 1_000,
+          reasoningEfforts: [],
+          inputModalities: ['text'],
+        },
       ],
       disabledModelIds: ['slow'],
     },

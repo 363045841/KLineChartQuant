@@ -10,8 +10,8 @@ import type {
   QuestionView,
   ToolCall,
 } from '../../agent-contracts.js'
-import AgentTimeline from '../AgentTimeline.vue'
 import type { RunFailureView } from '../../workspace/impl/agent-live.js'
+import AgentTimeline from '../AgentTimeline.vue'
 
 /** 官方条目共用的用量字段。 */
 const USAGE = {
@@ -89,6 +89,7 @@ function mountTimeline(input: {
       runFailure: input.runFailure,
       collapseReasoning: false,
       locale: 'en',
+      canAttachImages: false,
       actionsDisabled: false,
     },
   })
@@ -198,7 +199,10 @@ describe('AgentTimeline', () => {
       arguments: { question: PROMPT, options: [] },
     }
     const wrapper = mountTimeline({
-      entries: [assistantWithTool(invalid), toolResult(invalid, 'Invalid options', { isError: true })],
+      entries: [
+        assistantWithTool(invalid),
+        toolResult(invalid, 'Invalid options', { isError: true }),
+      ],
     })
 
     expect(wrapper.findAll('.tool-row')).toHaveLength(1)

@@ -1,6 +1,8 @@
 // Electron 与测试使用的确定性 Provider 支持：不访问网络，按输入返回固定工具与回答。
 import { AGENT_RUNTIME_ERROR_CODES } from '@363045841yyt/klinechart-core'
+import type { ModelInputModality } from '@earendil-works/pi-ai'
 import {
+  contentText,
   createModels,
   fauxAssistantMessage,
   fauxProvider,
@@ -16,10 +18,13 @@ import type { AgentRunPlan, RuntimeToolDefinition } from '../pi/types.js'
 export interface FauxRuntimeSupportOptions {
   /** 是否把 Provider 视为已配置；默认 false，由测试显式打开。 */
   configured?: boolean
+  /** 模型声明的输入模态；默认仅文本，图片用例显式声明 image。 */
+  inputModalities?: readonly ModelInputModality[]
 }
 
 export function createFauxRuntimeSupport(options: FauxRuntimeSupportOptions = {}): RuntimeSupport {
   const configured = options.configured ?? false
+  const inputModalities = [...(options.inputModalities ?? ['text'])]
 
   const createPlan = (input: RunPlanInput): AgentRunPlan => {
     if (!configured) {
@@ -28,8 +33,8 @@ export function createFauxRuntimeSupport(options: FauxRuntimeSupportOptions = {}
         'Configure an Agent Provider before starting a run.',
       )
     }
-    // continue 没有新正文；给确定性工具一个可读的占位参数，而不是虚构用户输入。
-    const request = input.prompt ?? 'Continue the run'
+    // continue 没有新内容；给确定性工具一个可读的占位参数，而不是虚构用户输入。
+    const request = input.content === undefined ? 'Continue the run' : contentText(input.content)
     // 这里只模拟模型选择哪只工具；是否允许执行由宿主 gate 决定，不看 mode。
     const mutation = /add|switch|clear|delete|move|theme/i.test(request)
     const toolName = mutation ? 'chart.preview_change' : 'chart.inspect'
@@ -97,9 +102,10 @@ export function createFauxRuntimeSupport(options: FauxRuntimeSupportOptions = {}
         }
       },
     }
+    const model = { ...faux.getModel(), input: inputModalities }
     return {
       models,
-      model: faux.getModel(),
+      model,
       // 工具表在会话内固定；plan/build 只决定 gate 是否放行写工具与 mode section 内容。
       tools: [inspect, preview].map((tool) => withModeGate(tool, input.mode)),
       mode: input.mode,

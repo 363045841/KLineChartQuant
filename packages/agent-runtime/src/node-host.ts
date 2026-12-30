@@ -10,6 +10,7 @@ import { dirname, join } from 'node:path'
 import { AGENT_RUNTIME_ERROR_CODES } from '@363045841yyt/klinechart-core'
 
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context'
+import { createNodePiImages } from '@earendil-works/pi-durable/images/pi-images/node'
 
 import { AgentRuntimeError } from './contracts/errors.js'
 import { AgentHost } from './host/impl/agent-host.js'
@@ -115,6 +116,7 @@ export async function startNodeAgentHost(options: NodeAgentHostOptions): Promise
   )
   const databasePath = join(options.dataDir, SESSION_DATABASE)
   let durable: NodeRuntimeSessions | undefined
+  const imageProcessor = await createNodePiImages()
 
   const host = new AgentHost({
     settings,
@@ -126,6 +128,7 @@ export async function startNodeAgentHost(options: NodeAgentHostOptions): Promise
         close: () => opened.close(),
       }
     },
+    imageProcessor,
     providerRuntime: 'node',
     diagnostics: options.diagnostics ?? logProviderDiagnostic,
     ...(options.fetch === undefined ? {} : { fetch: options.fetch }),

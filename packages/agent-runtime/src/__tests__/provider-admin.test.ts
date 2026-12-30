@@ -1,10 +1,7 @@
 // 设置文档解析、Provider 模型同步、全局模型选择与网络搜索设置的宿主 API 契约。
 import { describe, expect, it, vi } from 'vitest'
 import type { ProviderConnectionDraftInput, ProviderSnapshot } from '../contracts/provider.js'
-import type {
-  WebSearchProviderSnapshot,
-  WebSearchSelection,
-} from '../contracts/web-search.js'
+import type { WebSearchProviderSnapshot, WebSearchSelection } from '../contracts/web-search.js'
 import {
   createEmptyAgentSettingsDocument,
   parseAgentSettingsDocument,
@@ -28,6 +25,8 @@ interface CatalogModel {
     readonly supported_efforts: readonly string[]
     readonly default_effort?: string
   }
+  readonly architecture?: { readonly input_modalities: readonly string[] }
+  readonly input_modalities?: readonly string[]
 }
 
 /** 读取快照中的提供商，缺失时直接失败。 */
@@ -70,7 +69,7 @@ function catalogFetch(models: readonly CatalogModel[]) {
 describe('Agent settings document', () => {
   it('starts empty at the current version with any-provider selection', () => {
     expect(parseAgentSettingsDocument(createEmptyAgentSettingsDocument())).toEqual({
-      version: 9,
+      version: 10,
       revision: 0,
       providers: [],
       titleModel: { kind: 'session' },
@@ -82,7 +81,7 @@ describe('Agent settings document', () => {
 
   it('round-trips a complete current-version document', () => {
     const document = {
-      version: 9,
+      version: 10,
       revision: 3,
       providers: [
         {
@@ -98,12 +97,14 @@ describe('Agent settings document', () => {
               maxOutputTokens: 8_192,
               reasoningEfforts: ['low'],
               defaultReasoningEffort: 'low',
+              inputModalities: ['text'],
             },
             {
               id: 'slow',
               name: 'Slow',
               maxOutputTokens: 8_192,
               reasoningEfforts: [],
+              inputModalities: ['text'],
             },
           ],
           disabledModelIds: ['slow'],
@@ -121,6 +122,7 @@ describe('Agent settings document', () => {
   it.each([
     { name: 'v7', version: 7 },
     { name: 'v8', version: 8 },
+    { name: 'v9', version: 9 },
   ])('migrates a $name document to current version with session title model', ({ version }) => {
     const migrated = parseAgentSettingsDocument({
       version,
@@ -157,12 +159,13 @@ describe('Agent settings document', () => {
         },
       ],
       selectedModel: { providerId: 'pf_main', modelId: 'fast', reasoningEffort: 'low' },
+      ...(version >= 9 ? { titleModel: { kind: 'session' } } : {}),
       disabledTools: ['web_search'],
       webSearchSelection: { kind: 'provider', providerId: 'exa' },
       webSearchProviders: [{ id: 'exa', apiKey: 'search-key' }],
     })
     expect(migrated).toEqual({
-      version: 9,
+      version: 10,
       revision: 5,
       providers: [
         {
@@ -172,7 +175,13 @@ describe('Agent settings document', () => {
           connectionRevision: 3,
           connection: { baseUrl, headers: { 'X-Test': '1' }, protocol: 'openai-responses' },
           models: [
-            { id: 'fast', name: 'Fast', maxOutputTokens: 8_192, reasoningEfforts: ['low'] },
+            {
+              id: 'fast',
+              name: 'Fast',
+              maxOutputTokens: 8_192,
+              reasoningEfforts: ['low'],
+              inputModalities: ['text'],
+            },
           ],
           disabledModelIds: [],
         },
@@ -222,7 +231,7 @@ describe('Agent settings document', () => {
       exaApiKey: 'search-key',
     })
     expect(migrated).toEqual({
-      version: 9,
+      version: 10,
       revision: 4,
       providers: [
         {
@@ -232,7 +241,13 @@ describe('Agent settings document', () => {
           connectionRevision: 3,
           connection: { baseUrl, headers: { 'X-Test': '1' }, protocol: 'openai-responses' },
           models: [
-            { id: 'fast', name: 'Fast', maxOutputTokens: 8_192, reasoningEfforts: ['low'] },
+            {
+              id: 'fast',
+              name: 'Fast',
+              maxOutputTokens: 8_192,
+              reasoningEfforts: ['low'],
+              inputModalities: ['text'],
+            },
           ],
           disabledModelIds: [],
         },
@@ -312,7 +327,7 @@ describe('Agent settings document', () => {
       () => 'pf_generated',
     )
     expect(migrated).toEqual({
-      version: 9,
+      version: 10,
       revision: 1,
       providers: [
         {
@@ -328,6 +343,7 @@ describe('Agent settings document', () => {
               maxOutputTokens: 8_192,
               reasoningEfforts: ['low'],
               contextWindow: 32_768,
+              inputModalities: ['text'],
             },
           ],
           disabledModelIds: [],
@@ -342,7 +358,7 @@ describe('Agent settings document', () => {
   })
 
   const baseDocument = {
-    version: 9,
+    version: 10,
     revision: 0,
     providers: [],
     titleModel: { kind: 'session' },
@@ -487,7 +503,13 @@ describe('Agent settings document', () => {
           ...minimalProvider,
           connection: { baseUrl, headers: {}, protocol: 'openai-responses' },
           models: [
-            { id: 'fast', name: 'Fast', maxOutputTokens: 8_192, reasoningEfforts: ['low'] },
+            {
+              id: 'fast',
+              name: 'Fast',
+              maxOutputTokens: 8_192,
+              reasoningEfforts: ['low'],
+              inputModalities: ['text'],
+            },
           ],
         },
       ],
@@ -578,13 +600,8 @@ describe('ProviderAdmin commands', () => {
 
     const first = await pair.client.refreshModels('pf_main')
     expect(providerOf(first, 'pf_main').connectionRevision).toBe(1)
-    expect(providerOf(first, 'pf_main').models.map((model) => model.id)).toEqual([
-      'fast',
-      'slow',
-    ])
-    expect(
-      providerOf(first, 'pf_main').models.find((model) => model.id === 'fast'),
-    ).toMatchObject({
+    expect(providerOf(first, 'pf_main').models.map((model) => model.id)).toEqual(['fast', 'slow'])
+    expect(providerOf(first, 'pf_main').models.find((model) => model.id === 'fast')).toMatchObject({
       reasoningEfforts: ['low', 'none'],
       defaultReasoningEffort: 'low',
       maxOutputTokens: 16_384,
@@ -612,14 +629,74 @@ describe('ProviderAdmin commands', () => {
     await expect(pair.client.selectModel('pf_main', 'fast')).rejects.toMatchObject({
       code: 'PROVIDER_MODEL_NOT_FOUND',
     })
-    await expect(
-      pair.client.setModelEnabled('pf_main', 'missing', false),
-    ).rejects.toMatchObject({ code: 'PROVIDER_MODEL_NOT_FOUND' })
+    await expect(pair.client.setModelEnabled('pf_main', 'missing', false)).rejects.toMatchObject({
+      code: 'PROVIDER_MODEL_NOT_FOUND',
+    })
 
     const enabled = await pair.client.setModelEnabled('pf_main', 'fast', true)
     expect(providerOf(enabled, 'pf_main').disabledModelIds).toEqual([])
     const selectedAgain = await pair.client.selectModel('pf_main', 'fast')
     expect(selectedAgain.selectedModel?.modelId).toBe('fast')
+    await pair.dispose()
+  })
+
+  it('declares model input modalities explicitly and validates the declaration', async () => {
+    const pair = await createHostClient({
+      initialSettings: providerSettingsDocument({ models: [{ id: 'fast', name: 'Fast' }] }),
+    })
+    const declared = await pair.client.setModelInputModalities('pf_main', 'fast', ['text', 'image'])
+    expect(providerOf(declared, 'pf_main').models[0]?.inputModalities).toEqual(['text', 'image'])
+
+    await expect(
+      pair.client.setModelInputModalities('pf_main', 'missing', ['text', 'image']),
+    ).rejects.toMatchObject({ code: 'PROVIDER_MODEL_NOT_FOUND' })
+    for (const invalid of [[], ['image'], ['text', 'text']] as const) {
+      await expect(
+        pair.client.setModelInputModalities('pf_main', 'fast', [...invalid]),
+      ).rejects.toMatchObject({ code: 'INVALID_PAYLOAD' })
+    }
+    expect(providerOf(await pair.client.snapshot(), 'pf_main').models[0]?.inputModalities).toEqual([
+      'text',
+      'image',
+    ])
+    await pair.dispose()
+  })
+
+  it('refreshes declared input modalities and preserves manual declarations when undeclared', async () => {
+    const catalogModels: CatalogModel[] = [
+      { id: 'fast', name: 'Fast', architecture: { input_modalities: ['text', 'image', 'file'] } },
+      { id: 'slow', name: 'Slow' },
+    ]
+    const pair = await createHostClient({
+      initialSettings: providerSettingsDocument({
+        models: [
+          { id: 'fast', name: 'Fast' },
+          { id: 'slow', name: 'Slow', inputModalities: ['text', 'image'] },
+        ],
+      }),
+      fetch: catalogFetch(catalogModels),
+    })
+    const refreshed = await pair.client.refreshModels('pf_main')
+    expect(
+      providerOf(refreshed, 'pf_main').models.map((model) => [model.id, model.inputModalities]),
+    ).toEqual([
+      ['fast', ['text', 'image']],
+      ['slow', ['text', 'image']],
+    ])
+
+    catalogModels.splice(
+      0,
+      catalogModels.length,
+      { id: 'fast', name: 'Fast', input_modalities: ['text'] },
+      { id: 'slow', name: 'Slow' },
+    )
+    const second = await pair.client.refreshModels('pf_main')
+    expect(
+      providerOf(second, 'pf_main').models.map((model) => [model.id, model.inputModalities]),
+    ).toEqual([
+      ['fast', ['text']],
+      ['slow', ['text', 'image']],
+    ])
     await pair.dispose()
   })
 
@@ -638,9 +715,9 @@ describe('ProviderAdmin commands', () => {
       providerId: 'pf_main',
       modelId: 'fast',
     })
-    await expect(
-      pair.client.setModelEnabled('pf_main', 'fast', false),
-    ).rejects.toMatchObject({ code: 'INVALID_PAYLOAD' })
+    await expect(pair.client.setModelEnabled('pf_main', 'fast', false)).rejects.toMatchObject({
+      code: 'INVALID_PAYLOAD',
+    })
     await expect(pair.client.deleteProvider('pf_main')).rejects.toMatchObject({
       code: 'INVALID_PAYLOAD',
     })
@@ -695,10 +772,7 @@ describe('ProviderAdmin commands', () => {
     await pair.client.setModelEnabled('pf_main', 'fast', false)
 
     const first = await pair.client.refreshModels('pf_main')
-    expect(providerOf(first, 'pf_main').models.map((model) => model.id)).toEqual([
-      'fast',
-      'slow',
-    ])
+    expect(providerOf(first, 'pf_main').models.map((model) => model.id)).toEqual(['fast', 'slow'])
     expect(providerOf(first, 'pf_main').disabledModelIds).toEqual(['fast'])
     expect(first.selectedModel).toBeNull()
 

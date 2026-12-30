@@ -2,17 +2,19 @@
 
 import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue'
 import {
-  PROVIDER_REASONING_EFFORTS,
   type AgentClient,
   type AgentContextItem,
   type AgentRunMode,
   type AgentSessionLease,
+  type AgentUserContent,
   type AgentWorkspaceEvent,
   type EntryId,
+  PROVIDER_REASONING_EFFORTS,
   type QuestionAnswerView,
 } from '../../agent-contracts.js'
 import { getAgentCopy } from '../../agent-copy/index.js'
 import { toAgentErrorView } from '../../agent-error-view.js'
+import { useImageDraft } from '../../image-draft/impl/useImageDraft.js'
 import type { AgentWorkspaceAvailability } from '../types.js'
 import { isRunActive, readLiveAnswer, readLiveTools, readRunFailure } from './agent-live.js'
 import { useAgentSettings } from './useAgentSettings.js'
@@ -38,6 +40,20 @@ export function useAgentWorkspace(
   const draft = ref('')
   const submitting = ref(false)
   const { mode, collapseReasoning, locale, provider: providerSettings } = settings
+  const canAttachImages = computed(() => {
+    const snapshot = providerSettings.snapshot
+    const selection = snapshot?.selectedModel
+    if (!selection) return false
+    const provider = snapshot.providers.find((item) => item.id === selection.providerId)
+    const model = provider?.models.find((item) => item.id === selection.modelId)
+    return model?.inputModalities.includes('image') ?? false
+  })
+  const imageDraft = useImageDraft({
+    copy: () => getAgentCopy(locale.value),
+    canAttach: () => canAttachImages.value,
+  })
+  const draftImages = imageDraft.images
+  const imageError = imageDraft.error
   settings.bind(client)
   let unsubscribe: (() => void) | undefined
   let unsubscribeContextItems: (() => void) | undefined
@@ -168,8 +184,10 @@ export function useAgentWorkspace(
   }
 
   async function send(): Promise<void> {
-    const prompt = draft.value.trim()
-    if (!prompt || isRunning.value) return
+    const text = draft.value.trim()
+    const images = draftImages.value
+    if ((!text && images.length === 0) || isRunning.value) return
+    if (images.length > 0 && !canAttachImages.value) return
     if (!providerReady.value) {
       configure?.()
       return
@@ -180,8 +198,13 @@ export function useAgentWorkspace(
       sessionId = session.id
       await openSession(sessionId)
     }
+    const content: AgentUserContent = [
+      ...(text ? [{ type: 'text' as const, text }] : []),
+      ...images,
+    ]
     draft.value = ''
-    await submitRun(() => client.startRun({ sessionId, prompt, mode: mode.value }))
+    imageDraft.clear()
+    await submitRun(() => client.startRun({ sessionId, content, mode: mode.value }))
   }
 
   async function stop(): Promise<void> {
@@ -205,12 +228,12 @@ export function useAgentWorkspace(
   }
 
   /** 编辑重发：只接受当前读取结果中的用户条目。 */
-  async function editMessage(entryId: EntryId, prompt: string): Promise<void> {
+  async function editMessage(entryId: EntryId, content: AgentUserContent): Promise<void> {
     const sessionId = state.value.activeSessionId
     if (!sessionId) throw new Error(getAgentCopy(locale.value).editUnavailable)
     if (isRunning.value) throw new Error(getAgentCopy(locale.value).editBusy)
     const started = await submitRun(() =>
-      client.editMessage({ sessionId, entryId, prompt, mode: mode.value }),
+      client.editMessage({ sessionId, entryId, content, mode: mode.value }),
     )
     await openSession(started.sessionId)
   }
@@ -279,6 +302,11 @@ export function useAgentWorkspace(
     availability,
     contextItems,
     draft,
+    draftImages,
+    imageError,
+    canAttachImages,
+    addImages: imageDraft.addFiles,
+    removeImage: imageDraft.remove,
     mode,
     providerSettings,
     locale,

@@ -10,9 +10,9 @@ import {
 } from '@earendil-works/pi-ai'
 import { describe, expect, it } from 'vitest'
 import type { RuntimeSupport } from '../application/types.js'
-import type { AgentRunPlan } from '../pi/types.js'
 import { injectTurnContext } from '../pi/impl/turn-context.js'
-import { entryItems, entryText, createTestRuntime, waitForSession } from './_runtime-fixture.js'
+import type { AgentRunPlan } from '../pi/types.js'
+import { createTestRuntime, entryItems, entryText, waitForSession } from './_runtime-fixture.js'
 
 /** 构造一条用户消息。 */
 function user(content: UserMessage['content']): UserMessage {
@@ -101,7 +101,7 @@ describe('injectTurnContext', () => {
       const session = await runtime.app.createSession()
       await runtime.app.startRun({
         sessionId: session.id,
-        prompt: 'raw prompt',
+        content: [{ type: 'text', text: 'raw prompt' }],
         mode: 'plan',
         context: { items: [{ kind: 'chart-symbol', value: { symbol: 'BTCUSDT', name: null } }] },
       })

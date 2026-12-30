@@ -15,7 +15,7 @@ import {
   type Tx,
 } from '@earendil-works/pi-durable'
 import { AgentRuntimeError } from '../../contracts/errors.js'
-import { KQ_USER_ENTRY_KIND } from '../../contracts/ui.js'
+import { type AgentUserContent, KQ_USER_ENTRY_KIND } from '../../contracts/ui.js'
 import type { AgentRunPlan, RuntimeToolDefinition } from '../types.js'
 import { createModeSection } from './mode-section.js'
 import { injectTurnContext } from './turn-context.js'
@@ -33,12 +33,12 @@ export interface AgentRunInput {
   readonly runId: string
   /** 会话标识，供工具回调宿主交互使用。 */
   readonly sessionId: string
-  /** 用户输入正文。 */
-  readonly prompt: string
+  /** 已完成校验与图片适配的用户消息内容。 */
+  readonly content: AgentUserContent
 }
 
-/** 继续运行的宿主输入：官方 continue 不携带用户正文。 */
-export type AgentContinueInput = Omit<AgentRunInput, 'prompt'>
+/** 继续运行的宿主输入：官方 continue 不携带用户内容。 */
+export type AgentContinueInput = Omit<AgentRunInput, 'content'>
 /**
  * 按运行计划配置会话：注册会话扩展（工具与运行模式 section）、写入模型与系统提示词。
  * @param execution 官方运行时句柄。
@@ -206,11 +206,11 @@ export async function submitAgentRun(
       await beforeAdmit?.(tx)
       return conversation.admit(tx, {
         type: 'input',
-        // 易变上下文由扩展的 beforeRequest hook 注入本次请求，会话历史只保留用户原文。
-        content: input.prompt,
+        // 易变上下文由扩展的 beforeRequest hook 注入本次请求，会话历史只保留用户内容。
+        content: [...input.content],
         requestId: input.runId,
         whenBusy: 'reject',
-        entry: { kind: KQ_USER_ENTRY_KIND, data: { prompt: input.prompt } },
+        entry: { kind: KQ_USER_ENTRY_KIND },
       })
     }, BACKGROUND_CONTEXT)
     const submission = await execution.harness.submission(submissionId, BACKGROUND_CONTEXT)

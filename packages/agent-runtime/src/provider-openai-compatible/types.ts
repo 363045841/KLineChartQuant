@@ -1,10 +1,8 @@
 // OpenAI-compatible Provider 的运行时配置、存储边界与诊断数据契约。
 
+import type { ModelInputModality } from '@earendil-works/pi-ai'
 import type { ProviderCredentialStore } from '../contracts/credentials.js'
-import type {
-  ProviderApiProtocol,
-  ProviderReasoningEffort,
-} from '../contracts/provider.js'
+import type { ProviderApiProtocol, ProviderReasoningEffort } from '../contracts/provider.js'
 
 // 凭据边界属于宿主契约，定义在 contracts；这里转出以保持现有导入路径可用。
 export type { ProviderCredentialStore } from '../contracts/credentials.js'
@@ -36,6 +34,8 @@ export interface OpenAiCompatibleProviderSettings {
   reasoningEfforts: readonly ProviderReasoningEffort[]
   /** 当前 Profile 选择的思考强度。 */
   reasoningEffort?: ProviderReasoningEffort
+  /** 模型可接收的输入模态；文本始终包含，图片只在声明或目录确认后包含。 */
+  inputModalities: readonly ModelInputModality[]
   protocol: ProviderApiProtocol
 }
 

@@ -37,6 +37,7 @@
           :entry="row.entry"
           :locale="locale"
           :actions-disabled="actionsDisabled"
+          :can-attach-images="canAttachImages"
           :edit-action="editMessage"
         />
         <AgentAssistantEntry
@@ -133,6 +134,7 @@
     collapseReasoning: boolean
     locale: AgentLocale
     editMessage?: EditMessageAction
+    canAttachImages: boolean
     actionsDisabled: boolean
     /** 底部悬浮着上下文胶囊时预留同高的尾部空间，滚到底的最后一条不被盖住。 */
     floatingContext?: boolean

@@ -33,6 +33,7 @@
         :enabled="row.enabled"
         :locale="locale"
         @toggle="emit('toggle', row.model, $event)"
+        @configure="emit('configure', row.model)"
       />
     </ul>
   </div>
@@ -63,6 +64,7 @@
   const emit = defineEmits<{
     refresh: []
     toggle: [model: ProviderModelView, enabled: boolean]
+    configure: [model: ProviderModelView]
   }>()
   const text = computed(() => getAgentCopy(props.locale))
   const loading = computed(() => props.catalogState?.phase === 'loading')

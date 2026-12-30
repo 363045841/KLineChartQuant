@@ -1,4 +1,5 @@
 // 测试用 Bridge：只用官方条目形状的内存会话，不复制生产端的投影与状态机。
+import { contentText } from '@earendil-works/pi-ai'
 import { type ConversationId, type EntryId, LiveDoc } from '@earendil-works/pi-durable'
 import type {
   AgentClient,
@@ -7,6 +8,7 @@ import type {
   AgentSessionLease,
   AgentSessionView,
   AgentTranscriptView,
+  AgentUserContent,
   AgentWorkspaceEvent,
   AgentWorkspaceEventInput,
   BranchMessageInput,
@@ -21,7 +23,7 @@ import type {
   TranscriptItem,
   WebSearchProviderSnapshot,
 } from '../agent-contracts.js'
-import { AGENT_UI_PROTOCOL_VERSION } from '../agent-contracts.js'
+import { AGENT_UI_PROTOCOL_VERSION, agentUserContentParts } from '../agent-contracts.js'
 
 /** 测试桥梁里记录的运行失败：写入官方 `pi.live.runFailure`，与生产读取路径一致。 */
 interface FakeRunFailure {
@@ -115,7 +117,7 @@ export class FakeAgentBridge implements AgentClient {
 
   async startRun(input: StartRunInput): Promise<AgentRunStartedView> {
     const runId = `run-${this.nextId++}`
-    this.appendRound(input.sessionId, input.prompt, input.prompt)
+    this.appendRound(input.sessionId, contentText(input.content), input.content)
     return { runId, sessionId: input.sessionId }
   }
 
@@ -126,10 +128,12 @@ export class FakeAgentBridge implements AgentClient {
   async retryRun(input: BranchMessageInput): Promise<AgentRunStartedView> {
     const entries = this.entries.get(input.sessionId) ?? []
     const target = entries.findIndex((entry) => entry.id === input.entryId)
-    const prompt = this.userText(entries[target]) ?? 'Retried prompt'
+    const contents = this.userContent(entries[target])
     if (target >= 0) entries.splice(target)
     const runId = `run-${this.nextId++}`
-    this.appendRound(input.sessionId, prompt, prompt)
+    const content: AgentUserContent =
+      contents.length > 0 ? contents : [{ type: 'text', text: 'Retried prompt' }]
+    this.appendRound(input.sessionId, contentText(content), content)
     return { runId, sessionId: input.sessionId }
   }
 
@@ -145,7 +149,7 @@ export class FakeAgentBridge implements AgentClient {
     const target = entries.findIndex((entry) => entry.id === input.entryId)
     if (target >= 0) entries.splice(target)
     const runId = `run-${this.nextId++}`
-    this.appendRound(input.sessionId, input.prompt, input.prompt)
+    this.appendRound(input.sessionId, contentText(input.content), input.content)
     return { runId, sessionId: input.sessionId }
   }
 
@@ -194,6 +198,10 @@ export class FakeAgentBridge implements AgentClient {
     return unsupportedProviderCommand('setModelEnabled')
   }
 
+  setModelInputModalities(): Promise<ProviderSnapshot> {
+    return unsupportedProviderCommand('setModelInputModalities')
+  }
+
   selectModel(): Promise<ProviderSnapshot> {
     return unsupportedProviderCommand('selectModel')
   }
@@ -231,15 +239,15 @@ export class FakeAgentBridge implements AgentClient {
     return () => this.listeners.delete(listener)
   }
 
-  /** 读取用户条目正文。 */
-  private userText(entry: EntryRecord | undefined): string | undefined {
+  /** 读取用户条目内容。 */
+  private userContent(entry: EntryRecord | undefined): AgentUserContent {
     const message = entry?.model?.[0]
-    if (message?.role !== 'user') return undefined
-    return typeof message.content === 'string' ? message.content : ''
+    if (message?.role !== 'user') return []
+    return agentUserContentParts(message.content)
   }
 
   /** 追加一轮确定性运行并广播视图；带 input 时先落一条官方用户条目。 */
-  private appendRound(sessionId: string, request: string, input?: string): void {
+  private appendRound(sessionId: string, request: string, input?: AgentUserContent): void {
     const entries = this.entries.get(sessionId)
     const session = this.sessions.find((item) => item.id === sessionId)
     if (!entries || !session) return
@@ -253,7 +261,7 @@ export class FakeAgentBridge implements AgentClient {
       })
     }
     const timestamp = Date.now()
-    if (input !== undefined) push('pi.user', [{ role: 'user', content: input, timestamp }])
+    if (input !== undefined) push('pi.user', [{ role: 'user', content: [...input], timestamp }])
     const call: ToolCall = {
       type: 'toolCall',
       id: `call-${this.nextId++}`,

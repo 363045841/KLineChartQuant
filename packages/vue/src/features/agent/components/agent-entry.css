@@ -6,7 +6,8 @@
   --agent-inline-gap: var(--klc-space-8);
   /* 内容列：摘要行的名称、展开体正文与提问摘要都对齐到这一列。 */
   --agent-disclosure-indent: calc(
-    var(--agent-icon-size, var(--klc-space-16, 16px)) + var(--agent-inline-gap)
+    var(--agent-icon-size, var(--klc-space-16, 16px)) +
+    var(--agent-inline-gap)
   );
 }
 
@@ -65,6 +66,8 @@
 }
 
 .agent-entry__bubble {
+  display: grid;
+  gap: var(--klc-space-8, 8px);
   max-width: 88%;
   padding: 8px 10px;
   border-radius: var(--agent-control-radius, var(--klc-radius-md, 8px));
@@ -73,6 +76,43 @@
   font-size: var(--klc-text-copy-13-font-size, 13px);
   line-height: 1.5;
   overflow-wrap: anywhere;
+}
+
+.agent-entry__images {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 160px));
+  gap: var(--klc-space-8, 8px);
+}
+
+.agent-entry__image-item {
+  position: relative;
+  min-width: 0;
+}
+
+.agent-entry__image {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--klc-color-ui-border);
+  border-radius: var(--klc-radius-xs);
+  object-fit: cover;
+}
+
+.agent-entry__image-remove {
+  position: absolute;
+  top: var(--klc-space-4, 4px);
+  right: var(--klc-space-4, 4px);
+  --base-icon-button-background: var(--klc-color-ui-card);
+}
+
+.agent-entry__edit-attachments {
+  display: grid;
+  gap: var(--klc-space-8, 8px);
+  justify-items: start;
+}
+
+.agent-entry__file-input {
+  display: none;
 }
 
 .agent-entry__content {

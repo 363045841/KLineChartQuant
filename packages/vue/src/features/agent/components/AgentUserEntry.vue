@@ -1,8 +1,42 @@
-<!-- 用户条目：气泡展示、复制与原地编辑；编辑能力只存在于这里。 -->
+<!-- 用户条目：气泡展示文本与图片、复制与原地编辑；编辑能力只存在于这里。 -->
 <template>
   <article class="agent-entry agent-entry--user" :class="{ 'agent-entry--editing': editing }">
     <div class="agent-entry__bubble">
       <form v-if="editing" class="agent-entry__editor" @submit.prevent="saveEdit">
+        <div v-if="images.length || imageError" class="agent-entry__edit-attachments">
+          <div v-if="images.length" class="agent-entry__images agent-entry__images--edit">
+            <div v-for="(image, index) in images" :key="index" class="agent-entry__image-item">
+              <img class="agent-entry__image" :src="imageContentUrl(image)" :alt="text.attachedImage" />
+              <BaseIconButton
+                class="agent-entry__image-remove"
+                size="sm"
+                :disabled="editPending"
+                :label="text.removeImage"
+                @click="removeImage(index)"
+              >
+                <IconX aria-hidden="true" />
+              </BaseIconButton>
+            </div>
+          </div>
+          <BaseChip icon-only>
+            <BaseIconButton
+              :label="text.addImage"
+              :disabled="!canAttachImages || editPending"
+              @click="chooseEditImage"
+            >
+              <IconPlus aria-hidden="true" />
+            </BaseIconButton>
+          </BaseChip>
+          <p v-if="imageError" class="agent-entry__edit-error" role="alert">{{ imageError }}</p>
+          <input
+            :ref="bindEditFileInput"
+            class="agent-entry__file-input"
+            type="file"
+            :accept="AGENT_IMAGE_ACCEPT"
+            multiple
+            @change="onEditFiles"
+          />
+        </div>
         <BaseTextarea
           :ref="bindEditInput"
           v-model="editDraft"
@@ -21,7 +55,7 @@
               <IconX aria-hidden="true" />
             </BaseIconButton>
           </BaseTooltip>
-          <BaseTooltip :content="text.saveAndSend" placement="top">
+          <BaseTooltip :content="text.send" placement="top">
             <BaseIconButton
               shape="circle"
               type="submit"
@@ -40,7 +74,18 @@
           </BaseTooltip>
         </div>
       </form>
-      <p v-else class="agent-entry__content">{{ userText }}</p>
+      <template v-else>
+        <div v-if="userImages.length" class="agent-entry__images">
+          <img
+            v-for="(image, index) in userImages"
+            :key="index"
+            class="agent-entry__image"
+            :src="imageContentUrl(image)"
+            :alt="text.attachedImage"
+          />
+        </div>
+        <p v-if="userText" class="agent-entry__content">{{ userText }}</p>
+      </template>
     </div>
 
     <div v-if="!editing" class="agent-entry__actions">
@@ -78,6 +123,8 @@
   import './agent-entry.css'
   import './agent-primary-button.css'
 
+  import { contentText } from '@earendil-works/pi-ai'
+  import BaseChip from '@vue-src/components/common/BaseChip.vue'
   import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
   import BaseTextarea from '@vue-src/components/common/form/BaseTextarea.vue'
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
@@ -88,29 +135,42 @@
     IconCopy,
     IconLoader2,
     IconPencil,
+    IconPlus,
     IconX,
   } from '@vue-src/icons/index.js'
-  import { computed } from 'vue'
-  import type { EntryRecord } from '../agent-contracts.js'
+  import { computed, ref } from 'vue'
+  import type { EntryRecord, ImageContent } from '../agent-contracts.js'
   import { type AgentLocale, getAgentCopy } from '../agent-copy/index.js'
+  import { AGENT_IMAGE_ACCEPT } from '../image-draft/types.js'
+  import { imageContentUrl } from '../image-utils.js'
   import { useMessageEdit } from '../message-edit/impl/use-message-edit.js'
   import type { EditMessageAction } from '../message-edit/types.js'
-  import { userEntryText } from './impl/use-agent-transcript.js'
+  import { userEntryContent } from './impl/use-agent-transcript.js'
   import { useMessageCopy } from './use-message-copy.js'
 
   const props = defineProps<{
     entry: EntryRecord
     locale: AgentLocale
     actionsDisabled: boolean
+    canAttachImages: boolean
     editAction?: EditMessageAction
   }>()
 
   const text = computed(() => getAgentCopy(props.locale))
-  const userText = computed(() => userEntryText(props.entry))
+  const content = computed(() => userEntryContent(props.entry))
+  const userText = computed(() => contentText(content.value))
+  const userImages = computed(() =>
+    content.value.filter((part): part is ImageContent => part.type === 'image'),
+  )
+  const editFileInput = ref<HTMLInputElement | null>(null)
   const { status: copyStatus, copy } = useMessageCopy(() => userText.value)
   const {
     editing,
     draft: editDraft,
+    images,
+    imageError,
+    addImages,
+    removeImage,
     pending: editPending,
     error: editError,
     input: editInput,
@@ -121,16 +181,44 @@
     save: saveEdit,
     keydown: editKeydown,
   } = useMessageEdit({
-    target: () => ({ entryId: props.entry.id, content: userText.value }),
+    target: () => ({ entryId: props.entry.id, content: content.value }),
     disabled: () => props.actionsDisabled,
     action: () => props.editAction,
     failureText: () => text.value.editFailed,
+    canAttachImages: () => props.canAttachImages,
+    copy: () => text.value,
   })
 
   /** BaseTextarea 暴露原生元素（el），供编辑逻辑聚焦与选区操作。 */
   function bindEditInput(instance: unknown): void {
-    const el = (instance as { el?: HTMLTextAreaElement | null } | null)?.el
-    editInput.value = el instanceof HTMLTextAreaElement ? el : null
+    if (instance instanceof HTMLTextAreaElement) {
+      editInput.value = instance
+      return
+    }
+    if (typeof instance === 'object' && instance !== null && 'el' in instance) {
+      editInput.value = instance.el instanceof HTMLTextAreaElement ? instance.el : null
+      return
+    }
+    editInput.value = null
+  }
+
+  /** 文件输入挂在原生元素上，供选择图片按钮触发系统文件选择。 */
+  function bindEditFileInput(instance: unknown): void {
+    editFileInput.value = instance instanceof HTMLInputElement ? instance : null
+  }
+
+  /** 打开系统文件选择。 */
+  function chooseEditImage(): void {
+    editFileInput.value?.click()
+  }
+
+  /** 读取编辑表单中选择的图片文件并交给图片草稿。 */
+  function onEditFiles(event: Event): void {
+    const input = event.target
+    if (!(input instanceof HTMLInputElement) || input.files === null) return
+    const files = Array.from(input.files)
+    input.value = ''
+    if (files.length > 0) void addImages(files)
   }
 
   // 图标按钮的无障碍名称随复制反馈状态变化。

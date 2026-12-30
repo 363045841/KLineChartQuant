@@ -33,6 +33,7 @@
         :collapse-reasoning="collapseReasoning"
         :locale="locale"
         :edit-message="editMessage"
+        :can-attach-images="canAttachImages"
         :actions-disabled="isRunning"
         :floating-context="contextItems.length > 0"
         @prompt="draft = $event"
@@ -55,10 +56,15 @@
         />
         <AgentComposer
           v-model:draft="draft"
+          :images="draftImages"
+          :can-attach-images="canAttachImages"
+          :image-error="imageError"
           :running="isRunning"
           :mode="mode"
           :snapshot="providerSettings.snapshot"
           :locale="locale"
+          @add-images="addImages"
+          @remove-image="removeImage"
           @send="send"
           @stop="stop"
           @mode-change="setMode"
@@ -109,9 +115,9 @@
 <script setup lang="ts">
   import './agent-icon.css'
 
-  import AboutSettings from '@vue-src/components/settings/impl/AboutSettings.vue'
   import NavigatorDialog from '@vue-src/components/common/navigation/NavigatorDialog.vue'
   import type { NavigatorPageDescriptor } from '@vue-src/components/common/navigation/types.js'
+  import AboutSettings from '@vue-src/components/settings/impl/AboutSettings.vue'
   import {
     agentSettingsGroups,
     createSettingsGroups,
@@ -124,7 +130,7 @@
   } from '@vue-src/components/settings/navigation/impl/settingsNavigation.js'
   import type { AgentSettingsPageId } from '@vue-src/components/settings/types.js'
   import { useOrProvideNavigationService } from '@vue-src/features/navigation/index.js'
-  import { computed, nextTick, inject, onUnmounted, ref, watch } from 'vue'
+  import { computed, inject, nextTick, onUnmounted, ref, watch } from 'vue'
   import type { SidePanelSide } from '../../side-panel/types.js'
   import type { AgentClient } from '../agent-contracts.js'
   import { getAgentCopy } from '../agent-copy/index.js'
@@ -177,6 +183,11 @@
     availability,
     contextItems,
     draft,
+    draftImages,
+    imageError,
+    canAttachImages,
+    addImages,
+    removeImage,
     providerSettings,
     locale,
     collapseReasoning,

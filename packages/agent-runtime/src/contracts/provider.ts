@@ -4,6 +4,7 @@
  * 页面不持有 Provider 状态：读只有一个入口 `snapshot()`，写全部是命令并返回同一口径的
  * 完整快照；跨线程载荷只含标识与普通数据，不传视图对象。
  */
+import type { ModelInputModality } from '@earendil-works/pi-ai'
 
 /** 受支持的 OpenAI-compatible API 协议。 */
 export const PROVIDER_API_PROTOCOLS = ['openai-responses', 'openai-completions'] as const
@@ -14,6 +15,9 @@ export type ProviderApiProtocol = (typeof PROVIDER_API_PROTOCOLS)[number]
 export const PROVIDER_REASONING_EFFORTS = ['high', 'medium', 'low', 'none'] as const
 
 export type ProviderReasoningEffort = (typeof PROVIDER_REASONING_EFFORTS)[number]
+
+/** 文本输入由所有对话模型固定支持，图片输入需要声明。 */
+export const PROVIDER_INPUT_MODALITIES: readonly ModelInputModality[] = ['text', 'image']
 
 /** Provider 未声明单次输出上限时使用的具名默认值。 */
 export const DEFAULT_PROVIDER_MAX_OUTPUT_TOKENS = 16_384
@@ -26,6 +30,8 @@ export interface ProviderModelView {
   maxOutputTokens: number
   reasoningEfforts: readonly ProviderReasoningEffort[]
   defaultReasoningEffort?: ProviderReasoningEffort
+  /** 模型可接收的输入模态；文本始终包含，图片只在声明或目录确认后包含。 */
+  inputModalities: readonly ModelInputModality[]
 }
 
 /** 已保存的连接设置；不含凭据。 */
@@ -58,8 +64,7 @@ export interface ProviderModelSelection {
 
 /** 标题总结模型：跟随当前运行模型，或使用模型池中的固定模型。 */
 export type TitleModelSelection =
-  | { kind: 'session' }
-  | { kind: 'fixed'; providerId: string; modelId: string }
+  { kind: 'session' } | { kind: 'fixed'; providerId: string; modelId: string }
 
 /** 全部提供商与全局模型选择的完整只读快照；页面渲染 Provider 的唯一事实来源。 */
 export interface ProviderSnapshot {
@@ -103,6 +108,12 @@ export interface ProviderAdmin {
   refreshModels(providerId: string): Promise<ProviderSnapshot>
   /** 更新模型停用黑名单；停用当前选中模型时同步清空选择。 */
   setModelEnabled(providerId: string, modelId: string, enabled: boolean): Promise<ProviderSnapshot>
+  /** 更新模型声明的输入模态；文本必须保留，图片由用户显式声明。 */
+  setModelInputModalities(
+    providerId: string,
+    modelId: string,
+    inputModalities: readonly ModelInputModality[],
+  ): Promise<ProviderSnapshot>
   /** 选择全局运行使用的模型。 */
   selectModel(providerId: string, modelId: string): Promise<ProviderSnapshot>
   /** 设置全局选中模型的思考强度；模型未声明该档位时明确报错。 */
