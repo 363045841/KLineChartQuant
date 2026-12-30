@@ -122,12 +122,8 @@ function setupAgentProviderSettingsStore() {
       if (catalogRequests.get(providerId) !== request) return
       const latest = snapshot.value?.providers.find((item) => item.id === providerId)
       if (!latest || latest.connectionRevision !== revision) return
-      applySnapshot(next.snapshot)
-      setCatalogState(providerId, {
-        phase: 'ready',
-        connectionRevision: revision,
-        availableModelIds: next.availableModelIds,
-      })
+      applySnapshot(next)
+      setCatalogState(providerId, { phase: 'ready', connectionRevision: revision })
     } catch (caught) {
       if (catalogRequests.get(providerId) !== request) return
       const latest = snapshot.value?.providers.find((item) => item.id === providerId)

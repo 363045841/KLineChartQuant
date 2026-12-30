@@ -40,7 +40,7 @@ import type {
   AgentSettingsStorage,
 } from '../settings.js'
 
-/** 当前设置文档版本；只接受当前版本与 v7 → v8 → v9 迁移链，结构变化时递增。 */
+/** 当前设置文档版本；只接受当前版本与 v1/v2 → v3 → v8 → v9、v7 → v8 → v9 迁移链，结构变化时递增。 */
 const AGENT_SETTINGS_VERSION = 9
 
 /** 新装用户的空文档。 */
@@ -392,6 +392,137 @@ function parseWebSearchSelection(
   return { kind: 'provider', providerId }
 }
 
+/** 为没有稳定标识的旧配置生成 Provider id。 */
+function defaultCreateProviderId(): string {
+  return `pf_${crypto.randomUUID()}`
+}
+
+/**
+ * 把 v1 / v2 文档迁移为 v3：旧模型池按配置名称分发到各配置的模型集合，
+ * 配置上的设置副本只保留模型身份与思考强度。
+ *
+ * @param value v1 / v2 文档对象
+ * @param createId 为旧配置生成标识
+ * @returns v3 结构的待校验文档
+ */
+function migrateLegacyDocument(
+  value: Record<string, unknown>,
+  createId: () => string,
+): Record<string, unknown> {
+  const pool = requireArray(value.modelPool, 'modelPool').map((entry, index) => {
+    const field = `modelPool[${index}]`
+    if (!isRecord(entry)) throw invalid(`Agent settings field "${field}" must be an object.`)
+    return {
+      provider: requireString(entry.provider, `${field}.provider`),
+      model: normalizeProviderModel(entry, field),
+    }
+  })
+  const profiles = requireArray(value.profiles, 'profiles').map((profile, index) => {
+    const field = `profiles[${index}]`
+    if (!isRecord(profile)) throw invalid(`Agent settings field "${field}" must be an object.`)
+    const name = normalizeProviderName(profile.name)
+    if (typeof profile.active !== 'boolean') {
+      throw invalid(`Agent settings field "${field}.active" must be a boolean.`)
+    }
+    const models = pool
+      .filter((entry) => entry.provider === name)
+      .map((entry) => entry.model)
+    const settings = isRecord(profile.settings) ? profile.settings : undefined
+    const selectedModelId =
+      settings !== undefined &&
+      typeof settings.modelId === 'string' &&
+      models.some((model) => model.id === settings.modelId)
+        ? settings.modelId
+        : undefined
+    const reasoningEffort =
+      selectedModelId === undefined
+        ? undefined
+        : normalizeEffort(settings?.reasoningEffort, `${field}.settings.reasoningEffort`)
+    return {
+      id: createId(),
+      name,
+      apiKey: requireString(profile.apiKey, `${field}.apiKey`),
+      active: profile.active,
+      connectionRevision: 1,
+      models,
+      ...(profile.connection === undefined
+        ? {}
+        : { connection: parseConnection(profile.connection, `${field}.connection`) }),
+      ...(selectedModelId === undefined ? {} : { selectedModelId }),
+      ...(reasoningEffort === undefined ? {} : { reasoningEffort }),
+    }
+  })
+  for (const entry of pool) {
+    if (!profiles.some((profile) => profile.name === entry.provider)) {
+      throw invalid(`Agent settings modelPool entry "${entry.provider}" has no matching profile.`)
+    }
+  }
+  return {
+    version: 3,
+    revision: 1,
+    profiles,
+    disabledTools: value.version === 2 ? parseDisabledTools(value.disabledTools) : [],
+    ...(value.exaApiKey === undefined
+      ? {}
+      : { exaApiKey: requireString(value.exaApiKey, 'exaApiKey') }),
+  }
+}
+
+/**
+ * 把 v3 文档迁移为 v8：profiles 展平为全部同时可用的 providers，
+ * 活动配置的已选模型合成为全局 selectedModel，旧 Exa Key 转为搜索凭据并固定 Exa 来源。
+ *
+ * @param value v3 文档对象
+ * @param createId 为缺少标识的旧配置生成标识
+ * @returns v8 结构的待校验文档
+ */
+function migrateV3Document(
+  value: Record<string, unknown>,
+  createId: () => string,
+): Record<string, unknown> {
+  let activeSeen = false
+  let selectedModel: Record<string, unknown> | undefined
+  const providers = requireArray(value.profiles, 'profiles').map((entry, index) => {
+    const field = `profiles[${index}]`
+    if (!isRecord(entry)) throw invalid(`Agent settings field "${field}" must be an object.`)
+    if (typeof entry.active !== 'boolean') {
+      throw invalid(`Agent settings field "${field}.active" must be a boolean.`)
+    }
+    const id = entry.id === undefined ? createId() : requireString(entry.id, `${field}.id`)
+    const models = parseModels(entry.models, `${field}.models`)
+    const selectedModelId = entry.selectedModelId
+    if (selectedModelId !== undefined && typeof selectedModelId !== 'string') {
+      throw invalid(`Agent settings field "${field}.selectedModelId" must be a string.`)
+    }
+    const reasoningEffort = normalizeEffort(entry.reasoningEffort, `${field}.reasoningEffort`)
+    if (!activeSeen && entry.active) {
+      activeSeen = true
+      if (
+        selectedModelId !== undefined &&
+        models.some((model) => model.id === selectedModelId)
+      ) {
+        selectedModel = {
+          providerId: id,
+          modelId: selectedModelId,
+          ...(reasoningEffort === undefined ? {} : { reasoningEffort }),
+        }
+      }
+    }
+    return { ...entry, id, models, disabledModelIds: [] }
+  })
+  const exaApiKey =
+    value.exaApiKey === undefined ? undefined : requireString(value.exaApiKey, 'exaApiKey')
+  return {
+    version: 8,
+    revision: value.revision,
+    providers,
+    ...(selectedModel === undefined ? {} : { selectedModel }),
+    disabledTools: value.disabledTools,
+    webSearchSelection: { kind: 'provider', providerId: 'exa' },
+    webSearchProviders: exaApiKey === undefined ? [] : [{ id: 'exa', apiKey: exaApiKey }],
+  }
+}
+
 /**
  * 把 v7 文档转换为 v8 结构：保留连接与凭据，旧启用列表映射为模型集合，黑名单初始为空。
  *
@@ -419,12 +550,16 @@ function migrateV8Document(value: Record<string, unknown>): Record<string, unkno
 }
 
 /**
- * 解析设置文档；仅支持当前版本与 v7 / v8 逐级迁移，其余版本或非法字段直接失败。
+ * 解析设置文档；支持当前版本与 v1/v2 → v3 → v8 → v9、v7 → v8 → v9 迁移链，其余版本或非法字段直接失败。
  *
  * @param value 持久化存储或外部输入的文档
+ * @param createId 为旧文档缺少标识的配置生成标识
  * @returns 当前版本的完整设置文档
  */
-export function parseAgentSettingsDocument(value: unknown): AgentSettingsDocument {
+export function parseAgentSettingsDocument(
+  value: unknown,
+  createId: () => string = defaultCreateProviderId,
+): AgentSettingsDocument {
   if (!isRecord(value)) throw invalid('Agent settings document must be an object.')
   const current =
     value.version === AGENT_SETTINGS_VERSION
@@ -433,7 +568,13 @@ export function parseAgentSettingsDocument(value: unknown): AgentSettingsDocumen
         ? migrateV8Document(value)
         : value.version === 7
           ? migrateV8Document(migrateV7Document(value))
-          : null
+          : value.version === 3
+            ? migrateV8Document(migrateV3Document(value, createId))
+            : value.version === 1 || value.version === 2
+              ? migrateV8Document(
+                  migrateV3Document(migrateLegacyDocument(value, createId), createId),
+                )
+              : null
   if (current === null) {
     throw invalid('Agent settings document has an unsupported version.')
   }

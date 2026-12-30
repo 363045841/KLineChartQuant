@@ -57,11 +57,10 @@ describe('AgentProviderSettingsStore', () => {
 
     await store.loadModels()
     expect(store.providers[0]?.models.map((model) => model.id)).toEqual(['fast', 'slow'])
-    const state = store.catalogStates[provider.id]
-    expect(state?.phase).toBe('ready')
-    if (state?.phase === 'ready') {
-      expect(state.availableModelIds).toEqual(['fast', 'slow'])
-    }
+    expect(store.catalogStates[provider.id]).toEqual({
+      phase: 'ready',
+      connectionRevision: provider.connectionRevision,
+    })
     expect(fetch).toHaveBeenCalledTimes(1)
     await pair.dispose()
   })

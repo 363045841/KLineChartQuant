@@ -12,14 +12,10 @@ import type {
   TitleModelSelection,
 } from '../../agent-contracts.js'
 
-/** 单个提供商的远端可用模型目录状态；记录缺失表示尚未加载。 */
+/** 单个提供商的远端模型目录状态；记录缺失表示尚未加载。 */
 export type ProviderCatalogState =
   | { phase: 'loading'; connectionRevision: number }
-  | {
-      phase: 'ready'
-      connectionRevision: number
-      availableModelIds: readonly string[]
-    }
+  | { phase: 'ready'; connectionRevision: number }
   | { phase: 'error'; connectionRevision: number; error: AgentErrorView }
 
 /** Provider 各操作域错误；每个操作只清理并写入自己的错误槽。 */
@@ -57,7 +53,7 @@ export interface AgentProviderSettingsStore {
   load(): Promise<void>
   /** 为尚未就绪或连接版本已变化的提供商加载模型目录并同步模型集合。 */
   loadModels(): Promise<void>
-  /** 强制刷新指定提供商的模型目录并同步模型集合。 */
+  /** 强制刷新指定提供商的模型目录并用远端目录替换模型集合。 */
   refreshModels(providerId: string): Promise<void>
   /** 更新模型停用黑名单；停用当前选中模型时同步清空选择。 */
   setModelEnabled(providerId: string, modelId: string, enabled: boolean): Promise<boolean>
@@ -80,11 +76,4 @@ export interface AgentProviderSettingsStore {
 /** 提供商连接与凭据均已就绪；与模型是否被选中无关。 */
 export function isProviderConnected(provider: ProviderView | null): boolean {
   return Boolean(provider?.connection && provider.credentialPresent)
-}
-
-/** 远端模型目录已就绪时返回数量，未加载或失败时返回 null。 */
-export function providerAvailableModelCount(
-  state: ProviderCatalogState | undefined,
-): number | null {
-  return state?.phase === 'ready' ? state.availableModelIds.length : null
 }

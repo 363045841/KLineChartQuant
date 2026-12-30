@@ -62,7 +62,6 @@
             aria-hidden="true"
           />
           <span class="watchlist-group__label">{{ group.label }}</span>
-          <span class="watchlist-group__count">{{ group.rows.length }}</span>
         </button>
         <ul v-if="!group.collapsed" class="watchlist-group__list">
           <li v-for="row in group.rows" :key="row.key" class="watchlist-row">
@@ -448,11 +447,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  .watchlist-group__count {
-    flex: 0 0 auto;
-    font-variant-numeric: tabular-nums;
   }
 
   .watchlist-group__list {

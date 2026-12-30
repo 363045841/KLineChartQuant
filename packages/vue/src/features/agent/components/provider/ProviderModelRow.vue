@@ -1,4 +1,4 @@
-<!-- 单个模型行：名称、紧凑元信息胶囊、能力图标、离线标记与停用/启用按钮。 -->
+<!-- 单个模型行：名称、紧凑元信息胶囊、能力图标与停用/启用按钮。 -->
 <template>
   <li class="settings-list__row">
     <span class="settings-list__identity" :title="model.name">
@@ -17,7 +17,6 @@
       >
         <IconBrain aria-hidden="true" />
       </BaseChip>
-      <span v-if="offline" class="provider-model__offline">{{ text.modelOffline }}</span>
       <BaseChip
         icon-only
         class="provider-model__visibility"
@@ -51,7 +50,6 @@
   const props = defineProps<{
     model: ProviderModelView
     enabled: boolean
-    offline: boolean
     locale: AgentLocale
   }>()
   const emit = defineEmits<{ toggle: [enabled: boolean] }>()
@@ -63,13 +61,6 @@
 </script>
 
 <style scoped>
-  .provider-model__offline {
-    flex: 0 0 auto;
-    color: var(--klc-color-ui-danger-text);
-    font-size: var(--klc-text-11-font-size);
-    line-height: var(--klc-text-11-line-height);
-  }
-
   .provider-model__visibility.is-hidden {
     opacity: 0.55;
   }

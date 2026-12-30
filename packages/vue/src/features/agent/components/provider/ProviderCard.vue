@@ -13,10 +13,10 @@
     <template #footer>
       <span
         class="settings-overview-count"
-        :aria-label="`${text.models}: ${modelCount ?? '—'}`"
+        :aria-label="`${text.models}: ${modelCount}`"
       >
         <IconStack2 aria-hidden="true" />
-        <span>{{ modelCount ?? '—' }}</span>
+        <span>{{ modelCount }}</span>
       </span>
     </template>
   </BaseOverviewCard>
@@ -34,7 +34,7 @@
 
   const props = defineProps<{
     provider: ProviderView
-    modelCount: number | null
+    modelCount: number
     locale: AgentLocale
   }>()
   const emit = defineEmits<{ open: [providerId: string] }>()

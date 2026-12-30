@@ -19,7 +19,6 @@ import {
 import type {
   ProviderConnectionDraftInput,
   ProviderConnectionInput,
-  ProviderModelsRefresh,
   ProviderReasoningEffort,
   ProviderSnapshot,
   TitleModelSelection,
@@ -553,8 +552,8 @@ export class AgentHost {
     })
   }
 
-  /** 读取远端模型目录并把全部模型同步到 Provider 模型集合；返回可用模型 id 与最新快照。 */
-  private async refreshProviderModels(providerId: string): Promise<ProviderModelsRefresh> {
+  /** 读取远端模型目录并用返回集合替换 Provider 模型集合，返回最新快照。 */
+  private async refreshProviderModels(providerId: string): Promise<ProviderSnapshot> {
     const snapshot = await this.settings.read()
     const provider = requireProvider(snapshot, providerId)
     if (!provider.connection) {
@@ -578,32 +577,41 @@ export class AgentHost {
           'The Provider connection changed while refreshing models.',
         )
       }
-      for (const entry of entries) {
-        const existing = current.models.findIndex((item) => item.id === entry.id)
-        if (existing >= 0) current.models[existing] = entry
-        else current.models.push(entry)
-        const selection = draft.selectedModel
-        if (
-          selection?.providerId === providerId &&
-          selection.modelId === entry.id &&
+      const titleModel = draft.titleModel
+      if (
+        titleModel.kind === 'fixed' &&
+        titleModel.providerId === providerId &&
+        !entries.some((entry) => entry.id === titleModel.modelId)
+      ) {
+        throw new AgentRuntimeError(
+          AGENT_RUNTIME_ERROR_CODES.INVALID_PAYLOAD,
+          'Change the title summarization model before refreshing models that remove it.',
+        )
+      }
+      current.models = entries
+      const modelIds = new Set(entries.map((entry) => entry.id))
+      current.disabledModelIds = current.disabledModelIds.filter((id) => modelIds.has(id))
+      const selection = draft.selectedModel
+      if (selection?.providerId === providerId) {
+        const selectedEntry = entries.find((entry) => entry.id === selection.modelId)
+        if (!selectedEntry) {
+          delete draft.selectedModel
+        } else if (
           selection.reasoningEffort !== undefined &&
-          !entry.reasoningEfforts.includes(selection.reasoningEffort)
+          !selectedEntry.reasoningEfforts.includes(selection.reasoningEffort)
         ) {
           draft.selectedModel =
-            entry.defaultReasoningEffort === undefined
-              ? { providerId, modelId: entry.id }
+            selectedEntry.defaultReasoningEffort === undefined
+              ? { providerId, modelId: selectedEntry.id }
               : {
                   providerId,
-                  modelId: entry.id,
-                  reasoningEffort: entry.defaultReasoningEffort,
+                  modelId: selectedEntry.id,
+                  reasoningEffort: selectedEntry.defaultReasoningEffort,
                 }
         }
       }
     })
-    return {
-      snapshot: projectProviderSnapshot(document),
-      availableModelIds: entries.map((entry) => entry.id),
-    }
+    return projectProviderSnapshot(document)
   }
 
   /** 更新模型停用黑名单；停用当前选中模型时同步清空选择，标题总结模型引用时拒绝停用。 */

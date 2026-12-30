@@ -12,7 +12,7 @@ import {
   PRICE_AXIS_RANGE_MODE,
   type PriceAxisRangeMode,
 } from '../../../foundation/config/priceAxisRangeMode.js'
-import type { DocumentKey, DocumentStore } from '../../../foundation/persistence/types.js'
+import type { DocumentDriver, DocumentKey } from '../../../foundation/persistence/types.js'
 import type { ChartWorkspaceId } from '../../../foundation/types/chartView.js'
 import { ScaleType } from '../../../foundation/types/scaleType.js'
 import {
@@ -47,15 +47,19 @@ import {
   type LayoutWorkspaces,
   type NamedLayoutDocument,
 } from '../types.js'
+import { layoutArchiveCodec } from './layoutArchiveCodec.js'
 import {
+  LAYOUT_STORE_NAME,
   LEGACY_CHART_DOCUMENT_DATABASE_NAME,
   LEGACY_LAYOUT_DATABASE_NAME,
+  layoutArchiveKey,
 } from './layoutDatabase.js'
 import {
   createDefaultLayoutWorkspace,
   DEFAULT_LAYOUT_ID,
   DEFAULT_LAYOUT_NAME,
 } from './layoutDefaults.js'
+import { migrateLegacyLayoutDrawings } from './layoutDrawingMigration.js'
 import { selectLayoutSettings } from './layoutSettings.js'
 
 const STORE_NAME = 'layouts'
@@ -552,8 +556,38 @@ function convertV8Document(
   return finalizeDocument({ raw, id, name, workspaces: { kline, timeshare } })
 }
 
-/** 读取旧归档里能转换的文档；未知版本跳过，不阻断其他布局。 */
-function convertLegacyArchive(value: unknown): LayoutArchive | null {
+/** 旧归档来源：v1 文档库与旧布局库的副本文档形状和版本范围不同。 */
+type LegacyArchiveSource = 'v1' | 'layouts'
+
+/** 把旧布局文档按版本补齐图元迁移后再翻译成 v2。 */
+function convertLayoutsDocument(
+  raw: Record<string, unknown>,
+  id: string,
+  name: string,
+): NamedLayoutDocument | null {
+  const version = raw.version
+  // v6 是最后一个正式版写入的版本；v7/v8 是当前迁移代码之前的过渡版本。
+  if (
+    typeof version !== 'number' ||
+    !Number.isInteger(version) ||
+    version < 6 ||
+    version > 8
+  )
+    return null
+  const drawings = isDrawingArray(raw.drawings) ? raw.drawings : []
+  const migrated: Record<string, unknown> = {
+    ...raw,
+    version: 8,
+    drawings: migrateLegacyLayoutDrawings(drawings, version),
+  }
+  return convertV8Document(migrated, id, name)
+}
+
+/** 读取旧归档里能转换的文档；来源与文档版本不匹配时明确拒绝。 */
+function convertLegacyArchive(
+  value: unknown,
+  source: LegacyArchiveSource,
+): LayoutArchive | null {
   if (!isRecord(value) || !isRecord(value.documents)) return null
   if (typeof value.activeId !== 'string' || typeof value.autoSave !== 'boolean') return null
   const documents: Record<string, NamedLayoutDocument> = {}
@@ -562,11 +596,11 @@ function convertLegacyArchive(value: unknown): LayoutArchive | null {
     if (typeof rawDocument.id !== 'string' || rawDocument.id !== id) continue
     if (typeof rawDocument.name !== 'string') continue
     const converted =
-      rawDocument.version === 1
-        ? convertV1Document(rawDocument, id, rawDocument.name)
-        : rawDocument.version === 8
-          ? convertV8Document(rawDocument, id, rawDocument.name)
+      source === 'v1'
+        ? rawDocument.version === 1
+          ? convertV1Document(rawDocument, id, rawDocument.name)
           : null
+        : convertLayoutsDocument(rawDocument, id, rawDocument.name)
     if (converted) documents[id] = converted
   }
   if (Object.keys(documents).length === 0) return null
@@ -591,25 +625,38 @@ function createDefaultDocument(): NamedLayoutDocument {
   }
 }
 
+/**
+ * 把来源文档追加进目标集合；同 id 冲突时以来源身份为前缀保留。
+ *
+ * @param target 目标文档集合，原地追加
+ * @param source 待追加文档
+ */
+function appendDocuments(
+  target: Record<string, NamedLayoutDocument>,
+  source: Readonly<Record<string, NamedLayoutDocument>>,
+): void {
+  for (const [id, document] of Object.entries(source)) {
+    if (target[id] === undefined) {
+      target[id] = document
+      continue
+    }
+    let legacyId = `legacy-${id}`
+    let suffix = 2
+    while (target[legacyId] !== undefined) {
+      legacyId = `legacy-${id}-${suffix}`
+      suffix += 1
+    }
+    target[legacyId] = { ...document, id: legacyId, name: `${document.name}（旧版）` }
+  }
+}
+
 /** v1 优先；v1 没有的布局由 v8 补入，旧记录不删除。 */
 function mergeArchives(v1: LayoutArchive | null, v8: LayoutArchive | null): LayoutArchive {
   // v1 是较新的中间格式，先占住同名身份；v8 同 id 的布局改名为 legacy-* 保留。
   const documents: Record<string, NamedLayoutDocument> = {
     ...(v1?.documents ?? {}),
   }
-  for (const [id, document] of Object.entries(v8?.documents ?? {})) {
-    if (documents[id] === undefined) {
-      documents[id] = document
-      continue
-    }
-    let legacyId = `legacy-${id}`
-    let suffix = 2
-    while (documents[legacyId] !== undefined) {
-      legacyId = `legacy-${id}-${suffix}`
-      suffix += 1
-    }
-    documents[legacyId] = { ...document, id: legacyId, name: `${document.name}（旧版）` }
-  }
+  appendDocuments(documents, v8?.documents ?? {})
   if (documents[DEFAULT_LAYOUT_ID] === undefined)
     documents[DEFAULT_LAYOUT_ID] = createDefaultDocument()
   const activeId =
@@ -620,6 +667,17 @@ function mergeArchives(v1: LayoutArchive | null, v8: LayoutArchive | null): Layo
     documents,
     activeId,
     autoSave: v1?.autoSave ?? v8?.autoSave ?? true,
+  }
+}
+
+/** 把已存在的 v2 归档与旧布局迁移结果合并；已有文档优先，旧布局冲突时改名保留。 */
+function mergeIntoExisting(existing: LayoutArchive, legacy: LayoutArchive): LayoutArchive {
+  const documents: Record<string, NamedLayoutDocument> = { ...existing.documents }
+  appendDocuments(documents, legacy.documents)
+  return {
+    documents,
+    activeId: existing.activeId,
+    autoSave: existing.autoSave,
   }
 }
 
@@ -663,35 +721,68 @@ async function readLegacyRecord(name: string, key: DocumentKey): Promise<unknown
   }
 }
 
+/** 旧布局检查完成标记的键；和归档记录写在同一 store，随工作区隔离。 */
+function legacyMigrationMarkerKey(storageId?: string): DocumentKey {
+  return storageId === undefined
+    ? 'legacy-layout-migration'
+    : ['legacy-layout-migration', storageId]
+}
+
+/** 读取一个旧库的归档记录；记录存在但无法转换时抛出明确错误。 */
+async function readLegacyArchive(
+  sourceName: string,
+  source: LegacyArchiveSource,
+  key: DocumentKey,
+): Promise<LayoutArchive | null> {
+  const raw = await readLegacyRecord(sourceName, key)
+  if (raw === undefined) return null
+  const converted = convertLegacyArchive(raw, source)
+  if (converted === null) throw new Error(`旧布局无法迁移：${sourceName}`)
+  return converted
+}
+
 /**
- * 一次性迁移旧布局。
+ * 一次性迁移旧布局；标记与目标归档在同一事务内提交。
  *
- * @param options 目标 v2 仓库、作用域键与错误报告
+ * @param options v2 数据库驱动与工作区作用域键
  */
 export async function migrateLegacyLayoutArchive(options: {
-  readonly target: DocumentStore<LayoutArchive>
+  readonly driver: DocumentDriver
   readonly storageId?: string
-  readonly report: (error: unknown) => void
 }): Promise<void> {
-  const existing = await options.target.read()
-  if (existing) return
-  const key: DocumentKey =
-    options.storageId === undefined ? 'documents' : ['documents', options.storageId]
-  const readArchive = async (name: string): Promise<LayoutArchive | null> => {
-    try {
-      const raw = await readLegacyRecord(name, key)
-      if (raw === undefined) return null
-      const converted = convertLegacyArchive(raw)
-      // 记录存在但一条文档都转换不出来时，明确报告，避免静默从默认布局开始。
-      if (converted === null) options.report(new Error(`旧布局无法迁移：${name}`))
-      return converted
-    } catch (error) {
-      options.report(error)
-      return null
+  const key = layoutArchiveKey(options.storageId)
+  const markerKey = legacyMigrationMarkerKey(options.storageId)
+  const marker = await options.driver.transaction([LAYOUT_STORE_NAME], 'readonly', (transaction) =>
+    transaction.get(LAYOUT_STORE_NAME, markerKey),
+  )
+  if (marker !== undefined) return
+
+  const v1 = await readLegacyArchive(LEGACY_CHART_DOCUMENT_DATABASE_NAME, 'v1', key)
+  const v8 = await readLegacyArchive(LEGACY_LAYOUT_DATABASE_NAME, 'layouts', key)
+  const legacy = v1 !== null || v8 !== null ? mergeArchives(v1, v8) : null
+
+  await options.driver.transaction([LAYOUT_STORE_NAME], 'readwrite', async (transaction) => {
+    const committed = await transaction.get(LAYOUT_STORE_NAME, markerKey)
+    if (committed !== undefined) return
+    const rawExisting = await transaction.get(LAYOUT_STORE_NAME, key)
+    if (legacy !== null) {
+      if (rawExisting === undefined) {
+        await transaction.put(
+          LAYOUT_STORE_NAME,
+          layoutArchiveCodec.encode(legacy),
+          key,
+        )
+      } else {
+        const existing = layoutArchiveCodec.decode(rawExisting)
+        // 已有归档损坏时保留原记录与未完成标记，交给归档读取报告损坏。
+        if (existing === null) return
+        await transaction.put(
+          LAYOUT_STORE_NAME,
+          layoutArchiveCodec.encode(mergeIntoExisting(existing, legacy)),
+          key,
+        )
+      }
     }
-  }
-  const v1 = await readArchive(LEGACY_CHART_DOCUMENT_DATABASE_NAME)
-  const v8 = await readArchive(LEGACY_LAYOUT_DATABASE_NAME)
-  if (!v1 && !v8) return
-  await options.target.write(mergeArchives(v1, v8))
+    await transaction.put(LAYOUT_STORE_NAME, true, markerKey)
+  })
 }

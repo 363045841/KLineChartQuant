@@ -10,7 +10,6 @@ import type { Schema } from '@earendil-works/pi-schema'
 import type {
   ProviderConnectionDraftInput,
   ProviderConnectionInput,
-  ProviderModelsRefresh,
   ProviderReasoningEffort,
   ProviderSnapshot,
   TitleModelSelection,
@@ -102,7 +101,7 @@ export interface AgentHostMethods {
   'provider.connection.save': { params: ProviderConnectionInput; result: ProviderSnapshot }
   'provider.models.refresh': {
     params: { providerId: string }
-    result: ProviderModelsRefresh
+    result: ProviderSnapshot
   }
   'provider.model.setEnabled': {
     params: { providerId: string; modelId: string; enabled: boolean }

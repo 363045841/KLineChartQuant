@@ -1,4 +1,4 @@
-<!-- 提供商模型区：模型搜索、刷新、停用开关与离线标记。 -->
+<!-- 提供商模型区：模型搜索、刷新与停用开关。 -->
 <template>
   <div class="settings-list">
     <SearchField
@@ -31,7 +31,6 @@
         :key="row.model.id"
         :model="row.model"
         :enabled="row.enabled"
-        :offline="row.offline"
         :locale="locale"
         @toggle="emit('toggle', row.model, $event)"
       />
@@ -71,8 +70,5 @@
     props.catalogState?.phase === 'error' ? props.catalogState.error : null,
   )
   const refreshDisabled = computed(() => loading.value || !props.provider.connection)
-  const { search, rows } = useProviderModels(
-    () => props.provider,
-    () => props.catalogState,
-  )
+  const { search, rows } = useProviderModels(() => props.provider)
 </script>

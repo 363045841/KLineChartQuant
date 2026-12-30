@@ -891,6 +891,36 @@ async function readLegacyArchive(name: string, version: number): Promise<unknown
   }
 }
 
+/** 构造最小 v6 旧布局文档；只声明用例关心的差异字段。 */
+function v6Document(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    version: 6,
+    id: 'default',
+    name: '默认布局',
+    workspaces: {
+      kline: {
+        instances: [],
+        paneSpecs: [{ id: MAIN_PANE_ID, ratio: 1 }],
+        paneScaleTypes: {},
+      },
+      timeshare: {
+        instances: [],
+        paneSpecs: [{ id: MAIN_PANE_ID, ratio: 1 }],
+        paneScaleTypes: {},
+      },
+    },
+    panePriceAxisModes: {},
+    panePriceAxisRanges: {},
+    axisBaseValues: {},
+    settings: {},
+    drawings: [],
+    systemObjects: { hidden: [], z: {}, paneId: {} },
+    favoriteIndicatorIds: [],
+    viewport: {},
+    ...overrides,
+  }
+}
+
 it('把旧 v8 与 v1 布局一次性翻译成 v2，旧记录保留', async () => {
   const axisId = priceAxisId(MAIN_PANE_ID)
   const v1Document = {
@@ -1001,5 +1031,171 @@ it('把旧 v8 与 v1 布局一次性翻译成 v2，旧记录保留', async () =>
   } finally {
     await manager.dispose()
     kernel.dispose()
+  }
+})
+
+it('把 v6 布局连同旧图元迁移到 v2，旧记录保留', async () => {
+  const axisId = priceAxisId(MAIN_PANE_ID)
+  const v6 = v6Document({
+    id: 'v6-default',
+    name: 'v6 默认',
+    currentSymbol: {
+      source: 'gotdx',
+      instrumentId: '1',
+      symbol: '600000',
+      period: 'D',
+      adjust: 'none',
+    },
+    workspaces: {
+      kline: {
+        instances: [],
+        paneSpecs: [{ id: MAIN_PANE_ID, ratio: 1 }],
+        paneScaleTypes: { 'object:plugin:candle': 'log' },
+      },
+      timeshare: {
+        instances: [],
+        paneSpecs: [{ id: MAIN_PANE_ID, ratio: 1 }],
+        paneScaleTypes: {},
+      },
+    },
+    panePriceAxisModes: { 'object:plugin:candle': 'manual' },
+    panePriceAxisRanges: { 'object:plugin:candle': { minPrice: 5, maxPrice: 6 } },
+    settings: {
+      theme: 'dark',
+      priceAxisPosition: 'left',
+      mainRightAxisTypeSetting: 'log',
+    },
+    drawings: [
+      {
+        id: 'legacy-rect',
+        kind: 'rectangle',
+        paneId: MAIN_PANE_ID,
+        visible: true,
+        anchors: [
+          { id: 'a', type: 'point', time: 1_000, price: 100 },
+          { id: 'b', type: 'point', time: 2_000, price: 200 },
+        ],
+        params: {},
+        style: {
+          stroke: '#ff0000',
+          fill: '#2962ff',
+          fillOpacity: 0.1,
+          strokeStyle: 'arrow_both',
+        },
+      },
+    ],
+  })
+  await writeLegacyArchive(LEGACY_LAYOUT_DATABASE_NAME, 6, {
+    documents: { 'v6-default': v6 },
+    activeId: 'v6-default',
+    autoSave: true,
+  })
+
+  const { kernel, manager } = createManager()
+  try {
+    await manager.initialize()
+    expect(manager.layoutSaveError.peek()).toBeNull()
+    expect(manager.layouts.peek().map((layout) => layout.id)).toEqual(['v6-default', 'default'])
+    expect(manager.activeLayoutId.peek()).toBe('v6-default')
+    const active = kernel.exportLayout()
+    expect(active.settings?.theme).toBe('dark')
+    expect(active.workspaces.kline.axes[axisId]).toMatchObject({
+      side: 'left',
+      scale: { type: ScaleType.Log },
+      range: {
+        mode: PRICE_AXIS_RANGE_MODE.Manual,
+        range: { minPrice: 5, maxPrice: 6 },
+      },
+    })
+    const drawing = active.drawings?.[0]
+    expect(drawing).toBeDefined()
+    expect(drawing?.style.fill).toMatch(/^#2962ff[0-9a-f]{2}$/)
+    expect(drawing?.style).not.toHaveProperty('fillOpacity')
+    expect(drawing?.style.strokeStyle).toBe('solid')
+    expect(drawing?.style.arrow).toBe('both')
+  } finally {
+    await manager.dispose()
+    kernel.dispose()
+  }
+  expect(await readLegacyArchive(LEGACY_LAYOUT_DATABASE_NAME, 6)).not.toBeNull()
+})
+
+it('旧布局迁移失败时不写默认 v2 归档，修复旧记录后可重试', async () => {
+  await writeLegacyArchive(LEGACY_LAYOUT_DATABASE_NAME, 6, {
+    documents: { default: v6Document({ version: 5 }) },
+    activeId: 'default',
+    autoSave: true,
+  })
+  const storage = createRawLayoutStorage()
+  const first = createManager()
+  try {
+    await first.manager.initialize()
+    expect(first.manager.layoutSaveError.peek()).toBe(
+      `旧布局无法迁移：${LEGACY_LAYOUT_DATABASE_NAME}`,
+    )
+    expect(await storage.read()).toBeNull()
+  } finally {
+    await first.manager.dispose()
+    first.kernel.dispose()
+  }
+
+  await writeLegacyArchive(LEGACY_LAYOUT_DATABASE_NAME, 6, {
+    documents: { default: v6Document({ name: '修复后的布局' }) },
+    activeId: 'default',
+    autoSave: true,
+  })
+  const second = createManager()
+  try {
+    await second.manager.initialize()
+    expect(second.manager.layoutSaveError.peek()).toBeNull()
+    expect(second.manager.layouts.peek().map((layout) => layout.name)).toContain('修复后的布局')
+  } finally {
+    await second.manager.dispose()
+    second.kernel.dispose()
+    await storage.dispose()
+  }
+})
+
+it('已有 v2 归档与旧布局无损合并，迁移标记阻止重复追加', async () => {
+  const placeholderKernel = createTestChartStateKernel({
+    initialSettings: { theme: 'light' },
+    definitions,
+  })
+  const placeholder = {
+    ...placeholderKernel.createLayout(),
+    id: 'default',
+    name: '默认布局',
+  }
+  placeholderKernel.dispose()
+  const storage = createRawLayoutStorage()
+  await storage.write({
+    documents: { default: placeholder },
+    activeId: 'default',
+    autoSave: true,
+  })
+  await storage.dispose()
+  await writeLegacyArchive(LEGACY_LAYOUT_DATABASE_NAME, 6, {
+    documents: {
+      default: v6Document({ name: '旧默认' }),
+      old: v6Document({ id: 'old', name: '旧布局' }),
+    },
+    activeId: 'default',
+    autoSave: true,
+  })
+
+  for (let run = 0; run < 2; run += 1) {
+    const { kernel, manager } = createManager()
+    try {
+      await manager.initialize()
+      expect(manager.layoutSaveError.peek()).toBeNull()
+      expect(manager.layouts.peek().map((layout) => layout.id)).toEqual([
+        'default',
+        'legacy-default',
+        'old',
+      ])
+    } finally {
+      await manager.dispose()
+      kernel.dispose()
+    }
   }
 })

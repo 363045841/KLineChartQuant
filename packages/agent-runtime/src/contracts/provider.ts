@@ -71,12 +71,6 @@ export interface ProviderSnapshot {
   titleModel: TitleModelSelection
 }
 
-/** 一次模型刷新结果：最新完整快照与远端当前提供的模型 id 集合。 */
-export interface ProviderModelsRefresh {
-  readonly snapshot: ProviderSnapshot
-  readonly availableModelIds: readonly string[]
-}
-
 /** 新建提供商时提交的连接输入；API Key 为空表示不保存凭据。 */
 export interface ProviderConnectionDraftInput {
   baseUrl: string
@@ -105,8 +99,8 @@ export interface ProviderAdmin {
   deleteProvider(providerId: string): Promise<ProviderSnapshot>
   /** 同时保存提供商名称与连接；连接或有效凭据变化时递增连接版本，模型保持不动。 */
   saveConnection(input: ProviderConnectionInput): Promise<ProviderSnapshot>
-  /** 读取远端模型目录，把远端模型全部同步到 Provider 模型集合，并返回可用模型 id 与最新快照。 */
-  refreshModels(providerId: string): Promise<ProviderModelsRefresh>
+  /** 读取远端模型目录，用远端返回的模型集合替换 Provider 模型集合，并返回最新快照。 */
+  refreshModels(providerId: string): Promise<ProviderSnapshot>
   /** 更新模型停用黑名单；停用当前选中模型时同步清空选择。 */
   setModelEnabled(providerId: string, modelId: string, enabled: boolean): Promise<ProviderSnapshot>
   /** 选择全局运行使用的模型。 */

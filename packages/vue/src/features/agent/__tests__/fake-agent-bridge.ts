@@ -14,7 +14,6 @@ import type {
   EditMessageInput,
   EntryRecord,
   JsonObject,
-  ProviderModelsRefresh,
   ProviderSnapshot,
   RunFailureReason,
   StartRunInput,
@@ -187,7 +186,7 @@ export class FakeAgentBridge implements AgentClient {
     return unsupportedProviderCommand('saveConnection')
   }
 
-  refreshModels(): Promise<ProviderModelsRefresh> {
+  refreshModels(): Promise<ProviderSnapshot> {
     return unsupportedProviderCommand('refreshModels')
   }
 
