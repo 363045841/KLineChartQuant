@@ -5,7 +5,7 @@
       <label class="form-label" :for="id">{{ label }}</label>
       <slot name="label-action" />
     </div>
-    <slot :control-attrs="controlAttrs" />
+    <slot :controlAttrs="controlAttrs" />
     <span v-if="hint" :id="hintId" class="base-field__hint">{{ hint }}</span>
     <span v-if="error" :id="errorId" class="base-field__error" role="alert">{{ error }}</span>
   </div>
@@ -17,10 +17,22 @@
 
   const props = defineProps<{ label: string; hint?: string; error?: string }>()
 
+  type FieldControlAttrs = {
+    id: string
+    'aria-describedby': string | undefined
+    'aria-invalid': true | undefined
+  }
+
+  // 默认插槽契约显式声明，消费方直接拿到与控件关联所需的属性。
+  defineSlots<{
+    default(props: { controlAttrs: FieldControlAttrs }): unknown
+    'label-action'(): unknown
+  }>()
+
   const id = useId()
   const hintId = `${id}-hint`
   const errorId = `${id}-error`
-  const controlAttrs = computed(() => ({
+  const controlAttrs = computed<FieldControlAttrs>(() => ({
     id,
     'aria-describedby':
       [props.hint && hintId, props.error && errorId].filter(Boolean).join(' ') || undefined,
