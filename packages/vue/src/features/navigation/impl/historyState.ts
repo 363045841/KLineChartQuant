@@ -136,16 +136,10 @@ function parseLayer(value: unknown): NavigationLayer {
         : { kind: 'drawingSettings', drawingId: value.drawingId }
     }
     case 'symbolSearch': {
-      if (
-        typeof value.owner !== 'string' ||
-        (value.mode !== 'symbol' && value.mode !== 'compare')
-      ) {
-        throw new Error('Invalid symbolSearch navigation layer: owner and mode are required.')
+      if (!hasOnlyKindFields(value, ['owner']) || typeof value.owner !== 'string') {
+        throw new Error('Invalid symbolSearch navigation layer: owner is required.')
       }
-      const target = parseTarget(value, ['owner', 'mode'], 'symbolSearch')
-      return target
-        ? { kind: 'symbolSearch', owner: value.owner, mode: value.mode, target }
-        : { kind: 'symbolSearch', owner: value.owner, mode: value.mode }
+      return { kind: 'symbolSearch', owner: value.owner }
     }
     case 'alertScriptSelector': {
       const target = parseTarget(value, [], 'alertScriptSelector')

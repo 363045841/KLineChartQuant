@@ -1,16 +1,17 @@
-/** 统一导航服务：History 快照是唯一事实来源，验证入栈、回退、整体关闭与快照校验。 */
+/** 统一导航服务：History 快照通过串行写入保持唯一，验证入栈、回退、整体关闭与异步遍历竞态。 */
 import { describe, expect, it } from 'vitest'
 import { createNavigationService } from '../impl/createNavigationService.js'
 import { parseNavigationLayers } from '../impl/historyState.js'
 import { createMemoryNavigationHistory } from './memoryHistory.js'
 
 describe('createNavigationService', () => {
-  it('pushes layers and writes the full stack snapshot into history', () => {
+  it('pushes layers and writes the full stack snapshot into history', async () => {
     const history = createMemoryNavigationHistory()
     const runtime = createNavigationService(history.port)
     try {
       runtime.service.push({ kind: 'settings' })
       runtime.service.push({ kind: 'settings', target: { page: 'theme' } })
+      await history.settle()
       expect(runtime.service.layers.value).toEqual([
         { kind: 'settings' },
         { kind: 'settings', target: { page: 'theme' } },
@@ -24,7 +25,7 @@ describe('createNavigationService', () => {
     }
   })
 
-  it('restores snapshots on popstate and replaces the top layer in place', () => {
+  it('restores snapshots on popstate and replaces the top layer in place', async () => {
     const history = createMemoryNavigationHistory()
     const runtime = createNavigationService(history.port)
     try {
@@ -37,6 +38,7 @@ describe('createNavigationService', () => {
         { kind: 'settings', target: { page: 'colors' } },
       ])
       runtime.service.pop()
+      await history.settle()
       expect(runtime.service.layers.value).toEqual([{ kind: 'settings' }])
       expect(history.current()).toEqual([{ kind: 'settings' }])
     } finally {
@@ -44,7 +46,7 @@ describe('createNavigationService', () => {
     }
   })
 
-  it('dismisses the target surface together with every layer above it', () => {
+  it('dismisses the target surface together with every layer above it', async () => {
     const history = createMemoryNavigationHistory()
     const runtime = createNavigationService(history.port)
     try {
@@ -52,8 +54,42 @@ describe('createNavigationService', () => {
       runtime.service.push({ kind: 'agentSessions' })
       runtime.service.push({ kind: 'settings' })
       runtime.service.dismiss('panel')
+      await history.settle()
       expect(runtime.service.layers.value).toEqual([])
       expect(history.current()).toEqual([])
+    } finally {
+      runtime.dispose()
+    }
+  })
+
+  it('queues pushes behind a pending history traversal instead of racing popstate', async () => {
+    const history = createMemoryNavigationHistory()
+    const runtime = createNavigationService(history.port)
+    try {
+      runtime.service.push({ kind: 'symbolSearch', owner: 'owner-1' })
+      runtime.service.dismiss('symbolSearch')
+      runtime.service.push({ kind: 'settings' })
+      runtime.service.push({ kind: 'settings', target: { page: 'connections' } })
+
+      // 层栈立即收敛到最终目标，但历史回退未完成前后续压栈只能排队，不能提前写进旧历史项。
+      expect(runtime.service.layers.value).toEqual([
+        { kind: 'settings' },
+        { kind: 'settings', target: { page: 'connections' } },
+      ])
+      expect(history.current()).toEqual([
+        { kind: 'symbolSearch', owner: 'owner-1' },
+      ])
+
+      await history.settle()
+      expect(runtime.service.layers.value).toEqual([
+        { kind: 'settings' },
+        { kind: 'settings', target: { page: 'connections' } },
+      ])
+      expect(history.current()).toEqual([
+        { kind: 'settings' },
+        { kind: 'settings', target: { page: 'connections' } },
+      ])
+      expect(history.size()).toBe(3)
     } finally {
       runtime.dispose()
     }
@@ -63,7 +99,7 @@ describe('createNavigationService', () => {
     ['empty stack pop', () => ({ kind: 'pop' as const }), 'Cannot pop navigation layer'],
     ['missing dismiss target', () => ({ kind: 'dismiss' as const, layer: 'settings' as const }), 'not open'],
     ['empty stack replace', () => ({ kind: 'replace' as const }), 'Cannot replace the top navigation layer'],
-  ])('fails explicitly on %s', (_, action, message) => {
+  ])('fails explicitly on %s', async (_, action, message) => {
     const history = createMemoryNavigationHistory()
     const runtime = createNavigationService(history.port)
     try {
@@ -74,6 +110,7 @@ describe('createNavigationService', () => {
       } else {
         expect(() => runtime.service.replace({ kind: 'settings' })).toThrow(message)
       }
+      await history.settle()
     } finally {
       runtime.dispose()
     }
@@ -116,8 +153,7 @@ describe('createNavigationService', () => {
   it('round-trips every Navigator dialog layer with optional targets', () => {
     expect(
       parseNavigationLayers([
-        { kind: 'symbolSearch', owner: 'owner-1', mode: 'compare' },
-        { kind: 'symbolSearch', owner: 'owner-1', mode: 'compare', target: { page: 'binance' } },
+        { kind: 'symbolSearch', owner: 'owner-1' },
         { kind: 'alertScriptSelector' },
         { kind: 'alertScriptSelector', target: { page: 'scripts', item: 'script-1' } },
         { kind: 'indicatorTemplate', owner: 'owner-2' },
@@ -126,8 +162,7 @@ describe('createNavigationService', () => {
         { kind: 'drawingSettings', drawingId: 'd1', target: { page: 'style' } },
       ]),
     ).toEqual([
-      { kind: 'symbolSearch', owner: 'owner-1', mode: 'compare' },
-      { kind: 'symbolSearch', owner: 'owner-1', mode: 'compare', target: { page: 'binance' } },
+      { kind: 'symbolSearch', owner: 'owner-1' },
       { kind: 'alertScriptSelector' },
       { kind: 'alertScriptSelector', target: { page: 'scripts', item: 'script-1' } },
       { kind: 'indicatorTemplate', owner: 'owner-2' },

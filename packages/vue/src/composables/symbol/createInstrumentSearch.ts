@@ -1,8 +1,6 @@
 /**
- * 品种搜索入口：图表与工作台的警报面板共用同一套默认数据源回退。
- *
- * 调用方只在显式指定源时传 `sources`；省略时使用宿主给定的启用源，
- * 避免每个组件各自复制 `searchInstruments` 的参数拼装。
+ * 品种搜索入口：把选择器的统一请求契约转成 Core 目录查询，
+ * 未显式指定源时使用宿主给定的启用源集合。
  */
 import {
   type MarketDataContext,
@@ -21,10 +19,10 @@ export function createInstrumentSearch(
   context: MarketDataContext,
   defaultSources: () => ReadonlyArray<string>,
 ): SymbolSearchFn {
-  return async (query, limit, signal, sources) => {
+  return async (request) => {
+    const { signal, sources, ...query } = request
     const result = await searchInstruments(context.registry, {
-      keyword: query,
-      limit,
+      ...query,
       signal,
       sources: sources ?? defaultSources(),
     })

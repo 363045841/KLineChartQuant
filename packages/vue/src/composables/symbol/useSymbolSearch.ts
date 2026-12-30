@@ -1,6 +1,10 @@
-import type { InstrumentDescriptor } from '@363045841yyt/klinechart-core/market-data'
+/** 品种搜索：查询条件统一交给远端目录，前端只保留一份结果与请求状态。 */
+import type {
+  InstrumentDescriptor,
+  InstrumentSearchRequest,
+  InstrumentType,
+} from '@363045841yyt/klinechart-core/market-data'
 import {
-  computed,
   getCurrentScope,
   type MaybeRefOrGetter,
   onScopeDispose,
@@ -26,32 +30,26 @@ export type SymbolIdentity =
       params?: Readonly<Record<string, string | number | boolean>>
     }
 
+/** 一次目录搜索请求；字段语义直接复用 Core 的 InstrumentSearchRequest。 */
+export type SymbolSearchRequest = InstrumentSearchRequest & {
+  readonly signal: AbortSignal
+}
+
 export type SymbolSearchFn<T extends SearchableSymbol = SearchableSymbol> = (
-  query: string,
-  limit: number,
-  signal: AbortSignal,
-  /** 限定搜索的数据源；省略则使用调用方默认启用列表 */
-  sources?: ReadonlyArray<string>,
+  request: SymbolSearchRequest,
 ) => Promise<ReadonlyArray<T>>
 
 interface UseSymbolSearchOptions<T extends SearchableSymbol> {
   query: Ref<string>
-  symbols: MaybeRefOrGetter<ReadonlyArray<T>>
   search: MaybeRefOrGetter<SymbolSearchFn<T> | undefined>
   /** 当前选中的聚合源；all 或未传表示不过滤 */
   sourceFilter?: MaybeRefOrGetter<string | 'all' | undefined>
-  /** 未选择具体源 Tab 时的默认搜索范围；省略表示由 search 实现决定。 */
+  /** 当前选中的品种品类；省略或空数组表示全部品类 */
+  instrumentTypes?: MaybeRefOrGetter<ReadonlyArray<InstrumentType> | undefined>
+  /** 未选择具体源时的默认搜索范围；省略表示由 search 实现决定。 */
   defaultSources?: MaybeRefOrGetter<ReadonlyArray<string> | undefined>
   limit?: number
   debounceMs?: number
-}
-
-function matchesQuery(item: SearchableSymbol, query: string): boolean {
-  return (
-    item.symbol.toLowerCase().includes(query) ||
-    item.name.toLowerCase().includes(query) ||
-    item.exchange.toLowerCase().includes(query)
-  )
 }
 
 export function symbolIdentityKey(item: SymbolIdentity): string {
@@ -94,23 +92,10 @@ export function useSymbolSearch<T extends SearchableSymbol>(options: UseSymbolSe
     return filter
   }
 
-  const localResults = computed<ReadonlyArray<T>>(() => {
-    const query = options.query.value.trim().toLowerCase()
-    const source = activeSourceFilter()
-    let symbols = toValue(options.symbols)
-    if (source) symbols = symbols.filter((item) => item.source === source)
-    return query ? symbols.filter((item) => matchesQuery(item, query)) : symbols
-  })
-
-  const results = computed<ReadonlyArray<T>>(() => {
-    if (!options.query.value.trim()) return localResults.value
-    const unique = new Map<string, T>()
-    for (const item of [...localResults.value, ...remoteResults.value]) {
-      const key = symbolIdentityKey(item)
-      if (!unique.has(key)) unique.set(key, item)
-    }
-    return [...unique.values()]
-  })
+  function activeInstrumentTypes(): ReadonlyArray<InstrumentType> | undefined {
+    const types = options.instrumentTypes === undefined ? undefined : toValue(options.instrumentTypes)
+    return types && types.length > 0 ? types : undefined
+  }
 
   function scheduleSearch() {
     requestId++
@@ -118,24 +103,31 @@ export function useSymbolSearch<T extends SearchableSymbol>(options: UseSymbolSe
     if (timer !== undefined) clearTimeout(timer)
     activeController?.abort()
     activeController = undefined
-    remoteResults.value = []
     loading.value = false
     error.value = false
 
-    const query = options.query.value.trim()
     const search = toValue(options.search)
-    if (!query || !search) return
+    if (!search) {
+      remoteResults.value = []
+      return
+    }
 
-    // 选中具体源时只查该源；否则使用调用方给定的默认范围，避免向离线源发请求。
     const source = activeSourceFilter()
     const sources = source ? [source] : toValue(options.defaultSources)
+    const instrumentTypes = activeInstrumentTypes()
 
     timer = setTimeout(async () => {
       const controller = new AbortController()
       activeController = controller
       loading.value = true
       try {
-        const found = await search(query, limit, controller.signal, sources)
+        const found = await search({
+          keyword: options.query.value.trim(),
+          limit,
+          signal: controller.signal,
+          ...(sources === undefined ? {} : { sources }),
+          ...(instrumentTypes === undefined ? {} : { instrumentTypes }),
+        })
         if (currentRequest !== requestId) return
         remoteResults.value = found
       } catch {
@@ -156,6 +148,7 @@ export function useSymbolSearch<T extends SearchableSymbol>(options: UseSymbolSe
       options.query,
       () => toValue(options.search),
       () => toValue(options.sourceFilter),
+      () => toValue(options.instrumentTypes),
       () => toValue(options.defaultSources),
     ],
     scheduleSearch,
@@ -170,5 +163,5 @@ export function useSymbolSearch<T extends SearchableSymbol>(options: UseSymbolSe
     })
   }
 
-  return { results, loading, error }
+  return { results: remoteResults, loading, error }
 }

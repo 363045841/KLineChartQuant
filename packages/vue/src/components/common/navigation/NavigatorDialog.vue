@@ -5,7 +5,7 @@
     class="navigator-dialog"
     :open="open"
     :aria-label="title"
-    :width="width"
+    size="2xl"
     body="list"
     initial-focus="container"
     :draggable="false"
@@ -102,14 +102,12 @@
       closeLabel: string
       searchPlaceholder: string
       searchEmptyLabel: string
-      width?: string
       /** 外部搜索模型；省略时由 NavigatorPanel 自己维护查询。 */
       searchQuery?: string
       detailHeaderTitle?: (page: NavigatorPageDescriptor) => string
     }>(),
     {
       target: null,
-      width: 'min(94vw, 960px)',
       searchQuery: undefined,
       detailHeaderTitle: undefined,
     },

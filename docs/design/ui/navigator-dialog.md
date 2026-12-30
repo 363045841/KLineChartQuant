@@ -4,7 +4,8 @@
 
 ## 弹窗分类
 
-- **Navigator 弹窗**：需要目录页面、搜索定位或列表详情的弹窗统一使用 `NavigatorDialog`，开合、页面切换与返回统一走 NavigationService / History。当前包括设置、指标选择器、商品/比较商品搜索、警报脚本选择、新增警报、指标模板、图元设置与 Agent 会话设置等。
+- **Navigator 弹窗**：需要目录页面、搜索定位或列表详情的弹窗统一使用 `NavigatorDialog`，开合、页面切换与返回统一走 NavigationService / History。当前包括设置、指标选择器、警报脚本选择、新增警报、指标模板、图元设置与 Agent 会话设置等。
+- **品种搜索弹窗**：主品种与比较商品共用独立的 `SymbolSearchDialog`，采用单列搜索、品类 chips、聚合源筛选与结果列表，不使用 Navigator 的两栏/页面体系；仍通过 `symbolSearch` 历史层控制开合。聚合源管理入口由业务方通过操作插槽注入。
 - **原语弹窗**：单表单、确认与进度类弹窗不进入 Navigator 与 History 层，继续基于 `BaseModal` 原语实现，例如 `ParamsDialog`、`PriceAlertDialog`、`DrawingTemplateSaveDialog`、`IndicatorTemplateNameDialog`、`LayoutNameDialog`、`BatchStockDialog`、`ExportProgressDialog` 与 Provider 删除/详情确认弹窗。
 - `BaseModal` 只作为原生 dialog 底层原语；`NavigatorDialog` 与 `ModalSheet` 复用其壳层，不属于业务弹窗分类的例外。
 
@@ -25,7 +26,7 @@
 | --- | --- | --- |
 | 设置 | `settings` | 可选 `target: NavigatorTarget<SettingsPageId>`，page 为设置页，item 为设置项 |
 | 指标选择器 | `indicatorSelector` | 可选 `target: NavigatorTarget<IndicatorSelectorPage>` |
-| 商品搜索 / 比较商品 | `symbolSearch` | 必需 `owner` 与 `mode: 'symbol' \| 'compare'`，可选 `target`；`owner` 隔离实例 |
+| 商品搜索 / 比较商品 | `symbolSearch` | 仅 `owner`，用于隔离多个选择器实例；弹窗内容由 `SymbolSearchDialog` 承载 |
 | 警报脚本选择 | `alertScriptSelector` | 可选 `target` |
 | 指标模板 | `indicatorTemplate` | 必需 `owner`，可选 `target` |
 | 图元设置 | `drawingSettings` | 必需 `drawingId`，可选 `target` |

@@ -1,7 +1,7 @@
 /**
  * 统一导航契约：可返回界面层、History 快照与导航服务接口。
  *
- * 约定：History API 是唯一事实来源，组件只读取层栈并调用服务动作，不直接操作 history。
+ * 约定：NavigationService 拥有唯一层栈并串行写入 History，组件只读取层栈并调用服务动作，不直接操作 history。
  */
 import type { InjectionKey, Ref } from 'vue'
 import type { NavigatorTarget } from '@vue-src/components/common/navigation/types.js'
@@ -9,7 +9,6 @@ import type { IndicatorSelectorPage } from '@vue-src/components/indicator/types.
 import type { SettingsPageId } from '@vue-src/components/settings/types.js'
 import type { MobileMenuId } from '@vue-src/features/mobile-menu/types.js'
 import type { ScriptEditorTarget } from '@vue-src/composables/chart/scriptEditor/types.js'
-import type { SymbolSearchMode } from '@vue-src/components/symbol/types.js'
 
 /** 可返回界面层的种类与完整载荷映射；新增层只扩展这里。 */
 export interface NavigationLayerMap {
@@ -17,8 +16,8 @@ export interface NavigationLayerMap {
   settings: { readonly target?: NavigatorTarget<SettingsPageId> }
   /** 指标选择器：根层为 Navigator，target 为列表页并可选指标定位条目。 */
   indicatorSelector: { readonly target?: NavigatorTarget<IndicatorSelectorPage> }
-  /** 商品搜索弹窗；owner 隔离多个选择器实例，mode 区分主品种与比较商品。 */
-  symbolSearch: { readonly owner: string; readonly mode: SymbolSearchMode; readonly target?: NavigatorTarget }
+  /** 商品搜索弹窗；owner 隔离多个选择器实例。 */
+  symbolSearch: { readonly owner: string }
   /** 警报脚本选择弹窗；target 指向脚本页面并可定位脚本条目。 */
   alertScriptSelector: { readonly target?: NavigatorTarget }
   /** 指标模板弹窗；owner 区分工具栏与移动菜单实例。 */
@@ -73,7 +72,7 @@ export interface NavigationHistoryPort {
   subscribe(listener: (layers: readonly NavigationLayer[] | null) => void): () => void
 }
 
-/** 统一导航服务：唯一拥有层栈和 History API 的入口。 */
+/** 统一导航服务：唯一拥有层栈并串行同步 History 的入口。 */
 export interface NavigationService {
   /** 当前层栈只读快照，顺序从底层到顶层。 */
   readonly layers: Readonly<Ref<readonly NavigationLayer[]>>

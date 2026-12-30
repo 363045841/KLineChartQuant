@@ -43,97 +43,51 @@
       </span>
     </button>
     </BaseTooltip>
-    <NavigatorDialog
-      class="symbol-search-dialog"
+    <SymbolSearchDialog
+      v-model:query="picker.searchQuery"
+      v-model:active-source="picker.activeSourceTab"
+      v-model:active-category="picker.activeCategory"
       :open="picker.showPopup"
-      :groups="picker.navigatorGroups"
-      :target="picker.navigatorTarget"
-      default-page="all"
-      title="搜索"
-      back-label="返回"
-      close-label="关闭"
-      search-placeholder="搜索代码或名称…"
-      search-empty-label="未找到匹配的商品"
-      :search-query="picker.searchQuery"
-      @update:search-query="picker.searchQuery = $event"
-      @select="handleNavigatorSelect"
-      @back="picker.back"
+      :results="picker.results"
+      :sources="picker.sourceTabs"
+      :loading="picker.loading"
+      :error="picker.error"
+      :selected-keys="selectedKeys"
+      @select="selectSymbol"
       @close="picker.closePopup"
     >
-      <template #detail>
-        <div v-if="showManageSources" class="symbol-search-detail__toolbar">
-          <AggregationSourceButton @click="openSourcesFromDialog" />
-        </div>
-<div
-          class="symbol-list"
-          role="listbox"
-          aria-label="商品列表"
-          @pointerover="onPointerOver"
-          @pointerleave="hide"
-          @focusin="onFocusIn"
-          @focusout="hide"
-        >
-          <SlidingHighlight ref="highlight" class="symbol-list__highlight" />
-          <div v-if="picker.loading" class="symbol-list__empty">
-            <LoadingSpinner :size="32" class="symbol-list__spinner" />
-            <span>正在搜索</span>
-          </div>
-          <SymbolSearchEmpty
-            v-else-if="picker.results.length === 0"
-            :error="picker.error"
-            empty-class="symbol-list__empty"
-          />
-          <div
-            v-for="item in picker.results"
-            :key="symbolIdentityKey(item)"
-            class="symbol-list__item"
-            :class="{ 'is-active': symbolIdentityKey(item) === selectedKey }"
-            role="option"
-            :aria-selected="symbolIdentityKey(item) === selectedKey"
-          >
-            <button type="button" class="symbol-list__select" @click="selectSymbol(item)">
-              <span class="symbol-list__lead">
-                <SymbolAvatar :symbol="item" size="md" />
-                <span class="list-text">
-                  <span class="symbol-list__code">{{ item.symbol }}</span>
-                  <span class="symbol-list__desc">{{ item.name }}</span>
-                </span>
-              </span>
-              <BaseChip v-if="formatSymbolMeta(item)" mono>{{ formatSymbolMeta(item) }}</BaseChip>
-            </button>
-            <BaseTooltip
-              v-if="showWatchlistAction && !watchlistKeys.has(symbolIdentityKey(item))"
-              content="添加自选"
-              placement="left"
-            >
-              <BaseIconButton
-                :label="`添加自选 ${item.symbol}`"
-                @click.stop="emit('addWatchlist', item)"
-              >
-                <IconTablerPlus aria-hidden="true" />
-              </BaseIconButton>
-            </BaseTooltip>
-          </div>
-        </div>
+      <template v-if="showManageSources" #actions>
+        <AggregationSourceButton @click="openSourcesFromDialog" />
       </template>
-    </NavigatorDialog>
+      <template #item-trailing="{ item }">
+        <span class="symbol-selector__trailing">
+          <BaseChip v-if="formatSymbolMeta(item)" mono>{{ formatSymbolMeta(item) }}</BaseChip>
+          <BaseTooltip
+            v-if="showWatchlistAction && !watchlistKeys.has(symbolIdentityKey(item))"
+            content="添加自选"
+            placement="left"
+          >
+            <BaseIconButton
+              :label="`添加自选 ${item.symbol}`"
+              @click.stop="emit('addWatchlist', item)"
+            >
+              <IconTablerPlus aria-hidden="true" />
+            </BaseIconButton>
+          </BaseTooltip>
+        </span>
+      </template>
+    </SymbolSearchDialog>
   </div>
 </template>
 
 <script setup lang="ts">
   import '@vue-src/components/common/menu/control-button.css'
-  import './symbol-list.css'
-  import '@vue-src/components/common/list-text.css'
 
   import BaseChip from '@vue-src/components/common/BaseChip.vue'
   import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
-  import NavigatorDialog from '@vue-src/components/common/navigation/NavigatorDialog.vue'
-  import type { NavigatorTarget } from '@vue-src/components/common/navigation/types.js'
-  import AggregationSourceButton from './AggregationSourceButton.vue'
   import LoadingSpinner from '@vue-src/components/common/feedback/LoadingSpinner.vue'
   import SelectionField from '@vue-src/components/common/form/SelectionField.vue'
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
-  import SlidingHighlight from '@vue-src/components/common/SlidingHighlight.vue'
   import type { AggregationSourceDefinition } from '@vue-src/composables/market/useAggregationSources.js'
   import { formatSymbolMeta } from '@vue-src/composables/symbol/symbolSpec.js'
   import {
@@ -142,14 +96,13 @@
     symbolIdentityKey,
   } from '@vue-src/composables/symbol/useSymbolSearch.js'
   import { useSymbolSourcePickerFromProps } from '@vue-src/composables/symbol/useSymbolSourcePicker.js'
-  import { useSlidingHighlight } from '@vue-src/composables/ui/useSlidingHighlight.js'
   import {
     IconAlertTriangle as IconTablerAlertTriangle,
     IconPlus as IconTablerPlus,
   } from '@vue-src/icons/index.js'
-  import { computed, ref, watch } from 'vue'
-  import SymbolAvatar from './logo/SymbolAvatar.vue'
-  import SymbolSearchEmpty from './SymbolSearchEmpty.vue'
+  import { computed, watch } from 'vue'
+  import AggregationSourceButton from './AggregationSourceButton.vue'
+  import SymbolSearchDialog from './SymbolSearchDialog.vue'
 
   export type SymbolItem = SearchableSymbol
 
@@ -167,7 +120,7 @@
       errorMessage?: string
       /** chip 用于工具栏；field 用于表单里的通栏入口。 */
       variant?: 'chip' | 'field'
-      /** 已注册数据源，用于 Tabs 展示名 */
+      /** 已注册数据源，用于筛选聚合源 */
       aggregationSources?: ReadonlyArray<AggregationSourceDefinition>
       /** 已启用的搜索源名称 */
       enabledSourceNames?: ReadonlySet<string>
@@ -194,15 +147,13 @@
     (e: 'manageSources'): void
   }>()
 
-  const picker = useSymbolSourcePickerFromProps<SymbolItem>(props, 'symbol')
-
-  const highlight = ref<InstanceType<typeof SlidingHighlight> | null>(null)
-  const { onPointerOver, onFocusIn, hide } = useSlidingHighlight(highlight, (target) =>
-    target.closest<HTMLElement>('.symbol-list__item'),
-  )
+  const picker = useSymbolSourcePickerFromProps<SymbolItem>(props)
 
   const selectedKey = computed(() =>
     props.selectedItem ? symbolIdentityKey(props.selectedItem) : undefined,
+  )
+  const selectedKeys = computed(() =>
+    new Set(selectedKey.value === undefined ? [] : [selectedKey.value]),
   )
 
   const currentSymbol = computed<SymbolItem | undefined>(() => {
@@ -221,11 +172,6 @@
   })
 
   const errorTagText = computed(() => props.errorMessage?.trim() || '加载失败')
-
-  /** Navigator 搜索命中商品时直接选择，页面点击则进入对应来源列表。 */
-  function handleNavigatorSelect(target: NavigatorTarget): void {
-    picker.handleNavigatorSelect(target, selectSymbol)
-  }
 
   /** 退出搜索后把焦点与操作交给行情设置。 */
   function openSourcesFromDialog(): void {
@@ -270,53 +216,11 @@
     letter-spacing: 0.01em;
   }
 
-  .symbol-list__item {
-    /* 文字压在滑动高亮块之上；悬停底色由块统一提供。 */
-    position: relative;
-    z-index: 1;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin: 0;
-    border-bottom: 1px solid var(--klc-color-ui-border);
-    flex-shrink: 0;
-  }
-
-  /* 通栏行上下紧邻，高亮块保持直角贴边。 */
-  .symbol-list__highlight {
-    --sliding-highlight-radius: 0;
-  }
-
-  /* 当前品种是常驻选中态，与瞬时悬停分开取色。 */
-  .symbol-list__item.is-active {
-    background: var(--klc-color-ui-selected);
-  }
-
-  .symbol-list__select {
-    min-width: 0;
-    flex: 1 1 auto;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--klc-space-8, 8px);
-    padding-block: var(--klc-space-10, 10px);
-    border: 0;
-    background: transparent;
-    color: var(--klc-color-ui-text);
-    cursor: pointer;
-    font: inherit;
-    text-align: left;
-  }
-
-  .symbol-list__lead {
-    min-width: 0;
+  .symbol-selector__trailing {
     display: inline-flex;
     align-items: center;
-    gap: var(--klc-space-10, 10px);
-  }
-
-  .symbol-list__item:last-child {
-    border-bottom: 0;
+    gap: var(--klc-space-4);
+    flex: 0 0 auto;
   }
 
   @media (max-width: 768px), (max-height: 640px) {

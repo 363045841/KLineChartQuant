@@ -1,10 +1,11 @@
-/** 商品选择器：chip 与 field 共享同一选择会话，弹层走 NavigatorDialog 与历史层。 */
+/** 商品选择器：chip 与 field 共享同一选择会话，弹层复用专用商品搜索弹窗。 */
 import type { InstrumentDescriptor } from '@363045841yyt/klinechart-core/market-data'
 import { createMarketDataHost } from '@363045841yyt/klinechart-core/market-data'
-import NavigatorDialog from '@vue-src/components/common/navigation/NavigatorDialog.vue'
-import type { NavigatorGroup } from '@vue-src/components/common/navigation/types.js'
 import SymbolSelector from '@vue-src/components/symbol/SymbolSelector.vue'
 import { MARKET_DATA_CONTEXT_KEY } from '@vue-src/composables/market/useMarketDataContext.js'
+import { NAVIGATION_SERVICE } from '@vue-src/features/navigation/index.js'
+import { createMemoryNavigationHistory } from '@vue-src/features/navigation/__tests__/memoryHistory.js'
+import { createNavigationService } from '@vue-src/features/navigation/impl/createNavigationService.js'
 import { mount } from '@vue/test-utils'
 import { expect, it, onTestFinished } from 'vitest'
 
@@ -27,11 +28,21 @@ const BaseTooltipStub = {
   template: '<span class="tooltip-stub"><slot /></span>',
 }
 
-/** 只观察传给 NavigatorDialog 的 open/groups/target，不渲染 Teleport。 */
-const NavigatorDialogStub = {
-  name: 'NavigatorDialog',
-  props: ['open', 'groups', 'target', 'defaultPage', 'title'],
-  template: '<div />',
+/** 只观察传给专用搜索弹窗的契约，不渲染 BaseModal/Teleport。 */
+const SymbolSearchDialogStub = {
+  name: 'SymbolSearchDialog',
+  props: [
+    'open',
+    'query',
+    'activeSource',
+    'activeCategory',
+    'results',
+    'sources',
+    'loading',
+    'error',
+    'selectedKeys',
+  ],
+  template: '<div v-if="open" class="search-dialog-stub"><slot name="actions" /></div>',
 }
 
 function mountSelector(
@@ -45,7 +56,10 @@ function mountSelector(
 ) {
   const market = createMarketDataHost()
   onTestFinished(() => market.dispose())
-  return mount(SymbolSelector, {
+  const history = createMemoryNavigationHistory()
+  const runtime = createNavigationService(history.port)
+  onTestFinished(() => runtime.dispose())
+  const wrapper = mount(SymbolSelector, {
     props: {
       symbol: options.symbol ?? BTC.symbol,
       symbols: options.symbols ?? [BTC],
@@ -54,14 +68,18 @@ function mountSelector(
       loading: options.loading ?? false,
     },
     global: {
-      provide: { [MARKET_DATA_CONTEXT_KEY]: market },
-      stubs: { BaseTooltip: BaseTooltipStub, NavigatorDialog: NavigatorDialogStub },
+      provide: {
+        [MARKET_DATA_CONTEXT_KEY]: market,
+        [NAVIGATION_SERVICE]: runtime.service,
+      },
+      stubs: { BaseTooltip: BaseTooltipStub, SymbolSearchDialog: SymbolSearchDialogStub },
     },
   })
+  return { wrapper, history }
 }
 
 it('keeps the compact chip with its tooltip by default', () => {
-  const wrapper = mountSelector()
+  const { wrapper } = mountSelector()
 
   expect(wrapper.find('.symbol-chip').exists()).toBe(true)
   expect(wrapper.find('.tooltip-stub').exists()).toBe(true)
@@ -70,7 +88,7 @@ it('keeps the compact chip with its tooltip by default', () => {
 })
 
 it('renders the current value as a full-width field without a tooltip', () => {
-  const wrapper = mountSelector({ variant: 'field' })
+  const { wrapper } = mountSelector({ variant: 'field' })
 
   expect(wrapper.find('.selection-field').exists()).toBe(true)
   expect(wrapper.find('.tooltip-stub').exists()).toBe(false)
@@ -79,21 +97,25 @@ it('renders the current value as a full-width field without a tooltip', () => {
 })
 
 it('shows the field placeholder when there is no symbol', () => {
-  const wrapper = mountSelector({ variant: 'field', symbol: '', symbols: [] })
+  const { wrapper } = mountSelector({ variant: 'field', symbol: '', symbols: [] })
 
   const field = wrapper.get('.selection-field')
   expect(field.text()).toContain('选择品种')
   expect(field.classes()).toContain('is-empty')
 })
 
-it('opens the picker through history and projects sources into Navigator groups', async () => {
-  const wrapper = mountSelector({ variant: 'field', loading: true })
+it('opens the dedicated search dialog through history and manages sources from its action slot', async () => {
+  const { wrapper, history } = mountSelector({ variant: 'field', loading: true })
   expect(wrapper.find('.symbol-selector__spinner').exists()).toBe(true)
 
   await wrapper.get('.selection-field').trigger('click')
-  const dialog = wrapper.getComponent(NavigatorDialog)
+  const dialog = wrapper.getComponent(SymbolSearchDialogStub)
   expect(dialog.props('open')).toBe(true)
-  expect(dialog.props('title')).toBe('搜索')
-  const groups = dialog.props('groups') as readonly NavigatorGroup[]
-  expect(groups[0]?.pages.map((page) => page.id)).toContain('all')
+  expect(dialog.props('activeCategory')).toBe('all')
+  expect(dialog.props('query')).toBe('')
+
+  await wrapper.get('.source-button').trigger('click')
+  expect(wrapper.emitted('manageSources')).toHaveLength(1)
+  await history.settle()
+  expect(dialog.props('open')).toBe(false)
 })

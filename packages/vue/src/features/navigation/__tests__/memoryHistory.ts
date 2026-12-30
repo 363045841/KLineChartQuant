@@ -1,4 +1,4 @@
-/** 测试用内存历史端口：模拟浏览器 history.state 与 popstate 的同步语义。 */
+/** 测试用内存历史端口：模拟浏览器 history.state 与异步 popstate 的真实完成时序。 */
 import type { NavigationHistoryPort, NavigationLayer } from '../types.js'
 
 /** 内存历史端口与当前快照读取。 */
@@ -8,10 +8,12 @@ export interface MemoryNavigationHistory {
   current(): readonly NavigationLayer[] | null
   /** 历史记录条数，初始有一条空记录。 */
   size(): number
+  /** 等待所有已排队的异步历史遍历完成。 */
+  settle(): Promise<void>
 }
 
 /**
- * 创建与浏览器语义一致的同步历史端口。
+ * 创建与浏览器语义一致的内存历史端口：push/replace 同步生效，go 作为后续微任务遍历。
  * @param initial 初始 history.state 中的层栈；省略表示没有本服务数据。
  * @returns 可供导航服务使用的端口与诊断方法。
  */
@@ -20,6 +22,7 @@ export function createMemoryNavigationHistory(
 ): MemoryNavigationHistory {
   const entries: Array<readonly NavigationLayer[] | null> = [initial]
   let index = 0
+  let pendingTraversals = 0
   const listeners = new Set<(layers: readonly NavigationLayer[] | null) => void>()
 
   const emit = (): void => {
@@ -38,10 +41,14 @@ export function createMemoryNavigationHistory(
       entries[index] = [...layers]
     },
     go(delta) {
-      const next = index + delta
-      if (next < 0 || next >= entries.length) return
-      index = next
-      emit()
+      pendingTraversals += 1
+      queueMicrotask(() => {
+        pendingTraversals -= 1
+        const next = index + delta
+        if (next < 0 || next >= entries.length) return
+        index = next
+        emit()
+      })
     },
     subscribe(listener) {
       listeners.add(listener)
@@ -53,5 +60,8 @@ export function createMemoryNavigationHistory(
     port,
     current: () => entries[index] ?? null,
     size: () => entries.length,
+    async settle() {
+      while (pendingTraversals > 0) await Promise.resolve()
+    },
   }
 }

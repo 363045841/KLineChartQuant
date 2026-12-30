@@ -130,7 +130,7 @@
       draggable?: boolean
       title?: string
       /** 尺寸预设；显式 width 优先。 */
-      size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl'
+      size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl'
       /** 显式宽度：fit-content 或超宽弹窗使用，默认 min(92vw, 400px)。 */
       width?: string
       /** 内容自适应宽度时的下限，仍受视口可用宽度约束。 */
@@ -202,6 +202,7 @@
     md: 'min(92vw, 560px)',
     lg: 'min(92vw, 640px)',
     xl: 'min(92vw, 780px)',
+    '2xl': 'min(94vw, 960px)',
   } as const
   const resolvedWidth = computed(
     () => props.width || (props.size ? SIZE_WIDTHS[props.size] : 'min(92vw, 400px)'),
@@ -375,9 +376,12 @@
 
   /* 内容在圆角内裁剪；dialog 自身仍保持 visible，供内部弹层越过内容边界。 */
   .base-modal__surface {
+    box-sizing: border-box;
     display: flex;
     flex: 1;
     flex-direction: column;
+    width: 100%;
+    min-width: 0;
     min-height: 0;
     overflow: hidden;
     border-radius: inherit;
