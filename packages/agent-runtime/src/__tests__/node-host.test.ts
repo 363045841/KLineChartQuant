@@ -7,6 +7,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
+import { createNodePiImages } from '@earendil-works/pi-durable/images/pi-images/node'
 import { describe, expect, it } from 'vitest'
 
 import {
@@ -28,6 +29,12 @@ async function withTempDir(run: (directory: string) => Promise<void>): Promise<v
   } finally {
     await rm(directory, { recursive: true, force: true })
   }
+}
+
+/** 以不额外起线程的 Pi 图片处理器启动测试宿主。 */
+async function startHost(directory: string): Promise<NodeAgentHost> {
+  const imageProcessor = await createNodePiImages({ worker: false })
+  return startNodeAgentHost({ dataDir: directory, imageProcessor })
 }
 
 /** 接入一个测试页面，按顺序把每次应答交给对应的调用。 */
@@ -71,7 +78,7 @@ describe('createFileAgentSettingsStorage', () => {
 describe('startNodeAgentHost', () => {
   it('keeps the settings document across restarts', async () => {
     await withTempDir(async (directory) => {
-      const first = await startNodeAgentHost({ dataDir: directory })
+      const first = await startHost(directory)
       try {
         const page = attachPage(first)
         await page.ask({
@@ -92,7 +99,7 @@ describe('startNodeAgentHost', () => {
         await first.close()
       }
 
-      const second = await startNodeAgentHost({ dataDir: directory })
+      const second = await startHost(directory)
       try {
         const page = attachPage(second)
         const response = await page.ask({

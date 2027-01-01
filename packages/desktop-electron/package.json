@@ -23,6 +23,8 @@
     "@363045841yyt/klinechart-core": "workspace:*"
   },
   "devDependencies": {
+    "@earendil-works/pi-durable": "^1.12.0",
+    "@earendil-works/pi-images": "^0.1.1",
     "@vitejs/plugin-vue": "^6.1.1",
     "@vue/test-utils": "^2.6.0",
     "electron": "^45.8.1",

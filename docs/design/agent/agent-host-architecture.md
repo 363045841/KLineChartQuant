@@ -30,7 +30,7 @@ SharedWorker 或 DedicatedWorker（每个 origin / 页面一个）
 | Provider 配置、模型集合、凭据、工具启用、搜索来源 | 宿主持久化（浏览器 IndexedDB / Node 文件） | 只能有一个事实来源；worker 内没有 localStorage |
 | 图表上下文、图表工具执行 | 页面 | 依赖 Core 的 `ChartAgentController` |
 | 提问卡片渲染与作答 | 页面 | 属于界面；宿主只等待一次应答 |
-| 图片处理器注入 | 宿主启动 | Node 宿主使用 Pi 的 Node 图片处理器（工作线程），浏览器 Worker 使用同源加载的 Pi WASM 处理器；适配逻辑与模型限制共用同一份 Pi `fitImages` |
+| 图片处理器注入 | 宿主启动 | 两个宿主都必须由入口注入 Pi WASM 图片处理器：浏览器 Worker 按同源 URL 加载，Node / Electron 主进程按构建资产路径读取并编译；适配逻辑与模型限制共用同一份 Pi `fitImages` |
 
 运行请求携带发起页的 `clientId` 与图表工具描述（名称、说明、参数 Schema、副作用）。宿主组装计划时只使用这份描述；模型调用图表工具时经 `tools.execute` 回到发起页执行，参数与结果原样过线。工具不可用（页面解绑、未声明）返回 `TARGET_LOST` / `TOOL_NOT_ALLOWED`，plan 模式写入由宿主 `withModeGate` 返回 `PLAN_MODE_READ_ONLY`，不把请求发给页面。
 

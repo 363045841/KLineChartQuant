@@ -36,6 +36,9 @@
       "@363045841yyt/klinechart-agent-runtime/browser-host": [
         "./packages/agent-runtime/src/browser-host.ts"
       ],
+      "@363045841yyt/klinechart-agent-runtime/node-host": [
+        "./packages/agent-runtime/src/node-host.ts"
+      ],
       "@363045841yyt/klinechart-agent-runtime/testing": [
         "./packages/agent-runtime/src/testing/index.ts"
       ],
