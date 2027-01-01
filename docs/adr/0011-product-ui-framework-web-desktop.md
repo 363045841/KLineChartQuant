@@ -4,6 +4,7 @@
 - Date: 2026-10-09
 - Deciders: tseka
 - Source: v1.1 ADR-003、ADR-011
+- 注：Mobile 宿主前提（Expo + React Native）已由 [ADR 0010](./0010-mobile-android-webview-shell.md) 取代；Web 与 Desktop 保持 Vue 的决策不变。
 
 ## Context
 

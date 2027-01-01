@@ -3,7 +3,7 @@
 - **Version**: 3.0 (Leaf Green Lockup Standard)
 - **Date**: 2026-12-02
 - **Brand Architecture**: Standalone Open-Source Brand (`KLineChartQuant` / `KCQ`); Endorsed Commercial Workbench (`KLineChartQuant by Nebutra` outside workspace chrome)
-- **Scope**: Unified brand identity governing both upstream core (`363045841/KLineChartQuant`: core tokens, Vue/React/Angular components, chart/screenshot watermarks, Electron desktop app, Expo mobile app, README/docs) and Nebutra hosted product (`kcq.nebutra.com`: `apps/kcq`, `apps/kcq-docs`, landing, OG cards, boot shell).
+- **Scope**: Unified brand identity governing both upstream core (`363045841/KLineChartQuant`: core tokens, Vue/React/Angular components, chart/screenshot watermarks, Electron desktop app, Android mobile app, README/docs) and Nebutra hosted product (`kcq.nebutra.com`: `apps/kcq`, `apps/kcq-docs`, landing, OG cards, boot shell).
 
 ---
 
