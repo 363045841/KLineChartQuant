@@ -166,6 +166,11 @@
   import type { ImageContent, ProviderSnapshot } from '../agent-contracts.js'
   import { type AgentLocale, getAgentCopy } from '../agent-copy/index.js'
   import { providerModelPoolGroups } from '../browser-agent/provider-settings/impl/providerModelPool.js'
+  import {
+    isProviderEnabled,
+    resolveModelInputModalities,
+    resolveModelPreference,
+  } from '../agent-contracts.js'
   import { AGENT_IMAGE_ACCEPT } from '../image-draft/types.js'
   import { imageContentUrl } from '../image-utils.js'
 
@@ -197,20 +202,15 @@
   /** 快照就绪前模型列表还在拉取；派生自同一次 props，不再单独传一个 loading 标志。 */
   const modelsLoading = computed(() => props.snapshot === null)
   const selectedModelSelection = computed(() => props.snapshot?.selectedModel ?? null)
-  const selectedProvider = computed(() => {
-    const selection = selectedModelSelection.value
-    if (!selection) return null
-    return (
-      props.snapshot?.providers.find((provider) => provider.id === selection.providerId) ?? null
-    )
-  })
-  const selectedModel = computed(() => {
-    const selection = selectedModelSelection.value
-    if (!selection) return null
-    return selectedProvider.value?.models.find((model) => model.id === selection.modelId) ?? null
-  })
+  const resolvedSelection = computed(() =>
+    resolveModelPreference(props.snapshot?.providers ?? [], selectedModelSelection.value),
+  )
+  const selectedModel = computed(() => resolvedSelection.value?.model ?? null)
   const hasConfiguredProvider = computed(
-    () => props.snapshot?.providers.some((provider) => provider.credentialPresent) ?? false,
+    () =>
+      props.snapshot?.providers.some(
+        (provider) => isProviderEnabled(provider) && provider.credentialPresent,
+      ) ?? false,
   )
   const modelGroups = computed<DropMenuGroup[]>(() =>
     providerModelPoolGroups(props.snapshot, selectedModelSelection.value),

@@ -186,6 +186,10 @@ export class FakeAgentBridge implements AgentClient {
     return unsupportedProviderCommand('deleteProvider')
   }
 
+  setProviderEnabled(): Promise<ProviderSnapshot> {
+    return unsupportedProviderCommand('setProviderEnabled')
+  }
+
   saveConnection(): Promise<ProviderSnapshot> {
     return unsupportedProviderCommand('saveConnection')
   }

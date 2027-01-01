@@ -13,7 +13,7 @@ export function useProviderDetail(
   store: AgentProviderSettingsStore,
   provider: () => ProviderView,
   copy: () => AgentCopy,
-  onDeleted: () => void,
+  onLeave: () => void,
 ) {
   const {
     draft,
@@ -65,6 +65,14 @@ export function useProviderDetail(
     void store.setModelEnabled(provider().id, model.id, enabled)
   }
 
+  /** 停用当前提供商，成功后回到概览。 */
+  async function disableProvider(): Promise<void> {
+    store.clearError('provider')
+    const disabled = await store.setProviderEnabled(provider().id, false)
+    if (!disabled) return
+    onLeave()
+  }
+
   /** 打开删除确认弹窗。 */
   function openDelete(): void {
     store.clearError('provider')
@@ -83,7 +91,7 @@ export function useProviderDetail(
     const removed = await store.deleteProvider(provider().id)
     if (!removed) return
     deleteOpen.value = false
-    onDeleted()
+    onLeave()
   }
 
   /** 响应删除弹窗的受控更新。 */
@@ -106,6 +114,7 @@ export function useProviderDetail(
     discardConnection,
     refreshModels,
     toggleModel,
+    disableProvider,
     openDelete,
     closeDelete,
     confirmDelete,

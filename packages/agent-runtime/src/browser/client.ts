@@ -331,6 +331,8 @@ export function createAgentHostClient(options: AgentHostClientOptions): AgentHos
     createProvider: (name: string, connection: ProviderConnectionDraftInput) =>
       call('provider.create', { name, connection }),
     deleteProvider: (providerId: string) => call('provider.delete', { providerId }),
+    setProviderEnabled: (providerId: string, enabled: boolean) =>
+      call('provider.setEnabled', { providerId, enabled }),
     saveConnection: (input: ProviderConnectionInput) => call('provider.connection.save', input),
     refreshModels: (providerId: string) => call('provider.models.refresh', { providerId }),
     setModelEnabled: (providerId: string, modelId: string, enabled: boolean) =>

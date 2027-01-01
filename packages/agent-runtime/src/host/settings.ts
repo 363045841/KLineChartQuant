@@ -2,6 +2,7 @@
  * Agent 设置契约：宿主文档模型与唯一写入端口。
  *
  * 实现（校验与投影）在 `impl/agent-settings`，本文件不依赖它。
+ * 文档只保存源事实与用户偏好；有效模型、标题模型与可用性由契约派生函数计算。
  */
 import type {
   ProviderApiProtocol,
@@ -18,16 +19,18 @@ export interface AgentProviderConnection {
   protocol: ProviderApiProtocol
 }
 
-/** 一个已保存的 Provider；所有 Provider 同时可用，不存在激活标记。 */
+/** 一个已保存的 Provider；停用只隐藏，不删除配置。 */
 export interface AgentProvider {
   id: string
   name: string
   apiKey: string
   connectionRevision: number
   connection?: AgentProviderConnection
+  /** 用户显式停用的 Provider；停用后其模型不进入任何可选池。 */
+  disabled: boolean
   /** 已发现的全部模型；目录同步时由宿主校验并固化。 */
   models: ProviderModelView[]
-  /** 用户显式停用的模型 id；可用模型为 models 与它的差集。 */
+  /** 用户显式停用的模型 id 偏好；不要求对应模型当前仍存在。 */
   disabledModelIds: string[]
 }
 
@@ -37,10 +40,10 @@ export interface AgentSettingsDocument {
   /** 每次写入递增；跨线程快照用它丢弃过期应答。 */
   revision: number
   providers: AgentProvider[]
-  /** 全局选中的模型；由 providerId + modelId 唯一标识。 */
-  selectedModel?: ProviderModelSelection
-  /** 会话标题总结模型；始终是显式选择，不存在隐式默认。 */
-  titleModel: TitleModelSelection
+  /** 用户上次选择的模型偏好；不可用时由派生层忽略。 */
+  modelPreference?: ProviderModelSelection
+  /** 会话标题总结模型偏好；固定目标不可用时有效值回退为跟随运行模型。 */
+  titleModelPreference: TitleModelSelection
   disabledTools: string[]
   /** 网络搜索来源选择：任意可用提供商或指定某个提供商。 */
   webSearchSelection: WebSearchSelection

@@ -5,8 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   AgentRuntimeError,
   createOpenAiCompatibleRuntimeSupport,
-  InMemoryProviderCredentialStore,
-  InMemoryProviderSettingsStore,
+  InMemoryProviderRuntimeSettingsStore,
   normalizeProviderBaseUrl,
   type OpenAiCompatibleProviderSettings,
   type OpenAiCompatibleRuntimeOptions,
@@ -30,11 +29,10 @@ function json(value: unknown, status = 200, headers?: HeadersInit): Response {
   })
 }
 
-/** 构造一组空的 Provider 存储。 */
+/** 构造一组空的运行时设置与凭据存储。 */
 function configuredStores() {
   return {
-    credentials: new InMemoryProviderCredentialStore(),
-    settings: new InMemoryProviderSettingsStore(),
+    store: new InMemoryProviderRuntimeSettingsStore(),
   }
 }
 
@@ -48,10 +46,9 @@ function providerFetch(): typeof globalThis.fetch {
   })
 }
 
-/** 写入一份已验证通过的 Provider 设置。 */
+/** 写入一份已验证通过的运行时设置与凭据。 */
 async function configure(
-  credentials: InMemoryProviderCredentialStore,
-  settings: InMemoryProviderSettingsStore,
+  store: InMemoryProviderRuntimeSettingsStore,
   overrides: { protocol?: ProviderApiProtocol; headers?: Record<string, string> } = {},
 ): Promise<OpenAiCompatibleProviderSettings> {
   const value: OpenAiCompatibleProviderSettings = {
@@ -65,8 +62,7 @@ async function configure(
     inputModalities: ['text'],
     protocol: overrides.protocol ?? 'openai-completions',
   }
-  await credentials.write(secret)
-  await settings.write(value)
+  await store.write({ apiKey: secret, settings: value })
   return value
 }
 
@@ -122,13 +118,11 @@ function hangingFetch(): FetchFunction {
 
 /** 构造运行时支持对象，默认使用浏览器环境与 `/models` 桩。 */
 function createSupport(
-  credentials: InMemoryProviderCredentialStore,
-  settings: InMemoryProviderSettingsStore,
+  store: InMemoryProviderRuntimeSettingsStore,
   overrides: Partial<OpenAiCompatibleRuntimeOptions> = {},
 ) {
   return createOpenAiCompatibleRuntimeSupport({
-    credentials,
-    settings,
+    runtimeSettings: store,
     runtime: 'browser',
     fetch: providerFetch(),
     ...overrides,
@@ -144,9 +138,9 @@ async function streamFetchFor(
     diagnostics?: (diagnostic: ProviderDiagnostic) => void
   } = {},
 ) {
-  const { credentials, settings } = configuredStores()
-  await configure(credentials, settings, { headers: options.headers })
-  const support = createSupport(credentials, settings, {
+  const { store } = configuredStores()
+  await configure(store, { headers: options.headers })
+  const support = createSupport(store, {
     runtime,
     fetch,
     ...(options.diagnostics === undefined ? {} : { diagnostics: options.diagnostics }),
@@ -401,9 +395,9 @@ describe('OpenAI-compatible Provider HTTP failures', () => {
 
 describe('OpenAI-compatible runtime support', () => {
   it('keeps volatile context out of the system prompt', async () => {
-    const { credentials, settings } = configuredStores()
-    await configure(credentials, settings)
-    const support = createSupport(credentials, settings, {
+    const { store } = configuredStores()
+    await configure(store)
+    const support = createSupport(store, {
       now: () => Date.UTC(2026, 10, 17, 1, 0, 0),
       tools: () => [tool('chart.read', 'read')],
     })
@@ -424,18 +418,17 @@ describe('OpenAI-compatible runtime support', () => {
   })
 
   it('rejects runs before network access when settings are not verified', async () => {
-    const { credentials, settings } = configuredStores()
-    await credentials.write(secret)
-    const support = createSupport(credentials, settings)
+    const { store } = configuredStores()
+    const support = createSupport(store)
     await expect(support.createPlan({ sessionId: '1', mode: 'plan' })).rejects.toMatchObject({
       code: 'PROVIDER_NOT_CONFIGURED',
     })
   })
 
   it('keeps tools and the system prompt identical across plan and build while carrying the run mode', async () => {
-    const { credentials, settings } = configuredStores()
-    await configure(credentials, settings)
-    const support = createSupport(credentials, settings, {
+    const { store } = configuredStores()
+    await configure(store)
+    const support = createSupport(store, {
       tools: () => [tool('chart.read', 'read'), tool('chart.write', 'write')],
     })
     const planMode = await support.createPlan({ sessionId: '1', mode: 'plan' })
@@ -449,9 +442,8 @@ describe('OpenAI-compatible runtime support', () => {
   })
 
   it('completes non-conversation text with an explicit model and credentials', async () => {
-    const { credentials } = configuredStores()
-    const settings = new InMemoryProviderSettingsStore()
-    const configured = await configure(credentials, settings)
+    const { store } = configuredStores()
+    const configured = await configure(store)
     const stream = [
       'data: {"id":"chatcmpl-1","object":"chat.completion.chunk","created":1,"model":"frontier-fast","choices":[{"index":0,"delta":{"role":"assistant","content":"Bitcoin trend"},"finish_reason":null}]}',
       'data: {"id":"chatcmpl-1","object":"chat.completion.chunk","created":1,"model":"frontier-fast","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}',
@@ -464,7 +456,7 @@ describe('OpenAI-compatible runtime support', () => {
           headers: { 'content-type': 'text/event-stream' },
         }),
     )
-    const support = createSupport(credentials, settings, { fetch })
+    const support = createSupport(store, { fetch })
     const text = await support.completeText({
       settings: configured,
       apiKey: secret,
@@ -486,38 +478,39 @@ describe('OpenAI-compatible runtime support', () => {
   })
 
   it('discovers models from the Provider catalog', async () => {
-    const { credentials, settings } = configuredStores()
-    const support = createSupport(credentials, settings)
-    await credentials.write(secret)
+    const { store } = configuredStores()
+    const support = createSupport(store)
     const catalog = await support.catalog.listModels({ baseUrl, apiKey: secret })
     expect(catalog.map((model) => model.id)).toEqual(['frontier-fast'])
   })
 
   it('propagates declared image input into the runtime model plan', async () => {
-    const { credentials, settings } = configuredStores()
-    const support = createSupport(credentials, settings)
-    await credentials.write(secret)
-    await settings.write({
-      baseUrl,
-      headers: {},
-      modelId: 'vision',
-      modelName: 'Vision',
-      maxOutputTokens: 16_384,
-      reasoningEfforts: [],
-      inputModalities: ['text', 'image'],
-      protocol: 'openai-completions',
+    const { store } = configuredStores()
+    const support = createSupport(store)
+    await store.write({
+      apiKey: secret,
+      settings: {
+        baseUrl,
+        headers: {},
+        modelId: 'vision',
+        modelName: 'Vision',
+        maxOutputTokens: 16_384,
+        reasoningEfforts: [],
+        inputModalities: ['text', 'image'],
+        protocol: 'openai-completions',
+      },
     })
     const plan = await support.createPlan({ sessionId: '1', mode: 'build' })
     expect(plan.model.input).toEqual(['text', 'image'])
   })
 
   it('keeps additional request headers out of the catalog request', async () => {
-    const { credentials, settings } = configuredStores()
+    const { store } = configuredStores()
     const fetchSpy = vi.fn<FetchFunction>(async () =>
       json({ object: 'list', data: [{ id: 'frontier-fast' }] }),
     )
-    const support = createSupport(credentials, settings, { fetch: fetchSpy })
-    await credentials.write(secret)
+    const support = createSupport(store, { fetch: fetchSpy })
+    await configure(store)
     await support.catalog.listModels({ baseUrl })
     const headers = new Headers(fetchSpy.mock.calls[0]?.[1]?.headers)
     // 浏览器预检只允许固定的几个头；目录请求多带一个头就会被整条拦掉。
@@ -526,10 +519,10 @@ describe('OpenAI-compatible runtime support', () => {
   })
 
   it('maps an invalid model catalog to PROVIDER_MALFORMED_RESPONSE', async () => {
-    const { credentials, settings } = configuredStores()
+    const { store } = configuredStores()
     const fetch = vi.fn<FetchFunction>(async () => json({ object: 'list', data: [] }))
-    const support = createSupport(credentials, settings, { fetch })
-    await credentials.write(secret)
+    const support = createSupport(store, { fetch })
+    await configure(store)
     const error = await captureError(support.catalog.listModels({ baseUrl }))
     expect(error).toMatchObject({
       code: 'PROVIDER_MALFORMED_RESPONSE',

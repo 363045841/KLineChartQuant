@@ -11,6 +11,8 @@ import {
   type EntryId,
   PROVIDER_REASONING_EFFORTS,
   type QuestionAnswerView,
+  resolveModelInputModalities,
+  resolveModelPreference,
 } from '../../agent-contracts.js'
 import { getAgentCopy } from '../../agent-copy/index.js'
 import { toAgentErrorView } from '../../agent-error-view.js'
@@ -42,11 +44,10 @@ export function useAgentWorkspace(
   const { mode, collapseReasoning, locale, provider: providerSettings } = settings
   const canAttachImages = computed(() => {
     const snapshot = providerSettings.snapshot
-    const selection = snapshot?.selectedModel
-    if (!selection) return false
-    const provider = snapshot.providers.find((item) => item.id === selection.providerId)
-    const model = provider?.models.find((item) => item.id === selection.modelId)
-    return model?.inputModalities.includes('image') ?? false
+    const resolved = resolveModelPreference(snapshot?.providers ?? [], snapshot?.selectedModel)
+    return resolved
+      ? resolveModelInputModalities(resolved.model).includes('image')
+      : false
   })
   const imageDraft = useImageDraft({
     copy: () => getAgentCopy(locale.value),

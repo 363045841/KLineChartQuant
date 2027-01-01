@@ -74,13 +74,14 @@ describe('useAgentWorkspace images', () => {
           },
           connectionRevision: 1,
           credentialPresent: true,
+          disabled: false,
           models: [
             {
               id: 'vision',
               name: 'Vision',
               maxOutputTokens: 16_384,
               reasoningEfforts: [],
-              inputModalities: ['text', 'image'],
+              inputModalityOverride: ['text', 'image'],
             },
           ],
           disabledModelIds: [],

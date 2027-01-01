@@ -149,14 +149,23 @@ export function providerSettingsDocument(
     models?: readonly {
       id: string
       name: string
+      reasoningEfforts?: readonly string[]
+      defaultReasoningEffort?: string
       inputModalities?: readonly ('text' | 'image')[]
+      catalogInputModalities?: readonly ('text' | 'image')[]
     }[]
+    disabled?: boolean
+    selectedModel?: {
+      providerId: string
+      modelId: string
+      reasoningEffort?: string
+    }
   } = {},
 ): unknown {
   return {
-    version: 10,
+    version: 11,
     revision: 1,
-    titleModel: { kind: 'session' },
+    titleModelPreference: { kind: 'session' },
     disabledTools: [],
     webSearchSelection: { kind: 'any' },
     webSearchProviders: [],
@@ -166,6 +175,7 @@ export function providerSettingsDocument(
         name: 'Default',
         apiKey: 'test-key',
         connectionRevision: 1,
+        disabled: overrides.disabled ?? false,
         connection: {
           baseUrl: 'https://provider.example.test/v1',
           headers: {},
@@ -175,11 +185,22 @@ export function providerSettingsDocument(
           id: model.id,
           name: model.name,
           maxOutputTokens: 8_192,
-          reasoningEfforts: [],
-          inputModalities: [...(model.inputModalities ?? ['text'])],
+          reasoningEfforts: [...(model.reasoningEfforts ?? [])],
+          ...(model.defaultReasoningEffort === undefined
+            ? {}
+            : { defaultReasoningEffort: model.defaultReasoningEffort }),
+          ...(model.inputModalities === undefined
+            ? {}
+            : { inputModalityOverride: [...model.inputModalities] }),
+          ...(model.catalogInputModalities === undefined
+            ? {}
+            : { catalogInputModalities: [...model.catalogInputModalities] }),
         })),
         disabledModelIds: [],
       },
     ],
+    ...(overrides.selectedModel === undefined
+      ? {}
+      : { modelPreference: overrides.selectedModel }),
   }
 }

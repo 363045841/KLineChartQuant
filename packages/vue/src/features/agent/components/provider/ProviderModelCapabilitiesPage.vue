@@ -12,8 +12,16 @@
       <SettingsRow :label="text.inputModalities">
         <div class="provider-model-capabilities__options">
           <BaseCheckbox :model-value="true" disabled>{{ text.textInput }}</BaseCheckbox>
-          <BaseCheckbox v-model="supportsImage" :disabled="saving">{{ text.imageInput }}</BaseCheckbox>
+          <BaseCheckbox
+            v-model="supportsImage"
+            :disabled="saving || declaredByCatalog"
+          >
+            {{ text.imageInput }}
+          </BaseCheckbox>
         </div>
+        <p v-if="declaredByCatalog" class="settings-hint">
+          {{ text.modelCapabilitiesFromCatalog }}
+        </p>
       </SettingsRow>
       <p v-if="store.errors.models" class="settings-form-error" role="alert">
         {{ store.errors.models.message }}
@@ -51,7 +59,7 @@
   }>()
   const emit = defineEmits<{ back: [] }>()
   const text = computed(() => getAgentCopy(props.locale))
-  const { supportsImage, dirty, saving, save } = useProviderModelCapabilities(
+  const { supportsImage, declaredByCatalog, dirty, saving, save } = useProviderModelCapabilities(
     props.store,
     () => props.provider,
     () => props.model,

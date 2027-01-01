@@ -1,11 +1,16 @@
-// Provider 页导航：概览、创建、详情与模型能力页共享唯一视图状态，并按连接变化加载目录。
+// Provider 页导航：概览、创建、详情与模型能力页共享唯一视图状态，并按连接与启停变化加载目录。
 
+import { isProviderEnabled } from '@vue-src/features/agent/agent-contracts.js'
 import type { AgentProviderSettingsStore } from '@vue-src/features/agent/browser-agent/provider-settings/types.js'
 import { computed, ref, watch } from 'vue'
 import { useCollectionPage } from '../../impl/useCollectionPage.js'
 
-/** 管理提供商页的概览/创建/详情切换、模型能力页、搜索与目录预取。 */
+/** 管理提供商页的概览/创建/详情切换、停用列表、模型能力页、搜索与目录预取。 */
 export function useProviderPage(store: AgentProviderSettingsStore) {
+  const activeProviders = computed(() => store.providers.filter(isProviderEnabled))
+  const disabledProviders = computed(() =>
+    store.providers.filter((provider) => !isProviderEnabled(provider)),
+  )
   const {
     view,
     search,
@@ -15,7 +20,7 @@ export function useProviderPage(store: AgentProviderSettingsStore) {
     openCreate,
     openDetail: openProvider,
   } = useCollectionPage({
-    items: () => store.providers,
+    items: () => activeProviders.value,
     searchText: (provider) =>
       [provider.name, provider.connection?.baseUrl ?? '', provider.connection?.protocol ?? ''].join(
         '\n',
@@ -36,7 +41,7 @@ export function useProviderPage(store: AgentProviderSettingsStore) {
     store.providers
       .map(
         (provider) =>
-          `${provider.id}:${provider.connection ? provider.connectionRevision : 'none'}`,
+          `${provider.id}:${provider.disabled ? 'off' : 'on'}:${provider.connection ? provider.connectionRevision : 'none'}`,
       )
       .join('|'),
   )
@@ -63,10 +68,17 @@ export function useProviderPage(store: AgentProviderSettingsStore) {
     capabilityTarget.value = null
   }
 
+  /** 从概览停用列表启用提供商。 */
+  function enableProvider(providerId: string): void {
+    store.clearError('provider')
+    void store.setProviderEnabled(providerId, true)
+  }
+
   return {
     view,
     search,
     visibleProviders,
+    disabledProviders,
     selectedProvider,
     capabilityProvider,
     capabilityModel,
@@ -75,5 +87,6 @@ export function useProviderPage(store: AgentProviderSettingsStore) {
     openProvider,
     openModelCapabilities,
     closeModelCapabilities,
+    enableProvider,
   }
 }

@@ -11,6 +11,9 @@
         <BaseChip :tone="isConnected ? 'success' : 'neutral'">
           {{ isConnected ? text.connected : text.needsSetup }}
         </BaseChip>
+        <BaseChipButton :disabled="store.providerBusy" @click="disableProvider">
+          {{ text.disableProvider }}
+        </BaseChipButton>
         <BaseButton
           variant="destructive"
           size="icon-xs"
@@ -100,6 +103,7 @@
 
 <script setup lang="ts">
   import BaseChip from '@vue-src/components/common/BaseChip.vue'
+  import BaseChipButton from '@vue-src/components/common/button/BaseChipButton.vue'
   import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import BaseModal from '@vue-src/components/common/dialog/BaseModal.vue'
   import ModalActions from '@vue-src/components/common/dialog/ModalActions.vue'
@@ -135,6 +139,7 @@
     discardConnection,
     refreshModels,
     toggleModel,
+    disableProvider,
     openDelete,
     closeDelete,
     confirmDelete,

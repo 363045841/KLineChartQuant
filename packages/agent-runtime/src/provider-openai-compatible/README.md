@@ -7,21 +7,20 @@
 `createOpenAiCompatibleRuntimeSupport(options)` 返回：
 
 - `catalog.listModels` 请求 `${baseUrl}/models` 并返回归一后的目录模型（保留 Provider 显式声明的输入模态，未声明则缺省）；目录不缓存，每次调用都现取。
-- `createPlan` 使用宿主投影出的 `OpenAiCompatibleProviderSettings` 创建 Pi 流式运行计划。
+- `createPlan` 使用宿主从同一份设置快照原子投影出的模型设置与凭据创建 Pi 流式运行计划。
 - `options.runtime` 必须声明为 `browser` 或 `node`，用于区分浏览器的 CORS 限制与 Node/桌面端的真实网络失败。
 - `options.diagnostics` 接收脱敏后的请求生命周期记录，由宿主注入；写入异常不会改变请求结果。
 
-连接、凭据与模型集合都由宿主设置文档负责；这里只读取 `credentials.read` 与 `settings.read`，不写任何配置。
+连接、凭据与模型集合都由宿主设置文档负责；这里只读取 `runtimeSettings.read`，不写任何配置。
 
 ## 宿主职责
 
 创建运行时时必须注入以下只读实现：
 
-- `ProviderCredentialStore`：读取当前 API Key；写入与清除由连接命令落在设置文档上。
-- `ProviderSettingsStore`：读取宿主投影出的 `OpenAiCompatibleProviderSettings`。
+- `ProviderRuntimeSettingsStore`：一次读取宿主从同一份设置快照投影出的模型设置与 API Key；写入与清除由宿主的设置命令负责。
 - `ProviderRuntime`：宿主运行环境。
 
-模块提供的 `InMemoryProviderCredentialStore` 与 `InMemoryProviderSettingsStore` 仅适用于测试或不需要持久化的场景。读取接收可选 `AbortSignal`，实现必须在 I/O 前检查取消状态。
+模块提供的 `InMemoryProviderRuntimeSettingsStore` 仅适用于测试或不需要持久化的场景。读取接收可选 `AbortSignal`，实现必须在 I/O 前检查取消状态。
 
 ## 失败分类
 

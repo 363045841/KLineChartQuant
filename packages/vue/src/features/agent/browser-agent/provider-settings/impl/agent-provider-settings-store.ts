@@ -45,10 +45,7 @@ function setupAgentProviderSettingsStore() {
     const selection = selectedModel.value
     if (!selection) return false
     const provider = providers.value.find((item) => item.id === selection.providerId)
-    return Boolean(
-      isProviderConnected(provider ?? null) &&
-        provider?.models.some((model) => model.id === selection.modelId),
-    )
+    return isProviderConnected(provider ?? null)
   })
   let admin: ProviderAdmin | undefined
   const catalogRequests = new Map<string, number>()
@@ -79,7 +76,8 @@ function setupAgentProviderSettingsStore() {
     const nextStates: Record<string, ProviderCatalogState> = {}
     for (const [providerId, state] of Object.entries(catalogStates.value)) {
       const provider = next.providers.find((item) => item.id === providerId)
-      if (!provider || state.connectionRevision !== provider.connectionRevision) continue
+      if (!provider || provider.disabled || state.connectionRevision !== provider.connectionRevision)
+        continue
       nextStates[providerId] = state
     }
     catalogStates.value = nextStates
@@ -138,7 +136,7 @@ function setupAgentProviderSettingsStore() {
   /** 加载所有尚未就绪或连接版本已变化的提供商模型目录。 */
   async function loadModels(): Promise<void> {
     const targets = providers.value.filter((provider) => {
-      if (!provider.connection) return false
+      if (provider.disabled || !provider.connection) return false
       const state = catalogStates.value[provider.id]
       if (!state) return true
       if (state.phase !== 'ready') return false
@@ -206,6 +204,18 @@ function setupAgentProviderSettingsStore() {
     }
   }
 
+  /** 停用或启用提供商；停用只写停用标记。 */
+  async function setProviderEnabled(providerId: string, enabled: boolean): Promise<boolean> {
+    providerBusy.value = true
+    try {
+      return Boolean(
+        await write('provider', (api) => api.setProviderEnabled(providerId, enabled)),
+      )
+    } finally {
+      providerBusy.value = false
+    }
+  }
+
   /** 同时保存提供商名称与连接。 */
   async function saveConnection(input: ProviderConnectionInput): Promise<boolean> {
     savingConnection.value = true
@@ -251,6 +261,7 @@ function setupAgentProviderSettingsStore() {
     setModelInputModalities,
     createProvider,
     deleteProvider,
+    setProviderEnabled,
     saveConnection,
     selectModel,
     setReasoningEffort,

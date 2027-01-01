@@ -2,12 +2,15 @@
 <template>
   <ProviderOverview
     v-if="view.kind === 'overview'"
+    :provider-busy="store.providerBusy"
     :providers="visibleProviders"
-    :catalog-states="store.catalogStates"
+    :disabled-providers="disabledProviders"
+    :error="store.errors.provider"
     :search="search"
     :locale="locale"
     @update:search="search = $event"
     @open="openProvider"
+    @enable="enableProvider"
     @create="openCreate"
   />
   <ProviderCreatePage
@@ -50,6 +53,7 @@
     view,
     search,
     visibleProviders,
+    disabledProviders,
     selectedProvider,
     capabilityProvider,
     capabilityModel,
@@ -58,6 +62,7 @@
     openProvider,
     openModelCapabilities,
     closeModelCapabilities,
+    enableProvider,
   } = useProviderPage(props.store)
 
   /** 从提供商详情进入所选模型的能力设置页。 */

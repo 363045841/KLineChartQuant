@@ -1,4 +1,6 @@
-// 跨 Provider 模型池投影：按 Provider 分组并排除停用模型，供输入框与设置页共用。
+import { availableProviderModels } from '../../../agent-contracts.js'
+
+// 跨 Provider 模型池投影：按 Provider 分组并排除停用项，供输入框与设置页共用。
 import type { DropMenuGroup } from '@vue-src/components/common/menu/DropMenu.vue'
 import type {
   ProviderModelSelection,
@@ -22,7 +24,7 @@ function providerModelPool(snapshot: ProviderSnapshot | null): readonly Provider
   return (snapshot?.providers ?? [])
     .map((provider) => ({
       provider,
-      models: provider.models.filter((model) => !provider.disabledModelIds.includes(model.id)),
+      models: availableProviderModels(provider),
     }))
     .filter((entry) => entry.models.length > 0)
 }

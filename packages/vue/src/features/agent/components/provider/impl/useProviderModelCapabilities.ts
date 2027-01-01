@@ -1,8 +1,9 @@
 // 模型能力页交互：维护图片输入声明并在保存时写入宿主模型记录。
-import type {
-  ModelInputModality,
-  ProviderModelView,
-  ProviderView,
+import {
+  type ModelInputModality,
+  type ProviderModelView,
+  type ProviderView,
+  resolveModelInputModalities,
 } from '@vue-src/features/agent/agent-contracts.js'
 import type { AgentProviderSettingsStore } from '@vue-src/features/agent/browser-agent/provider-settings/types.js'
 import { computed, ref } from 'vue'
@@ -14,9 +15,13 @@ export function useProviderModelCapabilities(
   model: () => ProviderModelView,
   onSaved: () => void,
 ) {
-  const supportsImage = ref(model().inputModalities.includes('image'))
+  const declaredByCatalog = computed(() => model().catalogInputModalities !== undefined)
+  const effective = computed(() => resolveModelInputModalities(model()))
+  const supportsImage = ref(effective.value.includes('image'))
   const saving = ref(false)
-  const dirty = computed(() => supportsImage.value !== model().inputModalities.includes('image'))
+  const dirty = computed(
+    () => !declaredByCatalog.value && supportsImage.value !== effective.value.includes('image'),
+  )
 
   /** 保存模型输入模态；成功后返回上一级页面。 */
   async function save(): Promise<void> {
@@ -32,5 +37,5 @@ export function useProviderModelCapabilities(
     }
   }
 
-  return { supportsImage, dirty, saving, save }
+  return { supportsImage, declaredByCatalog, dirty, saving, save }
 }

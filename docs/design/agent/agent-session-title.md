@@ -28,7 +28,7 @@ type KqSessionTitle =
 
 ## 标题总结模型设置
 
-- `AgentSettingsDocument` version 9 新增非可选的 `titleModel: TitleModelSelection`：
+- `AgentSettingsDocument` 保存非可选的标题模型偏好 `titleModelPreference: TitleModelSelection`：
 
 ```ts
 type TitleModelSelection =
@@ -36,12 +36,12 @@ type TitleModelSelection =
   | { kind: 'fixed'; providerId: string; modelId: string }
 ```
 
-- `session` 即下拉框里的「跟随运行模型」，不是隐式兜底；`fixed` 必须引用模型池中未停用的池内模型。文档解析与 `selectTitleModel` 命令都走同一校验函数。
-- `ProviderSnapshot` 投影 `titleModel`，页面通过唯一快照读写；停用、删除或被目录刷新移除的模型/Provider 若被 `titleModel` 引用，在同一事务前置检查并显式报错，要求先改标题总结模型，不静默切换模式。
-- 「智能体」设置组新增 `agent-session`「会话」页，标题总结模型下拉框复用输入框的跨 Provider 模型池投影（`models` 减 `disabledModelIds`，按 Provider 分组），并置顶「跟随运行模型」选项。
-- 生成时：`session` 使用首次运行计划冻结的模型与流参数；`fixed` 从设置文档投影该 Provider 连接、模型与自有 API Key，经 `OpenAiCompatibleRuntimeSupport.completeText` 发起单次补全。两条路径共用标题文本规则与清洗逻辑。
+- `session` 即下拉框里的「跟随运行模型」，「跟随运行模型」本身是有效选择，不是隐式兜底。`fixed` 偏好只保存目标标识；有效标题模型由共享派生函数 `resolveTitleModelPreference` 解析：目标 Provider 与模型当前可用时使用固定模型，否则有效值回退为 `session`，不修改存储偏好，也不拒绝停用、删除或刷新目录等无关操作；目标恢复可用后固定偏好自动重新生效。
+- `ProviderSnapshot` 的 `titleModel` 是派生后的有效值，页面只消费快照；`selectTitleModel` 命令入口校验用户本次提交的固定目标当前可用，非法选择显式失败。
+- 「智能体」设置组新增 `agent-session`「会话」页，标题总结模型下拉框复用输入框的跨 Provider 模型池投影（排除停用的 Provider 与模型，按 Provider 分组），并置顶「跟随运行模型」选项。
+- 生成时：有效选择为 `session` 时使用首次运行计划冻结的模型与流参数；为 `fixed` 时用共享派生函数解析目标并投影该 Provider 连接、模型与自有 API Key，经 `OpenAiCompatibleRuntimeSupport.completeText` 发起单次补全。两条路径共用标题文本规则与清洗逻辑。
 
 ## 失败与不变式
 
-- 设置文档、`titleModel`、模型池引用的一致性由宿主命令与解析器维护；消费层只展示快照。
+- 设置文档只存标题模型偏好；解析只校验形状，不校验目标当前可用。有效标题模型、可用性与运行时投影全部来自 `contracts/provider.ts` 的共享派生规则，消费层只展示快照。
 - 自动标题是后台辅助结果，失败只保留派生标题并通过宿主日志记录 `session.title.failed`；不影响正常运行、目录和会话内容。

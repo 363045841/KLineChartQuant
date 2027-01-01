@@ -17,6 +17,10 @@ import {
   agentRuntimeErrorFromView,
   toAgentRuntimeError,
 } from '../../contracts/errors.js'
+import {
+  isModelEnabled,
+  resolveModelPreference,
+} from '../../contracts/provider.js'
 import type {
   ProviderConnectionDraftInput,
   ProviderConnectionInput,
@@ -79,12 +83,11 @@ import {
   normalizeProviderName,
   normalizeProviderProtocol,
   normalizeTitleModelSelection,
-  projectProviderSettings,
+  projectProviderRuntimeSettings,
   projectProviderSnapshot,
   projectWebSearchProviderSnapshot,
   projectWebSearchRuntimeSettings,
   requireProvider,
-  selectedModelProvider,
 } from './agent-settings.js'
 import { withModeGate } from './mode-gate.js'
 
@@ -116,9 +119,6 @@ export class AgentHost {
   private readonly leaseSessions = new Map<string, string>()
   private readonly leaseClients = new Map<string, string>()
   private readonly sessionLeases = new Map<string, Set<string>>()
-  private readonly credentials: {
-    read(signal?: AbortSignal): Promise<string | undefined>
-  }
   private readonly support: OpenAiCompatibleRuntimeSupport
   private readonly webSearch: WebSearchService
   private readonly handlers: {
@@ -136,16 +136,11 @@ export class AgentHost {
     this.imageProcessor = options.imageProcessor
     this.fetchImplementation = options.fetch ?? globalThis.fetch.bind(globalThis)
     this.createId = options.createId ?? (() => crypto.randomUUID())
-    // 凭据只读；写入与清除都经连接命令落在同一份设置文档上。
-    this.credentials = {
-      read: async () => {
-        const apiKey = selectedModelProvider(await this.settings.read())?.apiKey
-        return apiKey || undefined
-      },
-    }
+    // 模型设置与凭据从同一份设置快照原子投影，避免运行计划跨版本拼装。
     this.support = createOpenAiCompatibleRuntimeSupport({
-      credentials: this.credentials,
-      settings: { read: async () => projectProviderSettings(await this.settings.read()) },
+      runtimeSettings: {
+        read: async () => projectProviderRuntimeSettings(await this.settings.read()),
+      },
       fetch: this.fetchImplementation,
       runtime: options.providerRuntime,
       ...(options.diagnostics === undefined ? {} : { diagnostics: options.diagnostics }),
@@ -313,6 +308,8 @@ export class AgentHost {
       'provider.create': async (_clientId, params) =>
         this.createProvider(params.name, params.connection),
       'provider.delete': async (_clientId, params) => this.deleteProvider(params.providerId),
+      'provider.setEnabled': async (_clientId, params) =>
+        this.setProviderEnabled(params.providerId, params.enabled),
       'provider.connection.save': async (_clientId, params) => this.saveProvider(params),
       'provider.models.refresh': async (_clientId, params) =>
         this.refreshProviderModels(params.providerId),
@@ -517,24 +514,29 @@ export class AgentHost {
         apiKey: apiKey ?? '',
         connectionRevision: 1,
         connection: { baseUrl, headers, protocol },
+        disabled: false,
         models: [],
         disabledModelIds: [],
       })
     })
   }
 
-  /** 删除提供商及其凭据与模型；选中其模型时同步清空全局选择，标题总结模型引用时拒绝删除。 */
+  /** 删除提供商及其凭据与模型；其他选择偏好保留，由派生层忽略失效引用。 */
   private async deleteProvider(providerId: string): Promise<ProviderSnapshot> {
     return this.updateProvider((document) => {
       requireProvider(document, providerId)
-      if (document.titleModel.kind === 'fixed' && document.titleModel.providerId === providerId) {
-        throw new AgentRuntimeError(
-          AGENT_RUNTIME_ERROR_CODES.INVALID_PAYLOAD,
-          'Change the title summarization model before deleting this Provider.',
-        )
-      }
       document.providers = document.providers.filter((provider) => provider.id !== providerId)
-      if (document.selectedModel?.providerId === providerId) delete document.selectedModel
+    })
+  }
+
+  /** 停用或启用提供商；只写停用标记，不清空或改写其他状态。 */
+  private async setProviderEnabled(
+    providerId: string,
+    enabled: boolean,
+  ): Promise<ProviderSnapshot> {
+    return this.updateProvider((document) => {
+      const provider = requireProvider(document, providerId)
+      provider.disabled = !enabled
     })
   }
 
@@ -580,11 +582,21 @@ export class AgentHost {
       const existing = provider.models.find((entry) => entry.id === model.id)
       return normalizeProviderModel(
         {
-          ...model,
-          // 目录未声明输入模态时保留用户已声明的能力；目录声明优先于旧值。
-          ...(model.inputModalities === undefined && existing !== undefined
-            ? { inputModalities: existing.inputModalities }
-            : {}),
+          id: model.id,
+          name: model.name,
+          ...(model.contextWindow === undefined ? {} : { contextWindow: model.contextWindow }),
+          ...(model.maxOutputTokens === undefined ? {} : { maxOutputTokens: model.maxOutputTokens }),
+          reasoningEfforts: model.reasoningEfforts,
+          ...(model.defaultReasoningEffort === undefined
+            ? {}
+            : { defaultReasoningEffort: model.defaultReasoningEffort }),
+          // 目录声明只写目录字段；用户覆盖保留在独立字段，不把旧有效值回填为目录声明。
+          ...(model.inputModalities === undefined
+            ? {}
+            : { catalogInputModalities: model.inputModalities }),
+          ...(existing?.inputModalityOverride === undefined
+            ? {}
+            : { inputModalityOverride: existing.inputModalityOverride }),
         },
         `availableModels[${index}]`,
       )
@@ -597,44 +609,12 @@ export class AgentHost {
           'The Provider connection changed while refreshing models.',
         )
       }
-      const titleModel = draft.titleModel
-      if (
-        titleModel.kind === 'fixed' &&
-        titleModel.providerId === providerId &&
-        !entries.some((entry) => entry.id === titleModel.modelId)
-      ) {
-        throw new AgentRuntimeError(
-          AGENT_RUNTIME_ERROR_CODES.INVALID_PAYLOAD,
-          'Change the title summarization model before refreshing models that remove it.',
-        )
-      }
       current.models = entries
-      const modelIds = new Set(entries.map((entry) => entry.id))
-      current.disabledModelIds = current.disabledModelIds.filter((id) => modelIds.has(id))
-      const selection = draft.selectedModel
-      if (selection?.providerId === providerId) {
-        const selectedEntry = entries.find((entry) => entry.id === selection.modelId)
-        if (!selectedEntry) {
-          delete draft.selectedModel
-        } else if (
-          selection.reasoningEffort !== undefined &&
-          !selectedEntry.reasoningEfforts.includes(selection.reasoningEffort)
-        ) {
-          draft.selectedModel =
-            selectedEntry.defaultReasoningEffort === undefined
-              ? { providerId, modelId: selectedEntry.id }
-              : {
-                  providerId,
-                  modelId: selectedEntry.id,
-                  reasoningEffort: selectedEntry.defaultReasoningEffort,
-                }
-        }
-      }
     })
     return projectProviderSnapshot(document)
   }
 
-  /** 更新模型停用黑名单；停用当前选中模型时同步清空选择，标题总结模型引用时拒绝停用。 */
+  /** 更新模型停用偏好；停用或启用都不改写其他选择状态。 */
   private async setProviderModelEnabled(
     providerId: string,
     modelId: string,
@@ -652,29 +632,13 @@ export class AgentHost {
         provider.disabledModelIds = provider.disabledModelIds.filter((id) => id !== modelId)
         return
       }
-      if (
-        document.titleModel.kind === 'fixed' &&
-        document.titleModel.providerId === providerId &&
-        document.titleModel.modelId === modelId
-      ) {
-        throw new AgentRuntimeError(
-          AGENT_RUNTIME_ERROR_CODES.INVALID_PAYLOAD,
-          'Change the title summarization model before disabling this model.',
-        )
-      }
       if (!provider.disabledModelIds.includes(modelId)) {
         provider.disabledModelIds.push(modelId)
-      }
-      if (
-        document.selectedModel?.providerId === providerId &&
-        document.selectedModel.modelId === modelId
-      ) {
-        delete document.selectedModel
       }
     })
   }
 
-  /** 更新模型声明的输入模态；未知模型或非法模态组合直接失败。 */
+  /** 更新模型用户声明的输入模态；目录已声明时明确拒绝覆盖。 */
   private async setProviderModelInputModalities(
     providerId: string,
     modelId: string,
@@ -690,11 +654,17 @@ export class AgentHost {
           'The model was not found on this Provider.',
         )
       }
-      model.inputModalities = modalities
+      if (model.catalogInputModalities !== undefined) {
+        throw new AgentRuntimeError(
+          AGENT_RUNTIME_ERROR_CODES.INVALID_PAYLOAD,
+          'The model input modalities are declared by the Provider catalog.',
+        )
+      }
+      model.inputModalityOverride = modalities
     })
   }
 
-  /** 选择全局模型；思考强度回到该模型声明的默认档位。 */
+  /** 选择全局模型偏好；有效思考强度由模型默认档位派生。 */
   private async selectProviderModel(
     providerId: string,
     modelId: string,
@@ -702,60 +672,46 @@ export class AgentHost {
     return this.updateProvider((document) => {
       const provider = requireProvider(document, providerId)
       const model = provider.models.find((item) => item.id === modelId)
-      if (!model || provider.disabledModelIds.includes(modelId))
+      if (!model || !isModelEnabled(provider, modelId))
         throw new AgentRuntimeError(
           AGENT_RUNTIME_ERROR_CODES.PROVIDER_MODEL_NOT_FOUND,
           'The model was not found or is disabled on this Provider.',
         )
-      document.selectedModel = {
-        providerId,
-        modelId: model.id,
-        ...(model.defaultReasoningEffort === undefined
-          ? {}
-          : { reasoningEffort: model.defaultReasoningEffort }),
-      }
+      document.modelPreference = { providerId, modelId: model.id }
     })
   }
 
-  /** 更新全局选中模型的思考强度；模型未声明该档位时明确报错。 */
+  /** 更新全局选中模型的思考强度偏好；未声明该档位时明确报错。 */
   private async setProviderReasoningEffort(
     effort: ProviderReasoningEffort | undefined,
   ): Promise<ProviderSnapshot> {
     return this.updateProvider((document) => {
-      const selection = document.selectedModel
-      if (!selection)
+      const selected = resolveModelPreference(document.providers, document.modelPreference)
+      if (!selected)
         throw new AgentRuntimeError(
           AGENT_RUNTIME_ERROR_CODES.PROVIDER_MODEL_NOT_FOUND,
           'Select a model before choosing a reasoning effort.',
         )
-      const provider = requireProvider(document, selection.providerId)
-      const model = provider.models.find((item) => item.id === selection.modelId)
-      if (!model)
-        throw new AgentRuntimeError(
-          AGENT_RUNTIME_ERROR_CODES.PROVIDER_MODEL_NOT_FOUND,
-          'Select a model before choosing a reasoning effort.',
-        )
-      if (effort !== undefined && !model.reasoningEfforts.includes(effort))
+      if (effort !== undefined && !selected.model.reasoningEfforts.includes(effort))
         throw new AgentRuntimeError(
           AGENT_RUNTIME_ERROR_CODES.INVALID_PAYLOAD,
           'The selected model does not support this reasoning effort.',
         )
-      if (effort === undefined) {
-        document.selectedModel = { providerId: selection.providerId, modelId: selection.modelId }
-      } else {
-        document.selectedModel = {
-          providerId: selection.providerId,
-          modelId: selection.modelId,
-          reasoningEffort: effort,
-        }
+      document.modelPreference = {
+        providerId: selected.provider.id,
+        modelId: selected.model.id,
+        ...(effort === undefined ? {} : { reasoningEffort: effort }),
       }
     })
   }
 
-  /** 更新会话标题总结模型选择；固定模型必须指向模型池中未停用的池内模型。 */
+  /** 更新会话标题总结模型偏好；命令入口校验固定目标当前可用。 */
   private async selectTitleModel(selection: TitleModelSelection): Promise<ProviderSnapshot> {
     return this.updateProvider((document) => {
-      document.titleModel = normalizeTitleModelSelection(selection, document.providers)
+      document.titleModelPreference = normalizeTitleModelSelection(
+        selection,
+        document.providers,
+      )
     })
   }
 
@@ -778,18 +734,6 @@ export class AgentHost {
     }
     const trimmed = apiKey.trim()
     const document = await this.settings.update((draft) => {
-      const selection = draft.webSearchSelection
-      if (
-        trimmed.length === 0 &&
-        descriptor.apiKeyRequired &&
-        selection.kind === 'provider' &&
-        selection.providerId === providerId
-      ) {
-        throw new AgentRuntimeError(
-          AGENT_RUNTIME_ERROR_CODES.INVALID_PAYLOAD,
-          `Select another web search provider before clearing the ${descriptor.name} API key.`,
-        )
-      }
       const remaining = draft.webSearchProviders.filter((entry) => entry.id !== providerId)
       draft.webSearchProviders = trimmed
         ? [...remaining, { id: providerId, apiKey: trimmed }]

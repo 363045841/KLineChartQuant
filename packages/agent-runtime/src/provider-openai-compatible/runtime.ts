@@ -192,7 +192,7 @@ export function createOpenAiCompatibleRuntimeSupport(
    * @throws {AgentRuntimeError} 未配置凭据时抛出。
    */
   async function resolveCredential(draft?: string, signal?: AbortSignal): Promise<string> {
-    const value = draft?.trim() || (await options.credentials.read(signal))
+    const value = draft?.trim() || (await options.runtimeSettings.read(signal))?.apiKey
     if (!value) {
       throw new AgentRuntimeError(
         AGENT_RUNTIME_ERROR_CODES.PROVIDER_NOT_CONFIGURED,
@@ -311,18 +311,15 @@ export function createOpenAiCompatibleRuntimeSupport(
   async function createPlan(
     run: Parameters<RuntimeSupport['createPlan']>[0],
   ): Promise<AgentRunPlan> {
-    const [apiKey, settings] = await Promise.all([
-      options.credentials.read(),
-      options.settings.read(),
-    ])
-    if (!apiKey || !settings) {
+    const runtime = await options.runtimeSettings.read()
+    if (!runtime) {
       throw new AgentRuntimeError(
         AGENT_RUNTIME_ERROR_CODES.PROVIDER_NOT_CONFIGURED,
         'Configure an Agent-compatible model before starting a run.',
         { recommendedAction: 'Open Provider settings and choose a model.' },
       )
     }
-    const { models, model, streamOptions } = createModelRuntime(settings, apiKey)
+    const { models, model, streamOptions } = createModelRuntime(runtime.settings, runtime.apiKey)
     // 工具表由会话配置与设置文档决定，与运行模式无关；模式只在执行期 gate 写工具。
     const tools = (await options.tools?.(run)) ?? []
     return {
@@ -330,7 +327,7 @@ export function createOpenAiCompatibleRuntimeSupport(
       model,
       tools,
       mode: run.mode,
-      reasoningEffort: settings.reasoningEffort,
+      reasoningEffort: runtime.settings.reasoningEffort,
       streamOptions,
       systemPrompt: createSystemPrompt(
         tools.length > 0,

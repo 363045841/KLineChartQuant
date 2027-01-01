@@ -26,6 +26,6 @@
 
 primitive 通过自定义属性暴露的公开覆盖变量（如 `--base-textarea-padding-block`、`--control-button-border`）只作为外部输入，primitive 自身不得声明同名默认值。默认值放在原语的私有变量（如 `--_base-textarea-padding-block`）中，实际属性通过 `var(公开变量, var(私有默认值))` 读取。
 
-按钮原语 `BaseButton` 与 `BaseToggle` 移植 ReUI / shadcn base-nova 的 `variant` 与 `size` 档位，颜色与尺寸全部消费设计 Token，不开放覆盖变量；业务只需在局部布局上调整几何时使用更具体的类选择器（例如 Agent 列表行按钮），图标状态色落在图标自身，不改写按钮内部状态变量。
+按钮原语 `BaseButton`、`BaseChipButton` 与 `BaseToggle` 移植 ReUI / shadcn base-nova 的 `variant` 与 `size` 档位，颜色与尺寸全部消费设计 Token，不开放覆盖变量；`BaseChipButton` 与 `BaseChip` 共用胶囊视觉但根元素为原生按钮。业务只需在局部布局上调整几何时使用更具体的类选择器（例如 Agent 列表行按钮），图标状态色落在图标自身，不改写按钮内部状态变量。
 
 这样业务组件覆盖与 primitive 默认值使用不同命名空间，不需要选择器特异性技巧、`:where()` 降权或依赖加载顺序；业务组件只需声明要让 primitive 读取的公开变量，不通过提高选择器权重或写死默认值来覆盖外观。设置页等容器的共享 Token 同样用 `:where()` 声明，保持零优先级供组件级覆盖。

@@ -1,4 +1,5 @@
 // Provider 模型列表投影：唯一模型源是本机快照，行只携带启停状态。
+import { isModelEnabled } from '@vue-src/features/agent/agent-contracts.js'
 import type { ProviderModelView, ProviderView } from '@vue-src/features/agent/agent-contracts.js'
 import { computed, ref } from 'vue'
 
@@ -12,10 +13,9 @@ export function useProviderModels(provider: () => ProviderView) {
   const search = ref('')
   const rows = computed<ProviderModelListRow[]>(() => {
     const current = provider()
-    const disabledIds = new Set(current.disabledModelIds)
     const entries = current.models.map((model) => ({
       model,
-      enabled: !disabledIds.has(model.id),
+      enabled: isModelEnabled(current, model.id),
     }))
     const query = search.value.trim().toLowerCase()
     if (!query) return entries

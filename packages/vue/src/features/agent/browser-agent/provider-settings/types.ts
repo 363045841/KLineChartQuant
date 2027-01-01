@@ -68,6 +68,8 @@ export interface AgentProviderSettingsStore {
   createProvider(name: string, connection: ProviderConnectionDraftInput): Promise<string | null>
   /** 删除提供商及其凭据与模型。 */
   deleteProvider(providerId: string): Promise<boolean>
+  /** 停用或启用提供商；停用只隐藏，不删除配置。 */
+  setProviderEnabled(providerId: string, enabled: boolean): Promise<boolean>
   /** 同时保存提供商名称与连接。 */
   saveConnection(input: ProviderConnectionInput): Promise<boolean>
   /** 选择全局运行模型。 */
