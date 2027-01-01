@@ -21,18 +21,22 @@
         <span class="secondary-chart-pane__code">{{ symbolCode }}</span>
       </div>
 
-      <div class="secondary-chart-pane__periods" role="group" aria-label="窗格周期切换">
+      <div
+        v-if="supportedPeriods.length > 0"
+        class="klc-scrollbar-hidden secondary-chart-pane__periods"
+        role="group"
+        aria-label="窗格周期切换"
+      >
         <button
-          v-for="p in SECONDARY_QUICK_PERIODS"
-          :key="p.value"
+          v-for="period in supportedPeriods"
+          :key="period"
           type="button"
           class="secondary-chart-pane__period"
-          :class="{ 'is-active': localPeriod === p.value }"
-          :aria-pressed="localPeriod === p.value"
-          :disabled="supportedPeriods !== null && !supportedPeriods.includes(p.value)"
-          @click.stop="selectPeriod(p.value)"
+          :class="{ 'is-active': currentPeriod === period }"
+          :aria-pressed="currentPeriod === period"
+          @click.stop="selectPeriod(period)"
         >
-          {{ p.label }}
+          {{ formatKLinePeriod(period) }}
         </button>
       </div>
 
@@ -83,11 +87,11 @@
 <script setup lang="ts">
   import type { ChartController } from '@363045841yyt/klinechart-core/controllers'
   import type { KLinePeriod } from '@363045841yyt/klinechart-core/market-data'
+  import { formatKLinePeriod } from '@363045841yyt/klinechart-plot-contracts'
   import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
   import SymbolAvatar from '@vue-src/components/symbol/logo/SymbolAvatar.vue'
   import {
-    SECONDARY_QUICK_PERIODS,
     type SecondaryChartPaneProps,
     useSecondaryChartPane,
   } from '@vue-src/composables/chart/useSecondaryChartPane.js'
@@ -111,7 +115,7 @@
   const rightAxisRef = shallowRef<HTMLDivElement | null>(null)
 
   const {
-    localPeriod,
+    currentPeriod,
     rightAxisWidthPx,
     syncedBarSummary,
     symbolCode,
@@ -168,14 +172,14 @@
     border-bottom: 1px solid var(--klc-color-ui-border);
     background: var(--klc-color-ui-surround-background);
     font-size: var(--klc-text-label-12-font-size, 11px);
-    overflow-x: auto;
+    overflow: hidden;
   }
 
   .secondary-chart-pane__ident {
     display: inline-flex;
+    flex: 0 0 auto;
     align-items: center;
     gap: var(--klc-space-6, 6px);
-    min-width: 0;
     white-space: nowrap;
   }
 
@@ -185,12 +189,16 @@
   }
 
   .secondary-chart-pane__periods {
-    display: inline-flex;
+    display: flex;
+    flex: 1 1 auto;
     align-items: center;
     gap: var(--klc-space-2, 2px);
+    min-width: 0;
+    overflow-x: auto;
   }
 
   .secondary-chart-pane__period {
+    flex: 0 0 auto;
     padding: var(--klc-space-2, 2px) var(--klc-space-4, 4px);
     border: 0;
     border-radius: var(--klc-radius-xs, 2px);
@@ -205,11 +213,6 @@
   .secondary-chart-pane__period:hover {
     color: var(--klc-color-ui-text);
     background: var(--klc-color-ui-hover);
-  }
-
-  .secondary-chart-pane__period:disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
   }
 
   .secondary-chart-pane__period.is-active {

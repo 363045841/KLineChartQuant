@@ -49,7 +49,7 @@ describe('KLineLevelDropdown favorites', () => {
     const wrapper = mountDropdown(state, [KLinePeriod.Min1, KLinePeriod.Daily, KLinePeriod.Weekly])
 
     const chips = wrapper.findAll('.base-toggle')
-    expect(chips.map((chip) => chip.text())).toEqual(['分时', '1 分钟', '1 周'])
+    expect(chips.map((chip) => chip.text())).toEqual(['分时', '1分', '1周'])
     expect(chips.map((chip) => (chip.element as HTMLButtonElement).disabled)).toEqual([
       true,
       false,

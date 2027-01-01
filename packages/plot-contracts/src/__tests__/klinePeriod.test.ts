@@ -98,13 +98,14 @@ describe('compareKLinePeriod', () => {
 
 describe('周期分类与展示派生', () => {
   it.each([
-    { period: '1', minute: true, intraday: true, daily: false, label: '1 分钟' },
-    { period: '60', minute: true, intraday: true, daily: false, label: '1 小时' },
-    { period: '240', minute: true, intraday: true, daily: false, label: '4 小时' },
-    { period: 'D', minute: false, intraday: false, daily: true, label: '1 日' },
-    { period: 'W', minute: false, intraday: false, daily: false, label: '1 周' },
-    { period: '3M', minute: false, intraday: false, daily: false, label: '3 月' },
-    { period: '12M', minute: false, intraday: false, daily: false, label: '12 月' },
+    { period: '30S', minute: false, intraday: true, daily: false, label: '30秒' },
+    { period: '1', minute: true, intraday: true, daily: false, label: '1分' },
+    { period: '60', minute: true, intraday: true, daily: false, label: '1小时' },
+    { period: '240', minute: true, intraday: true, daily: false, label: '4小时' },
+    { period: 'D', minute: false, intraday: false, daily: true, label: '1日' },
+    { period: 'W', minute: false, intraday: false, daily: false, label: '1周' },
+    { period: '3M', minute: false, intraday: false, daily: false, label: '3月' },
+    { period: '12M', minute: false, intraday: false, daily: false, label: '12月' },
   ])('$period 的分类与标签由解析结果派生', ({ period, minute, intraday, daily, label }) => {
     expect(isMinuteKLinePeriod(period)).toBe(minute)
     expect(isIntradayKLinePeriod(period)).toBe(intraday)
