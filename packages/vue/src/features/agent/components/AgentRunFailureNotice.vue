@@ -11,8 +11,8 @@
   >
     <div class="run-failure__body">
       <div class="run-failure__head">
-        <IconAlertTriangle v-if="display.tone === 'error'" aria-hidden="true" />
-        <IconInfoCircle v-else aria-hidden="true" />
+        <IconAlertTriangle v-if="display.tone === 'error'" :size="16" aria-hidden="true" />
+        <IconInfoCircle v-else :size="16" aria-hidden="true" />
         <strong>{{ display.title }}</strong>
         <BaseButton
           v-if="display.action === 'continue'"

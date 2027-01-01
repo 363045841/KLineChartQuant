@@ -33,8 +33,8 @@
       minRows?: number
       /** 最多显示行数；超过后内部滚动。 */
       maxRows?: number
-      /** 外观变体：default 为四周描边，underline 只保留下边线。 */
-      variant?: 'default' | 'underline'
+      /** 外观变体：default 为四周描边，underline 只保留下边线，plain 无框嵌入宿主表面。 */
+      variant?: 'default' | 'underline' | 'plain'
       size?: 'sm' | 'md'
       /** 输入即同步；默认 false，失焦才提交。 */
       live?: boolean
@@ -104,6 +104,7 @@
   /* 默认外观保持无层：宿主 reset 必须是零特异性 :where()，组件类才能压过它；不要改回 @layer。 */
   .base-textarea {
     --_base-textarea-padding-block: var(--klc-space-8, 8px);
+    --_base-textarea-padding-inline: var(--klc-space-12, 12px);
     --_base-textarea-border: 1px;
 
     display: block;
@@ -120,7 +121,11 @@
         var(--base-textarea-border, var(--_base-textarea-border))
     );
     overflow-y: auto;
-    padding: var(--base-textarea-padding-block, var(--_base-textarea-padding-block)) var(--klc-space-12, 12px);
+    padding: var(
+        --base-textarea-padding-block,
+        var(--_base-textarea-padding-block)
+      )
+      var(--base-textarea-padding-inline, var(--_base-textarea-padding-inline));
     border: var(--base-textarea-border, var(--_base-textarea-border)) solid var(--klc-color-ui-border);
     border-radius: var(--klc-radius-sm, 6px);
     background: var(--klc-color-ui-input, transparent);
@@ -147,6 +152,16 @@
   }
 
   /* 下划线变体：嵌在设置卡片/连接表单里，只提亮底线，不画四周框。 */
+  /* 无框嵌入变体：由宿主提供内边距与排版变量，组件不猜测外层表面。 */
+  .base-textarea--plain {
+    --_base-textarea-border: 0;
+
+    border: 0;
+    border-radius: var(--base-textarea-radius, var(--klc-radius-md, 8px));
+    background: transparent;
+    color: var(--klc-color-ui-text);
+  }
+
   .base-textarea--underline {
     --_base-textarea-border: 0;
 

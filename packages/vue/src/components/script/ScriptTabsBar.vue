@@ -1,6 +1,6 @@
 <!-- 脚本标签栏：标签、关闭确认与内置只读提示；快捷操作由父级通过插槽提供。 -->
 <template>
-  <div class="script-tabs-bar">
+  <div class="script-tabs-bar" :class="{ 'script-tabs-bar--compact': compact }">
     <div ref="tabsHost" class="script-tabs" role="tablist" aria-label="已打开的脚本">
       <div v-for="tab in tabs" :key="tab.id" class="script-tabs__item" :class="{ 'is-active': tab.id === activeTabId, 'is-dragging': tab.id === draggedTabId, 'is-drop-target': tab.id === dropTargetId }" :draggable="!saving" @dragstart="onTabDragStart($event, tab.id)" @dragover="onTabDragOver($event, tab.id)" @drop="onTabDrop($event, tab.id)" @dragend="endTabDrag" @auxclick="onTabAuxClick($event, tab.id)">
         <button :id="`${idPrefix}-${tab.id}`" type="button" role="tab" :aria-controls="`${idPrefix}-code`" :aria-selected="tab.id === activeTabId" :tabindex="tab.id === activeTabId ? 0 : -1" :disabled="saving" class="script-tabs__select" @click="emit('select-tab', tab.id)" @keydown="onTabKeydown($event, tab.id)">
@@ -50,8 +50,10 @@
       kind?: 'indicator' | 'alert' | 'library'
       identity: ScriptIdentity
       saving?: boolean
+      /** 单页紧凑布局：触控尺寸与常驻关闭按钮。 */
+      compact?: boolean
     }>(),
-    { kind: 'indicator', saving: false },
+    { kind: 'indicator', saving: false, compact: false },
   )
 
   const emit = defineEmits<{
@@ -153,6 +155,34 @@
     align-items: center;
     justify-content: flex-end;
     gap: var(--klc-space-8, 8px);
+  }
+
+  .script-tabs-bar--compact .script-tabs {
+    min-height: var(--klc-density-touch);
+    margin-left: 0;
+  }
+
+  .script-tabs-bar--compact .script-tabs__item {
+    --script-tab-gutter: 44px;
+
+    max-width: 60vw;
+  }
+
+  .script-tabs-bar--compact .script-tabs__select,
+  .script-tabs-bar--compact .script-tabs__close {
+    min-height: var(--klc-density-touch);
+    font-size: var(--klc-text-label-13-font-size, 13px);
+  }
+
+  .script-tabs-bar--compact .script-tabs__close {
+    width: var(--script-tab-gutter);
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .script-tabs-bar--compact .script-tabs__confirmation {
+    right: var(--klc-space-4);
+    max-width: calc(100% - 2 * var(--klc-space-4));
   }
 
   /* 标签页自身的按钮沿用内缩焦点框。 */

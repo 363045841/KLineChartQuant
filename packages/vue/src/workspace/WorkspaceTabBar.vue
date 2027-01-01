@@ -92,7 +92,7 @@
         </slot>
       </div>
       <div
-        class="tab-bar__list"
+        class="tab-bar__list klc-scrollbar-hidden"
         ref="list"
         role="tablist"
         aria-label="标签页"
@@ -834,11 +834,6 @@
     min-width: 0;
     overflow-x: auto;
     overflow-y: hidden;
-    scrollbar-width: none;
-  }
-
-  .tab-bar__list::-webkit-scrollbar {
-    display: none;
   }
 
   .tab-bar__tab {

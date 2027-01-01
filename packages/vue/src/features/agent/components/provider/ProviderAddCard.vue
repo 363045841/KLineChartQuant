@@ -2,7 +2,7 @@
 <template>
   <button type="button" class="provider-add-card" @click="emit('create')">
     <span class="provider-add-card__icon base-inset-surface">
-      <IconPlus aria-hidden="true" />
+      <IconPlus :size="18" aria-hidden="true" />
     </span>
     <span class="provider-add-card__title">{{ title }}</span>
     <span class="provider-add-card__hint">{{ hint }}</span>

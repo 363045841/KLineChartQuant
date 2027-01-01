@@ -46,7 +46,15 @@
     background: var(--klc-color-chart-navigation-background);
     box-shadow: var(--klc-elevation-1);
     color: var(--klc-color-ui-muted);
+    opacity: var(--chart-command-button-opacity, 1);
+    pointer-events: auto;
     cursor: pointer;
+    transition: opacity var(--klc-motion-dur-fast) var(--klc-motion-ease-standard);
+  }
+
+  .chart-command-button:hover:not(:disabled),
+  .chart-command-button:focus-visible {
+    --chart-command-button-opacity: 1;
   }
 
   .chart-command-button:hover:not(:disabled) {

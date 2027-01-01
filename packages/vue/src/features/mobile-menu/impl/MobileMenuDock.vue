@@ -10,7 +10,7 @@
       :aria-expanded="activeMenu === item.id"
       @click="toggleMenu(item.id)"
     >
-      <component :is="item.icon" class="klc-icon--mono" aria-hidden="true" />
+      <component :is="item.icon" class="klc-icon--mono" :size="24" aria-hidden="true" />
     </button>
     <button
       type="button"
@@ -18,7 +18,7 @@
       aria-label="设置"
       @click="emit('settings')"
     >
-      <IconDockSettings class="klc-icon--mono" aria-hidden="true" />
+      <IconDockSettings class="klc-icon--mono" :size="24" aria-hidden="true" />
     </button>
   </nav>
 </template>
@@ -93,11 +93,6 @@
     background: transparent;
     color: var(--klc-color-ui-muted);
     cursor: pointer;
-  }
-
-  .mobile-menu__dock-button :deep(.klc-icon) {
-    inline-size: var(--klc-space-24);
-    block-size: var(--klc-space-24);
   }
 
   .mobile-menu__dock-button:hover,

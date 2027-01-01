@@ -2,6 +2,7 @@
 /* 聚焦不画焦点环也不改边框：文本框只靠光标提示，因此基础样式统一关闭原生 outline。 */
 .form-control {
   inline-size: var(--form-control-inline-size, 100%);
+  min-inline-size: 0;
   flex: var(--form-control-flex, 0 1 auto);
   height: var(--klc-density-default, 32px);
   box-sizing: border-box;

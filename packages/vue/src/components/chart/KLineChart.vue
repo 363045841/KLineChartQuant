@@ -25,6 +25,7 @@
             :aggregation-sources="aggregationSources"
             :enabled-source-names="enabledSourceNameSet"
             :watchlist-keys="watchlistKeys"
+            compact
             @change="onSymbolChange"
             @add-watchlist="addWatchlistItem"
             @manage-sources="openSettings({ page: 'connections' })"
@@ -250,7 +251,7 @@
             <div
               ref="containerRef"
               tabindex="0"
-              class="chart-container"
+              class="klc-scrollbar-hidden chart-container"
               @dblclick="onDoubleClick"
               @contextmenu="onChartContextMenu"
             >
@@ -2692,20 +2693,6 @@
     min-inline-size: 0;
   }
 
-  .mobile-top-toolbar__context :deep(.symbol-selector) {
-    min-inline-size: 0;
-  }
-
-  .mobile-top-toolbar__context :deep(.symbol-chip) {
-    max-inline-size: 38vw;
-  }
-
-  .mobile-top-toolbar__context :deep(.symbol-chip__code) {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
   .mobile-top-toolbar__period {
     display: inline-flex;
     flex: none;
@@ -2852,8 +2839,6 @@
     flex: 1 1 auto;
     overflow-x: auto;
     overflow-y: hidden;
-    scrollbar-width: none;
-    -ms-overflow-style: none;
   }
 
   .drawing-line-label-editor {
@@ -2921,10 +2906,6 @@
     line-height: inherit;
     text-align: inherit;
     outline: none;
-  }
-
-  .chart-container::-webkit-scrollbar {
-    display: none;
   }
 
   .right-axis-host {

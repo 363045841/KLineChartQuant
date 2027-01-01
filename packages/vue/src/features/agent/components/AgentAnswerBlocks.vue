@@ -7,9 +7,14 @@
       :open="reasoningOpen"
     >
       <summary>
-        <IconBrain aria-hidden="true" />
+        <IconBrain :size="16" aria-hidden="true" />
         <span>{{ text.reasoning }}</span>
-        <IconLoader2 v-if="streaming" class="answer-block__spinner klc-spin" aria-hidden="true" />
+        <IconLoader2
+          v-if="streaming"
+          class="answer-block__spinner klc-spin"
+          :size="16"
+          aria-hidden="true"
+        />
       </summary>
       <div class="agent-disclosure__body">
         <p class="answer-block__reasoning-text">{{ row.thinking }}</p>

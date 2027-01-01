@@ -37,7 +37,7 @@
       </div>
 
       <div class="symbol-search-dialog__filters">
-        <div class="symbol-search-dialog__chips" aria-label="品种品类">
+        <div class="symbol-search-dialog__chips klc-scrollbar-hidden" aria-label="品种品类">
           <button
             v-for="option in SYMBOL_CATEGORY_OPTIONS"
             :key="option.id"
@@ -211,7 +211,6 @@
     gap: var(--klc-space-4);
     min-inline-size: 0;
     overflow-x: auto;
-    scrollbar-width: none;
   }
 
   .symbol-search-dialog__chip {

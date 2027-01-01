@@ -28,6 +28,7 @@
       <BaseTextarea
         class="composer__textarea"
         live
+        variant="plain"
         :model-value="draft"
         :max-rows="6"
         :placeholder="text.composerPlaceholder"
@@ -76,7 +77,7 @@
             <template #trigger="{ open }">
               <span class="composer__model-value truncate-text">{{ modelTriggerLabel }}</span>
               <IconChevronDown
-                class="composer__trigger-chevron"
+                class="composer__trigger-chevron" :size="16"
                 :class="{ 'is-open': open }"
                 aria-hidden="true"
               />
@@ -95,7 +96,7 @@
             <template #trigger="{ open }">
               <span class="composer__reasoning-value">{{ selectedModelSelection?.reasoningEffort || text.reasoning }}</span>
               <IconChevronDown
-                class="composer__trigger-chevron"
+                class="composer__trigger-chevron" :size="16"
                 :class="{ 'is-open': open }"
                 aria-hidden="true"
               />
@@ -113,7 +114,7 @@
           <template #trigger="{ open }">
             <span class="composer__mode-value">{{ modeLabel }}</span>
             <IconChevronDown
-              class="composer__trigger-chevron"
+              class="composer__trigger-chevron" :size="16"
               :class="{ 'is-open': open }"
               aria-hidden="true"
             />
@@ -357,19 +358,13 @@
     border-radius: var(--klc-radius-xs, 4px);
   }
 
-  /* BaseTextarea 负责自增高（field-sizing）与无拖拽手柄；这里只定制外观。
-     覆盖必须带父类：primitive 默认值同为无层的单类规则，只靠加载顺序会翻转。 */
-  .composer__input .composer__textarea {
+  /* 表面外观由 BaseTextarea 的 plain 变体持有；这里只下发尺寸与排版变量。 */
+  .composer__textarea {
     --base-textarea-padding-block: var(--composer-inset);
-    --base-textarea-border: 0px;
-
-    padding: var(--composer-inset);
-    border: 0;
-    border-radius: var(--agent-control-radius, var(--klc-radius-md, 8px));
-    color: var(--klc-color-ui-text);
-    background: transparent;
-    font-size: var(--klc-text-copy-13-font-size, 13px);
-    line-height: 1.5;
+    --base-textarea-padding-inline: var(--composer-inset);
+    --base-textarea-font-size: var(--klc-text-copy-13-font-size, 13px);
+    --base-textarea-line-height: 1.5;
+    --base-textarea-radius: var(--agent-control-radius, var(--klc-radius-md, 8px));
   }
 
   .composer__footer {

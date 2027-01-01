@@ -12,7 +12,7 @@
     @pointerdown="emit('focus')"
     @pointerleave="onPointerLeave"
   >
-    <header class="secondary-chart-pane__header">
+    <header class="klc-scrollbar-hidden secondary-chart-pane__header">
       <div
         class="secondary-chart-pane__ident"
         :title="symbolName ? `${symbolCode} · ${symbolName}` : symbolCode"
@@ -55,7 +55,11 @@
     </header>
 
     <div ref="stageHostRef" class="secondary-chart-pane__stage">
-      <div ref="containerRef" class="secondary-chart-pane__container" tabindex="0">
+      <div
+        ref="containerRef"
+        class="klc-scrollbar-hidden secondary-chart-pane__container"
+        tabindex="0"
+      >
         <div class="scroll-content secondary-chart-pane__scroll">
           <div ref="canvasLayerRef" class="secondary-chart-pane__canvas-layer">
             <canvas
@@ -165,11 +169,6 @@
     background: var(--klc-color-ui-surround-background);
     font-size: var(--klc-text-label-12-font-size, 11px);
     overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .secondary-chart-pane__header::-webkit-scrollbar {
-    display: none;
   }
 
   .secondary-chart-pane__ident {
@@ -249,14 +248,9 @@
     min-height: 0;
     overflow-x: auto;
     overflow-y: hidden;
-    scrollbar-width: none;
     user-select: none;
     touch-action: none;
     outline: none;
-  }
-
-  .secondary-chart-pane__container::-webkit-scrollbar {
-    display: none;
   }
 
   .secondary-chart-pane__scroll {

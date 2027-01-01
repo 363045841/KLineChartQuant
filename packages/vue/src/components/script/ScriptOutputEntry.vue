@@ -1,6 +1,6 @@
 <!-- 单条脚本输出：时间、级别、bar 与消息。 -->
 <template>
-  <div class="script-output__entry" :data-level="level">
+  <div class="script-output__entry" :class="{ 'is-compact': compact }" :data-level="level">
     <time :datetime="dateTime">{{ timeText }}</time>
     <span class="script-output__level">{{ level }}</span>
     <span class="script-output__bar">{{ bar }}</span>
@@ -11,13 +11,18 @@
 <script setup lang="ts">
   import type { LogEvent } from '@363045841yyt/klinechart-plot-contracts'
 
-  defineProps<{
-    level: LogEvent['level']
-    bar: string
-    message: string
-    dateTime: string
-    timeText: string
-  }>()
+  withDefaults(
+    defineProps<{
+      level: LogEvent['level']
+      bar: string
+      message: string
+      dateTime: string
+      timeText: string
+      /** 紧凑布局：隐藏时间列并压缩为三列。 */
+      compact?: boolean
+    }>(),
+    { compact: false },
+  )
 </script>
 
 <style scoped>
@@ -26,4 +31,6 @@
   .script-output__entry[data-level='error'] .script-output__message, .script-output__entry[data-level='error'] .script-output__level { color: var(--klc-color-performance-negative); }
   .script-output__entry[data-level='warn'] .script-output__level { color: var(--klc-brand-accent-text); }
   .script-output__message { white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+  .script-output__entry.is-compact { grid-template-columns: 5ch 5ch minmax(0, 1fr); }
+  .script-output__entry.is-compact time { display: none; }
 </style>

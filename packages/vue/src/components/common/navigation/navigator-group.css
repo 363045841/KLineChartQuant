@@ -15,7 +15,7 @@
 
 .navigator-group__title {
   margin: 0;
-  padding-block: var(--klc-space-4) 0;
+  padding-block: var(--navigator-group-title-padding-start, var(--klc-space-4)) 0;
   padding-inline: var(--navigator-item-inline-inset, var(--klc-space-12));
   color: var(--klc-color-ui-muted);
   font-size: var(--klc-text-11-font-size);
@@ -44,6 +44,8 @@
 }
 
 .navigator-item__icon {
+  max-inline-size: var(--navigator-item-icon-max-size, none);
+  max-block-size: var(--navigator-item-icon-max-size, none);
   color: var(--klc-color-ui-muted);
 }
 

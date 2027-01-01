@@ -93,6 +93,7 @@
 <style scoped>
   .chart-scroll-latest {
     --chart-command-button-size: 26px;
+    --chart-command-button-opacity: 0.85;
     position: absolute;
     right: calc(var(--chart-plot-right, 0px) + var(--klc-space-12));
     bottom: calc(var(--chart-plot-bottom, 0px) + var(--klc-space-12));
@@ -100,16 +101,5 @@
     inline-size: var(--chart-command-button-size);
     block-size: var(--chart-command-button-size);
     pointer-events: none;
-  }
-
-  .chart-scroll-latest :deep(.chart-command-button) {
-    pointer-events: auto;
-    opacity: 0.85;
-    transition: opacity var(--klc-motion-dur-fast) var(--klc-motion-ease-standard);
-  }
-
-  .chart-scroll-latest :deep(.chart-command-button:hover:not(:disabled)),
-  .chart-scroll-latest :deep(.chart-command-button:focus-visible) {
-    opacity: 1;
   }
 </style>

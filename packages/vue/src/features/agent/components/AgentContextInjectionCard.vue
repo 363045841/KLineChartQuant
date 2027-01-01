@@ -20,7 +20,7 @@
         size="icon-xs"
         :aria-label="text.injectedKLineBars"
       >
-        <IconEye aria-hidden="true" />
+        <IconEye :size="16" aria-hidden="true" />
       </BaseButton>
     </template>
     <p class="injection-card__caption">
@@ -67,11 +67,6 @@
 </script>
 
 <style scoped>
-  .injection-card__trigger.agent-raised-surface svg {
-    width: var(--agent-icon-size);
-    height: var(--agent-icon-size);
-  }
-
   /* 展开态在卡片底上叠一层，不直接换 background：条本身透明，换成半透明色会露出下面的时间线。 */
   .injection-card__trigger[aria-expanded='true'] {
     background-color: var(--klc-color-ui-card);

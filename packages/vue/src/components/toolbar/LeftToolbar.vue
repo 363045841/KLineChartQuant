@@ -1,6 +1,6 @@
 <template>
   <nav
-    class="left-toolbar"
+    class="klc-scrollbar-hidden left-toolbar"
     aria-label="图表工具栏"
     @pointerover="onPointerOver"
     @pointerleave="hideHighlight"
@@ -20,7 +20,7 @@
           @pointermove.stop
           @pointerup.stop
         >
-          <IconTablerCode aria-hidden="true" />
+          <IconTablerCode :size="20" aria-hidden="true" />
         </button>
       </BaseTooltip>
     </div>
@@ -48,7 +48,7 @@
             @pointermove.stop
             @pointerup.stop
           >
-            <component :is="entryIcon(tool)" aria-hidden="true" />
+            <component :is="entryIcon(tool)" :size="20" aria-hidden="true" />
           </button>
         </BaseTooltip>
         <BaseTooltip
@@ -88,7 +88,7 @@
             @pointermove.stop
             @pointerup.stop
           >
-            <component :is="magnetSelection.icon" aria-hidden="true" />
+            <component :is="magnetSelection.icon" :size="20" aria-hidden="true" />
           </button>
         </BaseTooltip>
         <BaseTooltip content="磁吸选项" :disabled="menuOpen">
@@ -121,7 +121,7 @@
           @pointermove.stop
           @pointerup.stop
         >
-          <IconTablerPencil aria-hidden="true" />
+          <IconTablerPencil :size="20" aria-hidden="true" />
         </button>
       </BaseTooltip>
     </div>
@@ -141,8 +141,8 @@
           @pointermove.stop
           @pointerup.stop
         >
-          <IconTablerLock v-if="globalDrawingLocked" aria-hidden="true" />
-          <IconTablerLockOpen v-else aria-hidden="true" />
+          <IconTablerLock v-if="globalDrawingLocked" :size="20" aria-hidden="true" />
+          <IconTablerLockOpen v-else :size="20" aria-hidden="true" />
         </button>
       </BaseTooltip>
       <BaseTooltip :content="allDrawingsHidden ? '显示所有图元' : '隐藏所有图元'">
@@ -158,8 +158,8 @@
           @pointermove.stop
           @pointerup.stop
         >
-          <IconTablerEyeOff v-if="allDrawingsHidden" aria-hidden="true" />
-          <IconTablerEye v-else aria-hidden="true" />
+          <IconTablerEyeOff v-if="allDrawingsHidden" :size="20" aria-hidden="true" />
+          <IconTablerEye v-else :size="20" aria-hidden="true" />
         </button>
       </BaseTooltip>
     </div>
@@ -177,7 +177,7 @@
             @pointermove.stop
             @pointerup.stop
           >
-            <component :is="selectedDeleteTool.icon" aria-hidden="true" />
+            <component :is="selectedDeleteTool.icon" :size="20" aria-hidden="true" />
           </button>
         </BaseTooltip>
         <BaseTooltip content="删除选项" :disabled="menuOpen">
@@ -225,7 +225,7 @@
           @pointermove.stop
           @pointerup.stop
         >
-          <IconTablerBrandGithub aria-hidden="true" />
+          <IconTablerBrandGithub :size="20" aria-hidden="true" />
         </a>
       </BaseTooltip>
       <CommandTooltip content="命令面板" command="palette.open">
@@ -238,7 +238,7 @@
           @pointermove.stop
           @pointerup.stop
         >
-          <IconTablerCommand aria-hidden="true" />
+          <IconTablerCommand :size="20" aria-hidden="true" />
         </button>
       </CommandTooltip>
     </div>
@@ -665,12 +665,7 @@
     user-select: none;
     overflow-x: hidden;
     overflow-y: auto;
-    scrollbar-width: none;
     overscroll-behavior-y: contain;
-  }
-
-  .left-toolbar::-webkit-scrollbar {
-    display: none;
   }
 
   .left-toolbar__group {
@@ -746,12 +741,6 @@
   /* 开启态的焦点边框采用主题强调色高对比勾勒。 */
   .left-toolbar__button.active:focus-visible {
     border-color: var(--klc-color-ui-accent);
-  }
-
-  /* 左栏主按钮图标统一跟随作用域变量；展开箭头有独立的微角标尺寸。 */
-  .left-toolbar__button :deep(.klc-icon) {
-    width: var(--tool-icon-size);
-    height: var(--tool-icon-size);
   }
 
   /*

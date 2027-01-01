@@ -6,7 +6,7 @@
     tabindex="-1"
     data-focus="availability"
   >
-    <IconAlertTriangle aria-hidden="true" />
+    <IconAlertTriangle :size="16" aria-hidden="true" />
     <strong>{{ text.workspaceUnavailableTitle }}</strong>
     <p>{{ text.workspaceUnavailableBody }}</p>
     <p class="agent-unavailable__detail">{{ error.message }}</p>

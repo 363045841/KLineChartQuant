@@ -1,5 +1,11 @@
 <template>
-  <div class="symbol-selector" :class="{ 'symbol-selector--field': variant === 'field' }">
+  <div
+    class="symbol-selector"
+    :class="{
+      'symbol-selector--field': variant === 'field',
+      'symbol-selector--compact': compact,
+    }"
+  >
     <SelectionField
       v-if="variant === 'field'"
       :value="displayText"
@@ -122,6 +128,8 @@
       errorMessage?: string
       /** chip 用于工具栏；field 用于表单里的通栏入口。 */
       variant?: 'chip' | 'field'
+      /** 窄屏头部使用紧凑宽度，超长品种名省略显示。 */
+      compact?: boolean
       /** 已注册数据源，用于筛选聚合源 */
       aggregationSources?: ReadonlyArray<AggregationSourceDefinition>
       /** 已启用的搜索源名称 */
@@ -140,6 +148,7 @@
       showWatchlistAction: true,
       showManageSources: true,
       variant: 'chip',
+      compact: false,
     },
   )
 
@@ -209,6 +218,15 @@
   .symbol-selector--field {
     display: flex;
     width: 100%;
+  }
+
+  /* 窄屏移动头部：允许选择器收缩，超长品种名在胶囊内截断。 */
+  .symbol-selector--compact {
+    min-inline-size: 0;
+  }
+
+  .symbol-selector--compact .symbol-chip {
+    max-inline-size: 38vw;
   }
 
   .symbol-chip__code {

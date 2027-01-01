@@ -1,6 +1,6 @@
 <!-- 左下栏时间范围按钮：K 线视图可用，分时整排置灰；高亮由当前可见窗口派生。 -->
 <template>
-  <div class="range-presets" role="group" :aria-label="ARIA_LABEL">
+  <div class="range-presets klc-scrollbar-hidden" role="group" :aria-label="ARIA_LABEL">
     <BaseToggle
       v-for="preset in RANGE_PRESETS"
       :key="preset"
@@ -54,10 +54,5 @@
     /* 窄屏放不下时横向滚动，不换行、不挤压 chip。 */
     overflow-x: auto;
     overflow-y: hidden;
-    scrollbar-width: none;
-  }
-
-  .range-presets::-webkit-scrollbar {
-    display: none;
   }
 </style>

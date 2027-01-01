@@ -8,7 +8,7 @@
       data-status="cancelled"
       :title="question.prompt"
     >
-      <IconHelp aria-hidden="true" />
+      <IconHelp :size="16" aria-hidden="true" />
       <span class="question-summary__text">
         {{ text.question.label }}({{ text.question.declined }})
       </span>
@@ -16,7 +16,7 @@
 
     <section class="question agent-bordered-surface" tabindex="-1" data-focus="question">
       <p class="question__prompt">
-        <IconHelp aria-hidden="true" />
+        <IconHelp :size="16" aria-hidden="true" />
         <strong>{{ question.prompt }}</strong>
       </p>
 
@@ -66,7 +66,7 @@
   </template>
 
   <div v-else class="question-summary" data-status="answered" :title="question.prompt">
-    <IconCheck aria-hidden="true" />
+    <IconCheck :size="16" aria-hidden="true" />
     <span class="question-summary__text">{{ summary }}</span>
   </div>
 </template>

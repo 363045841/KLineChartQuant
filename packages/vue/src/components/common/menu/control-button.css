@@ -142,7 +142,7 @@
   .control-button:not(.control-button--sm) {
     --control-button-content-gap: 4px;
     --control-button-inline-padding: 6px;
-    height: 26px;
+    height: var(--control-button-height, 26px);
     gap: var(--control-button-content-gap);
   }
 }
