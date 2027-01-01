@@ -922,39 +922,47 @@
     line-height: 1;
   }
 
-  /* 关闭图标直接是一个 svg：未选中的标签不占位，选中或悬停时才展开。 */
+  /* 关闭图标固定占位：每个标签恒定预留 18px 槽位（14px 图标 + 4px 间距），
+     悬停/聚焦/活动态只切换可见性，不再改动 width 与 margin，整排标签不会位移。 */
   .tab-bar__close {
     flex: none;
-    width: 0;
+    width: 14px;
     height: 14px;
-    margin-left: 0;
-    overflow: hidden;
+    margin-left: 4px;
     color: inherit;
     cursor: pointer;
     opacity: 0;
+    visibility: hidden;
     pointer-events: none;
-    transition:
-      width 120ms ease,
-      margin-left 120ms ease,
-      opacity 120ms ease;
+    transition: opacity 120ms ease;
     -webkit-app-region: no-drag;
     app-region: no-drag;
   }
 
-  .tab-bar__tab:hover .tab-bar__close,
-  .tab-bar__tab.is-active .tab-bar__close,
-  .tab-bar__tab:focus-within .tab-bar__close {
-    width: 14px;
-    margin-left: 4px;
-    opacity: 1;
+  /* 活动标签常显（略淡）；标签悬停或内部聚焦时完全显现。尺寸与外边距始终不变。 */
+  .tab-bar__tab.is-active .tab-bar__close {
+    opacity: 0.75;
+    visibility: visible;
     pointer-events: auto;
   }
 
-  /* 指针落在关闭图标上时只改图标本身：换成警示色，不加任何底色或外框。 */
-  .tab-bar__close:hover,
+  .tab-bar__tab:hover .tab-bar__close,
+  .tab-bar__tab:focus-within .tab-bar__close {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+  }
+
+  /* 指针落在关闭图标上时只改图标本身：换成警示色，不加任何底色。 */
+  .tab-bar__close:hover {
+    color: var(--klc-color-ui-danger);
+  }
+
+  /* 键盘聚焦补一圈焦点环；outline 不参与布局，不会推挤相邻标签。 */
   .tab-bar__close:focus-visible {
     color: var(--klc-color-ui-danger);
-    outline: 0;
+    outline: 2px solid var(--klc-color-ui-focus);
+    outline-offset: -2px;
   }
 
   .tab-bar__create {

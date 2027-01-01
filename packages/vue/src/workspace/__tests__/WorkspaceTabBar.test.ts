@@ -1,9 +1,26 @@
 /** 从组件真实 drop 入口验证外部文本载荷，不仅测试解析器本身。 */
+import { readFileSync } from 'node:fs'
+import { URL as NodeURL } from 'node:url'
 import { createThemeModeFixture } from '@vue-src/composables/theme/__tests__/themeModeFixture.js'
 import { THEME_MODE } from '@vue-src/composables/theme/useThemeMode.js'
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import TabBar from '../WorkspaceTabBar.vue'
+
+const SOURCE = readFileSync(new NodeURL('../WorkspaceTabBar.vue', import.meta.url), 'utf8')
+
+/** 取出组件样式块里的规则；注释先剔除，避免把说明文字当成声明。 */
+function styleRules(): ReadonlyArray<{ selector: string; body: string }> {
+  const style = SOURCE.slice(SOURCE.indexOf('<style'), SOURCE.lastIndexOf('</style>'))
+  const withoutComments = style.replace(/\/\*[\s\S]*?\*\//g, '')
+  return [...withoutComments.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector, body]) => ({
+    selector: selector.trim(),
+    body,
+  }))
+}
+
+/** 关闭图标的样式契约：槽位恒定，状态只切换可见性。 */
+const closeRules = () => styleRules().filter(({ selector }) => selector.includes('tab-bar__close'))
 
 /** 为标题栏测试提供明暗模式上下文。 */
 function themeProvide() {
@@ -173,6 +190,93 @@ it.each([
     expect(wrapper.emitted('adopt')).toEqual(expected)
     expect(wrapper.emitted('reorder')).toBeUndefined()
     expect(wrapper.emitted('detach')).toBeUndefined()
+  } finally {
+    wrapper.unmount()
+  }
+})
+
+it('关闭按钮槽位恒定：任何状态都不再改动 width 与 margin', () => {
+  const rules = closeRules()
+  const base = rules.find(({ selector }) => selector === '.tab-bar__close')
+  expect(base).toBeDefined()
+  // 基础规则直接给出最终槽位，不再从零宽展开。
+  expect(base?.body).toMatch(/width:\s*14px/)
+  expect(base?.body).toMatch(/margin-left:\s*4px/)
+  expect(base?.body).not.toMatch(/width:\s*0/)
+  expect(base?.body).not.toMatch(/margin-left:\s*0/)
+  // 状态规则只切换可见性，不得再声明尺寸或外边距。
+  for (const { selector, body } of rules) {
+    if (selector === '.tab-bar__close') continue
+    expect(body, selector).not.toMatch(/(^|[;{\s])(width|margin|margin-left)\s*:/)
+  }
+})
+
+it('关闭按钮不再过渡布局属性，只过渡透明度', () => {
+  for (const { selector, body } of closeRules()) {
+    for (const [, value] of body.matchAll(/transition\s*:\s*([^;]+)/g)) {
+      expect(value, selector).not.toMatch(/width|margin/)
+    }
+  }
+})
+
+it('默认态隐藏关闭按钮，活动、悬停与聚焦态显示', () => {
+  const rules = closeRules()
+  const base = rules.find(({ selector }) => selector === '.tab-bar__close')
+  expect(base?.body).toMatch(/visibility:\s*hidden/)
+  // 只有标签自身状态驱动的规则才切换可见性；图标自身的 :hover / :focus-visible 只改颜色。
+  const stateRules = rules.filter(({ selector }) => selector.startsWith('.tab-bar__tab'))
+  expect(stateRules.length).toBeGreaterThan(0)
+  for (const { selector, body } of stateRules) {
+    expect(body, selector).toMatch(/visibility:\s*visible/)
+    expect(body, selector).toMatch(/pointer-events:\s*auto/)
+  }
+})
+
+it('非活动标签也渲染关闭按钮，鼠标与键盘都能关闭', async () => {
+  const wrapper = mount(TabBar, {
+    props: {
+      workspaceId: 'web',
+      tabs: [
+        { id: 'a', title: 'A', spec: null },
+        { id: 'b', title: 'B', spec: null },
+        { id: 'c', title: 'C', spec: null },
+      ],
+      activeTabId: 'a',
+      accent: 'currentColor',
+      platform: 'win32',
+    },
+    global: themeProvide(),
+  })
+  try {
+    // 三个标签都渲染关闭按钮：槽位与状态无关，不能靠是否渲染来收起。
+    expect(wrapper.findAll('.tab-bar__close')).toHaveLength(3)
+    const inactive = wrapper.get('[data-tab-id="b"] .tab-bar__close')
+    expect(inactive.attributes('aria-label')).toBe('关闭 B')
+    expect(inactive.attributes('role')).toBe('button')
+    await inactive.trigger('click')
+    await wrapper.get('[data-tab-id="c"] .tab-bar__close').trigger('keydown.enter')
+    await wrapper.get('[data-tab-id="a"] .tab-bar__close').trigger('keydown.space')
+    expect(wrapper.emitted('close')).toEqual([['b'], ['c'], ['a']])
+    // 点关闭按钮不能顺带激活标签。
+    expect(wrapper.emitted('activate')).toBeUndefined()
+  } finally {
+    wrapper.unmount()
+  }
+})
+
+it('只剩一个标签时不渲染关闭按钮', () => {
+  const wrapper = mount(TabBar, {
+    props: {
+      workspaceId: 'web',
+      tabs: [{ id: 'a', title: 'A', spec: null }],
+      activeTabId: 'a',
+      accent: 'currentColor',
+      platform: 'win32',
+    },
+    global: themeProvide(),
+  })
+  try {
+    expect(wrapper.findAll('.tab-bar__close')).toHaveLength(0)
   } finally {
     wrapper.unmount()
   }
