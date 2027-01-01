@@ -31,7 +31,7 @@ describe('createScriptColorResolver', () => {
     expect(light(`@${alias}`)).toBe(expected)
   })
 
-  it('前景别名跟随用户前景覆盖，不再维护独立脚本前景色', () => {
+  it('前景别名跟随用户前景覆盖', () => {
     const colors = resolveThemeColors('dark', false, { dark: { foreground: '#123456' } })
     expect(createScriptColorResolver(colors)('@foreground')).toBe('#123456')
   })

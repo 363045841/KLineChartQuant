@@ -58,14 +58,16 @@
           </div>
           <div v-if="dismiss !== 'locked' || slots['header-extra']" class="base-header-right">
             <slot name="header-extra" />
-            <BaseIconButton
+            <BaseButton
               v-if="dismiss !== 'locked'"
               class="base-close-btn"
-              :label="closeLabel"
+              variant="ghost"
+              size="icon-xs"
+              :aria-label="closeLabel"
               @click="requestClose"
             >
               <IconX aria-hidden="true" />
-            </BaseIconButton>
+            </BaseButton>
           </div>
         </div>
 
@@ -97,7 +99,7 @@
 </template>
 
 <script setup lang="ts">
-  import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
+  import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import ToastViewport from '@vue-src/components/common/feedback/ToastViewport.vue'
   import { getTabbables } from '@vue-src/composables/overlay/platform.js'
   import {
@@ -325,8 +327,7 @@
   .base-modal {
     /* 弹窗内容横向内边距的唯一来源：Tab 文字、搜索框、正文与正文内滚动区都跟随它。 */
     --base-modal-content-inset: var(--klc-space-24, 24px);
-    /* 弹窗正文的默认字号；控件通过组件变量跟随，不扩散到弹窗外。 */
-    --base-button-font-size: var(--klc-text-copy-12-font-size, 12px);
+    /* 弹窗正文的默认字号；输入控件通过组件变量跟随，不扩散到弹窗外。 */
     --form-control-font-size: var(--klc-text-copy-12-font-size, 12px);
     --base-textarea-font-size: var(--klc-text-copy-12-font-size, 12px);
     --base-textarea-line-height: var(--klc-text-copy-12-line-height, 16px);
@@ -479,8 +480,6 @@
   }
 
   .base-header-right {
-    /* 槽位图标按钮与关闭按钮共用尺寸，减少按钮内部留白造成的视觉间距。 */
-    --base-modal-header-action-size: var(--klc-space-24, 24px);
     display: flex;
     grid-column: 3;
     grid-row: 1;
@@ -491,9 +490,7 @@
   }
 
   .base-close-btn {
-    --base-icon-button-size: var(--base-modal-header-action-size);
-    --base-icon-button-icon-size: 14px;
-    --base-icon-button-hover-bg: transparent;
+    flex: 0 0 auto;
   }
 
   .base-subheader {
@@ -536,10 +533,9 @@
 
   .base-footer {
     /*
-      Footer 动作只保留文字：BaseButton 默认就是文字动作，动作条原语接管横向对齐，
-      这里只接管高度；下拉触发器仍是色块反馈，所以单独把它那组变量清零。
+      Footer 动作使用 ReUI 按钮原语的小尺寸填充档，动作条原语接管横向对齐；
+      下拉触发器仍是色块反馈，所以单独把它那组变量清零。
     */
-    --base-button-height: calc(var(--klc-density-default, 32px) - var(--klc-space-4, 4px));
     --control-button-active-background: transparent;
     --control-button-focus-background: transparent;
     --control-button-focus-shadow: none;

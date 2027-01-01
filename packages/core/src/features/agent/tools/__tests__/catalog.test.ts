@@ -511,10 +511,10 @@ describe('chart tool catalog', () => {
     expect(result.summary).toContain('Returned 1 row(s) for MA')
   })
 
-  it('不再暴露 clear 动作', async () => {
+  it('拒绝不支持的 action', async () => {
     const tool = toolOf(createChartToolCatalog(createDeps()), 'indicators_write')
-    await expect(tool.execute({ action: 'clear' }, context())).rejects.toThrow(
-      /Unsupported action 'clear'/,
+    await expect(tool.execute({ action: 'unknown' }, context())).rejects.toThrow(
+      /Unsupported action 'unknown'/,
     )
   })
 
@@ -855,7 +855,7 @@ describe('chart tool catalog', () => {
       pattern: /requires identity/,
     },
     {
-      name: 'create 不再接受周期与复权',
+      name: 'create 拒绝周期与复权',
       input: { action: 'create', symbol: '600519', period: 'D', adjust: 'qfq' },
       pattern: /does not accept period, adjust/,
     },

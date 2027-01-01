@@ -71,6 +71,7 @@
         :executing="executing"
         :tree-error="treeError"
         :open="fileTreeOpen"
+        :compact="layout === 'compact'"
         @select-tab="emit('select-tab', $event)"
         @open-script="emit('open-script', $event)"
         @tree-action="emit('tree-action', $event)"
@@ -87,6 +88,7 @@
           :kind="kind"
           :identity="identity"
           :saving="saving"
+          :compact="layout === 'compact'"
           @select-tab="emit('select-tab', $event)"
           @close-tab="emit('close-tab', $event)"
           @move-tab="(id, targetId) => emit('move-tab', id, targetId)"
@@ -441,16 +443,6 @@
     min-height: 0;
   }
 
-  .script-workspace[data-script-layout='compact'] :deep(.script-files) {
-    width: 100%;
-  }
-
-  .script-workspace[data-script-layout='compact'] :deep(.script-files.is-collapsed) {
-    width: 0;
-    opacity: 0;
-    pointer-events: none;
-  }
-
   .script-workspace[data-script-layout='compact'] .script-workspace__main {
     width: 100%;
     height: 100%;
@@ -462,86 +454,15 @@
     pointer-events: none;
   }
 
-  /* 文件列表触控行与新建入口。 */
-  .script-workspace[data-script-layout='compact'] :deep(.script-files__dir),
-  .script-workspace[data-script-layout='compact'] :deep(.script-files__file) {
-    min-height: var(--klc-density-touch);
-    gap: var(--klc-space-8);
-    padding-block: var(--klc-space-4);
-    font-size: var(--klc-text-label-13-font-size, 13px);
-  }
-
-  .script-workspace[data-script-layout='compact'] :deep(.script-files__folder-add) {
-    width: var(--klc-density-touch);
-    height: var(--klc-density-touch);
-  }
-
-  .script-workspace[data-script-layout='compact'] :deep(.script-files__folder-add svg) {
-    width: 18px;
-    height: 18px;
-  }
-
-  /* 标签栏：去掉左偏移，关闭按钮在触屏上常驻并扩大点击区。 */
-  .script-workspace[data-script-layout='compact'] :deep(.script-tabs) {
-    min-height: var(--klc-density-touch);
-    margin-left: 0;
-  }
-
-  .script-workspace[data-script-layout='compact'] :deep(.script-tabs__item) {
-    --script-tab-gutter: 44px;
-
-    max-width: 60vw;
-  }
-
-  .script-workspace[data-script-layout='compact'] :deep(.script-tabs__select),
-  .script-workspace[data-script-layout='compact'] :deep(.script-tabs__close) {
-    min-height: var(--klc-density-touch);
-    font-size: var(--klc-text-label-13-font-size, 13px);
-  }
-
-  .script-workspace[data-script-layout='compact'] :deep(.script-tabs__close) {
-    width: var(--script-tab-gutter);
-    opacity: 1;
-    pointer-events: auto;
-  }
-
   .script-workspace[data-script-layout='compact']
-    :deep(.script-quick-actions .script-workspace__icon-button) {
+    .script-quick-actions .script-workspace__icon-button {
     width: var(--klc-density-touch);
     height: var(--klc-density-touch);
-  }
-
-  .script-workspace[data-script-layout='compact'] :deep(.script-tabs__confirmation) {
-    right: var(--klc-space-4);
-    max-width: calc(100% - 2 * var(--klc-space-4));
   }
 
   /* 编辑区去掉圆角，铺满剩余空间。 */
   .script-workspace[data-script-layout='compact'] .script-editor {
     border-radius: 0;
-  }
-
-  /* 输出面板：触控工具栏、加大拖动命中区，并把日志行压缩为时间隐藏的两列布局。 */
-  .script-workspace[data-script-layout='compact'] :deep(.script-output__toolbar) {
-    min-height: var(--klc-density-touch);
-    padding: 0 var(--klc-space-12);
-  }
-
-  .script-workspace[data-script-layout='compact'] :deep(.script-output__resize-handle) {
-    inset: calc(-1 * var(--klc-space-6, 6px)) 0 auto;
-    height: var(--klc-space-12, 12px);
-  }
-
-  .script-workspace[data-script-layout='compact'] :deep(.script-output__content) {
-    padding: var(--klc-space-8) var(--klc-space-12);
-  }
-
-  .script-workspace[data-script-layout='compact'] :deep(.script-output__entry) {
-    grid-template-columns: 5ch 5ch minmax(0, 1fr);
-  }
-
-  .script-workspace[data-script-layout='compact'] :deep(.script-output__entry time) {
-    display: none;
   }
 
   /* CodeMirror：保留语法高亮，收起折叠槽位并扩大触控搜索面板。 */

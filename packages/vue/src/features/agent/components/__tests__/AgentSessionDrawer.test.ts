@@ -65,7 +65,7 @@ describe('AgentSessionDrawer', () => {
     expect(document.activeElement).toBe(wrapper.get('aside').element)
 
     await wrapper.findAll('li')[1]!.findAll('.agent-list-row__actions button')[1]!.trigger('click')
-    await wrapper.get('.agent-list-row__danger').trigger('click')
+    await wrapper.get('.agent-list-row__confirm button:last-child').trigger('click')
     expect(wrapper.emitted('delete')).toEqual([['second']])
   })
 

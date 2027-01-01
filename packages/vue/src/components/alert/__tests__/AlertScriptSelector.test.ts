@@ -1,5 +1,6 @@
 /** 警报脚本选择弹窗：目录来自 Core，搜索与选择走公共 Navigator 与历史层。 */
 import { createAlertCatalog } from '@363045841yyt/klinechart-core/controllers'
+import { mount } from '@vue/test-utils'
 import AlertScriptSelector from '@vue-src/components/alert/AlertScriptSelector.vue'
 import {
   type AlertTestContext,
@@ -8,7 +9,6 @@ import {
 import { createMemoryNavigationHistory } from '@vue-src/features/navigation/__tests__/memoryHistory.js'
 import { createNavigationService } from '@vue-src/features/navigation/impl/createNavigationService.js'
 import { NAVIGATION_SERVICE } from '@vue-src/features/navigation/index.js'
-import { mount } from '@vue/test-utils'
 import { beforeEach, expect, it, onTestFinished } from 'vitest'
 
 let context: AlertTestContext
@@ -77,7 +77,7 @@ it('emits the chosen definition and closes the history layer', async () => {
 it('does not select when the description trigger is clicked', async () => {
   const { wrapper } = mountSelector()
 
-  await wrapper.get('.item-info-btn').trigger('click')
+  await wrapper.get('button[aria-label^="查看指标说明："]').trigger('click')
 
   expect(wrapper.emitted('select')).toBeUndefined()
 })

@@ -38,7 +38,7 @@
 
     <template #footer-start>
       <div class="drawing-settings__actions">
-        <BaseButton :disabled="busy || drawings.length !== 1" @click="openSaveTemplate">
+        <BaseButton variant="link" size="sm" :disabled="busy || drawings.length !== 1" @click="openSaveTemplate">
           保存为模板
         </BaseButton>
         <DrawingTemplateMenu
@@ -53,7 +53,7 @@
           @remove="deleteTemplate"
         >
           <template #trigger="{ buttonProps }">
-            <BaseButton v-bind="buttonProps" :disabled="busy">应用模板</BaseButton>
+            <BaseButton v-bind="buttonProps" variant="link" size="sm" :disabled="busy">应用模板</BaseButton>
           </template>
         </DrawingTemplateMenu>
         <span class="drawing-settings__error">{{ templateError }}</span>
@@ -68,7 +68,10 @@
   import type { DrawingObject } from '@363045841yyt/klinechart-core/controllers'
   import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import NavigatorDialog from '@vue-src/components/common/navigation/NavigatorDialog.vue'
-  import type { NavigatorGroup, NavigatorTarget } from '@vue-src/components/common/navigation/types.js'
+  import type {
+    NavigatorGroup,
+    NavigatorTarget,
+  } from '@vue-src/components/common/navigation/types.js'
   import SettingsForm from '@vue-src/components/settings/impl/SettingsForm.vue'
   import { useCanvasDrawingTemplates } from '@vue-src/composables/chart/useCanvasDrawingTemplates.js'
   import { useNavigationService } from '@vue-src/features/navigation/index.js'
@@ -177,7 +180,10 @@
     save: saveTemplate,
     saveExisting: saveExistingTemplate,
     remove: deleteTemplate,
-  } = useCanvasDrawingTemplates(computed(() => props.drawings), (patch) => emit('apply', patch))
+  } = useCanvasDrawingTemplates(
+    computed(() => props.drawings),
+    (patch) => emit('apply', patch),
+  )
 
   /** 写入单个字段，立即提交一步设置历史。 */
   function onUpdate(path: string, value: unknown): void {

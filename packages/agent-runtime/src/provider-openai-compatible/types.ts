@@ -1,13 +1,7 @@
 // OpenAI-compatible Provider 的运行时配置、存储边界与诊断数据契约。
 
-import type { ProviderCredentialStore } from '../contracts/credentials.js'
-import type {
-  ProviderApiProtocol,
-  ProviderReasoningEffort,
-} from '../contracts/provider.js'
-
-// 凭据边界属于宿主契约，定义在 contracts；这里转出以保持现有导入路径可用。
-export type { ProviderCredentialStore } from '../contracts/credentials.js'
+import type { ModelInputModality } from '@earendil-works/pi-ai'
+import type { ProviderApiProtocol, ProviderReasoningEffort } from '../contracts/provider.js'
 
 export const OPENAI_COMPATIBLE_PROVIDER_ID = 'openai-compatible'
 /** 在 UI 中展示的 Provider 名称。 */
@@ -36,13 +30,22 @@ export interface OpenAiCompatibleProviderSettings {
   reasoningEfforts: readonly ProviderReasoningEffort[]
   /** 当前 Profile 选择的思考强度。 */
   reasoningEffort?: ProviderReasoningEffort
+  /** 模型可接收的输入模态；文本始终包含，图片只在声明或目录确认后包含。 */
+  inputModalities: readonly ModelInputModality[]
   protocol: ProviderApiProtocol
 }
 
-/** 定义 Provider 非敏感设置的读取边界。 */
-export interface ProviderSettingsStore {
-  /** 读取设置；尚未配置时返回 undefined。 */
-  read(signal?: AbortSignal): Promise<OpenAiCompatibleProviderSettings | undefined>
+/** 运行时模型设置读取边界：模型设置与凭据来自同一份已校验快照。 */
+export interface ProviderRuntimeSettings {
+  /** 当前模型对应的 API Key。 */
+  readonly apiKey: string
+  /** 当前有效模型与连接投影。 */
+  readonly settings: OpenAiCompatibleProviderSettings
+}
+
+/** 定义运行时模型设置与凭据的单次原子读取；未配置时返回 undefined。 */
+export interface ProviderRuntimeSettingsStore {
+  read(signal?: AbortSignal): Promise<ProviderRuntimeSettings | undefined>
 }
 
 /** 单次非会话文本补全输入；显式给出模型设置与凭据，不读取全局已选模型。 */
@@ -91,10 +94,8 @@ export interface ProviderDiagnostic {
 
 /** 创建 OpenAI-compatible 运行时支持对象所需的可注入依赖。 */
 export interface OpenAiCompatibleRuntimeOptions {
-  /** API Key 存储实现。 */
-  credentials: ProviderCredentialStore
-  /** Provider 设置存储实现。 */
-  settings: ProviderSettingsStore
+  /** 运行时模型设置与凭据的原子读取实现。 */
+  runtimeSettings: ProviderRuntimeSettingsStore
   /** 请求所处的宿主运行环境。 */
   runtime: ProviderRuntime
   /** 可替换的 fetch 实现，便于宿主适配和测试。 */

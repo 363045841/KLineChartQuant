@@ -21,7 +21,7 @@ React 包同时提供两个层级，`KLineChartWC` 保持不变：
 | 导出 | 用途 | Vue 运行时 |
 |---|---|---|
 | `KLineChartWC` | 需要完整 KCQ 产品 UI 的 React 宿主 | 需要 |
-| `KLineChart`、`useKLineChart`、`useCoreSignal` | 自建外围 UI 的宿主、Expo DOM component（ADR 0010）、未来的 React 产品 UI | 不需要 |
+| `KLineChart`、`useKLineChart`、`useCoreSignal` | 自建外围 UI 的宿主、未来的 React 产品 UI | 不需要 |
 
 实现约束：
 

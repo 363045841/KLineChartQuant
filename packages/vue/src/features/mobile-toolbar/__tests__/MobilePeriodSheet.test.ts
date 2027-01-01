@@ -38,7 +38,7 @@ describe('MobilePeriodSheet', () => {
       expect(dialog?.textContent).toContain('时间范围')
 
       const items = () => [...(dialog?.querySelectorAll<HTMLButtonElement>('.navigator-item') ?? [])]
-      items().find((item) => item.textContent?.includes('1 小时'))?.click()
+      items().find((item) => item.textContent?.includes('1小时'))?.click()
       expect(wrapper.emitted('select-level')).toEqual([[KLinePeriod.Min60]])
       expect(wrapper.emitted('update:open')).toEqual([[false]])
 

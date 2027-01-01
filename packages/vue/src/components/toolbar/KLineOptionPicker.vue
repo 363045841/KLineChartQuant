@@ -35,22 +35,22 @@
       role="group"
       :aria-label="favoritesLabel"
     >
-      <BaseButton
+      <BaseToggle
         v-for="option in favoriteOptions"
         :key="option.value"
-        variant="chip"
+        size="sm"
         :disabled="!isSupported(option.value)"
         :aria-pressed="option.value === selectedValue"
         @click="selectOption(option.value)"
       >
         {{ option.label }}
-      </BaseButton>
+      </BaseToggle>
     </div>
   </div>
 </template>
 
 <script setup lang="ts" generic="T extends string">
-  import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
+  import BaseToggle from '@vue-src/components/common/button/BaseToggle.vue'
   import DropMenu, {
     type DropMenuGroup,
     type DropMenuItem,
@@ -165,9 +165,9 @@
     gap: var(--klc-space-2, 2px);
   }
 
-  /* 收藏按钮与触发器等高：高度跟着工具栏控件高度走，窄屏自动跟随。 */
+  /* 收藏按钮与触发器同排：尺寸由共享 Toggle 档位决定。 */
   .option-picker__favorites {
-    --base-button-height: var(--control-button-height, 30px);
+    min-width: 0;
   }
 
   /* 收藏态颜色直接落在图标上：按钮颜色由菜单共享样式的 hover/focus 状态管理。 */

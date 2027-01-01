@@ -2,7 +2,7 @@
 <template>
   <nav
     class="script-files"
-    :class="{ 'is-collapsed': !open }"
+    :class="{ 'is-collapsed': !open, 'script-files--compact': compact }"
     :inert="!open"
     :aria-hidden="!open"
     aria-label="脚本文件目录"
@@ -28,6 +28,7 @@
         <li v-for="row in rows" :key="row.key">
           <ScriptFileTreeRow
             :row="row"
+            :compact="compact"
             :active-tab-id="activeTabId"
             :saving="saving"
             @activate="activate(row)"
@@ -74,6 +75,8 @@
       treeError?: string | null
       /** 目录是否展开；折叠后仍保留 DOM 以便过渡。 */
       open?: boolean
+      /** 单页紧凑布局：目录占满可用宽度并使用触控行高。 */
+      compact?: boolean
     }>(),
     {
       documents: () => [],
@@ -82,6 +85,7 @@
       executing: null,
       treeError: null,
       open: true,
+      compact: false,
     },
   )
 
@@ -132,6 +136,9 @@
     transition:
       width var(--klc-motion-dur-base) var(--klc-motion-ease-standard),
       opacity var(--klc-motion-dur-base) var(--klc-motion-ease-standard);
+  }
+  .script-files--compact {
+    width: 100%;
   }
   .script-files.is-collapsed {
     width: 0;

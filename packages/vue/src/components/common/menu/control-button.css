@@ -118,7 +118,6 @@
 /*
   文字动作下划线：默认不生成伪元素，Footer 这类容器用 --control-button-underline 打开。
   宽度用 width 展开而不是 scaleX，动画结束时合成层回收不会让线突然变细。
-  与 BaseButton.vue 的同名动画互为镜像，改一处必须同步另一处。
 */
 .control-button::after {
   content: var(--control-button-underline, none);
@@ -143,7 +142,7 @@
   .control-button:not(.control-button--sm) {
     --control-button-content-gap: 4px;
     --control-button-inline-padding: 6px;
-    height: 26px;
+    height: var(--control-button-height, 26px);
     gap: var(--control-button-content-gap);
   }
 }

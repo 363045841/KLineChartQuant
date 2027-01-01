@@ -20,14 +20,24 @@
         <SidePanelHeader :title="text.sessions">
           <template #actions>
             <BaseTooltip :content="text.newSession" placement="bottom">
-              <BaseIconButton :label="text.newSession" @click="emit('create')">
+              <BaseButton
+                variant="ghost"
+                size="icon-sm"
+                :aria-label="text.newSession"
+                @click="emit('create')"
+              >
                 <IconPlus aria-hidden="true" />
-              </BaseIconButton>
+              </BaseButton>
             </BaseTooltip>
             <BaseTooltip :content="text.closeSessions" placement="bottom">
-              <BaseIconButton :label="text.closeSessions" @click="emit('close')">
+              <BaseButton
+                variant="ghost"
+                size="icon-sm"
+                :aria-label="text.closeSessions"
+                @click="emit('close')"
+              >
                 <IconX aria-hidden="true" />
-              </BaseIconButton>
+              </BaseButton>
             </BaseTooltip>
           </template>
         </SidePanelHeader>
@@ -57,7 +67,7 @@
 </template>
 
 <script setup lang="ts">
-  import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
+  import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
   import { IconPlus, IconX } from '@vue-src/icons/index.js'
   import SidePanelHeader from '../../side-panel/SidePanelHeader.vue'

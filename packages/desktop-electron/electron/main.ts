@@ -5,12 +5,15 @@
  * `windows.ts` 记录，标签内容由渲染进程按工作区身份自行持久化。
  */
 import { randomUUID } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import {
   type NodeAgentHost,
   startNodeAgentHost,
 } from '@363045841yyt/klinechart-agent-runtime/node-host'
+import { createPiImages } from '@earendil-works/pi-durable/images/pi-images'
+import piImagesWasmPath from '@earendil-works/pi-images/pi-images.wasm?asset'
 import { app, BrowserWindow, ipcMain, net } from 'electron'
 import { registerAgentIpc } from './agent-ipc'
 import { APPLICATION_ICON } from './app-icon'
@@ -64,7 +67,15 @@ async function startApplication(
   await backends.ready
 
   // Agent 宿主随应用启动一次，所有窗口共用；Provider 请求在主进程发出。
-  agent = await startNodeAgentHost({ dataDir: userDataPath, fetch: createProviderFetch() })
+  // Pi 运行时已内联进主进程 bundle，wasm 由 electron-vite 复制到 out/main 并按资产路径读取。
+  const imageProcessor = createPiImages(
+    await WebAssembly.compile(await readFile(piImagesWasmPath)),
+  )
+  agent = await startNodeAgentHost({
+    dataDir: userDataPath,
+    imageProcessor,
+    fetch: createProviderFetch(),
+  })
 
   registerAgentIpc({
     ipcMain,

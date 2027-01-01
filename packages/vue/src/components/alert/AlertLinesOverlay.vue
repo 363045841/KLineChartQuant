@@ -34,14 +34,15 @@
           {{ line.priceText }}
           <span v-if="line.condition" class="alert-lines__condition">{{ line.condition }}</span>
         </button>
-        <BaseIconButton
+        <BaseButton
           class="alert-lines__close"
-          size="xs"
-          :label="`关闭警报 ${line.priceText} ${line.condition}`"
+          variant="ghost"
+          size="icon-xs"
+          :aria-label="`关闭警报 ${line.priceText} ${line.condition}`"
           @click.stop="emit('disable', line.ruleId)"
         >
           <IconTablerX aria-hidden="true" />
-        </BaseIconButton>
+        </BaseButton>
       </span>
     </div>
   </div>
@@ -49,7 +50,7 @@
 
 <script setup lang="ts">
   import type { AlertRuleId } from '@363045841yyt/klinechart-core/controllers'
-  import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
+  import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import type { ChartAlertLine } from '@vue-src/composables/alerts/useChartAlerts.js'
   import { IconBell as IconTablerBell, IconX as IconTablerX } from '@vue-src/icons/index.js'
   import { useTemplateRef } from 'vue'
@@ -208,6 +209,6 @@
   }
 
   .alert-lines__close {
-    --base-icon-button-icon-size: 12px;
+    flex: 0 0 auto;
   }
 </style>

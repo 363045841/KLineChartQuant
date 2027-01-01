@@ -5,6 +5,7 @@
  * 「怎么过线」所需的消息信封，不重新描述会话、运行或工具的语义。
  */
 
+import type { ModelInputModality } from '@earendil-works/pi-ai'
 import type { EntryId } from '@earendil-works/pi-durable'
 import type { Schema } from '@earendil-works/pi-schema'
 import type {
@@ -27,14 +28,11 @@ import type {
   QuestionOptionView,
   StartRunInput,
 } from '../contracts/ui.js'
-import type {
-  WebSearchProviderSnapshot,
-  WebSearchSelection,
-} from '../contracts/web-search.js'
+import type { WebSearchProviderSnapshot, WebSearchSelection } from '../contracts/web-search.js'
 import type { RuntimeToolResult, ToolEffect } from '../pi/types.js'
 
 /** 线上协议版本；消息与语义同时变化时才递增。 */
-export const AGENT_HOST_PROTOCOL_VERSION = 7 as const
+export const AGENT_HOST_PROTOCOL_VERSION = 9 as const
 
 /**
  * 图表工具的可序列化描述。
@@ -98,6 +96,10 @@ export interface AgentHostMethods {
     result: ProviderSnapshot
   }
   'provider.delete': { params: { providerId: string }; result: ProviderSnapshot }
+  'provider.setEnabled': {
+    params: { providerId: string; enabled: boolean }
+    result: ProviderSnapshot
+  }
   'provider.connection.save': { params: ProviderConnectionInput; result: ProviderSnapshot }
   'provider.models.refresh': {
     params: { providerId: string }
@@ -105,6 +107,14 @@ export interface AgentHostMethods {
   }
   'provider.model.setEnabled': {
     params: { providerId: string; modelId: string; enabled: boolean }
+    result: ProviderSnapshot
+  }
+  'provider.model.setInputModalities': {
+    params: {
+      providerId: string
+      modelId: string
+      inputModalities: readonly ModelInputModality[]
+    }
     result: ProviderSnapshot
   }
   'provider.model.select': {

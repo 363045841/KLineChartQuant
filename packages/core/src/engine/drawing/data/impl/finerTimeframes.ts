@@ -7,7 +7,6 @@ import {
   compareKLinePeriod,
   formatKLinePeriod,
   klinePeriodSeconds,
-  parseKLinePeriod,
   type KLinePeriod,
 } from '@363045841yyt/klinechart-plot-contracts'
 
@@ -22,20 +21,14 @@ export interface FinerTimeframe {
 export const DRAWING_TIMEFRAME_AUTO = { value: AUTO_PERIOD, label: '自动' } as const
 
 /**
- * 周期紧凑标签：由解析结果派生，不查表。
+ * 周期紧凑标签：自动档位返回自身文案，其余复用统一周期展示映射。
  *
  * @param timeframe 规范周期
  * @returns 紧凑标签
  */
 export function formatTimeframeLabel(timeframe: KLinePeriod): string {
   if (timeframe === DRAWING_TIMEFRAME_AUTO.value) return DRAWING_TIMEFRAME_AUTO.label
-  const parsed = parseKLinePeriod(timeframe)
-  if (parsed.kind === 'calendar') return formatKLinePeriod(timeframe)
-  const seconds = parsed.seconds
-  if (seconds % 86_400 === 0) return `${seconds / 86_400}D`
-  if (seconds % 3_600 === 0) return `${seconds / 3_600}h`
-  if (seconds % 60 === 0) return `${seconds / 60}m`
-  return `${seconds}s`
+  return formatKLinePeriod(timeframe)
 }
 
 /**

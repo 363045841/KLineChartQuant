@@ -4,6 +4,7 @@
  * SharedWorker 保留多标签共享；WebView 等没有 SharedWorker 的环境回退到当前页面的 DedicatedWorker。
  */
 
+import type { ImageProcessor } from '@earendil-works/pi-durable/tools'
 import { AgentHost } from '../../host/impl/agent-host.js'
 import { AgentSettingsStore } from '../../host/impl/agent-settings.js'
 import { logProviderDiagnostic } from '../../provider-openai-compatible/diagnostics.js'
@@ -14,6 +15,8 @@ import { createBrowserRuntimeSessions } from './sessions.js'
 
 /** 浏览器宿主的配置选项。 */
 export interface BrowserAgentHostOptions {
+  /** 浏览器宿主提供的 WASM 图片处理器；由 Worker 入口加载并注入。 */
+  readonly imageProcessor: ImageProcessor
   /** 设置文档的数据库名，可替换用于隔离。 */
   readonly settingsDatabaseName?: string
   /** 会话数据库名，可替换用于隔离。 */
@@ -33,7 +36,7 @@ function isSharedWorkerScope(value: unknown): boolean {
  * 启动浏览器 Agent 宿主。
  * @returns 宿主实例，通常由 Worker 长期持有到进程结束。
  */
-export function startBrowserAgentHost(options: BrowserAgentHostOptions = {}): AgentHost {
+export function startBrowserAgentHost(options: BrowserAgentHostOptions): AgentHost {
   const settings = new AgentSettingsStore(
     createIndexedDbSettingsStorage(options.settingsDatabaseName),
   )
@@ -45,6 +48,7 @@ export function startBrowserAgentHost(options: BrowserAgentHostOptions = {}): Ag
           ? {}
           : { databaseName: options.sessionDatabaseName },
       ),
+    imageProcessor: options.imageProcessor,
     providerRuntime: 'browser' as const,
     diagnostics: options.diagnostics ?? logProviderDiagnostic,
     ...(options.fetch === undefined ? {} : { fetch: options.fetch }),

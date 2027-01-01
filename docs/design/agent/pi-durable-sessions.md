@@ -16,7 +16,7 @@
 ## 应用保存的状态
 
 - **`KqSessionDoc`**（kind `kq.session`，version 2，`scope: 'conversation'`，`history: 'latest'`，`fork: 'current'`）：保存标题状态 `{ kind: 'untitled' | 'auto' | 'manual' }` 与最近活动时间 `updatedAt`。文档 v1 的字符串标题在官方迁移链中转为 `manual`；标题生成与替换规则见 [会话标题](agent-session-title.md)。
-- **用户输入条目**：startRun 与分支运行通过 `submitAgentRun` 提交用户条目 kind `kq.user`，`data.prompt` 保存展示与编辑原文；`continue` 不追加用户条目。模型消息仍保存完整输入；旧会话的 `pi.user` 没有 `data` 时读取模型消息正文。
+- **用户输入条目**：用户消息内容是唯一事实来源，内容为有序 part 列表（文本与图片）。`startRun`、重试与编辑重发通过 `submitAgentRun` 提交用户条目 kind `kq.user`，不带额外展示字段；`continue` 不追加用户条目。旧会话 `pi.user` 或纯字符串正文都从模型消息 `content` 归一读取，展示、编辑与重新生成共用同一份内容；旧会话里遗留的 `data.prompt` 不再读取。图片在宿主提交前按目标模型限制完成缩放、转码与校验（坏图或不支持图片的模型显式失败），单条消息图片数量有统一上限；需要追溯缩减尺寸时由 Pi 返回的说明作为消息文本 part 一同保存。
 - **工具展示字段**：工具调用把 `presentation`（label、presentation、inputSummary）通过 `api.details` 写入运行中槽位与最终 tool-result 的 `details`，最终结果同时保存 `summary`、`evidence`、`citations`、`failure` 等字段。
 - **不保存自建运行日志或回放器**：运行状态来自官方 `Submission` 与 `pi.live`（含流式 partial、思考、工具进度与 `runFailure`）；应用没有第二套 UI 事件日志或历史编解码器。
 
@@ -35,7 +35,7 @@
 
 重试（`retry`）与编辑重发（`edit`）走同一条 `branchAndRun`：
 
-1. 读取目标用户条目原文（编辑使用新正文），源会话必须存在文档。
+1. 读取目标用户条目的完整内容（编辑使用新内容），源会话必须存在文档。
 2. 在源会话的分页条目中查找目标条目之前的 predecessor 边界；找不到目标条目抛 `INVALID_PAYLOAD`。
 3. 有 predecessor 时 `source.fork(predecessor.id, { ownership: { kind: 'ownerless' } })` 创建新 Conversation；目标条目是首条历史时新建 Conversation，复制源标题文档状态并刷新 `updatedAt`。
 4. 同一事务退休源会话的 `KqSessionDoc`；保留的官方历史仍在存储中，fork 时由新 Conversation 的 parent 关系追溯。

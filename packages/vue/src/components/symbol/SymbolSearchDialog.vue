@@ -25,13 +25,19 @@
             <slot name="actions" />
           </template>
         </SearchField>
-        <BaseIconButton class="symbol-search-dialog__close" :label="closeLabel" @click="emit('close')">
+        <BaseButton
+          class="symbol-search-dialog__close"
+          variant="ghost"
+          size="icon-xs"
+          :aria-label="closeLabel"
+          @click="emit('close')"
+        >
           <IconX aria-hidden="true" />
-        </BaseIconButton>
+        </BaseButton>
       </div>
 
       <div class="symbol-search-dialog__filters">
-        <div class="symbol-search-dialog__chips" aria-label="品种品类">
+        <div class="symbol-search-dialog__chips klc-scrollbar-hidden" aria-label="品种品类">
           <button
             v-for="option in SYMBOL_CATEGORY_OPTIONS"
             :key="option.id"
@@ -89,19 +95,19 @@
 </template>
 
 <script setup lang="ts">
-  import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
+  import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import BaseModal from '@vue-src/components/common/dialog/BaseModal.vue'
   import SearchField from '@vue-src/components/common/form/SearchField.vue'
   import DropMenu from '@vue-src/components/common/menu/DropMenu.vue'
   import type { DropMenuGroup } from '@vue-src/components/common/menu/dropMenuTypes.js'
-  import type { SearchableSymbol } from '@vue-src/composables/symbol/useSymbolSearch.js'
-  import { symbolIdentityKey } from '@vue-src/composables/symbol/useSymbolSearch.js'
-  import { useOrProvideLayoutMode } from '@vue-src/features/layout/index.js'
-  import { IconX } from '@vue-src/icons/index.js'
   import {
     SYMBOL_CATEGORY_OPTIONS,
     type SymbolCategoryId,
   } from '@vue-src/components/symbol/symbolCategories.js'
+  import type { SearchableSymbol } from '@vue-src/composables/symbol/useSymbolSearch.js'
+  import { symbolIdentityKey } from '@vue-src/composables/symbol/useSymbolSearch.js'
+  import { useOrProvideLayoutMode } from '@vue-src/features/layout/index.js'
+  import { IconX } from '@vue-src/icons/index.js'
   import { computed } from 'vue'
   import SymbolAvatar from './logo/SymbolAvatar.vue'
   import SymbolSearchEmpty from './SymbolSearchEmpty.vue'
@@ -205,7 +211,6 @@
     gap: var(--klc-space-4);
     min-inline-size: 0;
     overflow-x: auto;
-    scrollbar-width: none;
   }
 
   .symbol-search-dialog__chip {

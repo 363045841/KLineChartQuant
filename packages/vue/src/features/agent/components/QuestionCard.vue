@@ -8,7 +8,7 @@
       data-status="cancelled"
       :title="question.prompt"
     >
-      <IconHelp aria-hidden="true" />
+      <IconHelp :size="16" aria-hidden="true" />
       <span class="question-summary__text">
         {{ text.question.label }}({{ text.question.declined }})
       </span>
@@ -16,7 +16,7 @@
 
     <section class="question agent-bordered-surface" tabindex="-1" data-focus="question">
       <p class="question__prompt">
-        <IconHelp aria-hidden="true" />
+        <IconHelp :size="16" aria-hidden="true" />
         <strong>{{ question.prompt }}</strong>
       </p>
 
@@ -49,16 +49,16 @@
           :disabled="submitted"
           @keydown.enter.prevent="submit"
         />
-        <BaseIconButton
-          size="sm"
+        <BaseButton
           class="question__submit"
-          :label="text.question.submit"
+          size="icon-sm"
+          :aria-label="text.question.submit"
           :disabled="!canSubmit"
           @click="submit"
         >
           <IconArrowUp aria-hidden="true" />
-        </BaseIconButton>
-        <BaseButton variant="link" size="sm" :disabled="submitted" @click="emit('cancel')">
+        </BaseButton>
+        <BaseButton variant="link" size="xs" :disabled="submitted" @click="emit('cancel')">
           {{ text.question.cancel }}
         </BaseButton>
       </div>
@@ -66,14 +66,13 @@
   </template>
 
   <div v-else class="question-summary" data-status="answered" :title="question.prompt">
-    <IconCheck aria-hidden="true" />
+    <IconCheck :size="16" aria-hidden="true" />
     <span class="question-summary__text">{{ summary }}</span>
   </div>
 </template>
 
 <script setup lang="ts">
   import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
-  import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
   import BaseInput from '@vue-src/components/common/form/BaseInput.vue'
   import './agent-surface.css'
   import { IconArrowUp, IconCheck, IconHelp } from '@vue-src/icons/index.js'
@@ -244,14 +243,6 @@
     min-width: 0;
     flex: 1 1 auto;
   }
-  /* 提交复用 BaseIconButton 保持 20px 命中区，图标字号由面板统一为 16px。 */
-  .question__submit {
-    --base-icon-button-color: var(--klc-color-ui-accent);
-  }
-  .question__submit:disabled {
-    --base-icon-button-color: var(--klc-color-ui-muted);
-  }
-
   /* 结算后的一行状态：图标 + 结果，长文本省略并靠 title 提供全文。 */
   .question-summary {
     display: flex;

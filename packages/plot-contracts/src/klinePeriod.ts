@@ -205,7 +205,7 @@ export function klinePeriodSeconds(period: KLinePeriod): number {
 }
 
 /**
- * 生成周期展示文案；只从解析结果派生，不查表。
+ * 生成周期紧凑展示文案；只从解析结果派生，不查表。
  *
  * @param period 规范周期
  * @returns 展示标签
@@ -213,16 +213,16 @@ export function klinePeriodSeconds(period: KLinePeriod): number {
 export function formatKLinePeriod(period: KLinePeriod): string {
   const parsed = parseInternal(period)
   if (parsed === null) throw new TypeError(`非规范 K 线周期：${period}`)
-  if (parsed.kind === 'calendar') return `${parsed.count} 月`
-  if (parsed.unit === 'S') return `${parsed.seconds} 秒`
+  if (parsed.kind === 'calendar') return `${parsed.count}月`
+  if (parsed.unit === 'S') return `${parsed.count}秒`
   if (parsed.unit === 'minute') {
     const minutes = parsed.count
-    if (minutes < 60) return `${minutes} 分钟`
-    if (minutes % 60 === 0) return `${minutes / 60} 小时`
-    return `${minutes} 分钟`
+    if (minutes < 60) return `${minutes}分`
+    if (minutes % 60 === 0) return `${minutes / 60}小时`
+    return `${minutes}分`
   }
-  if (parsed.unit === 'D') return `${parsed.count} 日`
-  return `${parsed.count} 周`
+  if (parsed.unit === 'D') return `${parsed.count}日`
+  return `${parsed.count}周`
 }
 
 /** 周期是否低于日线（固定时长且不足一天）。 */

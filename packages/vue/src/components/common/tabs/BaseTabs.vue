@@ -2,7 +2,7 @@
 <template>
   <nav
     ref="rootRef"
-    class="base-tabs"
+    class="base-tabs klc-scrollbar-hidden"
     :class="`base-tabs--${variant}`"
     :role="panelId ? 'tablist' : 'group'"
     :aria-label="ariaLabel"
@@ -153,11 +153,6 @@
     border-bottom: 1px solid var(--klc-color-ui-border);
     overflow-x: auto;
     overflow-y: hidden;
-    scrollbar-width: none;
-  }
-
-  .base-tabs::-webkit-scrollbar {
-    display: none;
   }
 
   /* 面板工具栏里的紧凑变体：无底部边线，标签只保留纵向命中区。 */

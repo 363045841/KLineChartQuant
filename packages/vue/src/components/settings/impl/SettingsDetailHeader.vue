@@ -2,9 +2,9 @@
 <template>
   <header class="settings-detail-header">
     <div class="settings-detail-header__identity">
-      <BaseIconButton :label="backLabel" @click="emit('back')">
+      <BaseButton variant="ghost" size="icon-xs" :aria-label="backLabel" @click="emit('back')">
         <IconArrowLeft aria-hidden="true" />
-      </BaseIconButton>
+      </BaseButton>
       <BaseGlyph :text="glyphText" />
       <h3 class="settings-detail-header__title">{{ title }}</h3>
     </div>
@@ -18,7 +18,7 @@
   import '@vue-src/components/settings/impl/settings-detail.css'
 
   import BaseGlyph from '@vue-src/components/common/BaseGlyph.vue'
-  import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
+  import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import { IconArrowLeft } from '@vue-src/icons/index.js'
 
   defineProps<{

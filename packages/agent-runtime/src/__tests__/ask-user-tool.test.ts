@@ -18,12 +18,7 @@ import {
   type AskUserOutcome,
   createAskUserTool,
 } from '../tools/ask-user-tool.js'
-import {
-  createTestRuntime,
-  entryItems,
-  entryText,
-  waitForSession,
-} from './_runtime-fixture.js'
+import { createTestRuntime, entryItems, entryText, waitForSession } from './_runtime-fixture.js'
 
 /** 一次最小提问请求。 */
 const REQUEST = {
@@ -38,7 +33,10 @@ const REQUEST = {
 /** 构造可控答复的宿主替身；resolveAnswer 由用例在需要时调用。 */
 function createHost() {
   let resolveAnswer: ((outcome: AskUserOutcome) => void) | undefined
-  const requests: Array<{ request: Parameters<AskUserHost['request']>[0]; context: AskUserExecutionContext }> = []
+  const requests: Array<{
+    request: Parameters<AskUserHost['request']>[0]
+    context: AskUserExecutionContext
+  }> = []
   const dismissals: string[] = []
   const host: AskUserHost = {
     request: (request, context) => {
@@ -183,7 +181,7 @@ describe('createAskUserTool', () => {
     try {
       await runtime.app.startRun({
         sessionId: runtime.session.id,
-        prompt: 'ask the user',
+        content: [{ type: 'text', text: 'ask the user' }],
         mode: 'build',
       })
       await vi.waitFor(() => expect(fake.requests).toHaveLength(1))
@@ -213,7 +211,7 @@ describe('createAskUserTool', () => {
     try {
       await runtime.app.startRun({
         sessionId: runtime.session.id,
-        prompt: 'ask the user',
+        content: [{ type: 'text', text: 'ask the user' }],
         mode: 'build',
       })
       await vi.waitFor(() => expect(fake.requests).toHaveLength(1))

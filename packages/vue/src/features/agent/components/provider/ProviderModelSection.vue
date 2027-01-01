@@ -7,13 +7,15 @@
       :aria-label="text.modelSearchPlaceholder"
     >
       <template #actions>
-        <BaseIconButton
-          :label="text.refreshModels"
+        <BaseButton
+          variant="ghost"
+          size="icon-xs"
+          :aria-label="text.refreshModels"
           :disabled="refreshDisabled"
           @click="emit('refresh')"
         >
           <IconRefresh :class="{ 'klc-spin': loading }" aria-hidden="true" />
-        </BaseIconButton>
+        </BaseButton>
       </template>
     </SearchField>
     <p v-if="catalogError" class="settings-form-error" role="alert">
@@ -33,6 +35,7 @@
         :enabled="row.enabled"
         :locale="locale"
         @toggle="emit('toggle', row.model, $event)"
+        @configure="emit('configure', row.model)"
       />
     </ul>
   </div>
@@ -47,7 +50,7 @@
   import { type AgentLocale, getAgentCopy } from '@vue-src/features/agent/agent-copy/index.js'
   import type { ProviderCatalogState } from '@vue-src/features/agent/browser-agent/provider-settings/types.js'
   import '@vue-src/components/settings/impl/settings-list.css'
-  import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
+  import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import SearchField from '@vue-src/components/common/form/SearchField.vue'
   import { IconRefresh } from '@vue-src/icons/index.js'
   import { computed } from 'vue'
@@ -63,6 +66,7 @@
   const emit = defineEmits<{
     refresh: []
     toggle: [model: ProviderModelView, enabled: boolean]
+    configure: [model: ProviderModelView]
   }>()
   const text = computed(() => getAgentCopy(props.locale))
   const loading = computed(() => props.catalogState?.phase === 'loading')

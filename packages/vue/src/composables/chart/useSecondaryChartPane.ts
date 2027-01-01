@@ -1,6 +1,7 @@
 /**
  * 分屏副窗格生命周期与联动 composable：
  * - 共享主图 MarketRuntime 连接池与行情缓存，默认启用 canvas 后端控制 WebGL 上下文开销；
+ * - 当前品种、周期与可用周期全部直接读 controller 状态，不在宿主维护副本；
  * - 协调品种联动、周期联动、可视时间范围联动及基于时间戳的十字线对齐；
  * - 十字线复用引擎的锁定竖线，不在宿主层自绘 DOM 线。
  */
@@ -14,26 +15,12 @@ import {
 } from '@363045841yyt/klinechart-core'
 import type { ChartController } from '@363045841yyt/klinechart-core/controllers'
 import { bindChartInput } from '@363045841yyt/klinechart-core/input'
-import {
-  isKLineAdjustment,
-  KLinePeriod,
-  supportedBarPeriods,
-} from '@363045841yyt/klinechart-core/market-data'
+import type { KLinePeriod } from '@363045841yyt/klinechart-core/market-data'
 import { parseKLinePeriod } from '@363045841yyt/klinechart-plot-contracts'
 import type { SymbolLogoInput } from '@vue-src/components/symbol/logo/types.js'
 import { useControllerSignal } from '@vue-src/composables/chart/useControllerSignal.js'
 import type { CrosshairTimestampBroadcast } from '@vue-src/features/multi-chart/multiChartGrid.js'
 import { computed, onBeforeUnmount, onMounted, type Ref, ref, shallowRef, watch } from 'vue'
-
-/** 副窗格顶栏常驻的快捷周期切换项。 */
-export const SECONDARY_QUICK_PERIODS: ReadonlyArray<{ value: KLinePeriod; label: string }> = [
-  { value: KLinePeriod.Min5, label: '5m' },
-  { value: KLinePeriod.Min15, label: '15m' },
-  { value: KLinePeriod.Min60, label: '1H' },
-  { value: KLinePeriod.Hour4, label: '4H' },
-  { value: KLinePeriod.Daily, label: '1D' },
-  { value: KLinePeriod.Weekly, label: '1W' },
-]
 
 /** 副窗格联动所需的输入属性。 */
 export interface SecondaryChartPaneProps {
@@ -60,9 +47,9 @@ export interface SecondaryChartPaneCallbacks {
   onCrosshairMove(cellId: string, timestamp: number | null): void
 }
 
-/** 缺失周期沿用调用方给定的当前值；显式传入的周期必须是规范周期，非法值直接拒绝。 */
-function resolvePeriod(value: string | undefined, fallback: KLinePeriod): KLinePeriod {
-  return value === undefined ? fallback : parseKLinePeriod(value).period
+/** 读取 spec 上的周期；缺省返回 null，非规范值由 parseKLinePeriod 显式拒绝。 */
+function readSpecPeriod(spec: SymbolSpec): KLinePeriod | null {
+  return spec.period === undefined ? null : parseKLinePeriod(spec.period).period
 }
 
 /**
@@ -89,7 +76,6 @@ export function useSecondaryChartPane(
     (ctrl) => ctrl.symbols,
     () => [],
   )
-  const localPeriod = ref<KLinePeriod>(props.defaultPeriod)
   const syncedBarSummary = ref('')
 
   const effectiveRightAxis = useControllerSignal(
@@ -108,9 +94,7 @@ export function useSecondaryChartPane(
   let syncedIndex: number | null = null
   let syncedTimestamp: number | null = null
 
-  const activeSpec = computed<SymbolSpec | null>(
-    () => controllerSymbols.value[0] ?? props.primarySpec ?? null,
-  )
+  const activeSpec = computed<SymbolSpec | null>(() => controllerSymbols.value[0] ?? null)
   const activeInstrument = computed(() => activeSpec.value?.instrument ?? null)
   const symbolCode = computed(() => activeInstrument.value?.symbol ?? '—')
   const symbolName = computed(() => activeInstrument.value?.name ?? '')
@@ -126,14 +110,18 @@ export function useSecondaryChartPane(
       logoUrl: inst.logoUrl,
     }
   })
-  const paneLabel = computed(() => `${symbolCode.value} ${localPeriod.value}`)
-  /** 顶栏快捷周期只展示该品种实际支持的项，避免点击后静默换周期。 */
-  const supportedPeriods = computed<ReadonlyArray<string> | null>(() => {
-    const instrument = activeInstrument.value
-    if (instrument === null) return null
-    const periods = supportedBarPeriods({ instrument: instrument.capabilities }, undefined)
-    return periods.length > 0 ? periods : null
+  const currentPeriod = computed<KLinePeriod | null>(() => {
+    const spec = activeSpec.value
+    return spec === null ? null : readSpecPeriod(spec)
   })
+  /** 顶栏周期直接等于 controller 声明的支持集合，支持什么就展示什么。 */
+  const supportedPeriods = computed<readonly KLinePeriod[]>(() => {
+    const ctrl = localController.value
+    const spec = activeSpec.value
+    if (ctrl === null || spec === null) return []
+    return ctrl.supportedBarPeriods(spec)
+  })
+  const paneLabel = computed(() => `${symbolCode.value} ${currentPeriod.value ?? ''}`.trim())
 
   const frameGeometry = useControllerSignal(
     localController,
@@ -141,33 +129,28 @@ export function useSecondaryChartPane(
     () => null,
   )
 
-  /** 不支持的目标周期返回 null；调用方不再静默落到“第一个支持周期”。 */
-  function buildTargetSpec(base: SymbolSpec | null, period: KLinePeriod): SymbolSpec | null {
-    if (!base) return null
-    const supported = supportedBarPeriods(
-      { instrument: base.instrument.capabilities },
-      base.adjust !== undefined && isKLineAdjustment(base.adjust) ? base.adjust : undefined,
-    )
-    return supported.includes(period) ? { ...base, period } : null
-  }
-
-  async function applySpec(next: SymbolSpec | null): Promise<void> {
+  /** 将品种与周期写入本窗格 controller；期望周期不受支持时取支持列表首项，无支持周期不写入。 */
+  function setPaneMarket(spec: SymbolSpec, desiredPeriod: KLinePeriod | null): void {
     const ctrl = localController.value
-    if (!ctrl || !next) return
-    localPeriod.value = resolvePeriod(next.period, localPeriod.value)
-    try {
-      await ctrl.setPrimaryMarket(next)
-    } catch {
+    if (ctrl === null) return
+    const supported = ctrl.supportedBarPeriods(spec)
+    const period =
+      desiredPeriod !== null && supported.includes(desiredPeriod) ? desiredPeriod : supported[0]
+    if (period === undefined) return
+    void ctrl.setPrimaryMarket({ ...spec, period }).catch(() => {
       // 数据失败由 controller 的 dataError 呈现，副窗格不重复维护错误态。
-    }
+    })
   }
 
+  /** 切换本窗格周期；周期联动开启时只通知主图写入，由主品种 spec 回传统一落地。 */
   function selectPeriod(period: KLinePeriod): void {
-    const nextSpec = buildTargetSpec(activeSpec.value, period)
-    if (!nextSpec) return
-    localPeriod.value = period
-    void applySpec(nextSpec)
-    callbacks.onPeriodChange(period)
+    if (!supportedPeriods.value.includes(period)) return
+    if (props.syncInterval) {
+      callbacks.onPeriodChange(period)
+      return
+    }
+    const spec = activeSpec.value
+    if (spec !== null) setPaneMarket(spec, period)
   }
 
   function releaseSyncedCrosshair(): void {
@@ -226,13 +209,6 @@ export function useSecondaryChartPane(
     const rightAxisLayer = domRefs.rightAxisRef.value
     if (!stageHost || !container || !canvasLayer || !xAxisCanvas || !rightAxisLayer) return
 
-    const desiredInitial =
-      props.syncInterval && props.primarySpec?.period
-        ? resolvePeriod(props.primarySpec.period, props.defaultPeriod)
-        : props.defaultPeriod
-    const initialSpec = buildTargetSpec(props.primarySpec, desiredInitial)
-    localPeriod.value = resolvePeriod(initialSpec?.period, desiredInitial)
-
     const ctrl = await createChartController({
       container,
       canvasLayer,
@@ -262,16 +238,16 @@ export function useSecondaryChartPane(
       wheelTarget: stageHost,
       axisTargets: [rightAxisLayer],
     })
-    if (initialSpec) {
-      void ctrl.setPrimaryMarket(initialSpec)
+    const initial = props.primarySpec
+    if (initial !== null) {
+      const primaryPeriod = readSpecPeriod(initial)
+      const desired =
+        props.syncInterval && primaryPeriod !== null ? primaryPeriod : props.defaultPeriod
+      setPaneMarket(initial, desired)
     }
     callbacks.onControllerReady(props.cellId, ctrl)
 
     unsubs.push(
-      ctrl.symbols.subscribe(() => {
-        const currentPeriod = ctrl.symbols.peek()[0]?.period
-        if (currentPeriod) localPeriod.value = resolvePeriod(currentPeriod, localPeriod.value)
-      }),
       ctrl.interactionState.subscribe(() => {
         const snap = ctrl.interactionState.peek()
         const idx = snap.hoveredIndex
@@ -295,21 +271,20 @@ export function useSecondaryChartPane(
   watch(
     () => props.primarySpec,
     (nextPrimary) => {
-      if (!nextPrimary) return
-      const existing = controllerSymbols.value[0]
-      if (!existing || props.syncSymbol) {
-        const period =
-          props.syncInterval && nextPrimary.period
-            ? resolvePeriod(nextPrimary.period, localPeriod.value)
-            : localPeriod.value
-        void applySpec(buildTargetSpec(nextPrimary, period))
-      } else if (props.syncInterval && nextPrimary.period) {
-        const period = resolvePeriod(nextPrimary.period, localPeriod.value)
-        const nextSpec = buildTargetSpec(existing, period)
-        if (nextSpec && period !== localPeriod.value) {
-          void applySpec(nextSpec)
-        }
+      if (nextPrimary === null) return
+      const existing = activeSpec.value
+      const primaryPeriod = readSpecPeriod(nextPrimary)
+      if (existing === null || props.syncSymbol) {
+        const desired =
+          props.syncInterval && primaryPeriod !== null
+            ? primaryPeriod
+            : (currentPeriod.value ?? props.defaultPeriod)
+        setPaneMarket(nextPrimary, desired)
+        return
       }
+      if (!props.syncInterval) return
+      if (primaryPeriod === null || primaryPeriod === currentPeriod.value) return
+      setPaneMarket(existing, primaryPeriod)
     },
   )
 
@@ -335,7 +310,7 @@ export function useSecondaryChartPane(
   })
 
   return {
-    localPeriod,
+    currentPeriod,
     rightAxisWidthPx,
     syncedBarSummary,
     symbolCode,

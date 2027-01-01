@@ -112,7 +112,7 @@ describe('期权数据源', () => {
     expect(started.service.optionFor('AAPL')).toBeNull()
   })
 
-  it('reader 绑定标的，请求里不再重复 underlying', async () => {
+  it('reader 绑定标的并透传读取请求', async () => {
     const started = startService()
     const source = createOptionSource()
     started.context.registerDataSource(source)

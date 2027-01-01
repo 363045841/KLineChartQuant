@@ -15,7 +15,8 @@
     <template #footer-end>
       <BaseButton
         v-if="progress && progress.current === progress.total"
-        variant="primary"
+        variant="link"
+        size="sm"
         @click="emit('close')"
       >
         完成

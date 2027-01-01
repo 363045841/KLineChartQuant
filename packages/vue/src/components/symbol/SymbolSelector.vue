@@ -1,5 +1,11 @@
 <template>
-  <div class="symbol-selector" :class="{ 'symbol-selector--field': variant === 'field' }">
+  <div
+    class="symbol-selector"
+    :class="{
+      'symbol-selector--field': variant === 'field',
+      'symbol-selector--compact': compact,
+    }"
+  >
     <SelectionField
       v-if="variant === 'field'"
       :value="displayText"
@@ -67,12 +73,14 @@
             content="添加自选"
             placement="left"
           >
-            <BaseIconButton
-              :label="`添加自选 ${item.symbol}`"
+            <BaseButton
+              variant="ghost"
+              size="icon-xs"
+              :aria-label="`添加自选 ${item.symbol}`"
               @click.stop="emit('addWatchlist', item)"
             >
               <IconTablerPlus aria-hidden="true" />
-            </BaseIconButton>
+            </BaseButton>
           </BaseTooltip>
         </span>
       </template>
@@ -84,7 +92,7 @@
   import '@vue-src/components/common/menu/control-button.css'
 
   import BaseChip from '@vue-src/components/common/BaseChip.vue'
-  import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
+  import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import LoadingSpinner from '@vue-src/components/common/feedback/LoadingSpinner.vue'
   import SelectionField from '@vue-src/components/common/form/SelectionField.vue'
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
@@ -120,6 +128,8 @@
       errorMessage?: string
       /** chip 用于工具栏；field 用于表单里的通栏入口。 */
       variant?: 'chip' | 'field'
+      /** 窄屏头部使用紧凑宽度，超长品种名省略显示。 */
+      compact?: boolean
       /** 已注册数据源，用于筛选聚合源 */
       aggregationSources?: ReadonlyArray<AggregationSourceDefinition>
       /** 已启用的搜索源名称 */
@@ -138,6 +148,7 @@
       showWatchlistAction: true,
       showManageSources: true,
       variant: 'chip',
+      compact: false,
     },
   )
 
@@ -152,8 +163,8 @@
   const selectedKey = computed(() =>
     props.selectedItem ? symbolIdentityKey(props.selectedItem) : undefined,
   )
-  const selectedKeys = computed(() =>
-    new Set(selectedKey.value === undefined ? [] : [selectedKey.value]),
+  const selectedKeys = computed(
+    () => new Set(selectedKey.value === undefined ? [] : [selectedKey.value]),
   )
 
   const currentSymbol = computed<SymbolItem | undefined>(() => {
@@ -207,6 +218,15 @@
   .symbol-selector--field {
     display: flex;
     width: 100%;
+  }
+
+  /* 窄屏移动头部：允许选择器收缩，超长品种名在胶囊内截断。 */
+  .symbol-selector--compact {
+    min-inline-size: 0;
+  }
+
+  .symbol-selector--compact .symbol-chip {
+    max-inline-size: 38vw;
   }
 
   .symbol-chip__code {

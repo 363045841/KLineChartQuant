@@ -1,6 +1,6 @@
 <template>
   <nav
-    class="left-toolbar"
+    class="klc-scrollbar-hidden left-toolbar"
     aria-label="图表工具栏"
     @pointerover="onPointerOver"
     @pointerleave="hideHighlight"
@@ -20,7 +20,7 @@
           @pointermove.stop
           @pointerup.stop
         >
-          <IconTablerCode aria-hidden="true" />
+          <IconTablerCode :size="TOOL_ICON_SIZE" aria-hidden="true" />
         </button>
       </BaseTooltip>
     </div>
@@ -48,7 +48,7 @@
             @pointermove.stop
             @pointerup.stop
           >
-            <component :is="entryIcon(tool)" aria-hidden="true" />
+            <component :is="entryIcon(tool)" :size="TOOL_ICON_SIZE" aria-hidden="true" />
           </button>
         </BaseTooltip>
         <BaseTooltip
@@ -88,7 +88,7 @@
             @pointermove.stop
             @pointerup.stop
           >
-            <component :is="magnetSelection.icon" aria-hidden="true" />
+            <component :is="magnetSelection.icon" :size="TOOL_ICON_SIZE" aria-hidden="true" />
           </button>
         </BaseTooltip>
         <BaseTooltip content="磁吸选项" :disabled="menuOpen">
@@ -121,7 +121,7 @@
           @pointermove.stop
           @pointerup.stop
         >
-          <IconTablerPencil aria-hidden="true" />
+          <IconTablerPencil :size="TOOL_ICON_SIZE" aria-hidden="true" />
         </button>
       </BaseTooltip>
     </div>
@@ -141,8 +141,8 @@
           @pointermove.stop
           @pointerup.stop
         >
-          <IconTablerLock v-if="globalDrawingLocked" aria-hidden="true" />
-          <IconTablerLockOpen v-else aria-hidden="true" />
+          <IconTablerLock v-if="globalDrawingLocked" :size="TOOL_ICON_SIZE" aria-hidden="true" />
+          <IconTablerLockOpen v-else :size="TOOL_ICON_SIZE" aria-hidden="true" />
         </button>
       </BaseTooltip>
       <BaseTooltip :content="allDrawingsHidden ? '显示所有图元' : '隐藏所有图元'">
@@ -158,8 +158,8 @@
           @pointermove.stop
           @pointerup.stop
         >
-          <IconTablerEyeOff v-if="allDrawingsHidden" aria-hidden="true" />
-          <IconTablerEye v-else aria-hidden="true" />
+          <IconTablerEyeOff v-if="allDrawingsHidden" :size="TOOL_ICON_SIZE" aria-hidden="true" />
+          <IconTablerEye v-else :size="TOOL_ICON_SIZE" aria-hidden="true" />
         </button>
       </BaseTooltip>
     </div>
@@ -177,7 +177,7 @@
             @pointermove.stop
             @pointerup.stop
           >
-            <component :is="selectedDeleteTool.icon" aria-hidden="true" />
+            <component :is="selectedDeleteTool.icon" :size="TOOL_ICON_SIZE" aria-hidden="true" />
           </button>
         </BaseTooltip>
         <BaseTooltip content="删除选项" :disabled="menuOpen">
@@ -225,7 +225,7 @@
           @pointermove.stop
           @pointerup.stop
         >
-          <IconTablerBrandGithub aria-hidden="true" />
+          <IconTablerBrandGithub :size="TOOL_ICON_SIZE" aria-hidden="true" />
         </a>
       </BaseTooltip>
       <CommandTooltip content="命令面板" command="palette.open">
@@ -238,7 +238,7 @@
           @pointermove.stop
           @pointerup.stop
         >
-          <IconTablerCommand aria-hidden="true" />
+          <IconTablerCommand :size="TOOL_ICON_SIZE" aria-hidden="true" />
         </button>
       </CommandTooltip>
     </div>
@@ -279,7 +279,6 @@
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
   import SlidingHighlight from '@vue-src/components/common/SlidingHighlight.vue'
   import { DRAWING_TOOL_ICONS } from '@vue-src/components/toolbar/icons/drawingToolIcons.js'
-  import { MAGNET_OPTION_LIST, MAGNET_OPTIONS, type MagnetOption } from './magnetOptions.js'
   import { useSlidingHighlight } from '@vue-src/composables/ui/useSlidingHighlight.js'
   import { setCanvasProfilerEnabled } from '@vue-src/debug/canvasProfiler.js'
   import {
@@ -301,6 +300,7 @@
   import { PROJECT_REPOSITORY_URL } from '@vue-src/productLinks.js'
   import { COMMIT_HASH, COMMIT_TIME, CORE_VERSION, VERSION } from '@vue-src/version.js'
   import { type Component, computed, ref, shallowRef, toRef, watch } from 'vue'
+  import { MAGNET_OPTION_LIST, MAGNET_OPTIONS, type MagnetOption } from './magnetOptions.js'
   import { RANGE_SELECT_UI_TOOL_ID } from './toolbarToolIds.js'
   import {
     type DrawingGroupEntry,
@@ -352,6 +352,9 @@
     (e: 'setAllDrawingsVisible', visible: boolean): void
     (e: 'openCommandPalette'): void
   }>()
+
+  /** 左栏工具图标统一尺寸，所有工具入口共用这一份规格。 */
+  const TOOL_ICON_SIZE = 20
 
   const props = withDefaults(
     defineProps<{
@@ -645,7 +648,6 @@
 <style scoped>
   .left-toolbar {
     --tool-button-size: 28px;
-    --tool-icon-size: 20px;
     --tool-expand-size: 12px;
     /* 主按钮居中后左右各留一格：左格留白，右格承载展开按钮，左栏宽度完全由变量推导。 */
     --tool-rail-width: calc(var(--tool-button-size) + 2 * var(--tool-expand-size));
@@ -665,12 +667,7 @@
     user-select: none;
     overflow-x: hidden;
     overflow-y: auto;
-    scrollbar-width: none;
     overscroll-behavior-y: contain;
-  }
-
-  .left-toolbar::-webkit-scrollbar {
-    display: none;
   }
 
   .left-toolbar__group {
@@ -746,12 +743,6 @@
   /* 开启态的焦点边框采用主题强调色高对比勾勒。 */
   .left-toolbar__button.active:focus-visible {
     border-color: var(--klc-color-ui-accent);
-  }
-
-  /* 左栏主按钮图标统一跟随作用域变量；展开箭头有独立的微角标尺寸。 */
-  .left-toolbar__button :deep(.klc-icon) {
-    width: var(--tool-icon-size);
-    height: var(--tool-icon-size);
   }
 
   /*

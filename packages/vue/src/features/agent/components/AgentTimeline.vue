@@ -18,6 +18,9 @@
         <BaseButton
           v-if="item.kind === 'earlier'"
           class="timeline__more"
+          variant="outline"
+          size="xs"
+          shape="pill"
           @click="emit('loadEarlier')"
         >
           {{ text.loadEarlier }}
@@ -25,6 +28,9 @@
         <BaseButton
           v-else
           class="timeline__more"
+          variant="outline"
+          size="xs"
+          shape="pill"
           @click="emit('fillGap', item.after, item.upTo)"
         >
           {{ text.fillGap }}
@@ -37,6 +43,7 @@
           :entry="row.entry"
           :locale="locale"
           :actions-disabled="actionsDisabled"
+          :can-attach-images="canAttachImages"
           :edit-action="editMessage"
         />
         <AgentAssistantEntry
@@ -133,6 +140,7 @@
     collapseReasoning: boolean
     locale: AgentLocale
     editMessage?: EditMessageAction
+    canAttachImages: boolean
     actionsDisabled: boolean
     /** 底部悬浮着上下文胶囊时预留同高的尾部空间，滚到底的最后一条不被盖住。 */
     floatingContext?: boolean
@@ -269,14 +277,5 @@
 
   .timeline__more {
     justify-self: center;
-    --base-button-height: auto;
-    --base-button-inline-padding: var(--klc-space-12, 12px);
-    --base-button-padding-block: var(--klc-space-4, 4px);
-    --base-button-radius: var(--klc-radius-full, 9999px);
-    --base-button-background: var(--klc-color-ui-card);
-    --base-button-color: var(--klc-color-ui-muted);
-    --base-button-font-size: var(--klc-text-12-font-size, 12px);
-    --base-button-underline: none;
-    --base-button-border-color: var(--klc-color-ui-border);
   }
 </style>

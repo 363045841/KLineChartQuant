@@ -1,6 +1,6 @@
 <!-- 脚本标签栏：标签、关闭确认与内置只读提示；快捷操作由父级通过插槽提供。 -->
 <template>
-  <div class="script-tabs-bar">
+  <div class="script-tabs-bar" :class="{ 'script-tabs-bar--compact': compact }">
     <div ref="tabsHost" class="script-tabs" role="tablist" aria-label="已打开的脚本">
       <div v-for="tab in tabs" :key="tab.id" class="script-tabs__item" :class="{ 'is-active': tab.id === activeTabId, 'is-dragging': tab.id === draggedTabId, 'is-drop-target': tab.id === dropTargetId }" :draggable="!saving" @dragstart="onTabDragStart($event, tab.id)" @dragover="onTabDragOver($event, tab.id)" @drop="onTabDrop($event, tab.id)" @dragend="endTabDrag" @auxclick="onTabAuxClick($event, tab.id)">
         <button :id="`${idPrefix}-${tab.id}`" type="button" role="tab" :aria-controls="`${idPrefix}-code`" :aria-selected="tab.id === activeTabId" :tabindex="tab.id === activeTabId ? 0 : -1" :disabled="saving" class="script-tabs__select" @click="emit('select-tab', tab.id)" @keydown="onTabKeydown($event, tab.id)">
@@ -16,8 +16,8 @@
       </div>
       <p class="script-tabs__confirmation-text"><strong>{{ closingTab.title }}.ts</strong> 尚未保存，关闭将丢失更改。</p>
       <div class="script-tabs__confirmation-actions">
-        <BaseButton size="inline" @click="pendingClose = null">取消</BaseButton>
-        <BaseButton size="inline" class="script-tabs__discard" :disabled="saving" @click="discard">放弃更改</BaseButton>
+        <BaseButton variant="link" size="xs" @click="pendingClose = null">取消</BaseButton>
+        <BaseButton variant="link-danger" size="xs" :disabled="saving" @click="discard">放弃更改</BaseButton>
       </div>
     </div>
     <slot />
@@ -50,8 +50,10 @@
       kind?: 'indicator' | 'alert' | 'library'
       identity: ScriptIdentity
       saving?: boolean
+      /** 单页紧凑布局：触控尺寸与常驻关闭按钮。 */
+      compact?: boolean
     }>(),
-    { kind: 'indicator', saving: false },
+    { kind: 'indicator', saving: false, compact: false },
   )
 
   const emit = defineEmits<{
@@ -152,18 +154,35 @@
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    gap: var(--klc-space-16, 16px);
+    gap: var(--klc-space-8, 8px);
   }
 
-  /* 确认动作是弹层里的文字动作：尺寸继承所在文字，下划线由 BaseButton 统一提供。 */
-  .script-tabs__confirmation .script-tabs__confirmation-actions button:focus-visible {
-    /* 焦点指示就是展开的下划线，不再叠加按钮外框。 */
-    outline: 0;
+  .script-tabs-bar--compact .script-tabs {
+    min-height: var(--klc-density-touch);
+    margin-left: 0;
   }
 
-  .script-tabs__discard {
-    --base-button-color: var(--klc-color-ui-danger-text);
-    --base-button-hover-color: var(--klc-color-ui-danger-text);
+  .script-tabs-bar--compact .script-tabs__item {
+    --script-tab-gutter: 44px;
+
+    max-width: 60vw;
+  }
+
+  .script-tabs-bar--compact .script-tabs__select,
+  .script-tabs-bar--compact .script-tabs__close {
+    min-height: var(--klc-density-touch);
+    font-size: var(--klc-text-label-13-font-size, 13px);
+  }
+
+  .script-tabs-bar--compact .script-tabs__close {
+    width: var(--script-tab-gutter);
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .script-tabs-bar--compact .script-tabs__confirmation {
+    right: var(--klc-space-4);
+    max-width: calc(100% - 2 * var(--klc-space-4));
   }
 
   /* 标签页自身的按钮沿用内缩焦点框。 */
@@ -181,9 +200,7 @@
     font-size: var(--klc-text-label-12-font-size, 12px);
   }
 
-  /* 创建副本是行内链接：字号、字重、行高由 BaseButton 的 inline 档继承提示文字，这里只留间距。 */
   .script-workspace__readonly-link {
-    /* 与「请」「后编辑」之间留出间距，避免文字粘连。 */
-    margin: 0 var(--klc-spacing-xs, 4px);
+    margin: 0 var(--klc-space-4);
   }
 </style>

@@ -110,6 +110,7 @@
     "@earendil-works/chord": "^1.12.0",
     "@earendil-works/pi-ai": "^1.12.0",
     "@earendil-works/pi-durable": "^1.12.0",
+    "@earendil-works/pi-images": "^0.1.1",
     "@earendil-works/pi-schema": "^1.12.0"
   }
 }

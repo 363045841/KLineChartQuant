@@ -1,22 +1,12 @@
-/* 统一应用内原生滚动条外观：静息时滑块透明，滚动期间由 auto-hide 控制器标记显示。 */
-@supports (scrollbar-color: auto) {
-  * {
-    scrollbar-width: thin;
-    scrollbar-color: transparent transparent;
-  }
-
-  *.klc-scrollbar-active {
-    scrollbar-color: color-mix(in srgb, var(--klc-color-axis-text) 72%, transparent) transparent;
-  }
-}
-
+/*
+ * 统一应用内原生滚动条外观：静息时滑块透明，滚动期间由 auto-hide 控制器标记显示。
+ *
+ * 两条样式路径互斥：
+ * - 支持 ::-webkit-scrollbar 的浏览器只使用 WebKit 伪元素，绝不设置 scrollbar-width /
+ *   scrollbar-color；否则标准属性会禁用 WebKit 样式并切回带箭头的平台滚动条。
+ * - 不支持 WebKit 伪元素的浏览器只使用标准属性。
+ */
 @supports selector(::-webkit-scrollbar) {
-  * {
-    /* 标准属性会覆盖 WebKit 伪元素，必须重置为 auto。 */
-    scrollbar-width: auto;
-    scrollbar-color: auto;
-  }
-
   *::-webkit-scrollbar {
     width: 8px;
     height: 8px;
@@ -26,6 +16,10 @@
     display: none;
     width: 0;
     height: 0;
+    border: 0;
+    background: transparent;
+    -webkit-appearance: none;
+    appearance: none;
   }
 
   *::-webkit-scrollbar-track {
@@ -37,19 +31,44 @@
     background: transparent;
   }
 
+  /* 轨道 8px，透明 2px 边框留白后滑块恒为 4px，任何状态都不改变宽度。 */
   *::-webkit-scrollbar-thumb {
     border: 2px solid transparent;
     border-radius: 999px;
-    background: transparent;
+    background-color: transparent;
     background-clip: padding-box;
   }
 
   *.klc-scrollbar-active::-webkit-scrollbar-thumb {
-    background: color-mix(in srgb, var(--klc-color-axis-text) 72%, transparent);
+    background-color: color-mix(in srgb, var(--klc-color-axis-text) 72%, transparent);
     background-clip: padding-box;
   }
 
   *.klc-scrollbar-active::-webkit-scrollbar-thumb:hover {
-    background: var(--klc-color-axis-text);
+    background-color: var(--klc-color-axis-text);
+    background-clip: padding-box;
+  }
+
+  .klc-scrollbar-hidden {
+    -ms-overflow-style: none;
+  }
+
+  .klc-scrollbar-hidden::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+  }
+
+  *.klc-scrollbar-active {
+    scrollbar-color: color-mix(in srgb, var(--klc-color-axis-text) 72%, transparent) transparent;
+  }
+
+  .klc-scrollbar-hidden {
+    scrollbar-width: none;
   }
 }

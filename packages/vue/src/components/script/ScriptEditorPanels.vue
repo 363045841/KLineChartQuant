@@ -1,6 +1,10 @@
 <!-- 编辑器底部输出与问题工具页，共用高度调整、折叠和项目滚动条。 -->
 <template>
-  <section ref="panelHost" class="script-output" :class="{ 'script-output--dragging': dragging }">
+  <section
+    ref="panelHost"
+    class="script-output"
+    :class="{ 'script-output--dragging': dragging, 'script-output--compact': compact }"
+  >
     <div
       v-show="expanded"
       ref="resizeHandle"
@@ -31,24 +35,28 @@
       />
       <div class="script-output__actions">
         <BaseTooltip v-if="activePanel === 'output'" content="清空输出" placement="top">
-          <BaseIconButton
-            label="清空输出"
+          <BaseButton
+            variant="ghost"
+            size="icon-xs"
+            :aria-label="'清空输出'"
             :disabled="!logs.length"
             @click="emit('clear')"
           >
             <IconTablerTrash aria-hidden="true" />
-          </BaseIconButton>
+          </BaseButton>
         </BaseTooltip>
         <BaseTooltip :content="expanded ? '折叠面板' : '展开面板'" placement="top">
-          <BaseIconButton
-            :label="expanded ? '折叠面板' : '展开面板'"
+          <BaseButton
+            variant="ghost"
+            size="icon-xs"
+            :aria-label="expanded ? '折叠面板' : '展开面板'"
             :aria-expanded="expanded"
             :aria-controls="panelId"
             @click="expanded = !expanded"
           >
             <IconTablerChevronDown v-if="expanded" aria-hidden="true" />
             <IconTablerChevronUp v-else aria-hidden="true" />
-          </BaseIconButton>
+          </BaseButton>
         </BaseTooltip>
       </div>
     </div>
@@ -63,6 +71,7 @@
         :message="entry.message"
         :date-time="entry.dateTime"
         :time-text="entry.timeText"
+        :compact="compact"
       />
       <p v-if="logs.length >= SCRIPT_LOG_LIMIT" class="script-output__empty">仅保留最近 {{ SCRIPT_LOG_LIMIT }} 条输出。</p>
       </template>
@@ -76,7 +85,7 @@
 
 <script setup lang="ts">
   import { type LogEvent, SCRIPT_LOG_LIMIT } from '@363045841yyt/klinechart-plot-contracts'
-  import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
+  import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import BaseEmptyState from '@vue-src/components/common/feedback/BaseEmptyState.vue'
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
   import OverlayScrollArea from '@vue-src/components/common/scroll/OverlayScrollArea.vue'
@@ -194,4 +203,15 @@
   .script-output__content.is-collapsed { padding-top: 0; padding-bottom: 0; opacity: 0; pointer-events: none; }
   .script-output--dragging .script-output__content { transition: none; }
   .script-output__empty { color: var(--klc-color-ui-muted); margin: var(--klc-space-8, 8px) 0; text-align: center; }
+  .script-output--compact .script-output__toolbar {
+    min-height: var(--klc-density-touch);
+    padding: 0 var(--klc-space-12);
+  }
+  .script-output--compact .script-output__resize-handle {
+    inset: calc(-1 * var(--klc-space-6, 6px)) 0 auto;
+    height: var(--klc-space-12, 12px);
+  }
+  .script-output--compact .script-output__content {
+    padding: var(--klc-space-8) var(--klc-space-12);
+  }
 </style>

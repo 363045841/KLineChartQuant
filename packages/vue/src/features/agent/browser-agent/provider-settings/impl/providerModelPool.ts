@@ -1,10 +1,11 @@
-// 跨 Provider 模型池投影：按 Provider 分组并排除停用模型，供输入框与设置页共用。
+// 跨 Provider 模型池投影：按 Provider 分组并排除停用项，供输入框与设置页共用。
 import type { DropMenuGroup } from '@vue-src/components/common/menu/DropMenu.vue'
-import type {
-  ProviderModelSelection,
-  ProviderModelView,
-  ProviderSnapshot,
-  ProviderView,
+import {
+  availableProviderModels,
+  type ProviderModelSelection,
+  type ProviderModelView,
+  type ProviderSnapshot,
+  type ProviderView,
 } from '../../../agent-contracts.js'
 
 /** 模型池中一个 Provider 及其可用模型。 */
@@ -14,24 +15,24 @@ interface ProviderModelPoolEntry {
 }
 
 /**
- * 从 Provider 快照派生模型池：模型集合减去停用黑名单，按 Provider 分组并过滤空组。
+ * 从 Provider 快照派生模型池：模型集合减去停用偏好，按 Provider 分组并过滤空组。
  * @param snapshot Provider 快照；尚未加载时为 null。
- * @returns 按 Provider 顺序排列的可用模型组。
+ * @returns 按 Provider 分组的模型池。
  */
 function providerModelPool(snapshot: ProviderSnapshot | null): readonly ProviderModelPoolEntry[] {
   return (snapshot?.providers ?? [])
     .map((provider) => ({
       provider,
-      models: provider.models.filter((model) => !provider.disabledModelIds.includes(model.id)),
+      models: availableProviderModels(provider),
     }))
     .filter((entry) => entry.models.length > 0)
 }
 
 /**
- * 把模型池投影成 DropMenu 分组；每个 Provider 一组，模型为单选条目。
- * @param snapshot Provider 快照。
- * @param selected 当前选中模型；null 表示没有选中任何池内模型。
- * @returns DropMenu 可直接消费的分组列表。
+ * 把模型池投影为下拉菜单分组，保留跨 Provider 的唯一选择。
+ * @param snapshot Provider 快照；尚未加载时为 null。
+ * @param selected 当前选择；null 表示未选择。
+ * @returns 下拉菜单分组。
  */
 export function providerModelPoolGroups(
   snapshot: ProviderSnapshot | null,
@@ -43,26 +44,26 @@ export function providerModelPoolGroups(
     items: models.map((model) => ({
       id: model.id,
       label: model.name,
-      checked: selected?.providerId === provider.id && selected.modelId === model.id,
       selection: 'radio',
+      checked: selected?.providerId === provider.id && selected.modelId === model.id,
     })),
   }))
 }
 
 /**
- * 读取模型池中某模型在界面上显示的名称；选择不在池内时显式失败，不返回替代值。
+ * 读取池内模型展示名；引用不在模型池内时显式失败。
  * @param snapshot Provider 快照。
- * @param selection 已选模型引用。
+ * @param selection 模型选择。
  * @returns 模型名称。
  */
 export function providerModelName(
   snapshot: ProviderSnapshot | null,
   selection: ProviderModelSelection,
 ): string {
-  const entry = providerModelPool(snapshot).find(
-    ({ provider }) => provider.id === selection.providerId,
+  const group = providerModelPool(snapshot).find(
+    (entry) => entry.provider.id === selection.providerId,
   )
-  const model = entry?.models.find((candidate) => candidate.id === selection.modelId)
+  const model = group?.models.find((entry) => entry.id === selection.modelId)
   if (!model) throw new Error('The selected model is not in the Provider model pool.')
   return model.name
 }

@@ -61,7 +61,9 @@ describe('renderAgentMarkdown', () => {
       'Rising. [[cite:web:tool-1:1]] [[cite:web:tool-1:2]]',
       citations,
     )
-    expect(separated).toContain('class="agent-citation"')
-    expect(separated).not.toContain('agent-citation--joined')
+    const document = new DOMParser().parseFromString(separated, 'text/html')
+    expect(
+      Array.from(document.querySelectorAll('.agent-citation'), (node) => node.className),
+    ).toEqual(['agent-citation', 'agent-citation'])
   })
 })

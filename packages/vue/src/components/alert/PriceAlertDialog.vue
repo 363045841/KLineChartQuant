@@ -103,7 +103,8 @@
           <BaseButton
             v-for="preset in expirationPresets"
             :key="preset.days"
-            size="sm"
+            size="xs"
+            variant="link"
             @click="setExpiration(preset.days)"
           >
             {{ preset.label }}
@@ -125,8 +126,8 @@
     </div>
 
     <template #footer-end>
-      <BaseButton @click="emit('close')">取消</BaseButton>
-      <BaseButton variant="primary" @click="save">{{ editing ? '保存' : '创建' }}</BaseButton>
+      <BaseButton variant="link" size="sm" @click="emit('close')">取消</BaseButton>
+      <BaseButton variant="link" size="sm" @click="save">{{ editing ? '保存' : '创建' }}</BaseButton>
     </template>
   </BaseModal>
 </template>

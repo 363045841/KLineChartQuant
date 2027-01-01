@@ -11,14 +11,18 @@
         <BaseChip :tone="isConnected ? 'success' : 'neutral'">
           {{ isConnected ? text.connected : text.needsSetup }}
         </BaseChip>
-        <BaseIconButton
-          :label="text.deleteProvider"
-          tone="danger"
+        <BaseChipButton :disabled="store.providerBusy" @click="disableProvider">
+          {{ text.disableProvider }}
+        </BaseChipButton>
+        <BaseButton
+          variant="destructive"
+          size="icon-xs"
+          :aria-label="text.deleteProvider"
           :disabled="store.providerBusy"
           @click="openDelete"
         >
           <IconTrash aria-hidden="true" />
-        </BaseIconButton>
+        </BaseButton>
       </template>
     </SettingsDetailHeader>
 
@@ -43,11 +47,12 @@
           </p>
         </template>
         <template #end>
-          <BaseButton :disabled="!dirty || store.savingConnection" @click="discardConnection">
+          <BaseButton variant="link" size="sm" :disabled="!dirty || store.savingConnection" @click="discardConnection">
             {{ text.discardChanges }}
           </BaseButton>
           <BaseButton
-            variant="primary"
+            variant="link"
+            size="sm"
             :disabled="!dirty || store.savingConnection"
             @click="saveConnection"
           >
@@ -66,6 +71,7 @@
         :locale="locale"
         @refresh="refreshModels"
         @toggle="toggleModel"
+        @configure="model => emit('model-capabilities', model)"
       />
     </section>
 
@@ -81,9 +87,10 @@
         {{ store.errors.provider.message }}
       </p>
       <template #footer-end>
-        <BaseButton @click="closeDelete">{{ text.cancel }}</BaseButton>
+        <BaseButton variant="link" size="sm" @click="closeDelete">{{ text.cancel }}</BaseButton>
         <BaseButton
-          class="settings-danger-action"
+          variant="link-danger"
+          size="sm"
           :disabled="store.providerBusy"
           @click="confirmDelete"
         >
@@ -96,12 +103,12 @@
 
 <script setup lang="ts">
   import BaseChip from '@vue-src/components/common/BaseChip.vue'
+  import BaseChipButton from '@vue-src/components/common/button/BaseChipButton.vue'
   import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
-  import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
   import BaseModal from '@vue-src/components/common/dialog/BaseModal.vue'
   import ModalActions from '@vue-src/components/common/dialog/ModalActions.vue'
   import SettingsDetailHeader from '@vue-src/components/settings/impl/SettingsDetailHeader.vue'
-  import type { ProviderView } from '@vue-src/features/agent/agent-contracts.js'
+  import type { ProviderModelView, ProviderView } from '@vue-src/features/agent/agent-contracts.js'
   import { type AgentLocale, getAgentCopy } from '@vue-src/features/agent/agent-copy/index.js'
   import type { AgentProviderSettingsStore } from '@vue-src/features/agent/browser-agent/provider-settings/types.js'
   import '@vue-src/components/settings/impl/settings-page.css'
@@ -116,7 +123,7 @@
     provider: ProviderView
     locale: AgentLocale
   }>()
-  const emit = defineEmits<{ back: [] }>()
+  const emit = defineEmits<{ back: []; 'model-capabilities': [model: ProviderModelView] }>()
   const text = computed(() => getAgentCopy(props.locale))
   const {
     draft,
@@ -132,6 +139,7 @@
     discardConnection,
     refreshModels,
     toggleModel,
+    disableProvider,
     openDelete,
     closeDelete,
     confirmDelete,

@@ -26,7 +26,11 @@ afterEach(async () => {
 /** 创建一个会话并跑完一轮，返回会话标识与完整读取结果。 */
 async function runOnce(prompt = 'summarize the current trend') {
   const session = await runtime.app.createSession()
-  await runtime.app.startRun({ sessionId: session.id, prompt, mode: 'plan' })
+  await runtime.app.startRun({
+    sessionId: session.id,
+    content: [{ type: 'text', text: prompt }],
+    mode: 'plan',
+  })
   const view = await waitForSession(runtime.app, session.id, (candidate) =>
     entryItems(candidate).some(
       (entry) => entry.kind === 'pi.assistant' && entryText(entry).length > 0,
@@ -88,7 +92,11 @@ describe('AgentSessionService', () => {
   it('does not schedule auto titles for a manually named session', async () => {
     const created = await runtime.app.createSession()
     await runtime.sessions.rename(created.id, 'Chosen title')
-    await runtime.app.startRun({ sessionId: created.id, prompt: 'summarize trend', mode: 'plan' })
+    await runtime.app.startRun({
+      sessionId: created.id,
+      content: [{ type: 'text', text: 'summarize trend' }],
+      mode: 'plan',
+    })
     expect((await runtime.sessions.list())[0]?.title).toBe('Chosen title')
   })
 
@@ -120,7 +128,7 @@ describe('AgentSessionService', () => {
     const session = await runtime.app.createSession()
     await runtime.app.startRun({
       sessionId: session.id,
-      prompt: 'delete the selected drawing',
+      content: [{ type: 'text', text: 'delete the selected drawing' }],
       mode: 'plan',
     })
     const view = await waitForSession(runtime.app, session.id, (candidate) =>
@@ -132,7 +140,11 @@ describe('AgentSessionService', () => {
 
   it('writes the current mode as a tagged prompt section and updates only that section on switch', async () => {
     const session = await runtime.app.createSession()
-    await runtime.app.startRun({ sessionId: session.id, prompt: 'plan the change', mode: 'plan' })
+    await runtime.app.startRun({
+      sessionId: session.id,
+      content: [{ type: 'text', text: 'plan the change' }],
+      mode: 'plan',
+    })
     const planView = await waitForSession(runtime.app, session.id, (candidate) =>
       entryItems(candidate).some(
         (entry) => entry.kind === 'pi.assistant' && entryText(entry).length > 0,
@@ -144,7 +156,11 @@ describe('AgentSessionService', () => {
     expect(planPatches[0]?.mode).toContain('Current mode: plan (read-only)')
     expect(planPatches[0]?.instructions).not.toContain('Current mode:')
 
-    await runtime.app.startRun({ sessionId: session.id, prompt: 'apply the change', mode: 'build' })
+    await runtime.app.startRun({
+      sessionId: session.id,
+      content: [{ type: 'text', text: 'apply the change' }],
+      mode: 'build',
+    })
     const buildView = await waitForSession(
       runtime.app,
       session.id,
@@ -193,7 +209,7 @@ describe('AgentSessionService', () => {
     const started = await runtime.app.editMessage({
       sessionId: session.id,
       entryId: userEntry!.id,
-      prompt: 'edited request',
+      content: [{ type: 'text', text: 'edited request' }],
       mode: 'plan',
     })
     const edited = await waitForSession(runtime.app, started.sessionId, (candidate) =>

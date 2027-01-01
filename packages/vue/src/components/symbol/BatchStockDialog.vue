@@ -22,8 +22,8 @@
       />
     </BaseField>
     <template #footer-end>
-      <BaseButton @click="emit('close')">取消</BaseButton>
-      <BaseButton variant="primary" :disabled="codes.length === 0" @click="onApply">应用</BaseButton>
+      <BaseButton variant="link" size="sm" @click="emit('close')">取消</BaseButton>
+      <BaseButton variant="link" size="sm" :disabled="codes.length === 0" @click="onApply">应用</BaseButton>
     </template>
   </BaseModal>
 </template>

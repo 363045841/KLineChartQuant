@@ -1,6 +1,10 @@
 <!-- 文件树行：目录行只多一个新建入口，文件行只多状态图标；交互由父级处理。 -->
 <template>
-  <div v-if="row.type === 'folder'" class="script-files__folder-button">
+  <div
+    v-if="row.type === 'folder'"
+    class="script-files__folder-button"
+    :class="{ 'is-compact': compact }"
+  >
     <button
       type="button"
       class="script-files__dir"
@@ -28,7 +32,7 @@
     v-else
     type="button"
     class="script-files__file"
-    :class="{ 'is-active': row.tabId === activeTabId }"
+    :class="{ 'is-active': row.tabId === activeTabId, 'is-compact': compact }"
     :style="{ '--script-tree-depth': row.depth }"
     :disabled="saving"
     :title="row.readonly ? `${row.name}.ts · 内置，只读` : `${row.name}.ts`"
@@ -51,11 +55,16 @@
   } from '@vue-src/icons/index.js'
   import ScriptDirtyIndicator from './ScriptDirtyIndicator.vue'
 
-  defineProps<{
-    row: ScriptTreeRow
-    activeTabId: string | null
-    saving: boolean
-  }>()
+  withDefaults(
+    defineProps<{
+      row: ScriptTreeRow
+      activeTabId: string | null
+      saving: boolean
+      /** 单页紧凑布局：行高与新建入口放大到触控尺寸。 */
+      compact?: boolean
+    }>(),
+    { compact: false },
+  )
 
   const emit = defineEmits<{
     activate: []
@@ -90,5 +99,20 @@
   .script-files__folder-add:focus-visible { outline: 2px solid var(--klc-color-ui-focus); outline-offset: -2px; }
   .script-files__folder-add:disabled { opacity: 0.4; cursor: default; }
   .script-files svg { width: 14px; height: 14px; flex-shrink: 0; }
+  .script-files__folder-button.is-compact .script-files__dir,
+  .script-files__file.is-compact {
+    min-height: var(--klc-density-touch);
+    gap: var(--klc-space-8);
+    padding-block: var(--klc-space-4);
+    font-size: var(--klc-text-label-13-font-size, 13px);
+  }
+  .script-files__folder-button.is-compact .script-files__folder-add {
+    width: var(--klc-density-touch);
+    height: var(--klc-density-touch);
+  }
+  .script-files__folder-button.is-compact .script-files__folder-add svg {
+    width: 18px;
+    height: 18px;
+  }
   .script-files button:focus-visible { outline: 2px solid var(--klc-color-ui-focus); outline-offset: -2px; }
 </style>

@@ -1,6 +1,7 @@
 // 宿主与 UI 的稳定契约：会话视图直接复用官方条目记录，不再维护第二套消息模型。
 
 import type { AgentErrorViewCode } from '@363045841yyt/klinechart-core'
+import type { ImageContent, TextContent, UserMessage } from '@earendil-works/pi-ai'
 import type {
   ConversationRecord,
   EntryId,
@@ -10,7 +11,7 @@ import type {
 import type { ProviderAdmin } from './provider.js'
 import type { WebSearchProviderAdmin } from './web-search.js'
 
-export const AGENT_UI_PROTOCOL_VERSION = 10 as const
+export const AGENT_UI_PROTOCOL_VERSION = 11 as const
 
 /** Agent 正文中引用来源的稳定标记边界。 */
 export const AGENT_CITATION_MARKER_PREFIX = '[[cite:'
@@ -205,12 +206,27 @@ export interface AgentTranscriptView {
  */
 export type AgentRunMode = 'plan' | 'build'
 
-/** 应用侧用户条目：模型消息仍是完整输入，`data.prompt` 只用于界面展示与编辑。 */
+/** 应用侧用户条目：模型消息 `content` 是界面展示与编辑的唯一事实来源。 */
 export const KQ_USER_ENTRY_KIND = 'kq.user'
+
+/** 单条用户消息最多携带的图片数量；界面与宿主共用这一上限。 */
+export const AGENT_MAX_USER_IMAGES = 4
+
+/** 用户输入内容的有序 part；文本与图片按此顺序同时用于界面与模型请求。 */
+export type AgentUserContent = readonly (TextContent | ImageContent)[]
+
+/**
+ * 把 Pi 用户消息正文归一为有序 part 列表。
+ * @param content 模型消息中的用户正文；旧会话可能仍是纯字符串。
+ * @returns 可用于展示、编辑与重发的 part 列表。
+ */
+export function agentUserContentParts(content: UserMessage['content']): AgentUserContent {
+  return typeof content === 'string' ? [{ type: 'text', text: content }] : content
+}
 
 export interface StartRunInput {
   sessionId: string
-  prompt: string
+  content: AgentUserContent
   mode: AgentRunMode
   context?: AgentRunContext
 }
@@ -231,7 +247,7 @@ export interface BranchMessageInput {
 }
 
 export interface EditMessageInput extends BranchMessageInput {
-  prompt: string
+  content: AgentUserContent
 }
 
 /** 一次运行启动后的定位信息；分支运行会返回新的会话标识。 */

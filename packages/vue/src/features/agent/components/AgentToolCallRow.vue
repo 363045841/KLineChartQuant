@@ -4,11 +4,11 @@
     <summary>
       <span class="tool-row__icon" role="img" :aria-label="statusLabel">
         <LoadingSpinner v-if="status === 'running'" />
-        <component :is="statusIcon" v-else />
+        <component :is="statusIcon" v-else :size="16" />
       </span>
       <span class="tool-row__label">{{ label }}</span>
       <span v-if="durationLabel" class="tool-row__meta">{{ durationLabel }}</span>
-      <IconChevronRight class="tool-row__toggle" aria-hidden="true" />
+      <IconChevronRight class="tool-row__toggle" :size="16" aria-hidden="true" />
     </summary>
 
     <div class="agent-disclosure__body">

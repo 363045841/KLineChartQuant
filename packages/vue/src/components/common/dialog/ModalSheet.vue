@@ -40,6 +40,8 @@
     --navigator-item-block-size: var(--klc-density-touch);
     --navigator-item-font-size: var(--klc-text-14-font-size);
     --navigator-item-line-height: var(--klc-text-14-line-height);
+    --navigator-group-title-padding-start: var(--klc-space-8);
+    --navigator-item-icon-max-size: calc(var(--klc-space-16) + var(--klc-space-2));
 
     display: flex;
     flex: 0 1 auto;
@@ -70,30 +72,5 @@
     display: flex;
     flex-direction: column;
     padding: var(--klc-space-4) var(--klc-space-12) var(--klc-space-12);
-  }
-
-  .modal-sheet__body :deep(.navigator-item__icon) {
-    inline-size: calc(var(--klc-space-16) + var(--klc-space-2));
-    block-size: calc(var(--klc-space-16) + var(--klc-space-2));
-  }
-
-  .modal-sheet__body :deep(.navigator-group__title) {
-    padding-block-start: var(--klc-space-8);
-  }
-
-  .modal-sheet__body :deep(.navigator-group:first-child .navigator-group__title) {
-    padding-block-start: var(--klc-space-4);
-  }
-
-  .modal-sheet__body :deep(.navigator-item__value) {
-    color: var(--klc-color-ui-muted);
-    font-size: var(--klc-text-12-font-size);
-    line-height: var(--klc-text-12-line-height);
-  }
-
-  .modal-sheet__body :deep(.navigator-item__check) {
-    flex: none;
-    inline-size: var(--klc-space-16);
-    block-size: var(--klc-space-16);
   }
 </style>

@@ -124,12 +124,8 @@
     color: var(--klc-color-ui-muted);
   }
 
-  /* 坐标编辑器是表单型网格，价格与时间输入占满各自单元格。 */
-  .points-row__cell :deep(.settings-item__control) {
-    --form-control-inline-size: 100%;
-  }
-
-  .points-row__cell :deep(.form-control) {
-    min-inline-size: 0;
+  /* 坐标编辑器是表单型网格：通过设置域覆盖变量让输入占满单元格，不穿透子组件。 */
+  .points-row__cell {
+    --settings-inline-input-inline-size: 100%;
   }
 </style>

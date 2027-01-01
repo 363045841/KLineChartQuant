@@ -39,8 +39,8 @@ v1.1 没有覆盖 Web 这一宿主。Web、Desktop、Mobile 是三个宿主，�
 | P1 | React 直连 Core 适配器（ADR 0009，本 PR） | 挂载、释放、增量同步、SSR 测试通过 |
 | P1b | 抽取框架无关输入绑定，Vue 先接入 | Vue 交互测试零回归；React/Angular 获得交互 |
 | P2 | Web + Desktop 保持 Vue（ADR 0011 方案 C）；Desktop 改用包 `exports`，清理相对源码导入 | Desktop 不再引用 `../../vue/src` |
-| P3 | 移动端 spike：Expo DOM component + React 适配器 + 输入绑定（ADR 0010） | 中端 Android 平移/缩放 60 FPS，记录冷启动、内存、桥往返延迟 |
-| P4 | `packages/mobile` 应用骨架（Expo Router）；仅在 spike 证明需要时新增 `packages/chart-mobile` | iOS / Android 真机运行 |
+| P3 | 移动端宿主：Android 原生 WebView 外壳承载完整 Vue 工作台（ADR 0010） | 真机运行、宿主安全区 / 全屏 / 返回键与宿主网络接通 |
+| P4 | `packages/mobile` Android 外壳与签名发布 CI（ADR 0010） | Nightly / Release APK 可安装 |
 | P5 | 触控交互：长按十字线、双指缩放、画线、横屏 | 交互用例通过 |
 | P6 | 跨宿主一致性：同一份配置与持久化快照在各宿主渲染结果一致 | golden 测试 |
 | P7 | 性能与发布 | FPS、内存、启动时间、桥延迟达标 |

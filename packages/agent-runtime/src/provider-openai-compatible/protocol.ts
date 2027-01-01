@@ -1,7 +1,12 @@
 // OpenAI-compatible 协议适配边界：集中协议元数据与 Pi 模型构造。
 
 import { AGENT_RUNTIME_ERROR_CODES } from '@363045841yyt/klinechart-core'
-import type { Model, ProviderStreams, SimpleStreamOptions } from '@earendil-works/pi-ai'
+import type {
+  Model,
+  ModelInputModality,
+  ProviderStreams,
+  SimpleStreamOptions,
+} from '@earendil-works/pi-ai'
 import { openAICompletionsApi } from '@earendil-works/pi-ai/api/openai-completions.lazy'
 import { openAIResponsesApi } from '@earendil-works/pi-ai/api/openai-responses.lazy'
 import { AgentRuntimeError } from '../contracts/errors.js'
@@ -20,6 +25,8 @@ export interface ProviderCatalogModel {
   maxOutputTokens?: number
   reasoningEfforts?: readonly ProviderReasoningEffort[]
   defaultReasoningEffort?: ProviderReasoningEffort
+  /** 模型声明的输入模态；文本始终包含，图片只在确认后包含。 */
+  inputModalities: readonly ModelInputModality[]
 }
 
 export interface ProviderApiProtocolAdapter {
@@ -44,7 +51,7 @@ function commonModel<TProtocol extends ProviderApiProtocol>(
     // OpenAI-compatible reasoning models may emit thinking blocks even when no vendor-specific
     // request parameter is required. Keep the capability enabled so Pi preserves those blocks.
     reasoning: true,
-    input: ['text'],
+    input: [...model.inputModalities],
     cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
     contextWindow: model.contextWindow ?? DEFAULT_PROVIDER_CONTEXT_WINDOW,
     maxTokens: model.maxOutputTokens ?? DEFAULT_MAX_TOKENS,

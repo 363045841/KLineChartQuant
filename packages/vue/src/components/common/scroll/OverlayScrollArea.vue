@@ -7,7 +7,7 @@
   <div class="overlay-scroll-area">
     <div
       ref="viewport"
-      class="overlay-scroll-area__viewport"
+      class="klc-scrollbar-hidden overlay-scroll-area__viewport"
       :tabindex="focusLabel ? 0 : undefined"
       :role="focusLabel ? 'group' : undefined"
       :aria-label="focusLabel || undefined"
@@ -65,13 +65,7 @@
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
-    scrollbar-width: none;
     scrollbar-gutter: auto;
-  }
-
-  .overlay-scroll-area__viewport::-webkit-scrollbar {
-    display: none;
-    width: 0;
   }
 
   .overlay-scroll-area__content {

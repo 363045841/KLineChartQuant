@@ -1,6 +1,7 @@
 // 应用服务：把官方会话视图转成 UI 读取结果，并转发运行与目录命令。
 import { AGENT_RUNTIME_ERROR_CODES } from '@363045841yyt/klinechart-core'
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context'
+import { contentText } from '@earendil-works/pi-ai'
 import {
   type Conversation,
   ConversationTranscript,
@@ -19,6 +20,7 @@ import {
   type EditMessageInput,
   type StartRunInput,
 } from '../contracts/ui.js'
+import { prepareUserContent } from '../pi/impl/user-content.js'
 import type { AgentRunPlan } from '../pi/types.js'
 import type { AgentRunTitleGeneration } from '../sessions/session-service.js'
 import type { AgentApplicationApi, AgentApplicationServiceOptions, RunPlanInput } from './types.js'
@@ -132,15 +134,16 @@ export class AgentApplicationService implements AgentApplicationApi {
   async startRun(input: StartRunInput): Promise<{ runId: string; sessionId: string }> {
     const plan = await this.createPlan({
       sessionId: input.sessionId,
-      prompt: input.prompt,
+      content: input.content,
       mode: input.mode,
       context: input.context,
     })
-    const started = await this.options.sessions.startRun(input.sessionId, input.prompt, plan)
+    const content = await prepareUserContent(input.content, plan.model, this.options.imageProcessor)
+    const started = await this.options.sessions.startRun(input.sessionId, content, plan)
     if (started.titleGeneration !== undefined) {
       this.scheduleTitleGeneration({
         sessionId: input.sessionId,
-        prompt: input.prompt,
+        prompt: contentText(content),
         plan,
         titleGeneration: started.titleGeneration,
       })
@@ -177,14 +180,15 @@ export class AgentApplicationService implements AgentApplicationApi {
     mode: AgentRunMode
     context?: StartRunInput['context']
   }): Promise<{ runId: string; sessionId: string }> {
-    const prompt = await this.options.sessions.readUserPrompt(input.entryId)
+    const rawContent = await this.options.sessions.readUserContent(input.entryId)
     const plan = await this.createPlan({
       sessionId: input.sessionId,
-      prompt,
+      content: rawContent,
       mode: input.mode,
       context: input.context,
     })
-    const started = await this.options.sessions.retry(input.sessionId, input.entryId, prompt, plan)
+    const content = await prepareUserContent(rawContent, plan.model, this.options.imageProcessor)
+    const started = await this.options.sessions.retry(input.sessionId, input.entryId, content, plan)
     await this.switchSession(started.sessionId)
     return started
   }
@@ -193,16 +197,12 @@ export class AgentApplicationService implements AgentApplicationApi {
   async editMessage(input: EditMessageInput): Promise<{ runId: string; sessionId: string }> {
     const plan = await this.createPlan({
       sessionId: input.sessionId,
-      prompt: input.prompt,
+      content: input.content,
       mode: input.mode,
       context: input.context,
     })
-    const started = await this.options.sessions.edit(
-      input.sessionId,
-      input.entryId,
-      input.prompt,
-      plan,
-    )
+    const content = await prepareUserContent(input.content, plan.model, this.options.imageProcessor)
+    const started = await this.options.sessions.edit(input.sessionId, input.entryId, content, plan)
     await this.switchSession(started.sessionId)
     return started
   }

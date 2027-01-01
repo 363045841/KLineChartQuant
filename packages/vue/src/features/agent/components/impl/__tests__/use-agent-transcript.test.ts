@@ -8,7 +8,12 @@ import {
   KQ_USER_ENTRY_KIND,
   type TranscriptItem,
 } from '../../../agent-contracts.js'
-import { indexTranscript, isUserEntry, userEntryText } from '../use-agent-transcript.js'
+import {
+  indexTranscript,
+  isUserEntry,
+  userEntryContent,
+  userEntryText,
+} from '../use-agent-transcript.js'
 
 /** 官方助手消息共用的用量字段。 */
 const USAGE: AssistantMessage['usage'] = {
@@ -36,14 +41,13 @@ function user(id: number): EntryRecord {
   }
 }
 
-/** 构造一条应用侧用户条目：模型消息带易变上下文，data 保存原文。 */
-function kqUser(id: number, prompt: string): EntryRecord {
+/** 构造一条应用侧用户条目：模型消息是展示与编辑的唯一事实来源。 */
+function kqUser(id: number, content: EntryRecord['model'] | undefined): EntryRecord {
   return {
     id: id as EntryId,
     conversationId: 1 as ConversationId,
     kind: KQ_USER_ENTRY_KIND,
-    data: { prompt },
-    model: [{ role: 'user', content: `Current date...\n\n${prompt}`, timestamp: id }],
+    model: content,
   }
 }
 
@@ -97,10 +101,33 @@ describe('indexTranscript', () => {
     expect(index.finalAssistantId).toBeUndefined()
   })
 
-  it('renders kq.user from data.prompt and still resolves retry targets', () => {
-    const entry = kqUser(1, '写一个均线指标')
+  it.each<[string, EntryRecord['model'], string, number]>([
+    [
+      '文本与图片',
+      [
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: '写一个均线指标' },
+            { type: 'image', data: 'AAAA', mimeType: 'image/png' },
+          ],
+          timestamp: 1,
+        },
+      ],
+      '写一个均线指标',
+      1,
+    ],
+    [
+      '旧会话纯字符串正文',
+      [{ role: 'user', content: '旧会话原文', timestamp: 1 }],
+      '旧会话原文',
+      0,
+    ],
+  ])('renders %s user entry and still resolves retry targets', (_label, model, text, images) => {
+    const entry = kqUser(1, model)
     expect(isUserEntry(entry)).toBe(true)
-    expect(userEntryText(entry)).toBe('写一个均线指标')
+    expect(userEntryText(entry)).toBe(text)
+    expect(userEntryContent(entry).filter((part) => part.type === 'image')).toHaveLength(images)
 
     const index = indexTranscript([item(entry), item(assistant(2, 'stop', TEXT))])
     expect(index.retryTargets.get(2 as EntryId)).toBe(1 as EntryId)

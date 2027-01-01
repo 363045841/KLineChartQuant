@@ -50,7 +50,7 @@
     <div class="settings-form-fields">
       <div class="provider-headers__head">
         <span class="form-label">{{ text.additionalHeaders }}</span>
-        <BaseButton size="inline" @click="emit('addHeader')">{{ text.addHeader }}</BaseButton>
+        <BaseButton size="xs" variant="link" @click="emit('addHeader')">{{ text.addHeader }}</BaseButton>
       </div>
       <div
         v-for="(row, index) in draft.headers"
@@ -73,14 +73,14 @@
           :aria-label="text.headerValue"
           :placeholder="text.headerValue"
         />
-        <BaseIconButton
-          size="sm"
-          tone="danger"
-          :label="text.removeHeader"
+        <BaseButton
+          size="icon-xs"
+          variant="destructive"
+          :aria-label="text.removeHeader"
           @click="emit('removeHeader', index)"
         >
           <IconX aria-hidden="true" />
-        </BaseIconButton>
+        </BaseButton>
       </div>
     </div>
   </div>
@@ -91,7 +91,6 @@
   import '@vue-src/components/settings/impl/settings-page.css'
 
   import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
-  import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
   import BaseField from '@vue-src/components/common/form/BaseField.vue'
   import BaseInput from '@vue-src/components/common/form/BaseInput.vue'
   import DropMenu, { type DropMenuGroup } from '@vue-src/components/common/menu/DropMenu.vue'

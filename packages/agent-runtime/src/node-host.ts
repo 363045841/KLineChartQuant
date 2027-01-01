@@ -10,6 +10,7 @@ import { dirname, join } from 'node:path'
 import { AGENT_RUNTIME_ERROR_CODES } from '@363045841yyt/klinechart-core'
 
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context'
+import type { ImageProcessor } from '@earendil-works/pi-durable/tools'
 
 import { AgentRuntimeError } from './contracts/errors.js'
 import { AgentHost } from './host/impl/agent-host.js'
@@ -88,6 +89,8 @@ export function createFileAgentSettingsStorage(filePath: string): AgentSettingsS
 export interface NodeAgentHostOptions {
   /** 宿主数据目录；设置文件与会话数据库都放在这里。 */
   readonly dataDir: string
+  /** 宿主环境加载并编译的 Pi WASM 图片处理器；与浏览器宿主一致由入口注入。 */
+  readonly imageProcessor: ImageProcessor
   /** 可替换的 fetch；桌面端注入 Electron 的 `net.fetch`。 */
   readonly fetch?: typeof globalThis.fetch
   /** 接收脱敏 Provider 诊断；默认输出到主进程控制台。 */
@@ -105,7 +108,7 @@ export interface NodeAgentHost {
 /**
  * 启动 Node 侧宿主。
  *
- * @param options 数据目录与可替换的 fetch
+ * @param options 数据目录、图片处理器与可替换的 fetch
  * @returns 宿主句柄；调用方负责在退出前调用 `close()`
  */
 export async function startNodeAgentHost(options: NodeAgentHostOptions): Promise<NodeAgentHost> {
@@ -126,6 +129,7 @@ export async function startNodeAgentHost(options: NodeAgentHostOptions): Promise
         close: () => opened.close(),
       }
     },
+    imageProcessor: options.imageProcessor,
     providerRuntime: 'node',
     diagnostics: options.diagnostics ?? logProviderDiagnostic,
     ...(options.fetch === undefined ? {} : { fetch: options.fetch }),

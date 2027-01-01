@@ -12,14 +12,16 @@
     max-width="min(560px, calc(100vw - 24px))"
   >
     <template #trigger="{ props: triggerProps }">
-      <BaseIconButton
+      <BaseButton
         v-bind="triggerBindings(triggerProps)"
         :ref="(instance) => bindTrigger(instance, triggerProps)"
         class="injection-card__trigger agent-raised-surface"
-        :label="text.injectedKLineBars"
+        variant="ghost"
+        size="icon-xs"
+        :aria-label="text.injectedKLineBars"
       >
-        <IconEye aria-hidden="true" />
-      </BaseIconButton>
+        <IconEye :size="16" aria-hidden="true" />
+      </BaseButton>
     </template>
     <p class="injection-card__caption">
       {{ text.injectedKLineBars }} · {{ contextItems.length }} {{ text.injectedKLineBarsCount }}
@@ -29,7 +31,7 @@
 </template>
 
 <script setup lang="ts">
-  import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
+  import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import BasePopover from '@vue-src/components/common/overlay/BasePopover.vue'
   import { IconEye } from '@vue-src/icons/index.js'
   import { computed } from 'vue'
@@ -48,7 +50,7 @@
 
   type TriggerBindings = Record<string, unknown>
 
-  /** 去掉 BasePopover 绑在原生元素上的 ref，改由 BaseIconButton 暴露的按钮元素承接。 */
+  /** 去掉 BasePopover 绑在原生元素上的 ref，改由 BaseButton 暴露的按钮元素承接。 */
   function triggerBindings(triggerProps: TriggerBindings): TriggerBindings {
     const { ref: _ref, ...bindings } = triggerProps
     return bindings
@@ -65,15 +67,9 @@
 </script>
 
 <style scoped>
-  .injection-card__trigger {
-    --base-icon-button-size: var(--agent-chip-height, 26px);
-    --base-icon-button-radius: var(--agent-control-radius, var(--klc-radius-md, 8px));
-    --base-icon-button-background: var(--klc-color-ui-card);
-    --base-icon-button-color: var(--klc-color-ui-muted);
-  }
-
   /* 展开态在卡片底上叠一层，不直接换 background：条本身透明，换成半透明色会露出下面的时间线。 */
   .injection-card__trigger[aria-expanded='true'] {
+    background-color: var(--klc-color-ui-card);
     background-image: linear-gradient(var(--klc-color-ui-hover), var(--klc-color-ui-hover));
   }
 

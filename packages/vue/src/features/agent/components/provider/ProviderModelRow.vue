@@ -1,4 +1,4 @@
-<!-- 单个模型行：名称、紧凑元信息胶囊、能力图标与停用/启用按钮。 -->
+<!-- 单个模型行：名称、紧凑元信息胶囊、能力设置与停用/启用按钮。 -->
 <template>
   <li class="settings-list__row">
     <span class="settings-list__identity" :title="model.name">
@@ -17,21 +17,25 @@
       >
         <IconBrain aria-hidden="true" />
       </BaseChip>
-      <BaseChip
+      <BaseChipButton
+        icon-only
+        :aria-label="text.modelCapabilities"
+        :title="text.modelCapabilities"
+        @click="emit('configure')"
+      >
+        <IconSettings aria-hidden="true" />
+      </BaseChipButton>
+      <BaseChipButton
         icon-only
         class="provider-model__visibility"
         :class="{ 'is-hidden': !enabled }"
+        :aria-label="enabled ? text.disableModel : text.enableModel"
+        :title="enabled ? text.disableModel : text.enableModel"
+        @click="emit('toggle', !enabled)"
       >
-        <BaseIconButton
-          class="provider-model__visibility-button"
-          :label="enabled ? text.disableModel : text.enableModel"
-          :title="enabled ? text.disableModel : text.enableModel"
-          @click="emit('toggle', !enabled)"
-        >
-          <IconEyeOff v-if="!enabled" aria-hidden="true" />
-          <IconEye v-else aria-hidden="true" />
-        </BaseIconButton>
-      </BaseChip>
+        <IconEyeOff v-if="!enabled" aria-hidden="true" />
+        <IconEye v-else aria-hidden="true" />
+      </BaseChipButton>
     </span>
   </li>
 </template>
@@ -40,10 +44,10 @@
   import '@vue-src/components/settings/impl/settings-list.css'
 
   import BaseChip from '@vue-src/components/common/BaseChip.vue'
-  import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
+  import BaseChipButton from '@vue-src/components/common/button/BaseChipButton.vue'
   import type { ProviderModelView } from '@vue-src/features/agent/agent-contracts.js'
   import { type AgentLocale, getAgentCopy } from '@vue-src/features/agent/agent-copy/index.js'
-  import { IconBrain, IconEye, IconEyeOff } from '@vue-src/icons/index.js'
+  import { IconBrain, IconEye, IconEyeOff, IconSettings } from '@vue-src/icons/index.js'
   import { computed } from 'vue'
   import { formatModelReasoningLabel, formatModelTokenSummary } from './impl/formatProviderModel.js'
 
@@ -52,7 +56,7 @@
     enabled: boolean
     locale: AgentLocale
   }>()
-  const emit = defineEmits<{ toggle: [enabled: boolean] }>()
+  const emit = defineEmits<{ toggle: [enabled: boolean]; configure: [] }>()
   const text = computed(() => getAgentCopy(props.locale))
   const tokenSummary = computed(() =>
     formatModelTokenSummary(props.model, text.value, props.locale),
@@ -63,12 +67,5 @@
 <style scoped>
   .provider-model__visibility.is-hidden {
     opacity: 0.55;
-  }
-
-  .provider-model__visibility-button {
-    --base-icon-button-size: 100%;
-    --base-icon-button-icon-size: 64%;
-    --base-icon-button-hover-bg: transparent;
-    --base-icon-button-focus-bg: transparent;
   }
 </style>

@@ -2,6 +2,7 @@
 
 import type {
   AgentErrorView,
+  ModelInputModality,
   ProviderAdmin,
   ProviderConnectionDraftInput,
   ProviderConnectionInput,
@@ -55,12 +56,20 @@ export interface AgentProviderSettingsStore {
   loadModels(): Promise<void>
   /** 强制刷新指定提供商的模型目录并用远端目录替换模型集合。 */
   refreshModels(providerId: string): Promise<void>
-  /** 更新模型停用黑名单；停用当前选中模型时同步清空选择。 */
+  /** 更新模型停用偏好；有效选择由快照派生层按当前可用性计算。 */
   setModelEnabled(providerId: string, modelId: string, enabled: boolean): Promise<boolean>
+  /** 更新模型声明的输入模态；文本固定保留，图片由用户显式声明。 */
+  setModelInputModalities(
+    providerId: string,
+    modelId: string,
+    inputModalities: readonly ModelInputModality[],
+  ): Promise<boolean>
   /** 原子创建提供商及其连接，返回新提供商标识。 */
   createProvider(name: string, connection: ProviderConnectionDraftInput): Promise<string | null>
   /** 删除提供商及其凭据与模型。 */
   deleteProvider(providerId: string): Promise<boolean>
+  /** 停用或启用提供商；停用只隐藏，不删除配置。 */
+  setProviderEnabled(providerId: string, enabled: boolean): Promise<boolean>
   /** 同时保存提供商名称与连接。 */
   saveConnection(input: ProviderConnectionInput): Promise<boolean>
   /** 选择全局运行模型。 */

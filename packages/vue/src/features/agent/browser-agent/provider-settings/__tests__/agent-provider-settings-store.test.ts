@@ -6,7 +6,10 @@ import {
 } from '@363045841yyt/klinechart-agent-runtime/testing'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ProviderConnectionDraftInput } from '../../../agent-contracts.js'
+import {
+  type ProviderConnectionDraftInput,
+  resolveModelInputModalities,
+} from '../../../agent-contracts.js'
 import { useAgentProviderSettingsStore } from '../impl/agent-provider-settings-store.js'
 
 const connection: ProviderConnectionDraftInput = {
@@ -65,7 +68,7 @@ describe('AgentProviderSettingsStore', () => {
     await pair.dispose()
   })
 
-  it('selects from the default model set and toggles the disabled blacklist', async () => {
+  it('selects from the default model set and toggles model disable preferences', async () => {
     const pair = await createHostClient({
       initialSettings: providerSettingsDocument(),
       fetch: catalogFetch(),
@@ -95,9 +98,35 @@ describe('AgentProviderSettingsStore', () => {
     await pair.dispose()
   })
 
-  it('selects a fixed title summarization model and keeps it valid against the pool', async () => {
+  it('updates model input modalities through the host command', async () => {
     const pair = await createHostClient({
       initialSettings: providerSettingsDocument({ models: [{ id: 'fast', name: 'Fast' }] }),
+    })
+    const store = useAgentProviderSettingsStore()
+    store.bindAdmin(pair.client)
+    await store.load()
+    const providerId = store.providers[0]?.id
+    if (!providerId) throw new Error('missing provider')
+
+    await expect(
+      store.setModelInputModalities(providerId, 'fast', ['text', 'image']),
+    ).resolves.toBe(true)
+    expect(store.providers[0]?.models[0]?.inputModalityOverride).toEqual(['text', 'image'])
+    expect(resolveModelInputModalities(store.providers[0]?.models[0] ?? {})).toEqual([
+      'text',
+      'image',
+    ])
+    await expect(store.setModelInputModalities(providerId, 'fast', ['image'])).resolves.toBe(false)
+    expect(store.errors.models?.code).toBe('INVALID_PAYLOAD')
+    await pair.dispose()
+  })
+
+  it('lets disabling a referenced title model succeed through selection derivation', async () => {
+    const pair = await createHostClient({
+      initialSettings: providerSettingsDocument({
+        models: [{ id: 'fast', name: 'Fast' }],
+        selectedModel: { providerId: 'pf_main', modelId: 'fast' },
+      }),
     })
     const store = useAgentProviderSettingsStore()
     store.bindAdmin(pair.client)
@@ -110,15 +139,51 @@ describe('AgentProviderSettingsStore', () => {
       store.selectTitleModel({ kind: 'fixed', providerId, modelId: 'fast' }),
     ).resolves.toBe(true)
     expect(store.titleModel).toEqual({ kind: 'fixed', providerId, modelId: 'fast' })
-    expect(store.errors.titleModel).toBeNull()
 
-    await expect(store.setModelEnabled(providerId, 'fast', false)).resolves.toBe(false)
-    expect(store.errors.models?.code).toBe('INVALID_PAYLOAD')
-    expect(store.providers[0]?.disabledModelIds).toEqual([])
-
-    await expect(store.selectTitleModel({ kind: 'session' })).resolves.toBe(true)
-    expect(store.titleModel).toEqual({ kind: 'session' })
     await expect(store.setModelEnabled(providerId, 'fast', false)).resolves.toBe(true)
+    expect(providerId).toBe('pf_main')
+    expect(store.titleModel).toEqual({ kind: 'session' })
+    expect(store.selectedModel).toBeNull()
+
+    await expect(store.setModelEnabled(providerId, 'fast', true)).resolves.toBe(true)
+    expect(store.titleModel).toEqual({ kind: 'fixed', providerId, modelId: 'fast' })
+    expect(store.selectedModel).toEqual({ providerId, modelId: 'fast' })
+    await pair.dispose()
+  })
+
+  it('disables and re-enables a provider without clearing selections or models', async () => {
+    const fetch = catalogFetch()
+    const pair = await createHostClient({
+      initialSettings: providerSettingsDocument(),
+      fetch,
+    })
+    const store = useAgentProviderSettingsStore()
+    store.bindAdmin(pair.client)
+    await store.load()
+    await store.loadModels()
+    const providerId = store.providers[0]?.id
+    if (!providerId) throw new Error('missing provider')
+    await store.selectModel(providerId, 'fast')
+    await store.selectTitleModel({ kind: 'fixed', providerId, modelId: 'fast' })
+
+    await expect(store.setProviderEnabled(providerId, false)).resolves.toBe(true)
+    expect(store.providers[0]?.disabled).toBe(true)
+    expect(store.providers[0]?.models.map((model) => model.id)).toEqual(['fast', 'slow'])
+    expect(store.selectedModel).toBeNull()
+    expect(store.titleModel).toEqual({ kind: 'session' })
+    expect(store.ready).toBe(false)
+    expect(store.catalogStates[providerId]).toBeUndefined()
+
+    await store.loadModels()
+    expect(fetch).toHaveBeenCalledTimes(1)
+
+    await expect(store.setProviderEnabled(providerId, true)).resolves.toBe(true)
+    expect(store.providers[0]?.disabled).toBe(false)
+    expect(store.selectedModel).toEqual({ providerId, modelId: 'fast' })
+    expect(store.titleModel).toEqual({ kind: 'fixed', providerId, modelId: 'fast' })
+    expect(store.ready).toBe(true)
+    await store.loadModels()
+    expect(fetch).toHaveBeenCalledTimes(2)
     await pair.dispose()
   })
 
@@ -158,6 +223,45 @@ describe('AgentProviderSettingsStore', () => {
     if (state?.phase === 'ready') {
       expect(state.connectionRevision).toBe(provider?.connectionRevision)
     }
+    await pair.dispose()
+  })
+
+  it('drops a catalog refresh that finishes after the provider is disabled', async () => {
+    let releaseFetch: (() => void) | undefined
+    const fetchGate = new Promise<void>((resolve) => {
+      releaseFetch = resolve
+    })
+    const fetch = vi.fn<typeof globalThis.fetch>(async (input) => {
+      if (String(input).endsWith('/models')) {
+        await fetchGate
+        return new Response(
+          JSON.stringify({ object: 'list', data: [{ id: 'fast', name: 'Fast' }] }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        )
+      }
+      return new Response('', { status: 404 })
+    })
+    const pair = await createHostClient({
+      initialSettings: providerSettingsDocument(),
+      fetch,
+    })
+    const store = useAgentProviderSettingsStore()
+    store.bindAdmin(pair.client)
+    await store.load()
+    const providerId = store.providers[0]?.id
+    if (!providerId) throw new Error('missing provider')
+
+    const refreshing = store.refreshModels(providerId)
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1))
+    await expect(store.setProviderEnabled(providerId, false)).resolves.toBe(true)
+    releaseFetch?.()
+    await refreshing
+
+    expect(store.catalogStates[providerId]).toBeUndefined()
+    await expect(store.setProviderEnabled(providerId, true)).resolves.toBe(true)
+    await store.loadModels()
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(store.catalogStates[providerId]?.phase).toBe('ready')
     await pair.dispose()
   })
 

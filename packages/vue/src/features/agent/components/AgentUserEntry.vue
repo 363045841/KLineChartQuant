@@ -1,74 +1,60 @@
-<!-- 用户条目：气泡展示、复制与原地编辑；编辑能力只存在于这里。 -->
+<!-- 用户条目：按有序内容 part 展示文本与图片、复制与原地编辑；编辑能力只存在于这里。 -->
 <template>
   <article class="agent-entry agent-entry--user" :class="{ 'agent-entry--editing': editing }">
     <div class="agent-entry__bubble">
       <form v-if="editing" class="agent-entry__editor" @submit.prevent="saveEdit">
-        <BaseTextarea
-          :ref="bindEditInput"
-          v-model="editDraft"
-          live
-          class="agent-entry__edit-input"
-          :min-rows="1"
+        <AgentContentEditor
+          ref="editEditor"
+          :parts="editParts"
+          :locale="locale"
+          :error="editImageError"
+          :disabled="editPending"
           :max-rows="12"
           :aria-label="text.editMessage"
-          :disabled="editPending"
+          @update-text="updateEditText"
+          @remove-part="removeEditPart"
+          @add-files="addEditImages"
           @keydown="editKeydown"
         />
-        <p v-if="editError" class="agent-entry__edit-error" role="alert">{{ editError }}</p>
+        <p v-if="editError" class="agent-user-content__error" role="alert">{{ editError }}</p>
         <div class="agent-entry__editor-actions">
-          <BaseTooltip :content="text.cancel" placement="top">
-            <BaseIconButton :label="text.cancel" :disabled="editPending" @click="cancelEdit">
-              <IconX aria-hidden="true" />
-            </BaseIconButton>
-          </BaseTooltip>
-          <BaseTooltip :content="text.saveAndSend" placement="top">
-            <BaseIconButton
-              shape="circle"
-              type="submit"
-              class="agent-entry__edit-send agent-primary-button"
-              :label="text.saveAndSend"
-              :disabled="!canSaveEdit"
-              :aria-busy="editPending"
-            >
-              <IconLoader2
-                v-if="editPending"
-                class="agent-entry__spinner klc-spin"
-                aria-hidden="true"
+          <AgentImagePickerButton
+            :locale="locale"
+            :disabled="!canAttachImages || editPending"
+            @add-files="addEditImages"
+          />
+          <div class="agent-entry__editor-submit">
+            <BaseTooltip :content="text.cancel" placement="top">
+              <AgentIconButton
+                :icon="IconX"
+                :label="text.cancel"
+                :disabled="editPending"
+                @click="cancelEdit"
               />
-              <IconArrowUp v-else aria-hidden="true" />
-            </BaseIconButton>
-          </BaseTooltip>
+            </BaseTooltip>
+            <BaseTooltip :content="text.send" placement="top">
+              <AgentSendButton
+                type="submit"
+                :loading="editPending"
+                :label="text.saveAndSend"
+                :disabled="!canSaveEdit"
+              />
+            </BaseTooltip>
+          </div>
         </div>
       </form>
-      <p v-else class="agent-entry__content">{{ userText }}</p>
+      <AgentUserContentParts v-else :content="content" :locale="locale" />
     </div>
 
     <div v-if="!editing" class="agent-entry__actions">
-      <BaseTooltip :content="copyLabel" placement="bottom">
-        <BaseIconButton
-          size="sm"
-          :data-status="copyStatus"
-          :class="{
-            'agent-entry__copy--copied': copyStatus === 'copied',
-            'agent-entry__copy--failed': copyStatus === 'failed',
-          }"
-          :label="copyLabel"
-          @click="copy"
-        >
-          <IconCheck v-if="copyStatus === 'copied'" aria-hidden="true" />
-          <IconAlertTriangle v-else-if="copyStatus === 'failed'" aria-hidden="true" />
-          <IconCopy v-else aria-hidden="true" />
-        </BaseIconButton>
-      </BaseTooltip>
+      <AgentCopyButton :text="userText" :locale="locale" />
       <BaseTooltip v-if="canEdit" :content="text.editMessage" placement="bottom">
-        <BaseIconButton
-          size="sm"
-          :disabled="actionsDisabled"
+        <AgentIconButton
+          :icon="IconPencil"
           :label="text.editMessage"
-          @click="beginEdit"
-        >
-          <IconPencil aria-hidden="true" />
-        </BaseIconButton>
+          :disabled="actionsDisabled"
+          @click="startEdit"
+        />
       </BaseTooltip>
     </div>
   </article>
@@ -76,44 +62,43 @@
 
 <script setup lang="ts">
   import './agent-entry.css'
-  import './agent-primary-button.css'
 
-  import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
-  import BaseTextarea from '@vue-src/components/common/form/BaseTextarea.vue'
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
-  import {
-    IconAlertTriangle,
-    IconArrowUp,
-    IconCheck,
-    IconCopy,
-    IconLoader2,
-    IconPencil,
-    IconX,
-  } from '@vue-src/icons/index.js'
-  import { computed } from 'vue'
+  import { IconPencil, IconX } from '@vue-src/icons/index.js'
+  import { computed, nextTick, ref } from 'vue'
   import type { EntryRecord } from '../agent-contracts.js'
   import { type AgentLocale, getAgentCopy } from '../agent-copy/index.js'
   import { useMessageEdit } from '../message-edit/impl/use-message-edit.js'
   import type { EditMessageAction } from '../message-edit/types.js'
-  import { userEntryText } from './impl/use-agent-transcript.js'
-  import { useMessageCopy } from './use-message-copy.js'
+  import AgentContentEditor from './AgentContentEditor.vue'
+  import AgentCopyButton from './AgentCopyButton.vue'
+  import AgentIconButton from './AgentIconButton.vue'
+  import AgentImagePickerButton from './AgentImagePickerButton.vue'
+  import AgentSendButton from './AgentSendButton.vue'
+  import AgentUserContentParts from './AgentUserContentParts.vue'
+  import { userEntryContent, userEntryText } from './impl/use-agent-transcript.js'
 
   const props = defineProps<{
     entry: EntryRecord
     locale: AgentLocale
     actionsDisabled: boolean
+    canAttachImages: boolean
     editAction?: EditMessageAction
   }>()
 
   const text = computed(() => getAgentCopy(props.locale))
+  const content = computed(() => userEntryContent(props.entry))
   const userText = computed(() => userEntryText(props.entry))
-  const { status: copyStatus, copy } = useMessageCopy(() => userText.value)
+  const editEditor = ref<InstanceType<typeof AgentContentEditor> | null>(null)
   const {
     editing,
-    draft: editDraft,
+    parts: editParts,
+    imageError: editImageError,
+    updateText: updateEditText,
+    addImages: addEditImages,
+    removePart: removeEditPart,
     pending: editPending,
     error: editError,
-    input: editInput,
     canEdit,
     canSave: canSaveEdit,
     begin: beginEdit,
@@ -121,24 +106,18 @@
     save: saveEdit,
     keydown: editKeydown,
   } = useMessageEdit({
-    target: () => ({ entryId: props.entry.id, content: userText.value }),
+    target: () => ({ entryId: props.entry.id, content: content.value }),
     disabled: () => props.actionsDisabled,
     action: () => props.editAction,
     failureText: () => text.value.editFailed,
+    canAttachImages: () => props.canAttachImages,
+    copy: () => text.value,
   })
 
-  /** BaseTextarea 暴露原生元素（el），供编辑逻辑聚焦与选区操作。 */
-  function bindEditInput(instance: unknown): void {
-    const el = (instance as { el?: HTMLTextAreaElement | null } | null)?.el
-    editInput.value = el instanceof HTMLTextAreaElement ? el : null
+  /** 开始编辑并在表单挂载后聚焦首个文本 part。 */
+  async function startEdit(): Promise<void> {
+    await beginEdit()
+    await nextTick()
+    editEditor.value?.focusFirst()
   }
-
-  // 图标按钮的无障碍名称随复制反馈状态变化。
-  const copyLabel = computed(() =>
-    copyStatus.value === 'copied'
-      ? text.value.copiedMessage
-      : copyStatus.value === 'failed'
-        ? text.value.copyFailed
-        : text.value.copyMessage,
-  )
 </script>

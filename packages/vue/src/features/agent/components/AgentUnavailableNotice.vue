@@ -6,11 +6,17 @@
     tabindex="-1"
     data-focus="availability"
   >
-    <IconAlertTriangle aria-hidden="true" />
+    <IconAlertTriangle :size="16" aria-hidden="true" />
     <strong>{{ text.workspaceUnavailableTitle }}</strong>
     <p>{{ text.workspaceUnavailableBody }}</p>
     <p class="agent-unavailable__detail">{{ error.message }}</p>
-    <BaseButton v-if="error.retryable" class="agent-unavailable__retry" @click="emit('retry')">
+    <BaseButton
+      v-if="error.retryable"
+      class="agent-unavailable__retry"
+      variant="outline"
+      size="sm"
+      @click="emit('retry')"
+    >
       <IconRefresh aria-hidden="true" />
       {{ text.retry }}
     </BaseButton>
@@ -57,14 +63,6 @@
     font-size: var(--klc-text-12-font-size, 12px);
   }
   .agent-unavailable__retry {
-    --base-button-height: 30px;
-    --base-button-inline-padding: var(--klc-space-12, 12px);
-    --base-button-gap: var(--klc-space-4, 4px);
-    --base-button-radius: var(--agent-control-radius, var(--klc-radius-md, 8px));
-    --base-button-color: var(--klc-color-ui-text);
-    --base-button-background: var(--klc-color-ui-card);
-    --base-button-font-size: var(--klc-text-12-font-size, 12px);
-    --base-button-underline: none;
-    --base-button-border-color: var(--klc-color-ui-border);
+    margin-top: var(--klc-space-4, 4px);
   }
 </style>

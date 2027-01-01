@@ -33,9 +33,10 @@
         :collapse-reasoning="collapseReasoning"
         :locale="locale"
         :edit-message="editMessage"
+        :can-attach-images="canAttachImages"
         :actions-disabled="isRunning"
         :floating-context="contextItems.length > 0"
-        @prompt="draft = $event"
+        @prompt="setDraftPrompt"
         @answer="answerQuestion"
         @cancel="cancelQuestion"
         @retry="retry"
@@ -54,11 +55,16 @@
           :locale="locale"
         />
         <AgentComposer
-          v-model:draft="draft"
+          :parts="draftParts"
+          :can-attach-images="canAttachImages"
+          :image-error="imageError"
           :running="isRunning"
           :mode="mode"
           :snapshot="providerSettings.snapshot"
           :locale="locale"
+          @update-text="updateDraftText"
+          @add-images="addImages"
+          @remove-part="removeDraftPart"
           @send="send"
           @stop="stop"
           @mode-change="setMode"
@@ -109,9 +115,9 @@
 <script setup lang="ts">
   import './agent-icon.css'
 
-  import AboutSettings from '@vue-src/components/settings/impl/AboutSettings.vue'
   import NavigatorDialog from '@vue-src/components/common/navigation/NavigatorDialog.vue'
   import type { NavigatorPageDescriptor } from '@vue-src/components/common/navigation/types.js'
+  import AboutSettings from '@vue-src/components/settings/impl/AboutSettings.vue'
   import {
     agentSettingsGroups,
     createSettingsGroups,
@@ -124,7 +130,7 @@
   } from '@vue-src/components/settings/navigation/impl/settingsNavigation.js'
   import type { AgentSettingsPageId } from '@vue-src/components/settings/types.js'
   import { useOrProvideNavigationService } from '@vue-src/features/navigation/index.js'
-  import { computed, nextTick, inject, onUnmounted, ref, watch } from 'vue'
+  import { computed, inject, nextTick, onUnmounted, ref, watch } from 'vue'
   import type { SidePanelSide } from '../../side-panel/types.js'
   import type { AgentClient } from '../agent-contracts.js'
   import { getAgentCopy } from '../agent-copy/index.js'
@@ -176,7 +182,13 @@
     state,
     availability,
     contextItems,
-    draft,
+    draftParts,
+    imageError,
+    canAttachImages,
+    updateDraftText,
+    setDraftPrompt,
+    addImages,
+    removeDraftPart,
     providerSettings,
     locale,
     collapseReasoning,
@@ -291,11 +303,6 @@
     /* 面板内的局部层叠：上下文条浮在输入区上，会话抽屉盖住整个面板。 */
     --agent-z-bar: 1;
     --agent-z-drawer: 10;
-    /* 标题栏与会话抽屉的图标按钮档位：在这里声明一次，子组件继承，
-       不再用「.agent-header, .agent-session-drawer」这种跨组件选择器去挂变量。 */
-    --base-icon-button-size: var(--workbench-header-control-size, 30px);
-    --base-icon-button-radius: var(--klc-radius-xs, 4px);
-    --base-icon-button-color: var(--klc-color-ui-muted);
 
     height: 100%;
     min-width: 0;

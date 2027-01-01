@@ -15,7 +15,7 @@
     >
       <span v-for="dot in GRIP_DOTS" :key="dot" class="canvas-toolbar__grip-dot" />
     </button>
-    <div class="canvas-toolbar__content">
+    <div class="canvas-toolbar__content klc-scrollbar-hidden">
       <slot />
     </div>
   </div>
@@ -63,12 +63,6 @@
     min-width: 0;
     overflow-x: auto;
     overflow-y: hidden;
-    scrollbar-width: none;
-    -ms-overflow-style: none;
-  }
-
-  .canvas-toolbar__content::-webkit-scrollbar {
-    display: none;
   }
 
   .canvas-toolbar__grip {

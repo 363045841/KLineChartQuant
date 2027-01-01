@@ -1,123 +1,132 @@
 <template>
   <div class="composer__input agent-raised-surface">
-      <BaseTextarea
-        class="composer__textarea"
-        live
-        :model-value="draft"
-        :max-rows="6"
-        :placeholder="text.composerPlaceholder"
-        :aria-label="text.composerPlaceholder"
-        @update:model-value="emit('update:draft', $event)"
-        @keydown="onKeydown"
-      />
-      <div class="composer__footer">
-        <div class="composer__meta">
-          <DropMenu
-            class="composer__model"
-            :label="text.model"
-            :groups="modelGroups"
-            :empty-text="text.noModelsInPool"
-            :disabled="running || !hasConfiguredProvider"
-            :tooltip="false"
-            placement="top"
-            @select="selectModel"
-          >
-            <template #trigger="{ open }">
-              <span class="composer__model-value truncate-text">{{ modelTriggerLabel }}</span>
-              <IconChevronDown
-                class="composer__trigger-chevron"
-                :class="{ 'is-open': open }"
-                aria-hidden="true"
-              />
-            </template>
-          </DropMenu>
-          <DropMenu
-            v-if="selectedModel?.reasoningEfforts?.length"
-            class="composer__reasoning"
-            placement="top"
-            :groups="reasoningGroups"
-            :label="text.reasoningEffort"
-            :disabled="running"
-            :tooltip="false"
-            @select="(_groupId, value) => emit('reasoning-effort', value)"
-          >
-            <template #trigger="{ open }">
-              <span class="composer__reasoning-value">{{ selectedModelSelection?.reasoningEffort || text.reasoning }}</span>
-              <IconChevronDown
-                class="composer__trigger-chevron"
-                :class="{ 'is-open': open }"
-                aria-hidden="true"
-              />
-            </template>
-          </DropMenu>
-        </div>
+    <AgentContentEditor
+      class="composer__editor"
+      :parts="parts"
+      :locale="locale"
+      :error="imagesBlocked ? text.imageUnsupportedModel : imageError"
+      :disabled="running"
+      textarea-variant="plain"
+      :max-rows="6"
+      :placeholder="text.composerPlaceholder"
+      :aria-label="text.composerPlaceholder"
+      @update-text="(partIndex, value) => emit('update-text', partIndex, value)"
+      @remove-part="(partIndex) => emit('remove-part', partIndex)"
+      @add-files="(files) => emit('add-images', files)"
+      @keydown="onKeydown"
+    />
+    <div class="composer__footer">
+      <div class="composer__meta">
+        <AgentImagePickerButton
+          :locale="locale"
+          :disabled="!canAttachImages || running"
+          @add-files="(files) => emit('add-images', files)"
+        />
         <DropMenu
-          class="composer__mode"
-          :label="modeMenuLabel"
-          :groups="modeGroups"
+          class="composer__model"
+          :label="text.model"
+          :groups="modelGroups"
+          :empty-text="text.noModelsInPool"
+          :disabled="running || !hasConfiguredProvider"
           :tooltip="false"
           placement="top"
-          @select="selectMode"
+          @select="selectModel"
         >
           <template #trigger="{ open }">
-            <span class="composer__mode-value">{{ modeLabel }}</span>
+            <span class="composer__model-value truncate-text">{{ modelTriggerLabel }}</span>
             <IconChevronDown
               class="composer__trigger-chevron"
+              :size="16"
               :class="{ 'is-open': open }"
               aria-hidden="true"
             />
           </template>
         </DropMenu>
-        <BaseTooltip v-if="running" :content="text.stop" placement="top">
-          <BaseIconButton
-            shape="circle"
-            class="composer__primary composer__primary--stop agent-primary-button"
-            :label="text.stop"
-            @click="emit('stop')"
-          >
-            <IconPlayerStopFilled aria-hidden="true" />
-          </BaseIconButton>
-        </BaseTooltip>
-        <BaseTooltip v-else :content="text.send" placement="top">
-          <BaseIconButton
-            shape="circle"
-            class="composer__primary agent-primary-button"
-            :label="text.send"
-            :disabled="!draft.trim()"
-            @click="emit('send')"
-          >
-            <IconArrowUp aria-hidden="true" />
-          </BaseIconButton>
-        </BaseTooltip>
+        <DropMenu
+          v-if="selectedModel?.reasoningEfforts?.length"
+          class="composer__reasoning"
+          placement="top"
+          :groups="reasoningGroups"
+          :label="text.reasoningEffort"
+          :disabled="running"
+          :tooltip="false"
+          @select="(_groupId, value) => emit('reasoning-effort', value)"
+        >
+          <template #trigger="{ open }">
+            <span class="composer__reasoning-value">{{ selectedModelSelection?.reasoningEffort || text.reasoning }}</span>
+            <IconChevronDown
+              class="composer__trigger-chevron"
+              :size="16"
+              :class="{ 'is-open': open }"
+              aria-hidden="true"
+            />
+          </template>
+        </DropMenu>
       </div>
+      <DropMenu
+        class="composer__mode"
+        :label="modeMenuLabel"
+        :groups="modeGroups"
+        :tooltip="false"
+        placement="top"
+        @select="selectMode"
+      >
+        <template #trigger="{ open }">
+          <span class="composer__mode-value">{{ modeLabel }}</span>
+          <IconChevronDown
+            class="composer__trigger-chevron"
+            :size="16"
+            :class="{ 'is-open': open }"
+            aria-hidden="true"
+          />
+        </template>
+      </DropMenu>
+      <BaseTooltip v-if="running" :content="text.stop" placement="top">
+        <AgentSendButton action="stop" :label="text.stop" @click="emit('stop')" />
+      </BaseTooltip>
+      <BaseTooltip v-else :content="text.send" placement="top">
+        <AgentSendButton
+          :label="text.send"
+          :disabled="!hasContent || imagesBlocked"
+          @click="emit('send')"
+        />
+      </BaseTooltip>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-  import './agent-primary-button.css'
   import './agent-surface.css'
   import '@vue-src/components/common/truncate-text.css'
 
   import type { AgentRunMode } from '@363045841yyt/klinechart-agent-runtime'
-  import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
-  import BaseTextarea from '@vue-src/components/common/form/BaseTextarea.vue'
   import DropMenu, { type DropMenuGroup } from '@vue-src/components/common/menu/DropMenu.vue'
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
-  import { IconArrowUp, IconChevronDown, IconPlayerStopFilled } from '@vue-src/icons/index.js'
+  import { IconChevronDown } from '@vue-src/icons/index.js'
   import { computed } from 'vue'
   import type { ProviderSnapshot } from '../agent-contracts.js'
+  import { isProviderEnabled, resolveModelPreference } from '../agent-contracts.js'
   import { type AgentLocale, getAgentCopy } from '../agent-copy/index.js'
   import { providerModelPoolGroups } from '../browser-agent/provider-settings/impl/providerModelPool.js'
+  import { imagePartsOf, normalizeUserContent } from '../user-content/impl/user-content.js'
+  import type { UserContentPart } from '../user-content/types.js'
+  import AgentContentEditor from './AgentContentEditor.vue'
+  import AgentImagePickerButton from './AgentImagePickerButton.vue'
+  import AgentSendButton from './AgentSendButton.vue'
 
   const props = defineProps<{
-    draft: string
+    parts: readonly UserContentPart[]
+    canAttachImages: boolean
+    imageError: string
     running: boolean
     mode: AgentRunMode
     locale: AgentLocale
     snapshot: ProviderSnapshot | null
   }>()
   const emit = defineEmits<{
-    'update:draft': [value: string]
+    'update-text': [partIndex: number, text: string]
+    'remove-part': [partIndex: number]
+    'add-images': [files: File[]]
     send: []
     stop: []
     model: [providerId: string, modelId: string]
@@ -126,21 +135,23 @@
   }>()
 
   const text = computed(() => getAgentCopy(props.locale))
+  /** 模型切换为不支持图片后，已附加的图片必须先移除或换回支持的模型才能发送。 */
+  const imagesBlocked = computed(
+    () => imagePartsOf(props.parts).length > 0 && !props.canAttachImages,
+  )
+  const hasContent = computed(() => normalizeUserContent(props.parts).length > 0)
   /** 快照就绪前模型列表还在拉取；派生自同一次 props，不再单独传一个 loading 标志。 */
   const modelsLoading = computed(() => props.snapshot === null)
   const selectedModelSelection = computed(() => props.snapshot?.selectedModel ?? null)
-  const selectedProvider = computed(() => {
-    const selection = selectedModelSelection.value
-    if (!selection) return null
-    return props.snapshot?.providers.find((provider) => provider.id === selection.providerId) ?? null
-  })
-  const selectedModel = computed(() => {
-    const selection = selectedModelSelection.value
-    if (!selection) return null
-    return selectedProvider.value?.models.find((model) => model.id === selection.modelId) ?? null
-  })
+  const resolvedSelection = computed(() =>
+    resolveModelPreference(props.snapshot?.providers ?? [], selectedModelSelection.value),
+  )
+  const selectedModel = computed(() => resolvedSelection.value?.model ?? null)
   const hasConfiguredProvider = computed(
-    () => props.snapshot?.providers.some((provider) => provider.credentialPresent) ?? false,
+    () =>
+      props.snapshot?.providers.some(
+        (provider) => isProviderEnabled(provider) && provider.credentialPresent,
+      ) ?? false,
   )
   const modelGroups = computed<DropMenuGroup[]>(() =>
     providerModelPoolGroups(props.snapshot, selectedModelSelection.value),
@@ -192,10 +203,12 @@
       ],
     },
   ])
+
   /** 模式 id 只可能来自本组菜单的两个取值，其余值忽略。 */
   function selectMode(_groupId: string, value: string): void {
     if (value === 'plan' || value === 'build') emit('mode-change', value)
   }
+
   /** 从模型菜单选择模型并上报所属提供商与模型。 */
   function selectModel(providerId: string, modelId: string): void {
     emit('model', providerId, modelId)
@@ -204,14 +217,18 @@
   function onKeydown(event: KeyboardEvent): void {
     if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return
     event.preventDefault()
-    if (!props.running && props.draft.trim()) emit('send')
+    if (!props.running && !imagesBlocked.value && hasContent.value) emit('send')
   }
 </script>
-
 
 <style scoped>
   .composer__input {
     --composer-inset: var(--klc-space-16, 16px);
+    --base-textarea-padding-block: 0px;
+    --base-textarea-padding-inline: 0px;
+    --base-textarea-font-size: var(--klc-text-copy-13-font-size, 13px);
+    --base-textarea-line-height: 1.5;
+    --base-textarea-radius: var(--agent-control-radius, var(--klc-radius-md, 8px));
 
     display: flex;
     flex-direction: column;
@@ -220,19 +237,8 @@
     /* 底色、圆角、边缘与深色薄光来自 .agent-raised-surface。 */
   }
 
-  /* BaseTextarea 负责自增高（field-sizing）与无拖拽手柄；这里只定制外观。
-     覆盖必须带父类：primitive 默认值同为无层的单类规则，只靠加载顺序会翻转。 */
-  .composer__input .composer__textarea {
-    --base-textarea-padding-block: var(--composer-inset);
-    --base-textarea-border: 0px;
-
-    padding: var(--composer-inset);
-    border: 0;
-    border-radius: var(--agent-control-radius, var(--klc-radius-md, 8px));
-    color: var(--klc-color-ui-text);
-    background: transparent;
-    font-size: var(--klc-text-copy-13-font-size, 13px);
-    line-height: 1.5;
+  .composer__editor {
+    padding: var(--composer-inset) var(--composer-inset) 0;
   }
 
   .composer__footer {
@@ -290,10 +296,5 @@
     font-size: var(--klc-text-12-font-size, 12px);
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  .composer__primary--stop {
-    --base-icon-button-background: var(--klc-color-ui-danger);
-    --base-icon-button-focus-bg: var(--klc-color-ui-danger);
   }
 </style>

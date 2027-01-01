@@ -4,7 +4,7 @@
     <div v-if="$slots.start" class="top-toolbar__host"><slot name="start" /></div>
     <div
       ref="toolbarRef"
-      class="top-toolbar__controls"
+      class="klc-scrollbar-hidden top-toolbar__controls"
       @mousedown="onMouseDown"
       @mousemove="onMouseMove"
       @mouseup="onMouseUp"
@@ -77,16 +77,17 @@
         content="足迹图设置"
         placement="bottom"
       >
-        <BaseIconButton
-          label="足迹图设置"
-          class="footprint-settings-button"
+        <BaseButton
+          variant="ghost"
+          size="icon-xs"
+          :aria-label="'足迹图设置'"
           @click="emit('footprintSettings')"
         >
-          <IconTablerSettings class="footprint-settings-button__icon" aria-hidden="true" />
-        </BaseIconButton>
+          <IconTablerSettings aria-hidden="true" />
+        </BaseButton>
       </BaseTooltip>
     </div>
-    <div class="top-toolbar__actions" role="group" aria-label="布局与图表操作">
+    <div class="klc-scrollbar-hidden top-toolbar__actions" role="group" aria-label="布局与图表操作">
     <div class="layout-actions">
       <LayoutMenu :controller="layoutController ?? null" />
     </div>
@@ -171,7 +172,7 @@
   import type { ChartController } from '@363045841yyt/klinechart-core/controllers'
   import { KLineAdjustment } from '@363045841yyt/klinechart-core/market-data'
   import CommandTooltip from '@vue-src/components/commands/CommandTooltip.vue'
-  import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
+  import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import type { DropMenuGroup } from '@vue-src/components/common/menu/DropMenu.vue'
   import MenuSurface from '@vue-src/components/common/menu/MenuSurface.vue'
   import { useMenuButton } from '@vue-src/components/common/menu/useMenuButton.js'
@@ -204,10 +205,7 @@
   import KLineLevelDropdown from './KLineLevelDropdown.vue'
   import KLineShapeDropdown from './KLineShapeDropdown.vue'
   import { type KLineLevel } from './kLineLevel'
-  import {
-    resolveSupportedKLineAdjustments,
-    resolveSupportedKLineLevels,
-  } from './kLineOptions'
+  import { resolveSupportedKLineAdjustments, resolveSupportedKLineLevels } from './kLineOptions'
 
   export type { SymbolItem }
 
@@ -380,6 +378,14 @@
     position: relative;
     /* 行高与 AgentHeader 同源，行内控件高度由外壳下发，两列表头才对得齐。 */
     --control-button-height: var(--workbench-header-control-size, 30px);
+    /* 工具栏里的 control-button（品种、比较、下拉、截图、历史）统一外观，通过变量向下继承。 */
+    --control-button-inline-padding: 10px;
+    --control-button-radius: 4px;
+    --control-button-active-background: var(--klc-color-ui-hover);
+    --control-button-focus-background: transparent;
+    --control-button-focus-shadow: none;
+    --control-button-focus-outline: 2px solid var(--klc-color-ui-focus);
+    --control-button-focus-outline-offset: -2px;
     height: var(--klc-density-comfortable, 40px);
     display: flex;
     align-items: center;
@@ -400,7 +406,6 @@
     height: 100%;
     overflow-x: auto;
     overflow-y: hidden;
-    scrollbar-width: none;
   }
 
   /* 宿主控件保持可访问，不参与图表控件区的拖动与横向滚动。 */
@@ -412,10 +417,6 @@
     height: 100%;
   }
 
-  .top-toolbar__controls::-webkit-scrollbar {
-    display: none;
-  }
-
   /* 固定操作不能把行情控件挤到零宽；两组都保留独立可滚动区域，键盘聚焦自动显露控件。 */
   .top-toolbar__actions {
     display: flex;
@@ -425,11 +426,6 @@
     max-width: 50%;
     overflow-x: auto;
     overflow-y: hidden;
-    scrollbar-width: none;
-  }
-
-  .top-toolbar__actions::-webkit-scrollbar {
-    display: none;
   }
 
   /* 分组线两侧留出等宽间距：线前由 margin 提供，线后由各组的 padding-left 提供。 */
@@ -458,37 +454,10 @@
     background: var(--klc-color-ui-border);
   }
 
-  /* 工具栏里的 control-button（品种、比较、下拉、截图、历史）统一外观；
-     通过变量向下继承，不再穿透子组件去写样式。 */
-  .top-toolbar {
-    --control-button-height: 30px;
-    --control-button-inline-padding: 10px;
-    --control-button-radius: 4px;
-    --control-button-active-background: var(--klc-color-ui-hover);
-    --control-button-focus-background: transparent;
-    --control-button-focus-shadow: none;
-    --control-button-focus-outline: 2px solid var(--klc-color-ui-focus);
-    --control-button-focus-outline-offset: -2px;
-  }
-
   /* 截图入口只保留图标。 */
   .screenshot-button {
     --control-button-inline-padding: 0px;
     --control-button-min-width: 30px;
-  }
-
-  /* 足迹设置只保留图标与变色提示，点击区域保持紧凑。 */
-  .top-toolbar .footprint-settings-button {
-    --base-icon-button-size: 24px;
-    --base-icon-button-radius: 0;
-    --base-icon-button-color: var(--klc-color-ui-muted);
-    --base-icon-button-hover-color: var(--klc-color-ui-accent);
-    --base-icon-button-hover-bg: transparent;
-  }
-
-  .footprint-settings-button__icon {
-    width: 14px;
-    height: 14px;
   }
 
   .layout-actions {

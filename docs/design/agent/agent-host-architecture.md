@@ -16,9 +16,9 @@ Agent 运行时的所有者是宿主，不是单个图表组件：
         ↕ MessagePort / Worker 消息通道（请求 / 应答 / 事件 / 提问 / 工具执行）
 SharedWorker 或 DedicatedWorker（每个 origin / 页面一个）
   AgentHost
-    ├── AgentApplicationService（运行编排与已打开会话）
+    ├── AgentApplicationService（运行编排、用户内容校验与图片入库前适配、已打开会话）
     ├── AgentSessionService（pi-durable 会话与文档）
-    ├── AgentSettingsStore（Provider 配置、模型集合、工具禁用、凭据、搜索来源）
+    ├── AgentSettingsStore（Provider 配置、模型目录与输入模态、选择偏好、工具禁用集合、凭据、搜索来源）
     └── 页面能力路由（工具执行、提问卡片、客户端租约）
 ```
 
@@ -30,22 +30,26 @@ SharedWorker 或 DedicatedWorker（每个 origin / 页面一个）
 | Provider 配置、模型集合、凭据、工具启用、搜索来源 | 宿主持久化（浏览器 IndexedDB / Node 文件） | 只能有一个事实来源；worker 内没有 localStorage |
 | 图表上下文、图表工具执行 | 页面 | 依赖 Core 的 `ChartAgentController` |
 | 提问卡片渲染与作答 | 页面 | 属于界面；宿主只等待一次应答 |
+| 图片处理器注入 | 宿主启动 | 两个宿主都必须由入口注入 Pi WASM 图片处理器：浏览器 Worker 按同源 URL 加载，Node / Electron 主进程按构建资产路径读取并编译；适配逻辑与模型限制共用同一份 Pi `fitImages` |
 
 运行请求携带发起页的 `clientId` 与图表工具描述（名称、说明、参数 Schema、副作用）。宿主组装计划时只使用这份描述；模型调用图表工具时经 `tools.execute` 回到发起页执行，参数与结果原样过线。工具不可用（页面解绑、未声明）返回 `TARGET_LOST` / `TOOL_NOT_ALLOWED`，plan 模式写入由宿主 `withModeGate` 返回 `PLAN_MODE_READ_ONLY`，不把请求发给页面。
 
 ## Provider 设置：文档是唯一事实
 
 - **一个写者。** 设置文档只通过 `AgentSettingsStore.update(draft => …)` 提交一次完整变更；调用方拿到的是隔离副本，读到的永远是投影（快照或运行时设置），拿不到可变文档。
-- **一个读口径。** 页面只消费 `ProviderSnapshot`（revision、全部 Provider 的连接/连接版本/全部模型/停用黑名单/凭据存在性、选中模型与思考强度、标题总结模型），不再分别拉 status / profiles / models / catalog。
+- **一个读口径。** 页面只消费 `ProviderSnapshot`（revision、全部 Provider 的连接/连接版本/停用标记/全部模型/停用偏好/凭据存在性、派生后的有效选中模型与思考强度、有效标题总结模型），不再分别拉 status / profiles / models / catalog。
 - **命令只传标识。** 写命令接收 `providerId` 与 `modelId`；模型元数据由宿主在目录同步时校验并固化，页面不传视图对象。
-- **目录刷新即同步模型。** `refreshModels` 每次向 `/models` 现取不缓存，并用远端返回的模型集合整体替换 `Provider.models`；远端不再提供的旧模型直接删除，其 `disabledModelIds` 记录一并清理，选中的模型被移除时清空 `selectedModel`。可用模型为 `models` 与 `disabledModelIds` 的差集，新模型默认可用。刷新直接返回最新 `ProviderSnapshot`，模型是否存在只由 `Provider.models` 表达，不另设可用列表或已下线标记。
+- **偏好与派生分离（SSOT）。** 设置文档只保存源事实与用户偏好：Provider 启停标记、连接与凭据、模型目录与停用偏好、模型选择偏好、标题模型偏好、搜索来源偏好与工具禁用集合。有效模型、有效标题模型、有效思考强度、模型输入模态与可用性全部由 `contracts/provider.ts` 的共享派生函数计算，宿主投影、运行计划、标题生成、输入框、会话设置与 Provider 设置页共用同一份规则。命令只写自己负责的源事实：停用 Provider/模型、删除 Provider、清空搜索 Key 或刷新目录都不会清空或改写其他选择偏好，也不会因派生目标不可用而拒绝；只有用户主动提交新选择时才校验该新输入是否可用。陈旧偏好由派生层自然忽略，重新启用或目录恢复后自动重新生效。
+- **Provider 启停。** `setProviderEnabled` 只写 Provider 的 `disabled` 标记；停用后 Provider 从概览主网格移到底部「已停用的提供商」列表，其模型不进入任何可选池、不参与自动目录刷新，但连接、凭据、模型和模型停用偏好全部保留；启用后原偏好自动恢复。详情页提供「停用」按钮，停用后回到概览，删除仍是独立的破坏性操作。
+- **目录刷新即同步模型。** `refreshModels` 每次向 `/models` 现取不缓存，并用远端返回的模型集合整体替换 `Provider.models`；远端不再提供的模型从目录移除，`disabledModelIds`、`modelPreference`、`titleModelPreference` 等偏好保持不变，由派生层判断当前是否可用。目录声明的输入模态写入 `catalogInputModalities`，用户手动声明写入 `inputModalityOverride`，有效模态由共享派生函数按「目录声明优先、其次用户声明、否则仅文本」计算；目录刷新只更新目录声明，不回填旧有效值，目录已声明时拒绝用户覆盖。
 - **连接变化不清空模型。** 换地址或凭据只递增 `connectionRevision`，不清空当前模型；下一次目录刷新按新目录整体替换。
-- **运行时设置是投影。** `OpenAiCompatibleProviderSettings` 由「连接 + 选中模型 + 思考强度」现算；选中模型不在模型集合中或 Provider 无连接时视为未配置，不需要散落的清理逻辑。
-- **设置文档版本。** 解析器接受当前版本 9，并支持 `v1/v2 → v3 → v8 → v9` 与 `v7 → v8 → v9` 两条迁移链：v1/v2 把旧模型池按配置名称分发为 profile；v3 把 profiles 展平为全部同时可用的 providers，把活动配置的 `selectedModelId` / `reasoningEffort` 合成为全局 `selectedModel`，旧 `exaApiKey` 转为 Exa 搜索凭据并把搜索来源固定为 Exa；v7 把旧 `enabledModels` 映射为 `models` 并初始化空黑名单；v8 → v9 显式补齐 `titleModel: { kind: 'session' }`。v4–v6 从未发布，其它版本或非法文档显式报 `INVALID_PAYLOAD`，不保留 LocalStorage 导入入口。
+- **运行时设置是投影。** 运行计划从同一份设置快照原子投影出有效模型设置与 API Key；`OpenAiCompatibleProviderSettings` 由「连接 + 有效选中模型 + 派生思考强度 + 派生输入模态」现算，选中模型不可用或 Provider 无连接时视为未配置，不需要散落的清理逻辑。标题模型固定偏好不可用时有效值回退为跟随运行模型，不修改存储偏好。
+- **设置文档版本。** 解析器接受当前版本 10，并支持 `v1/v2 → v3 → v8 → v9 → v10` 与 `v7 → v8 → v9 → v10` 两条迁移链：v1/v2 把旧模型池按配置名称分发为 profile；v3 把 profiles 展平为全部同时可用的 providers，把活动配置的 `selectedModelId` / `reasoningEffort` 合成为全局模型选择偏好，旧 `exaApiKey` 转为 Exa 搜索凭据并把搜索来源固定为 Exa；v7 把旧 `enabledModels` 映射为 `models` 并初始化空黑名单；v8 → v9 显式补齐标题模型偏好；v9 → v10 为每个 Provider 补齐 `disabled: false`，并将 `selectedModel` / `titleModel` 重命名为 `modelPreference` / `titleModelPreference`。v4–v6 与中间开发版本从未发布，其它版本或非法文档显式报 `INVALID_PAYLOAD`，不保留 LocalStorage 导入入口。
 
 ## 关键行为
 
 - **上下文随运行冻结。** 页面在 `startRun` 等调用前提交当前图表上下文；宿主在 `createPlan` 时把上下文与参考时间组成 `turnContext` 写入运行计划，运行期间图表变化不影响已提交的计划。
+- **用户内容与图片边界。** 用户输入是有序内容 part（文本与图片），页面输入框、历史编辑、重试与模型请求共用同一份内容；图片在宿主写入会话前用 Pi `fitImages` 按目标模型限制缩放、转码并校验，坏图不再被静默丢弃而是以 `INVALID_PAYLOAD` 显式失败，模型不支持图片时同样显式失败，超过数量上限为 `PAYLOAD_TOO_LARGE`。模型能力由模型列表行右侧的「模型能力」胶囊按钮进入独立设置页修改；目录已声明时该页只展示由目录声明的能力。
 - **会话订阅归观察租约。** 页面 `openSession` 从宿主取得一份租约，切换会话或面板卸载时释放；同一会话的最后一个租约释放后宿主才关闭订阅。会话被删除时其全部租约一并丢弃；页面断开时宿主释放该页全部租约。
 - **提问只有一次结算。** 宿主持有等待中的 `questions.ask` 请求；页面作答或取消时回应同一请求。运行中止或页面调用失败时宿主发送 `question.dismiss`，页面撤销卡片并把该提问结算为取消。
 - **发起页消失即失败。** 页面在 `pagehide` 主动 `detach`；宿主让该页所有未完成调用以 `TARGET_LOST` 失败、释放该页租约并移除其工具声明，不静默挂起。失败经工具失败边界回到模型或结束等待中的回答，不会留下永久 pending。

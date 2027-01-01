@@ -2,6 +2,7 @@
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context'
 import { contentText } from '@earendil-works/pi-ai'
 import { type EntryRecord, MemoryStorage } from '@earendil-works/pi-durable'
+import { createNodePiImages } from '@earendil-works/pi-durable/images/pi-images/node'
 import { AgentApplicationService } from '../application/agent-application-service.js'
 import type { RuntimeLogSink, RuntimeSupport } from '../application/types.js'
 import type { AgentTranscriptView } from '../contracts/ui.js'
@@ -25,6 +26,7 @@ export async function createTestRuntime(
     support?: RuntimeSupport
     titleGenerator?: TitleGenerator
     logger?: RuntimeLogSink
+    inputModalities?: readonly import('@earendil-works/pi-ai').ModelInputModality[]
   } = {},
 ): Promise<TestRuntime> {
   const execution = await openDurableExecution(new MemoryStorage())
@@ -34,6 +36,7 @@ export async function createTestRuntime(
     sessions,
     createPlan: support.createPlan,
     titleGenerator: options.titleGenerator ?? { generate: async () => undefined },
+    imageProcessor: await createNodePiImages({ worker: false }),
     ...(options.logger === undefined ? {} : { logger: options.logger }),
   })
   return {
@@ -56,9 +59,7 @@ export function entryItems(view: AgentTranscriptView): EntryRecord[] {
 export function entryText(entry: EntryRecord): string {
   return (entry.model ?? [])
     .flatMap((message) =>
-      message.role === 'assistant' || message.role === 'user'
-        ? [contentText(message.content)]
-        : [],
+      message.role === 'assistant' || message.role === 'user' ? [contentText(message.content)] : [],
     )
     .join('')
 }

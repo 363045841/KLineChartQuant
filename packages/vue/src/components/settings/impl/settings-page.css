@@ -137,9 +137,12 @@
   line-height: var(--klc-text-13-line-height);
 }
 
-.settings-danger-action {
-  --base-button-color: var(--klc-color-ui-danger-text);
-  --base-button-hover-color: var(--klc-color-ui-danger);
+/* 设置项内的横排选项组：复选框/单选等小控件共享同一间距。 */
+.settings-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--klc-space-12);
 }
 
 /* 只读字段值：与表单输入在视觉上保持同一层级。 */

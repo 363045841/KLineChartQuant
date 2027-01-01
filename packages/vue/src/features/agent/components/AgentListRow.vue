@@ -17,14 +17,25 @@
         @keydown.escape.stop.prevent="emit('cancel')"
       />
       <BaseTooltip :content="text.confirm" placement="bottom">
-        <BaseIconButton type="submit" :label="text.confirm" :disabled="!canSubmit">
+        <BaseButton
+          type="submit"
+          variant="ghost"
+          size="icon-sm"
+          :aria-label="text.confirm"
+          :disabled="!canSubmit"
+        >
           <IconCheck aria-hidden="true" />
-        </BaseIconButton>
+        </BaseButton>
       </BaseTooltip>
       <BaseTooltip :content="text.cancel" placement="bottom">
-        <BaseIconButton :label="text.cancel" @click="emit('cancel')">
+        <BaseButton
+          variant="ghost"
+          size="icon-sm"
+          :aria-label="text.cancel"
+          @click="emit('cancel')"
+        >
           <IconX aria-hidden="true" />
-        </BaseIconButton>
+        </BaseButton>
       </BaseTooltip>
     </form>
 
@@ -35,17 +46,20 @@
       :aria-label="confirmLabel"
       @keydown.escape.stop.prevent="emit('cancel')"
     >
-      <BaseButton ref="cancelButton" size="sm" @click="emit('cancel')">
+      <BaseButton ref="cancelButton" variant="link" size="xs" @click="emit('cancel')">
         {{ text.cancel }}
       </BaseButton>
-      <BaseButton size="sm" class="agent-list-row__danger" @click="confirmDelete">
+      <BaseButton size="xs" variant="link-danger" @click="confirmDelete">
         {{ confirmLabel }}
       </BaseButton>
     </div>
 
     <template v-else>
       <BaseButton
-        class="agent-list-row__select"
+        variant="ghost"
+        size="default"
+        shape="square"
+        block
         :aria-current="active ? 'true' : undefined"
         @click="emit('select')"
       >
@@ -62,7 +76,6 @@
   import './agent-row/impl/agent-list-row.css'
 
   import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
-  import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
   import BaseInput from '@vue-src/components/common/form/BaseInput.vue'
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
   import { IconCheck, IconX } from '@vue-src/icons/index.js'

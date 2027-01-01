@@ -8,6 +8,10 @@
         v-for="prompt in prompts"
         :key="prompt"
         class="empty-state__prompt"
+        variant="outline"
+        size="sm"
+        shape="pill"
+        wrap
         @click="emit('prompt', prompt)"
       >
         <span>{{ prompt }}</span>
@@ -68,20 +72,7 @@
     gap: var(--klc-space-8, 8px);
   }
   .empty-state__prompt {
-    --base-button-height: auto;
-    --base-button-inline-padding: var(--klc-space-12, 12px);
-    --base-button-padding-block: 7px;
-    --base-button-gap: var(--klc-space-8, 8px);
-    --base-button-radius: var(--klc-radius-full, 9999px);
-    --base-button-color: var(--klc-color-ui-text);
-    --base-button-background: var(--klc-color-ui-surface);
-    --base-button-font-size: var(--klc-text-12-font-size, 12px);
-    --base-button-line-height: normal;
-    --base-button-underline: none;
-    --base-button-border-color: var(--klc-color-ui-border);
     max-width: 100%;
-    min-height: 36px;
-    text-align: center;
   }
   .empty-state__prompts span {
     min-width: 0;

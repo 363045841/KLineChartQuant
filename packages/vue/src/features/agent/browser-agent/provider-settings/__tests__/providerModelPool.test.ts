@@ -14,11 +14,39 @@ const snapshot: ProviderSnapshot = {
       connection: { baseUrl: 'https://a.test/v1', headers: {}, protocol: 'openai-completions' },
       connectionRevision: 1,
       credentialPresent: true,
+      disabled: false,
       models: [
-        { id: 'fast', name: 'Fast', maxOutputTokens: 1_000, reasoningEfforts: [] },
-        { id: 'slow', name: 'Slow', maxOutputTokens: 1_000, reasoningEfforts: [] },
+        {
+          id: 'fast',
+          name: 'Fast',
+          maxOutputTokens: 1_000,
+          reasoningEfforts: [],
+        },
+        {
+          id: 'slow',
+          name: 'Slow',
+          maxOutputTokens: 1_000,
+          reasoningEfforts: [],
+        },
       ],
       disabledModelIds: ['slow'],
+    },
+    {
+      id: 'pf_disabled',
+      name: 'Disabled',
+      connection: { baseUrl: 'https://b.test/v1', headers: {}, protocol: 'openai-completions' },
+      connectionRevision: 1,
+      credentialPresent: true,
+      disabled: true,
+      models: [
+        {
+          id: 'vision',
+          name: 'Vision',
+          maxOutputTokens: 1_000,
+          reasoningEfforts: [],
+        },
+      ],
+      disabledModelIds: [],
     },
     {
       id: 'pf_empty',
@@ -26,6 +54,7 @@ const snapshot: ProviderSnapshot = {
       connection: null,
       connectionRevision: 0,
       credentialPresent: false,
+      disabled: false,
       models: [],
       disabledModelIds: [],
     },
@@ -33,7 +62,7 @@ const snapshot: ProviderSnapshot = {
 }
 
 describe('providerModelPoolGroups', () => {
-  it('groups enabled models by provider and omits empty providers', () => {
+  it('groups enabled models by enabled provider and omits empty or disabled providers', () => {
     expect(providerModelPoolGroups(snapshot, { providerId: 'pf_main', modelId: 'fast' })).toEqual([
       {
         id: 'pf_main',
@@ -41,6 +70,9 @@ describe('providerModelPoolGroups', () => {
         items: [{ id: 'fast', label: 'Fast', checked: true, selection: 'radio' }],
       },
     ])
+    expect(() =>
+      providerModelName(snapshot, { providerId: 'pf_disabled', modelId: 'vision' }),
+    ).toThrow('The selected model is not in the Provider model pool.')
   })
 
   it('resolves a selected model name and rejects references outside the pool', () => {

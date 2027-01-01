@@ -10,7 +10,7 @@
       :aria-expanded="activeMenu === item.id"
       @click="toggleMenu(item.id)"
     >
-      <component :is="item.icon" class="klc-icon--mono" aria-hidden="true" />
+      <component :is="item.icon" class="klc-icon--mono" :size="DOCK_ICON_SIZE" aria-hidden="true" />
     </button>
     <button
       type="button"
@@ -18,7 +18,7 @@
       aria-label="设置"
       @click="emit('settings')"
     >
-      <IconDockSettings class="klc-icon--mono" aria-hidden="true" />
+      <IconDockSettings class="klc-icon--mono" :size="DOCK_ICON_SIZE" aria-hidden="true" />
     </button>
   </nav>
 </template>
@@ -33,8 +33,11 @@
   } from '@vue-src/icons/index.js'
   import type { Component } from 'vue'
   import { computed } from 'vue'
-  import { activeMobileMenuId } from './mobileMenuLayer.js'
   import type { MobileMenuId } from '../types.js'
+  import { activeMobileMenuId } from './mobileMenuLayer.js'
+
+  /** 移动端底栏图标统一尺寸。 */
+  const DOCK_ICON_SIZE = 24
 
   interface DockMenuEntry {
     readonly id: MobileMenuId
@@ -93,11 +96,6 @@
     background: transparent;
     color: var(--klc-color-ui-muted);
     cursor: pointer;
-  }
-
-  .mobile-menu__dock-button :deep(.klc-icon) {
-    inline-size: var(--klc-space-24);
-    block-size: var(--klc-space-24);
   }
 
   .mobile-menu__dock-button:hover,

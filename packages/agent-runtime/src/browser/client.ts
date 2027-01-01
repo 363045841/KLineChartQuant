@@ -6,6 +6,7 @@
  */
 
 import { AGENT_RUNTIME_ERROR_CODES } from '@363045841yyt/klinechart-core'
+import type { ModelInputModality } from '@earendil-works/pi-ai'
 import type { EntryId } from '@earendil-works/pi-durable'
 import {
   AgentRuntimeError,
@@ -31,10 +32,7 @@ import type {
   StartRunInput,
 } from '../contracts/ui.js'
 import { AGENT_UI_PROTOCOL_VERSION } from '../contracts/ui.js'
-import type {
-  WebSearchProviderAdmin,
-  WebSearchSelection,
-} from '../contracts/web-search.js'
+import type { WebSearchProviderAdmin, WebSearchSelection } from '../contracts/web-search.js'
 import {
   AGENT_HOST_PROTOCOL_VERSION,
   type AgentClientRequest,
@@ -333,10 +331,22 @@ export function createAgentHostClient(options: AgentHostClientOptions): AgentHos
     createProvider: (name: string, connection: ProviderConnectionDraftInput) =>
       call('provider.create', { name, connection }),
     deleteProvider: (providerId: string) => call('provider.delete', { providerId }),
+    setProviderEnabled: (providerId: string, enabled: boolean) =>
+      call('provider.setEnabled', { providerId, enabled }),
     saveConnection: (input: ProviderConnectionInput) => call('provider.connection.save', input),
     refreshModels: (providerId: string) => call('provider.models.refresh', { providerId }),
     setModelEnabled: (providerId: string, modelId: string, enabled: boolean) =>
       call('provider.model.setEnabled', { providerId, modelId, enabled }),
+    setModelInputModalities: (
+      providerId: string,
+      modelId: string,
+      inputModalities: readonly ModelInputModality[],
+    ) =>
+      call('provider.model.setInputModalities', {
+        providerId,
+        modelId,
+        inputModalities,
+      }),
     selectModel: (providerId: string, modelId: string) =>
       call('provider.model.select', { providerId, modelId }),
     setReasoningEffort: (effort: ProviderReasoningEffort | undefined) =>

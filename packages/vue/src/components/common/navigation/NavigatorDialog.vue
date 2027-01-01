@@ -16,24 +16,26 @@
     <div v-if="open" class="navigator-dialog__root">
       <header class="navigator-dialog__header">
         <div class="navigator-dialog__header-start">
-          <BaseIconButton
+          <BaseButton
             v-if="showBack"
-            class="navigator-dialog__back"
-            :label="backLabel"
+            variant="ghost"
+            :size="layout === 'compact' ? 'icon-lg' : 'icon-compact'"
+            :aria-label="backLabel"
             @click="emit('back')"
           >
             <IconArrowLeft aria-hidden="true" />
-          </BaseIconButton>
+          </BaseButton>
         </div>
         <h2 class="navigator-dialog__title">{{ headerTitle }}</h2>
         <div class="navigator-dialog__header-end">
-          <BaseIconButton
-            class="navigator-dialog__close"
-            :label="closeLabel"
+          <BaseButton
+            variant="ghost"
+            :size="layout === 'compact' ? 'icon-lg' : 'icon-compact'"
+            :aria-label="closeLabel"
             @click="emit('close')"
           >
             <IconX aria-hidden="true" />
-          </BaseIconButton>
+          </BaseButton>
         </div>
       </header>
 
@@ -76,18 +78,14 @@
 </template>
 
 <script setup lang="ts">
-  import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
+  import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import BaseModal from '@vue-src/components/common/dialog/BaseModal.vue'
   import { useOrProvideLayoutMode } from '@vue-src/features/layout/index.js'
   import { IconArrowLeft, IconX } from '@vue-src/icons/index.js'
   import { computed, nextTick, useId, useTemplateRef, watch } from 'vue'
   import NavigatorDetail from './NavigatorDetail.vue'
   import NavigatorPanel from './NavigatorPanel.vue'
-  import type {
-    NavigatorGroup,
-    NavigatorPageDescriptor,
-    NavigatorTarget,
-  } from './types.js'
+  import type { NavigatorGroup, NavigatorPageDescriptor, NavigatorTarget } from './types.js'
 
   defineOptions({ inheritAttrs: false })
 
@@ -206,8 +204,6 @@
   }
 
   .navigator-dialog__header {
-    --navigator-dialog-header-action-size: var(--klc-space-24);
-
     box-sizing: border-box;
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr);
@@ -245,13 +241,6 @@
     text-overflow: ellipsis;
   }
 
-  .navigator-dialog__back,
-  .navigator-dialog__close {
-    --base-icon-button-size: var(--navigator-dialog-header-action-size);
-    --base-icon-button-icon-size: var(--klc-space-16);
-    --base-icon-button-hover-bg: transparent;
-  }
-
   .navigator-dialog__layout {
     display: grid;
     grid-template-columns: var(--navigator-dialog-nav-inline-size, calc(var(--klc-space-160) + var(--klc-space-40) + var(--klc-space-4))) minmax(0, 1fr);
@@ -273,8 +262,6 @@
   }
 
   .navigator-dialog[data-dialog-layout='compact'] .navigator-dialog__header {
-    --navigator-dialog-header-action-size: calc(var(--klc-space-40) + var(--klc-space-4));
-
     padding: var(--klc-space-4) var(--klc-space-8);
     min-block-size: calc(var(--klc-space-40) + var(--klc-space-4));
   }

@@ -97,12 +97,17 @@
     </div>
     <span class="settings-list__actions">
       <BaseChip v-if="dirty">未保存</BaseChip>
-      <BaseButton size="inline" :disabled="ready.busy !== 'idle'" @click="emit('test')">
+      <BaseButton
+        variant="link"
+        size="xs"
+        :disabled="ready.busy !== 'idle'"
+        @click="emit('test')"
+      >
         {{ ready.busy === 'testing' ? '测试中…' : '测试连通性' }}
       </BaseButton>
       <BaseButton
-        size="inline"
-        variant="primary"
+        variant="link"
+        size="xs"
         :disabled="!dirty || ready.busy !== 'idle'"
         @click="emit('save')"
       >

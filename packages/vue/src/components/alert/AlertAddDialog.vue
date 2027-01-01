@@ -60,8 +60,8 @@
     </template>
 
     <template #footer-end>
-      <BaseButton @click="close">取消</BaseButton>
-      <BaseButton variant="primary" :disabled="!canAdd" @click="submit">添加</BaseButton>
+      <BaseButton variant="link" size="sm" @click="close">取消</BaseButton>
+      <BaseButton variant="link" size="sm" :disabled="!canAdd" @click="submit">添加</BaseButton>
     </template>
   </NavigatorDialog>
 </template>
@@ -71,9 +71,12 @@
   import type { AlertService, DefinitionRegistry } from '@363045841yyt/klinechart-core/controllers'
   import AlertScriptSelector from '@vue-src/components/alert/AlertScriptSelector.vue'
   import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
-  import NavigatorDialog from '@vue-src/components/common/navigation/NavigatorDialog.vue'
-  import type { NavigatorGroup, NavigatorTarget } from '@vue-src/components/common/navigation/types.js'
   import SelectionField from '@vue-src/components/common/form/SelectionField.vue'
+  import NavigatorDialog from '@vue-src/components/common/navigation/NavigatorDialog.vue'
+  import type {
+    NavigatorGroup,
+    NavigatorTarget,
+  } from '@vue-src/components/common/navigation/types.js'
   import OverlayScrollArea from '@vue-src/components/common/scroll/OverlayScrollArea.vue'
   import type { SymbolItem } from '@vue-src/components/symbol/SymbolSelector.vue'
   import SymbolSelector from '@vue-src/components/symbol/SymbolSelector.vue'

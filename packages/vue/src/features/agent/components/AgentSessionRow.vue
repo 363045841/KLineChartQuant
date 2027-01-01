@@ -15,28 +15,31 @@
     {{ session.title }}
     <template #actions>
       <BaseTooltip :content="text.renameSession" placement="bottom">
-        <BaseIconButton
-          :label="`${text.renameSession}: ${session.title}`"
+        <BaseButton
+          variant="ghost"
+          size="icon-sm"
+          :aria-label="`${text.renameSession}: ${session.title}`"
           @click="emit('requestRename')"
         >
           <IconPencil aria-hidden="true" />
-        </BaseIconButton>
+        </BaseButton>
       </BaseTooltip>
       <BaseTooltip :content="text.deleteSession" placement="bottom">
-        <BaseIconButton
-          tone="danger"
-          :label="`${text.deleteSession}: ${session.title}`"
+        <BaseButton
+          variant="destructive"
+          size="icon-sm"
+          :aria-label="`${text.deleteSession}: ${session.title}`"
           @click="emit('requestDelete')"
         >
           <IconTrash aria-hidden="true" />
-        </BaseIconButton>
+        </BaseButton>
       </BaseTooltip>
     </template>
   </AgentListRow>
 </template>
 
 <script setup lang="ts">
-  import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
+  import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
   import { IconPencil, IconTrash } from '@vue-src/icons/index.js'
   import type { AgentSessionView } from '../agent-contracts.js'

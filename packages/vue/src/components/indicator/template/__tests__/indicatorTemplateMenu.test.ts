@@ -130,7 +130,7 @@ describe('指标模板弹层', () => {
     expect(wrapper.text()).toContain('加密')
   })
 
-  it('点击模板行调用应用，成功后不展示恢复提示', async () => {
+  it('点击模板行调用应用并保持模板列表打开', async () => {
     const { controller, applyTemplate } = createTemplateController([
       { id: 'a', name: 'A股', labels: ['MACD'], instanceCount: 1 },
     ])
@@ -140,7 +140,7 @@ describe('指标模板弹层', () => {
     await wrapper.get('.indicator-template__item-main').trigger('click')
     await vi.waitFor(() => expect(applyTemplate).toHaveBeenCalledWith({ id: 'a' }))
     await wrapper.vm.$nextTick()
-    expect(wrapper.text()).not.toContain('已应用模板')
+    expect(wrapper.text()).toContain('A股')
   })
 
   it('不兼容模板显示原因并禁用应用', async () => {

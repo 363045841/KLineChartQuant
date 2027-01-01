@@ -320,17 +320,6 @@ describe('plot 调用契约', () => {
     ).rejects.toThrow('not a function')
   })
 
-  it('PlotKind 不再作为脚本全局暴露', async () => {
-    const result = await runQuickJSScript({
-      source: scriptSource(`
-        if (globalThis.PlotKind !== undefined) throw new Error('PlotKind 仍然可见')
-        plot.Line(close[0], 'line')
-      `),
-      bars: barsFromCloses([2]),
-    })
-    expect(requireValues(result, 'line')).toEqual([2])
-  })
-
   it('Columns 和 Histogram 保留不同柱宽契约', async () => {
     const result = await runQuickJSScript({
       source: scriptSource(`

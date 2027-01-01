@@ -17,12 +17,8 @@ import {
   requestProviderJson,
   sleepWithSignal,
 } from './http.js'
-import {
-  type NormalizedProviderCatalogModel,
-  parseProviderModelCatalog,
-  providerModelView,
-} from './model-catalog.js'
-import { getProviderApiProtocolAdapter } from './protocol.js'
+import { type NormalizedProviderCatalogModel, parseProviderModelCatalog } from './model-catalog.js'
+import { getProviderApiProtocolAdapter, type ProviderCatalogModel } from './protocol.js'
 import type {
   OpenAiCompatibleProviderSettings,
   OpenAiCompatibleRuntimeOptions,
@@ -149,7 +145,7 @@ function createTurnContext(context: AgentRunContext | undefined, referenceTime: 
 export interface OpenAiCompatibleRuntimeSupport extends RuntimeSupport {
   /** 读取远端模型目录；不缓存，每次调用都现取。 */
   catalog: {
-    listModels(input: ProviderModelsInput): Promise<ReturnType<typeof providerModelView>[]>
+    listModels(input: ProviderModelsInput): Promise<NormalizedProviderCatalogModel[]>
   }
   /**
    * 使用显式模型设置与凭据执行一次非会话文本补全。
@@ -196,7 +192,7 @@ export function createOpenAiCompatibleRuntimeSupport(
    * @throws {AgentRuntimeError} 未配置凭据时抛出。
    */
   async function resolveCredential(draft?: string, signal?: AbortSignal): Promise<string> {
-    const value = draft?.trim() || (await options.credentials.read(signal))
+    const value = draft?.trim() || (await options.runtimeSettings.read(signal))?.apiKey
     if (!value) {
       throw new AgentRuntimeError(
         AGENT_RUNTIME_ERROR_CODES.PROVIDER_NOT_CONFIGURED,
@@ -232,7 +228,8 @@ export function createOpenAiCompatibleRuntimeSupport(
         cause,
       })
     }
-    return models.map((model) => providerModelView(model))
+    // 目录条目由宿主归一化；这里保留 Provider 是否声明输入模态的信息，不在转换时补默认值。
+    return models
   }
 
   /**
@@ -314,18 +311,15 @@ export function createOpenAiCompatibleRuntimeSupport(
   async function createPlan(
     run: Parameters<RuntimeSupport['createPlan']>[0],
   ): Promise<AgentRunPlan> {
-    const [apiKey, settings] = await Promise.all([
-      options.credentials.read(),
-      options.settings.read(),
-    ])
-    if (!apiKey || !settings) {
+    const runtime = await options.runtimeSettings.read()
+    if (!runtime) {
       throw new AgentRuntimeError(
         AGENT_RUNTIME_ERROR_CODES.PROVIDER_NOT_CONFIGURED,
         'Configure an Agent-compatible model before starting a run.',
         { recommendedAction: 'Open Provider settings and choose a model.' },
       )
     }
-    const { models, model, streamOptions } = createModelRuntime(settings, apiKey)
+    const { models, model, streamOptions } = createModelRuntime(runtime.settings, runtime.apiKey)
     // 工具表由会话配置与设置文档决定，与运行模式无关；模式只在执行期 gate 写工具。
     const tools = (await options.tools?.(run)) ?? []
     return {
@@ -333,7 +327,7 @@ export function createOpenAiCompatibleRuntimeSupport(
       model,
       tools,
       mode: run.mode,
-      reasoningEffort: settings.reasoningEffort,
+      reasoningEffort: runtime.settings.reasoningEffort,
       streamOptions,
       systemPrompt: createSystemPrompt(
         tools.length > 0,
@@ -363,14 +357,13 @@ export function createOpenAiCompatibleRuntimeSupport(
 }
 
 /** 把已选模型设置投影成 Pi 适配器需要的模型描述。 */
-function toCatalogModel(
-  settings: OpenAiCompatibleProviderSettings,
-): NormalizedProviderCatalogModel {
+function toCatalogModel(settings: OpenAiCompatibleProviderSettings): ProviderCatalogModel {
   return {
     id: settings.modelId,
     name: settings.modelName,
     maxOutputTokens: settings.maxOutputTokens,
     reasoningEfforts: [...settings.reasoningEfforts],
+    inputModalities: [...settings.inputModalities],
     ...(settings.contextWindow === undefined ? {} : { contextWindow: settings.contextWindow }),
   }
 }

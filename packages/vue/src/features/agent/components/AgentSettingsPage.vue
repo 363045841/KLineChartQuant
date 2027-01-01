@@ -6,13 +6,13 @@
   <SettingsPageState v-else-if="state.phase === 'error'" role="alert">
     {{ state.message }}
     <template #actions>
-      <BaseButton @click="load">{{ text.retry }}</BaseButton>
+      <BaseButton variant="link" size="sm" @click="load">{{ text.retry }}</BaseButton>
     </template>
   </SettingsPageState>
   <div v-else class="settings-page">
     <div v-if="pageError && page !== 'agent-interface'" role="alert" class="settings-form-error">
       {{ pageError.message }}
-      <BaseButton @click="load">{{ text.retry }}</BaseButton>
+      <BaseButton variant="link" size="sm" @click="load">{{ text.retry }}</BaseButton>
     </div>
     <AgentProviderPage v-if="page === 'agent-provider'" :store="provider" :locale="locale" />
     <AgentSessionSettingsPage
@@ -56,8 +56,8 @@
   import { computed } from 'vue'
   import { AGENT_LOCALE_OPTIONS, getAgentCopy } from '../agent-copy/index.js'
   import type { useAgentSettings } from '../workspace/impl/useAgentSettings.js'
-  import AgentSessionSettingsPage from './agent-session-settings/AgentSessionSettingsPage.vue'
   import AgentToolsPage from './AgentToolsPage.vue'
+  import AgentSessionSettingsPage from './agent-session-settings/AgentSessionSettingsPage.vue'
   import AgentProviderPage from './provider/AgentProviderPage.vue'
   import { useAgentSettingsPage } from './useAgentSettingsPage.js'
   import AgentWebSearchProviderPage from './web-search-provider/AgentWebSearchProviderPage.vue'

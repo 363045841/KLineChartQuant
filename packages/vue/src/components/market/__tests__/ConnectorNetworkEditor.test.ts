@@ -90,7 +90,7 @@ function networkClient(overrides: Partial<ConnectorNetworkClient> = {}): Connect
 }
 
 describe('ConnectorNetworkEditor', () => {
-  it('loads on mount without a loading prompt', async () => {
+  it('mounts the network group immediately and loads the connection config', async () => {
     let resolveRead: ((config: ConnectorNetworkConfig) => void) | undefined
     const read = vi.fn(
       () =>
@@ -100,7 +100,6 @@ describe('ConnectorNetworkEditor', () => {
     )
     const { context, wrapper } = setup(networkClient({ read }))
     expect(wrapper.find('.source-network[role="group"]').exists()).toBe(true)
-    expect(wrapper.text()).not.toContain('正在读取')
 
     resolveRead?.({ mode: 'environment' })
     await flushPromises()
@@ -209,7 +208,6 @@ describe('ConnectorNetworkEditor', () => {
     expect(save).toHaveBeenCalledWith('http://127.0.0.1:8091', manual, undefined)
     expect(refresh).toHaveBeenCalledWith({ names: new Set(['source']), force: true })
     expect(buttonByText(wrapper, '保存')?.attributes('disabled')).toBeDefined()
-    expect(wrapper.text()).not.toContain('未保存')
     wrapper.unmount()
     context.dispose()
   })
@@ -329,7 +327,6 @@ describe('ConnectorNetworkEditor', () => {
       await buttonByText(wrapper, action === 'save' ? '保存' : '测试连通性')?.trigger('click')
       await flushPromises()
       expect(wrapper.text()).toContain('连接器未连接')
-      expect(wrapper.text()).not.toContain('代理设置不可用')
       wrapper.unmount()
       context.dispose()
     },

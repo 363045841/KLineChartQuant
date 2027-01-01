@@ -5,13 +5,15 @@
 <template>
   <component :is="shell" v-bind="shellProps">
     <template v-if="showBack" #header-start>
-      <BaseIconButton
+      <BaseButton
         class="script-editor-host__back"
-        label="返回文件列表"
+        variant="ghost"
+        size="icon-xs"
+        aria-label="返回文件列表"
         @click="emit('back')"
       >
         <IconArrowLeft aria-hidden="true" />
-      </BaseIconButton>
+      </BaseButton>
     </template>
     <div
       ref="teleportHost"
@@ -63,7 +65,7 @@
 
 <script setup lang="ts">
   import type { LogEvent } from '@363045841yyt/klinechart-plot-contracts'
-  import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
+  import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import BaseModal from '@vue-src/components/common/dialog/BaseModal.vue'
   import type {
     ScriptEditorDocument,
@@ -74,7 +76,7 @@
     ScriptTreeAction,
   } from '@vue-src/composables/chart/scriptEditor/types.js'
   import { provideFullscreenTeleportTarget } from '@vue-src/composables/ui/useFullscreenTeleportTarget.js'
-  import { useOrProvideLayoutMode, type LayoutMode } from '@vue-src/features/layout/index.js'
+  import { type LayoutMode, useOrProvideLayoutMode } from '@vue-src/features/layout/index.js'
   import { IconArrowLeft } from '@vue-src/icons/index.js'
   import { computed, useTemplateRef } from 'vue'
   import ScriptEditorWorkspace from './ScriptEditorWorkspace.vue'
@@ -198,12 +200,6 @@
     display: flex;
     flex-direction: column;
     min-height: 0;
-  }
-
-  .script-editor-host__back {
-    --base-icon-button-size: var(--klc-space-24);
-    --base-icon-button-icon-size: var(--klc-space-16);
-    --base-icon-button-hover-bg: transparent;
   }
 
   /* 宽屏弹窗内约束高度；compact 全屏由外层 flex 铺满。 */

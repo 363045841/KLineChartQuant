@@ -1,9 +1,10 @@
 // 宿主标题生成器：按设置选择跟随运行模型或固定模型，并统一清洗模型输出。
 import { AGENT_RUNTIME_ERROR_CODES } from '@363045841yyt/klinechart-core'
 import { AgentRuntimeError } from '../../contracts/errors.js'
-import type { TitleModelSelection } from '../../contracts/provider.js'
-import { projectProviderModelSettings } from '../../host/impl/agent-settings.js'
-import type { AgentSettings, AgentSettingsDocument } from '../../host/settings.js'
+import type { ResolvedProviderModel } from '../../contracts/provider.js'
+import { resolveModelPreference } from '../../contracts/provider.js'
+import { projectProviderModelRuntime } from '../../host/impl/agent-settings.js'
+import type { AgentProvider, AgentSettings } from '../../host/settings.js'
 import type { OpenAiCompatibleRuntimeSupport } from '../../provider-openai-compatible/runtime.js'
 import type { TitleGenerator } from '../types.js'
 import { completeTitleWithPlan } from './title-completion.js'
@@ -27,43 +28,26 @@ export interface CreateTitleGeneratorOptions {
 
 /**
  * 用固定标题模型发起一次补全；模型与凭据必须已在设置文档中可用。
- * @param document 当前设置文档。
- * @param selection 固定模型选择。
+ * @param resolved 已解析的固定模型与 Provider。
  * @param request 标题生成提示词。
  * @param options 宿主端口。
  * @returns 模型原始文本；模型错误时返回 undefined。
  */
 async function completeWithFixedModel(
-  document: AgentSettingsDocument,
-  selection: Extract<TitleModelSelection, { kind: 'fixed' }>,
+  resolved: ResolvedProviderModel<AgentProvider>,
   request: TitleRequest,
   options: CreateTitleGeneratorOptions,
 ): Promise<string | undefined> {
-  const provider = document.providers.find((entry) => entry.id === selection.providerId)
-  if (!provider) {
-    throw new AgentRuntimeError(
-      AGENT_RUNTIME_ERROR_CODES.PROVIDER_NOT_CONFIGURED,
-      'The title summarization Provider was not found.',
-    )
-  }
-  const model = provider.models.find((entry) => entry.id === selection.modelId)
-  if (!model || provider.disabledModelIds.includes(model.id)) {
-    throw new AgentRuntimeError(
-      AGENT_RUNTIME_ERROR_CODES.PROVIDER_MODEL_NOT_FOUND,
-      'The title summarization model was not found or is disabled.',
-    )
-  }
-  const settings = projectProviderModelSettings(provider, model)
-  const apiKey = provider.apiKey.trim()
-  if (!settings || !apiKey) {
+  const runtime = projectProviderModelRuntime(resolved.provider, resolved.model)
+  if (!runtime) {
     throw new AgentRuntimeError(
       AGENT_RUNTIME_ERROR_CODES.PROVIDER_NOT_CONFIGURED,
       'Configure the title summarization Provider before generating a title.',
     )
   }
   return options.support.completeText({
-    settings,
-    apiKey,
+    settings: runtime.settings,
+    apiKey: runtime.apiKey,
     systemPrompt: request.systemPrompt,
     prompt: request.userPrompt,
     temperature: TITLE_COMPLETION_TEMPERATURE,
@@ -82,10 +66,13 @@ export function createTitleGenerator(options: CreateTitleGeneratorOptions): Titl
     async generate(input) {
       const document = await options.settings.read()
       const request = createTitleRequest(input.prompt, input.answer)
-      const raw =
-        document.titleModel.kind === 'session'
-          ? await completeTitleWithPlan(input.plan, request, now)
-          : await completeWithFixedModel(document, document.titleModel, request, options)
+      const resolved =
+        document.titleModelPreference.kind === 'fixed'
+          ? resolveModelPreference(document.providers, document.titleModelPreference)
+          : null
+      const raw = resolved
+        ? await completeWithFixedModel(resolved, request, options)
+        : await completeTitleWithPlan(input.plan, request, now)
       if (raw === undefined) return undefined
       return normalizeGeneratedTitle(raw)
     },

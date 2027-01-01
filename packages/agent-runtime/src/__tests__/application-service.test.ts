@@ -67,7 +67,7 @@ describe('AgentApplicationService', () => {
         })
         await titleRuntime.app.startRun({
           sessionId: session.id,
-          prompt: 'summarize the current trend',
+          content: [{ type: 'text', text: 'summarize the current trend' }],
           mode: 'plan',
         })
         await expect(titleChanged).resolves.toBe('Bitcoin trend analysis')
@@ -110,7 +110,7 @@ describe('AgentApplicationService', () => {
         const session = await titleRuntime.app.createSession()
         await titleRuntime.app.startRun({
           sessionId: session.id,
-          prompt: 'summarize the current trend',
+          content: [{ type: 'text', text: 'summarize the current trend' }],
           mode: 'plan',
         })
         await logged

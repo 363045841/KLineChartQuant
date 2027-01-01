@@ -33,9 +33,14 @@
           <p class="alert-card__message">{{ trigger.message }}</p>
         </div>
 
-        <BaseIconButton :label="`关闭 ${trigger.ticker} 警报`" @click="dismiss(trigger.id)">
+        <BaseButton
+          variant="ghost"
+          size="icon-xs"
+          :aria-label="`关闭 ${trigger.ticker} 警报`"
+          @click="dismiss(trigger.id)"
+        >
           <IconTablerX aria-hidden="true" />
-        </BaseIconButton>
+        </BaseButton>
       </article>
     </TransitionGroup>
   </section>
@@ -43,8 +48,8 @@
 
 <script setup lang="ts">
   import type { AlertService, AlertTrigger } from '@363045841yyt/klinechart-core/controllers'
-  import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
   import { formatKLinePeriod } from '@363045841yyt/klinechart-plot-contracts'
+  import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import { IconBell as IconTablerBell, IconX as IconTablerX } from '@vue-src/icons/index.js'
   import { onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
 
