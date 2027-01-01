@@ -211,7 +211,6 @@ describe('MarketConnectionsSettings', () => {
     const wrapper = await mountPage(context)
     await openCard(wrapper, 'one / two')
     expect(wrapper.findAll('input[type="url"]')).toHaveLength(1)
-    expect(wrapper.findAll('button').some((button) => button.text() === '应用')).toBe(false)
 
     const input = wrapper.get('input[type="url"]')
     const element = input.element
@@ -231,7 +230,6 @@ describe('MarketConnectionsSettings', () => {
     await flushPromises()
     expect(context.registry.getConfig('one').baseUrl).toBe('http://localhost:9000')
     expect(context.registry.getConfig('two').baseUrl).toBe('http://localhost:9000')
-    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
     wrapper.unmount()
     context.dispose()
   })

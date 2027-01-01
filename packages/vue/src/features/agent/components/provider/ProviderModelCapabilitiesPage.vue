@@ -1,4 +1,4 @@
-<!-- 模型能力页：为单个模型声明输入能力，文本固定支持，图片由用户显式选择。 -->
+<!-- 模型能力页：为单个模型声明输入能力，文本固定支持，图片勾选即写入宿主。 -->
 <template>
   <div class="provider-model-capabilities settings-page">
     <SettingsDetailHeader
@@ -13,8 +13,9 @@
         <div class="provider-model-capabilities__options">
           <BaseCheckbox :model-value="true" disabled>{{ text.textInput }}</BaseCheckbox>
           <BaseCheckbox
-            v-model="supportsImage"
-            :disabled="saving || declaredByCatalog"
+            :model-value="supportsImage"
+            :disabled="updating || declaredByCatalog"
+            @update:model-value="setImageEnabled"
           >
             {{ text.imageInput }}
           </BaseCheckbox>
@@ -26,13 +27,6 @@
       <p v-if="store.errors.models" class="settings-form-error" role="alert">
         {{ store.errors.models.message }}
       </p>
-      <ModalActions :inset="false">
-        <template #end>
-          <BaseButton variant="link" size="sm" :disabled="!dirty || saving" @click="save">
-            {{ saving ? text.saving : text.saveChanges }}
-          </BaseButton>
-        </template>
-      </ModalActions>
     </section>
   </div>
 </template>
@@ -40,8 +34,6 @@
 <script setup lang="ts">
   import '@vue-src/components/settings/impl/settings-page.css'
 
-  import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
-  import ModalActions from '@vue-src/components/common/dialog/ModalActions.vue'
   import BaseCheckbox from '@vue-src/components/common/form/BaseCheckbox.vue'
   import SettingsDetailHeader from '@vue-src/components/settings/impl/SettingsDetailHeader.vue'
   import SettingsRow from '@vue-src/components/settings/impl/SettingsRow.vue'
@@ -59,12 +51,12 @@
   }>()
   const emit = defineEmits<{ back: [] }>()
   const text = computed(() => getAgentCopy(props.locale))
-  const { supportsImage, declaredByCatalog, dirty, saving, save } = useProviderModelCapabilities(
-    props.store,
-    () => props.provider,
-    () => props.model,
-    () => emit('back'),
-  )
+  const { supportsImage, declaredByCatalog, updating, setImageEnabled } =
+    useProviderModelCapabilities(
+      props.store,
+      () => props.provider,
+      () => props.model,
+    )
 </script>
 
 <style scoped>

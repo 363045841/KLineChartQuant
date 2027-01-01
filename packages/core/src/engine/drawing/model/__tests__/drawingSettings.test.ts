@@ -11,7 +11,7 @@ import {
 } from '../impl/drawingSettings.js'
 
 describe('drawing settings schema', () => {
-  it('参数与根字段都进入同一份 schema，不再有隐藏字段', () => {
+  it('参数与根字段都进入同一份 schema', () => {
     const channel = drawingKindSettings('parallel-channel').fields
     const line = drawingKindSettings('trend-line').fields
     expect(channel).toEqual(

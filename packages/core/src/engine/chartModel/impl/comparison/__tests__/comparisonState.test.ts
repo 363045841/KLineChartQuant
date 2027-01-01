@@ -73,19 +73,21 @@ describe('ChartStateKernel comparison selection transaction', () => {
     )
   })
 
-  it('setSymbols no longer writes comparison specs', () => {
+  it('setSymbols keeps existing comparison specs', () => {
     const kernel = createTestChartStateKernel()
+    const comparison = makeSymbolSpec({ symbol: 'CMP', market: 'CN', period: 'D' })
+    kernel.actions.setComparisonSpecs([comparison])
 
     kernel.actions.setSymbols([
       makeSymbolSpec({ symbol: 'MAIN', market: 'CN', period: 'D' }),
-      makeSymbolSpec({ symbol: 'CMP', market: 'CN', period: 'D' }),
+      makeSymbolSpec({ symbol: 'EXTRA', market: 'CN', period: 'D' }),
     ])
 
     expect(kernel.data.readonly.symbols.peek().map((spec) => spec.instrument.symbol)).toEqual([
       'MAIN',
-      'CMP',
+      'EXTRA',
     ])
-    expect(kernel.comparison.readonly.specs.peek()).toEqual([])
+    expect(kernel.comparison.readonly.specs.peek()).toEqual([comparison])
   })
 
   it('keeps the primary viewport and renderer when comparisons are added', () => {

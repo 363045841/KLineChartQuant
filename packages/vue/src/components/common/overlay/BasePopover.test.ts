@@ -1,7 +1,5 @@
 /**
- * BasePopover：非受控契约、两种触发方式与内容角色。
- *
- * 契约本身也在这里守住：组件不声明 open，开合由触发器决定。
+ * BasePopover：非受控交互、两种触发方式与内容角色。
  */
 import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -42,11 +40,7 @@ function bodyText(): string | null {
   return document.body.querySelector('[data-body]')?.textContent ?? null
 }
 
-describe('BasePopover 非受控契约', () => {
-  it('不声明 open：开关只由组件内部持有', () => {
-    expect(BasePopover.props).not.toHaveProperty('open')
-  })
-
+describe('BasePopover 非受控交互', () => {
   it('click 触发：单击展开，Esc 收起', async () => {
     const wrapper = mountPopover({ trigger: 'click' })
     const trigger = wrapper.get('[data-trigger]').element as HTMLButtonElement

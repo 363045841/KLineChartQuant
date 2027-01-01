@@ -132,7 +132,7 @@ describe('snapPointer', () => {
     expect(excluded?.candidate).toBeNull()
   })
 
-  it('全部坐标是 Pane 局部：pane.top 不再参与任何换算', () => {
+  it('全部坐标是 Pane 局部', () => {
     const pane: PaneLayoutInfo = {
       paneId: 'main',
       top: 40,

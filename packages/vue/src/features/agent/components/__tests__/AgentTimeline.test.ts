@@ -157,7 +157,7 @@ describe('AgentTimeline', () => {
     expect(wrapper.emitted('answer')).toEqual([['q-1', { selectedValues: ['b'] }]])
   })
 
-  it('把已回答的提问折叠成一行，不再保留工具行', () => {
+  it('把已回答的提问折叠成一行', () => {
     const wrapper = mountTimeline({
       entries: [
         assistantWithTool(ASK),

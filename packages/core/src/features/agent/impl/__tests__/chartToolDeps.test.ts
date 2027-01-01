@@ -706,7 +706,7 @@ describe('drawing commands', () => {
     )
   })
 
-  it('布局外的图元容器不再可寻址', () => {
+  it('移除不存在的图元返回 NOT_FOUND', () => {
     const { commands } = fixture([drawing('d-1', 'main')])
     expect(commands.list().drawings).toHaveLength(1)
     expect(() => commands.remove('missing')).toThrow(

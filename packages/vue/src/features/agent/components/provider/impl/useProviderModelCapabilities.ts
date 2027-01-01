@@ -1,4 +1,4 @@
-// 模型能力页交互：维护图片输入声明并在保存时写入宿主模型记录。
+// 模型能力页交互：图片输入声明直接写入宿主模型记录，页面只消费快照派生。
 import {
   type ModelInputModality,
   type ProviderModelView,
@@ -8,34 +8,30 @@ import {
 import type { AgentProviderSettingsStore } from '@vue-src/features/agent/browser-agent/provider-settings/types.js'
 import { computed, ref } from 'vue'
 
-/** 管理模型能力表单草稿与保存命令。 */
+/** 管理模型输入模态的即时切换与写入中状态。 */
 export function useProviderModelCapabilities(
   store: AgentProviderSettingsStore,
   provider: () => ProviderView,
   model: () => ProviderModelView,
-  onSaved: () => void,
 ) {
   const declaredByCatalog = computed(() => model().catalogInputModalities !== undefined)
-  const effective = computed(() => resolveModelInputModalities(model()))
-  const supportsImage = ref(effective.value.includes('image'))
-  const saving = ref(false)
-  const dirty = computed(
-    () => !declaredByCatalog.value && supportsImage.value !== effective.value.includes('image'),
-  )
+  const supportsImage = computed(() => resolveModelInputModalities(model()).includes('image'))
+  const updating = ref(false)
 
-  /** 保存模型输入模态；成功后返回上一级页面。 */
-  async function save(): Promise<void> {
-    if (!dirty.value || saving.value) return
-    store.clearError('models')
-    saving.value = true
-    const inputModalities: ModelInputModality[] = supportsImage.value ? ['text', 'image'] : ['text']
+  /**
+   * 切换图片输入声明并立即写入宿主；写入失败时快照不变，勾选状态随派生回退。
+   * @param enabled 是否声明支持图片输入。
+   */
+  async function setImageEnabled(enabled: boolean): Promise<void> {
+    if (declaredByCatalog.value || updating.value) return
+    const inputModalities: readonly ModelInputModality[] = enabled ? ['text', 'image'] : ['text']
+    updating.value = true
     try {
-      const saved = await store.setModelInputModalities(provider().id, model().id, inputModalities)
-      if (saved) onSaved()
+      await store.setModelInputModalities(provider().id, model().id, inputModalities)
     } finally {
-      saving.value = false
+      updating.value = false
     }
   }
 
-  return { supportsImage, declaredByCatalog, dirty, saving, save }
+  return { supportsImage, declaredByCatalog, updating, setImageEnabled }
 }

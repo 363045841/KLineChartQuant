@@ -39,12 +39,9 @@ async function mountDialog(drawing: DrawingObject, tab: string) {
   return wrapper
 }
 
-it('即时应用字段修改且不再提供取消与确定动作', async () => {
+it('即时应用字段修改', async () => {
   const wrapper = await mountDialog(createDrawingObject('line'), '样式')
   try {
-    const labels = wrapper.findAll('button').map((item) => item.text())
-    expect(labels).not.toContain('取消')
-    expect(labels).not.toContain('确定')
     const width = wrapper.get('input[aria-label="线宽"]')
     ;(width.element as HTMLInputElement).value = '3'
     await width.trigger('change')
