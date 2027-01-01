@@ -35,5 +35,6 @@ describe('useMessageEdit', () => {
     expect(saved).toEqual([
       { entryId: 1, content: [{ type: 'text', text: 'updated text' }, CONTENT[1]] },
     ])
+    expect(() => structuredClone(saved[0]!.content)).not.toThrow()
   })
 })

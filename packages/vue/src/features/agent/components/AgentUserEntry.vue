@@ -55,32 +55,20 @@
         <p v-if="editError" class="agent-entry__edit-error" role="alert">{{ editError }}</p>
         <div class="agent-entry__editor-actions">
           <BaseTooltip :content="text.cancel" placement="top">
-            <BaseButton
-              variant="ghost"
-              size="icon-sm"
-              :aria-label="text.cancel"
+            <AgentIconButton
+              :icon="IconX"
+              :label="text.cancel"
               :disabled="editPending"
               @click="cancelEdit"
-            >
-              <IconX aria-hidden="true" />
-            </BaseButton>
+            />
           </BaseTooltip>
           <BaseTooltip :content="text.send" placement="top">
-            <BaseButton
+            <AgentSendButton
               type="submit"
-              size="icon-xs"
-              class="agent-entry__edit-send"
-              :aria-label="text.saveAndSend"
+              :loading="editPending"
+              :label="text.saveAndSend"
               :disabled="!canSaveEdit"
-              :aria-busy="editPending"
-            >
-              <IconLoader2
-                v-if="editPending"
-                class="agent-entry__spinner klc-spin"
-                aria-hidden="true"
-              />
-              <IconArrowUp v-else aria-hidden="true" />
-            </BaseButton>
+            />
           </BaseTooltip>
         </div>
       </form>
@@ -100,32 +88,20 @@
 
     <div v-if="!editing" class="agent-entry__actions">
       <BaseTooltip :content="copyLabel" placement="bottom">
-        <BaseButton
-          variant="ghost"
-          size="icon-sm"
+        <AgentIconButton
+          :icon="copyIcon"
           :data-status="copyStatus"
-          :class="{
-            'agent-entry__copy--copied': copyStatus === 'copied',
-            'agent-entry__copy--failed': copyStatus === 'failed',
-          }"
-          :aria-label="copyLabel"
+          :label="copyLabel"
           @click="copy"
-        >
-          <IconCheck v-if="copyStatus === 'copied'" aria-hidden="true" />
-          <IconAlertTriangle v-else-if="copyStatus === 'failed'" aria-hidden="true" />
-          <IconCopy v-else aria-hidden="true" />
-        </BaseButton>
+        />
       </BaseTooltip>
       <BaseTooltip v-if="canEdit" :content="text.editMessage" placement="bottom">
-        <BaseButton
-          variant="ghost"
-          size="icon-sm"
+        <AgentIconButton
+          :icon="IconPencil"
+          :label="text.editMessage"
           :disabled="actionsDisabled"
-          :aria-label="text.editMessage"
           @click="beginEdit"
-        >
-          <IconPencil aria-hidden="true" />
-        </BaseButton>
+        />
       </BaseTooltip>
     </div>
   </article>
@@ -141,14 +117,14 @@
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
   import {
     IconAlertTriangle,
-    IconArrowUp,
     IconCheck,
     IconCopy,
-    IconLoader2,
     IconPencil,
     IconPlus,
     IconX,
   } from '@vue-src/icons/index.js'
+  import AgentSendButton from './AgentSendButton.vue'
+  import AgentIconButton from './AgentIconButton.vue'
   import { computed, ref } from 'vue'
   import type { EntryRecord, ImageContent } from '../agent-contracts.js'
   import { type AgentLocale, getAgentCopy } from '../agent-copy/index.js'
@@ -239,5 +215,12 @@
       : copyStatus.value === 'failed'
         ? text.value.copyFailed
         : text.value.copyMessage,
+  )
+  const copyIcon = computed(() =>
+    copyStatus.value === 'copied'
+      ? IconCheck
+      : copyStatus.value === 'failed'
+        ? IconAlertTriangle
+        : IconCopy,
   )
 </script>

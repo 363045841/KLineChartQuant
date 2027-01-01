@@ -134,7 +134,9 @@
 
 <style scoped>
   .answer-block__reasoning-text {
+    max-height: 220px;
     margin: 0;
+    overflow-y: auto;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     line-height: 1.5;

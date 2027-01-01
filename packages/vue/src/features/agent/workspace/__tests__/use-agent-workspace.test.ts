@@ -108,6 +108,7 @@ describe('useAgentWorkspace images', () => {
     )
     expect(workspace.draft.value).toBe('')
     expect(workspace.draftImages.value).toEqual([])
+    expect(() => structuredClone(startRun.mock.calls[0]![0])).not.toThrow()
     wrapper.unmount()
   })
 })

@@ -1,5 +1,6 @@
 // 用户消息图片草稿：把选中的文件校验并读成 ImageContent，统一维护数量上限与错误反馈。
-import { ref } from 'vue'
+// ImageContent 是不可变跨边界值，草稿只按整体替换保持响应性，避免深层 Proxy 进入宿主载荷。
+import { ref, shallowRef } from 'vue'
 import { AGENT_MAX_USER_IMAGES, type ImageContent } from '../../agent-contracts.js'
 import { AGENT_IMAGE_MIME_TYPES, type ImageDraftOptions, type ImageDraftState } from '../types.js'
 
@@ -38,7 +39,7 @@ function readImageFile(file: File, mimeType: string): Promise<ImageContent> {
  * @returns 图片草稿状态与修改命令。
  */
 export function useImageDraft(options: ImageDraftOptions): ImageDraftState {
-  const images = ref<ImageContent[]>([])
+  const images = shallowRef<ImageContent[]>([])
   const error = ref('')
 
   /**

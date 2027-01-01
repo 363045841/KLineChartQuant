@@ -120,26 +120,14 @@
           </template>
         </DropMenu>
         <BaseTooltip v-if="running" :content="text.stop" placement="top">
-          <BaseButton
-            class="composer__primary composer__primary--stop"
-            variant="destructive"
-            size="icon-xs"
-            :aria-label="text.stop"
-            @click="emit('stop')"
-          >
-            <IconPlayerStopFilled aria-hidden="true" />
-          </BaseButton>
+          <AgentSendButton action="stop" :label="text.stop" @click="emit('stop')" />
         </BaseTooltip>
         <BaseTooltip v-else :content="text.send" placement="top">
-          <BaseButton
-            class="composer__primary"
-            size="icon-xs"
-            :aria-label="text.send"
+          <AgentSendButton
+            :label="text.send"
             :disabled="(!draft.trim() && images.length === 0) || imagesBlocked"
             @click="emit('send')"
-          >
-            <IconArrowUp aria-hidden="true" />
-          </BaseButton>
+          />
         </BaseTooltip>
       </div>
   </div>
@@ -155,13 +143,8 @@
   import BaseTextarea from '@vue-src/components/common/form/BaseTextarea.vue'
   import DropMenu, { type DropMenuGroup } from '@vue-src/components/common/menu/DropMenu.vue'
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
-  import {
-    IconArrowUp,
-    IconChevronDown,
-    IconPlayerStopFilled,
-    IconPlus,
-    IconX,
-  } from '@vue-src/icons/index.js'
+  import { IconChevronDown, IconPlus, IconX } from '@vue-src/icons/index.js'
+  import AgentSendButton from './AgentSendButton.vue'
   import { computed, ref } from 'vue'
   import type { ImageContent, ProviderSnapshot } from '../agent-contracts.js'
   import { type AgentLocale, getAgentCopy } from '../agent-copy/index.js'
@@ -444,14 +427,5 @@
     font-size: var(--klc-text-12-font-size, 12px);
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  .composer__footer .composer__primary {
-    border-radius: var(--klc-radius-full, 9999px);
-  }
-
-  .composer__input .composer__footer .composer__primary svg {
-    width: var(--klc-space-16, 16px);
-    height: var(--klc-space-16, 16px);
   }
 </style>
