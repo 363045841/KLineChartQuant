@@ -21,17 +21,17 @@
     @created="openProvider"
   />
   <ProviderModelCapabilitiesPage
-    v-else-if="capabilityProvider && capabilityModel"
+    v-else-if="view.kind === 'capabilities'"
     :store="store"
-    :provider="capabilityProvider"
-    :model="capabilityModel"
+    :provider="view.provider"
+    :model="view.model"
     :locale="locale"
     @back="closeModelCapabilities"
   />
   <ProviderDetailPage
-    v-else-if="selectedProvider"
+    v-else-if="view.kind === 'detail'"
     :store="store"
-    :provider="selectedProvider"
+    :provider="view.provider"
     :locale="locale"
     @back="openOverview"
     @model-capabilities="handleModelCapabilities"
@@ -54,9 +54,6 @@
     search,
     visibleProviders,
     disabledProviders,
-    selectedProvider,
-    capabilityProvider,
-    capabilityModel,
     openOverview,
     openCreate,
     openProvider,
@@ -65,9 +62,9 @@
     enableProvider,
   } = useProviderPage(props.store)
 
-  /** 从提供商详情进入所选模型的能力设置页。 */
+  /** 从详情页进入当前提供商下所选模型的能力设置页。 */
   function handleModelCapabilities(model: ProviderModelView): void {
-    const provider = selectedProvider.value
-    if (provider) openModelCapabilities(provider.id, model.id)
+    if (view.value.kind !== 'detail') return
+    openModelCapabilities(view.value.provider.id, model.id)
   }
 </script>

@@ -234,7 +234,7 @@ export interface ProviderAdmin {
   saveConnection(input: ProviderConnectionInput): Promise<ProviderSnapshot>
   /** 读取远端模型目录，用远端返回的模型集合替换 Provider 模型集合，并返回最新快照。 */
   refreshModels(providerId: string): Promise<ProviderSnapshot>
-  /** 更新模型停用黑名单；其他选择偏好保留，由派生层忽略失效引用。 */
+  /** 更新模型停用偏好；其他选择偏好保留，由派生层忽略失效引用。 */
   setModelEnabled(providerId: string, modelId: string, enabled: boolean): Promise<ProviderSnapshot>
   /** 更新模型用户声明的输入模态；目录已声明时拒绝覆盖。 */
   setModelInputModalities(

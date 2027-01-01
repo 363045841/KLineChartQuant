@@ -7,7 +7,13 @@
     ref="button"
     :type="type"
     class="base-button"
-    :class="[`base-button--variant-${variant}`, `base-button--size-${size}`]"
+    :class="[
+      `base-button--variant-${variant}`,
+      `base-button--size-${size}`,
+      `base-button--tone-${tone}`,
+      `base-button--shape-${shape}`,
+      { 'base-button--block': block, 'base-button--wrap': wrap },
+    ]"
     :disabled="disabled"
   >
     <slot />
@@ -30,8 +36,28 @@
         | 'destructive'
         | 'link'
         | 'link-danger'
-      /** ReUI 尺寸：文本档 xs / sm / default / lg，图标档 icon-xs / icon-sm / icon / icon-lg。 */
-      size?: 'default' | 'xs' | 'sm' | 'lg' | 'icon' | 'icon-xs' | 'icon-sm' | 'icon-lg'
+        | 'toggle'
+        | 'toggle-outline'
+      /** ReUI 尺寸：文本档 xs / sm / default / lg / inline，图标档 icon-compact / icon-xs / icon-sm / icon / icon-lg。 */
+      size?:
+        | 'default'
+        | 'xs'
+        | 'sm'
+        | 'lg'
+        | 'inline'
+        | 'icon'
+        | 'icon-compact'
+        | 'icon-xs'
+        | 'icon-sm'
+        | 'icon-lg'
+      /** 语义色：默认跟随 variant；状态反馈只在根节点覆盖前景色。 */
+      tone?: 'default' | 'success' | 'danger'
+      /** 外形：默认圆角、胶囊、圆形或直角。 */
+      shape?: 'default' | 'pill' | 'circle' | 'square'
+      /** 是否撑满剩余宽度并左对齐，用于列表行选择。 */
+      block?: boolean
+      /** 是否允许文本换行并自适应高度，用于多行提示按钮。 */
+      wrap?: boolean
       /** 禁用态。 */
       disabled?: boolean
     }>(),
@@ -39,6 +65,10 @@
       type: 'button',
       variant: 'default',
       size: 'default',
+      tone: 'default',
+      shape: 'default',
+      block: false,
+      wrap: false,
       disabled: false,
     },
   )
@@ -208,10 +238,63 @@
       color-mix(in srgb, var(--klc-color-ui-danger) 20%, transparent);
   }
 
+  /* 切换档：无边框、弱化字色，aria-pressed 表达选中态。 */
+  .base-button--variant-toggle {
+    --_base-button-bg: transparent;
+    --_base-button-fg: var(--klc-color-ui-muted);
+    --_base-button-hover-bg: var(--klc-color-ui-hover);
+    --_base-button-hover-fg: var(--klc-color-ui-text);
+    --_base-button-border-color: transparent;
+  }
+
+  .base-button--variant-toggle-outline {
+    --_base-button-bg: transparent;
+    --_base-button-fg: var(--klc-color-ui-text);
+    --_base-button-hover-bg: var(--klc-color-ui-hover);
+    --_base-button-hover-fg: var(--klc-color-ui-text);
+    --_base-button-border-color: var(--klc-color-ui-border);
+  }
+
+  .base-button--variant-toggle[aria-pressed='true'],
+  .base-button--variant-toggle-outline[aria-pressed='true'] {
+    --_base-button-bg: var(--klc-color-ui-selected);
+    --_base-button-fg: var(--klc-color-ui-text);
+    --_base-button-hover-bg: var(--klc-color-ui-selected);
+    --_base-button-hover-fg: var(--klc-color-ui-text);
+  }
+
+  .base-button--tone-success {
+    --_base-button-fg: var(--klc-color-ui-success);
+    --_base-button-hover-fg: var(--klc-color-ui-success);
+  }
+
+  .base-button--tone-danger {
+    --_base-button-fg: var(--klc-color-ui-danger-text);
+    --_base-button-hover-fg: var(--klc-color-ui-danger-text);
+  }
+
+  .base-button--shape-pill,
+  .base-button--shape-circle {
+    border-radius: var(--klc-radius-full);
+  }
+
+  .base-button--shape-square {
+    border-radius: 0;
+  }
+
+  .base-button--block {
+    flex: 1 1 auto;
+    width: 100%;
+    justify-content: flex-start;
+    text-align: left;
+  }
+
   /* 展开态沿用 hover 底色，避免展开后颜色回弹。 */
   .base-button--variant-secondary[aria-expanded='true'],
   .base-button--variant-outline[aria-expanded='true'],
-  .base-button--variant-ghost[aria-expanded='true'] {
+  .base-button--variant-ghost[aria-expanded='true'],
+  .base-button--variant-toggle[aria-expanded='true'],
+  .base-button--variant-toggle-outline[aria-expanded='true'] {
     background-color: var(--_base-button-hover-bg);
     color: var(--_base-button-hover-fg);
   }
@@ -271,13 +354,35 @@
     line-height: var(--klc-text-14-line-height);
   }
 
-  /* 图标档尺寸：ReUI icon-xs=24px / icon-sm=32px / icon=36px / icon-lg=40px；图标默认 16px，icon-xs 12px。 */
+  /* 行内文字链接：尺寸与字体跟随所在正文，用于句子中嵌入的动作。 */
+  .base-button--size-inline {
+    height: auto;
+    gap: var(--klc-space-4);
+    padding: 0;
+    font: inherit;
+    vertical-align: baseline;
+    --_base-button-icon-size: 1em;
+  }
+
+  /* 链接档始终按文字动作处理，不保留按钮横向留白。 */
+  .base-button--variant-link,
+  .base-button--variant-link-danger {
+    padding-inline: 0;
+  }
+
+  /* 图标档尺寸：icon-compact=24px/16px，icon-xs=24px/12px，icon-sm=32px/16px，icon=36px/16px，icon-lg=40px/16px。 */
+  .base-button--size-icon-compact,
   .base-button--size-icon-xs,
   .base-button--size-icon-sm,
   .base-button--size-icon,
   .base-button--size-icon-lg {
     padding-inline: 0;
     gap: 0;
+  }
+
+  .base-button--size-icon-compact {
+    width: var(--klc-space-24);
+    height: var(--klc-space-24);
   }
 
   .base-button--size-icon-xs {
@@ -299,5 +404,13 @@
   .base-button--size-icon-lg {
     width: var(--klc-space-40);
     height: var(--klc-space-40);
+  }
+
+  /* 多行文本按钮覆盖固定高度，保留共享字号与圆角。 */
+  .base-button--wrap {
+    height: auto;
+    padding-block: var(--klc-space-4);
+    white-space: normal;
+    text-align: center;
   }
 </style>

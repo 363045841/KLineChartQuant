@@ -76,7 +76,11 @@ function setupAgentProviderSettingsStore() {
     const nextStates: Record<string, ProviderCatalogState> = {}
     for (const [providerId, state] of Object.entries(catalogStates.value)) {
       const provider = next.providers.find((item) => item.id === providerId)
-      if (!provider || provider.disabled || state.connectionRevision !== provider.connectionRevision)
+      if (
+        !provider ||
+        provider.disabled ||
+        state.connectionRevision !== provider.connectionRevision
+      )
         continue
       nextStates[providerId] = state
     }
@@ -105,11 +109,26 @@ function setupAgentProviderSettingsStore() {
     await write('snapshot', (api) => api.snapshot())
   }
 
+  /** 判断一次异步目录结果是否仍对应当前 Provider 状态；这是目录缓存落定的唯一有效性边界。 */
+  function isCurrentCatalogRun(
+    providerId: string,
+    connectionRevision: number,
+    request: number,
+  ): boolean {
+    if (catalogRequests.get(providerId) !== request) return false
+    const provider = snapshot.value?.providers.find((item) => item.id === providerId)
+    return Boolean(
+      provider?.connection &&
+        !provider.disabled &&
+        provider.connectionRevision === connectionRevision,
+    )
+  }
+
   /** 刷新单个提供商的模型目录，用返回快照同步全部模型并记录目录状态。 */
   async function loadProviderModels(providerId: string): Promise<void> {
     if (!admin) return
     const provider = snapshot.value?.providers.find((item) => item.id === providerId)
-    if (!provider?.connection) return
+    if (!provider?.connection || provider.disabled) return
     const revision = provider.connectionRevision
     const request = (catalogRequests.get(providerId) ?? 0) + 1
     catalogRequests.set(providerId, request)
@@ -117,14 +136,11 @@ function setupAgentProviderSettingsStore() {
     try {
       const next = await admin.refreshModels(providerId)
       if (catalogRequests.get(providerId) !== request) return
-      const latest = snapshot.value?.providers.find((item) => item.id === providerId)
-      if (!latest || latest.connectionRevision !== revision) return
       applySnapshot(next)
+      if (!isCurrentCatalogRun(providerId, revision, request)) return
       setCatalogState(providerId, { phase: 'ready', connectionRevision: revision })
     } catch (caught) {
-      if (catalogRequests.get(providerId) !== request) return
-      const latest = snapshot.value?.providers.find((item) => item.id === providerId)
-      if (!latest || latest.connectionRevision !== revision) return
+      if (!isCurrentCatalogRun(providerId, revision, request)) return
       setCatalogState(providerId, {
         phase: 'error',
         connectionRevision: revision,
@@ -150,7 +166,7 @@ function setupAgentProviderSettingsStore() {
     await loadProviderModels(providerId)
   }
 
-  /** 更新模型停用黑名单。 */
+  /** 更新模型停用偏好；不清理或改写其他选择状态。 */
   async function setModelEnabled(
     providerId: string,
     modelId: string,
@@ -208,9 +224,7 @@ function setupAgentProviderSettingsStore() {
   async function setProviderEnabled(providerId: string, enabled: boolean): Promise<boolean> {
     providerBusy.value = true
     try {
-      return Boolean(
-        await write('provider', (api) => api.setProviderEnabled(providerId, enabled)),
-      )
+      return Boolean(await write('provider', (api) => api.setProviderEnabled(providerId, enabled)))
     } finally {
       providerBusy.value = false
     }

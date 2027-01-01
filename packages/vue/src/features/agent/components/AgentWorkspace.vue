@@ -36,7 +36,7 @@
         :can-attach-images="canAttachImages"
         :actions-disabled="isRunning"
         :floating-context="contextItems.length > 0"
-        @prompt="draft = $event"
+        @prompt="setDraftPrompt"
         @answer="answerQuestion"
         @cancel="cancelQuestion"
         @retry="retry"
@@ -55,16 +55,16 @@
           :locale="locale"
         />
         <AgentComposer
-          v-model:draft="draft"
-          :images="draftImages"
+          :parts="draftParts"
           :can-attach-images="canAttachImages"
           :image-error="imageError"
           :running="isRunning"
           :mode="mode"
           :snapshot="providerSettings.snapshot"
           :locale="locale"
+          @update-text="updateDraftText"
           @add-images="addImages"
-          @remove-image="removeImage"
+          @remove-part="removeDraftPart"
           @send="send"
           @stop="stop"
           @mode-change="setMode"
@@ -182,12 +182,13 @@
     state,
     availability,
     contextItems,
-    draft,
-    draftImages,
+    draftParts,
     imageError,
     canAttachImages,
+    updateDraftText,
+    setDraftPrompt,
     addImages,
-    removeImage,
+    removeDraftPart,
     providerSettings,
     locale,
     collapseReasoning,

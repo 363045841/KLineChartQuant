@@ -1,6 +1,9 @@
 // Provider 模型列表投影：唯一模型源是本机快照，行只携带启停状态。
-import { isModelEnabled } from '@vue-src/features/agent/agent-contracts.js'
-import type { ProviderModelView, ProviderView } from '@vue-src/features/agent/agent-contracts.js'
+import {
+  isModelEnabled,
+  type ProviderModelView,
+  type ProviderView,
+} from '@vue-src/features/agent/agent-contracts.js'
 import { computed, ref } from 'vue'
 
 interface ProviderModelListRow {

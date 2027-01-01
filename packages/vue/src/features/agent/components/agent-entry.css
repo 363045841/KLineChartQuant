@@ -1,4 +1,4 @@
-/* 时间线条目共享样式：消息容器、操作按钮与编辑输入。 */
+/* 时间线条目共享样式：消息容器、操作栏与编辑表单布局。 */
 
 /* 条目与折叠行共用布局变量：历史消息和运行中的实时块都能继承到同一列。 */
 .agent-entry,
@@ -78,67 +78,22 @@
   overflow-wrap: anywhere;
 }
 
-.agent-entry__images {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(96px, 160px));
-  gap: var(--klc-space-8, 8px);
-}
-
-.agent-entry__image-item {
-  position: relative;
-  min-width: 0;
-}
-
-.agent-entry__image {
-  display: block;
-  width: 100%;
-  height: auto;
-  border: 1px solid var(--klc-color-ui-border);
-  border-radius: var(--klc-radius-xs);
-  object-fit: cover;
-}
-
-.agent-entry__image-remove {
-  position: absolute;
-  top: var(--klc-space-4, 4px);
-  right: var(--klc-space-4, 4px);
-}
-
-.agent-entry__edit-attachments {
-  display: grid;
-  gap: var(--klc-space-8, 8px);
-  justify-items: start;
-}
-
-.agent-entry__file-input {
-  display: none;
-}
-
-.agent-entry__content {
-  margin: 0;
-  white-space: pre-wrap;
-}
-
 .agent-entry__editor {
   display: grid;
   gap: var(--klc-space-8);
   min-width: 240px;
 }
 
-.agent-entry__edit-input {
-  width: 100%;
-}
-
-.agent-entry__edit-error {
-  margin: 0;
-  color: var(--klc-color-ui-danger-text);
-  font-size: var(--klc-text-12-font-size, 12px);
-}
-
 .agent-entry__editor-actions {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
+  gap: calc(var(--klc-space-4) + var(--klc-space-2));
+}
+
+.agent-entry__editor-submit {
+  display: flex;
+  align-items: center;
   gap: calc(var(--klc-space-4) + var(--klc-space-2));
 }
 
@@ -153,19 +108,4 @@
 
 .agent-entry--user .agent-entry__actions {
   justify-content: flex-end;
-}
-
-/* 复制反馈把成功/失败色直接落在图标上，不依赖按钮 hover 状态变量。 */
-.agent-entry .agent-entry__actions [data-status='copied'] svg {
-  color: var(--klc-color-ui-success);
-}
-
-.agent-entry .agent-entry__actions [data-status='failed'] svg {
-  color: var(--klc-color-ui-danger-text);
-}
-
-.agent-entry .agent-entry__edit-attachments .agent-entry__add-image {
-  width: 100%;
-  height: 100%;
-  border-radius: var(--klc-radius-xs);
 }

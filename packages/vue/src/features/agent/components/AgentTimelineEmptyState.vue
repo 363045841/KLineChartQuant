@@ -10,6 +10,8 @@
         class="empty-state__prompt"
         variant="outline"
         size="sm"
+        shape="pill"
+        wrap
         @click="emit('prompt', prompt)"
       >
         <span>{{ prompt }}</span>
@@ -69,16 +71,8 @@
     align-items: center;
     gap: var(--klc-space-8, 8px);
   }
-  .empty-state .empty-state__prompt {
-    height: auto;
-    min-height: 36px;
+  .empty-state__prompt {
     max-width: 100%;
-    padding: var(--klc-space-8, 8px) var(--klc-space-12, 12px);
-    gap: var(--klc-space-8, 8px);
-    border-radius: var(--klc-radius-full, 9999px);
-    font-size: var(--klc-text-12-font-size, 12px);
-    line-height: var(--klc-text-12-line-height, 16px);
-    text-align: center;
   }
   .empty-state__prompts span {
     min-width: 0;

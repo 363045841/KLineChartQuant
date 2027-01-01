@@ -12,8 +12,21 @@ const BUTTON_VARIANTS = [
   'destructive',
   'link',
   'link-danger',
+  'toggle',
+  'toggle-outline',
 ] as const
-const BUTTON_SIZES = ['default', 'xs', 'sm', 'lg', 'icon', 'icon-xs', 'icon-sm', 'icon-lg'] as const
+const BUTTON_SIZES = [
+  'default',
+  'xs',
+  'sm',
+  'lg',
+  'inline',
+  'icon',
+  'icon-compact',
+  'icon-xs',
+  'icon-sm',
+  'icon-lg',
+] as const
 const TOGGLE_VARIANTS = ['default', 'outline'] as const
 const TOGGLE_SIZES = ['default', 'sm', 'icon-xs', 'icon-sm', 'icon', 'icon-lg'] as const
 

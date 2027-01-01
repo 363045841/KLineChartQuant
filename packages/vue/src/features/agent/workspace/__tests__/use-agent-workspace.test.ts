@@ -94,7 +94,7 @@ describe('useAgentWorkspace images', () => {
     await flushPromises()
     expect(workspace.canAttachImages.value).toBe(true)
 
-    workspace.draft.value = 'inspect this screenshot'
+    workspace.updateDraftText(0, 'inspect this screenshot')
     await workspace.addImages([new File(['image'], 'chart.png', { type: 'image/png' })])
     await workspace.send()
 
@@ -106,8 +106,8 @@ describe('useAgentWorkspace images', () => {
         ],
       }),
     )
-    expect(workspace.draft.value).toBe('')
-    expect(workspace.draftImages.value).toEqual([])
+    expect(workspace.draftParts.value).toEqual([{ type: 'text', text: '' }])
+    expect(workspace.draftContent.value).toEqual([])
     expect(() => structuredClone(startRun.mock.calls[0]![0])).not.toThrow()
     wrapper.unmount()
   })

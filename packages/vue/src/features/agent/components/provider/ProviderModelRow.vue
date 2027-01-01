@@ -17,35 +17,25 @@
       >
         <IconBrain aria-hidden="true" />
       </BaseChip>
-      <BaseChip icon-only>
-        <BaseButton
-          class="provider-model__icon-button"
-          variant="ghost"
-          size="icon-xs"
-          :aria-label="text.modelCapabilities"
-          :title="text.modelCapabilities"
-          @click="emit('configure')"
-        >
-          <IconSettings aria-hidden="true" />
-        </BaseButton>
-      </BaseChip>
-      <BaseChip
+      <BaseChipButton
+        icon-only
+        :aria-label="text.modelCapabilities"
+        :title="text.modelCapabilities"
+        @click="emit('configure')"
+      >
+        <IconSettings aria-hidden="true" />
+      </BaseChipButton>
+      <BaseChipButton
         icon-only
         class="provider-model__visibility"
         :class="{ 'is-hidden': !enabled }"
+        :aria-label="enabled ? text.disableModel : text.enableModel"
+        :title="enabled ? text.disableModel : text.enableModel"
+        @click="emit('toggle', !enabled)"
       >
-        <BaseButton
-          class="provider-model__icon-button"
-          variant="ghost"
-          size="icon-xs"
-          :aria-label="enabled ? text.disableModel : text.enableModel"
-          :title="enabled ? text.disableModel : text.enableModel"
-          @click="emit('toggle', !enabled)"
-        >
-          <IconEyeOff v-if="!enabled" aria-hidden="true" />
-          <IconEye v-else aria-hidden="true" />
-        </BaseButton>
-      </BaseChip>
+        <IconEyeOff v-if="!enabled" aria-hidden="true" />
+        <IconEye v-else aria-hidden="true" />
+      </BaseChipButton>
     </span>
   </li>
 </template>
@@ -54,7 +44,7 @@
   import '@vue-src/components/settings/impl/settings-list.css'
 
   import BaseChip from '@vue-src/components/common/BaseChip.vue'
-  import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
+  import BaseChipButton from '@vue-src/components/common/button/BaseChipButton.vue'
   import type { ProviderModelView } from '@vue-src/features/agent/agent-contracts.js'
   import { type AgentLocale, getAgentCopy } from '@vue-src/features/agent/agent-copy/index.js'
   import { IconBrain, IconEye, IconEyeOff, IconSettings } from '@vue-src/icons/index.js'
@@ -77,11 +67,5 @@
 <style scoped>
   .provider-model__visibility.is-hidden {
     opacity: 0.55;
-  }
-
-  .settings-list__details .provider-model__icon-button {
-    width: var(--klc-space-16);
-    height: var(--klc-space-16);
-    border-radius: var(--klc-radius-xs);
   }
 </style>

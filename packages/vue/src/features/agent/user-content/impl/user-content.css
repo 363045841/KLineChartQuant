@@ -1,0 +1,55 @@
+/* 用户消息内容共享样式：展示与编辑共用同一套有序 part 布局，不按文本/图片重建顺序。 */
+.agent-user-content {
+  display: grid;
+  gap: var(--klc-space-8, 8px);
+  min-width: 0;
+}
+
+.agent-user-content__text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.agent-user-content__images {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 160px));
+  gap: var(--klc-space-8, 8px);
+}
+
+.agent-user-content__image-item {
+  position: relative;
+  min-width: 0;
+}
+
+.agent-user-content__image {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--klc-color-ui-border);
+  border-radius: var(--klc-radius-xs);
+  object-fit: cover;
+}
+
+.agent-user-content__remove {
+  position: absolute;
+  top: var(--klc-space-4, 4px);
+  right: var(--klc-space-4, 4px);
+}
+
+.agent-user-content__error {
+  margin: 0;
+  color: var(--klc-color-ui-danger-text);
+  font-size: var(--klc-text-12-font-size, 12px);
+}
+
+.agent-content-editor {
+  display: grid;
+  gap: var(--klc-space-8, 8px);
+  min-width: 0;
+}
+
+.agent-content-editor__text {
+  min-width: 0;
+}

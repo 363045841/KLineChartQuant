@@ -20,6 +20,7 @@
           class="timeline__more"
           variant="outline"
           size="xs"
+          shape="pill"
           @click="emit('loadEarlier')"
         >
           {{ text.loadEarlier }}
@@ -29,6 +30,7 @@
           class="timeline__more"
           variant="outline"
           size="xs"
+          shape="pill"
           @click="emit('fillGap', item.after, item.upTo)"
         >
           {{ text.fillGap }}
@@ -273,10 +275,7 @@
     margin-top: 0;
   }
 
-  .timeline .timeline__more {
+  .timeline__more {
     justify-self: center;
-    height: auto;
-    padding: var(--klc-space-4, 4px) var(--klc-space-12, 12px);
-    border-radius: var(--klc-radius-full, 9999px);
   }
 </style>

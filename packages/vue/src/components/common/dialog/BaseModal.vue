@@ -480,8 +480,6 @@
   }
 
   .base-header-right {
-    /* 槽位图标按钮与关闭按钮共用尺寸，减少按钮内部留白造成的视觉间距。 */
-    --base-modal-header-action-size: var(--klc-space-24, 24px);
     display: flex;
     grid-column: 3;
     grid-row: 1;

@@ -64,9 +64,5 @@
   }
   .agent-unavailable__retry {
     margin-top: var(--klc-space-4, 4px);
-    height: 30px;
-    padding-inline: var(--klc-space-12, 12px);
-    font-size: var(--klc-text-12-font-size, 12px);
-    line-height: var(--klc-text-12-line-height, 16px);
   }
 </style>

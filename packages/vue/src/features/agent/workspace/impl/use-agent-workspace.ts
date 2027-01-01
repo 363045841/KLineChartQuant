@@ -16,7 +16,8 @@ import {
 } from '../../agent-contracts.js'
 import { getAgentCopy } from '../../agent-copy/index.js'
 import { toAgentErrorView } from '../../agent-error-view.js'
-import { useImageDraft } from '../../image-draft/impl/useImageDraft.js'
+import { useUserContentDraft } from '../../user-content/impl/use-user-content-draft.js'
+import { imagePartsOf } from '../../user-content/impl/user-content.js'
 import type { AgentWorkspaceAvailability } from '../types.js'
 import { isRunActive, readLiveAnswer, readLiveTools, readRunFailure } from './agent-live.js'
 import { useAgentSettings } from './useAgentSettings.js'
@@ -39,22 +40,20 @@ export function useAgentWorkspace(
   const availability = ref<AgentWorkspaceAvailability>({ status: 'initializing' })
   // UI 与模型请求共享 Bridge 从 Core 投影的同一份上下文项。
   const contextItems = shallowRef<ReadonlyArray<AgentContextItem>>(client.getContextItems())
-  const draft = ref('')
   const submitting = ref(false)
   const { mode, collapseReasoning, locale, provider: providerSettings } = settings
   const canAttachImages = computed(() => {
     const snapshot = providerSettings.snapshot
     const resolved = resolveModelPreference(snapshot?.providers ?? [], snapshot?.selectedModel)
-    return resolved
-      ? resolveModelInputModalities(resolved.model).includes('image')
-      : false
+    return resolved ? resolveModelInputModalities(resolved.model).includes('image') : false
   })
-  const imageDraft = useImageDraft({
+  const contentDraft = useUserContentDraft({
     copy: () => getAgentCopy(locale.value),
     canAttach: () => canAttachImages.value,
   })
-  const draftImages = imageDraft.images
-  const imageError = imageDraft.error
+  const draftParts = contentDraft.parts
+  const draftContent = contentDraft.content
+  const imageError = contentDraft.error
   settings.bind(client)
   let unsubscribe: (() => void) | undefined
   let unsubscribeContextItems: (() => void) | undefined
@@ -184,11 +183,33 @@ export function useAgentWorkspace(
     state.value = { ...createWorkspaceState(), sessions }
   }
 
+  /** 用建议提示词替换草稿文本，保留已附加的图片 part。 */
+  function setDraftPrompt(text: string): void {
+    const next: AgentUserContent = [{ type: 'text', text }, ...imagePartsOf(draftParts.value)]
+    contentDraft.replace(next)
+  }
+
+  /** 更新草稿中的指定文本 part。 */
+  function updateDraftText(partIndex: number, text: string): void {
+    contentDraft.updateText(partIndex, text)
+  }
+
+  /** 读取并追加图片 part；校验与错误反馈由共享内容草稿负责。 */
+  async function addImages(files: readonly File[]): Promise<void> {
+    await contentDraft.addFiles(files)
+  }
+
+  /** 移除草稿中的图片 part。 */
+  function removeDraftPart(partIndex: number): void {
+    contentDraft.removePart(partIndex)
+  }
+
   async function send(): Promise<void> {
-    const text = draft.value.trim()
-    const images = draftImages.value
-    if ((!text && images.length === 0) || isRunning.value) return
-    if (images.length > 0 && !canAttachImages.value) return
+    const content = draftContent.value
+    if (content.length === 0 || isRunning.value) return
+    if (imagePartsOf(content).length > 0 && !canAttachImages.value) {
+      return
+    }
     if (!providerReady.value) {
       configure?.()
       return
@@ -199,12 +220,7 @@ export function useAgentWorkspace(
       sessionId = session.id
       await openSession(sessionId)
     }
-    const content: AgentUserContent = [
-      ...(text ? [{ type: 'text' as const, text }] : []),
-      ...images,
-    ]
-    draft.value = ''
-    imageDraft.clear()
+    contentDraft.clear()
     await submitRun(() => client.startRun({ sessionId, content, mode: mode.value }))
   }
 
@@ -302,12 +318,14 @@ export function useAgentWorkspace(
     state,
     availability,
     contextItems,
-    draft,
-    draftImages,
+    draftParts,
+    draftContent,
     imageError,
     canAttachImages,
-    addImages: imageDraft.addFiles,
-    removeImage: imageDraft.remove,
+    updateDraftText,
+    setDraftPrompt,
+    addImages,
+    removeDraftPart,
     mode,
     providerSettings,
     locale,

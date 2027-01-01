@@ -163,7 +163,7 @@ export function providerSettingsDocument(
   } = {},
 ): unknown {
   return {
-    version: 11,
+    version: 10,
     revision: 1,
     titleModelPreference: { kind: 'session' },
     disabledTools: [],
@@ -199,8 +199,6 @@ export function providerSettingsDocument(
         disabledModelIds: [],
       },
     ],
-    ...(overrides.selectedModel === undefined
-      ? {}
-      : { modelPreference: overrides.selectedModel }),
+    ...(overrides.selectedModel === undefined ? {} : { modelPreference: overrides.selectedModel }),
   }
 }

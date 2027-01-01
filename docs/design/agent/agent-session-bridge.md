@@ -30,7 +30,7 @@ Workspace 事件当前只有五类：`session.changed`、`session.closed`、`ses
 | --- | --- |
 | `KqSessionDoc`（标题状态、最近活动时间） | Pi 不维护会话目录元数据；文档 fork 语义 `current` 让分支继承标题；自动标题生成见 [会话标题](./agent-session-title.md) |
 | `AgentSessionService.startRun/cancel/retry/edit` | 把用户动作映射到官方 `submit`、`abort`、`fork`；用户内容在提交前完成图片适配 |
-| 图片草稿与模型能力页 | 输入框与消息编辑共用图片文件校验、数量上限与预览；模型能力页显式声明输入模态，勾选即时写回宿主，避免依赖 Provider 目录猜测 |
+| 用户内容草稿与模型能力页 | 输入框与消息编辑共用有序内容 part 模型、图片文件校验、数量上限与展示/编辑组件；模型能力页显式声明输入模态，勾选即时写回宿主，避免依赖 Provider 目录猜测 |
 | 运行计划工厂（模型、工具、系统提示词、运行模式） | 宿主必须提供图表工具、Provider 凭据、上下文注入与当前模式 section |
 | 提问路由与卡片生命周期 | `ask_user` 的等待由 Pi 原生 park 承担，宿主只把提问路由到发起页并在取消时撤销卡片 |
 

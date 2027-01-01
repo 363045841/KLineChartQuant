@@ -23,7 +23,7 @@
     <slot />
   </div>
   <div v-if="activeTabId && identity === 'builtin'" class="script-workspace__readonly">
-    内置{{ kind === 'library' ? '库' : '脚本' }}只读<template v-if="kind !== 'library'">，请<BaseButton size="xs" variant="link" class="script-workspace__readonly-link" @click="emit('create-copy')">创建副本</BaseButton>后编辑</template>
+    内置{{ kind === 'library' ? '库' : '脚本' }}只读<template v-if="kind !== 'library'">，请<BaseButton size="inline" variant="link" class="script-workspace__readonly-link" @click="emit('create-copy')">创建副本</BaseButton>后编辑</template>
   </div>
 </template>
 
@@ -200,12 +200,7 @@
     font-size: var(--klc-text-label-12-font-size, 12px);
   }
 
-  /* 创建副本是行内链接：保持 ReUI link 档位的颜色与下划线，只收回行内控件占位以融入句子。 */
-  .script-workspace__readonly .script-workspace__readonly-link {
-    height: auto;
-    padding: 0;
-    font: inherit;
-    vertical-align: baseline;
+  .script-workspace__readonly-link {
     margin: 0 var(--klc-space-4);
   }
 </style>

@@ -68,7 +68,7 @@ describe('AgentProviderSettingsStore', () => {
     await pair.dispose()
   })
 
-  it('selects from the default model set and toggles the disabled blacklist', async () => {
+  it('selects from the default model set and toggles model disable preferences', async () => {
     const pair = await createHostClient({
       initialSettings: providerSettingsDocument(),
       fetch: catalogFetch(),
@@ -223,6 +223,45 @@ describe('AgentProviderSettingsStore', () => {
     if (state?.phase === 'ready') {
       expect(state.connectionRevision).toBe(provider?.connectionRevision)
     }
+    await pair.dispose()
+  })
+
+  it('drops a catalog refresh that finishes after the provider is disabled', async () => {
+    let releaseFetch: (() => void) | undefined
+    const fetchGate = new Promise<void>((resolve) => {
+      releaseFetch = resolve
+    })
+    const fetch = vi.fn<typeof globalThis.fetch>(async (input) => {
+      if (String(input).endsWith('/models')) {
+        await fetchGate
+        return new Response(
+          JSON.stringify({ object: 'list', data: [{ id: 'fast', name: 'Fast' }] }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        )
+      }
+      return new Response('', { status: 404 })
+    })
+    const pair = await createHostClient({
+      initialSettings: providerSettingsDocument(),
+      fetch,
+    })
+    const store = useAgentProviderSettingsStore()
+    store.bindAdmin(pair.client)
+    await store.load()
+    const providerId = store.providers[0]?.id
+    if (!providerId) throw new Error('missing provider')
+
+    const refreshing = store.refreshModels(providerId)
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1))
+    await expect(store.setProviderEnabled(providerId, false)).resolves.toBe(true)
+    releaseFetch?.()
+    await refreshing
+
+    expect(store.catalogStates[providerId]).toBeUndefined()
+    await expect(store.setProviderEnabled(providerId, true)).resolves.toBe(true)
+    await store.loadModels()
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(store.catalogStates[providerId]?.phase).toBe('ready')
     await pair.dispose()
   })
 

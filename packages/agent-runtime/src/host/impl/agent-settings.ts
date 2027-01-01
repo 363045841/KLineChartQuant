@@ -10,6 +10,7 @@ import type { ModelInputModality } from '@earendil-works/pi-ai'
 import { AgentRuntimeError } from '../../contracts/errors.js'
 import {
   DEFAULT_PROVIDER_MAX_OUTPUT_TOKENS,
+  isModelEnabled,
   PROVIDER_API_PROTOCOLS,
   PROVIDER_INPUT_MODALITIES,
   PROVIDER_REASONING_EFFORTS,
@@ -18,13 +19,15 @@ import {
   type ProviderModelView,
   type ProviderReasoningEffort,
   type ProviderSnapshot,
-  type TitleModelSelection,
-  isModelEnabled,
   resolveModelInputModalities,
   resolveModelPreference,
   resolveTitleModelPreference,
+  type TitleModelSelection,
 } from '../../contracts/provider.js'
-import { type WebSearchProviderSnapshot, type WebSearchSelection } from '../../contracts/web-search.js'
+import {
+  type WebSearchProviderSnapshot,
+  type WebSearchSelection,
+} from '../../contracts/web-search.js'
 import type { OpenAiCompatibleProviderSettings } from '../../provider-openai-compatible/types.js'
 import type { WebSearchCredential, WebSearchRuntimeSettings } from '../../search/types.js'
 import { findWebSearchProvider, WEB_SEARCH_PROVIDERS } from '../../search/web-search-providers.js'
@@ -36,8 +39,8 @@ import type {
   AgentSettingsStorage,
 } from '../settings.js'
 
-/** 当前设置文档版本；只接受当前版本与 v1/v2 → v3 → v8 → v9 → v10 → v11、v7 → v8 → v9 → v10 → v11 迁移链，结构变化时递增。 */
-const AGENT_SETTINGS_VERSION = 11
+/** 当前设置文档版本；只接受当前版本与 v1/v2 → v3 → v8 → v9 → v10、v7 → v8 → v9 → v10 迁移链，结构变化时递增。 */
+const AGENT_SETTINGS_VERSION = 10
 
 /** 新装用户的空文档。 */
 export function createEmptyAgentSettingsDocument(): AgentSettingsDocument {
@@ -285,10 +288,7 @@ function parseProvider(value: unknown, index: number): AgentProvider {
     connectionRevision: requireCount(value.connectionRevision, `${field}.connectionRevision`),
     disabled: value.disabled,
     models,
-    disabledModelIds: parseDisabledModelIds(
-      value.disabledModelIds,
-      `${field}.disabledModelIds`,
-    ),
+    disabledModelIds: parseDisabledModelIds(value.disabledModelIds, `${field}.disabledModelIds`),
     ...(value.connection === undefined
       ? {}
       : { connection: parseConnection(value.connection, `${field}.connection`) }),
@@ -569,40 +569,21 @@ function migrateV8Document(value: Record<string, unknown>): Record<string, unkno
 }
 
 /**
- * 把 v9 文档升级为 v10 结构；模型输入模态的旧语义由后续 v10 迁移按目录/覆盖处理。
+ * 把 v9 文档升级为 v10：补 Provider 停用标记，并把全局选择字段重命名为偏好。
  *
  * @param value v9 文档对象
  * @returns v10 结构的待校验文档
  */
 function migrateV9Document(value: Record<string, unknown>): Record<string, unknown> {
-  return { ...value, version: 10 }
-}
-
-/**
- * 把 v10 文档升级为 v11：补 Provider 停用标记，拆分输入模态来源，重命名选择字段为偏好。
- *
- * @param value v10 文档对象
- * @returns v11 结构的待校验文档
- */
-function migrateV10Document(value: Record<string, unknown>): Record<string, unknown> {
   const providers = requireArray(value.providers, 'providers').map((entry, index) => {
     const field = `providers[${index}]`
     if (!isRecord(entry)) throw invalid(`Agent settings field "${field}" must be an object.`)
-    const models = requireArray(entry.models, `${field}.models`).map((model, modelIndex) => {
-      const modelField = `${field}.models[${modelIndex}]`
-      if (!isRecord(model)) throw invalid(`Agent settings field "${modelField}" must be an object.`)
-      const { inputModalities, ...rest } = model
-      if (inputModalities === undefined) return rest
-      const declared = requireArray(inputModalities, `${modelField}.inputModalities`)
-      // 旧文档无法区分目录声明与用户声明；只有包含图片的历史能力需要保留为覆盖偏好。
-      return declared.includes('image') ? { ...rest, inputModalityOverride: declared } : rest
-    })
-    return { ...entry, disabled: false, models }
+    return { ...entry, disabled: false }
   })
   const selectedModel = value.selectedModel
   return {
     ...value,
-    version: 11,
+    version: 10,
     providers,
     ...(selectedModel === undefined ? {} : { modelPreference: selectedModel }),
     titleModelPreference: value.titleModel,
@@ -610,7 +591,7 @@ function migrateV10Document(value: Record<string, unknown>): Record<string, unkn
 }
 
 /**
- * 解析设置文档；支持当前版本与 v1/v2 → v3 → v8 → v9 → v10 → v11、v7 → v8 → v9 → v10 → v11 迁移链，其余版本或非法字段直接失败。
+ * 解析设置文档；支持当前版本与 v1/v2 → v3 → v8 → v9 → v10、v7 → v8 → v9 → v10 迁移链，其余版本或非法字段直接失败。
  *
  * @param value 持久化存储或外部输入的文档
  * @param createId 为旧文档缺少标识的配置生成标识
@@ -624,31 +605,21 @@ export function parseAgentSettingsDocument(
   const current =
     value.version === AGENT_SETTINGS_VERSION
       ? value
-      : value.version === 10
-        ? migrateV10Document(value)
-        : value.version === 9
-          ? migrateV10Document(migrateV9Document(value))
-          : value.version === 8
-            ? migrateV10Document(migrateV9Document(migrateV8Document(value)))
-            : value.version === 7
-              ? migrateV10Document(
-                  migrateV9Document(migrateV8Document(migrateV7Document(value))),
-                )
-              : value.version === 3
-                ? migrateV10Document(
-                    migrateV9Document(
-                      migrateV8Document(migrateV3Document(value, createId)),
+      : value.version === 9
+        ? migrateV9Document(value)
+        : value.version === 8
+          ? migrateV9Document(migrateV8Document(value))
+          : value.version === 7
+            ? migrateV9Document(migrateV8Document(migrateV7Document(value)))
+            : value.version === 3
+              ? migrateV9Document(migrateV8Document(migrateV3Document(value, createId)))
+              : value.version === 1 || value.version === 2
+                ? migrateV9Document(
+                    migrateV8Document(
+                      migrateV3Document(migrateLegacyDocument(value, createId), createId),
                     ),
                   )
-                : value.version === 1 || value.version === 2
-                  ? migrateV10Document(
-                      migrateV9Document(
-                        migrateV8Document(
-                          migrateV3Document(migrateLegacyDocument(value, createId), createId),
-                        ),
-                      ),
-                    )
-                  : null
+                : null
   if (current === null) {
     throw invalid('Agent settings document has an unsupported version.')
   }
@@ -698,7 +669,7 @@ export function requireProvider(
  * @param reasoningEffort 可选思考强度，只有支持该档位的调用方才会传入。
  * @returns 运行时设置；Provider 尚未保存连接时为 undefined。
  */
-export function projectProviderModelSettings(
+function projectProviderModelSettings(
   provider: AgentProvider,
   model: ProviderModelView,
   reasoningEffort?: ProviderReasoningEffort,

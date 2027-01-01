@@ -56,7 +56,7 @@ export interface AgentProviderSettingsStore {
   loadModels(): Promise<void>
   /** 强制刷新指定提供商的模型目录并用远端目录替换模型集合。 */
   refreshModels(providerId: string): Promise<void>
-  /** 更新模型停用黑名单；停用当前选中模型时同步清空选择。 */
+  /** 更新模型停用偏好；有效选择由快照派生层按当前可用性计算。 */
   setModelEnabled(providerId: string, modelId: string, enabled: boolean): Promise<boolean>
   /** 更新模型声明的输入模态；文本固定保留，图片由用户显式声明。 */
   setModelInputModalities(

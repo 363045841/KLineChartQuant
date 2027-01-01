@@ -18,9 +18,8 @@
         <div class="navigator-dialog__header-start">
           <BaseButton
             v-if="showBack"
-            class="navigator-dialog__back"
             variant="ghost"
-            size="icon-xs"
+            :size="layout === 'compact' ? 'icon-lg' : 'icon-compact'"
             :aria-label="backLabel"
             @click="emit('back')"
           >
@@ -30,9 +29,8 @@
         <h2 class="navigator-dialog__title">{{ headerTitle }}</h2>
         <div class="navigator-dialog__header-end">
           <BaseButton
-            class="navigator-dialog__close"
             variant="ghost"
-            size="icon-xs"
+            :size="layout === 'compact' ? 'icon-lg' : 'icon-compact'"
             :aria-label="closeLabel"
             @click="emit('close')"
           >
@@ -206,8 +204,6 @@
   }
 
   .navigator-dialog__header {
-    --navigator-dialog-header-action-size: var(--klc-space-24);
-
     box-sizing: border-box;
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr);
@@ -245,18 +241,6 @@
     text-overflow: ellipsis;
   }
 
-  .navigator-dialog__header .navigator-dialog__back,
-  .navigator-dialog__header .navigator-dialog__close {
-    width: var(--navigator-dialog-header-action-size);
-    height: var(--navigator-dialog-header-action-size);
-  }
-
-  .navigator-dialog__header .navigator-dialog__back svg.klc-icon,
-  .navigator-dialog__header .navigator-dialog__close svg.klc-icon {
-    width: var(--klc-space-16);
-    height: var(--klc-space-16);
-  }
-
   .navigator-dialog__layout {
     display: grid;
     grid-template-columns: var(--navigator-dialog-nav-inline-size, calc(var(--klc-space-160) + var(--klc-space-40) + var(--klc-space-4))) minmax(0, 1fr);
@@ -278,8 +262,6 @@
   }
 
   .navigator-dialog[data-dialog-layout='compact'] .navigator-dialog__header {
-    --navigator-dialog-header-action-size: calc(var(--klc-space-40) + var(--klc-space-4));
-
     padding: var(--klc-space-4) var(--klc-space-8);
     min-block-size: calc(var(--klc-space-40) + var(--klc-space-4));
   }

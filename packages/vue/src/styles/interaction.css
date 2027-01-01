@@ -4,13 +4,12 @@
  * 状态规则只归按钮原语所有，业务组件不再自己写按钮 :hover。
  */
 
-/* BaseButton / BaseToggle：hover 保持静止底色、字色、边框与链接下划线，不改变选中态。 */
+/* BaseButton（含 BaseToggle 复用的 toggle 档位）：hover 保持静止底色、字色、边框与链接下划线，不改变选中态。 */
 @media (hover: hover) and (pointer: fine) {
-  [data-hover-feedback="off"] .base-button:hover:not(:disabled):not(:focus-visible),
-  [data-hover-feedback="off"] .base-toggle:hover:not(:disabled):not(:focus-visible) {
-    background-color: var(--_base-button-bg, var(--_base-toggle-bg, transparent));
-    color: var(--_base-button-fg, var(--_base-toggle-fg, var(--klc-color-ui-text)));
-    border-color: var(--_base-button-border-color, var(--_base-toggle-border-color, transparent));
+  [data-hover-feedback="off"] .base-button:hover:not(:disabled):not(:focus-visible) {
+    background-color: var(--_base-button-bg);
+    color: var(--_base-button-fg);
+    border-color: var(--_base-button-border-color);
     text-decoration-line: none;
   }
 
@@ -19,12 +18,6 @@
     .base-button[aria-expanded="true"]:hover:not(:disabled):not(:focus-visible) {
     background-color: var(--_base-button-hover-bg);
     color: var(--_base-button-hover-fg);
-  }
-
-  [data-hover-feedback="off"]
-    .base-toggle[aria-expanded="true"]:hover:not(:disabled):not(:focus-visible) {
-    background-color: var(--_base-toggle-hover-bg);
-    color: var(--_base-toggle-hover-fg);
   }
 }
 

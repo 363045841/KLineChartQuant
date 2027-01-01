@@ -27,9 +27,3 @@
 .modal-actions__group--end {
   margin-inline-start: auto;
 }
-
-/* 文字链接动作在动作条内收回横向留白，让首尾文字边缘与正文对齐。 */
-.modal-actions .modal-actions__group .base-button--variant-link,
-.modal-actions .modal-actions__group .base-button--variant-link-danger {
-  padding-inline: 0;
-}

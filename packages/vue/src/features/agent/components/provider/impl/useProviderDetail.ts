@@ -59,7 +59,7 @@ export function useProviderDetail(
     void store.refreshModels(provider().id)
   }
 
-  /** 更新模型停用黑名单。 */
+  /** 更新模型停用偏好。 */
   function toggleModel(model: ProviderModelView, enabled: boolean): void {
     store.clearError('models')
     void store.setModelEnabled(provider().id, model.id, enabled)

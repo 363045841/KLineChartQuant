@@ -84,11 +84,6 @@ function parseSessionId(sessionId: string): ConversationId {
   return value as ConversationId
 }
 
-/** 把官方用户消息正文归一回 UI 与运行时共享的 part 列表。 */
-function userContentOf(message: UserMessage): AgentUserContent {
-  return agentUserContentParts(message.content)
-}
-
 export class AgentSessionService {
   private readonly execution: DurableExecution
   private readonly id: () => string
@@ -271,7 +266,7 @@ export class AgentSessionService {
         'The edited message is not a user message.',
       )
     }
-    return userContentOf(message)
+    return agentUserContentParts(message.content)
   }
 
   /**

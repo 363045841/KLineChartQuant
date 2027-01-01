@@ -55,7 +55,6 @@
             >
               <template #trigger="{ props: triggerProps }">
                 <BaseButton
-                  class="item-info-btn"
                   variant="ghost"
                   size="icon-xs"
                   :aria-label="`查看指标说明：${script.name}`"

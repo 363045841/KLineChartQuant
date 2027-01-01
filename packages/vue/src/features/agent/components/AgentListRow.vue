@@ -56,9 +56,10 @@
 
     <template v-else>
       <BaseButton
-        class="agent-list-row__select"
         variant="ghost"
-        size="xs"
+        size="default"
+        shape="square"
+        block
         :aria-current="active ? 'true' : undefined"
         @click="emit('select')"
       >

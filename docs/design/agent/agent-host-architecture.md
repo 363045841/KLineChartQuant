@@ -44,7 +44,7 @@ SharedWorker 或 DedicatedWorker（每个 origin / 页面一个）
 - **目录刷新即同步模型。** `refreshModels` 每次向 `/models` 现取不缓存，并用远端返回的模型集合整体替换 `Provider.models`；远端不再提供的模型从目录移除，`disabledModelIds`、`modelPreference`、`titleModelPreference` 等偏好保持不变，由派生层判断当前是否可用。目录声明的输入模态写入 `catalogInputModalities`，用户手动声明写入 `inputModalityOverride`，有效模态由共享派生函数按「目录声明优先、其次用户声明、否则仅文本」计算；目录刷新只更新目录声明，不回填旧有效值，目录已声明时拒绝用户覆盖。
 - **连接变化不清空模型。** 换地址或凭据只递增 `connectionRevision`，不清空当前模型；下一次目录刷新按新目录整体替换。
 - **运行时设置是投影。** 运行计划从同一份设置快照原子投影出有效模型设置与 API Key；`OpenAiCompatibleProviderSettings` 由「连接 + 有效选中模型 + 派生思考强度 + 派生输入模态」现算，选中模型不可用或 Provider 无连接时视为未配置，不需要散落的清理逻辑。标题模型固定偏好不可用时有效值回退为跟随运行模型，不修改存储偏好。
-- **设置文档版本。** 解析器接受当前版本 11，并支持 `v1/v2 → v3 → v8 → v9 → v10 → v11` 与 `v7 → v8 → v9 → v10 → v11` 两条迁移链：v1/v2 把旧模型池按配置名称分发为 profile；v3 把 profiles 展平为全部同时可用的 providers，把活动配置的 `selectedModelId` / `reasoningEffort` 合成为全局模型选择偏好，旧 `exaApiKey` 转为 Exa 搜索凭据并把搜索来源固定为 Exa；v7 把旧 `enabledModels` 映射为 `models` 并初始化空黑名单；v8 → v9 显式补齐标题模型偏好；v9 → v10 为版本升级占位；v10 → v11 为每个 Provider 补齐 `disabled: false`、把旧的模型输入模态拆分为用户覆盖偏好、将 `selectedModel` / `titleModel` 重命名为 `modelPreference` / `titleModelPreference`。v4–v6 从未发布，其它版本或非法文档显式报 `INVALID_PAYLOAD`，不保留 LocalStorage 导入入口。
+- **设置文档版本。** 解析器接受当前版本 10，并支持 `v1/v2 → v3 → v8 → v9 → v10` 与 `v7 → v8 → v9 → v10` 两条迁移链：v1/v2 把旧模型池按配置名称分发为 profile；v3 把 profiles 展平为全部同时可用的 providers，把活动配置的 `selectedModelId` / `reasoningEffort` 合成为全局模型选择偏好，旧 `exaApiKey` 转为 Exa 搜索凭据并把搜索来源固定为 Exa；v7 把旧 `enabledModels` 映射为 `models` 并初始化空黑名单；v8 → v9 显式补齐标题模型偏好；v9 → v10 为每个 Provider 补齐 `disabled: false`，并将 `selectedModel` / `titleModel` 重命名为 `modelPreference` / `titleModelPreference`。v4–v6 与中间开发版本从未发布，其它版本或非法文档显式报 `INVALID_PAYLOAD`，不保留 LocalStorage 导入入口。
 
 ## 关键行为
 

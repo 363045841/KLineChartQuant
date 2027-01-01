@@ -1,13 +1,14 @@
-<!-- 紧凑幽灵图标按钮：统一 24px 按钮、16px 图标与无障碍名称。 -->
+<!-- 紧凑幽灵图标按钮：沿用共享 icon-compact 档位（24px 命中区 / 16px 图标）与无障碍名称。 -->
 <template>
   <BaseButton
     class="agent-icon-button"
-    :variant="variant"
-    size="icon-xs"
+    variant="ghost"
+    size="icon-compact"
+    :tone="tone"
     :disabled="disabled"
     :aria-label="label"
   >
-    <component :is="icon" :size="16" aria-hidden="true" />
+    <component :is="icon" aria-hidden="true" />
   </BaseButton>
 </template>
 
@@ -21,13 +22,13 @@
       icon: Component
       /** 无障碍名称。 */
       label: string
-      /** ReUI 按钮档位。 */
-      variant?: 'ghost' | 'secondary' | 'outline' | 'destructive'
+      /** 状态反馈色。 */
+      tone?: 'default' | 'success' | 'danger'
       /** 禁用态。 */
       disabled?: boolean
     }>(),
     {
-      variant: 'ghost',
+      tone: 'default',
       disabled: false,
     },
   )

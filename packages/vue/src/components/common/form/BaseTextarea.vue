@@ -151,7 +151,6 @@
     line-height: var(--klc-text-12-line-height, 16px);
   }
 
-  /* 下划线变体：嵌在设置卡片/连接表单里，只提亮底线，不画四周框。 */
   /* 无框嵌入变体：由宿主提供内边距与排版变量，组件不猜测外层表面。 */
   .base-textarea--plain {
     --_base-textarea-border: 0;
@@ -162,6 +161,7 @@
     color: var(--klc-color-ui-text);
   }
 
+  /* 下划线变体：嵌在设置卡片/连接表单里，只提亮底线，不画四周框。 */
   .base-textarea--underline {
     --_base-textarea-border: 0;
 

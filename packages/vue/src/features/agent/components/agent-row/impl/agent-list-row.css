@@ -15,15 +15,6 @@
   background: var(--klc-color-ui-selected);
 }
 
-.agent-list-row button.agent-list-row__select {
-  flex: 1 1 auto;
-  height: auto;
-  justify-content: flex-start;
-  padding: var(--klc-space-8, 8px);
-  border-radius: 0;
-  text-align: left;
-}
-
 .agent-list-row__label {
   display: block;
   overflow: hidden;

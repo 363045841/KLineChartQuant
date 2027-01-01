@@ -1,41 +1,29 @@
-// 管理用户条目的原地编辑草稿、焦点与异步提交；提交失败保留草稿供用户再次发送。
-import { contentText, type ImageContent } from '@earendil-works/pi-ai'
-import { computed, nextTick, ref, watch } from 'vue'
+// 管理用户条目的原地编辑草稿、异步提交与取消；草稿以有序内容 part 为唯一状态。
+import { computed, ref, watch } from 'vue'
 import type { AgentUserContent } from '../../agent-contracts.js'
-import { useImageDraft } from '../../image-draft/impl/useImageDraft.js'
+import { useUserContentDraft } from '../../user-content/impl/use-user-content-draft.js'
 import type { MessageEditOptions } from '../types.js'
 
 /** 为单条用户条目创建编辑状态，只有服务端接受后才退出编辑。 */
 export function useMessageEdit(options: MessageEditOptions) {
   const editing = ref(false)
-  const draft = ref('')
   const pending = ref(false)
   const error = ref('')
-  const input = ref<HTMLTextAreaElement | null>(null)
-  const imageDraft = useImageDraft({
+  const draft = useUserContentDraft({
     copy: options.copy,
     canAttach: options.canAttachImages,
   })
   const canEdit = computed(() => Boolean(options.action()))
   const canSave = computed(
-    () =>
-      canEdit.value &&
-      !options.disabled() &&
-      !pending.value &&
-      (Boolean(draft.value.trim()) || imageDraft.images.value.length > 0),
+    () => canEdit.value && !options.disabled() && !pending.value && draft.content.value.length > 0,
   )
 
-  /** 从已发送内容创建草稿，并在输入框挂载后聚焦。 */
+  /** 从已发送内容恢复完整有序草稿。 */
   async function begin(): Promise<void> {
     if (!canEdit.value || options.disabled() || pending.value) return
-    const content = options.target().content
-    draft.value = contentText(content)
-    const images = content.filter((part): part is ImageContent => part.type === 'image')
-    imageDraft.replace(images)
+    draft.replace(options.target().content)
     error.value = ''
     editing.value = true
-    await nextTick()
-    input.value?.focus()
   }
 
   /** 丢弃本地草稿；进行中的提交不能被取消按钮伪装为撤销。 */
@@ -43,7 +31,7 @@ export function useMessageEdit(options: MessageEditOptions) {
     if (pending.value) return
     editing.value = false
     error.value = ''
-    imageDraft.clear()
+    draft.clear()
   }
 
   /** 发送修改后的内容；空输入与并发点击不产生运行。 */
@@ -53,14 +41,10 @@ export function useMessageEdit(options: MessageEditOptions) {
     pending.value = true
     error.value = ''
     try {
-      const text = draft.value.trim()
-      const content: AgentUserContent = [
-        ...(text ? [{ type: 'text' as const, text }] : []),
-        ...imageDraft.images.value,
-      ]
+      const content: AgentUserContent = draft.content.value
       await action(options.target().entryId, content)
       editing.value = false
-      imageDraft.clear()
+      draft.clear()
     } catch (failure) {
       error.value = failure instanceof Error ? failure.message : options.failureText()
     } finally {
@@ -84,14 +68,13 @@ export function useMessageEdit(options: MessageEditOptions) {
   watch(() => options.target().entryId, cancel)
   return {
     editing,
-    draft,
-    images: imageDraft.images,
-    imageError: imageDraft.error,
-    addImages: imageDraft.addFiles,
-    removeImage: imageDraft.remove,
+    parts: draft.parts,
+    imageError: draft.error,
+    updateText: draft.updateText,
+    addImages: draft.addFiles,
+    removePart: draft.removePart,
     pending,
     error,
-    input,
     canEdit,
     canSave,
     begin,

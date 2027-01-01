@@ -1,17 +1,18 @@
-<!-- 圆形运行操作按钮：统一 24px 圆形几何、16px 图标与加载/破坏性状态。 -->
+<!-- 圆形运行操作按钮：沿用共享 icon-compact 档位、圆形外形与加载/破坏性状态。 -->
 <template>
   <BaseButton
     class="agent-send-button"
     :variant="action === 'stop' ? 'destructive' : 'default'"
-    size="icon-xs"
+    size="icon-compact"
+    shape="circle"
     :type="type"
     :disabled="disabled"
     :aria-label="label"
     :aria-busy="loading || undefined"
   >
-    <IconLoader2 v-if="loading" class="agent-send-button__spinner klc-spin" :size="16" aria-hidden="true" />
-    <IconPlayerStopFilled v-else-if="action === 'stop'" :size="16" aria-hidden="true" />
-    <IconArrowUp v-else :size="16" aria-hidden="true" />
+    <IconLoader2 v-if="loading" class="agent-send-button__spinner klc-spin" aria-hidden="true" />
+    <IconPlayerStopFilled v-else-if="action === 'stop'" aria-hidden="true" />
+    <IconArrowUp v-else aria-hidden="true" />
   </BaseButton>
 </template>
 
@@ -40,9 +41,3 @@
     },
   )
 </script>
-
-<style scoped>
-  .agent-send-button {
-    border-radius: var(--klc-radius-full, 9999px);
-  }
-</style>

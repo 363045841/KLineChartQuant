@@ -80,11 +80,10 @@
         <BaseButton
           variant="ghost"
           size="icon-xs"
-          class="footprint-settings-button"
           :aria-label="'足迹图设置'"
           @click="emit('footprintSettings')"
         >
-          <IconTablerSettings class="footprint-settings-button__icon" aria-hidden="true" />
+          <IconTablerSettings aria-hidden="true" />
         </BaseButton>
       </BaseTooltip>
     </div>
@@ -459,16 +458,6 @@
   .screenshot-button {
     --control-button-inline-padding: 0px;
     --control-button-min-width: 30px;
-  }
-
-  /* 足迹设置保持方形命中区与 14px 图标。 */
-  .top-toolbar .footprint-settings-button {
-    border-radius: 0;
-  }
-
-  .top-toolbar .footprint-settings-button__icon {
-    width: 14px;
-    height: 14px;
   }
 
   .layout-actions {

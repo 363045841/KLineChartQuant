@@ -10,7 +10,7 @@
     <section class="settings-group">
       <h4 class="settings-group-title">{{ text.modelCapabilitiesSection }}</h4>
       <SettingsRow :label="text.inputModalities">
-        <div class="provider-model-capabilities__options">
+        <div class="settings-options">
           <BaseCheckbox :model-value="true" disabled>{{ text.textInput }}</BaseCheckbox>
           <BaseCheckbox
             :model-value="supportsImage"
@@ -58,12 +58,3 @@
       () => props.model,
     )
 </script>
-
-<style scoped>
-  .provider-model-capabilities__options {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--klc-space-12);
-  }
-</style>
