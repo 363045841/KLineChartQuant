@@ -25,9 +25,9 @@
         <template #actions>
         <slot name="search-actions">
           <BaseTooltip content="快捷键设置" placement="bottom">
-            <BaseIconButton label="快捷键设置" @click="openShortcutSettings">
+            <BaseButton variant="ghost" size="icon-xs" :aria-label="'快捷键设置'" @click="openShortcutSettings">
               <IconTablerKeyboard aria-hidden="true" />
-            </BaseIconButton>
+            </BaseButton>
           </BaseTooltip>
         </slot>
         </template>
@@ -85,10 +85,10 @@
     type CommandRegistry,
     primaryShortcut,
   } from '@363045841yyt/klinechart-core'
-  import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
+  import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import BaseModal from '@vue-src/components/common/dialog/BaseModal.vue'
-  import SearchField from '@vue-src/components/common/form/SearchField.vue'
   import BaseEmptyState from '@vue-src/components/common/feedback/BaseEmptyState.vue'
+  import SearchField from '@vue-src/components/common/form/SearchField.vue'
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
   import ShortcutKeys from '@vue-src/components/common/ShortcutKeys.vue'
   import SlidingHighlight from '@vue-src/components/common/SlidingHighlight.vue'

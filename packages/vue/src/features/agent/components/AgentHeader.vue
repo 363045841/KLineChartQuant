@@ -3,51 +3,57 @@
   <SidePanelHeader class="agent-header">
     <template #default>
       <BaseTooltip :content="sessionsToggleLabel" placement="bottom">
-        <BaseIconButton
+        <BaseButton
           class="agent-header__sessions-toggle"
+          variant="ghost"
+          size="icon-sm"
           data-testid="agent-sessions-toggle"
-          :label="sessionsToggleLabel"
+          :aria-label="sessionsToggleLabel"
           aria-haspopup="dialog"
           :aria-expanded="sessionsOpen"
           :disabled="!available"
           @click="emit('toggle-sessions')"
         >
           <IconMenu2 aria-hidden="true" />
-        </BaseIconButton>
+        </BaseButton>
       </BaseTooltip>
 
     </template>
     <template #actions>
         <BaseTooltip :content="text.newSession" placement="bottom">
-          <BaseIconButton
-            :label="text.newSession"
+          <BaseButton
+            variant="ghost"
+            size="icon-sm"
+            :aria-label="text.newSession"
             :disabled="!available"
             @click="emit('create')"
           >
             <IconPlus aria-hidden="true" />
-          </BaseIconButton>
+          </BaseButton>
         </BaseTooltip>
         <BaseTooltip :content="text.settings" placement="bottom">
-          <BaseIconButton :label="text.settings" @click="emit('settings')">
+          <BaseButton variant="ghost" size="icon-sm" :aria-label="text.settings" @click="emit('settings')">
             <IconSettings aria-hidden="true" />
-          </BaseIconButton>
+          </BaseButton>
         </BaseTooltip>
         <BaseTooltip :content="text.closePanel" placement="bottom">
-          <BaseIconButton
+          <BaseButton
+            variant="ghost"
+            size="icon-sm"
             data-testid="agent-panel-close"
-            :label="text.closePanel"
+            :aria-label="text.closePanel"
             @click="emit('close')"
           >
             <IconChevronLeft v-if="panelSide === 'left'" aria-hidden="true" />
             <IconChevronRight v-else aria-hidden="true" />
-          </BaseIconButton>
+          </BaseButton>
         </BaseTooltip>
     </template>
   </SidePanelHeader>
 </template>
 
 <script setup lang="ts">
-  import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
+  import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
   import {
     IconChevronLeft,
@@ -85,10 +91,3 @@
     props.sessionsOpen ? text.value.closeSessions : text.value.openSessions,
   )
 </script>
-
-<style scoped>
-  .agent-header__sessions-toggle[aria-expanded='true'] {
-    color: var(--klc-color-ui-text);
-    background: var(--klc-color-ui-hover);
-  }
-</style>

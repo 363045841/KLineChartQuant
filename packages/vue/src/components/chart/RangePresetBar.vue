@@ -1,16 +1,16 @@
 <!-- 左下栏时间范围按钮：K 线视图可用，分时整排置灰；高亮由当前可见窗口派生。 -->
 <template>
   <div class="range-presets" role="group" :aria-label="ARIA_LABEL">
-    <BaseButton
+    <BaseToggle
       v-for="preset in RANGE_PRESETS"
       :key="preset"
-      variant="chip"
+      size="sm"
       :disabled="disabled"
       :aria-pressed="active === preset"
       @click="apply(preset)"
     >
       {{ preset }}
-    </BaseButton>
+    </BaseToggle>
   </div>
 </template>
 
@@ -18,7 +18,7 @@
   import type { RangePreset } from '@363045841yyt/klinechart-core/controllers'
   import { RANGE_PRESETS } from '@363045841yyt/klinechart-core/controllers'
   import type { KLinePeriod } from '@363045841yyt/klinechart-core/market-data'
-  import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
+  import BaseToggle from '@vue-src/components/common/button/BaseToggle.vue'
   import { toRef } from 'vue'
   import {
     type RangePresetsController,

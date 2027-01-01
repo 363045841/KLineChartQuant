@@ -2,9 +2,6 @@
 
 :is(.agent-workspace, .agent-settings-dialog) {
   --agent-icon-size: var(--klc-space-16, 16px);
-
-  /* BaseIconButton 插槽图标跟随面板标准，命中区尺寸仍由按钮档位决定。 */
-  --base-icon-button-icon-size: var(--agent-icon-size);
 }
 
 /* 覆盖图标自带的 grid 尺寸类，避免 24/18 网格图标在 16px 槽位里溢出。 */

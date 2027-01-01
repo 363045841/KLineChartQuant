@@ -4,15 +4,15 @@
     <section v-if="presets.length > 0" class="settings-group">
       <SettingsRow label="预设">
         <div class="settings-presets">
-          <BaseButton
+          <BaseToggle
             v-for="preset in presets"
             :key="preset.id"
-            variant="chip"
+            size="sm"
             :aria-pressed="isPresetActive(preset)"
             @click="emit('apply', preset.patch)"
           >
             {{ preset.label }}
-          </BaseButton>
+          </BaseToggle>
         </div>
       </SettingsRow>
     </section>
@@ -41,7 +41,7 @@
   } from '@363045841yyt/klinechart-core'
   import { settingValuesEqual, settingVisible } from '@363045841yyt/klinechart-core'
   import type { DrawingObject } from '@363045841yyt/klinechart-core/controllers'
-  import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
+  import BaseToggle from '@vue-src/components/common/button/BaseToggle.vue'
   import '@vue-src/components/common/settings-item.css'
   import '@vue-src/components/settings/impl/settings-page.css'
   import { computed } from 'vue'

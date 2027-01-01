@@ -19,8 +19,8 @@
     <template #actions>
       <BaseButton
         v-if="canSelect && status.usable && !active"
-        size="sm"
-        variant="primary"
+        variant="link"
+        size="xs"
         @click="emit('select', provider.id)"
       >
         {{ text.webSearchUse }}

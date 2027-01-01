@@ -51,12 +51,6 @@
   padding-top: 4px;
 }
 
-/* 危险动作只换文字色；形状由 BaseButton 的默认文字动作提供。 */
-.script-menu__danger {
-  --base-button-color: var(--klc-color-ui-danger-text);
-  --base-button-hover-color: var(--klc-color-ui-danger-text);
-}
-
 .klc-script-preview-header {
   display: flex;
   align-items: center;

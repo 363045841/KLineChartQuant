@@ -32,9 +32,9 @@ function setup() {
 describe('RangePresetBar', () => {
   it('renders every preset through the shared button and marks the active one', async () => {
     const { controller, wrapper } = setup()
-    const buttons = wrapper.findAll('.base-button')
+    const buttons = wrapper.findAll('.base-toggle')
     expect(buttons).toHaveLength(9)
-    expect(buttons.every((button) => button.classes().includes('base-button--chip'))).toBe(true)
+    expect(buttons.every((button) => button.classes().includes('base-toggle--size-sm'))).toBe(true)
 
     // 高亮来自 Core 派生的可见窗口，不是组件内部状态。
     controller.activeRangePreset.set('1M')
@@ -46,9 +46,10 @@ describe('RangePresetBar', () => {
     const { controller, wrapper } = setup()
     let finish!: () => void
     controller.applyRangePreset.mockImplementation(
-      () => new Promise<void>((resolve) => {
-        finish = resolve
-      }),
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve
+        }),
     )
     const buttons = wrapper.findAll('button')
 
@@ -73,7 +74,7 @@ describe('RangePresetBar', () => {
       controller.chartMode.set(mode)
       await wrapper.vm.$nextTick()
 
-      const buttons = wrapper.findAll('.base-button')
+      const buttons = wrapper.findAll('.base-toggle')
       expect(buttons.every((button) => (button.element as HTMLButtonElement).disabled)).toBe(true)
     },
   )

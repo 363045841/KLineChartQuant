@@ -26,11 +26,11 @@ Agent 面板的表面只有两个来源，都在 `packages/vue/src/features/agen
 - `.agent-workspace` 声明共享几何变量：`--agent-control-radius`（`--klc-radius-md`）、`--agent-gutter`（12px）、`--agent-chip-height`（26px）、`--agent-bar-pad`（8px）、局部层级 `--agent-z-bar`（1）/`--agent-z-drawer`（10）；Composer、上下文条与时间线尾部预留由它们推导。
 - 圆角只有四档：表面与控件 `--agent-control-radius`（8px）、微型元素 `--klc-radius-xs`（4px）、胶囊 `--klc-radius-full`、圆点 `50%`。
 - 字号走 Foundation 标度：正文 13px（`--klc-text-copy-13-*`）、元信息 12px（`--klc-text-12-*`）、代码/工具元数据 11px 等宽（`--klc-text-11-mono-*`）；标题与说明使用 `--klc-text-{14,16,20}` / `--klc-text-label-*`。
-- 图标尺寸只有一档：`agent-icon.css` 在 `.agent-workspace` 与 teleport 的设置弹窗作用域 `.agent-settings-dialog` 上声明 `--agent-icon-size: 16px`，`BaseIconButton` 插槽图标与 `.klc-icon` 都消费它，不再由单组件覆盖；按钮命中区由 `BaseIconButton` 档位决定。
+- 图标尺寸只有一档：`agent-icon.css` 在 `.agent-workspace` 与 teleport 的设置弹窗作用域 `.agent-settings-dialog` 上声明 `--agent-icon-size: 16px`，`.klc-icon` 与需要保持面板标准的图标消费它；按钮命中区与图标档位由 ReUI 风格的 `BaseButton` 决定（面板按钮使用 `icon-sm`，即 32px 命中区与 16px 图标）。
 
 ## 按钮状态与颜色角色
 
-- Agent 面板在 `.agent-workspace` 与 `.agent-settings-dialog` 上声明 `data-hover-feedback="off"`，由 `packages/vue/src/styles/interaction.css` 统一关闭后代按钮的 hover 底色/边框/文字色与下划线；图标 hover 动效、键盘 `focus-visible`、展开/选中态与列表行 hover 保持不变。按钮原语（`BaseIconButton` / `BaseButton` / `ControlTrigger` / `BaseTabs`）各自拥有状态变量，Feature 样式只设置根节点 Token，不写按钮 `:hover`，stylelint 对 `features/agent` 做门禁。
+- Agent 面板在 `.agent-workspace` 与 `.agent-settings-dialog` 上声明 `data-hover-feedback="off"`，由 `packages/vue/src/styles/interaction.css` 统一关闭后代按钮的 hover 底色/边框/文字色与链接下划线；图标 hover 动效、键盘 `focus-visible`、展开/选中态与列表行 hover 保持不变。按钮原语（`BaseButton` / `BaseToggle` / `ControlTrigger` / `BaseTabs`）各自拥有状态变量，Feature 样式只选择 ReUI 档位或在局部调整几何与图标状态色，不写按钮 `:hover`，stylelint 对 `features/agent` 做门禁。
 - 输入框表面使用 `--klc-color-ui-card`；`colors.agent` 只保留 `composerControlBackground` / `composerControlHover`（Composer 的模型与思考力度按钮共用，默认取 `ui.controlBackground` / `ui.hover`）以及 `userMessage` / `backdrop` / `panelShadow`。不保留 `composerInputBackground` 这类与 `ui.card` 重复的角色。
 - 上下文栏悬浮在输入区上沿：自身透明、宽度随内容收缩，右侧空白不属于这一层，因此不需要 `pointer-events` 补丁；它不占时间线高度，时间线按 `--agent-chip-height` + 栏内边距推导尾部预留空间。
 - 只读开关通过共享 ToggleSwitch 的颜色变量消费工作区配色；警告与错误继续使用对应的状态色 Token。

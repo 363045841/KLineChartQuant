@@ -41,13 +41,15 @@
           {{ syncedBarSummary }}
         </span>
         <BaseTooltip :content="maximized ? '还原多图宫格 (Alt+Enter)' : '最大化此窗格 (Alt+Enter)'" placement="bottom">
-          <BaseIconButton
-            :label="maximized ? '还原多图宫格' : '最大化此窗格'"
+          <BaseButton
+            variant="ghost"
+            size="icon-xs"
+            :aria-label="maximized ? '还原多图宫格' : '最大化此窗格'"
             @click.stop="emit('toggle-maximize')"
           >
             <IconMinimize v-if="maximized" aria-hidden="true" />
             <IconMaximize v-else aria-hidden="true" />
-          </BaseIconButton>
+          </BaseButton>
         </BaseTooltip>
       </div>
     </header>
@@ -77,7 +79,7 @@
 <script setup lang="ts">
   import type { ChartController } from '@363045841yyt/klinechart-core/controllers'
   import type { KLinePeriod } from '@363045841yyt/klinechart-core/market-data'
-  import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
+  import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
   import SymbolAvatar from '@vue-src/components/symbol/logo/SymbolAvatar.vue'
   import {

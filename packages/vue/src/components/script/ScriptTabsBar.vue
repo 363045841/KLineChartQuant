@@ -16,14 +16,14 @@
       </div>
       <p class="script-tabs__confirmation-text"><strong>{{ closingTab.title }}.ts</strong> 尚未保存，关闭将丢失更改。</p>
       <div class="script-tabs__confirmation-actions">
-        <BaseButton size="inline" @click="pendingClose = null">取消</BaseButton>
-        <BaseButton size="inline" class="script-tabs__discard" :disabled="saving" @click="discard">放弃更改</BaseButton>
+        <BaseButton variant="link" size="xs" @click="pendingClose = null">取消</BaseButton>
+        <BaseButton variant="link-danger" size="xs" :disabled="saving" @click="discard">放弃更改</BaseButton>
       </div>
     </div>
     <slot />
   </div>
   <div v-if="activeTabId && identity === 'builtin'" class="script-workspace__readonly">
-    内置{{ kind === 'library' ? '库' : '脚本' }}只读<template v-if="kind !== 'library'">，请<BaseButton size="inline" variant="link" class="script-workspace__readonly-link" @click="emit('create-copy')">创建副本</BaseButton>后编辑</template>
+    内置{{ kind === 'library' ? '库' : '脚本' }}只读<template v-if="kind !== 'library'">，请<BaseButton size="xs" variant="link" class="script-workspace__readonly-link" @click="emit('create-copy')">创建副本</BaseButton>后编辑</template>
   </div>
 </template>
 
@@ -152,18 +152,7 @@
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    gap: var(--klc-space-16, 16px);
-  }
-
-  /* 确认动作是弹层里的文字动作：尺寸继承所在文字，下划线由 BaseButton 统一提供。 */
-  .script-tabs__confirmation .script-tabs__confirmation-actions button:focus-visible {
-    /* 焦点指示就是展开的下划线，不再叠加按钮外框。 */
-    outline: 0;
-  }
-
-  .script-tabs__discard {
-    --base-button-color: var(--klc-color-ui-danger-text);
-    --base-button-hover-color: var(--klc-color-ui-danger-text);
+    gap: var(--klc-space-8, 8px);
   }
 
   /* 标签页自身的按钮沿用内缩焦点框。 */
@@ -181,9 +170,12 @@
     font-size: var(--klc-text-label-12-font-size, 12px);
   }
 
-  /* 创建副本是行内链接：字号、字重、行高由 BaseButton 的 inline 档继承提示文字，这里只留间距。 */
-  .script-workspace__readonly-link {
-    /* 与「请」「后编辑」之间留出间距，避免文字粘连。 */
-    margin: 0 var(--klc-spacing-xs, 4px);
+  /* 创建副本是行内链接：保持 ReUI link 档位的颜色与下划线，只收回行内控件占位以融入句子。 */
+  .script-workspace__readonly .script-workspace__readonly-link {
+    height: auto;
+    padding: 0;
+    font: inherit;
+    vertical-align: baseline;
+    margin: 0 var(--klc-space-4);
   }
 </style>

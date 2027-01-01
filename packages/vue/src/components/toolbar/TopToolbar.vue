@@ -77,13 +77,15 @@
         content="足迹图设置"
         placement="bottom"
       >
-        <BaseIconButton
-          label="足迹图设置"
+        <BaseButton
+          variant="ghost"
+          size="icon-xs"
           class="footprint-settings-button"
+          :aria-label="'足迹图设置'"
           @click="emit('footprintSettings')"
         >
           <IconTablerSettings class="footprint-settings-button__icon" aria-hidden="true" />
-        </BaseIconButton>
+        </BaseButton>
       </BaseTooltip>
     </div>
     <div class="top-toolbar__actions" role="group" aria-label="布局与图表操作">
@@ -171,7 +173,7 @@
   import type { ChartController } from '@363045841yyt/klinechart-core/controllers'
   import { KLineAdjustment } from '@363045841yyt/klinechart-core/market-data'
   import CommandTooltip from '@vue-src/components/commands/CommandTooltip.vue'
-  import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
+  import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import type { DropMenuGroup } from '@vue-src/components/common/menu/DropMenu.vue'
   import MenuSurface from '@vue-src/components/common/menu/MenuSurface.vue'
   import { useMenuButton } from '@vue-src/components/common/menu/useMenuButton.js'
@@ -204,10 +206,7 @@
   import KLineLevelDropdown from './KLineLevelDropdown.vue'
   import KLineShapeDropdown from './KLineShapeDropdown.vue'
   import { type KLineLevel } from './kLineLevel'
-  import {
-    resolveSupportedKLineAdjustments,
-    resolveSupportedKLineLevels,
-  } from './kLineOptions'
+  import { resolveSupportedKLineAdjustments, resolveSupportedKLineLevels } from './kLineOptions'
 
   export type { SymbolItem }
 
@@ -477,16 +476,12 @@
     --control-button-min-width: 30px;
   }
 
-  /* 足迹设置只保留图标与变色提示，点击区域保持紧凑。 */
+  /* 足迹设置保持方形命中区与 14px 图标。 */
   .top-toolbar .footprint-settings-button {
-    --base-icon-button-size: 24px;
-    --base-icon-button-radius: 0;
-    --base-icon-button-color: var(--klc-color-ui-muted);
-    --base-icon-button-hover-color: var(--klc-color-ui-accent);
-    --base-icon-button-hover-bg: transparent;
+    border-radius: 0;
   }
 
-  .footprint-settings-button__icon {
+  .top-toolbar .footprint-settings-button__icon {
     width: 14px;
     height: 14px;
   }

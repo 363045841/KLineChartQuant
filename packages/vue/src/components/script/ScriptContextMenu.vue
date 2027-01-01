@@ -43,11 +43,11 @@
           {{ content.error }}
         </div>
         <div class="script-menu__actions">
-          <BaseButton size="sm" @click="model.close()">取消</BaseButton>
+          <BaseButton variant="link" size="xs" @click="model.close()">取消</BaseButton>
           <BaseButton
             v-auto-focus
-            size="sm"
-            class="script-menu__danger"
+            size="xs"
+            variant="link-danger"
             :disabled="content.running"
             @click="model.confirmAction()"
           >

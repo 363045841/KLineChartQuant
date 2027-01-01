@@ -31,24 +31,28 @@
       />
       <div class="script-output__actions">
         <BaseTooltip v-if="activePanel === 'output'" content="清空输出" placement="top">
-          <BaseIconButton
-            label="清空输出"
+          <BaseButton
+            variant="ghost"
+            size="icon-xs"
+            :aria-label="'清空输出'"
             :disabled="!logs.length"
             @click="emit('clear')"
           >
             <IconTablerTrash aria-hidden="true" />
-          </BaseIconButton>
+          </BaseButton>
         </BaseTooltip>
         <BaseTooltip :content="expanded ? '折叠面板' : '展开面板'" placement="top">
-          <BaseIconButton
-            :label="expanded ? '折叠面板' : '展开面板'"
+          <BaseButton
+            variant="ghost"
+            size="icon-xs"
+            :aria-label="expanded ? '折叠面板' : '展开面板'"
             :aria-expanded="expanded"
             :aria-controls="panelId"
             @click="expanded = !expanded"
           >
             <IconTablerChevronDown v-if="expanded" aria-hidden="true" />
             <IconTablerChevronUp v-else aria-hidden="true" />
-          </BaseIconButton>
+          </BaseButton>
         </BaseTooltip>
       </div>
     </div>
@@ -76,7 +80,7 @@
 
 <script setup lang="ts">
   import { type LogEvent, SCRIPT_LOG_LIMIT } from '@363045841yyt/klinechart-plot-contracts'
-  import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
+  import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import BaseEmptyState from '@vue-src/components/common/feedback/BaseEmptyState.vue'
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
   import OverlayScrollArea from '@vue-src/components/common/scroll/OverlayScrollArea.vue'

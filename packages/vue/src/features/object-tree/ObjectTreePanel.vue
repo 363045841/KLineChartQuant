@@ -65,45 +65,47 @@
                 :content="visibilityHint(row)"
                 placement="bottom"
               >
-                <BaseIconButton
-                  :label="visibilityHint(row)"
-                  size="sm"
+                <BaseButton
+                  variant="ghost"
+                  size="icon-xs"
+                  :aria-label="visibilityHint(row)"
                   :disabled="!row.capabilities.hideable"
                   @click.stop="toggleVisible(row)"
                 >
                   <IconTablerEye v-if="row.visible" />
                   <IconTablerEyeOff v-else />
-                </BaseIconButton>
+                </BaseButton>
               </BaseTooltip>
               <BaseTooltip
                 v-if="row.capabilities.lockable"
                 :content="lockHint(row)"
                 placement="bottom"
               >
-                <BaseIconButton
-                  :label="lockHint(row)"
-                  size="sm"
+                <BaseButton
+                  variant="ghost"
+                  size="icon-xs"
+                  :aria-label="lockHint(row)"
                   :disabled="!row.capabilities.lockable"
                   @click.stop="toggleLocked(row)"
                 >
                   <IconTablerLock v-if="row.locked" />
                   <IconTablerLockOpen v-else />
-                </BaseIconButton>
+                </BaseButton>
               </BaseTooltip>
               <BaseTooltip
                 v-if="row.capabilities.removable"
                 content="删除"
                 placement="bottom"
               >
-                <BaseIconButton
-                  label="删除"
-                  size="sm"
-                  tone="danger"
+                <BaseButton
+                  variant="destructive"
+                  size="icon-xs"
+                  aria-label="删除"
                   :disabled="row.locked"
                   @click.stop="removeRow(row)"
                 >
                   <IconTablerTrash />
-                </BaseIconButton>
+                </BaseButton>
               </BaseTooltip>
             </span>
           </li>
@@ -133,7 +135,7 @@
 <script setup lang="ts">
   import type { PaneObjectRow, RenderObjectKind } from '@363045841yyt/klinechart-core'
   import type { ChartController } from '@363045841yyt/klinechart-core/controllers'
-  import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
+  import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import BaseEmptyState from '@vue-src/components/common/feedback/BaseEmptyState.vue'
   import MenuSurface from '@vue-src/components/common/menu/MenuSurface.vue'
   import { useMenuAnchor } from '@vue-src/components/common/menu/useMenuAnchor.js'
@@ -406,8 +408,6 @@
     gap: var(--klc-space-2, 2px);
     opacity: 0;
     pointer-events: none;
-    /* 行内操作只换颜色，悬停不铺底色。 */
-    --base-icon-button-hover-bg: transparent;
     transition: opacity var(--klc-motion-dur-fast) var(--klc-motion-ease-standard);
   }
 

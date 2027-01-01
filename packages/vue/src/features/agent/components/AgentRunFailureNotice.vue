@@ -17,7 +17,7 @@
         <BaseButton
           v-if="display.action === 'continue'"
           variant="link"
-          size="sm"
+          size="xs"
           @click="emit('resume')"
         >
           {{ text.resumeRun }}
@@ -25,7 +25,7 @@
         <BaseButton
           v-else-if="display.action === 'configure'"
           variant="link"
-          size="sm"
+          size="xs"
           @click="emit('configure')"
         >
           {{ text.openModelSettings }}

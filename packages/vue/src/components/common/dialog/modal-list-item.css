@@ -44,8 +44,7 @@
 }
 
 .item-select:focus-visible,
-.item-action-btn:focus-visible,
-.item-info-btn:focus-visible {
+.item-action-btn:focus-visible {
   outline: 2px solid var(--klc-color-ui-text);
   outline-offset: -2px;
 }
@@ -68,12 +67,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.item-info-btn {
-  --base-icon-button-color: var(--klc-color-axis-text);
-  --base-icon-button-hover-bg: transparent;
-  --base-icon-button-icon-size: 14px;
 }
 
 .item-name {

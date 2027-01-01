@@ -22,6 +22,8 @@
             <h3 class="indicator-list__title">{{ page.label }}</h3>
             <BaseButton
               v-if="scriptsEnabled !== false && page.id === INDICATOR_SELECTOR_SECTIONS.scripts"
+              variant="link"
+              size="sm"
               @click="createScript"
             >
               新建脚本
@@ -71,13 +73,15 @@
                     trigger="click"
                   >
                     <template #trigger="{ props: triggerProps }">
-                      <BaseIconButton
+                      <BaseButton
                         class="indicator-row__action"
-                        :label="`查看指标说明：${indicator.name}`"
+                        variant="ghost"
+                        size="icon-xs"
+                        :aria-label="`查看指标说明：${indicator.name}`"
                         v-bind="triggerProps"
                       >
                         <IconTablerInfoCircle aria-hidden="true" />
-                      </BaseIconButton>
+                      </BaseButton>
                     </template>
                     <p class="modal-list-description__title">{{ indicator.name }}</p>
                     <p class="modal-list-description">{{ indicator.description }}</p>
@@ -87,43 +91,49 @@
                     content="编辑脚本"
                     placement="top"
                   >
-                    <BaseIconButton
+                    <BaseButton
                       class="indicator-row__action"
-                      :label="`编辑脚本：${indicator.name}`"
+                      variant="ghost"
+                      size="icon-xs"
+                      :aria-label="`编辑脚本：${indicator.name}`"
                       :disabled="indicator.source !== 'script'"
                       @click="editScript(indicator.id)"
                     >
                       <IconTablerCode aria-hidden="true" />
-                    </BaseIconButton>
+                    </BaseButton>
                   </BaseTooltip>
                   <BaseTooltip
                     v-if="indicator.source === 'script' && canRemove(indicator.id)"
                     content="删除脚本"
                     placement="top"
                   >
-                    <BaseIconButton
+                    <BaseButton
                       class="indicator-row__action"
-                      tone="danger"
-                      :label="`删除脚本：${indicator.name}`"
+                      variant="destructive"
+                      size="icon-xs"
+                      :aria-label="`删除脚本：${indicator.name}`"
                       :disabled="removing !== null"
                       @click="removeScript(indicator.id)"
                     >
                       <IconTablerTrash aria-hidden="true" />
-                    </BaseIconButton>
+                    </BaseButton>
                   </BaseTooltip>
                   <BaseTooltip content="编辑参数" placement="top">
-                    <BaseIconButton
+                    <BaseButton
                       class="indicator-row__action"
-                      :label="`编辑参数：${indicator.name}`"
+                      variant="ghost"
+                      size="icon-xs"
+                      :aria-label="`编辑参数：${indicator.name}`"
                       :disabled="!indicator.inputs?.length"
                       @click="showParams(indicator.id)"
                     >
                       <IconTablerSettings aria-hidden="true" />
-                    </BaseIconButton>
+                    </BaseButton>
                   </BaseTooltip>
-                  <BaseIconButton
+                  <BaseToggle
                     class="indicator-row__action indicator-row__favorite"
-                    :label="`${favoriteSet.has(indicator.id) ? '取消收藏' : '收藏'}：${indicator.label}`"
+                    size="icon-xs"
+                    :aria-label="`${favoriteSet.has(indicator.id) ? '取消收藏' : '收藏'}：${indicator.label}`"
                     :aria-pressed="favoriteSet.has(indicator.id)"
                     :disabled="!chartController"
                     @click="toggleFavorite(indicator.id)"
@@ -133,7 +143,7 @@
                       aria-hidden="true"
                     />
                     <IconTablerStar v-else aria-hidden="true" />
-                  </BaseIconButton>
+                  </BaseToggle>
                 </BaseChip>
                 <span v-if="isActive(indicator.id)" class="indicator-row__check" aria-hidden="true">
                   <IconTablerCheck />
@@ -194,7 +204,7 @@
   import { AUTO_PERIOD, formatKLinePeriod } from '@363045841yyt/klinechart-plot-contracts'
   import BaseChip from '@vue-src/components/common/BaseChip.vue'
   import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
-  import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
+  import BaseToggle from '@vue-src/components/common/button/BaseToggle.vue'
   import ModalListEmptyState from '@vue-src/components/common/dialog/ModalListEmptyState.vue'
   import FormRow from '@vue-src/components/common/form/FormRow.vue'
   import DropMenu from '@vue-src/components/common/menu/DropMenu.vue'
@@ -647,15 +657,6 @@
     overflow: visible;
   }
 
-  .indicator-row__action,
-  .indicator-row__favorite {
-    --base-icon-button-icon-size: var(--klc-space-16);
-  }
-
-  .indicator-row__favorite[aria-pressed='true'] {
-    color: var(--klc-color-ui-text);
-  }
-
   .indicator-row__check {
     display: inline-flex;
     align-items: center;
@@ -665,8 +666,7 @@
     color: var(--klc-color-ui-text);
   }
 
-  .indicator-row__main:focus-visible,
-  .indicator-row__actions .base-icon-button:focus-visible {
+  .indicator-row__main:focus-visible {
     border-radius: var(--klc-radius-sm);
     outline: 2px solid var(--klc-color-ui-focus);
     outline-offset: -2px;

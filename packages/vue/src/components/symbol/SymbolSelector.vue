@@ -67,12 +67,14 @@
             content="添加自选"
             placement="left"
           >
-            <BaseIconButton
-              :label="`添加自选 ${item.symbol}`"
+            <BaseButton
+              variant="ghost"
+              size="icon-xs"
+              :aria-label="`添加自选 ${item.symbol}`"
               @click.stop="emit('addWatchlist', item)"
             >
               <IconTablerPlus aria-hidden="true" />
-            </BaseIconButton>
+            </BaseButton>
           </BaseTooltip>
         </span>
       </template>
@@ -84,7 +86,7 @@
   import '@vue-src/components/common/menu/control-button.css'
 
   import BaseChip from '@vue-src/components/common/BaseChip.vue'
-  import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
+  import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import LoadingSpinner from '@vue-src/components/common/feedback/LoadingSpinner.vue'
   import SelectionField from '@vue-src/components/common/form/SelectionField.vue'
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
@@ -152,8 +154,8 @@
   const selectedKey = computed(() =>
     props.selectedItem ? symbolIdentityKey(props.selectedItem) : undefined,
   )
-  const selectedKeys = computed(() =>
-    new Set(selectedKey.value === undefined ? [] : [selectedKey.value]),
+  const selectedKeys = computed(
+    () => new Set(selectedKey.value === undefined ? [] : [selectedKey.value]),
   )
 
   const currentSymbol = computed<SymbolItem | undefined>(() => {

@@ -3,9 +3,9 @@
   <div class="settings-page">
     <header class="settings-detail-header">
       <div class="settings-detail-header__identity">
-        <BaseIconButton :label="text.back" @click="emit('back')">
+        <BaseButton variant="ghost" size="icon-xs" :aria-label="text.back" @click="emit('back')">
           <IconArrowLeft aria-hidden="true" />
-        </BaseIconButton>
+        </BaseButton>
         <h3 class="settings-detail-header__title">{{ text.newProvider }}</h3>
       </div>
     </header>
@@ -26,8 +26,8 @@
     <footer>
       <ModalActions :inset="false">
         <template #end>
-          <BaseButton @click="emit('back')">{{ text.cancel }}</BaseButton>
-          <BaseButton variant="primary" :disabled="store.providerBusy" @click="create">
+          <BaseButton variant="link" size="sm" @click="emit('back')">{{ text.cancel }}</BaseButton>
+          <BaseButton variant="link" size="sm" :disabled="store.providerBusy" @click="create">
             {{ store.providerBusy ? text.saving : text.save }}
           </BaseButton>
         </template>
@@ -38,7 +38,6 @@
 
 <script setup lang="ts">
   import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
-  import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
   import ModalActions from '@vue-src/components/common/dialog/ModalActions.vue'
   import { type AgentLocale, getAgentCopy } from '@vue-src/features/agent/agent-copy/index.js'
   import type { AgentProviderSettingsStore } from '@vue-src/features/agent/browser-agent/provider-settings/types.js'

@@ -7,25 +7,29 @@
           <div v-if="images.length" class="agent-entry__images agent-entry__images--edit">
             <div v-for="(image, index) in images" :key="index" class="agent-entry__image-item">
               <img class="agent-entry__image" :src="imageContentUrl(image)" :alt="text.attachedImage" />
-              <BaseIconButton
+              <BaseButton
                 class="agent-entry__image-remove"
-                size="sm"
+                variant="secondary"
+                size="icon-xs"
                 :disabled="editPending"
-                :label="text.removeImage"
+                :aria-label="text.removeImage"
                 @click="removeImage(index)"
               >
                 <IconX aria-hidden="true" />
-              </BaseIconButton>
+              </BaseButton>
             </div>
           </div>
           <BaseChip icon-only>
-            <BaseIconButton
-              :label="text.addImage"
+            <BaseButton
+              class="agent-entry__add-image"
+              variant="ghost"
+              size="icon-xs"
+              :aria-label="text.addImage"
               :disabled="!canAttachImages || editPending"
               @click="chooseEditImage"
             >
               <IconPlus aria-hidden="true" />
-            </BaseIconButton>
+            </BaseButton>
           </BaseChip>
           <p v-if="imageError" class="agent-entry__edit-error" role="alert">{{ imageError }}</p>
           <input
@@ -51,16 +55,22 @@
         <p v-if="editError" class="agent-entry__edit-error" role="alert">{{ editError }}</p>
         <div class="agent-entry__editor-actions">
           <BaseTooltip :content="text.cancel" placement="top">
-            <BaseIconButton :label="text.cancel" :disabled="editPending" @click="cancelEdit">
+            <BaseButton
+              variant="ghost"
+              size="icon-sm"
+              :aria-label="text.cancel"
+              :disabled="editPending"
+              @click="cancelEdit"
+            >
               <IconX aria-hidden="true" />
-            </BaseIconButton>
+            </BaseButton>
           </BaseTooltip>
           <BaseTooltip :content="text.send" placement="top">
-            <BaseIconButton
-              shape="circle"
+            <BaseButton
               type="submit"
-              class="agent-entry__edit-send agent-primary-button"
-              :label="text.saveAndSend"
+              size="icon-xs"
+              class="agent-entry__edit-send"
+              :aria-label="text.saveAndSend"
               :disabled="!canSaveEdit"
               :aria-busy="editPending"
             >
@@ -70,7 +80,7 @@
                 aria-hidden="true"
               />
               <IconArrowUp v-else aria-hidden="true" />
-            </BaseIconButton>
+            </BaseButton>
           </BaseTooltip>
         </div>
       </form>
@@ -90,30 +100,32 @@
 
     <div v-if="!editing" class="agent-entry__actions">
       <BaseTooltip :content="copyLabel" placement="bottom">
-        <BaseIconButton
-          size="sm"
+        <BaseButton
+          variant="ghost"
+          size="icon-sm"
           :data-status="copyStatus"
           :class="{
             'agent-entry__copy--copied': copyStatus === 'copied',
             'agent-entry__copy--failed': copyStatus === 'failed',
           }"
-          :label="copyLabel"
+          :aria-label="copyLabel"
           @click="copy"
         >
           <IconCheck v-if="copyStatus === 'copied'" aria-hidden="true" />
           <IconAlertTriangle v-else-if="copyStatus === 'failed'" aria-hidden="true" />
           <IconCopy v-else aria-hidden="true" />
-        </BaseIconButton>
+        </BaseButton>
       </BaseTooltip>
       <BaseTooltip v-if="canEdit" :content="text.editMessage" placement="bottom">
-        <BaseIconButton
-          size="sm"
+        <BaseButton
+          variant="ghost"
+          size="icon-sm"
           :disabled="actionsDisabled"
-          :label="text.editMessage"
+          :aria-label="text.editMessage"
           @click="beginEdit"
         >
           <IconPencil aria-hidden="true" />
-        </BaseIconButton>
+        </BaseButton>
       </BaseTooltip>
     </div>
   </article>
@@ -121,11 +133,10 @@
 
 <script setup lang="ts">
   import './agent-entry.css'
-  import './agent-primary-button.css'
 
   import { contentText } from '@earendil-works/pi-ai'
   import BaseChip from '@vue-src/components/common/BaseChip.vue'
-  import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
+  import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import BaseTextarea from '@vue-src/components/common/form/BaseTextarea.vue'
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
   import {

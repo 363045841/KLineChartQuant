@@ -137,11 +137,6 @@
   line-height: var(--klc-text-13-line-height);
 }
 
-.settings-danger-action {
-  --base-button-color: var(--klc-color-ui-danger-text);
-  --base-button-hover-color: var(--klc-color-ui-danger);
-}
-
 /* 只读字段值：与表单输入在视觉上保持同一层级。 */
 .settings-readonly {
   display: flex;

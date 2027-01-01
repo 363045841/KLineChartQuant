@@ -20,7 +20,7 @@
       </p>
       <ModalActions :inset="false">
         <template #end>
-          <BaseButton variant="primary" :disabled="!dirty || saving" @click="save">
+          <BaseButton variant="link" size="sm" :disabled="!dirty || saving" @click="save">
             {{ saving ? text.saving : text.saveChanges }}
           </BaseButton>
         </template>
@@ -64,6 +64,6 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--klc-space-12, 12px);
+    gap: var(--klc-space-12);
   }
 </style>

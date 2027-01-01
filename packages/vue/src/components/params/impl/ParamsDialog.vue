@@ -8,15 +8,14 @@
   >
     <template #header-extra>
       <BaseTooltip content="显示/隐藏说明" placement="bottom">
-        <BaseIconButton
-          class="toggle-desc-btn"
-          :class="{ active: showDescription }"
-          label="显示或隐藏参数说明"
+        <BaseToggle
+          size="icon-xs"
+          :aria-label="'显示或隐藏参数说明'"
           :aria-pressed="showDescription"
           @click="showDescription = !showDescription"
         >
           <IconTablerHelpCircle aria-hidden="true" />
-        </BaseIconButton>
+        </BaseToggle>
       </BaseTooltip>
     </template>
 
@@ -35,18 +34,18 @@
     <slot name="after-params" />
 
     <template #footer-start>
-      <BaseButton @click="reset">重置</BaseButton>
+      <BaseButton variant="link" size="sm" @click="reset">重置</BaseButton>
     </template>
     <template #footer-end>
-      <BaseButton @click="emit('close')">取消</BaseButton>
-      <BaseButton variant="primary" @click="onConfirm">确定</BaseButton>
+      <BaseButton variant="link" size="sm" @click="emit('close')">取消</BaseButton>
+      <BaseButton variant="link" size="sm" @click="onConfirm">确定</BaseButton>
     </template>
   </BaseModal>
 </template>
 
 <script setup lang="ts">
   import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
-  import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
+  import BaseToggle from '@vue-src/components/common/button/BaseToggle.vue'
   import BaseModal from '@vue-src/components/common/dialog/BaseModal.vue'
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
   import SettingsForm from '@vue-src/components/settings/impl/SettingsForm.vue'
@@ -99,17 +98,6 @@
     font-size: var(--klc-text-12-font-size);
     line-height: var(--klc-text-12-line-height);
     color: var(--klc-color-ui-muted);
-  }
-
-  .toggle-desc-btn {
-    --base-icon-button-size: var(--base-modal-header-action-size);
-    --base-icon-button-radius: var(--klc-radius-md, 8px);
-  }
-
-  .toggle-desc-btn.active {
-    --base-icon-button-color: var(--klc-color-ui-accent);
-    --base-icon-button-hover-color: var(--klc-color-ui-accent);
-    --base-icon-button-hover-bg: var(--klc-color-ui-hover);
   }
 
   .slide-enter-active,

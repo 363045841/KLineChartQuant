@@ -102,7 +102,6 @@
   position: absolute;
   top: var(--klc-space-4, 4px);
   right: var(--klc-space-4, 4px);
-  --base-icon-button-background: var(--klc-color-ui-card);
 }
 
 .agent-entry__edit-attachments {
@@ -151,17 +150,29 @@
   color: var(--klc-color-ui-muted);
 }
 
-/* 复制反馈只改按钮根节点的颜色 Token，不穿透 BaseIconButton 内部。 */
-.agent-entry__copy--copied {
-  --base-icon-button-color: var(--klc-color-ui-success);
+/* 复制反馈把成功/失败色直接落在图标上，不依赖按钮 hover 状态变量。 */
+.agent-entry .agent-entry__actions .agent-entry__copy--copied svg {
+  color: var(--klc-color-ui-success);
 }
 
-.agent-entry__copy--failed {
-  --base-icon-button-color: var(--klc-color-ui-danger-text);
+.agent-entry .agent-entry__actions .agent-entry__copy--failed svg {
+  color: var(--klc-color-ui-danger-text);
 }
 
-.agent-entry__edit-send {
+.agent-entry .agent-entry__edit-attachments .agent-entry__add-image {
+  width: 100%;
+  height: 100%;
+  border-radius: var(--klc-radius-xs);
+}
+
+.agent-entry.agent-entry--user .agent-entry__editor-actions .agent-entry__edit-send {
   justify-self: end;
+  border-radius: var(--klc-radius-full, 9999px);
+}
+
+.agent-entry.agent-entry--user .agent-entry__editor-actions .agent-entry__edit-send svg {
+  width: var(--klc-space-16, 16px);
+  height: var(--klc-space-16, 16px);
 }
 
 .agent-entry__spinner {

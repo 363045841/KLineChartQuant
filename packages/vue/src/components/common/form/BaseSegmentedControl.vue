@@ -1,21 +1,21 @@
 <!-- 共享分段单选控件：少量选项内单选，始终单行展示，当前项由 aria-pressed 表达。 -->
 <template>
   <div class="base-segmented-control" role="group">
-    <BaseButton
+    <BaseToggle
       v-for="option in options"
       :key="option.value"
-      variant="chip"
+      size="sm"
       :aria-pressed="option.value === model"
       :disabled="disabled"
       @click="select(option.value)"
     >
       {{ option.label }}
-    </BaseButton>
+    </BaseToggle>
   </div>
 </template>
 
 <script setup lang="ts" generic="T extends string">
-  import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
+  import BaseToggle from '@vue-src/components/common/button/BaseToggle.vue'
 
   const props = withDefaults(
     defineProps<{

@@ -18,29 +18,33 @@
         <IconBrain aria-hidden="true" />
       </BaseChip>
       <BaseChip icon-only>
-        <BaseIconButton
+        <BaseButton
           class="provider-model__icon-button"
-          :label="text.modelCapabilities"
+          variant="ghost"
+          size="icon-xs"
+          :aria-label="text.modelCapabilities"
           :title="text.modelCapabilities"
           @click="emit('configure')"
         >
           <IconSettings aria-hidden="true" />
-        </BaseIconButton>
+        </BaseButton>
       </BaseChip>
       <BaseChip
         icon-only
         class="provider-model__visibility"
         :class="{ 'is-hidden': !enabled }"
       >
-        <BaseIconButton
+        <BaseButton
           class="provider-model__icon-button"
-          :label="enabled ? text.disableModel : text.enableModel"
+          variant="ghost"
+          size="icon-xs"
+          :aria-label="enabled ? text.disableModel : text.enableModel"
           :title="enabled ? text.disableModel : text.enableModel"
           @click="emit('toggle', !enabled)"
         >
           <IconEyeOff v-if="!enabled" aria-hidden="true" />
           <IconEye v-else aria-hidden="true" />
-        </BaseIconButton>
+        </BaseButton>
       </BaseChip>
     </span>
   </li>
@@ -50,7 +54,7 @@
   import '@vue-src/components/settings/impl/settings-list.css'
 
   import BaseChip from '@vue-src/components/common/BaseChip.vue'
-  import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
+  import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import type { ProviderModelView } from '@vue-src/features/agent/agent-contracts.js'
   import { type AgentLocale, getAgentCopy } from '@vue-src/features/agent/agent-copy/index.js'
   import { IconBrain, IconEye, IconEyeOff, IconSettings } from '@vue-src/icons/index.js'
@@ -75,10 +79,9 @@
     opacity: 0.55;
   }
 
-  .provider-model__icon-button {
-    --base-icon-button-size: 100%;
-    --base-icon-button-icon-size: 64%;
-    --base-icon-button-hover-bg: transparent;
-    --base-icon-button-focus-bg: transparent;
+  .settings-list__details .provider-model__icon-button {
+    width: var(--klc-space-16);
+    height: var(--klc-space-16);
+    border-radius: var(--klc-radius-xs);
   }
 </style>

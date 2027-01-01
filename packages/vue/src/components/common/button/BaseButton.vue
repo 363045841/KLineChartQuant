@@ -1,10 +1,13 @@
-<!-- 共享按钮：默认是文字动作（悬停出下划线），variant 切换文字动作的颜色；chip 是工具栏的紧凑切换胶囊。 -->
+<!--
+  ReUI 风格按钮原语：统一填充、描边、幽灵、危险与链接档位，以及文本和图标尺寸。
+  视觉规则移植自 ReUI / shadcn base-nova Button，颜色全部消费界面 Token；不提供文字下划线动作或外部样式变量。
+-->
 <template>
   <button
     ref="button"
-    class="base-button"
-    :class="[`base-button--${size}`, `base-button--${variant}`]"
     :type="type"
+    class="base-button"
+    :class="[`base-button--variant-${variant}`, `base-button--size-${size}`]"
     :disabled="disabled"
   >
     <slot />
@@ -18,17 +21,24 @@
     defineProps<{
       /** 原生 button type。 */
       type?: 'button' | 'submit' | 'reset'
-      /** 按钮尺寸：md 用于 Modal footer，sm 用于工具栏等紧凑场景，inline 用于句子内的文字动作。 */
-      size?: 'md' | 'sm' | 'inline'
-      /** 操作层级：default 弱化文字、primary 始终正文色、link 链接蓝；chip 是工具栏切换胶囊，无下划线。 */
-      variant?: 'default' | 'primary' | 'link' | 'chip'
+      /** ReUI 按钮档位：primary 填充、次级填充、描边、幽灵、危险软填充、链接与危险链接。 */
+      variant?:
+        | 'default'
+        | 'secondary'
+        | 'outline'
+        | 'ghost'
+        | 'destructive'
+        | 'link'
+        | 'link-danger'
+      /** ReUI 尺寸：文本档 xs / sm / default / lg，图标档 icon-xs / icon-sm / icon / icon-lg。 */
+      size?: 'default' | 'xs' | 'sm' | 'lg' | 'icon' | 'icon-xs' | 'icon-sm' | 'icon-lg'
       /** 禁用态。 */
       disabled?: boolean
     }>(),
     {
       type: 'button',
-      size: 'md',
       variant: 'default',
+      size: 'default',
       disabled: false,
     },
   )
@@ -36,6 +46,8 @@
   const button = useTemplateRef<HTMLButtonElement>('button')
 
   defineExpose({
+    /** 原生按钮元素，供浮层定位等调用方获取触发元素。 */
+    el: button,
     /** 聚焦原生按钮，供行内确认等需要受控焦点的调用方使用。 */
     focus: () => button.value?.focus(),
   })
@@ -43,142 +55,249 @@
 
 <style scoped>
   /*
-   * 公开的 --base-button-* 只作为外部覆盖输入，原语自身只声明私有的 --_base-button-* 默认值：
-   * 两个命名空间互不竞争，业务覆盖不依赖选择器特异性或样式表加载顺序，也不需要 :where() 降特异性。
-   * 默认外观保持无层：宿主 reset 必须是零特异性 :where()，组件类才能压过它；不要改回 @layer。
+   * 基础几何与状态规则移植 ReUI base-nova Button：
+   * 1px 透明边框 + padding-box 背景、8px 圆角、按压下移 1px、focus 用 3px 环、disabled 50% 不透明度。
+   * 私有状态变量仅用于 interaction.css 在 data-hover-feedback="off" 下恢复静止外观。
    */
   .base-button {
-    /* 行内留白同时决定 Footer 下划线的宽度，两者共用同一个值。 */
-    --_base-button-inline-padding: var(--klc-space-8, 8px);
-    /* 下划线与按钮下缘的距离；小尺寸按钮单独收窄，避免线贴到文字底边。 */
-    --_base-button-underline-offset: 5px;
-    /* 默认外观就是文字动作：悬停/聚焦时下划线由中间展开，不出底色。 */
-    --_base-button-underline: '';
-    --_base-button-background: transparent;
-    --_base-button-hover-background: transparent;
-    --_base-button-color: var(--klc-color-ui-muted);
-    --_base-button-hover-color: var(--klc-color-ui-text);
-    position: relative;
+    --_base-button-bg: transparent;
+    --_base-button-fg: var(--klc-color-ui-text);
+    --_base-button-hover-bg: transparent;
+    --_base-button-hover-fg: var(--_base-button-fg);
+    --_base-button-border-color: transparent;
+    --_base-button-shadow: none;
+    --_base-button-icon-size: var(--klc-space-16);
+
     box-sizing: border-box;
     display: inline-flex;
-    flex: var(--base-button-flex, 0 0 auto);
+    flex: 0 0 auto;
     align-items: center;
-    justify-content: var(--base-button-justify, center);
-    gap: var(--base-button-gap, var(--klc-space-4, 4px));
+    justify-content: center;
+    gap: var(--klc-space-4);
     min-width: 0;
-    height: var(--base-button-height, 28px);
-    padding: var(--base-button-padding-block, 0)
-      var(--base-button-inline-padding, var(--_base-button-inline-padding));
-    border: 1px var(--base-button-border-style, solid)
-      var(--base-button-border-color, transparent);
-    border-radius: var(--base-button-radius, var(--klc-radius-xs, 4px));
-    font-size: var(--base-button-font-size, var(--klc-text-label-13-font-size, 13px));
-    line-height: var(--base-button-line-height, 1.2);
+    height: 28px;
+    padding-block: 0;
+    padding-inline: var(--klc-space-8);
+    border: 1px solid var(--_base-button-border-color);
+    border-radius: var(--klc-radius-md);
+    background-clip: padding-box;
+    background-color: var(--_base-button-bg);
+    box-shadow: var(--_base-button-shadow);
+    color: var(--_base-button-fg);
+    font-family: inherit;
+    font-size: var(--klc-text-13-font-size);
+    font-weight: var(--klc-font-weight-ui);
+    line-height: var(--klc-text-13-line-height);
     white-space: nowrap;
     cursor: pointer;
-    color: var(--base-button-color, var(--_base-button-color));
-    background: var(--base-button-background, var(--_base-button-background));
+    user-select: none;
+    outline: none;
     transition:
-      background var(--klc-motion-dur-fast) var(--klc-motion-ease-standard),
-      color var(--klc-motion-dur-fast) var(--klc-motion-ease-standard);
+      background-color var(--klc-motion-dur-fast) var(--klc-motion-ease-standard),
+      color var(--klc-motion-dur-fast) var(--klc-motion-ease-standard),
+      border-color var(--klc-motion-dur-fast) var(--klc-motion-ease-standard),
+      box-shadow var(--klc-motion-dur-fast) var(--klc-motion-ease-standard),
+      translate var(--klc-motion-dur-fast) var(--klc-motion-ease-standard);
   }
 
-  .base-button--sm {
-    --_base-button-underline-offset: 3px;
-    height: var(--base-button-height, 24px);
-    font-size: var(--klc-text-12-font-size, 12px);
+  .base-button :slotted(svg) {
+    pointer-events: none;
+    flex-shrink: 0;
+    width: var(--_base-button-icon-size);
+    height: var(--_base-button-icon-size);
   }
 
-  /* 句子内的文字动作：不吃固定高度，字号、字重、行高全部继承所在文字。 */
-  .base-button--inline {
-    --_base-button-inline-padding: 0px;
-    --_base-button-underline-offset: 0px;
-    height: auto;
-    /* 去掉透明边框，行内元素才不会把所在行撑高。 */
-    border: 0;
-    font: inherit;
+  .base-button:active:not(:disabled):not([aria-haspopup]) {
+    translate: 0 1px;
   }
 
-  .base-button--primary {
-    --_base-button-color: var(--klc-color-ui-text);
+  .base-button:focus-visible {
+    border-color: var(--klc-color-ui-focus);
+    box-shadow: 0 0 0 var(--klc-space-4) var(--klc-color-ui-focus-ring);
   }
 
-  /*
-    链接档：句子内的动作。蓝色文字、无内边距，下划线复用与默认档相同的展开动画，
-    hover 不变色也不加底色；只在真正像链接的位置使用（例如失败提示、表单内联操作）。
-  */
-  .base-button--link {
-    /* 0px 而不是 0：无单位零会让 calc(100% - 2 * 0) 在计算值阶段非法。 */
-    --_base-button-inline-padding: 0px;
-    --_base-button-color: var(--klc-brand-accent-text);
-    --_base-button-hover-color: var(--klc-brand-accent-text);
-    gap: 0;
+  .base-button[aria-invalid='true'] {
+    border-color: var(--klc-color-ui-danger);
+    box-shadow: 0 0 0 var(--klc-space-4)
+      color-mix(in srgb, var(--klc-color-ui-danger) 20%, transparent);
   }
 
-  /*
-    工具栏切换胶囊：没有文字下划线，hover 出底色；选中态由 aria-pressed 表达。
-    公开覆盖变量和内部默认值分开命名，业务组件在同一元素上的覆盖始终生效。
-  */
-  .base-button--chip {
-    --_base-button-underline: none;
-    --_base-button-hover-background: var(--klc-color-ui-hover);
-    --_base-button-inline-padding: var(--klc-space-8, 8px);
-    height: var(--base-button-height, 22px);
-    border: 0;
-    border-radius: var(--klc-radius-xs, 4px);
-    font-size: var(--klc-text-11-font-size, 11px);
-    font-weight: 600;
+  .base-button[aria-invalid='true']:focus-visible {
+    border-color: var(--klc-color-ui-danger-border);
   }
 
-  /* 开启档只靠底色与文字色区分；hover 底色指回开启色，避免悬停把开启态抹掉。 */
-  .base-button--chip[aria-pressed='true'] {
-    --_base-button-background: var(--klc-color-ui-selected);
-    --_base-button-hover-background: var(--klc-color-ui-selected);
-    --_base-button-color: var(--klc-color-ui-text);
+  .base-button:disabled {
+    pointer-events: none;
+    opacity: 0.5;
+    cursor: default;
   }
 
-  /*
-    文字动作下划线：默认生成；工具栏胶囊用 chip 变体关闭它。
-    宽度用 width 展开而不是 scaleX：合成层回收时缩放会突然变细；
-    宽度由控件自己的行内留白变量推导，换尺寸或响应式留白都不会和文字错位。
-    与 control-button.css 的同名动画互为镜像，改一处必须同步另一处。
-  */
-  .base-button::after {
-    content: var(--base-button-underline, var(--_base-button-underline));
-    position: absolute;
-    left: 50%;
-    bottom: var(--base-button-underline-offset, var(--_base-button-underline-offset));
-    width: 0;
-    height: 1px;
-    background: currentColor;
-    translate: -50% 0;
-    transition: width var(--klc-motion-dur-fast) var(--klc-motion-ease-standard);
+  /* 主操作：反相强调填充，hover 降至 80% 不透明度。 */
+  .base-button--variant-default {
+    --_base-button-bg: var(--klc-color-ui-active);
+    --_base-button-fg: var(--klc-color-ui-on-active);
+    --_base-button-hover-bg: color-mix(in srgb, var(--klc-color-ui-active) 80%, transparent);
+    --_base-button-hover-fg: var(--klc-color-ui-on-active);
   }
 
-  .base-button:not(:disabled):hover::after,
-  .base-button:not(:disabled):focus-visible::after {
-    width: calc(
-      100% - 2 * var(--base-button-inline-padding, var(--_base-button-inline-padding))
+  /* 次级操作：控件底色填充，hover 向正文色混入 5%。 */
+  .base-button--variant-secondary {
+    --_base-button-bg: var(--klc-color-ui-control-background);
+    --_base-button-fg: var(--klc-color-ui-text);
+    --_base-button-hover-bg: color-mix(
+      in srgb,
+      var(--klc-color-ui-control-background),
+      var(--klc-color-ui-text) 5%
     );
+    --_base-button-hover-fg: var(--klc-color-ui-text);
+  }
+
+  /* 描边操作：背景色 + 描边 + 1 级抬升阴影。 */
+  .base-button--variant-outline {
+    --_base-button-bg: var(--klc-color-ui-background);
+    --_base-button-fg: var(--klc-color-ui-text);
+    --_base-button-hover-bg: var(--klc-color-ui-hover);
+    --_base-button-hover-fg: var(--klc-color-ui-text);
+    --_base-button-border-color: var(--klc-color-ui-border);
+    --_base-button-shadow: var(--klc-elevation-1);
+  }
+
+  /* 幽灵操作：无底色，hover 出界面 hover 底色。 */
+  .base-button--variant-ghost {
+    --_base-button-bg: transparent;
+    --_base-button-fg: var(--klc-color-ui-text);
+    --_base-button-hover-bg: var(--klc-color-ui-hover);
+    --_base-button-hover-fg: var(--klc-color-ui-text);
+  }
+
+  /* 危险操作：软危险色填充，hover 加深至 20%。 */
+  .base-button--variant-destructive {
+    --_base-button-bg: color-mix(in srgb, var(--klc-color-ui-danger) 10%, transparent);
+    --_base-button-fg: var(--klc-color-ui-danger);
+    --_base-button-hover-bg: color-mix(in srgb, var(--klc-color-ui-danger) 20%, transparent);
+    --_base-button-hover-fg: var(--klc-color-ui-danger);
+  }
+
+  .base-button--variant-destructive:focus-visible {
+    border-color: var(--klc-color-ui-danger-border);
+    box-shadow: 0 0 0 var(--klc-space-4)
+      color-mix(in srgb, var(--klc-color-ui-danger) 20%, transparent);
+  }
+
+  /* 链接操作：主操作色文字，hover 出现下划线，无填充无边框。 */
+  .base-button--variant-link {
+    --_base-button-bg: transparent;
+    --_base-button-fg: var(--klc-color-ui-active);
+    --_base-button-hover-bg: transparent;
+    --_base-button-hover-fg: var(--klc-color-ui-active);
+    text-underline-offset: var(--klc-space-4);
+  }
+
+  /* 危险链接操作：保留文字下划线形式，只把文字色切为危险色。 */
+  .base-button--variant-link-danger {
+    --_base-button-bg: transparent;
+    --_base-button-fg: var(--klc-color-ui-danger-text);
+    --_base-button-hover-bg: transparent;
+    --_base-button-hover-fg: var(--klc-color-ui-danger-text);
+    text-underline-offset: var(--klc-space-4);
+  }
+
+  .base-button--variant-link-danger:focus-visible {
+    border-color: var(--klc-color-ui-danger-border);
+    box-shadow: 0 0 0 var(--klc-space-4)
+      color-mix(in srgb, var(--klc-color-ui-danger) 20%, transparent);
+  }
+
+  /* 展开态沿用 hover 底色，避免展开后颜色回弹。 */
+  .base-button--variant-secondary[aria-expanded='true'],
+  .base-button--variant-outline[aria-expanded='true'],
+  .base-button--variant-ghost[aria-expanded='true'] {
+    background-color: var(--_base-button-hover-bg);
+    color: var(--_base-button-hover-fg);
   }
 
   @media (hover: hover) and (pointer: fine) {
     .base-button:hover:not(:disabled) {
-      background: var(
-        --base-button-hover-background,
-        var(--_base-button-hover-background)
-      );
-      color: var(--base-button-hover-color, var(--_base-button-hover-color));
+      background-color: var(--_base-button-hover-bg);
+      color: var(--_base-button-hover-fg);
+    }
+
+    .base-button--variant-destructive:hover:not(:disabled) {
+      border-color: transparent;
+    }
+
+    .base-button--variant-link:hover:not(:disabled),
+    .base-button--variant-link-danger:hover:not(:disabled) {
+      text-decoration-line: underline;
     }
   }
 
-  .base-button:focus-visible {
-    outline: 2px solid var(--klc-color-ui-focus);
-    outline-offset: 2px;
+  .base-button--variant-link:focus-visible,
+  .base-button--variant-link-danger:focus-visible {
+    text-decoration-line: underline;
   }
 
-  .base-button:disabled {
-    opacity: 0.45;
-    cursor: default;
+  /* 文本档尺寸：针对本项目紧凑界面缩放，xs=24px/12px，sm=28px/13px，default=32px/13px，lg=36px/14px。 */
+  .base-button--size-xs {
+    height: var(--klc-space-24);
+    gap: var(--klc-space-4);
+    padding-inline: var(--klc-space-8);
+    font-size: var(--klc-text-12-font-size);
+    line-height: var(--klc-text-12-line-height);
+    --_base-button-icon-size: var(--klc-space-12);
+  }
+
+  .base-button--size-sm {
+    height: 28px;
+    gap: var(--klc-space-4);
+    padding-inline: var(--klc-space-8);
+    font-size: var(--klc-text-13-font-size);
+    line-height: var(--klc-text-13-line-height);
+  }
+
+  .base-button--size-default {
+    height: var(--klc-space-32);
+    gap: calc(var(--klc-space-4) + var(--klc-space-2));
+    padding-inline: calc(var(--klc-space-8) + var(--klc-space-2));
+    font-size: var(--klc-text-13-font-size);
+    line-height: var(--klc-text-13-line-height);
+  }
+
+  .base-button--size-lg {
+    height: calc(var(--klc-space-32) + var(--klc-space-4));
+    gap: calc(var(--klc-space-4) + var(--klc-space-2));
+    padding-inline: calc(var(--klc-space-8) + var(--klc-space-4));
+    font-size: var(--klc-text-14-font-size);
+    line-height: var(--klc-text-14-line-height);
+  }
+
+  /* 图标档尺寸：ReUI icon-xs=24px / icon-sm=32px / icon=36px / icon-lg=40px；图标默认 16px，icon-xs 12px。 */
+  .base-button--size-icon-xs,
+  .base-button--size-icon-sm,
+  .base-button--size-icon,
+  .base-button--size-icon-lg {
+    padding-inline: 0;
+    gap: 0;
+  }
+
+  .base-button--size-icon-xs {
+    width: var(--klc-space-24);
+    height: var(--klc-space-24);
+    --_base-button-icon-size: var(--klc-space-12);
+  }
+
+  .base-button--size-icon-sm {
+    width: var(--klc-space-32);
+    height: var(--klc-space-32);
+  }
+
+  .base-button--size-icon {
+    width: calc(var(--klc-space-32) + var(--klc-space-4));
+    height: calc(var(--klc-space-32) + var(--klc-space-4));
+  }
+
+  .base-button--size-icon-lg {
+    width: var(--klc-space-40);
+    height: var(--klc-space-40);
   }
 </style>

@@ -9,7 +9,7 @@
       />
     </SettingsRow>
     <SettingsRow>
-      <BaseButton @click="colors?.resetCurrentThemeColors()">重置配色</BaseButton>
+      <BaseButton variant="link" size="sm" @click="colors?.resetCurrentThemeColors()">重置配色</BaseButton>
     </SettingsRow>
     <ColorPresetPanel
       ref="colors"

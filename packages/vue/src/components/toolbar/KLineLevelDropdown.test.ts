@@ -4,8 +4,8 @@ import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { computed, nextTick, ref } from 'vue'
 import {
-  type KLineLevelFavoritesState,
   KLINE_LEVEL_FAVORITES_KEY,
+  type KLineLevelFavoritesState,
 } from '../../composables/chart/useKLineLevelFavorites.js'
 import KLineLevelDropdown from './KLineLevelDropdown.vue'
 import type { KLineLevel } from './kLineLevel.js'
@@ -48,7 +48,7 @@ describe('KLineLevelDropdown favorites', () => {
     const { state } = createFavorites(['timeshare', KLinePeriod.Weekly, KLinePeriod.Min1])
     const wrapper = mountDropdown(state, [KLinePeriod.Min1, KLinePeriod.Daily, KLinePeriod.Weekly])
 
-    const chips = wrapper.findAll('.base-button')
+    const chips = wrapper.findAll('.base-toggle')
     expect(chips.map((chip) => chip.text())).toEqual(['分时', '1 分钟', '1 周'])
     expect(chips.map((chip) => (chip.element as HTMLButtonElement).disabled)).toEqual([
       true,
@@ -74,7 +74,7 @@ describe('KLineLevelDropdown favorites', () => {
     expect(toggleFavorite).toHaveBeenCalledWith(KLinePeriod.Min1)
     expect(wrapper.emitted('update:modelValue')).toBeUndefined()
 
-    const chip = wrapper.findAll('.base-button')[0]!
+    const chip = wrapper.findAll('.base-toggle')[0]!
     await chip.trigger('click')
     expect(wrapper.emitted('update:modelValue')).toEqual([[KLinePeriod.Min1]])
   })

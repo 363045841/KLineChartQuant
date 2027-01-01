@@ -18,8 +18,8 @@
         </BaseChip>
         <BaseButton
           v-if="canSelect && status.usable && !active"
-          size="sm"
-          variant="primary"
+          variant="link"
+          size="xs"
           @click="emit('select', provider.id)"
         >
           {{ text.webSearchUse }}
@@ -66,8 +66,8 @@
   import BaseField from '@vue-src/components/common/form/BaseField.vue'
   import BaseInput from '@vue-src/components/common/form/BaseInput.vue'
   import SettingsDetailHeader from '@vue-src/components/settings/impl/SettingsDetailHeader.vue'
-  import type { AgentErrorView } from '../../agent-contracts.js'
   import { computed } from 'vue'
+  import type { AgentErrorView } from '../../agent-contracts.js'
   import { type AgentLocale, getAgentCopy } from '../../agent-copy/index.js'
   import {
     type AgentWebSearchProviderSettingsView,

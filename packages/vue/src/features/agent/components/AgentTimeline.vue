@@ -18,6 +18,8 @@
         <BaseButton
           v-if="item.kind === 'earlier'"
           class="timeline__more"
+          variant="outline"
+          size="xs"
           @click="emit('loadEarlier')"
         >
           {{ text.loadEarlier }}
@@ -25,6 +27,8 @@
         <BaseButton
           v-else
           class="timeline__more"
+          variant="outline"
+          size="xs"
           @click="emit('fillGap', item.after, item.upTo)"
         >
           {{ text.fillGap }}
@@ -269,16 +273,10 @@
     margin-top: 0;
   }
 
-  .timeline__more {
+  .timeline .timeline__more {
     justify-self: center;
-    --base-button-height: auto;
-    --base-button-inline-padding: var(--klc-space-12, 12px);
-    --base-button-padding-block: var(--klc-space-4, 4px);
-    --base-button-radius: var(--klc-radius-full, 9999px);
-    --base-button-background: var(--klc-color-ui-card);
-    --base-button-color: var(--klc-color-ui-muted);
-    --base-button-font-size: var(--klc-text-12-font-size, 12px);
-    --base-button-underline: none;
-    --base-button-border-color: var(--klc-color-ui-border);
+    height: auto;
+    padding: var(--klc-space-4, 4px) var(--klc-space-12, 12px);
+    border-radius: var(--klc-radius-full, 9999px);
   }
 </style>

@@ -1,7 +1,0 @@
-/* Agent 圆形发送按钮：把 agent 主题映射到 BaseIconButton 变量，不再自带实现。 */
-.agent-primary-button {
-  --base-icon-button-size: var(--klc-space-24, 24px);
-  --base-icon-button-radius: var(--klc-radius-full, 9999px);
-  --base-icon-button-background: var(--klc-color-ui-control-background);
-  --base-icon-button-color: var(--klc-color-ui-text);
-}

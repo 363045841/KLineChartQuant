@@ -48,7 +48,7 @@
           <h4 class="settings-group-title">用量</h4>
           <SettingsRow :label="CACHE_USAGE_ITEM.label" :item-id="CACHE_USAGE_ITEM.id">
             <span class="settings-hint">{{ cacheUsage }}</span>
-            <BaseButton :disabled="cache.entryCount === 0" @click="controller?.clearMarketDataCache()">清除缓存</BaseButton>
+            <BaseButton variant="link" size="sm" :disabled="cache.entryCount === 0" @click="controller?.clearMarketDataCache()">清除缓存</BaseButton>
           </SettingsRow>
         </section>
         <ChartColorSettings
@@ -61,7 +61,7 @@
     </template>
 
     <template v-if="editor" #footer-start>
-      <BaseButton :disabled="!controller" @click="resetFields">重置本页</BaseButton>
+      <BaseButton variant="link" size="sm" :disabled="!controller" @click="resetFields">重置本页</BaseButton>
     </template>
   </NavigatorDialog>
 </template>
@@ -70,21 +70,21 @@
   import { type ChartSettings, readSetting } from '@363045841yyt/klinechart-core/config'
   import type { ChartController } from '@363045841yyt/klinechart-core/controllers'
   import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
+  import type { NavigatorPageDescriptor } from '@vue-src/components/common/navigation/types.js'
   import ShortcutSettings from '@vue-src/components/shortcut/settings/ShortcutSettings.vue'
   import { getAgentCopy } from '@vue-src/features/agent/agent-copy/index.js'
   import { AGENT_SETTINGS } from '@vue-src/features/agent/workspace/impl/useAgentSettings.js'
   import { computed, defineAsyncComponent, inject, toRef } from 'vue'
   import { useSettingsLayer } from '../navigation/impl/settingsNavigation.js'
-  import type { NavigatorPageDescriptor } from '@vue-src/components/common/navigation/types.js'
   import type { AgentSettingsPageId, SettingsPageId } from '../types.js'
   import './settings-dialog.css'
   import './settings-jump.css'
   import './settings-page.css'
+  import NavigatorDialog from '@vue-src/components/common/navigation/NavigatorDialog.vue'
   import AboutSettings from './AboutSettings.vue'
   import ChartColorSettings from './ChartColorSettings.vue'
   import ChartThemeSettings from './ChartThemeSettings.vue'
   import MarketConnectionsSettings from './MarketConnectionsSettings.vue'
-  import NavigatorDialog from '@vue-src/components/common/navigation/NavigatorDialog.vue'
   import SettingsFieldRow from './SettingsFieldRow.vue'
   import SettingsRow from './SettingsRow.vue'
   import {

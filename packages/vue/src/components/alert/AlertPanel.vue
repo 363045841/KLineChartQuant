@@ -9,22 +9,26 @@
     <SidePanelHeader title="警报">
       <template #actions>
         <BaseTooltip content="新建模板警报" placement="bottom">
-          <BaseIconButton
-            label="新建模板警报"
+          <BaseButton
+            variant="ghost"
+            size="icon-xs"
+            :aria-label="'新建模板警报'"
             :disabled="!templateDraft"
             @click="templateOpen = true"
           >
             <IconTablerTemplate aria-hidden="true" />
-          </BaseIconButton>
+          </BaseButton>
         </BaseTooltip>
         <BaseTooltip content="新建脚本警报" placement="bottom">
-          <BaseIconButton
-            label="新建脚本警报"
+          <BaseButton
+            variant="ghost"
+            size="icon-xs"
+            :aria-label="'新建脚本警报'"
             :disabled="!controller || !currentSpec"
             @click="addOpen = true"
           >
             <IconTablerFileCode aria-hidden="true" />
-          </BaseIconButton>
+          </BaseButton>
         </BaseTooltip>
       </template>
     </SidePanelHeader>
@@ -78,24 +82,27 @@
               <div class="alert-rule__actions">
                 <div class="alert-rule__tools">
                   <BaseTooltip :content="row.paramsHint" placement="top">
-                    <BaseIconButton
+                    <BaseButton
                       class="alert-rule__action"
-                      :label="`编辑警报：${row.label}`"
+                      variant="ghost"
+                      size="icon-xs"
+                      :aria-label="`编辑警报：${row.label}`"
                       :disabled="row.paramsState === 'no-script'"
                       @click="openEditor(row.rule.id)"
                     >
                       <IconTablerSettings aria-hidden="true" />
-                    </BaseIconButton>
+                    </BaseButton>
                   </BaseTooltip>
                   <BaseTooltip content="删除警报" placement="top">
-                    <BaseIconButton
+                    <BaseButton
                       class="alert-rule__action"
-                      tone="danger"
-                      :label="`删除警报：${row.label}`"
+                      variant="destructive"
+                      size="icon-xs"
+                      :aria-label="`删除警报：${row.label}`"
                       @click="removeRule(row.rule)"
                     >
                       <IconTablerTrash aria-hidden="true" />
-                    </BaseIconButton>
+                    </BaseButton>
                   </BaseTooltip>
                 </div>
                 <ToggleSwitch
@@ -150,7 +157,7 @@
   import AlertAddDialog from '@vue-src/components/alert/AlertAddDialog.vue'
   import AlertRuleEditor from '@vue-src/components/alert/AlertRuleEditor.vue'
   import PriceAlertDialog from '@vue-src/components/alert/PriceAlertDialog.vue'
-  import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
+  import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import BaseEmptyState from '@vue-src/components/common/feedback/BaseEmptyState.vue'
   import ToggleSwitch from '@vue-src/components/common/form/ToggleSwitch.vue'
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
@@ -419,10 +426,6 @@
     .alert-rule__tools {
       opacity: 1;
     }
-  }
-
-  .alert-rule__action {
-    --base-icon-button-color: var(--klc-color-ui-text-soft);
   }
 
   /* 停用只压文字，不压操作列。 */

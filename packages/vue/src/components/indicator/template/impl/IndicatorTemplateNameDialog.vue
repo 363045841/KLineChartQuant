@@ -39,8 +39,8 @@
       </div>
     </form>
     <template #footer-end>
-      <BaseButton :disabled="busy" @click="emit('close')">取消</BaseButton>
-      <BaseButton variant="primary" type="submit" :form="formId" :disabled="!name.trim() || busy">
+      <BaseButton variant="link" size="sm" :disabled="busy" @click="emit('close')">取消</BaseButton>
+      <BaseButton variant="link" size="sm" type="submit" :form="formId" :disabled="!name.trim() || busy">
         保存
       </BaseButton>
     </template>

@@ -9,9 +9,15 @@
       @update:model-value="emit('update:search', $event)"
     >
       <template #actions>
-        <BaseIconButton label="刷新数据源状态" :disabled="refreshing" @click="emit('refresh')">
+        <BaseButton
+          variant="ghost"
+          size="icon-xs"
+          :aria-label="'刷新数据源状态'"
+          :disabled="refreshing"
+          @click="emit('refresh')"
+        >
           <IconRefresh :class="{ 'klc-spin': refreshing }" aria-hidden="true" />
-        </BaseIconButton>
+        </BaseButton>
         <slot name="source-management" />
       </template>
     </SearchField>
@@ -30,10 +36,10 @@
 
 <script setup lang="ts">
   import '@vue-src/components/settings/impl/settings-page.css'
-  import SettingsPageState from '@vue-src/components/settings/impl/SettingsPageState.vue'
-  import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
+  import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import BaseOverviewGrid from '@vue-src/components/common/card/BaseOverviewGrid.vue'
   import SearchField from '@vue-src/components/common/form/SearchField.vue'
+  import SettingsPageState from '@vue-src/components/settings/impl/SettingsPageState.vue'
   import type { MarketConnectionView } from '@vue-src/composables/market/types.js'
   import { IconRefresh } from '@vue-src/icons/index.js'
   import MarketConnectionCard from './MarketConnectionCard.vue'

@@ -11,14 +11,15 @@
         <BaseChip :tone="isConnected ? 'success' : 'neutral'">
           {{ isConnected ? text.connected : text.needsSetup }}
         </BaseChip>
-        <BaseIconButton
-          :label="text.deleteProvider"
-          tone="danger"
+        <BaseButton
+          variant="destructive"
+          size="icon-xs"
+          :aria-label="text.deleteProvider"
           :disabled="store.providerBusy"
           @click="openDelete"
         >
           <IconTrash aria-hidden="true" />
-        </BaseIconButton>
+        </BaseButton>
       </template>
     </SettingsDetailHeader>
 
@@ -43,11 +44,12 @@
           </p>
         </template>
         <template #end>
-          <BaseButton :disabled="!dirty || store.savingConnection" @click="discardConnection">
+          <BaseButton variant="link" size="sm" :disabled="!dirty || store.savingConnection" @click="discardConnection">
             {{ text.discardChanges }}
           </BaseButton>
           <BaseButton
-            variant="primary"
+            variant="link"
+            size="sm"
             :disabled="!dirty || store.savingConnection"
             @click="saveConnection"
           >
@@ -82,9 +84,10 @@
         {{ store.errors.provider.message }}
       </p>
       <template #footer-end>
-        <BaseButton @click="closeDelete">{{ text.cancel }}</BaseButton>
+        <BaseButton variant="link" size="sm" @click="closeDelete">{{ text.cancel }}</BaseButton>
         <BaseButton
-          class="settings-danger-action"
+          variant="link-danger"
+          size="sm"
           :disabled="store.providerBusy"
           @click="confirmDelete"
         >
@@ -98,7 +101,6 @@
 <script setup lang="ts">
   import BaseChip from '@vue-src/components/common/BaseChip.vue'
   import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
-  import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
   import BaseModal from '@vue-src/components/common/dialog/BaseModal.vue'
   import ModalActions from '@vue-src/components/common/dialog/ModalActions.vue'
   import SettingsDetailHeader from '@vue-src/components/settings/impl/SettingsDetailHeader.vue'

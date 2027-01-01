@@ -28,7 +28,7 @@
     <div v-else-if="network && network.phase === 'unreachable'" class="settings-list__row">
       <p class="source-network__state">连接器未连接</p>
       <span class="settings-list__actions">
-        <BaseButton size="inline" variant="link" @click="reload">重试</BaseButton>
+        <BaseButton size="xs" variant="link" @click="reload">重试</BaseButton>
       </span>
     </div>
 
@@ -37,7 +37,7 @@
         读取代理设置失败：{{ network.message }}
       </p>
       <span class="settings-list__actions">
-        <BaseButton size="inline" variant="link" @click="reload">重试</BaseButton>
+        <BaseButton size="xs" variant="link" @click="reload">重试</BaseButton>
       </span>
     </div>
   </div>

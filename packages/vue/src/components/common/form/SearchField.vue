@@ -103,7 +103,7 @@
     background: transparent;
   }
 
-  /* 面板内嵌的紧凑搜索：24 行高 + 上下各 2 的余量，与 BaseButton md(28px) 同高。 */
+  /* 面板内嵌的紧凑搜索：24 行高 + 上下各 2 的余量，与 ReUI icon-xs 按钮的 24px 命中区同高。 */
   .search-field--compact {
     --_search-field-default-height: calc(
       var(--klc-density-compact, 24px) + var(--klc-space-4, 4px)

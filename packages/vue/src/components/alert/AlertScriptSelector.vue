@@ -54,14 +54,15 @@
               trigger="click"
             >
               <template #trigger="{ props: triggerProps }">
-                <BaseIconButton
-                  size="xs"
+                <BaseButton
                   class="item-info-btn"
-                  :label="`查看指标说明：${script.name}`"
+                  variant="ghost"
+                  size="icon-xs"
+                  :aria-label="`查看指标说明：${script.name}`"
                   v-bind="triggerProps"
                 >
                   <IconTablerInfoCircle aria-hidden="true" />
-                </BaseIconButton>
+                </BaseButton>
               </template>
               <p class="modal-list-description__title">{{ script.name }}</p>
               <p class="modal-list-description">{{ script.description }}</p>
@@ -90,16 +91,19 @@
   import '@vue-src/components/settings/impl/settings-list.css'
 
   import { createAlertCatalog } from '@363045841yyt/klinechart-core/controllers'
-  import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
+  import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import ModalListEmptyState from '@vue-src/components/common/dialog/ModalListEmptyState.vue'
   import NavigatorDialog from '@vue-src/components/common/navigation/NavigatorDialog.vue'
-  import type { NavigatorGroup, NavigatorTarget } from '@vue-src/components/common/navigation/types.js'
+  import type {
+    NavigatorGroup,
+    NavigatorTarget,
+  } from '@vue-src/components/common/navigation/types.js'
   import BasePopover from '@vue-src/components/common/overlay/BasePopover.vue'
   import type { AlertScriptSelection } from '@vue-src/composables/alerts/useAlertDraft.js'
   import { useNavigationService } from '@vue-src/features/navigation/index.js'
   import {
-    IconCheck as IconTablerCheck,
     IconCode as IconCodePage,
+    IconCheck as IconTablerCheck,
     IconInfoCircle as IconTablerInfoCircle,
   } from '@vue-src/icons/index.js'
   import { coreSignalToVueRef } from '@vue-src/utils/signalBridge.js'

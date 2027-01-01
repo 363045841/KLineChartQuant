@@ -302,11 +302,6 @@
     /* 面板内的局部层叠：上下文条浮在输入区上，会话抽屉盖住整个面板。 */
     --agent-z-bar: 1;
     --agent-z-drawer: 10;
-    /* 标题栏与会话抽屉的图标按钮档位：在这里声明一次，子组件继承，
-       不再用「.agent-header, .agent-session-drawer」这种跨组件选择器去挂变量。 */
-    --base-icon-button-size: var(--workbench-header-control-size, 30px);
-    --base-icon-button-radius: var(--klc-radius-xs, 4px);
-    --base-icon-button-color: var(--klc-color-ui-muted);
 
     height: 100%;
     min-width: 0;

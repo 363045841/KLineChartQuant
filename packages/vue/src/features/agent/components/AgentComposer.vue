@@ -9,15 +9,16 @@
         <div v-if="images.length > 0" class="composer__images">
           <div v-for="(image, index) in images" :key="index" class="composer__image-item">
             <img class="composer__image" :src="imageContentUrl(image)" :alt="text.attachedImage" />
-            <BaseIconButton
+            <BaseButton
               class="composer__image-remove"
-              size="sm"
+              variant="secondary"
+              size="icon-xs"
               :disabled="running"
-              :label="text.removeImage"
+              :aria-label="text.removeImage"
               @click="emit('remove-image', index)"
             >
               <IconX aria-hidden="true" />
-            </BaseIconButton>
+            </BaseButton>
           </div>
         </div>
         <p v-if="imagesBlocked || imageError" class="composer__error" role="alert">
@@ -42,14 +43,16 @@
               class="composer__attach"
               :class="{ 'is-disabled': !canAttachImages || running }"
             >
-              <BaseIconButton
+              <BaseButton
                 class="composer__attach-button"
-                :label="text.addImage"
+                variant="ghost"
+                size="icon-xs"
+                :aria-label="text.addImage"
                 :disabled="!canAttachImages || running"
                 @click="chooseImage"
               >
                 <IconPlus aria-hidden="true" />
-              </BaseIconButton>
+              </BaseButton>
             </BaseChip>
           </BaseTooltip>
           <input
@@ -117,38 +120,38 @@
           </template>
         </DropMenu>
         <BaseTooltip v-if="running" :content="text.stop" placement="top">
-          <BaseIconButton
-            shape="circle"
-            class="composer__primary composer__primary--stop agent-primary-button"
-            :label="text.stop"
+          <BaseButton
+            class="composer__primary composer__primary--stop"
+            variant="destructive"
+            size="icon-xs"
+            :aria-label="text.stop"
             @click="emit('stop')"
           >
             <IconPlayerStopFilled aria-hidden="true" />
-          </BaseIconButton>
+          </BaseButton>
         </BaseTooltip>
         <BaseTooltip v-else :content="text.send" placement="top">
-          <BaseIconButton
-            shape="circle"
-            class="composer__primary agent-primary-button"
-            :label="text.send"
+          <BaseButton
+            class="composer__primary"
+            size="icon-xs"
+            :aria-label="text.send"
             :disabled="(!draft.trim() && images.length === 0) || imagesBlocked"
             @click="emit('send')"
           >
             <IconArrowUp aria-hidden="true" />
-          </BaseIconButton>
+          </BaseButton>
         </BaseTooltip>
       </div>
   </div>
 </template>
 
 <script setup lang="ts">
-  import './agent-primary-button.css'
   import './agent-surface.css'
   import '@vue-src/components/common/truncate-text.css'
 
   import type { AgentRunMode } from '@363045841yyt/klinechart-agent-runtime'
   import BaseChip from '@vue-src/components/common/BaseChip.vue'
-  import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
+  import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import BaseTextarea from '@vue-src/components/common/form/BaseTextarea.vue'
   import DropMenu, { type DropMenuGroup } from '@vue-src/components/common/menu/DropMenu.vue'
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
@@ -349,7 +352,6 @@
     position: absolute;
     top: var(--klc-space-4, 4px);
     right: var(--klc-space-4, 4px);
-    --base-icon-button-background: var(--klc-color-ui-card);
   }
 
   .composer__error {
@@ -366,11 +368,10 @@
     opacity: 0.55;
   }
 
-  .composer__attach-button {
-    --base-icon-button-size: 100%;
-    --base-icon-button-icon-size: 64%;
-    --base-icon-button-hover-bg: transparent;
-    --base-icon-button-focus-bg: transparent;
+  .composer__attach .composer__attach-button {
+    width: 100%;
+    height: 100%;
+    border-radius: var(--klc-radius-xs, 4px);
   }
 
   /* BaseTextarea 负责自增高（field-sizing）与无拖拽手柄；这里只定制外观。
@@ -445,8 +446,12 @@
     white-space: nowrap;
   }
 
-  .composer__primary--stop {
-    --base-icon-button-background: var(--klc-color-ui-danger);
-    --base-icon-button-focus-bg: var(--klc-color-ui-danger);
+  .composer__footer .composer__primary {
+    border-radius: var(--klc-radius-full, 9999px);
+  }
+
+  .composer__input .composer__footer .composer__primary svg {
+    width: var(--klc-space-16, 16px);
+    height: var(--klc-space-16, 16px);
   }
 </style>

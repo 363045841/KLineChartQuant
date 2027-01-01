@@ -99,14 +99,16 @@
                   </button>
                   <span class="settings-list__actions">
                     <BaseTooltip content="删除" placement="bottom">
-                      <BaseIconButton
+                      <BaseButton
                         class="indicator-template__item-action"
-                        :label="`删除 ${template.name}`"
+                        variant="destructive"
+                        size="icon-xs"
+                        :aria-label="`删除 ${template.name}`"
                         :disabled="busy"
                         @click="removeTemplate(template.id)"
                       >
                         <IconTablerTrash aria-hidden="true" />
-                      </BaseIconButton>
+                      </BaseButton>
                     </BaseTooltip>
                   </span>
                 </div>
@@ -148,24 +150,28 @@
                 </button>
                 <span class="settings-list__actions">
                   <BaseTooltip content="重命名" placement="bottom">
-                    <BaseIconButton
+                    <BaseButton
                       class="indicator-template__item-action"
-                      :label="`重命名 ${template.name}`"
+                      variant="ghost"
+                      size="icon-xs"
+                      :aria-label="`重命名 ${template.name}`"
                       :disabled="busy || !!template.unavailableReason"
                       @click="startRename(template)"
                     >
                       <IconTablerPencil aria-hidden="true" />
-                    </BaseIconButton>
+                    </BaseButton>
                   </BaseTooltip>
                   <BaseTooltip content="删除" placement="bottom">
-                    <BaseIconButton
+                    <BaseButton
                       class="indicator-template__item-action"
-                      :label="`删除 ${template.name}`"
+                      variant="destructive"
+                      size="icon-xs"
+                      :aria-label="`删除 ${template.name}`"
                       :disabled="busy"
                       @click="removeTemplate(template.id)"
                     >
                       <IconTablerTrash aria-hidden="true" />
-                    </BaseIconButton>
+                    </BaseButton>
                   </BaseTooltip>
                 </span>
               </div>
@@ -205,11 +211,14 @@
 
   import type { IndicatorTemplateSummary } from '@363045841yyt/klinechart-core/controllers'
   import BaseChip from '@vue-src/components/common/BaseChip.vue'
-  import BaseIconButton from '@vue-src/components/common/button/BaseIconButton.vue'
+  import BaseButton from '@vue-src/components/common/button/BaseButton.vue'
   import BaseEmptyState from '@vue-src/components/common/feedback/BaseEmptyState.vue'
   import ControlTrigger from '@vue-src/components/common/menu/ControlTrigger.vue'
   import NavigatorDialog from '@vue-src/components/common/navigation/NavigatorDialog.vue'
-  import type { NavigatorGroup, NavigatorTarget } from '@vue-src/components/common/navigation/types.js'
+  import type {
+    NavigatorGroup,
+    NavigatorTarget,
+  } from '@vue-src/components/common/navigation/types.js'
   import BaseTooltip from '@vue-src/components/common/overlay/BaseTooltip.vue'
   import {
     INDICATOR_TEMPLATE_PAGES,
