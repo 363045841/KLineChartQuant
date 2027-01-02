@@ -66,3 +66,9 @@ same pattern:
    framework's SSR pipeline.
 2. Import the adapter at module top level somewhere SSR-evaluated.
 3. A README documenting the KEY assertion file and the build command.
+
+## Data source example
+
+Not an SSR smoke test: [`assetfeed-mentions/`](./assetfeed-mentions/) is a
+`MarketDataSource` that serves daily mention counts for a coin, to lay over
+candles in comparison mode.
