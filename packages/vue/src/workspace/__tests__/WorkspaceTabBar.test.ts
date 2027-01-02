@@ -1,4 +1,4 @@
-/** 从组件真实 drop 入口验证外部文本载荷，不仅测试解析器本身。 */
+/** 验证工作区标签栏的标签操作、关闭入口与外部拖入载荷边界。 */
 import { createThemeModeFixture } from '@vue-src/composables/theme/__tests__/themeModeFixture.js'
 import { THEME_MODE } from '@vue-src/composables/theme/useThemeMode.js'
 import { mount } from '@vue/test-utils'
@@ -173,6 +173,69 @@ it.each([
     expect(wrapper.emitted('adopt')).toEqual(expected)
     expect(wrapper.emitted('reorder')).toBeUndefined()
     expect(wrapper.emitted('detach')).toBeUndefined()
+  } finally {
+    wrapper.unmount()
+  }
+})
+
+it.each([
+  [1, 0],
+  [3, 3],
+] as const)('%i 个标签时渲染 %i 个关闭按钮', (tabCount, closeCount) => {
+  const wrapper = mount(TabBar, {
+    props: {
+      workspaceId: 'web',
+      tabs: Array.from({ length: tabCount }, (_, index) => ({
+        id: `tab-${index}`,
+        title: `T${index}`,
+        spec: null,
+      })),
+      activeTabId: 'tab-0',
+      accent: 'currentColor',
+      platform: 'win32',
+    },
+    global: themeProvide(),
+  })
+  try {
+    expect(wrapper.findAll('.tab-bar__close')).toHaveLength(closeCount)
+  } finally {
+    wrapper.unmount()
+  }
+})
+
+it('每个标签都通过原生关闭按钮关闭，点击与按键都不激活标签', async () => {
+  const wrapper = mount(TabBar, {
+    props: {
+      workspaceId: 'web',
+      tabs: [
+        { id: 'a', title: 'A', spec: null },
+        { id: 'b', title: 'B', spec: null },
+        { id: 'c', title: 'C', spec: null },
+      ],
+      activeTabId: 'a',
+      accent: 'currentColor',
+      platform: 'win32',
+    },
+    global: themeProvide(),
+  })
+  try {
+    const closes = wrapper.findAll('.tab-bar__close')
+    expect(closes).toHaveLength(3)
+    for (const close of closes) {
+      expect(close.element.tagName).toBe('BUTTON')
+      expect(close.attributes('type')).toBe('button')
+    }
+    const inactive = wrapper.get('[data-tab-id="b"] .tab-bar__close')
+    expect(inactive.attributes('aria-label')).toBe('关闭 B')
+    // 原生按钮的 Enter/Space 会自行触发 click；按键事件不得冒泡激活父标签。
+    await wrapper.get('[data-tab-id="c"] .tab-bar__close').trigger('keydown.enter')
+    await wrapper.get('[data-tab-id="a"] .tab-bar__close').trigger('keydown.space')
+    expect(wrapper.emitted('activate')).toBeUndefined()
+    await inactive.trigger('click')
+    await wrapper.get('[data-tab-id="c"] .tab-bar__close').trigger('click')
+    await wrapper.get('[data-tab-id="a"] .tab-bar__close').trigger('click')
+    expect(wrapper.emitted('close')).toEqual([['b'], ['c'], ['a']])
+    expect(wrapper.emitted('activate')).toBeUndefined()
   } finally {
     wrapper.unmount()
   }

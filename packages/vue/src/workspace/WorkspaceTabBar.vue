@@ -1,6 +1,6 @@
 <!--
   窗口标题栏：工作区标识、标签页列表与新建入口。
-  标签可拖动换位、拖出成新窗口、拖入本窗口；中键或悬停的关闭按钮可关闭。
+  标签可拖动换位、拖出成新窗口、拖入本窗口；多标签时通过关闭按钮或中键关闭。
 -->
 <template>
   <header
@@ -127,18 +127,19 @@
             class="tab-bar__icon"
           />
           <span class="tab-bar__label">{{ tab.title ?? blankTabTitle }}</span>
-          <IconX
+          <button
             v-if="tabs.length > 1"
+            type="button"
             class="tab-bar__close"
-            role="button"
-            tabindex="0"
             :aria-label="`关闭 ${tab.title ?? blankTabTitle}`"
             draggable="false"
             @pointerdown.stop
             @click.stop="emit('close', tab.id)"
-            @keydown.enter.prevent.stop="emit('close', tab.id)"
-            @keydown.space.prevent.stop="emit('close', tab.id)"
-          />
+            @keydown.enter.stop
+            @keydown.space.stop
+          >
+            <IconX class="tab-bar__close-icon klc-icon--mono klc-icon--static" aria-hidden="true" />
+          </button>
         </div>
         <button type="button" class="tab-bar__create" aria-label="新建标签页" :disabled="!canCreate" @click="emit('create')">
           <IconPlus class="tab-bar__create-icon" aria-hidden="true" />
@@ -701,10 +702,33 @@
   .tab-bar {
     position: relative;
     flex: none;
-    /* 高度以系统给出的覆盖层高度为准：用常量对齐一旦差 1px，画在底部的线就会落进覆盖层。 */
+    /* 标签栏规格的唯一事实来源：所有尺寸、间距与派生值只在这里定义，其余规则只消费变量。 */
     --tab-bar-height: env(titlebar-area-height, var(--desktop-titlebar-height));
-    /* 标签胶囊高度：Tab、新建按钮与应用图标都按这一档高度对齐。 */
+    --tab-bar-inline-padding: var(--klc-space-8);
+    --tab-bar-gap: var(--klc-space-8);
+    --tab-bar-menu-size: calc(var(--klc-space-32) + var(--klc-space-4));
+    --tab-bar-mac-inline-padding: 82px;
+    --tab-bar-font-size: var(--klc-text-label-12-font-size);
+    --tab-bar-title-tracking: 0.02em;
     --tab-pill-height: 26px;
+    --tab-pill-inline-padding: var(--klc-space-8);
+    --tab-pill-item-gap: 6px;
+    --tab-pill-radius: 6px;
+    --tab-pill-max-width: 220px;
+    --tab-pill-active-extension: 6px;
+    --tab-list-gap: var(--klc-space-8);
+    --tab-close-size: 20px;
+    --tab-close-icon-size: 14px;
+    --tab-close-inset: calc((var(--tab-close-size) - var(--tab-close-icon-size)) / 2);
+    --tab-close-margin-start: calc(var(--tab-pill-item-gap) - var(--tab-close-inset));
+    --tab-close-trailing-padding: calc(var(--tab-pill-inline-padding) - var(--tab-close-inset));
+    --tab-create-icon-size: 16px;
+    --tab-divider-width: 1px;
+    --tab-drop-indicator-width: 2px;
+    --tab-focus-ring-width: 2px;
+    --tab-bar-control-width: 44px;
+    --tab-bar-control-icon-size: 16px;
+    --tab-bar-control-maximize-icon-size: 14px;
     height: var(--tab-bar-height);
     /* 窗口/标签栏与工具栏共用同一表面色，顶部 chrome 连成一体，图表画布保持纯白。 */
     background: var(--klc-color-ui-surround-background);
@@ -723,16 +747,16 @@
     display: flex;
     /* 标签居中，与底部分隔线之间自然留出上下同档的间距。 */
     align-items: center;
-    gap: 8px;
-    padding: 0 8px;
+    gap: var(--tab-bar-gap);
+    padding: 0 var(--tab-bar-inline-padding);
     /* 分隔线与活动标签轮廓由内部 SVG 一起绘制，这里只负责裁剪溢出。 */
     isolation: isolate;
     overflow: hidden;
   }
 
-  /* 8px 栏内边距加 36px 菜单位，中心落在下方 52px 工具栏的中线。 */
+  /* 栏内边距加菜单位，中心落在下方工具栏的中线。 */
   .tab-bar__application-menu {
-    width: 36px;
+    width: var(--tab-bar-menu-size);
     flex: none;
     display: flex;
     align-items: center;
@@ -759,7 +783,7 @@
   }
 
   .tab-bar__mobile .tab-bar__application-menu {
-    inline-size: calc(var(--klc-space-32) + var(--klc-space-4));
+    inline-size: var(--tab-bar-menu-size);
     block-size: 100%;
   }
 
@@ -798,10 +822,9 @@
     margin-right: 0;
   }
 
-  /* Web 标签栏属于页面，不预留系统标题栏区域。 */
+  /* Web 标签栏属于页面，不预留系统标题栏区域：上下各留与活动标签连接段等高的空白。 */
   .tab-bar--web {
-    /* 6px 上留白 + 26px 标签 + 6px 到底部分隔线的留白。 */
-    --tab-bar-height: 38px;
+    --tab-bar-height: calc(var(--tab-pill-height) + 2 * var(--tab-pill-active-extension));
     -webkit-app-region: no-drag;
     app-region: no-drag;
   }
@@ -817,7 +840,7 @@
 
   /* macOS 为系统红绿灯留位，左右留白对称。 */
   .tab-bar--mac .tab-bar__inner {
-    padding-inline: 82px;
+    padding-inline: var(--tab-bar-mac-inline-padding);
   }
 
   .tab-bar__list {
@@ -825,11 +848,11 @@
     flex: 1;
     /* 撑满栏高，让活动标签可以单独贴底，其余标签仍居中留出间距。 */
     align-self: stretch;
-    /* 列表两端保留 8px 内边距，以负外边距维持标签与相邻控件的位置。 */
-    padding-inline: 8px;
-    margin-inline: -8px;
+    /* 列表两端留白与栏内边距一致，用负外边距抵消以维持标签与相邻控件的位置。 */
+    padding-inline: var(--tab-bar-inline-padding);
+    margin-inline: calc(-1 * var(--tab-bar-inline-padding));
     /* 标签之间的间距；与底部圆弧同宽，弧线正好接到相邻标签。 */
-    gap: 8px;
+    gap: var(--tab-list-gap);
     align-items: center;
     min-width: 0;
     overflow-x: auto;
@@ -846,18 +869,22 @@
     display: flex;
     flex: 0 0 auto;
     align-items: center;
-    padding: 0 8px;
-    max-width: 220px;
+    padding: 0 var(--tab-pill-inline-padding);
+    max-width: var(--tab-pill-max-width);
     height: var(--tab-pill-height);
-    border-radius: 6px;
+    border-radius: var(--tab-pill-radius);
     background: transparent;
-    border: 1px solid transparent;
     box-sizing: border-box;
     color: var(--klc-color-ui-text-soft);
-    font-size: 12px;
+    font-size: var(--tab-bar-font-size);
     cursor: pointer;
     -webkit-app-region: no-drag;
     app-region: no-drag;
+  }
+
+  /* 可关闭标签扣掉按钮命中区内缩占用的尾部空间，保持图标到文字 6px、到边缘 8px。 */
+  .tab-bar__tab:has(> .tab-bar__close) {
+    padding-inline-end: var(--tab-close-trailing-padding);
   }
 
   .tab-bar__tab:hover:not(.is-active),
@@ -870,10 +897,9 @@
   .tab-bar__tab.is-active {
     /* 活动标签贴住分隔线：轮廓与填充全部由栏内 SVG 路径绘制。 */
     align-self: flex-end;
-    /* 26px 胶囊 + 6px 连接段；padding-bottom 把文字顶回 26px 那一档，与非活动标签齐平。 */
-    height: calc(var(--tab-pill-height) + 6px);
-    padding-bottom: 6px;
-    border: 0;
+    /* 胶囊高度加连接段；padding-bottom 把内容顶回胶囊那一档，与非活动标签齐平。 */
+    height: calc(var(--tab-pill-height) + var(--tab-pill-active-extension));
+    padding-bottom: var(--tab-pill-active-extension);
     border-radius: 0;
     color: var(--klc-color-ui-text);
   }
@@ -897,20 +923,20 @@
   .tab-bar__outline-stroke {
     fill: none;
     stroke: var(--klc-color-ui-border);
-    stroke-width: 1;
+    stroke-width: var(--tab-divider-width);
   }
 
   /* 插入指示线：贴在标签内边缘，颜色跟随工作区标识。 */
   .tab-bar__tab.is-drop-before {
-    box-shadow: inset 2px 0 0 var(--tab-accent);
+    box-shadow: inset var(--tab-drop-indicator-width) 0 0 var(--tab-accent);
   }
 
   .tab-bar__tab.is-drop-after {
-    box-shadow: inset -2px 0 0 var(--tab-accent);
+    box-shadow: inset calc(-1 * var(--tab-drop-indicator-width)) 0 0 var(--tab-accent);
   }
 
   .tab-bar__icon {
-    margin-right: var(--klc-space-6, 6px);
+    margin-right: var(--tab-pill-item-gap);
   }
 
   .tab-bar__label {
@@ -922,50 +948,49 @@
     line-height: 1;
   }
 
-  /* 关闭图标直接是一个 svg：未选中的标签不占位，选中或悬停时才展开。 */
+  /* 关闭按钮是平凡按钮：随标签内容一起排布，继承标签颜色，无状态着色与动画。 */
   .tab-bar__close {
+    display: grid;
     flex: none;
-    width: 0;
-    height: 14px;
-    margin-left: 0;
-    overflow: hidden;
+    place-items: center;
+    width: var(--tab-close-size);
+    height: var(--tab-close-size);
+    margin-left: var(--tab-close-margin-start);
+    padding: 0;
+    border: 0;
+    border-radius: var(--klc-radius-xs);
+    background: transparent;
     color: inherit;
     cursor: pointer;
-    opacity: 0;
-    pointer-events: none;
-    transition:
-      width 120ms ease,
-      margin-left 120ms ease,
-      opacity 120ms ease;
     -webkit-app-region: no-drag;
     app-region: no-drag;
   }
 
-  .tab-bar__tab:hover .tab-bar__close,
-  .tab-bar__tab.is-active .tab-bar__close,
-  .tab-bar__tab:focus-within .tab-bar__close {
-    width: 14px;
-    margin-left: 4px;
-    opacity: 1;
-    pointer-events: auto;
+  .tab-bar__close-icon {
+    width: var(--tab-close-icon-size);
+    height: var(--tab-close-icon-size);
   }
 
-  /* 指针落在关闭图标上时只改图标本身：换成警示色，不加任何底色或外框。 */
-  .tab-bar__close:hover,
+  /* 悬浮只给命中区一个中性圆角底，不改图标颜色、不做过渡或缩放。 */
+  .tab-bar__close:hover {
+    background: var(--klc-color-ui-hover);
+  }
+
+  /* 键盘聚焦只补标准描边，outline 不占布局。 */
   .tab-bar__close:focus-visible {
-    color: var(--klc-color-ui-danger);
-    outline: 0;
+    outline: var(--tab-focus-ring-width) solid var(--klc-color-ui-focus);
+    outline-offset: calc(-1 * var(--tab-focus-ring-width));
   }
 
   .tab-bar__create {
     display: grid;
     flex: none;
     place-items: center;
-    width: 26px;
+    width: var(--tab-pill-height);
     height: var(--tab-pill-height);
     padding: 0;
     border: 0;
-    border-radius: 6px;
+    border-radius: var(--tab-pill-radius);
     /* 默认透明，悬停和键盘聚焦时显示状态底色。 */
     background: transparent;
     color: var(--klc-color-ui-text-soft);
@@ -982,8 +1007,8 @@
   }
 
   .tab-bar__create-icon {
-    width: 16px;
-    height: 16px;
+    width: var(--tab-create-icon-size);
+    height: var(--tab-create-icon-size);
   }
 
   /* 窗口标题居中；标签延伸到这一区域时隐藏。 */
@@ -992,8 +1017,8 @@
     left: 50%;
     top: 50%;
     color: var(--klc-color-ui-text-soft);
-    font-size: 12px;
-    letter-spacing: 0.02em;
+    font-size: var(--tab-bar-font-size);
+    letter-spacing: var(--tab-bar-title-tracking);
     white-space: nowrap;
     transform: translate(-50%, -50%);
     pointer-events: none;
@@ -1008,8 +1033,8 @@
     display: flex;
     flex: none;
     height: 100%;
-    margin-left: -8px;
-    margin-right: -8px;
+    margin-left: calc(-1 * var(--tab-bar-inline-padding));
+    margin-right: calc(-1 * var(--tab-bar-inline-padding));
     -webkit-app-region: no-drag;
     app-region: no-drag;
   }
@@ -1017,7 +1042,7 @@
   .tab-bar__control {
     display: grid;
     place-items: center;
-    width: 44px;
+    width: var(--tab-bar-control-width);
     height: 100%;
     padding: 0;
     border: 0;
@@ -1042,13 +1067,13 @@
   }
 
   .tab-bar__control-icon {
-    width: 16px;
-    height: 16px;
+    width: var(--tab-bar-control-icon-size);
+    height: var(--tab-bar-control-icon-size);
   }
 
-  /* 最大化/还原图标也保持 14px，视觉重量与 Windows 原生按钮一致。 */
+  /* 最大化/还原图标保持与 Windows 原生按钮一致的视觉重量。 */
   .tab-bar__control-icon--maximize {
-    width: 14px;
-    height: 14px;
+    width: var(--tab-bar-control-maximize-icon-size);
+    height: var(--tab-bar-control-maximize-icon-size);
   }
 </style>
