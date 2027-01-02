@@ -88,6 +88,14 @@
   --klc-ic-danger: currentColor;
 }
 
+/* 静态图标：不参与悬停唤醒、按压反馈与过渡动画，只保留静止态几何。 */
+.klc-icon.klc-icon--static,
+.klc-icon.klc-icon--static :is(path, circle, rect, line, polygon, g) {
+  transition: none;
+  animation: none;
+  transform: none;
+}
+
 /* ── 静止态刀锋清晰度：零模糊阴影、零底色灰雾、零常驻变换层 ── */
 .klc-icon :is(path, circle, rect, line, polygon, g) {
   transition:
@@ -139,8 +147,8 @@
     [aria-checked="true"],
     [aria-current="page"]
   )
-  .klc-icon,
-.klc-icon.is-awake {
+  .klc-icon:not(.klc-icon--static),
+.klc-icon.is-awake:not(.klc-icon--static) {
   & .klc-ic-s-accent {
     stroke: var(--klc-ic-accent);
   }
@@ -200,8 +208,8 @@
     [role="option"],
     .klc-icon-trig
   ):is(:hover, :focus-visible)
-  .klc-icon,
-.klc-icon.is-awake {
+  .klc-icon:not(.klc-icon--static),
+.klc-icon.is-awake:not(.klc-icon--static) {
   overflow: visible;
 
   & :is(path, circle, rect, line, polygon, g) {
@@ -372,7 +380,7 @@
     [role="tab"]:not([aria-disabled="true"]),
     .klc-icon-trig
   ):active
-  .klc-icon {
+  .klc-icon:not(.klc-icon--static) {
   transform: scale(0.91);
   transition: transform 90ms var(--klc-ic-ease-out);
 }
