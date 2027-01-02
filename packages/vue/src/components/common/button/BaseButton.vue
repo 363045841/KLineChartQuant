@@ -38,9 +38,10 @@
         | 'link-danger'
         | 'toggle'
         | 'toggle-outline'
-      /** ReUI 尺寸：文本档 xs / sm / default / lg / inline，图标档 icon-compact / icon-xs / icon-sm / icon / icon-lg。 */
+      /** ReUI 尺寸：文本档 chip / xs / sm / default / lg / inline，图标档 icon-compact / icon-xs / icon-sm / icon / icon-lg。 */
       size?:
         | 'default'
+        | 'chip'
         | 'xs'
         | 'sm'
         | 'lg'
@@ -320,7 +321,18 @@
     text-decoration-line: underline;
   }
 
-  /* 文本档尺寸：针对本项目紧凑界面缩放，xs=24px/12px，sm=28px/13px，default=32px/13px，lg=36px/14px。 */
+  /* 文本档尺寸：针对本项目紧凑界面缩放，chip=22px/11px/600（工具栏切换胶囊），xs=24px/12px，sm=28px/13px，default=32px/13px，lg=36px/14px。 */
+  .base-button--size-chip {
+    height: 22px;
+    gap: var(--klc-space-4);
+    padding-inline: var(--klc-space-8);
+    border-radius: var(--klc-radius-xs);
+    font-size: var(--klc-text-11-font-size);
+    font-weight: var(--klc-font-weight-brand);
+    line-height: var(--klc-text-11-line-height);
+    --_base-button-icon-size: var(--klc-space-12);
+  }
+
   .base-button--size-xs {
     height: var(--klc-space-24);
     gap: var(--klc-space-4);

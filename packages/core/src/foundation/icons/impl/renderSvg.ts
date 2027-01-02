@@ -100,9 +100,14 @@ export function resolveKlcLeafAttributes(
 
 /** 构造根 `<svg>` 的基础属性。 */
 export function resolveKlcRootSvgAttributes(spec: KlcIconSpec): Record<string, string> {
-  const accent = spec.accent ? ` klc-icon--a-${spec.accent}` : ''
+  const presentation =
+    spec.presentation === 'neutral'
+      ? ' klc-icon--mono klc-icon--static'
+      : spec.accent
+        ? ` klc-icon--a-${spec.accent}`
+        : ''
   return {
-    class: `klc-icon klc-icon--${spec.grid}${accent}`,
+    class: `klc-icon klc-icon--${spec.grid}${presentation}`,
     viewBox: `0 0 ${spec.grid} ${spec.grid}`,
     fill: 'none',
     stroke: 'currentColor',

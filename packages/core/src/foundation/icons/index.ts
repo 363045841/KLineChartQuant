@@ -25,6 +25,7 @@ export type {
   KlcIconCategory,
   KlcIconGrid,
   KlcIconLeafNode,
+  KlcIconPresentation,
   KlcIconNode,
   KlcIconSpec,
   KlcLineNode,

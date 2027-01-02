@@ -7,7 +7,7 @@
           <BaseToggle
             v-for="preset in presets"
             :key="preset.id"
-            size="sm"
+            size="chip"
             :aria-pressed="isPresetActive(preset)"
             @click="emit('apply', preset.patch)"
           >

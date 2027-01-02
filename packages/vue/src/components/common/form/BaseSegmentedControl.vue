@@ -4,7 +4,7 @@
     <BaseToggle
       v-for="option in options"
       :key="option.value"
-      size="sm"
+      size="chip"
       :aria-pressed="option.value === model"
       :disabled="disabled"
       @click="select(option.value)"

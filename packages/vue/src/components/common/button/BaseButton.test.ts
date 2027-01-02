@@ -17,6 +17,7 @@ const BUTTON_VARIANTS = [
 ] as const
 const BUTTON_SIZES = [
   'default',
+  'chip',
   'xs',
   'sm',
   'lg',
@@ -28,7 +29,7 @@ const BUTTON_SIZES = [
   'icon-lg',
 ] as const
 const TOGGLE_VARIANTS = ['default', 'outline'] as const
-const TOGGLE_SIZES = ['default', 'sm', 'icon-xs', 'icon-sm', 'icon', 'icon-lg'] as const
+const TOGGLE_SIZES = ['default', 'chip', 'sm', 'icon-xs', 'icon-sm', 'icon', 'icon-lg'] as const
 
 describe('BaseButton', () => {
   it.each(BUTTON_VARIANTS)('applies the %s variant class', (variant) => {

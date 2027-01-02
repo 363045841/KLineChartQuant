@@ -88,10 +88,26 @@ describe('KCQ Hairline Precision 图标系统契约', () => {
       const svg = renderKlcIconSvgString(spec, spec.grid)
       expect(svg).toContain(`viewBox="0 0 ${spec.grid} ${spec.grid}"`)
       expect(svg).toContain(`stroke-width="${resolveKlcGridStrokeWidth(spec.grid)}"`)
-      expect(svg).toContain(`class="klc-icon klc-icon--${spec.grid} klc-icon--a-${spec.accent}"`)
+      const presentationClass =
+        spec.presentation === 'neutral'
+          ? 'klc-icon--mono klc-icon--static'
+          : `klc-icon--a-${spec.accent}`
+      expect(svg).toContain(`class="klc-icon klc-icon--${spec.grid} ${presentationClass}"`)
       expect(svg).not.toMatch(/klc-ic-[sf]-(blue|cyan|gold|violet|indigo)\b/)
     }
   })
+
+  it.each(['chevron-micro-right', 'chevron-down', 'chevron-up', 'chevron-left', 'chevron-right'])(
+    '%s 是中性静态指示图标',
+    (id) => {
+      const spec = requireKlcIconSpec(id)
+      expect(spec.presentation).toBe('neutral')
+      const svg = renderKlcIconSvgString(spec, spec.grid)
+      expect(svg).toContain('klc-icon--mono klc-icon--static')
+      expect(svg).not.toContain('klc-icon--a-')
+      expect(svg).not.toMatch(/klc-ic-(fx|s-)/)
+    },
+  )
 
   it('所有旋转/缩放动效节点均具备合法视口锚点且虚线不与 pathLength=1 冲突', () => {
     for (const spec of KLC_ALL_ICON_SPECS) {

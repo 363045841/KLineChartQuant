@@ -7,6 +7,7 @@
       :error="imagesBlocked ? text.imageUnsupportedModel : imageError"
       :disabled="running"
       textarea-variant="plain"
+      :min-rows="3"
       :max-rows="6"
       :placeholder="text.composerPlaceholder"
       :aria-label="text.composerPlaceholder"
@@ -224,14 +225,11 @@
 <style scoped>
   .composer__input {
     --composer-inset: var(--klc-space-16, 16px);
-    --base-textarea-padding-block: 0px;
-    --base-textarea-padding-inline: 0px;
-    --base-textarea-font-size: var(--klc-text-copy-13-font-size, 13px);
     --base-textarea-line-height: 1.5;
-    --base-textarea-radius: var(--agent-control-radius, var(--klc-radius-md, 8px));
 
     display: flex;
     flex-direction: column;
+    gap: var(--composer-inset);
     min-width: 0;
     margin: 0 var(--agent-gutter, 12px);
     /* 底色、圆角、边缘与深色薄光来自 .agent-raised-surface。 */

@@ -22,7 +22,14 @@
       /** ReUI Toggle 档位：default 无边框，outline 带描边。 */
       variant?: 'default' | 'outline'
       /** 与 BaseButton 共用的尺寸档位。 */
-      size?: 'default' | 'sm' | 'icon' | 'icon-xs' | 'icon-sm' | 'icon-lg'
+      size?:
+        | 'default'
+        | 'chip'
+        | 'sm'
+        | 'icon'
+        | 'icon-xs'
+        | 'icon-sm'
+        | 'icon-lg'
       /** 禁用态。 */
       disabled?: boolean
     }>(),

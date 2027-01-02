@@ -25,7 +25,7 @@
   background: var(--control-button-background);
   color: var(--control-button-color, var(--klc-color-ui-text));
   font-size: var(--control-button-font-size, calc(var(--klc-typography-font-size-md) + 1px));
-  line-height: var(--control-button-line-height, 1);
+  line-height: normal;
   white-space: nowrap;
   cursor: pointer;
   transition:
@@ -98,7 +98,6 @@
   --control-button-justify: space-between;
   --control-button-radius: var(--klc-radius-sm, 6px);
   --control-button-font-size: var(--klc-text-copy-12-font-size, 12px);
-  --control-button-line-height: normal;
   --control-button-background: var(--klc-color-ui-input-background);
   --control-button-active-background: var(--klc-color-ui-hover);
   --control-button-focus-background: var(--klc-color-ui-hover);

@@ -40,6 +40,9 @@ export type KlcSemanticTone =
 /** 可作为整枚图标主强调色的色调。 */
 export type KlcAccentTone = Exclude<KlcSemanticTone, 'accent' | 'sub'>
 
+/** 图标展示语义：semantic 参与唤醒态双色调与微动效；neutral 为静态单色指示图标。 */
+export type KlcIconPresentation = 'semantic' | 'neutral'
+
 /** 多部件编排归位微动效原语（严格遵循 `prefers-reduced-motion`）。 */
 export type KlcMotionFx =
   /** 沿路径归一化 `pathLength="1"` 渐进绘出线条并定格于完整路径。 */
@@ -212,4 +215,6 @@ export interface KlcIconSpec {
   readonly nodes: readonly KlcIconNode[]
   /** 整枚图标的主强调色；缺省时由精修阶段按图元权重推断。 */
   readonly accent?: KlcAccentTone
+  /** 展示语义；缺省为 semantic。neutral 图标不参与按钮唤醒变色与动效。 */
+  readonly presentation?: KlcIconPresentation
 }

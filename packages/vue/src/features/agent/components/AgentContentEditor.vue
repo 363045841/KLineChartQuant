@@ -72,7 +72,7 @@
       locale: AgentLocale
       error?: string
       disabled?: boolean
-      textareaVariant?: 'default' | 'underline' | 'plain'
+      textareaVariant?: 'default' | 'plain'
       minRows?: number
       maxRows?: number
       placeholder?: string

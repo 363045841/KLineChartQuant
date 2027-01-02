@@ -4,7 +4,7 @@
     <BaseToggle
       v-for="preset in RANGE_PRESETS"
       :key="preset"
-      size="sm"
+      size="chip"
       :disabled="disabled"
       :aria-pressed="active === preset"
       @click="apply(preset)"

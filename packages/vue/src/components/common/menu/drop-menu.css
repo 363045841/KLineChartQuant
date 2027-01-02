@@ -290,7 +290,6 @@
 .drop-menu__trigger-value {
   min-inline-size: 0;
   overflow: hidden;
-  line-height: normal;
   text-overflow: ellipsis;
   white-space: nowrap;
 }

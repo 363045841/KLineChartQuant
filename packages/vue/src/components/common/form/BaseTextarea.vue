@@ -10,13 +10,9 @@
   <textarea
     ref="field"
     class="base-textarea"
-    :class="[
-      `base-textarea--${size}`,
-      `base-textarea--${variant}`,
-      { 'base-textarea--js-autosize': !nativeSizing },
-    ]"
+    :class="`base-textarea--${variant}`"
     :rows="minRows"
-    :style="sizeVars"
+    :style="rowVars"
     :value="model"
     @input="onInput"
     @change="onChange"
@@ -33,13 +29,12 @@
       minRows?: number
       /** 最多显示行数；超过后内部滚动。 */
       maxRows?: number
-      /** 外观变体：default 为四周描边，underline 只保留下边线，plain 无框嵌入宿主表面。 */
-      variant?: 'default' | 'underline' | 'plain'
-      size?: 'sm' | 'md'
+      /** 外观变体：default 为四周描边，plain 无框嵌入宿主表面。 */
+      variant?: 'default' | 'plain'
       /** 输入即同步；默认 false，失焦才提交。 */
       live?: boolean
     }>(),
-    { minRows: 3, maxRows: 8, variant: 'default', size: 'md', live: false },
+    { minRows: 3, maxRows: 8, variant: 'default', live: false },
   )
 
   const model = defineModel<string>({ required: true })
@@ -47,7 +42,7 @@
   const field = useTemplateRef<HTMLTextAreaElement>('field')
   const nativeSizing = supportsFieldSizing()
 
-  const sizeVars = computed(() => ({
+  const rowVars = computed(() => ({
     '--base-textarea-min-rows': String(props.minRows),
     '--base-textarea-max-rows': String(props.maxRows),
   }))
@@ -105,75 +100,44 @@
   .base-textarea {
     --_base-textarea-padding-block: var(--klc-space-8, 8px);
     --_base-textarea-padding-inline: var(--klc-space-12, 12px);
-    --_base-textarea-border: 1px;
+    --_base-textarea-border-width: 1px;
+    --_base-textarea-background: var(--klc-color-ui-input, transparent);
 
     display: block;
     box-sizing: border-box;
-    width: 100%;
+    inline-size: 100%;
     field-sizing: content;
     resize: none;
     min-block-size: calc(
-      var(--base-textarea-min-rows) * 1lh + 2 * var(--base-textarea-padding-block, var(--_base-textarea-padding-block)) + 2 *
-        var(--base-textarea-border, var(--_base-textarea-border))
+      var(--base-textarea-min-rows) * 1lh +
+      2 * var(--base-textarea-padding-block, var(--_base-textarea-padding-block)) +
+      2 * var(--_base-textarea-border-width)
     );
     max-block-size: calc(
-      var(--base-textarea-max-rows) * 1lh + 2 * var(--base-textarea-padding-block, var(--_base-textarea-padding-block)) + 2 *
-        var(--base-textarea-border, var(--_base-textarea-border))
+      var(--base-textarea-max-rows) * 1lh +
+      2 * var(--base-textarea-padding-block, var(--_base-textarea-padding-block)) +
+      2 * var(--_base-textarea-border-width)
     );
     overflow-y: auto;
-    padding: var(
-        --base-textarea-padding-block,
-        var(--_base-textarea-padding-block)
-      )
+    padding: var(--base-textarea-padding-block, var(--_base-textarea-padding-block))
       var(--base-textarea-padding-inline, var(--_base-textarea-padding-inline));
-    border: var(--base-textarea-border, var(--_base-textarea-border)) solid var(--klc-color-ui-border);
+    border: var(--_base-textarea-border-width) solid var(--klc-color-ui-border);
     border-radius: var(--klc-radius-sm, 6px);
-    background: var(--klc-color-ui-input, transparent);
+    background: var(--_base-textarea-background);
     color: var(--klc-color-ui-text);
     font: inherit;
-    font-size: var(
-      --base-textarea-font-size,
-      var(--klc-text-copy-13-font-size, 13px)
-    );
-    line-height: var(
-      --base-textarea-line-height,
-      var(--klc-text-copy-13-line-height, 18px)
-    );
+    font-size: var(--base-textarea-font-size, var(--klc-text-copy-13-font-size, 13px));
+    line-height: var(--base-textarea-line-height, var(--klc-text-copy-13-line-height, 18px));
     /* 聚焦不画边框或焦点环，光标即提示。 */
     outline: none;
   }
 
-  .base-textarea--sm {
-    --_base-textarea-padding-block: var(--klc-space-4, 4px);
-
-    padding-inline: var(--klc-space-8, 8px);
-    font-size: var(--klc-text-12-font-size, 12px);
-    line-height: var(--klc-text-12-line-height, 16px);
-  }
-
-  /* 无框嵌入变体：由宿主提供内边距与排版变量，组件不猜测外层表面。 */
+  /* 无框嵌入变体：边框、内边距与背景全部归零，由宿主表面负责留白。 */
   .base-textarea--plain {
-    --_base-textarea-border: 0;
-
-    border: 0;
-    border-radius: var(--base-textarea-radius, var(--klc-radius-md, 8px));
-    background: transparent;
-    color: var(--klc-color-ui-text);
-  }
-
-  /* 下划线变体：嵌在设置卡片/连接表单里，只提亮底线，不画四周框。 */
-  .base-textarea--underline {
-    --_base-textarea-border: 0;
-
-    padding-inline: var(--klc-space-2, 2px);
-    border-bottom: 1px solid var(--klc-color-ui-border);
-    border-radius: 0;
-    background: transparent;
-    transition: border-color var(--klc-motion-dur-fast) var(--klc-motion-ease-out);
-  }
-
-  .base-textarea--underline:focus {
-    border-bottom-color: var(--klc-color-ui-border-strong);
+    --_base-textarea-padding-block: 0px;
+    --_base-textarea-padding-inline: 0px;
+    --_base-textarea-border-width: 0px;
+    --_base-textarea-background: transparent;
   }
 
   .base-textarea:disabled {

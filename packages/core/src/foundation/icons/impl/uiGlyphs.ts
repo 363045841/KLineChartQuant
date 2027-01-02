@@ -23,27 +23,33 @@ const ui = (
   grid,
   nodes,
 })
+
+/** 中性静态指示图标：只继承容器 currentColor，不参与按钮唤醒变色与微动效。 */
+const neutral = (spec: KlcIconSpec): KlcIconSpec => ({ ...spec, presentation: 'neutral' })
+
 export const KLC_UI_ICON_SPECS: readonly KlcIconSpec[] = [
   // ── 导航与窗格拓扑（26 枚） ──────────────────────────────────────────
-  ui(
-    'navigation',
-    'chevron-micro-right',
-    '展开子工具组',
-    [p('M4.5 3L7.5 6L4.5 9', { strokeTone: 'cyan', join: 'round', fx: 'arrow-r' })],
-    12,
+  neutral(
+    ui(
+      'navigation',
+      'chevron-micro-right',
+      '展开子工具组',
+      [p('M4.5 3L7.5 6L4.5 9', { join: 'round' })],
+      12,
+    ),
   ),
-  ui('navigation', 'chevron-down', '向下展开', [
-    p('M4.5 6.8L9 11.3L13.5 6.8', { strokeTone: 'cyan', join: 'round', fx: 'arrow-d' }),
-  ]),
-  ui('navigation', 'chevron-up', '向上收起', [
-    p('M4.5 11.2L9 6.7L13.5 11.2', { strokeTone: 'cyan', join: 'round', fx: 'arrow-u' }),
-  ]),
-  ui('navigation', 'chevron-left', '上一项', [
-    p('M11.2 4.5L6.7 9L11.2 13.5', { strokeTone: 'cyan', join: 'round', fx: 'arrow-l' }),
-  ]),
-  ui('navigation', 'chevron-right', '下一项', [
-    p('M6.8 4.5L11.3 9L6.8 13.5', { strokeTone: 'cyan', join: 'round', fx: 'arrow-r' }),
-  ]),
+  neutral(
+    ui('navigation', 'chevron-down', '向下展开', [p('M4.5 6.8L9 11.3L13.5 6.8', { join: 'round' })]),
+  ),
+  neutral(
+    ui('navigation', 'chevron-up', '向上收起', [p('M4.5 11.2L9 6.7L13.5 11.2', { join: 'round' })]),
+  ),
+  neutral(
+    ui('navigation', 'chevron-left', '上一项', [p('M11.2 4.5L6.7 9L11.2 13.5', { join: 'round' })]),
+  ),
+  neutral(
+    ui('navigation', 'chevron-right', '下一项', [p('M6.8 4.5L11.3 9L6.8 13.5', { join: 'round' })]),
+  ),
   ui('navigation', 'chevrons-right', '回到最新', [
     p('M4.4 4.5L8.9 9L4.4 13.5', { strokeTone: 'cyan', join: 'round', fx: 'arrow-r' }),
     p('M9.1 4.5L13.6 9L9.1 13.5', { strokeTone: 'cyan', join: 'round', fx: 'arrow-r' }),

@@ -38,7 +38,7 @@
       <BaseToggle
         v-for="option in favoriteOptions"
         :key="option.value"
-        size="sm"
+        size="chip"
         :disabled="!isSupported(option.value)"
         :aria-pressed="option.value === selectedValue"
         @click="selectOption(option.value)"
