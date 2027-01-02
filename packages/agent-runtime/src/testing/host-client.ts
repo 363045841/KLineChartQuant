@@ -163,7 +163,7 @@ export function providerSettingsDocument(
   } = {},
 ): unknown {
   return {
-    version: 10,
+    version: 11,
     revision: 1,
     titleModelPreference: { kind: 'session' },
     disabledTools: [],

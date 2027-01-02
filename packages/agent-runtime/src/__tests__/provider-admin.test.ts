@@ -81,7 +81,7 @@ function modelOf(snapshot: ProviderSnapshot, providerId: string, modelId: string
 describe('Agent settings document', () => {
   it('starts empty at the current version with preference-based selections', () => {
     expect(parseAgentSettingsDocument(createEmptyAgentSettingsDocument())).toEqual({
-      version: 10,
+      version: 11,
       revision: 0,
       providers: [],
       titleModelPreference: { kind: 'session' },
@@ -93,7 +93,7 @@ describe('Agent settings document', () => {
 
   it('round-trips a complete current-version document without validating preference availability', () => {
     const document = {
-      version: 10,
+      version: 11,
       revision: 3,
       providers: [
         {
@@ -136,13 +136,23 @@ describe('Agent settings document', () => {
     { name: 'v7', version: 7 },
     { name: 'v8', version: 8 },
     { name: 'v9', version: 9 },
-  ])('migrates a $name document to v10 preferences and additive provider flags', ({ version }) => {
-    const legacyModel = {
-      id: 'fast',
-      name: 'Fast',
-      maxOutputTokens: 8_192,
-      reasoningEfforts: ['low'],
-    }
+    { name: 'v10', version: 10 },
+  ])('migrates a $name document to v11 preferences and additive provider flags', ({ version }) => {
+    const legacyModel =
+      version === 10
+        ? {
+            id: 'fast',
+            name: 'Fast',
+            maxOutputTokens: 8_192,
+            reasoningEfforts: ['low'],
+            inputModalities: ['text', 'image'],
+          }
+        : {
+            id: 'fast',
+            name: 'Fast',
+            maxOutputTokens: 8_192,
+            reasoningEfforts: ['low'],
+          }
     const migrated = parseAgentSettingsDocument({
       version,
       revision: 5,
@@ -165,7 +175,7 @@ describe('Agent settings document', () => {
       webSearchProviders: [{ id: 'exa', apiKey: 'search-key' }],
     })
     expect(migrated).toEqual({
-      version: 10,
+      version: 11,
       revision: 5,
       providers: [
         {
@@ -181,6 +191,7 @@ describe('Agent settings document', () => {
               name: 'Fast',
               maxOutputTokens: 8_192,
               reasoningEfforts: ['low'],
+              ...(version === 10 ? { inputModalityOverride: ['text', 'image'] } : {}),
             },
           ],
           disabledModelIds: [],
@@ -231,7 +242,7 @@ describe('Agent settings document', () => {
       exaApiKey: 'search-key',
     })
     expect(migrated).toEqual({
-      version: 10,
+      version: 11,
       revision: 4,
       providers: [
         {
@@ -328,7 +339,7 @@ describe('Agent settings document', () => {
       () => 'pf_generated',
     )
     expect(migrated).toEqual({
-      version: 10,
+      version: 11,
       revision: 1,
       providers: [
         {
@@ -359,7 +370,7 @@ describe('Agent settings document', () => {
   })
 
   const baseDocument = {
-    version: 10,
+    version: 11,
     revision: 0,
     providers: [],
     titleModelPreference: { kind: 'session' },
@@ -493,7 +504,7 @@ describe('Agent settings document', () => {
     })
     const disabled = parseAgentSettingsDocument({
       ...parsed,
-      version: 10,
+      version: 11,
       providers: parsed.providers.map((provider) => ({ ...provider, disabled: true })),
     })
     expect(projectProviderRuntimeSettings(disabled)).toBeUndefined()
